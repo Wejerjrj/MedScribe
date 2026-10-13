@@ -87,9 +87,9 @@ python -m evals.run_eval --repeat 3   # qualité de l'IA : appelle réellement C
 
 ### Résultats d'évaluation de l'IA
 
-Mesure du 13/10/2026 (6 consultations synthétiques × 3 passages). Refaire à chaque changement de modèle ou de `PROMPT_VERSION`.
+Mesure du 14/10/2026 (8 consultations synthétiques × 3 passages). Refaire à chaque changement de modèle ou de `PROMPT_VERSION`.
 
-Modèle `claude-opus-5-5` · prompt `v3.4` · 18 exécutions
+Modèle `claude-opus-5-5` · prompt `v3.5` · 24 exécutions
 
 | Métrique | Résultat |
 |---|---|
@@ -102,10 +102,10 @@ Modèle `claude-opus-5-5` · prompt `v3.4` · 18 exécutions
 | Symptômes niés listés à tort | 0 |
 | Sorties invalides | 0 |
 | Alertes affichées au médecin (total) | 0 |
-| Tokens par consultation (entrée / sortie, réflexion incluse) | 2266 / 416 |
-| Coût estimé par consultation (extraction seule) | 0.017 $ |
+| Tokens par consultation (entrée / sortie, réflexion incluse) | 2444 / 391 |
+| Coût estimé par consultation (extraction seule) | 0.018 $ |
 
-Historique : prompt `v3.2` → 89 % de cas réussis, 4 symptômes niés listés à tort, 18 alertes (fausses alertes médicaments) ; `v3.3` → 100 %, 3 alertes (conseil sans nom de produit placé dans l'ordonnance).
+Historique : prompt `v3.2` → 89 % de cas réussis, 4 symptômes niés listés à tort, 18 alertes (fausses alertes médicaments) ; `v3.3` → 100 %, 3 alertes (conseil sans nom de produit placé dans l'ordonnance) ; `v3.4` → 100 %, 0 alerte. `v3.5` : le compte-rendu ne contient plus d'antécédents (dossier patient séparé).
 
 ### Résultats d'évaluation de Jarvis
 

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 faite (re-mesure du prompt v3.5 à lancer). **339 tests** (sans aucun service externe, ~1 à 2 min),
-couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval avec le prompt v3.4 (0 alerte, ~0,017 $/consultation). Jarvis :
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 faite. **339 tests** (sans aucun service externe, ~1 à 2 min),
+couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : re-mesurer le prompt v3.5 (accord du propriétaire, ~0,50 $), puis 6.2 (mise en ligne)**
+**Prochaine étape recommandée : 6.2 (mise en ligne)**
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -318,8 +318,9 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   formulaire unique création/modification (Identité / Dossier médical), fiche patient avec bandeau des allergies et
   résumé du dossier (IMC calculé) ; anciens dossiers : les antécédents ne sont **pas triés automatiquement**, un
   rappel invite à ranger les allergies. Compte de démo et éval Jarvis mis à jour. 28 tests, 339 ✓.
-  ⚠️ **Re-mesure à faire (prompt modifié, payante)** : `run_eval --repeat 3` (~0,30 $) et scénarios allergies de
-  Jarvis (~0,20 $). Écrans à vérifier dans le navigateur.
+  Re-mesure (14/10, ~0,62 $) : comptes-rendus **100 %** (24 exécutions : 0 invention, 0 symptôme nié, 0 alerte,
+  0,018 $/consultation) ; Jarvis, scénarios allergies (allergies lues dans le nouveau champ) : **6/6**.
+  ⚠️ Écrans à vérifier dans le navigateur.
 - [x] **7.3 Certificats et courriers de Jarvis en PDF.** « Le certificat, je veux que Jarvis me le donne en fichier .pdf. »
   Fait : dans le chat, le document est **modifiable** (le médecin complète ou corrige) puis « Télécharger en PDF »
   (avertissement s'il reste des [crochets]). Route `POST /api/copilot/document/pdf` : même en-tête que les autres PDF

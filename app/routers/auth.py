@@ -1,12 +1,14 @@
+import hashlib
+import secrets
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Query, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit, totp
+from app import audit, emails, totp
 from app.config import get_settings
 from app.database import get_db
 from app.models import AuditLog, Doctor
@@ -14,6 +16,8 @@ from app.schemas import (
     AuditOut,
     DoctorOut,
     PasswordChangeIn,
+    PasswordForgotIn,
+    PasswordResetIn,
     PreferencesIO,
     RecoveryCodesOut,
     RegisterIn,
@@ -213,6 +217,57 @@ def set_preferences(body: PreferencesIO, db: Session = Depends(get_db), doctor: 
     audit.log(db, doctor.id, "preferences_updated", "auth", doctor.id)  # jamais le contenu
     db.commit()
     return PreferencesIO(preferences=doctor.prompt_personnalise or "")
+
+
+# ---------- Mot de passe oublié ----------
+MESSAGE_OUBLI = "Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d'être envoyé."
+
+
+def _empreinte_jeton(jeton: str) -> str:
+    return hashlib.sha256(jeton.encode()).hexdigest()  # jeton aléatoire de 256 bits : SHA-256 suffit
+
+
+@router.post("/auth/password/forgot", status_code=202, dependencies=[Depends(login_limiter)])
+def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """Toujours la même réponse, et l'e-mail part en arrière-plan (même temps de réponse) : on ne révèle pas quels
+    e-mails ont un compte. Le jeton n'est stocké que sous forme d'empreinte, et voyage après le « # » du lien
+    (jamais envoyé au serveur, donc absent des journaux)."""
+    s = get_settings()
+    doctor = db.scalar(select(Doctor).where(Doctor.email == body.email.strip().lower()))
+    if doctor is not None:
+        jeton = secrets.token_urlsafe(32)
+        doctor.reset_token_hash = _empreinte_jeton(jeton)
+        doctor.reset_token_expires = datetime.now(UTC) + timedelta(minutes=s.password_reset_minutes)
+        audit.log(db, doctor.id, "password_reset_requested", "auth", doctor.id)
+        db.commit()
+        lien = f"{s.app_base_url.rstrip('/')}/#/reinitialiser/{jeton}"
+        texte = (f"Bonjour Dr {doctor.full_name},\n\n"
+                 "Une réinitialisation du mot de passe de votre espace MedScribe a été demandée. "
+                 f"Pour choisir un nouveau mot de passe, ouvrez ce lien (valable {s.password_reset_minutes} minutes, "
+                 f"utilisable une seule fois) :\n\n{lien}\n\n"
+                 "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste "
+                 "valable.\n\nL'équipe MedScribe")
+        background.add_task(emails.envoyer, doctor.email, "Réinitialisation de votre mot de passe MedScribe", texte)
+    return {"detail": MESSAGE_OUBLI}
+
+
+@router.post("/auth/password/reset", status_code=204, dependencies=[Depends(login_limiter)])
+def reset_password(body: PasswordResetIn, db: Session = Depends(get_db)):
+    """Nouveau mot de passe via le lien reçu : usage unique, sessions fermées, verrouillage levé. La double
+    authentification reste exigée à la connexion (l'accès à la boîte mail ne suffit pas)."""
+    doctor = db.scalar(select(Doctor).where(Doctor.reset_token_hash == _empreinte_jeton(body.token)))
+    expire = doctor.reset_token_expires if doctor else None
+    if expire is not None and expire.tzinfo is None:
+        expire = expire.replace(tzinfo=UTC)  # SQLite rend des dates naïves
+    if doctor is None or expire is None or datetime.now(UTC) > expire:
+        raise HTTPException(400, "Lien invalide ou expiré : demandez un nouveau lien.")
+    doctor.password_hash = hash_password(body.new_password)
+    doctor.reset_token_hash = doctor.reset_token_expires = None  # usage unique
+    doctor.failed_logins, doctor.locked_until = 0, None
+    revoquer_sessions(doctor)
+    audit.log(db, doctor.id, "password_reset", "auth", doctor.id)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/auth/refresh", response_model=TokenOut)

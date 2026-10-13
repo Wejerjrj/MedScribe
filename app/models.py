@@ -32,6 +32,9 @@ class Doctor(Base):
     totp_recovery_codes: Mapped[list | None] = mapped_column(EncryptedJSON)
     # Version de session portée par chaque jeton : l'incrémenter révoque toutes les sessions (security.revoquer_sessions).
     session_version: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Mot de passe oublié : seule l'empreinte SHA-256 du jeton est stockée (le jeton n'existe que dans l'e-mail).
+    reset_token_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Patient(Base):

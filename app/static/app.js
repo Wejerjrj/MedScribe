@@ -121,8 +121,48 @@ function renderAuth(mode = "login", notice = "") {
   h("div", { class: "row" },
     h("button", { class: "btn", type: "submit" }, reg ? "Créer mon compte" : "Se connecter"),
     (reg || config.allow_registration) && h("button", { class: "btn ghost", type: "button", onclick: () => renderAuth(reg ? "login" : "register") },
-      reg ? "J'ai déjà un compte" : "Créer un compte")));
+      reg ? "J'ai déjà un compte" : "Créer un compte")),
+  !reg && h("p", {}, h("button", { class: "btn ghost small", type: "button", onclick: renderForgot }, "Mot de passe oublié ?")));
   $app.append(form);
+}
+
+// Mot de passe oublié : la réponse est toujours la même (on ne révèle pas quels e-mails ont un compte).
+function renderForgot() {
+  const email = h("input", { type: "email", autocomplete: "username", required: true });
+  const msg = h("p", { class: "msg", role: "alert" });
+  $app.replaceChildren(h("form", { class: "auth", onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api("/auth/password/forgot", { method: "POST", json: { email: email.value.trim() } });
+      flash(msg, r.detail, "ok");
+    } catch (err) { flash(msg, err.message, "err"); }
+  } },
+    h("h1", {}, "Mot de passe oublié"),
+    h("p", { class: "lead" }, "Saisissez votre e-mail : vous recevrez un lien pour choisir un nouveau mot de passe."),
+    field("E-mail", email, "f-forgot"), msg,
+    h("div", { class: "row" },
+      h("button", { class: "btn", type: "submit" }, "Envoyer le lien"),
+      h("button", { class: "btn ghost", type: "button", onclick: () => renderAuth() }, "Retour à la connexion"))));
+}
+
+// Page ouverte depuis le lien de l'e-mail : #/reinitialiser/<jeton> (après le « # » : jamais envoyé au serveur).
+function renderReset(jeton) {
+  const nouveau = h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 10 });
+  const confirmation = h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 10 });
+  const msg = h("p", { class: "msg", role: "alert" });
+  $app.replaceChildren(h("form", { class: "auth", onsubmit: async (e) => {
+    e.preventDefault();
+    if (nouveau.value !== confirmation.value) { flash(msg, "Les deux mots de passe ne correspondent pas.", "err"); return; }
+    try {
+      await api("/auth/password/reset", { method: "POST", json: { token: jeton, new_password: nouveau.value } });
+      history.replaceState(null, "", location.pathname); // le jeton (déjà consommé) disparaît de la barre d'adresse
+      renderAuth("login", "Mot de passe modifié : connectez-vous avec votre nouveau mot de passe.");
+    } catch (err) { flash(msg, err.message, "err"); }
+  } },
+    h("h1", {}, "Nouveau mot de passe"),
+    field("Nouveau mot de passe (10 caractères minimum)", nouveau, "f-reset1"),
+    field("Confirmez le nouveau mot de passe", confirmation, "f-reset2"), msg,
+    h("button", { class: "btn", type: "submit" }, "Enregistrer le nouveau mot de passe")));
 }
 
 function logout(notice = "", revoke = true) {
@@ -1000,6 +1040,8 @@ async function boot() {
     $banner.textContent = "Mode démo : données fictives uniquement" + (config.llm_backend === "stub" ? ", IA simulée. " : ". ")
       + (config.demo_email ? `Identifiants : ${config.demo_email} / ${config.demo_password}. ` : "") + "Ne saisissez aucune information réelle.";
   }
+  const reset = /^#\/reinitialiser\/([\w-]+)$/.exec(location.hash); // lien « mot de passe oublié » reçu par e-mail
+  if (reset) { renderReset(reset[1]); return; }
   if (token) {
     try { me = await api("/auth/me"); renderShell(); return; } catch { token = null; sessionStorage.removeItem("ms_token"); }
   }

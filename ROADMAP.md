@@ -224,7 +224,13 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
     déconnexion après 15 min sans clavier/souris (`SESSION_IDLE_MINUTES`) avec message ; **un enregistrement en cours
     compte comme une activité** (pas de coupure en pleine consultation). Côté serveur, une session non renouvelée
     expire en 20 min même si le front est contourné. 183 ✓. ⚠️ Comportement du front à valider dans le navigateur.
-  - [ ] **6.3e** Réinitialisation du mot de passe par e-mail (nécessite un service d'envoi d'e-mails : à choisir).
+  - [x] **6.3e** Réinitialisation du mot de passe par e-mail.
+    Fait : `app/emails.py` (SMTP générique : Brevo, Mailjet, SES, OVH... — **service à choisir puis 5 lignes dans `.env`**),
+    routes `/api/auth/password/forgot` (réponse identique + envoi en arrière-plan : pas d'énumération des comptes) et
+    `/api/auth/password/reset` (jeton de 256 bits stocké en empreinte, 30 min, usage unique, nouvelle demande = ancien
+    lien invalide, sessions fermées, verrou levé, **2FA toujours exigée**). Lien `#/reinitialiser/<jeton>` (jamais
+    envoyé au serveur ni dans les journaux). Pages « Mot de passe oublié » et « Nouveau mot de passe ». Migration
+    `d4e5f6a7b8c9`. 211 ✓. ⚠️ Écrans à valider dans le navigateur ; envoi réel à tester une fois le service choisi.
   - [x] **6.3f** Révocation des sessions : un jeton reste valide jusqu'à son expiration même après « Déconnexion »
     ou changement de mot de passe (JWT sans état). Ajouter un compteur de version de session par médecin.
     Fait : `doctors.session_version` dans chaque jeton ; incrémentée à la déconnexion (`/api/auth/logout`, tous

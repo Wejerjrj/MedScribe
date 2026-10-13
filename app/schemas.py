@@ -82,6 +82,15 @@ class PreferencesIO(BaseModel):
     preferences: str = Field(default="", max_length=2000)
 
 
+class PasswordForgotIn(BaseModel):
+    email: str = Field(max_length=255)
+
+
+class PasswordResetIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class PasswordChangeIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=10, max_length=128)

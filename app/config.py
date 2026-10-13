@@ -25,6 +25,16 @@ class Settings(BaseSettings):
     login_max_attempts: int = 5
     login_lock_minutes: int = 15
 
+    # Envoi d'e-mails (mot de passe oublié). Tous les services proposent SMTP : Brevo, Mailjet, Amazon SES, OVH...
+    smtp_host: str | None = None  # vide = aucun e-mail envoyé
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_starttls: bool = True
+    smtp_from: str = "MedScribe <no-reply@medscribe.local>"
+    app_base_url: str = "http://localhost:8000"  # adresse publique, pour les liens envoyés par e-mail
+    password_reset_minutes: int = 30
+
     # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
     llm_backend: Literal["anthropic", "stub"] = "anthropic"
 

@@ -567,8 +567,53 @@ async function viewPatient(main, id) {
   return id;
 }
 
+// Indicateur de voix pendant l'enregistrement (comme les messages vocaux de WhatsApp) : barres qui défilent, hautes
+// quand on parle fort, plates en silence. Tout est calculé dans le navigateur (Web Audio), rien n'est envoyé.
+const VU_SILENCE = 0.04; // en dessous : silence
+const VU_FORT = 0.85; // au-dessus : saturation probable
+
+function voiceMeter(stream, canvas) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null; // navigateur trop ancien : l'enregistrement fonctionne quand même, sans les ondes
+  const audio = new Ctx();
+  if (audio.state === "suspended") audio.resume().catch(() => {}); // certains navigateurs le démarrent en pause
+  const analyser = audio.createAnalyser();
+  analyser.fftSize = 1024;
+  audio.createMediaStreamSource(stream).connect(analyser);
+  const echantillons = new Uint8Array(analyser.fftSize);
+  const ctx = canvas.getContext("2d");
+  const barre = 3, espace = 2, nbBarres = Math.floor(canvas.width / (barre + espace));
+  const niveaux = new Array(nbBarres).fill(0);
+  const etat = { niveau: 0, dernierSon: Date.now() };
+  let frame = 0, dernierAjout = 0;
+
+  const dessiner = (instant) => {
+    analyser.getByteTimeDomainData(echantillons);
+    let somme = 0;
+    for (const v of echantillons) { const x = (v - 128) / 128; somme += x * x; }
+    etat.niveau = Math.min(1, Math.sqrt(somme / echantillons.length) * 4); // voix normale ≈ 0,3 à 0,6
+    if (etat.niveau > VU_SILENCE) etat.dernierSon = Date.now();
+    if (instant - dernierAjout > 60) { niveaux.push(etat.niveau); niveaux.shift(); dernierAjout = instant; } // ≈ 16 barres/s
+    const style = getComputedStyle(canvas); // couleurs du thème (mode sombre compris)
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    niveaux.forEach((n, i) => {
+      const hauteur = Math.max(2, n * canvas.height);
+      ctx.fillStyle = (n > VU_FORT ? style.getPropertyValue("--danger")
+        : n > VU_SILENCE ? style.color : style.getPropertyValue("--line")).trim();
+      ctx.fillRect(i * (barre + espace), (canvas.height - hauteur) / 2, barre, hauteur);
+    });
+    frame = requestAnimationFrame(dessiner);
+  };
+  frame = requestAnimationFrame(dessiner);
+  etat.arreter = () => { cancelAnimationFrame(frame); audio.close().catch(() => {}); };
+  return etat;
+}
+
 function recorderPane(onAudio) {
   const status = h("span", { class: "who", role: "status" }, "Prêt.");
+  const ondes = h("canvas", { class: "vu", width: 320, height: 48, hidden: true, "aria-hidden": "true" });
+  let vu = null;
+  const arreterOndes = () => { if (vu) vu.arreter(); vu = null; ondes.hidden = true; };
   const preview = h("audio", { controls: true, hidden: true });
   let mr = null, chunks = [], stream = null, t0 = 0, timer = null;
   const start = h("button", { class: "btn", type: "button" }, "Démarrer l'enregistrement");
@@ -581,7 +626,7 @@ function recorderPane(onAudio) {
       chunks = []; onAudio(null); preview.hidden = true;
       mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       mr.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop()); clearInterval(timer); recordingNow = false;
+        stream.getTracks().forEach((t) => t.stop()); clearInterval(timer); recordingNow = false; arreterOndes();
         start.disabled = false; stop.disabled = true;
         const type = mr.mimeType || mime || "audio/webm";
         const blob = new Blob(chunks, { type });
@@ -599,20 +644,29 @@ function recorderPane(onAudio) {
       };
       // Données transmises toutes les secondes plutôt qu'en un seul bloc à la fin : plus robuste.
       mr.start(1000); recordingNow = true; t0 = Date.now(); start.disabled = true; stop.disabled = false;
-      timer = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); status.textContent = `Enregistrement… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 500);
+      ondes.hidden = false;
+      try { vu = voiceMeter(stream, ondes); } catch { vu = null; } // les ondes sont un plus : jamais bloquantes
+      timer = setInterval(() => {
+        const s = Math.floor((Date.now() - t0) / 1000);
+        let alerte = "";
+        if (vu && Date.now() - vu.dernierSon > 4000) alerte = " — 🔇 Je ne vous entends pas : vérifiez que le micro n'est pas coupé.";
+        else if (vu && vu.niveau > VU_FORT) alerte = " — 📢 Très fort : éloignez un peu le micro.";
+        status.textContent = `Enregistrement… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${alerte}`;
+      }, 500);
     } catch { status.textContent = "Micro inaccessible : autorisez-le dans le navigateur."; }
   });
   stop.addEventListener("click", () => mr && mr.state !== "inactive" && mr.stop());
   // Arrête tout (enregistrement, micro, minuteur, aperçu) et remet le panneau à zéro.
   const reset = () => {
-    clearInterval(timer); recordingNow = false;
+    clearInterval(timer); recordingNow = false; arreterOndes();
     if (mr && mr.state !== "inactive") { mr.onstop = null; mr.stop(); }
     if (stream) stream.getTracks().forEach((t) => t.stop());
     mr = null; stream = null; chunks = [];
     if (preview.src) { URL.revokeObjectURL(preview.src); preview.removeAttribute("src"); }
     preview.hidden = true; start.disabled = false; stop.disabled = true; status.textContent = "Prêt.";
   };
-  const root = h("div", {}, h("div", { class: "row" }, start, stop, status), h("div", { style: "margin-top:.6rem" }, preview));
+  const root = h("div", {}, h("div", { class: "row" }, start, stop, status), ondes,
+    h("div", { style: "margin-top:.6rem" }, preview));
   root.reset = reset;
   return root;
 }

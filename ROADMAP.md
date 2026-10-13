@@ -208,6 +208,11 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   Fait : `richText()` dans le chat (gras, listes, titres affichés en gras), construit en nœuds DOM sans HTML brut ;
   consigne de mise en forme dans le prompt de Jarvis ; test anti-injection précisé (`.innerHTML`, `.outerHTML`,
   `insertAdjacentHTML`, `document.write`). 199 ✓. ⚠️ Rendu à vérifier dans le navigateur.
+- [x] **5.8** Ondes de la voix pendant l'enregistrement (demande du propriétaire, « comme WhatsApp ») : barres qui
+  défilent selon le volume (Web Audio, rien n'est envoyé), alerte « je ne vous entends pas » après 4 s de silence et
+  « très fort » en cas de saturation. Corrections issues du test réel : page « Modifier le dossier », affichage du
+  brouillon (h() et propriétés en lecture seule), consigne de consentement, mode `AUDIO_TRAITEMENT_LOCAL`.
+  Parcours principal **validé en réel** le 13/10 : enregistrement → Whisper local (11 s) → Claude → brouillon.
 - [x] **5.3** Front : sortir les styles inline de Jarvis vers `style.css` (ses couleurs blanches écrites en dur le
   rendent **illisible en mode sombre**, alors que le reste de l'interface le gère), états de chargement et d'erreur,
   affichage tablette/mobile. Nécessite une vérification à l'œil par le propriétaire.

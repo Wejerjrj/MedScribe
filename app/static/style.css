@@ -65,6 +65,8 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .tag.error { border-color: var(--danger); color: var(--danger); }
 .tag.processing { border-color: var(--accent); color: var(--accent); }
 .rec { display: flex; align-items: center; gap: .6rem; }
+/* Ondes de la voix pendant l'enregistrement (voiceMeter dans app.js) : couleur = accent du thème */
+.vu { display: block; width: 100%; max-width: 320px; height: 48px; margin-top: .6rem; color: var(--accent); }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s infinite; }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 @keyframes pulse { 50% { opacity: .25; } }

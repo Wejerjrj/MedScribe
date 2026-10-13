@@ -1,7 +1,7 @@
 """Aperçu de l'interface : captures d'écran de chaque page à plusieurs largeurs + détection d'anomalies.
 
 Lance une démo JETABLE (base SQLite temporaire, mode démo, IA simulée : aucune donnée réelle, aucun appel payant),
-la pilote avec Chrome (ou Edge) déjà installé, enregistre les captures et signale :
+la pilote avec Chrome (ou Edge) déjà installé, enregistre les captures (4 largeurs + mode sombre) et signale :
   - du texte cassé (« [object ... », « undefined », « NaN ») ;
   - un débordement horizontal (la page est plus large que la fenêtre) ;
   - les erreurs JavaScript de la page.
@@ -21,7 +21,8 @@ import urllib.request
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-LARGEURS = (1440, 1024, 800, 390)  # grand écran, portable zoomé, petite fenêtre, téléphone
+# Grand écran, portable zoomé, petite fenêtre, téléphone ; puis grand écran en mode sombre.
+AFFICHAGES = ((1440, "light"), (1024, "light"), (800, "light"), (390, "light"), (1440, "dark"))
 PATIENTS = [("Bernard", "Louise", "F"), ("Moreau", "Hugo", "M"), ("Laurent", "Chloé", "F"), ("Garcia", "Nathan", "M"),
             ("Roux", "Emma", "F"), ("Fournier", "Léo", "M"), ("Girard", "Manon", "F")]
 TEXTE_CASSE = ("[object ", "undefined", "NaN")
@@ -92,16 +93,32 @@ def _parcours(page, url: str):
         page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
         page.wait_for_selector("text=Nouvelle consultation")
 
+    def modifier():
+        page.locator("button", has_text="Modifier le dossier").first.evaluate("b => b.click()")
+        page.wait_for_selector("text=Enregistrer le dossier")
+
     def consultation():
+        page.go_back()
+        page.wait_for_selector("text=Nouvelle consultation")
         page.locator(".clist button").first.evaluate("b => b.click()")
         page.wait_for_selector(".paper")
+
+    def menu():
+        """Petit écran : le menu s'ouvre en tiroir (bouton ☰). Rien à capturer si le menu est déjà affiché à gauche."""
+        page.evaluate("location.hash = '#/'")
+        page.wait_for_selector("#plist li button")
+        if not page.is_visible(".menu-btn"):
+            return "ignorer"
+        page.click(".menu-btn")
+        page.wait_for_timeout(300)
 
     def jarvis():
         page.evaluate("location.hash = '#/'")
         page.locator(".jarvis-fab").evaluate("b => b.click()")
         page.wait_for_selector(".jarvis-panel:not([hidden])")
 
-    return [("connexion", connexion), ("accueil", accueil), ("patient", patient), ("consultation", consultation),
+    return [("connexion", connexion), ("accueil", accueil), ("menu", menu), ("patient", patient), ("modifier", modifier),
+            ("consultation", consultation),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("jarvis", jarvis)]
 
@@ -128,20 +145,23 @@ def main() -> int:
         try:
             with sync_playwright() as p:
                 navigateur = _navigateur(p)
-                for largeur in LARGEURS:
-                    page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800})
+                for largeur, theme in AFFICHAGES:
+                    page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800},
+                                               color_scheme=theme)
+                    prefixe = f"{largeur}{'_sombre' if theme == 'dark' else ''}"
                     erreurs = []
                     page.on("pageerror", lambda e, erreurs=erreurs: erreurs.append(str(e)))
                     for nom, action in _parcours(page, url):
                         erreurs.clear()
                         try:
-                            action()
+                            if action() == "ignorer":
+                                continue
                             page.wait_for_timeout(400)
                         except Exception as e:  # écran inaccessible à cette largeur : c'est aussi une anomalie
-                            problemes.append(f"{largeur} px · {nom} : impossible d'afficher l'écran ({e})")
+                            problemes.append(f"{prefixe} · {nom} : impossible d'afficher l'écran ({e})")
                             continue
-                        page.screenshot(path=str(sortie / f"{largeur}_{nom}.png"), full_page=True)
-                        problemes += [f"{largeur} px · {nom} : {a}" for a in _anomalies(page, erreurs)]
+                        page.screenshot(path=str(sortie / f"{prefixe}_{nom}.png"), full_page=True)
+                        problemes += [f"{prefixe} · {nom} : {a}" for a in _anomalies(page, erreurs)]
                     page.close()
                 navigateur.close()
         finally:

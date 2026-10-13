@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 faite. **339 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8.1 faites. **339 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : 6.2 (mise en ligne)**
+**Prochaine étape recommandée : avis du propriétaire sur la nouvelle interface (8.1), puis 8.2 et 6.2 (mise en ligne)**
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -377,6 +377,30 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   médecin, consultation ; le nom saisi n'est pas conservé). Tests existants adaptés (constante `CONSENTEMENT`).
   18 tests, 311 ✓. Limite : cela prouve qu'un nom identique au dossier a été saisi sur le poste du médecin, pas qui
   l'a tapé ; le texte d'information remis au patient reste à faire valider par le juriste (6.3d).
+
+## Phase 8 — Interface (retour du propriétaire, 14/10/2026)
+
+« J'aime toutes les fonctionnalités, mais le site n'est pas bien organisé côté design : ça fait trop bazar, et la
+liste des patients devrait être à gauche comme un menu. »
+
+- [x] **8.0 Voir l'interface.** Outil `tools/apercu_ui.py` : démo jetable (IA simulée, gratuit), captures de chaque
+  écran à 4 largeurs + mode sombre avec le Chrome installé (Playwright), détection du texte cassé, du débordement
+  horizontal et des erreurs JS (vérifié : il détecte un bug réintroduit). Premier constat : 🔴 la fiche patient
+  affichait « [object HTMLElement] » à la place du dossier médical (bug de 7.2, invisible pour les tests) → corrigé ;
+  sous 860 px de large, la liste des patients passait **au-dessus** du contenu, coupée après 3 noms.
+- [x] **8.1 Refonte de la mise en page.** Menu de gauche sombre et fixe (logo, recherche, « + Nouveau patient »,
+  patients avec initiales, âge et sexe, nombre de patients, carte du médecin connecté avec « Mon compte » /
+  « Déconnexion ») ; sur petit écran (< 760 px) il devient un tiroir ouvert par ☰ au lieu de pousser le contenu.
+  Accueil avec cartes (nouveau patient, Jarvis, mon compte). Fiche patient : en-tête (avatar, identité, âge, toutes
+  les actions groupées), bandeau des allergies, deux colonnes (consultation + historique / dossier médical).
+  Consultation : sections « Compte-rendu » / « Ordonnance » et **barre d'actions collante** (Enregistrer, Valider, PDF
+  toujours visibles pendant la relecture). En-têtes de page communs, titres en sans-serif, liens « ← Retour »,
+  bandeau de démo fixe. Corrigés en route : bouton « Envoyer » de Jarvis coupé, étiquette « Validée » étirée, bouton
+  de Jarvis invisible en mode sombre. Vérifié sur les captures (1440, 1024, 800, 390 px, sombre). 339 ✓.
+  ⚠️ À valider par le propriétaire sur son écran (goût, habitudes) : itérations possibles.
+- [ ] **8.2** (proposé) La liste des patients du menu renvoie le dossier médical complet de **chaque** patient
+  (allergies, n° de sécurité sociale...) alors qu'elle n'affiche que nom, âge et sexe : renvoyer une version allégée
+  (minimisation des données, RGPD).
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

@@ -119,6 +119,7 @@ function profilPanel() {
       e.preventDefault();
       try {
         me = await api("/auth/profil", { method: "PUT", json: profil.valeurs() });
+        carteMedecin(); // nom et spécialité en bas du menu
         flash(msg, "Profil enregistré.", "ok");
       } catch (err) { flash(msg, err.message, "err"); }
     } }, profil.champs, msg, h("button", { class: "btn", type: "submit" }, "Enregistrer mon profil")));
@@ -237,22 +238,47 @@ function renderShell() {
   const search = h("input", { type: "search", placeholder: "Rechercher un patient", "aria-label": "Rechercher un patient",
     oninput: () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadPatients(search.value), 250); } });
   
+  // Menu de gauche (étape 8.1) : toujours à gauche ; sur petit écran, il devient un tiroir ouvert par ☰.
+  const menu = (ouvert) => document.querySelector(".shell").classList.toggle("menu-ouvert", ouvert);
   $app.replaceChildren(h("div", { class: "shell" },
-    h("nav", { class: "side", "aria-label": "Patients" },
-      h("header", {},
-        h("span", { class: "brand" }, "MedScribe"),
-        h("div", { class: "row" },
-          h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/securite"; } }, "Mon compte"),
-          h("button", { class: "btn ghost small", onclick: () => logout() }, "Déconnexion"))
-      ),
+    h("header", { class: "topbar" },
+      h("button", { class: "menu-btn", type: "button", "aria-label": "Ouvrir le menu", onclick: () => menu(true) }, "☰"),
+      marque()),
+    h("nav", { class: "side", "aria-label": "Menu principal" },
+      h("div", { class: "side-head" }, marque(),
+        h("button", { class: "menu-close", type: "button", "aria-label": "Fermer le menu", onclick: () => menu(false) }, "✕")),
       search,
-      h("button", { class: "btn", onclick: () => { location.hash = "#/new"; } }, "Nouveau patient"),
-      h("ul", { class: "plist", id: "plist" })),
+      h("button", { class: "btn side-new", onclick: () => { location.hash = "#/new"; } }, "+ Nouveau patient"),
+      h("div", { class: "side-label", id: "plist-titre" }, "Patients"),
+      h("ul", { class: "plist", id: "plist", "aria-labelledby": "plist-titre" }),
+      h("div", { class: "side-foot" },
+        h("div", { class: "side-doc", id: "side-doc" }),
+        h("div", { class: "side-links" },
+          h("button", { class: "side-link", type: "button", onclick: () => { location.hash = "#/securite"; } }, "Mon compte"),
+          h("button", { class: "side-link", type: "button", onclick: () => logout() }, "Déconnexion")))),
+    h("div", { class: "voile", onclick: () => menu(false) }),
     h("main", { class: "main", id: "main" })));
-    
+  carteMedecin();
   loadPatients();
   route();
   initJarvis();
+}
+
+const marque = () => h("span", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }, "M"), "MedScribe");
+
+// Médecin connecté, en bas du menu (mis à jour quand il modifie son profil).
+function carteMedecin() {
+  const el = document.getElementById("side-doc");
+  if (el && me) el.replaceChildren(h("strong", {}, "Dr " + me.full_name), h("span", {}, me.specialty || ""));
+}
+
+const initiales = (p) => ((p.prenom || "")[0] || "") + ((p.nom || "")[0] || "");
+function age(dateNaissance) {
+  if (!dateNaissance) return "";
+  const n = new Date(dateNaissance + "T00:00:00"), auj = new Date();
+  let a = auj.getFullYear() - n.getFullYear();
+  if (auj.getMonth() < n.getMonth() || (auj.getMonth() === n.getMonth() && auj.getDate() < n.getDate())) a -= 1;
+  return a + " ans";
 }
 
 async function loadPatients(q = "") {
@@ -262,8 +288,12 @@ async function loadPatients(q = "") {
   try {
     const patients = await api("/patients?q=" + encodeURIComponent(q));
     if (seq !== listSeq) return; // une recherche plus récente a été lancée entre-temps
+    document.getElementById("plist-titre").textContent = q ? `Résultats (${patients.length})` : `Patients (${patients.length})`;
     list.replaceChildren(...patients.map((p) => h("li", {},
-      h("button", { type: "button", "data-id": p.id, onclick: () => { location.hash = "#/p/" + p.id; } }, `${p.nom.toUpperCase()} ${p.prenom}`))));
+      h("button", { type: "button", "data-id": p.id, onclick: () => { location.hash = "#/p/" + p.id; } },
+        h("span", { class: "avatar", "aria-hidden": "true" }, initiales(p)),
+        h("span", { class: "pl-txt" }, h("span", { class: "pl-nom" }, `${p.nom.toUpperCase()} ${p.prenom}`),
+          h("span", { class: "pl-meta" }, [age(p.date_naissance), { F: "Femme", M: "Homme" }[p.sexe]].filter(Boolean).join(" · ")))))));
     if (!patients.length) list.append(h("li", { class: "who" }, q ? "Aucun résultat." : "Aucun patient pour l'instant."));
     markActive();
   } catch (e) { if (seq === listSeq) list.replaceChildren(h("li", { class: "msg err" }, e.message)); }
@@ -287,6 +317,8 @@ async function route() {
   copilotListeners = [];
   
   const [, kind, id] = location.hash.split("/");
+  const shell = document.querySelector(".shell");
+  if (shell) shell.classList.remove("menu-ouvert"); // petit écran : le tiroir se ferme quand on change de page
   // Rendu dans un conteneur détaché : si l'utilisateur navigue pendant le chargement, ce rendu périmé est jeté
   // au lieu de s'empiler dans la page.
   const stage = h("div", {});
@@ -297,14 +329,7 @@ async function route() {
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
     else if (kind === "edit") { viewEditPatient(stage, await api("/patients/" + +id)); active = +id; }
-    else {
-      // Compte créé avant l'étape 7.4 : sans profil, les PDF et les documents de Jarvis restent incomplets.
-      if (!me.profil_complet) stage.append(h("div", { class: "panel", role: "note" },
-        h("p", {}, "Complétez votre profil professionnel (adresse du cabinet, téléphone) : il apparaît sur vos PDF "
-          + "et Jarvis s'en sert pour remplir certificats et courriers."),
-        h("button", { class: "btn", onclick: () => { location.hash = "#/securite"; } }, "Compléter mon profil")));
-      stage.append(h("p", { class: "empty" }, "Sélectionnez un patient ou créez-en un nouveau."));
-    }
+    else viewAccueil(stage);
   } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   if (seq !== routeSeq) return;
   activePatient = active;
@@ -313,6 +338,32 @@ async function route() {
   markActive();
 }
 window.addEventListener("hashchange", route);
+
+// En-tête commun des pages : titre (+ sous-titre) à gauche, actions à droite.
+function enTete(titre, sousTitre, ...actions) {
+  return h("div", { class: "page-head" },
+    h("div", {}, h("h1", {}, titre), sousTitre && h("p", { class: "who" }, sousTitre)),
+    actions.length ? h("div", { class: "row" }, actions) : null);
+}
+
+function viewAccueil(main) {
+  const jour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const carte = (titre, texte, action) => h("button", { class: "carte", type: "button", onclick: action },
+    h("strong", {}, titre), h("span", {}, texte));
+  main.append(enTete(`Bonjour Dr ${me.full_name}`, jour.charAt(0).toUpperCase() + jour.slice(1)));
+  // Compte créé avant l'étape 7.4 : sans profil, les PDF et les documents de Jarvis restent incomplets.
+  if (!me.profil_complet) main.append(h("div", { class: "panel note-panel", role: "note" },
+    h("p", {}, "Complétez votre profil professionnel (adresse du cabinet, téléphone) : il apparaît sur vos PDF "
+      + "et Jarvis s'en sert pour remplir certificats et courriers."),
+    h("button", { class: "btn", onclick: () => { location.hash = "#/securite"; } }, "Compléter mon profil")));
+  main.append(h("div", { class: "cartes" },
+    carte("+ Nouveau patient", "Créer un dossier : identité, allergies, antécédents.", () => { location.hash = "#/new"; }),
+    carte("Jarvis", "Votre assistant : prescrire, rédiger un certificat, retrouver l'historique d'un patient.",
+      () => { const fab = document.querySelector(".jarvis-fab"); if (fab) fab.click(); }),
+    carte("Mon compte", "Profil professionnel, mot de passe, double authentification, archives.",
+      () => { location.hash = "#/securite"; })),
+    h("p", { class: "who" }, "Choisissez un patient dans le menu de gauche pour ouvrir son dossier."));
+}
 
 // ---------- Mon compte : préférences de rédaction, mot de passe, double authentification ----------
 // Dossiers archivés (conservation légale) : consultables et restaurables.
@@ -389,7 +440,7 @@ async function viewSecurity(main) {
   me = await api("/auth/me"); // état à jour (activée ou non)
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
-  main.append(h("h2", {}, "Mon compte"), profilPanel(),
+  main.append(enTete("Mon compte", "Dr " + me.full_name + " · " + me.email), profilPanel(),
     h("p", { class: "who" }, "Les préférences de rédaction de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️)."),
     panel, passwordPanel(), await archivesPanel());
 
@@ -508,8 +559,9 @@ function formulairePatient(main, patient) {
   const msg = h("p", { class: "msg", role: "alert" });
   const retour = patient ? "#/p/" + patient.id : "#/";
   main.append(
-    patient && h("button", { class: "btn ghost small", style: "margin-bottom:1rem;", onclick: () => { location.hash = retour; } }, "← Retour au dossier"),
-    h("h2", {}, patient ? "Modifier le dossier" : "Nouveau patient"),
+    patient && h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } }, "← Retour au dossier"),
+    enTete(patient ? `Modifier le dossier de ${p.prenom} ${p.nom.toUpperCase()}` : "Nouveau patient",
+      "Identité et informations médicales permanentes (allergies, antécédents, traitements de fond)."),
     h("form", { class: "panel", onsubmit: async (e) => {
       e.preventDefault();
       try {
@@ -547,7 +599,7 @@ function resumeDossier(p) {
       .filter(Boolean).join(" · ")],
     ["Groupe sanguin", p.groupe_sanguin], ["Médecin traitant", p.medecin_traitant], ["N° sécurité sociale", p.numero_secu],
   ].filter(([, v]) => v);
-  return h("section", { class: "panel" }, h("h3", {}, "Dossier médical"),
+  return h("section", { class: "panel dossier-panel" }, h("h3", {}, "Dossier médical"),
     lignes.length ? h("dl", { class: "dossier" }, lignes.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))
       : h("p", { class: "who" }, "Dossier médical non renseigné : « Modifier le dossier » pour le compléter."));
 }
@@ -631,47 +683,50 @@ async function viewPatient(main, id) {
     } catch (err) { if (stillHere()) { flash(msg, err.message, "err"); refresh(); } }
   });
 
-  // Construction de l'affichage du Profil
+  // En-tête de la fiche (étape 8.1) : identité, allergies et toutes les actions au même endroit ; en dessous, deux
+  // colonnes : la consultation (ce qu'on fait maintenant) à gauche, le dossier permanent à droite.
   const sexe = { F: "Femme", M: "Homme" }[p.sexe];
-  let profilInfos = [p.date_naissance && "Né(e) le " + fmtDay(p.date_naissance), sexe, p.telephone, p.adresse].filter(Boolean).join(" · ");
-  
+  const identite = [p.date_naissance && `${age(p.date_naissance)} (né(e) le ${fmtDay(p.date_naissance)})`, sexe,
+    p.telephone, p.adresse].filter(Boolean).join(" · ");
+  const STATUTS = { validated: "Validée", processing: "Analyse IA...", error: "Erreur", draft: "Brouillon" };
+
   main.append(
-    h("div", { class: "row", style: "justify-content:space-between; align-items:flex-start;" },
-      h("div", {}, 
-        h("h2", { style: "margin-bottom:5px;" }, `${p.nom.toUpperCase()} ${p.prenom}`),
-        h("div", { class: "who", style: "margin-bottom:10px;" }, profilInfos),
-        bandeauAllergies(p),
-        // Une vraie page (#/edit/<id>) : le formulaire s'affiche dans la page, et « Retour » / « Sauvegarder »
-        // ramènent au dossier. (Avant, il était dessiné dans un conteneur temporaire jamais affiché : bouton sans effet.)
-        h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/edit/" + id; } }, "Modifier le dossier")
-      ),
-      h("div", { class: "row" },
+    h("div", { class: "fiche-tete" },
+      h("span", { class: "avatar grand", "aria-hidden": "true" }, initiales(p)),
+      h("div", { class: "fiche-id" },
+        h("h1", {}, `${p.prenom} ${p.nom.toUpperCase()}`),
+        h("p", { class: "who" }, identite || "Identité à compléter : « Modifier le dossier ».")),
+      h("div", { class: "row fiche-actions" },
+        h("button", { class: "btn small", onclick: () => { location.hash = "#/edit/" + id; } }, "Modifier le dossier"),
         h("button", { class: "btn ghost small", onclick: async () => {
           try { download(new Blob([JSON.stringify(await api(`/patients/${id}/export`), null, 2)], { type: "application/json" }), `patient_${id}.json`); }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, "Exporter le dossier"),
+        } }, "Exporter"),
         h("button", { class: "btn danger small", onclick: async () => {
           if (!confirm("Retirer ce patient de votre liste ? S'il a des consultations validées, son dossier est archivé " +
             "(conservation légale, restaurable depuis « Mon compte ») ; sinon il est supprimé définitivement.")) return;
           try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, "Supprimer")
-      )
-    ),
-    resumeDossier(p),
-    h("section", { class: "panel" }, h("h3", {}, "Nouvelle consultation"),
-      h("div", { style: "margin-bottom:.75rem" },
-        h("label", { for: "consent" }, "Consentement du patient : il écrit lui-même son nom complet, tel qu'il figure au "
-          + "dossier, pour accepter l'enregistrement et le traitement par IA."),
-        consent, consentEtat),
-      tabs, panes.rec, panes.file, panes.text,
-      h("div", { class: "row", style: "margin-top:.6rem" }, go), msg),
-    h("section", { class: "panel" }, h("h3", {}, "Historique"),
-      p.consultations.length
-        ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {}, h("button", { onclick: () => { location.hash = "#/c/" + c.id; } },
-            h("span", {}, `${fmtDate(c.created_at)} — ${c.motif || (c.status === "processing" ? "Génération en cours..." : "Sans motif")}`),
-            h("span", { class: "tag " + c.status }, c.status === "validated" ? "Validée" : (c.status === "processing" ? "Analyse IA..." : (c.status === "error" ? "Erreur" : "Brouillon")))))))
-        : h("p", { class: "who" }, "Aucune consultation. Enregistrez la première ci-dessus.")));
+        } }, "Supprimer"))),
+    bandeauAllergies(p),
+    h("div", { class: "fiche" },
+      h("div", {},
+        h("section", { class: "panel" }, h("h3", {}, "Nouvelle consultation"),
+          h("div", { class: "consent" },
+            h("label", { for: "consent" }, "Consentement du patient : il écrit lui-même son nom complet, tel qu'il figure "
+              + "au dossier, pour accepter l'enregistrement et le traitement par IA."),
+            consent, consentEtat),
+          tabs, panes.rec, panes.file, panes.text,
+          h("div", { class: "row", style: "margin-top:.6rem" }, go), msg),
+        h("section", { class: "panel" }, h("h3", {}, "Historique des consultations"),
+          p.consultations.length
+            ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {},
+                h("button", { onclick: () => { location.hash = "#/c/" + c.id; } },
+                  h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(c.created_at)),
+                    h("span", {}, c.motif || (c.status === "processing" ? "Génération en cours..." : "Sans motif"))),
+                  h("span", { class: "tag " + c.status }, STATUTS[c.status] || c.status)))))
+            : h("p", { class: "who" }, "Aucune consultation. Enregistrez la première ci-dessus."))),
+      resumeDossier(p)));
   main.releaseMic = panes.rec.reset;
   show("rec");
   return id;
@@ -952,7 +1007,7 @@ function complementsField(c) {
     } catch (e) { flash(msg, e.message, "err"); }
   } }, "Ajouter le complément");
   return h("div", { id: "c-complements" },
-    h("h3", { style: "margin-top:1.5rem" }, "Compléments après validation"),
+    h("h3", { class: "section" }, "Compléments après validation"),
     h("p", { class: "who" }, "Informations apprises après la consultation. Le compte-rendu validé ci-dessus reste inchangé ; "
       + "les compléments apparaissent datés dans le PDF du compte-rendu."),
     list, zone, h("div", { class: "row" }, ajouter), msg);
@@ -963,7 +1018,7 @@ async function viewConsultation(main, id) {
 
   if (c.status === "processing") {
     main.append(
-      h("p", {}, h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "Retour au patient")),
+      h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "← Retour au dossier du patient"),
       h("div", { class: "panel", style: "text-align: center; padding: 3rem;" },
         h("h3", {}, "Analyse de la consultation en cours..."),
         h("p", { class: "who" }, "L'intelligence artificielle rédige le compte-rendu. Veuillez patienter.")
@@ -977,7 +1032,7 @@ async function viewConsultation(main, id) {
     const errMsg = h("p", { class: "msg err", role: "alert" },
       (c.warnings && c.warnings[0]) || "L'IA a rencontré une erreur lors de l'analyse.");
     main.append(
-      h("p", {}, h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "Retour au patient")),
+      h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "← Retour au dossier du patient"),
       h("div", { class: "panel" },
         h("h3", {}, "L'analyse a échoué"), errMsg,
         h("p", { class: "who" }, "Supprimez cette tentative puis relancez l'enregistrement ou collez la transcription."),
@@ -1017,31 +1072,34 @@ async function viewConsultation(main, id) {
     : [h("p", { class: "good" }, "Chaque citation de l'IA a été retrouvée dans la transcription.")];
 
   main.append(
-    h("p", {}, h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "Retour au patient")),
+    h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } },
+      "← Retour au dossier du patient"),
     h("div", { class: "sheet" },
       h("article", { class: "paper" },
-        h("div", { class: "row", style: "justify-content:space-between" },
-          h("h2", {}, "Consultation du " + fmtDate(c.created_at)),
+        h("div", { class: "page-head" },
+          h("h1", {}, "Consultation du " + fmtDate(c.created_at)),
           h("span", { class: "tag " + c.status }, locked ? "Validée le " + fmtDate(c.validated_at) : "Brouillon à relire")),
+        h("h3", { class: "section" }, "Compte-rendu"),
         textField("Motif de consultation", cr, "motif_consultation", locked, "c-motif"),
         // Ancien champ (comptes-rendus d'avant l'étape 7.2) : affiché seulement s'il existe ; le dossier patient le remplace.
         cr.historique_medical && textField("Antécédents (ancien compte-rendu)", cr, "historique_medical", locked, "c-hist"),
         listField("Symptômes", cr.symptomes, locked, "c-sympt"),
         textField("Diagnostic présumé", cr, "diagnostic_presume", locked, "c-diag"),
-        h("h3", { style: "margin-top:1.5rem" }, "Ordonnance"),
-        medsField(od.medicaments, locked), 
+        h("h3", { class: "section" }, "Ordonnance"),
+        medsField(od.medicaments, locked),
         listField("Examens à réaliser", od.examens_a_realiser, locked, "c-exam"),
         textField("Recommandations", od, "recommandations_generales", locked, "c-reco"),
         locked && complementsField(c),
         c.transcription && h("details", {}, h("summary", {}, "Transcription source"), h("div", { class: "transcript" }, c.transcription)),
-        h("div", { class: "row" }, buttons, h("button", { class: "btn danger", onclick: async () => {
+        // Barre d'actions collante (étape 8.1) : toujours visible pendant la relecture d'un long compte-rendu.
+        h("div", { class: "barre-actions" }, h("div", { class: "row" }, buttons, h("button", { class: "btn danger", onclick: async () => {
           // Validée = dossier médical : archivée (conservée, restaurable). Brouillon : supprimé définitivement.
           if (!confirm(locked
             ? "Archiver cette consultation validée ? Elle sera masquée mais conservée (dossier médical), restaurable depuis « Mon compte »."
             : "Supprimer définitivement ce brouillon ?")) return;
           try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, locked ? "Archiver" : "Supprimer")), msg),
+        } }, locked ? "Archiver" : "Supprimer")), msg)),
       h("aside", { class: "margin", "aria-label": "Contrôles de l'IA" },
         h("h3", {}, "Contrôles de l'IA"), warnings,
         h("p", { class: "who" }, `Brouillon généré par IA (${c.model || "?"}, prompt ${c.prompt_version || "?"}). Vous restez responsable du contenu.`))));
@@ -1307,6 +1365,9 @@ async function boot() {
     $banner.hidden = false;
     $banner.textContent = "Mode démo : données fictives uniquement" + (config.llm_backend === "stub" ? ", IA simulée. " : ". ")
       + (config.demo_email ? `Identifiants : ${config.demo_email} / ${config.demo_password}. ` : "") + "Ne saisissez aucune information réelle.";
+    // Le menu fixe se place sous le bandeau (sa hauteur change selon la largeur de l'écran).
+    const mesurer = () => document.documentElement.style.setProperty("--bandeau", $banner.offsetHeight + "px");
+    mesurer(); window.addEventListener("resize", mesurer);
   }
   const reset = /^#\/reinitialiser\/([\w-]+)$/.exec(location.hash); // lien « mot de passe oublié » reçu par e-mail
   if (reset) { renderReset(reset[1]); return; }

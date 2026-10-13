@@ -110,7 +110,11 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   le patient appartient au médecin connecté (même réponse qu'un patient inexistant). **2e bug découvert par les tests** :
   `ajouter_medicament` / `ajouter_symptome` annonçaient l'ajout sans rien enregistrer (copie superficielle → SQLAlchemy ne
   voyait aucun changement) ; corrigé par copie profonde. `tests/test_jarvis.py` : 7 tests à travers la vraie API. 106 ✓.
-- [ ] **3.2** `supprimer_patient` efface sans confirmation sur une simple phrase. → Jarvis *propose*, le front demande confirmation, l'API exécute.
+- [x] **3.2** `supprimer_patient` efface sans confirmation sur une simple phrase. → Jarvis *propose*, le front demande confirmation, l'API exécute.
+  Fait : Jarvis renvoie `status: "confirmation"` (nom du patient, « irréversible ») sans rien effacer ; le chat affiche
+  [Annuler] [Supprimer définitivement] ; seul ce clic appelle `DELETE /api/patients/{id}` (isolation + journal d'audit).
+  Tests serveur : rien n'est effacé sans confirmation, la suppression confirmée est journalisée (108 ✓).
+  ⚠️ Front non testé en navigateur (pas de Node ni de navigateur automatisé sur le PC) : à vérifier à la main.
 - [ ] **3.3** Toutes les actions de Jarvis passent par le journal d'audit et refusent une consultation validée.
 - [ ] **3.4** Antécédents lus **en base** (aujourd'hui envoyés par le navigateur, donc falsifiables) ; ne plus renvoyer `str(e)` au client ; limiteur de débit sur `/copilot/chat` ; `role` limité à user/assistant.
 - [ ] **3.5** Vraie boucle d'outils (plusieurs appels successifs), type d'image réel (pas toujours JPEG).

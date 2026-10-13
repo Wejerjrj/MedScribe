@@ -548,12 +548,16 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
             if patient is None:
                 return {"status": "error", "reply": "⚠️ Patient introuvable dans vos dossiers.", "action": None}
 
-            # --- SUPPRESSION DE PATIENT ---
+            # --- SUPPRESSION DE PATIENT : Jarvis propose, le médecin confirme, l'API exécute ---
+            # Effacement définitif d'un dossier médical : jamais sur une simple phrase (malentendu, hallucination).
+            # Le front affiche une confirmation explicite ; seul le clic du médecin appelle DELETE /api/patients/{id}
+            # (route qui vérifie l'appartenance et journalise l'effacement).
             if action_name == "supprimer_patient":
-                db.delete(patient)
-                db.commit()
-                return {"status": "action", "reply": f"🗑️ Le patient {patient.prenom} {patient.nom} a été supprimé.",
-                        "action": action_name, "payload": arguments}
+                nom_complet = f"{patient.prenom} {patient.nom}"
+                return {"status": "confirmation", "action": action_name,
+                        "reply": f"Voulez-vous vraiment supprimer définitivement le dossier de {nom_complet}, "
+                                 "avec toutes ses consultations ? Cette action est irréversible.",
+                        "payload": {"patient_id": patient.id, "patient": nom_complet}}
 
             if action_name == "ajouter_medicament":
                 nom_med = arguments.get("nom", "")

@@ -643,6 +643,38 @@ function initJarvis() {
     msgBox.scrollTop = msgBox.scrollHeight;
   };
 
+  // Action irréversible proposée par Jarvis (suppression d'un dossier) : rien n'est fait sans le clic du médecin.
+  const askConfirmation = (res) => {
+    const { patient_id: pid, patient } = res.payload || {};
+    const btnStyle = "border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600;";
+    const cancel = h("button", { type: "button", style: btnStyle + "background: #e2e8f0; color: #0f172a;" }, "Annuler");
+    const confirmBtn = h("button", { type: "button", style: btnStyle + "background: #b91c1c; color: #fff;" },
+      "Supprimer définitivement");
+    const done = (text) => { cancel.disabled = confirmBtn.disabled = true; addMsg("ai", text); };
+    cancel.addEventListener("click", () => {
+      done("Suppression annulée. Le dossier de " + patient + " est conservé.");
+      history.push({ role: "assistant", content: "Suppression annulée par le médecin." });
+    });
+    confirmBtn.addEventListener("click", async () => {
+      cancel.disabled = confirmBtn.disabled = true; // pas de double suppression sur un double-clic
+      try {
+        await api("/patients/" + pid, { method: "DELETE" });
+        done("🗑️ Le dossier de " + patient + " a été supprimé.");
+        history.push({ role: "assistant", content: "Dossier de " + patient + " supprimé après confirmation." });
+        await loadPatients();
+        if (activePatient === pid) location.hash = "#/";
+      } catch (e) {
+        done("❌ " + e.message);
+      }
+    });
+    msgBox.append(h("div", {
+      role: "alertdialog",
+      style: "padding: 12px 15px; border-radius: 12px; max-width: 85%; align-self: flex-start; background: #fef2f2; " +
+             "border: 1px solid #fecaca; color: #7f1d1d; font-size: 0.95em; line-height: 1.4;"
+    }, "⚠️ " + res.reply, h("div", { style: "display: flex; gap: 8px; margin-top: 10px;" }, cancel, confirmBtn)));
+    msgBox.scrollTop = msgBox.scrollHeight;
+  };
+
   const send = async () => {
     const text = input.value.trim();
     if (!text && !currentImageBase64) return;
@@ -673,6 +705,8 @@ function initJarvis() {
       
       if (res.status === "error") {
         addMsg("ai", "❌ " + res.reply);
+      } else if (res.status === "confirmation") {
+        askConfirmation(res);
       } else if (res.status === "action") {
         addMsg("ai", "✅ " + res.reply);
         history.push({ role: "assistant", content: res.reply });

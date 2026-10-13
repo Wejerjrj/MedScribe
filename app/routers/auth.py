@@ -1,16 +1,25 @@
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, totp
 from app.config import get_settings
 from app.database import get_db
 from app.models import AuditLog, Doctor
-from app.schemas import AuditOut, DoctorOut, RegisterIn, TokenOut
+from app.schemas import (
+    AuditOut,
+    DoctorOut,
+    RecoveryCodesOut,
+    RegisterIn,
+    TokenOut,
+    TotpCodeIn,
+    TotpDisableIn,
+    TotpSetupOut,
+)
 from app.security import create_token, current_doctor, hash_password, login_limiter, verify_password
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -41,6 +50,9 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
 # Même message dans tous les cas d'échec : un attaquant ne doit pas pouvoir deviner quels e-mails ont un compte,
 # ni lesquels sont verrouillés.
 ECHEC_CONNEXION = "E-mail ou mot de passe incorrect, ou compte temporairement verrouillé après trop d'essais."
+# Le front affiche le champ « code » quand il reçoit exactement ce message (mot de passe correct, 2FA activée).
+CODE_REQUIS = "Code de double authentification requis."
+CODE_INVALIDE = "Code de double authentification invalide."
 
 
 def _verrouille(doctor: Doctor, maintenant: datetime) -> bool:
@@ -50,9 +62,38 @@ def _verrouille(doctor: Doctor, maintenant: datetime) -> bool:
     return maintenant < fin
 
 
-@router.post("/auth/login", response_model=TokenOut, dependencies=[Depends(login_limiter)])
-def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def _echec(db: Session, doctor: Doctor | None, maintenant: datetime, message: str):
+    """Mot de passe ou code faux : compte pour le verrouillage du compte, et laisse une trace dans le journal."""
     s = get_settings()
+    if doctor is not None:
+        doctor.failed_logins = (doctor.failed_logins or 0) + 1
+        if doctor.failed_logins >= s.login_max_attempts:
+            doctor.locked_until = maintenant + timedelta(minutes=s.login_lock_minutes)
+            doctor.failed_logins = 0
+            audit.log(db, doctor.id, "account_locked", "auth", doctor.id)
+    # Le médecin voit dans son journal les tentatives échouées sur son compte.
+    audit.log(db, doctor.id if doctor else None, "login_failed", "auth")
+    db.commit()
+    raise HTTPException(401, message)
+
+
+def _second_facteur_valide(db: Session, doctor: Doctor, code: str) -> bool:
+    """Code à 6 chiffres (anti-rejeu) ou code de secours (usage unique)."""
+    pas = totp.verifier_code(doctor.totp_secret, code, doctor.totp_last_step)
+    if pas is not None:
+        doctor.totp_last_step = pas
+        return True
+    restants = totp.consommer_code_de_secours(doctor.totp_recovery_codes, code)
+    if restants is not None:
+        doctor.totp_recovery_codes = restants
+        audit.log(db, doctor.id, "2fa_recovery_code_used", "auth", doctor.id)
+        return True
+    return False
+
+
+@router.post("/auth/login", response_model=TokenOut, dependencies=[Depends(login_limiter)])
+def login(form: OAuth2PasswordRequestForm = Depends(), otp: str | None = Form(default=None, max_length=20),
+          db: Session = Depends(get_db)):
     maintenant = datetime.now(UTC)
     doctor = db.scalar(select(Doctor).where(Doctor.email == form.username.lower()))
     # Le mot de passe est toujours vérifié (même compte inconnu ou verrouillé) : temps de réponse identique.
@@ -65,21 +106,66 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
         raise HTTPException(401, ECHEC_CONNEXION)
 
     if not doctor or not ok:
-        if doctor is not None:
-            doctor.failed_logins = (doctor.failed_logins or 0) + 1
-            if doctor.failed_logins >= s.login_max_attempts:
-                doctor.locked_until = maintenant + timedelta(minutes=s.login_lock_minutes)
-                doctor.failed_logins = 0
-                audit.log(db, doctor.id, "account_locked", "auth", doctor.id)
-        # Le médecin voit dans son journal les tentatives échouées sur son compte.
-        audit.log(db, doctor.id if doctor else None, "login_failed", "auth")
-        db.commit()
-        raise HTTPException(401, ECHEC_CONNEXION)
+        _echec(db, doctor, maintenant, ECHEC_CONNEXION)
+
+    if doctor.totp_enabled:
+        if not otp:
+            raise HTTPException(401, CODE_REQUIS)  # pas un échec : le front demande maintenant le code
+        if not _second_facteur_valide(db, doctor, otp):
+            _echec(db, doctor, maintenant, CODE_INVALIDE)  # 6 chiffres devinés au hasard : bloqué par le verrouillage
 
     doctor.failed_logins, doctor.locked_until = 0, None
     audit.log(db, doctor.id, "login", "auth", doctor.id)
     db.commit()
     return TokenOut(access_token=create_token(doctor.id))
+
+
+# ---------- Double authentification : activation en deux temps, désactivation protégée ----------
+
+@router.post("/auth/2fa/setup", response_model=TotpSetupOut, dependencies=[Depends(login_limiter)])
+def setup_2fa(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Étape 1 : nouveau secret (pas encore actif) et QR code à scanner avec l'application d'authentification."""
+    if doctor.totp_enabled:
+        raise HTTPException(409, "La double authentification est déjà activée.")
+    doctor.totp_secret = totp.nouveau_secret()
+    audit.log(db, doctor.id, "2fa_setup", "auth", doctor.id)
+    db.commit()
+    uri = totp.uri_configuration(doctor.totp_secret, doctor.email)
+    return TotpSetupOut(secret=doctor.totp_secret, otpauth_uri=uri, qr_code=totp.qr_code(uri))
+
+
+@router.post("/auth/2fa/enable", response_model=RecoveryCodesOut, dependencies=[Depends(login_limiter)])
+def enable_2fa(body: TotpCodeIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Étape 2 : un premier code prouve que le téléphone est bien configuré ; renvoie les codes de secours (une fois)."""
+    if doctor.totp_enabled:
+        raise HTTPException(409, "La double authentification est déjà activée.")
+    if not doctor.totp_secret:
+        raise HTTPException(400, "Commencez par scanner le QR code.")
+    pas = totp.verifier_code(doctor.totp_secret, body.code, None)
+    if pas is None:
+        raise HTTPException(400, "Code incorrect : vérifiez l'heure de votre téléphone et réessayez.")
+    codes = totp.nouveaux_codes_de_secours()
+    doctor.totp_enabled, doctor.totp_last_step = True, pas
+    doctor.totp_recovery_codes = [totp.empreinte(c) for c in codes]
+    audit.log(db, doctor.id, "2fa_enabled", "auth", doctor.id)
+    db.commit()
+    return RecoveryCodesOut(recovery_codes=codes)
+
+
+@router.post("/auth/2fa/disable", status_code=204, dependencies=[Depends(login_limiter)])
+def disable_2fa(body: TotpDisableIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Exige le mot de passe ET un code : un vol de session ne suffit pas à retirer la protection."""
+    if not doctor.totp_enabled:
+        raise HTTPException(409, "La double authentification n'est pas activée.")
+    if not verify_password(body.password, doctor.password_hash) or not _second_facteur_valide(db, doctor, body.code):
+        audit.log(db, doctor.id, "2fa_disable_failed", "auth", doctor.id)
+        db.commit()
+        raise HTTPException(400, "Mot de passe ou code incorrect.")
+    doctor.totp_enabled, doctor.totp_secret = False, None
+    doctor.totp_last_step, doctor.totp_recovery_codes = None, None
+    audit.log(db, doctor.id, "2fa_disabled", "auth", doctor.id)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/auth/me", response_model=DoctorOut)

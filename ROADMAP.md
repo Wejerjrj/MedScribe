@@ -203,6 +203,10 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
     d'erreur dans tous les cas (pas d'énumération des comptes), journal : `login_failed` (visible du médecin),
     `account_locked`, `login_refused_locked`. Migration `a1b2c3d4e5f6` testée (montée/descente, `alembic check`). 165 ✓.
   - [ ] **6.3b** Double authentification (TOTP : code à 6 chiffres, Google Authenticator & co).
+    Serveur fait (`app/totp.py`, routes `/api/auth/2fa/setup|enable|disable`, champ `otp` au login) : activation en
+    deux temps (QR code SVG puis 1er code), 10 codes de secours à usage unique stockés en empreintes, secret chiffré,
+    anti-rejeu, tolérance ±30 s, codes faux comptés pour le verrouillage, désactivation = mot de passe + code.
+    Migration `b2c3d4e5f6a7` testée. 180 ✓. **Reste : l'interface** (écran d'activation, champ code à la connexion).
   - [ ] **6.3c** Déconnexion après inactivité, réinitialisation du mot de passe (demande un envoi d'e-mails).
   - [ ] **6.3d** Hors code : hébergeur HDS, contrat fournisseur IA, AIPD, avis réglementaire, CGU, assurance.
 

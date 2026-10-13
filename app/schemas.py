@@ -55,6 +55,26 @@ class DoctorOut(BaseModel):
     full_name: str
     specialty: str
     rpps: str | None
+    totp_enabled: bool = False
+
+
+class TotpSetupOut(BaseModel):
+    secret: str  # à saisir à la main si le QR code ne peut pas être scanné
+    otpauth_uri: str
+    qr_code: str  # image SVG « data: »
+
+
+class TotpCodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=20)  # 6 chiffres, ou code de secours « XXXX-XXXX »
+
+
+class TotpDisableIn(TotpCodeIn):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class RecoveryCodesOut(BaseModel):
+    recovery_codes: list[str]  # affichés UNE seule fois : seules leurs empreintes sont conservées
+
 
 class TokenOut(BaseModel):
     access_token: str

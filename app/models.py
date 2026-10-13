@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, String
+from sqlalchemy import Date, DateTime, ForeignKey, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.crypto import EncryptedJSON, EncryptedText
@@ -25,6 +25,11 @@ class Doctor(Base):
     # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Double authentification (voir app/totp.py). Secret chiffré ; codes de secours stockés en empreintes SHA-256.
+    totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    totp_secret: Mapped[str | None] = mapped_column(EncryptedText)
+    totp_last_step: Mapped[int | None]  # dernier code accepté : un code ne peut pas servir deux fois
+    totp_recovery_codes: Mapped[list | None] = mapped_column(EncryptedJSON)
 
 
 class Patient(Base):

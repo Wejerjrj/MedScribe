@@ -251,3 +251,9 @@ def test_pharmaco_skipped_without_drugs_or_history(claude):
 def test_pharmaco_failure_never_blocks_the_consultation(claude):
     claude.replies.append(api_error(500, "api_error"))
     assert llm.audit_pharmacologique({"medicaments": [{"nom": "Doliprane"}]}, "Asthme") is None
+
+
+def test_extraction_reports_token_usage(claude):
+    """Les tokens consommés remontent jusqu'à l'évaluation : c'est ce qui permet de chiffrer le coût par consultation."""
+    claude.replies.append(text_reply(json.dumps(PAYLOAD)))
+    assert llm.extract_from_text("Bonjour, je tousse depuis hier.")._usage == {"input_tokens": 1, "output_tokens": 1}

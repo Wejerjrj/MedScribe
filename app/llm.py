@@ -152,7 +152,7 @@ CLAUDE_TOOLS = [
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.2"
+PROMPT_VERSION = "v3.3"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
@@ -174,6 +174,9 @@ OUTPUT RULES
   If a text field has no information, write "{ns}". If a list has no information, leave it empty.
 - "motif_consultation": one clear paragraph (2 to 6 sentences, under 1500 characters) giving the reason for the visit,
   its context and the nuances of the complaint expressed by the patient.
+- "symptomes": only symptoms the patient actually reports having. A symptom the patient denies or that the doctor
+  rules out ("pas de fièvre", "no nausea", "Des nausées ? Non") is NEVER listed in "symptomes", not even worded as
+  "absence de fièvre". If such a negative finding matters, mention it in "motif_consultation" instead.
 - "diagnostic_presume": only if the doctor states or suggests one in the transcription, otherwise "{ns}".
 - "medicaments": ONLY drugs that the doctor explicitly prescribes or recommends in the transcription, with the dose
   and schedule that were said. Never suggest a drug, a dose or an exam yourself.
@@ -361,8 +364,8 @@ def _parse(raw: str, transcription: str) -> Extraction:
     )
 
 
-def _generate_json_claude(transcription: str) -> tuple[str, str]:
-    """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli)."""
+def _generate_json_claude(transcription: str) -> tuple[str, str, dict]:
+    """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli, tokens consommés)."""
     log.info("Appel à Claude (extraction)...")
     resp = _ask_claude(
         max_tokens=16000,  # la réflexion du modèle compte dans ce plafond
@@ -376,7 +379,8 @@ def _generate_json_claude(transcription: str) -> tuple[str, str]:
     )
     if resp.stop_reason == "max_tokens":
         raise LLMError("Consultation trop longue pour être résumée en une fois : découpez-la ou raccourcissez-la.", status=422)
-    return _text(resp), resp.model
+    usage = {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}  # réflexion incluse
+    return _text(resp), resp.model, usage
 
 
 def extract_from_text(transcription: str) -> Extraction:
@@ -384,9 +388,10 @@ def extract_from_text(transcription: str) -> Extraction:
     if settings.llm_backend == "stub":
         return _stub(transcription)
 
-    raw, model = _generate_json_claude(transcription)
+    raw, model, usage = _generate_json_claude(transcription)
     ex = _parse(raw, transcription)
     ex._model_used = model
+    ex._usage = usage
     return ex
 
 

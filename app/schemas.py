@@ -32,6 +32,7 @@ class Extrait(BaseModel):
 
 class Extraction(BaseModel):
     _model_used: str = PrivateAttr(default="")  # renseigné par llm.py ; non envoyé à l'IA
+    _usage: dict = PrivateAttr(default_factory=dict)  # tokens consommés (renseigné par llm.py), pour mesurer le coût
     transcription: str
     compte_rendu: CompteRendu
     ordonnance: Ordonnance

@@ -86,10 +86,18 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
 - [x] **2.6** Rétablir le contrôle « diagnostic présumé sans citation » dans `check_grounding` (promis par le README, perdu lors d'une réécriture ; révélé par les tests en 1.4).
   Fait : alerte si un diagnostic est posé sans citation « diagnostic » ; aucune alerte quand il n'y a pas de diagnostic
   (« Non spécifié », « Not specified », vide). 98 ✓, plus aucun échec attendu.
-- [ ] **2.7** Symptômes niés : règle explicite dans le prompt (un symptôme nié par le patient ne va jamais dans
+- [x] **2.7** Symptômes niés : règle explicite dans le prompt (un symptôme nié par le patient ne va jamais dans
   `symptomes`), `PROMPT_VERSION` incrémentée, puis re-mesure. Au passage : faire enregistrer par `run_eval` la sortie brute
   de chaque cas dans `results.json` (aujourd'hui on voit qu'un cas échoue, pas ce que l'IA a écrit), et le nombre de
   tokens consommés pour connaître le coût réel par consultation.
+  Fait : prompt `v3.3`. Re-mesure (Opus 5.5, 18 exécutions) : **100 % de cas réussis** (89 % avant), 0 symptôme nié
+  listé, **3 alertes au lieu de 18** (effet de 2.1). Coût estimé : **~0,018 $ par consultation** pour l'extraction
+  (≈2 200 tokens en entrée, ≈460 en sortie ; hors audit pharmaco et Jarvis). `results.json` contient maintenant la
+  sortie brute, les alertes et les tokens de chaque cas.
+- [ ] **2.8** Les 3 alertes restantes : un conseil sans nom de produit (« pastilles pour la gorge en vente libre ») est
+  placé dans `medicaments` et signalé « hallucination probable », ce qui est faux et anxiogène. → Prompt : les conseils
+  sans produit nommé vont dans `recommandations_generales` ; et formulation d'alerte plus juste (« absent de la base
+  officielle : vérifiez le nom ») pour distinguer « inconnu » de « inventé ».
 - [ ] **2.5** Petits nettoyages : code mort `body.status` dans le PATCH, `prompt_personnalise` (en base mais jamais utilisé : le brancher ou le retirer), chemin relatif de `medicaments.txt`.
 
 ## Phase 3 — Sécuriser Jarvis (prioritaire avant toute démo)

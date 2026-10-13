@@ -90,20 +90,23 @@ python -m evals.run_eval --repeat 3   # qualité de l'IA : appelle réellement C
 
 Mesure du 13/10/2026 (6 consultations synthétiques × 3 passages). Refaire à chaque changement de modèle ou de `PROMPT_VERSION`.
 
-Modèle `claude-opus-5-5` · prompt `v3.2` · 18 exécutions
+Modèle `claude-opus-5-5` · prompt `v3.3` · 18 exécutions
 
 | Métrique | Résultat |
 |---|---|
-| Taux de cas réussis | 89% |
+| Taux de cas réussis | 100% |
 | Rappel médicaments | 100% |
 | Rappel symptômes | 100% |
 | Rappel examens | 100% |
 | Médicaments interdits (inventés / patient) | 0 |
 | Médicaments absents de la transcription | 0 |
-| Symptômes niés listés à tort | 4 |
+| Symptômes niés listés à tort | 0 |
 | Sorties invalides | 0 |
+| Alertes affichées au médecin (total) | 3 |
+| Tokens par consultation (entrée / sortie, réflexion incluse) | 2187 / 458 |
+| Coût estimé par consultation (extraction seule) | 0.018 $ |
 
-Point faible identifié : les symptômes explicitement niés (« pas de fièvre ») se retrouvent parfois dans la liste des symptômes (2 passages sur 3 du cas piège). Correction du prompt prévue (ROADMAP, étape 2.7).
+Historique : prompt `v3.2` → 89 % de cas réussis, 4 symptômes niés listés à tort, 18 alertes (fausses alertes médicaments). Les 3 alertes restantes viennent d'un conseil sans nom de produit (« pastilles pour la gorge en vente libre ») placé dans l'ordonnance.
 
 ## API (extrait)
 

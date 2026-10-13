@@ -83,7 +83,9 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   erreur (`brouillon.expirer_si_bloquee`), au démarrage de l'API **et** quand le front interroge la consultation : un
   worker planté ne fait plus attendre le médecin indéfiniment. Un résultat tardif du worker n'écrase pas l'erreur affichée.
   Tests : redémarrage sans effet sur une analyse récente, expiration en attente, résultat tardif ignoré (93 ✓).
-- [ ] **2.6** Rétablir le contrôle « diagnostic présumé sans citation » dans `check_grounding` (promis par le README, perdu lors d'une réécriture ; révélé par les tests en 1.4).
+- [x] **2.6** Rétablir le contrôle « diagnostic présumé sans citation » dans `check_grounding` (promis par le README, perdu lors d'une réécriture ; révélé par les tests en 1.4).
+  Fait : alerte si un diagnostic est posé sans citation « diagnostic » ; aucune alerte quand il n'y a pas de diagnostic
+  (« Non spécifié », « Not specified », vide). 98 ✓, plus aucun échec attendu.
 - [ ] **2.7** Symptômes niés : règle explicite dans le prompt (un symptôme nié par le patient ne va jamais dans
   `symptomes`), `PROMPT_VERSION` incrémentée, puis re-mesure. Au passage : faire enregistrer par `run_eval` la sortie brute
   de chaque cas dans `results.json` (aujourd'hui on voit qu'un cas échoue, pas ce que l'IA a écrit), et le nombre de

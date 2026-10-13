@@ -29,11 +29,18 @@ def test_invented_quote_and_drug_are_flagged():
     assert any("Amoxicilline" in x for x in w)
 
 
-@pytest.mark.xfail(strict=True, reason="Contrôle « diagnostic sans citation » perdu lors d'une réécriture : étape 2.6")
 def test_diagnosis_without_source_is_flagged():
     ex = fake_extraction()
     ex.extraits = [e for e in ex.extraits if e.champ != "diagnostic"]
     assert any("Diagnostic présumé sans citation" in x for x in llm.check_grounding(ex))
+
+
+@pytest.mark.parametrize("absent", ["Non spécifié", "non specifie", "Not specified", ""])
+def test_no_diagnosis_needs_no_citation(absent):
+    ex = fake_extraction()
+    ex.compte_rendu.diagnostic_presume = absent
+    ex.extraits = [e for e in ex.extraits if e.champ != "diagnostic"]
+    assert not any("Diagnostic" in x for x in llm.check_grounding(ex))
 
 
 def test_partial_word_does_not_match():

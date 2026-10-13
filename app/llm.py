@@ -260,14 +260,20 @@ def check_grounding(ex: Extraction) -> list[str]:
         c = _norm(e.citation)
         if not c or f" {c} " not in padded:
             warnings.append(f"Citation introuvable dans la transcription ({e.champ}).")
+    # Un diagnostic doit être justifié par une phrase réellement prononcée, sinon l'IA l'a peut-être déduit seule.
+    diagnostic = _norm(ex.compte_rendu.diagnostic_presume)
+    if diagnostic not in {"", _norm("Non spécifié"), _norm("Not specified")} and not any(
+        e.champ.strip().casefold() == "diagnostic" for e in ex.extraits
+    ):
+        warnings.append("Diagnostic présumé sans citation : vérifiez qu'il a bien été évoqué pendant la consultation.")
     for m in ex.ordonnance.medicaments:
-            if not est_medicament_valide(m.nom):
-                warnings.append(f"ALERTE IA : Le médicament « {m.nom} » n'existe pas dans la base de données officielle (hallucination probable ou faute d'orthographe).")
-                continue
-                
-            tokens = _norm(m.nom).split()
-            if tokens and f" {tokens[0]} " not in padded:
-                warnings.append(f"Avertissement : Le médicament « {m.nom} » n'a pas été entendu dans l'enregistrement vocal.")
+        if not est_medicament_valide(m.nom):
+            warnings.append(f"ALERTE IA : Le médicament « {m.nom} » n'existe pas dans la base de données officielle (hallucination probable ou faute d'orthographe).")
+            continue
+
+        tokens = _norm(m.nom).split()
+        if tokens and f" {tokens[0]} " not in padded:
+            warnings.append(f"Avertissement : Le médicament « {m.nom} » n'a pas été entendu dans l'enregistrement vocal.")
     return warnings
 
 

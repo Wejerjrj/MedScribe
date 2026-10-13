@@ -187,6 +187,17 @@ class PatientIn(BaseModel):
         return nir
 
 
+class PatientResume(BaseModel):
+    """Ligne du menu des patients : uniquement ce qui est affiché (minimisation des données, RGPD). Le dossier
+    complet (allergies, n° de sécurité sociale...) n'est envoyé qu'à l'ouverture de la fiche."""
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nom: str
+    prenom: str
+    date_naissance: date | None
+    sexe: str | None
+
+
 class PatientOut(PatientIn):
     model_config = ConfigDict(from_attributes=True)
     id: int

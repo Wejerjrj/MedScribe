@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7, 8.1 et 8.3 faites. **352 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8.1 à 8.3 faites. **353 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -413,9 +413,10 @@ liste des patients devrait être à gauche comme un menu. »
   `delete_photo` ; servie en `data:` (CSP inchangée). Front : photo dans la pastille du compte et en grand sur
   « Mon compte » (Ajouter / Changer / Supprimer), initiales sinon. Migration `c9d0e1f2a3b4` testée. Outil de
   captures : photo de test, vérification du retour à l'accueil. 13 tests, 352 ✓.
-- [ ] **8.2** (proposé) La liste des patients du menu renvoie le dossier médical complet de **chaque** patient
-  (allergies, n° de sécurité sociale...) alors qu'elle n'affiche que nom, âge et sexe : renvoyer une version allégée
-  (minimisation des données, RGPD).
+- [x] **8.2** La liste des patients du menu renvoyait le dossier médical complet de **chaque** patient (allergies,
+  n° de sécurité sociale...) alors qu'elle n'affiche que nom, âge et sexe. Fait : `GET /api/patients` renvoie
+  `PatientResume` (id, nom, prénom, date de naissance, sexe) ; le dossier complet n'est envoyé qu'à l'ouverture de la
+  fiche (minimisation des données, RGPD). 353 ✓, captures vérifiées.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

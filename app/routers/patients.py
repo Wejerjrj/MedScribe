@@ -7,7 +7,15 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.database import get_db
 from app.models import Consultation, Doctor, Patient
-from app.schemas import ArchivesOut, ConsultationOut, PatientDetail, PatientIn, PatientOut, SuppressionOut
+from app.schemas import (
+    ArchivesOut,
+    ConsultationOut,
+    PatientDetail,
+    PatientIn,
+    PatientOut,
+    PatientResume,
+    SuppressionOut,
+)
 from app.security import current_doctor
 
 router = APIRouter(prefix="/api/patients", tags=["patients"])
@@ -50,7 +58,7 @@ def create_patient(body: PatientIn, db: Session = Depends(get_db), doctor: Docto
     return p
 
 
-@router.get("", response_model=list[PatientOut])
+@router.get("", response_model=list[PatientResume])
 def list_patients(q: str = Query("", max_length=100), limit: int = Query(100, ge=1, le=200),
                   offset: int = Query(0, ge=0), db: Session = Depends(get_db),
                   doctor: Doctor = Depends(current_doctor)):

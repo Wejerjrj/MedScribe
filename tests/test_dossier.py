@@ -163,3 +163,13 @@ def test_new_report_pdf_has_no_history_section(client, auth, patient, fake_llm, 
     monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(text) or original(text, style))
     client.get(f"/api/consultations/{cid}/pdf?kind=cr", headers=auth)
     assert "Antécédents" not in textes
+
+
+# ---------- Étape 8.2 : la liste des patients ne transporte que ce qu'elle affiche ----------
+
+def test_patient_list_only_carries_what_the_menu_shows(client, auth):
+    creer(client, auth)
+    (patient,) = client.get("/api/patients", headers=auth).json()
+    assert set(patient) == {"id", "nom", "prenom", "date_naissance", "sexe"}  # ni allergies, ni n° de sécu, ni adresse
+    complet = client.get(f"/api/patients/{patient['id']}", headers=auth).json()
+    assert complet["allergies"] == DOSSIER["allergies"]  # le dossier complet reste disponible à l'ouverture

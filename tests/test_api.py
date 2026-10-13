@@ -278,3 +278,52 @@ def test_overloaded_ai_returns_503_and_keeps_nothing(client, auth, patient, monk
     r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
     assert r.status_code == 503 and "surchargé" in r.json()["detail"]
     assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"] == []
+
+
+def analyse_en_cours(patient_id: int, depuis_minutes: int) -> int:
+    """Insère une consultation audio « en cours » démarrée il y a `depuis_minutes` minutes."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import Consultation
+
+    with SessionLocal() as db:
+        c = Consultation(
+            patient_id=patient_id, source="audio", status="processing", transcription="",
+            compte_rendu={"motif_consultation": "", "historique_medical": "", "symptomes": [], "diagnostic_presume": ""},
+            ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
+            warnings=[], model="processing", prompt_version="processing",
+            created_at=datetime.now(UTC) - timedelta(minutes=depuis_minutes),
+        )
+        db.add(c)
+        db.commit()
+        return c.id
+
+
+def test_api_restart_does_not_kill_running_audio_analysis(client, auth, patient):
+    """L'analyse tourne dans le worker : un redémarrage de l'API (mise à jour...) ne doit pas l'interrompre."""
+    from app.main import _expirer_analyses_bloquees
+
+    recente = analyse_en_cours(patient["id"], depuis_minutes=5)
+    ancienne = analyse_en_cours(patient["id"], depuis_minutes=120)
+    _expirer_analyses_bloquees()  # ce que fait l'API à son démarrage
+    statuts = {c["id"]: c["status"] for c in client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"]}
+    assert statuts == {recente: "processing", ancienne: "error"}
+
+
+def test_stuck_audio_analysis_expires_while_doctor_waits(client, auth, patient):
+    """Worker planté en pleine analyse : en interrogeant la consultation, le médecin finit par voir une erreur claire."""
+    cid = analyse_en_cours(patient["id"], depuis_minutes=120)
+    c = client.get(f"/api/consultations/{cid}", headers=auth).json()
+    assert c["status"] == "error" and "délai" in c["warnings"][0]
+    recente = analyse_en_cours(patient["id"], depuis_minutes=5)
+    assert client.get(f"/api/consultations/{recente}", headers=auth).json()["status"] == "processing"
+
+
+def test_late_worker_result_does_not_revive_expired_consultation(client, auth, patient, fake_llm):
+    """Si le worker termine après l'expiration, son résultat est ignoré (le médecin a déjà vu l'erreur)."""
+    from app.worker import process_audio_task_celery
+
+    cid = analyse_en_cours(patient["id"], depuis_minutes=120)
+    client.get(f"/api/consultations/{cid}", headers=auth)  # expire
+    process_audio_task_celery(cid, 1, "/chemin/inexistant.webm")
+    assert client.get(f"/api/consultations/{cid}", headers=auth).json()["status"] == "error"

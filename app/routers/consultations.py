@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 # NOUVEAU : Import de vector_store pour la sauvegarde en mémoire long terme
 from app import audit, llm, vector_store
-from app.brouillon import remplir_brouillon
+from app.brouillon import expirer_si_bloquee, remplir_brouillon
 from app.config import get_settings
 from app.database import get_db
 from app.models import Consultation, Doctor, Patient
@@ -132,6 +132,8 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
 @router.get("/consultations/{cid}", response_model=ConsultationOut)
 def read_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     c = _get_consultation(db, doctor, cid)
+    if expirer_si_bloquee(c):  # le worker a planté ou perdu la tâche : le médecin n'attend pas indéfiniment
+        db.commit()
     if c.status != "processing":  # le front interroge toutes les 2,5 s : on n'inonde pas le journal d'audit
         audit.log(db, doctor.id, "view", "consultation", c.id)
         db.commit()

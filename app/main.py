@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
+from app.brouillon import expirer_si_bloquee
 from app.config import get_settings
 from app.database import SessionLocal, engine
 from app.models import Consultation
@@ -18,20 +19,16 @@ log = logging.getLogger("medscribe")
 STATIC = Path(__file__).parent / "static"
 
 
-def _fail_stale_processing() -> None:
-    """Les analyses audio tournent en arrière-plan dans ce processus : si le serveur s'est arrêté pendant
-    l'une d'elles, la consultation resterait « en cours » pour toujours. On la passe en erreur."""
+def _expirer_analyses_bloquees() -> None:
+    """Les analyses audio tournent dans le worker Celery, pas dans l'API : redémarrer l'API ne les interrompt pas.
+    On ne passe donc en erreur que celles « en cours » depuis trop longtemps (worker arrêté, tâche perdue)."""
     try:
         with SessionLocal() as db:
-            stale = db.query(Consultation).filter(Consultation.status == "processing").all()
-            for c in stale:
-                c.status = "error"
-                c.warnings = [
-                    "Le serveur a redémarré pendant l'analyse : supprimez cette consultation et recommencez."
-                ]
-            if stale:
+            en_cours = db.query(Consultation).filter(Consultation.status == "processing").all()
+            expirees = [c for c in en_cours if expirer_si_bloquee(c)]
+            if expirees:
                 db.commit()
-                log.warning("%d consultation(s) bloquée(s) en traitement passée(s) en erreur.", len(stale))
+                log.warning("%d analyse(s) audio bloquée(s) passée(s) en erreur.", len(expirees))
     except Exception:
         # Base pas encore migrée, etc. : ne jamais empêcher l'API de démarrer pour ça.
         log.exception("Nettoyage des consultations en cours impossible.")
@@ -39,7 +36,7 @@ def _fail_stale_processing() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    _fail_stale_processing()
+    _expirer_analyses_bloquees()
     if get_settings().demo_mode:
         from app.demo import seed_demo
 

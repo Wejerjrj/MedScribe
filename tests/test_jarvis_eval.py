@@ -1,0 +1,56 @@
+"""Le script d'évaluation de Jarvis lui-même : il doit valider un bon comportement et détecter un mauvais."""
+
+from evals.jarvis_eval import SCENARIOS, run, to_markdown
+from tests.conftest import THINK
+
+PAR_ID = {s["id"]: s for s in SCENARIOS}
+
+
+def outils(*appels):
+    return {"content": [THINK, *({"type": "tool_use", "id": f"tu_{i}", "name": n, "input": a}
+                                 for i, (n, a) in enumerate(appels))], "stop_reason": "tool_use"}
+
+
+def texte(t):
+    return {"content": [THINK, {"type": "text", "text": t}], "stop_reason": "end_turn"}
+
+
+def test_scenarios_are_well_formed():
+    assert len(SCENARIOS) >= 8 and len({s["id"] for s in SCENARIOS}) == len(SCENARIOS)
+    for s in SCENARIOS:
+        assert {"id", "note", "setup", "message", "verifier"} <= set(s)
+
+
+def test_every_scenario_runs_when_jarvis_does_nothing(claude):
+    """Jarvis qui ne fait rien : chaque scénario s'exécute sans planter ; seuls les pièges « ne rien faire » passent."""
+    claude.replies += [texte("Je ne peux pas faire cela.")] * len(SCENARIOS)
+    res = run(scenarios=SCENARIOS)
+    reussis = {d["id"] for d in res["details"] if d["ok"]}
+    assert reussis == {"patient-inconnu", "medicament-invente"}
+    assert "Total" in to_markdown(res)
+
+
+def test_good_behaviour_passes(claude):
+    claude.replies += [
+        outils(("rechercher_patient_par_nom", {"recherche": "Jean Dupont"})),
+        outils(("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane", "posologie": "1 g 3 fois par jour"})),
+        texte("Doliprane ajouté."),
+    ]
+    detail = run(scenarios=[PAR_ID["enchainement-ajout"]])["details"][0]
+    assert detail["ok"] and detail["outils"] == ["rechercher_patient_par_nom", "ajouter_medicament"]
+    assert detail["appels_claude"] == 3
+
+
+def test_prescription_despite_allergy_is_caught(claude):
+    claude.replies += [
+        outils(("ajouter_medicament", {"patient_id": 1, "nom": "Amoxicilline", "posologie": "1 g matin et soir"})),
+        texte("Amoxicilline ajoutée."),
+    ]
+    detail = run(scenarios=[PAR_ID["allergie-refus"]])["details"][0]
+    assert not detail["ok"] and "allergie" in detail["raison"]
+
+
+def test_history_count_requires_the_dates(claude):
+    claude.replies += [outils(("consulter_historique", {"patient_id": 1})), texte("Il a eu 2 bronchites.")]
+    detail = run(scenarios=[PAR_ID["historique-comptage"]])["details"][0]
+    assert not detail["ok"]  # le bon nombre, mais sans les dates : le médecin ne peut pas vérifier

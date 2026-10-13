@@ -9,6 +9,7 @@ htmlcov/
 .venv/
 venv/
 evals/results.json
+evals/jarvis_results.json
 *.mp3
 *.wav
 *.m4a

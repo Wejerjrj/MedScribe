@@ -61,7 +61,12 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   médecin → 2.1 est prioritaire. Coût réel non mesuré par le script (voir la console Anthropic).
 
 ## Phase 2 — Bugs fonctionnels
-- [ ] **2.1** **Validation des médicaments** : `est_medicament_valide` exige le libellé exact de la base (« DOLIPRANE 1000 mg » ✅, « Doliprane » ❌, « Paracétamol » ❌, « Amoxicilline » ❌). Presque chaque prescription déclenche donc une fausse « ALERTE hallucination », et Jarvis refuse d'ajouter des médicaments courants. → correspondance sur le nom commercial / la molécule, insensible au dosage.
+- [x] **2.1** **Validation des médicaments** : `est_medicament_valide` exige le libellé exact de la base (« DOLIPRANE 1000 mg » ✅, « Doliprane » ❌, « Paracétamol » ❌, « Amoxicilline » ❌). Presque chaque prescription déclenche donc une fausse « ALERTE hallucination », et Jarvis refuse d'ajouter des médicaments courants. → correspondance sur le nom commercial / la molécule, insensible au dosage.
+  Fait : le nom (mots avant le dosage) est comparé au **début** des noms de la base ; un premier mot générique
+  (« acide », « crème », « collyre »…) doit être suivi d'un second mot reconnu ; « vitamine D » reconnu via « D3 ».
+  Testé sur 40 noms (vrais médicaments acceptés ; inventés, conseils et formes seules refusés). 86 ✓ + 1 échec attendu (2.6).
+  Limite connue : « Sirop Toplexil » (forme avant le nom) est refusé, « Toplexil sirop » accepté. Effet sur les 18 alertes
+  de l'éval à mesurer lors de la re-mesure de 2.7.
 - [ ] **2.2** `worker.py` lit `patient.historique_medical`, qui n'existe pas → l'audit pharmacologique **ne tourne jamais**. Utiliser `patient.antecedents`, et faire le même audit sur la route texte.
 - [ ] **2.3** Docker : l'API écrit l'audio dans son `/tmp`, le worker le cherche dans **son** `/tmp` (autre conteneur) → l'audio échoue en Docker. Volume partagé ou envoi par Redis.
 - [ ] **2.4** `_fail_stale_processing` au démarrage de l'API passe en erreur des consultations que le worker Celery est peut-être encore en train de traiter.

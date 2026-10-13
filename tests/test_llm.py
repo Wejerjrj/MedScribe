@@ -10,17 +10,10 @@ from tests.conftest import fake_extraction
 
 # ---------- Vérification d'ancrage (citations et médicaments) ----------
 
-FAUX_POSITIF_MEDICAMENTS = pytest.mark.xfail(
-    strict=True, reason="« Paracétamol 1 g » absent de la base exacte : fausse alerte, étape 2.1 de ROADMAP.md"
-)
-
-
-@FAUX_POSITIF_MEDICAMENTS
 def test_grounded_extraction_has_no_warnings():
     assert llm.check_grounding(fake_extraction()) == []
 
 
-@FAUX_POSITIF_MEDICAMENTS
 def test_accents_and_case_are_ignored():
     ex = fake_extraction("JE VOUS PRESCRIS DU PARACETAMOL. JE PENSE A UNE BRONCHITE VIRALE")
     ex.extraits[0].citation = "je pense à une bronchite virale"

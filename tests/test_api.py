@@ -86,8 +86,7 @@ def test_consultation_workflow(client, auth, patient, fake_llm):
     r = client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
     assert r.status_code == 201
     c = r.json()
-    # (L'absence d'alerte sur une extraction correcte est testée dans test_llm.py.)
-    assert c["status"] == "draft" and c["compte_rendu"]["symptomes"] == ["Toux", "Fièvre"]
+    assert c["status"] == "draft" and c["warnings"] == [] and c["compte_rendu"]["symptomes"] == ["Toux", "Fièvre"]
 
     # PDF refusé tant que non validé
     assert client.get(f"/api/consultations/{c['id']}/pdf", headers=auth).status_code == 409

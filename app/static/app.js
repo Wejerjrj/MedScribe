@@ -249,6 +249,7 @@ async function route() {
     else if (kind === "c") active = await viewConsultation(stage, +id);
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
+    else if (kind === "edit") { viewEditPatient(stage, await api("/patients/" + +id)); active = +id; }
     else stage.append(h("p", { class: "empty" }, "Sélectionnez un patient ou créez-en un nouveau."));
   } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   if (seq !== routeSeq) return;
@@ -433,7 +434,6 @@ function viewNewPatient(main) {
 
 // Affiche le formulaire d'édition pour un patient existant
 function viewEditPatient(main, patient) {
-  main.replaceChildren(); // Efface la vue actuelle
   const msg = h("p", { class: "msg", role: "alert" });
   
   const nom = h("input", { required: true, maxLength: 100, value: patient.nom });
@@ -475,7 +475,12 @@ async function viewPatient(main, id) {
   const consent = h("input", { type: "checkbox", id: "consent" });
   let pending = null;
   const go = h("button", { class: "btn", type: "button", disabled: true }, "Générer le compte-rendu");
-  const refresh = () => { go.disabled = !(consent.checked && pending); };
+  const refresh = () => {
+    go.disabled = !(consent.checked && pending);
+    // Consultation prête mais case non cochée : on dit pourquoi le bouton reste grisé.
+    if (pending && !consent.checked) flash(msg, "Cochez la case de consentement du patient pour générer le compte-rendu.");
+    else if (msg.textContent.startsWith("Cochez la case")) flash(msg, "");
+  };
   consent.addEventListener("change", refresh);
   const setPending = (v) => { pending = v; refresh(); };
 
@@ -526,7 +531,9 @@ async function viewPatient(main, id) {
         h("h2", { style: "margin-bottom:5px;" }, `${p.nom.toUpperCase()} ${p.prenom}`),
         h("div", { class: "who", style: "margin-bottom:10px;" }, profilInfos),
         p.antecedents ? h("div", { class: "allergies", role: "note" }, `⚠️ Antécédents / Allergies : ${p.antecedents}`) : "",
-        h("button", { class: "btn ghost small", onclick: () => viewEditPatient(main, p) }, "Modifier le dossier")
+        // Une vraie page (#/edit/<id>) : le formulaire s'affiche dans la page, et « Retour » / « Sauvegarder »
+        // ramènent au dossier. (Avant, il était dessiné dans un conteneur temporaire jamais affiché : bouton sans effet.)
+        h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/edit/" + id; } }, "Modifier le dossier")
       ),
       h("div", { class: "row" },
         h("button", { class: "btn ghost small", onclick: async () => {
@@ -571,13 +578,23 @@ function recorderPane(onAudio) {
       mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       mr.onstop = () => {
         stream.getTracks().forEach((t) => t.stop()); clearInterval(timer); recordingNow = false;
+        start.disabled = false; stop.disabled = true;
         const type = mr.mimeType || mime || "audio/webm";
         const blob = new Blob(chunks, { type });
+        const s = Math.floor((Date.now() - t0) / 1000);
+        const duree = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        if (blob.size < 2000) { // quelques octets : le micro n'a rien transmis
+          onAudio(null);
+          status.textContent = "Aucun son capté : vérifiez le micro choisi dans les réglages du navigateur, puis recommencez.";
+          return;
+        }
         preview.src = URL.createObjectURL(blob); preview.hidden = false;
         onAudio(blob, type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm");
-        status.textContent = "Enregistrement terminé."; start.disabled = false; stop.disabled = true;
+        // (Le lecteur de Chrome affiche 0:00 tant qu'on ne l'a pas lu : la vraie durée est indiquée ici.)
+        status.textContent = `Enregistrement terminé (${duree}). Cochez la case de consentement puis cliquez sur « Générer le compte-rendu ».`;
       };
-      mr.start(); recordingNow = true; t0 = Date.now(); start.disabled = true; stop.disabled = false;
+      // Données transmises toutes les secondes plutôt qu'en un seul bloc à la fin : plus robuste.
+      mr.start(1000); recordingNow = true; t0 = Date.now(); start.disabled = true; stop.disabled = false;
       timer = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); status.textContent = `Enregistrement… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 500);
     } catch { status.textContent = "Micro inaccessible : autorisez-le dans le navigateur."; }
   });

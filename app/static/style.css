@@ -35,7 +35,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .plist button { width: 100%; text-align: left; background: none; border: 0; border-left: 4px solid transparent; padding: .55rem .6rem; cursor: pointer; border-radius: 0 6px 6px 0; }
 .plist button:hover { background: var(--bg); }
 .plist button[aria-current="true"] { border-left-color: var(--accent); background: var(--bg); font-weight: 600; }
-.main { padding: 1.5rem clamp(1rem, 3vw, 2.5rem); max-width: 980px; }
+.main { padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 6rem; max-width: 980px; } /* bas : place pour le bouton de Jarvis */
 .empty { color: var(--muted); margin-top: 20vh; text-align: center; }
 
 /* Éléments */

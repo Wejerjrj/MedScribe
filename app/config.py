@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     audio_tmp_dir: str | None = None
     # Au-delà, une analyse audio toujours « en cours » est considérée perdue (worker arrêté) et passée en erreur.
     audio_processing_timeout_minutes: int = 60
+    # Développement / démo sur un seul poste, sans Redis ni worker : l'audio est transcrit directement dans l'API
+    # (la requête attend la fin de l'analyse). En production, laisser à false et lancer le worker Celery.
+    audio_traitement_local: bool = False
     allow_registration: bool = True
     demo_mode: bool = False
     demo_password: str = "demo-medscribe"

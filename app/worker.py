@@ -16,6 +16,8 @@ celery_app = Celery("medscribe_worker", broker=get_settings().redis_url)
 
 # Empêche le worker de lancer Whisper 15 fois en parallèle et de faire exploser le CPU
 celery_app.conf.worker_concurrency = 1
+# Mode local (AUDIO_TRAITEMENT_LOCAL) : la tâche s'exécute immédiatement dans le processus de l'API, sans Redis.
+celery_app.conf.task_always_eager = get_settings().audio_traitement_local
 
 @celery_app.task(name="process_audio_task")
 def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):

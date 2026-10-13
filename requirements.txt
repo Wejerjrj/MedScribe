@@ -4,7 +4,7 @@
 torch==2.14.1
 faster-whisper==1.0.3
 requests==2.34.2
-anthropic==0.25.8
+anthropic==1.13.0
 
 # Backend FastAPI
 fastapi==0.143.0

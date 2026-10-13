@@ -27,7 +27,13 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   Fait : FastAPI 0.143, cryptography 50, python-multipart 0.0.32, etc. (failles de sécurité des anciennes versions corrigées), `pip check` OK.
   Les 22 plantages ont disparu : 21 ✓ / 8 ✗ / 7 plantages (tous dans des tests obsolètes ou des bugs connus). 24 erreurs `ruff` restantes,
   surtout des lignes trop longues dans `llm.py` qui sera réécrit en 1.1–1.2. Gardés volontairement : `anthropic` (→ 1.1), `faster-whisper` 1.0.3 (à monter quand on pourra tester avec un vrai audio).
-- [ ] **1.1** Mettre à jour le SDK `anthropic` (0.25.8 est très ancien) et remplacer `claude-3-5-sonnet-20241022` (modèle retiré) par un modèle actuel, **configurable** via `ANTHROPIC_MODEL`.
+- [x] **1.1** Mettre à jour le SDK `anthropic` (0.25.8 est très ancien) et remplacer `claude-3-5-sonnet-20241022` (modèle retiré) par un modèle actuel, **configurable** via `ANTHROPIC_MODEL`.
+  Fait : SDK 1.13.0, modèle par défaut `claude-opus-5-5` (changeable dans `.env`), un seul client, repli automatique
+  (`fallbacks: "default"`) si un filtre de sécurité refuse par erreur, erreurs API traduites (429/5xx → 503 « surchargé »),
+  lecture des réponses par type de bloc (réflexion d'abord), `temperature` retiré (refusé par le SDK 1.x).
+  Corrigé en route : 2e appel de Jarvis sans `tools` (aurait renvoyé une 400), audit pharmaco qui ignorait une alerte
+  contenant « ras » dans un mot (« bras », « trastuzumab »…). Vérifié avec le vrai SDK sur un faux serveur ; **pas encore
+  testé contre la vraie API**. Effort : `high` pour l'extraction et l'audit, `medium` pour Jarvis.
 - [ ] **1.2** Sortie structurée fiable : passer l'extraction en *tool use* avec le schéma Pydantic (au lieu de « renvoie du JSON » + nettoyage des ```), un seul client réutilisé, réessais sur 429/529 (`max_retries` du SDK).
 - [ ] **1.3** `config.py` : y centraliser `REDIS_URL`, `CHROMA_PATH`, le modèle (aujourd'hui lus par `os.getenv` dans 3 fichiers).
 - [ ] **1.4** Réécrire `tests/conftest.py` et `tests/test_llm.py` (ils testent `_generate`, `_wait_active`, `_to_mp3`… qui n'existent plus).

@@ -9,7 +9,10 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 ## Stack
 - FastAPI + SQLAlchemy 2 + Alembic ; SQLite en local, PostgreSQL en Docker.
 - `app/llm.py` : transcription faster-whisper, extraction via API Anthropic, Jarvis (`executer_commande_copilot`),
-  audit pharmacologique. `LLM_BACKEND=stub` = IA simulée (démo/tests sans clé).
+  audit pharmacologique. `LLM_BACKEND=stub` = IA simulée (démo/tests sans clé). Tout appel à Claude passe par
+  `_ask_claude()` (modèle `ANTHROPIC_MODEL`, défaut `claude-opus-5-5`, repli `fallbacks="default"`, erreurs → `LLMError`)
+  et le texte se lit avec `_text()` (jamais `content[0]` : les réponses commencent par des blocs de réflexion).
+  SDK `anthropic` 1.x : pas de `temperature`/`top_p`/`top_k`.
 - `app/worker.py` : Celery + Redis traite l'audio en arrière-plan (statut `processing` → `draft` | `error`).
 - `app/security.py` : scrypt, JWT HS256, limiteur de débit Redis (fail-open).
 - `app/crypto.py` : colonnes `EncryptedText` / `EncryptedJSON` (Fernet) pour toutes les données de santé.

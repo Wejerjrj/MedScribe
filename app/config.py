@@ -21,9 +21,10 @@ class Settings(BaseSettings):
     # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
     llm_backend: Literal["anthropic", "stub"] = "anthropic"
 
-    # API Anthropic (Claude 3.5 Sonnet)
+    # API Anthropic. Le modèle se change sans toucher au code (ex. claude-sonnet-5-5, moins cher).
     anthropic_api_key: str | None = None
-    
+    anthropic_model: str = "claude-opus-5-5"
+
     output_language: str = "français"
 
     # IA locale : transcription (faster-whisper)

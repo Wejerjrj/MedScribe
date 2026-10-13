@@ -1,13 +1,13 @@
-"""IA 100 % fiable avec Claude 3.5 Sonnet : transcription Faster-Whisper + extraction et Copilot IA."""
+"""IA : transcription locale Faster-Whisper, puis extraction, copilote Jarvis et audit pharmacologique avec Claude."""
 
 import json
 import logging
-import os
 import re
 import threading
 import unicodedata
+from functools import lru_cache
 
-from anthropic import Anthropic
+import anthropic
 from pydantic import BaseModel
 
 from app.config import get_settings
@@ -202,6 +202,44 @@ class LLMError(Exception):
         self.status = status
 
 
+# Si un filtre de sécurité de Claude refuse par erreur une demande médicale (faux positif), l'API la rejoue
+# automatiquement sur le modèle de repli recommandé par Anthropic au lieu de bloquer le praticien.
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+
+@lru_cache
+def _client() -> anthropic.Anthropic:
+    key = get_settings().anthropic_api_key
+    if not key:
+        raise LLMError("Clé ANTHROPIC_API_KEY manquante dans l'environnement.", status=500)
+    return anthropic.Anthropic(api_key=key)
+
+
+def _ask_claude(**kwargs):
+    """Un appel à Claude avec le modèle configuré. Le SDK réessaie déjà seul (2 fois) sur 429 et erreurs 5xx."""
+    try:
+        resp = _client().beta.messages.create(
+            model=get_settings().anthropic_model, betas=[FALLBACK_BETA], fallbacks="default", **kwargs
+        )
+    except anthropic.RateLimitError as e:
+        raise LLMError("Le service d'IA est surchargé, réessayez dans un instant.", status=503) from e
+    except anthropic.APIStatusError as e:
+        log.error("Erreur API Anthropic %s (request-id %s)", e.status_code, e.request_id)
+        if e.status_code >= 500:
+            raise LLMError("Le service d'IA est surchargé, réessayez dans un instant.", status=503) from e
+        raise LLMError("Le modèle IA (Claude) a rejeté la requête.", status=502) from e
+    except anthropic.APIConnectionError as e:
+        raise LLMError("Le modèle IA (Claude) est injoignable.", status=502) from e
+    if resp.stop_reason == "refusal":
+        raise LLMError("L'IA a refusé de traiter cette demande.", status=422)
+    return resp
+
+
+def _text(resp) -> str:
+    """Texte de la réponse. Les modèles récents placent d'abord des blocs de réflexion : on lit par type, pas par position."""
+    return "".join(b.text for b in resp.content if b.type == "text").strip()
+
+
 def _norm(s: str) -> str:
     s = unicodedata.normalize("NFKD", s.casefold())
     s = "".join(c for c in s if not unicodedata.combining(c))
@@ -318,31 +356,21 @@ def _parse(raw: str, transcription: str) -> Extraction:
     )
 
 
-def _generate_json_claude(transcription: str) -> str:
-    settings = get_settings()
-    api_key = getattr(settings, "anthropic_api_key", os.environ.get("ANTHROPIC_API_KEY", ""))
-    
-    if not api_key:
-        raise LLMError("Clé ANTHROPIC_API_KEY manquante dans l'environnement.", status=500)
-
-    client = Anthropic(api_key=api_key)
+def _generate_json_claude(transcription: str) -> tuple[str, str]:
+    """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli)."""
     schema_str = json.dumps(LLMExtraction.model_json_schema())
     system_prompt = f"{build_system_prompt()}\n\nTu dois STRICTEMENT renvoyer un objet JSON valide correspondant exactement à ce schéma :\n{schema_str}"
 
-    try:
-        log.info("Appel à Claude 3.5 Sonnet (Extraction)...")
-        resp = client.messages.create(
-            model="claude-3-5-sonnet-20241022",
-            max_tokens=4096,
-            system=system_prompt,
-            messages=[
-                {"role": "user", "content": f"Transcription:\n{transcription}\n\nRenvoie uniquement le JSON valide, sans aucun texte autour."}
-            ]
-        )
-        return resp.content[0].text
-    except Exception as e:
-        log.exception("Erreur avec l'API Anthropic.")
-        raise LLMError("Le modèle IA (Claude) est injoignable ou a renvoyé une erreur.", status=502) from e
+    log.info("Appel à Claude (extraction)...")
+    resp = _ask_claude(
+        max_tokens=16000,  # la réflexion du modèle compte dans ce plafond
+        output_config={"effort": "high"},  # compte-rendu médical : la précision prime sur le coût
+        system=system_prompt,
+        messages=[
+            {"role": "user", "content": f"Transcription:\n{transcription}\n\nRenvoie uniquement le JSON valide, sans aucun texte autour."}
+        ],
+    )
+    return _text(resp), resp.model
 
 
 def extract_from_text(transcription: str) -> Extraction:
@@ -350,9 +378,9 @@ def extract_from_text(transcription: str) -> Extraction:
     if settings.llm_backend == "stub":
         return _stub(transcription)
 
-    raw = _generate_json_claude(transcription)
+    raw, model = _generate_json_claude(transcription)
     ex = _parse(raw, transcription)
-    ex._model_used = "claude-3-5-sonnet"
+    ex._model_used = model
     return ex
 
 
@@ -397,16 +425,8 @@ def extract_from_audio(path: str) -> Extraction:
 
 def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = None, patient_id: int = None, historique: list = None, antecedents: str = "", symptomes: str = "", image_b64: str = None):
     """
-    Agent Jarvis connecté à Claude 3.5 Sonnet et à la base de données PostgreSQL.
+    Agent Jarvis connecté à Claude et à la base de données PostgreSQL.
     """
-    settings = get_settings()
-    api_key = getattr(settings, "anthropic_api_key", os.environ.get("ANTHROPIC_API_KEY", ""))
-    
-    if not api_key:
-        return {"status": "error", "reply": "Clé ANTHROPIC_API_KEY manquante.", "action": None}
-
-    client = Anthropic(api_key=api_key)
-
     context_patient = f"Tu es sur le dossier du patient ID {patient_id}." if patient_id else "Tu es sur la page d'accueil globale. Aucun patient n'est sélectionné à l'écran."
     
     prompt_systeme = (
@@ -437,17 +457,19 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
     contenu_utilisateur.append({"type": "text", "text": message_medecin})
     messages.append({"role": "user", "content": contenu_utilisateur})
 
+    # Le code ci-dessous ne traite qu'UN outil par tour : on interdit les appels parallèles (sinon l'API exige
+    # un résultat pour chacun). La vraie boucle multi-outils est prévue à l'étape 3.5 de ROADMAP.md.
+    appel_jarvis = {
+        "max_tokens": 16000,
+        "output_config": {"effort": "medium"},
+        "system": prompt_systeme,
+        "tools": CLAUDE_TOOLS,
+        "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
+    }
     try:
-        # Appel initial à Claude
-        reponse_ia = client.messages.create(
-            model="claude-3-5-sonnet-20241022",
-            max_tokens=2048,
-            system=prompt_systeme,
-            messages=messages,
-            tools=CLAUDE_TOOLS
-        )
-    except Exception as e:
-        return {"status": "error", "reply": f"Erreur système (Anthropic) : {str(e)}", "action": None}
+        reponse_ia = _ask_claude(messages=messages, **appel_jarvis)
+    except LLMError as e:
+        return {"status": "error", "reply": f"⚠️ {e}", "action": None}
     
     # --- INTERCEPTION DES ACTIONS DE JARVIS (Tool Use) ---
     if reponse_ia.stop_reason == "tool_use":
@@ -491,16 +513,13 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
                 }]
             })
             
+            # Les outils doivent rester déclarés : l'historique contient maintenant un tool_use.
             try:
-                resp2 = client.messages.create(
-                    model="claude-3-5-sonnet-20241022",
-                    max_tokens=1024,
-                    system=prompt_systeme,
-                    messages=messages
-                )
-                return {"status": "chat", "reply": resp2.content[0].text, "action": None}
-            except Exception as e:
-                return {"status": "error", "reply": f"Erreur lors de la réflexion : {str(e)}", "action": None}
+                resp2 = _ask_claude(messages=messages, **appel_jarvis)
+            except LLMError as e:
+                return {"status": "error", "reply": f"⚠️ {e}", "action": None}
+            reply = _text(resp2) or "Patient identifié. Pouvez-vous reformuler l'action à effectuer ?"
+            return {"status": "chat", "reply": reply, "action": None}
 
         # 1. ÉCRITURE DIRECTE EN BASE DE DONNÉES
         elif action_name in ["ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient"]:
@@ -563,7 +582,7 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
             
         return {"status": "action", "reply": "Action en cours.", "action": action_name, "payload": arguments}
         
-    return {"status": "chat", "reply": reponse_ia.content[0].text if reponse_ia.content else "Je n'ai pas compris la commande.", "action": None}
+    return {"status": "chat", "reply": _text(reponse_ia) or "Je n'ai pas compris la commande.", "action": None}
 
 
 def audit_pharmacologique(ordonnance_json: dict, antecedents: str) -> str | None:
@@ -571,15 +590,9 @@ def audit_pharmacologique(ordonnance_json: dict, antecedents: str) -> str | None
     medicaments = ordonnance_json.get("medicaments", [])
     if not medicaments or not antecedents or antecedents.strip().lower() in ["aucun", "ras", "non spécifié"]:
         return None
-        
-    settings = get_settings()
-    api_key = getattr(settings, "anthropic_api_key", os.environ.get("ANTHROPIC_API_KEY", ""))
-    
-    if not api_key:
+    if get_settings().llm_backend == "stub":
         return None
-        
-    client = Anthropic(api_key=api_key)
-    
+
     prompt = (
         "Tu es un pharmacologue expert. Compare ces médicaments prescrits : "
         f"{json.dumps(medicaments)} "
@@ -590,17 +603,16 @@ def audit_pharmacologique(ordonnance_json: dict, antecedents: str) -> str | None
     )
     
     try:
-        resp = client.messages.create(
-            model="claude-3-5-sonnet-20241022",
-            max_tokens=256,
+        resp = _ask_claude(
+            max_tokens=16000,  # la réflexion compte dans ce plafond : 256 couperait la réponse
+            output_config={"effort": "high"},  # sécurité du patient
             messages=[{"role": "user", "content": prompt}],
-            temperature=0.0
         )
-        resultat = resp.content[0].text.strip()
-        
-        if "RAS" not in resultat.upper():
+        resultat = _text(resp)
+        # Comparaison exacte : un « RAS » contenu dans un mot (« bras », « trastuzumab »...) ne doit pas masquer une alerte.
+        if resultat and resultat.strip(" .!").upper() != "RAS":
             return f"🚨 ALERTE PHARMACOLOGIQUE : {resultat}"
-    except Exception as e:
-        log.error(f"Erreur lors de l'audit pharmacologique Claude : {e}")
-        
+    except LLMError as e:
+        log.error("Audit pharmacologique impossible : %s", e)
+
     return None

@@ -77,7 +77,7 @@ def test_jarvis_never_deletes_a_patient_without_confirmation(client, auth, patie
     reponse = chat(client, auth, "Supprime Jean Dupont")
     assert reponse["status"] == "confirmation"
     assert reponse["payload"] == {"patient_id": patient["id"], "patient": "Jean Dupont"}
-    assert "irréversible" in reponse["reply"]
+    assert "archivées" in reponse["reply"]
     dossier = client.get(f"/api/patients/{patient['id']}", headers=auth)
     assert dossier.status_code == 200 and len(dossier.json()["consultations"]) == 1  # rien n'a été effacé
 
@@ -86,7 +86,7 @@ def test_confirmed_deletion_goes_through_the_audited_route(client, auth, patient
     """Le clic « Supprimer définitivement » du front appelle DELETE /api/patients/{id}, qui journalise l'effacement."""
     jarvis_appelle(claude, "supprimer_patient", patient_id=patient["id"])
     pid = chat(client, auth, "Supprime Jean Dupont")["payload"]["patient_id"]
-    assert client.delete(f"/api/patients/{pid}", headers=auth).status_code == 204
+    assert client.delete(f"/api/patients/{pid}", headers=auth).json() == {"resultat": "supprime"}
     assert client.get(f"/api/patients/{pid}", headers=auth).status_code == 404
     journal = client.get("/api/audit", headers=auth).json()
     assert any(a["action"] == "delete" and a["entity"] == "patient" and a["entity_id"] == pid for a in journal)

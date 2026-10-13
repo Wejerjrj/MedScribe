@@ -252,7 +252,8 @@ def test_delete_patient_cascades_and_export(client, auth, patient, fake_llm):
     client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
     exp = client.get(f"/api/patients/{pid}/export", headers=auth).json()
     assert exp["patient"]["nom"] == "Dupont" and len(exp["consultations"]) == 1
-    assert client.delete(f"/api/patients/{pid}", headers=auth).status_code == 204
+    # Aucune consultation validée : rien à conserver, le patient est réellement effacé.
+    assert client.delete(f"/api/patients/{pid}", headers=auth).json() == {"resultat": "supprime"}
     assert client.get(f"/api/patients/{pid}", headers=auth).status_code == 404
     with SessionLocal() as db:
         from app.models import Consultation
@@ -360,7 +361,7 @@ def test_delete_consultation(client, auth, patient, fake_llm):
                       headers=auth).json()["id"]
     autre = make_doctor(client, "autre@example.com")
     assert client.delete(f"/api/consultations/{cid}", headers=autre).status_code == 404
-    assert client.delete(f"/api/consultations/{cid}", headers=auth).status_code == 204
+    assert client.delete(f"/api/consultations/{cid}", headers=auth).json() == {"resultat": "supprime"}  # brouillon
     assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404
     assert any(a["action"] == "delete" and a["entity_id"] == cid for a in client.get("/api/audit", headers=auth).json())
 

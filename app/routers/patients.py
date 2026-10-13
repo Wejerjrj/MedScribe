@@ -1,11 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app import audit
 from app.database import get_db
-from app.models import Doctor, Patient
-from app.schemas import ConsultationOut, PatientDetail, PatientIn, PatientOut
+from app.models import Consultation, Doctor, Patient
+from app.schemas import ArchivesOut, ConsultationOut, PatientDetail, PatientIn, PatientOut, SuppressionOut
 from app.security import current_doctor
 
 router = APIRouter(prefix="/api/patients", tags=["patients"])
@@ -29,10 +31,11 @@ def filtre_nom(recherche: str):
     return and_(*conditions)
 
 
-def get_patient_or_404(db: Session, doctor: Doctor, patient_id: int) -> Patient:
-    """Un médecin ne peut JAMAIS atteindre le patient d'un autre : même réponse qu'un id inexistant."""
+def get_patient_or_404(db: Session, doctor: Doctor, patient_id: int, archive: bool = False) -> Patient:
+    """Un médecin ne peut JAMAIS atteindre le patient d'un autre : même réponse qu'un id inexistant.
+    Un patient archivé est invisible partout, sauf pour la restauration (`archive=True`)."""
     p = db.get(Patient, patient_id)
-    if p is None or p.doctor_id != doctor.id:
+    if p is None or p.doctor_id != doctor.id or (p.archived_at is not None) != archive:
         raise HTTPException(404, "Patient introuvable.")
     return p
 
@@ -51,10 +54,29 @@ def create_patient(body: PatientIn, db: Session = Depends(get_db), doctor: Docto
 def list_patients(q: str = Query("", max_length=100), limit: int = Query(100, ge=1, le=200),
                   offset: int = Query(0, ge=0), db: Session = Depends(get_db),
                   doctor: Doctor = Depends(current_doctor)):
-    stmt = select(Patient).where(Patient.doctor_id == doctor.id)
+    stmt = select(Patient).where(Patient.doctor_id == doctor.id, Patient.archived_at.is_(None))
     if q.strip():
         stmt = stmt.where(filtre_nom(q))
     return db.scalars(stmt.order_by(Patient.nom, Patient.prenom).limit(limit).offset(offset)).all()
+
+
+@router.get("/archives", response_model=ArchivesOut)
+def list_archives(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Patients archivés et consultations archivées (des patients actifs), pour consultation et restauration."""
+    patients = db.scalars(select(Patient).where(Patient.doctor_id == doctor.id, Patient.archived_at.is_not(None))
+                          .order_by(Patient.archived_at.desc())).all()
+    consultations = db.scalars(
+        select(Consultation).join(Patient)
+        .where(Patient.doctor_id == doctor.id, Patient.archived_at.is_(None), Consultation.archived_at.is_not(None))
+        .order_by(Consultation.archived_at.desc())).all()
+    audit.log(db, doctor.id, "view", "archives")
+    db.commit()
+    return ArchivesOut(
+        patients=[{"id": p.id, "nom": p.nom, "prenom": p.prenom, "archived_at": p.archived_at} for p in patients],
+        consultations=[{"id": c.id, "patient_id": c.patient_id, "patient": f"{c.patient.prenom} {c.patient.nom}",
+                        "created_at": c.created_at, "archived_at": c.archived_at,
+                        "motif": (c.compte_rendu or {}).get("motif_consultation", "")} for c in consultations],
+    )
 
 
 @router.get("/{patient_id}", response_model=PatientDetail)
@@ -67,7 +89,7 @@ def read_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor 
         consultations=[
             {"id": c.id, "created_at": c.created_at, "status": c.status, "source": c.source,
              "motif": (c.compte_rendu or {}).get("motif_consultation", "")}
-            for c in p.consultations
+            for c in p.consultations if c.archived_at is None
         ],
     )
 
@@ -103,11 +125,30 @@ def update_patient(patient_id: int, body: PatientIn, db: Session = Depends(get_d
     return p
 
 
-@router.delete("/{patient_id}", status_code=204)
+@router.delete("/{patient_id}", response_model=SuppressionOut)
 def delete_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Droit à l'effacement (RGPD art. 17) : supprime le patient et toutes ses consultations."""
+    """Retire un patient de la liste du médecin.
+
+    Conservation du dossier médical (20 ans en principe en France) : s'il a des consultations VALIDÉES, il est archivé
+    (masqué, restaurable). Sinon rien n'est à conserver et il est effacé (RGPD art. 17). Règle à faire valider par un
+    juriste (ROADMAP 6.5).
+    """
     p = get_patient_or_404(db, doctor, patient_id)
+    if any(c.status == "validated" for c in p.consultations):
+        p.archived_at = datetime.now(UTC)
+        audit.log(db, doctor.id, "archive", "patient", patient_id)
+        db.commit()
+        return SuppressionOut(resultat="archive")
     db.delete(p)
     audit.log(db, doctor.id, "delete", "patient", patient_id)
     db.commit()
-    return Response(status_code=204)
+    return SuppressionOut(resultat="supprime")
+
+
+@router.post("/{patient_id}/restore", response_model=PatientOut)
+def restore_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    p = get_patient_or_404(db, doctor, patient_id, archive=True)
+    p.archived_at = None
+    audit.log(db, doctor.id, "restore", "patient", patient_id)
+    db.commit()
+    return p

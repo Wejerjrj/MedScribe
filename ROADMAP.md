@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée. **211 tests** (sans aucun service externe, ~30 s),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée. **220 tests** (sans aucun service externe, ~30 s),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : 6.5 (archiver au lieu de supprimer)**, puis 6.2 (mise en ligne d'une démo) ou 5.3.
+**Prochaine étape recommandée : 6.2 (mise en ligne d'une démo)** ou 5.3 (interface : mode sombre, mobile).
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
@@ -225,9 +225,15 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   **Nouveau test permanent** `tests/test_frontend.py` : app.js doit être du JavaScript valide (il a attrapé une vraie
   erreur pendant cette étape) et sans innerHTML. 196 ✓. Scénarios d'éval ajoutés (préférences hostiles et légitimes,
   option `--only` pour rejouer quelques cas) : **100 % sur la vraie API** (12 exécutions, ~0,30 $).
-- [ ] **6.5** ⚖️ Conservation du dossier médical : l'API permet de supprimer un patient ou une consultation **validée**.
+- [x] **6.5** ⚖️ Conservation du dossier médical : l'API permet de supprimer un patient ou une consultation **validée**.
   En France, le dossier médical doit en principe être conservé 20 ans ; le droit à l'effacement RGPD a des exceptions
   pour les données de santé. À faire trancher par un juriste : archivage au lieu de suppression, qui peut supprimer quoi.
+  Fait (règle prudente, à valider par le juriste) : consultation **validée** → archivée ; brouillon/erreur → supprimé ;
+  patient avec consultations validées → archivé avec son dossier ; sans → supprimé. Archivé = invisible partout
+  (liste, recherche, Jarvis, historique, accès direct, nouvelle consultation) mais inclus dans l'export RGPD art. 20 ;
+  section « Archives » dans « Mon compte » avec restauration ; bouton « Archiver » sur une consultation validée (aucun
+  recours avant) ; journal : `archive` / `restore`. Migration `e5f6a7b8c9d0`. 220 ✓. Non fait : purge automatique au
+  terme de la durée légale.
 - [ ] **6.3** Si objectif startup : checklist de `docs/BUSINESS.md` (HDS, 2FA, reset mot de passe, verrouillage de compte, avis réglementaire…).
   - [x] **6.3a** Verrouillage du compte : 5 mots de passe faux d'affilée → 15 min (`LOGIN_MAX_ATTEMPTS`,
     `LOGIN_LOCK_MINUTES`), bon mot de passe refusé pendant le verrou, compteur remis à zéro au succès, même message

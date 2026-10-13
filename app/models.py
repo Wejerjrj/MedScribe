@@ -51,6 +51,8 @@ class Patient(Base):
     adresse: Mapped[str | None] = mapped_column(EncryptedText)
     antecedents: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Conservation du dossier médical : un patient avec des consultations validées est archivé, jamais effacé.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     consultations: Mapped[list["Consultation"]] = relationship(
         back_populates="patient", cascade="all, delete-orphan", order_by="Consultation.id.desc()"
@@ -77,6 +79,8 @@ class Consultation(Base):
     model: Mapped[str] = mapped_column(String(60), default="")
     # PostgreSQL refuse une valeur plus longue que la colonne (SQLite non) : llm.PROMPT_VERSION <= 10 car.
     prompt_version: Mapped[str] = mapped_column(String(10), default="")
+    # Une consultation validée fait partie du dossier médical : « supprimer » l'archive (masquée, restaurable).
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     patient: Mapped[Patient] = relationship(back_populates="consultations")
 

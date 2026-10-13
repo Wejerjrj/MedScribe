@@ -440,7 +440,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         if not recherche:
             return _ResultatOutil("Indique le nom ou le prénom du patient à rechercher.", erreur=True)
         # Mot par mot : « Jean Dupont » trouve le patient du premier coup (sans relance de Claude, donc moins cher).
-        patients = db.query(Patient).filter(Patient.doctor_id == doctor_id, filtre_nom(recherche)).all()
+        patients = db.query(Patient).filter(Patient.doctor_id == doctor_id, Patient.archived_at.is_(None),
+                                            filtre_nom(recherche)).all()
         audit.log(db, doctor_id, "jarvis_recherche", "patient")  # consultation de la liste des patients
         db.commit()
         if not patients:
@@ -465,7 +466,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
     # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient au
     # médecin connecté. Même réponse qu'un numéro inexistant, pour ne rien révéler des autres cabinets.
     pid = args.get("patient_id")
-    patient = db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id).first()
+    patient = db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id,
+                                       Patient.archived_at.is_(None)).first()  # archivé = invisible
     if patient is None:
         return _ResultatOutil("Patient introuvable dans les dossiers de ce médecin.", erreur=True)
 
@@ -473,7 +475,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
     # contenir des erreurs de l'IA). Lues dans PostgreSQL : chiffrées au repos, effacées avec le patient. ---
     if nom == "consulter_historique":
         consultations = (db.query(Consultation)
-                         .filter(Consultation.patient_id == patient.id, Consultation.status == "validated")
+                         .filter(Consultation.patient_id == patient.id, Consultation.status == "validated",
+                                 Consultation.archived_at.is_(None))
                          .order_by(Consultation.id.desc()).limit(HISTORIQUE_MAX).all())
         for c in consultations:  # traçabilité : chaque dossier relu par Jarvis, comme une consultation ouverte
             audit.log(db, doctor_id, "jarvis_lecture_historique", "consultation", c.id)
@@ -496,8 +499,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         db.commit()
         return _ResultatOutil("Confirmation demandée au médecin.", fin={
             "status": "confirmation", "action": nom,
-            "reply": f"Voulez-vous vraiment supprimer définitivement le dossier de {nom_complet}, "
-                     "avec toutes ses consultations ? Cette action est irréversible.",
+            "reply": f"Voulez-vous vraiment retirer le dossier de {nom_complet} de votre liste ? Ses consultations "
+                     "validées seront archivées (conservation légale du dossier médical, restaurable depuis « Mon "
+                     "compte ») ; s'il n'en a aucune, le dossier sera supprimé définitivement.",
             "payload": {"patient_id": patient.id, "patient": nom_complet}})
 
     if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", "")):

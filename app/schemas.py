@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
@@ -126,6 +127,32 @@ class ConsultationSummary(BaseModel):
 
 class PatientDetail(PatientOut):
     consultations: list[ConsultationSummary]
+
+
+class SuppressionOut(BaseModel):
+    """« archive » : conservé (dossier médical) et restaurable ; « supprime » : effacé définitivement."""
+    resultat: Literal["archive", "supprime"]
+
+
+class PatientArchive(BaseModel):
+    id: int
+    nom: str
+    prenom: str
+    archived_at: datetime
+
+
+class ConsultationArchive(BaseModel):
+    id: int
+    patient_id: int
+    patient: str
+    created_at: datetime
+    archived_at: datetime
+    motif: str
+
+
+class ArchivesOut(BaseModel):
+    patients: list[PatientArchive]
+    consultations: list[ConsultationArchive]
 
 
 class TextIn(BaseModel):

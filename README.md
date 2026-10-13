@@ -152,11 +152,13 @@ Documentation interactive : `/docs`.
 | POST | `/api/auth/register`, `/api/auth/login` | Compte praticien, jeton JWT |
 | GET | `/api/auth/me` | Praticien connecté |
 | GET/POST | `/api/patients` | Liste (recherche `?q=`) / création |
-| GET/PUT/DELETE | `/api/patients/{id}` | Fiche / modification (dont antécédents) / effacement (RGPD art. 17) |
+| GET/PUT/DELETE | `/api/patients/{id}` | Fiche / modification (dont antécédents) / retrait : **archivé** s'il a des consultations validées, effacé sinon |
+| GET | `/api/patients/archives` | Patients et consultations archivés |
+| POST | `/api/patients/{id}/restore`, `/api/consultations/{id}/restore` | Restauration |
 | GET | `/api/patients/{id}/export` | Portabilité (RGPD art. 20) |
 | POST | `/api/patients/{id}/consultations/text` | Génère un brouillon depuis un texte (201) |
 | POST | `/api/patients/{id}/consultations/audio` | Analyse en arrière-plan (202, statut `processing` puis `draft` ou `error`) |
-| GET/PATCH/DELETE | `/api/consultations/{id}` | Lecture / correction par le praticien / suppression |
+| GET/PATCH/DELETE | `/api/consultations/{id}` | Lecture / correction par le praticien / retrait (validée : archivée ; brouillon : supprimé) |
 | POST | `/api/consultations/{id}/validate` | Valide et verrouille |
 | GET | `/api/consultations/{id}/pdf?kind=cr\|ordonnance` | PDF (validée uniquement) |
 | POST | `/api/copilot/chat` | Jarvis |
@@ -165,7 +167,7 @@ Documentation interactive : `/docs`.
 
 ## Conformité et limites
 
-Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, effacement/portabilité, consentement affiché avant enregistrement, transcription locale (l'audio n'est jamais envoyé à un tiers et le fichier temporaire est supprimé après analyse), pas de contenu médical dans les logs.
+Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, portabilité, conservation du dossier médical (ce qui a été validé est archivé, jamais effacé ; effacement réel de ce qui n'a pas été validé), consentement affiché avant enregistrement, transcription locale (l'audio n'est jamais envoyé à un tiers et le fichier temporaire est supprimé après analyse), pas de contenu médical dans les logs.
 
 Ce qu'il **ne fait pas encore** (à traiter avant tout usage réel, voir [ROADMAP.md](ROADMAP.md)) :
 

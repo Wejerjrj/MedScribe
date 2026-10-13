@@ -249,6 +249,27 @@ async function route() {
 window.addEventListener("hashchange", route);
 
 // ---------- Mon compte : préférences de rédaction, mot de passe, double authentification ----------
+// Dossiers archivés (conservation légale) : consultables et restaurables.
+async function archivesPanel() {
+  const a = await api("/patients/archives");
+  const msg = h("p", { class: "msg", role: "alert" });
+  const restaurer = (url) => async () => {
+    try { await api(url, { method: "POST" }); await loadPatients(); route(); }
+    catch (err) { flash(msg, err.message, "err"); }
+  };
+  const ligne = (texte, url) => h("li", { class: "row" }, h("span", {}, texte),
+    h("button", { class: "btn ghost small", type: "button", onclick: restaurer(url) }, "Restaurer"));
+  return h("section", { class: "panel" },
+    h("h3", {}, "Archives"),
+    h("p", { class: "who" }, "Les dossiers comportant des consultations validées ne sont jamais effacés (conservation du dossier médical) : ils sont archivés ici."),
+    (!a.patients.length && !a.consultations.length) ? h("p", {}, "Aucun élément archivé.") : h("ul", { class: "clist" },
+      a.patients.map((p) => ligne(`Patient : ${p.nom.toUpperCase()} ${p.prenom} — archivé le ${fmtDate(p.archived_at)}`,
+        "/patients/" + p.id + "/restore")),
+      a.consultations.map((c) => ligne(`Consultation du ${fmtDate(c.created_at)} — ${c.patient} — ${c.motif || "sans motif"}`,
+        "/consultations/" + c.id + "/restore"))),
+    msg);
+}
+
 async function preferencesPanel() {
   const { preferences } = await api("/auth/preferences");
   const zone = h("textarea", { rows: 6, maxLength: 2000, value: preferences,
@@ -302,7 +323,7 @@ async function viewSecurity(main) {
   me = await api("/auth/me"); // état à jour (activée ou non)
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
-  main.append(h("h2", {}, "Mon compte"), await preferencesPanel(), panel, passwordPanel());
+  main.append(h("h2", {}, "Mon compte"), await preferencesPanel(), panel, passwordPanel(), await archivesPanel());
 
   const showCodes = (codes) => {
     // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).
@@ -503,7 +524,8 @@ async function viewPatient(main, id) {
           catch (e) { flash(msg, e.message, "err"); }
         } }, "Exporter le dossier"),
         h("button", { class: "btn danger small", onclick: async () => {
-          if (!confirm("Supprimer définitivement ce patient et toutes ses consultations ?")) return;
+          if (!confirm("Retirer ce patient de votre liste ? S'il a des consultations validées, son dossier est archivé " +
+            "(conservation légale, restaurable depuis « Mon compte ») ; sinon il est supprimé définitivement.")) return;
           try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }
           catch (e) { flash(msg, e.message, "err"); }
         } }, "Supprimer")
@@ -790,11 +812,14 @@ async function viewConsultation(main, id) {
         listField("Examens à réaliser", od.examens_a_realiser, locked, "c-exam"),
         textField("Recommandations", od, "recommandations_generales", locked, "c-reco"),
         c.transcription && h("details", {}, h("summary", {}, "Transcription source"), h("div", { class: "transcript" }, c.transcription)),
-        h("div", { class: "row" }, buttons, !locked && h("button", { class: "btn danger", onclick: async () => {
-          if (!confirm("Supprimer cette consultation ?")) return;
+        h("div", { class: "row" }, buttons, h("button", { class: "btn danger", onclick: async () => {
+          // Validée = dossier médical : archivée (conservée, restaurable). Brouillon : supprimé définitivement.
+          if (!confirm(locked
+            ? "Archiver cette consultation validée ? Elle sera masquée mais conservée (dossier médical), restaurable depuis « Mon compte »."
+            : "Supprimer définitivement ce brouillon ?")) return;
           try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, "Supprimer")), msg),
+        } }, locked ? "Archiver" : "Supprimer")), msg),
       h("aside", { class: "margin", "aria-label": "Contrôles de l'IA" },
         h("h3", {}, "Contrôles de l'IA"), warnings,
         h("p", { class: "who" }, `Brouillon généré par IA (${c.model || "?"}, prompt ${c.prompt_version || "?"}). Vous restez responsable du contenu.`))));
@@ -882,9 +907,11 @@ function initJarvis() {
     confirmBtn.addEventListener("click", async () => {
       cancel.disabled = confirmBtn.disabled = true; // pas de double suppression sur un double-clic
       try {
-        await api("/patients/" + pid, { method: "DELETE" });
-        done("🗑️ Le dossier de " + patient + " a été supprimé.");
-        history.push({ role: "assistant", content: "Dossier de " + patient + " supprimé après confirmation." });
+        const r = await api("/patients/" + pid, { method: "DELETE" });
+        const archive = r && r.resultat === "archive";
+        done(archive ? "🗄️ Le dossier de " + patient + " a été archivé (restaurable depuis « Mon compte »)."
+                     : "🗑️ Le dossier de " + patient + " a été supprimé.");
+        history.push({ role: "assistant", content: "Dossier de " + patient + (archive ? " archivé" : " supprimé") + " après confirmation." });
         await loadPatients();
         if (activePatient === pid) location.hash = "#/";
       } catch (e) {

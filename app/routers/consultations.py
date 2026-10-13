@@ -13,7 +13,7 @@ from app.database import get_db
 from app.models import Consultation, Doctor, Patient
 from app.pdf import render_pdf
 from app.routers.patients import get_patient_or_404
-from app.schemas import ConsultationOut, ConsultationUpdate, Extraction, TextIn
+from app.schemas import ConsultationOut, ConsultationUpdate, Extraction, SuppressionOut, TextIn
 from app.security import current_doctor, generate_limiter
 from app.worker import process_audio_task_celery
 
@@ -23,9 +23,12 @@ router = APIRouter(prefix="/api", tags=["consultations"])
 ALLOWED_AUDIO = {".mp3", ".wav", ".m4a", ".webm", ".ogg", ".mp4", ".flac"}
 
 
-def _get_consultation(db: Session, doctor: Doctor, cid: int) -> Consultation:
+def _get_consultation(db: Session, doctor: Doctor, cid: int, archive: bool = False) -> Consultation:
+    """Même réponse qu'un id inexistant pour la consultation d'un autre médecin. Archivée (elle ou son patient) =
+    invisible, sauf pour la restauration (`archive=True`)."""
     c = db.get(Consultation, cid)
-    if c is None or c.patient.doctor_id != doctor.id:
+    if c is None or c.patient.doctor_id != doctor.id or c.patient.archived_at is not None \
+            or (c.archived_at is not None) != archive:
         raise HTTPException(404, "Consultation introuvable.")
     return c
 
@@ -176,10 +179,26 @@ def consultation_pdf(cid: int, kind: str = Query("cr", pattern="^(cr|ordonnance)
                     headers={"Content-Disposition": f'inline; filename="{kind}_{c.id}.pdf"'})
 
 
-@router.delete("/consultations/{cid}", status_code=204)
+@router.delete("/consultations/{cid}", response_model=SuppressionOut)
 def delete_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Une consultation VALIDÉE fait partie du dossier médical : elle est archivée (masquée, restaurable), jamais
+    effacée. Un brouillon ou une analyse en erreur (texte de l'IA non validé) est supprimé définitivement."""
     c = _get_consultation(db, doctor, cid)
+    if c.status == "validated":
+        c.archived_at = datetime.now(UTC)
+        audit.log(db, doctor.id, "archive", "consultation", cid)
+        db.commit()
+        return SuppressionOut(resultat="archive")
     db.delete(c)
     audit.log(db, doctor.id, "delete", "consultation", cid)
     db.commit()
-    return Response(status_code=204)
+    return SuppressionOut(resultat="supprime")
+
+
+@router.post("/consultations/{cid}/restore", response_model=ConsultationOut)
+def restore_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    c = _get_consultation(db, doctor, cid, archive=True)
+    c.archived_at = None
+    audit.log(db, doctor.id, "restore", "consultation", cid)
+    db.commit()
+    return c

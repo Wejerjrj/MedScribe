@@ -41,7 +41,7 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
         patient = get_patient_or_404(db, doctor, req.patient_id)
     elif req.consultation_id:
         c = db.get(Consultation, req.consultation_id)
-        if c is None or c.patient.doctor_id != doctor.id:
+        if c is None or c.patient.doctor_id != doctor.id or c.archived_at or c.patient.archived_at:
             raise HTTPException(404, "Consultation introuvable.")
         patient = c.patient
 

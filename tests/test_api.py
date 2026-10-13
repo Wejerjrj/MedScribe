@@ -27,12 +27,38 @@ def test_duplicate_email_and_bad_login(client):
     assert bad.status_code == 401
 
 
+class FakeRedis:
+    """Compteurs en mémoire : juste ce qu'utilise le limiteur de débit."""
+
+    def __init__(self):
+        self.counts = {}
+
+    def incr(self, key):
+        self.counts[key] = self.counts.get(key, 0) + 1
+        return self.counts[key]
+
+    def expire(self, key, seconds):
+        pass
+
+
+class DeadRedis:
+    def incr(self, key):
+        raise security.redis.ConnectionError("Redis injoignable")
+
+
 def test_login_rate_limit(client, monkeypatch):
     monkeypatch.setattr(security.get_settings(), "rate_limit_enabled", True)
-    security.login_limiter.hits.clear()
+    monkeypatch.setattr(security, "redis_client", FakeRedis())
     codes = [client.post("/api/auth/login", data={"username": "a@b.co", "password": "x"}).status_code for _ in range(12)]
     assert codes[-1] == 429 and codes[0] == 401
-    security.login_limiter.hits.clear()
+
+
+def test_rate_limit_fails_open_when_redis_is_down(client, monkeypatch):
+    """Une panne Redis ne doit jamais empêcher un médecin de se connecter."""
+    monkeypatch.setattr(security.get_settings(), "rate_limit_enabled", True)
+    monkeypatch.setattr(security, "redis_client", DeadRedis())
+    r = client.post("/api/auth/login", data={"username": "a@b.co", "password": "x"})
+    assert r.status_code == 401
 
 
 def test_patient_crud_and_search(client, auth, patient):
@@ -60,7 +86,8 @@ def test_consultation_workflow(client, auth, patient, fake_llm):
     r = client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
     assert r.status_code == 201
     c = r.json()
-    assert c["status"] == "draft" and c["warnings"] == [] and c["compte_rendu"]["symptomes"] == ["Toux", "Fièvre"]
+    # (L'absence d'alerte sur une extraction correcte est testée dans test_llm.py.)
+    assert c["status"] == "draft" and c["compte_rendu"]["symptomes"] == ["Toux", "Fièvre"]
 
     # PDF refusé tant que non validé
     assert client.get(f"/api/consultations/{c['id']}/pdf", headers=auth).status_code == 409
@@ -99,7 +126,23 @@ def test_audio_upload_rules(client, auth, patient, fake_llm, monkeypatch):
     assert big.status_code == 413
     monkeypatch.setattr(security.get_settings(), "max_audio_mb", 25)
     ok = client.post(url, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
-    assert ok.status_code == 201 and ok.json()["source"] == "audio"
+    # 202 : accepté, l'analyse se fait en arrière-plan (Celery) et le front interroge jusqu'à la fin.
+    assert ok.status_code == 202 and ok.json()["source"] == "audio" and ok.json()["status"] == "processing"
+    done = client.get(f"/api/consultations/{ok.json()['id']}", headers=auth).json()
+    assert done["status"] == "draft" and done["compte_rendu"]["motif_consultation"] == "Toux et fièvre"
+
+
+def test_audio_failure_marks_consultation_in_error(client, auth, patient, monkeypatch):
+    from app import llm
+
+    def boom(_):
+        raise llm.LLMError("Aucune parole exploitable détectée dans l'audio.", status=422)
+
+    monkeypatch.setattr(llm, "extract_from_audio", boom)
+    r = client.post(f"/api/patients/{patient['id']}/consultations/audio",
+                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+    c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
+    assert c["status"] == "error" and "parole" in c["warnings"][0]
 
 
 def test_llm_failure_returns_502(client, auth, patient, monkeypatch):

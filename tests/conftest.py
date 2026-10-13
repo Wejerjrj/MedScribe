@@ -9,8 +9,13 @@ os.environ.update({
     "DATABASE_URL": f"sqlite:///{_tmp}/test.db",
     "SECRET_KEY": "x" * 48,
     "ENCRYPTION_KEY": Fernet.generate_key().decode(),
-    "LLM_BACKEND": "gemini",
-    "GEMINI_API_KEY": "fake",
+    "LLM_BACKEND": "anthropic",
+    "ANTHROPIC_API_KEY": "fake",
+    "ANTHROPIC_MODEL": "claude-opus-5-5",
+    # Aucun service réel pendant les tests : Redis injoignable (le limiteur est simulé là où on le teste)
+    # et mémoire patient dans un dossier jetable plutôt que dans celui du développeur.
+    "REDIS_URL": "redis://127.0.0.1:1/0",
+    "CHROMA_PATH": f"{_tmp}/chroma",
     "RATE_LIMIT_ENABLED": "false",
     "ALLOW_REGISTRATION": "true",
     "DEMO_MODE": "false",
@@ -23,6 +28,10 @@ from app import llm  # noqa: E402
 from app.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.schemas import CompteRendu, Extraction, Extrait, Medicament, Ordonnance  # noqa: E402
+from app.worker import celery_app  # noqa: E402
+
+# Les tâches Celery s'exécutent immédiatement dans le processus de test, sans broker Redis.
+celery_app.conf.task_always_eager = True
 
 TRANSCRIPTION = (
     "Bonjour docteur, je tousse depuis trois jours avec de la fièvre. "
@@ -61,7 +70,7 @@ def client():
 
 @pytest.fixture
 def fake_llm(monkeypatch):
-    """Remplace l'appel réseau à Gemini par une extraction fixe."""
+    """Remplace la transcription et l'appel à Claude par une extraction fixe."""
     state = {"extra_med": None}
     monkeypatch.setattr(llm, "extract_from_text", lambda t: fake_extraction(t, state["extra_med"]))
     monkeypatch.setattr(llm, "extract_from_audio", lambda p: fake_extraction(state.get("audio_text", TRANSCRIPTION)))

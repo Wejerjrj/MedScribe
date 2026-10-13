@@ -44,8 +44,12 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   Fait : plus aucun `os.getenv` dans `app/`. Corrigé en route : le client Redis du limiteur n'avait aucun délai → un Redis
   muet bloquait **toutes les connexions** indéfiniment ; délai de 1 s, le fail-open fonctionne (vérifié en réel).
   ⚠️ `CHROMA_PATH` vaut `/tmp/chroma_db` : en Docker, la mémoire patient est perdue à chaque redémarrage (→ phase 4).
-- [ ] **1.4** Réécrire `tests/conftest.py` et `tests/test_llm.py` (ils testent `_generate`, `_wait_active`, `_to_mp3`… qui n'existent plus).
+- [x] **1.4** Réécrire `tests/conftest.py` et `tests/test_llm.py` (ils testent `_generate`, `_wait_active`, `_to_mp3`… qui n'existent plus).
   ⚠️ Les tests ne doivent dépendre d'aucun Redis réel : `test_audio_upload_rules` **bloque indéfiniment** car `process_audio_task_celery.delay()` tente de joindre le broker (en local, le port 6379 est tenu par Docker Desktop qui ne répond pas). → Celery en mode `task_always_eager` ou tâche simulée dans les tests ; adapter `test_login_rate_limit` au limiteur Redis.
+  Fait : **47 ✓ + 3 échecs attendus, en 6,5 s**, sans aucun service réel (Celery immédiat, faux Redis, ChromaDB jetable,
+  vrai SDK Anthropic sur faux serveur). Tests Gemini supprimés ; nouveaux tests : erreurs API traduites, repli, refus,
+  réponse coupée, clé manquante, Jarvis, audit pharmaco, pipeline audio complet (succès et erreur), fail-open Redis.
+  Les 3 échecs attendus sont en `xfail(strict=True)` : quand 2.1 / 2.6 seront corrigés, pytest exigera de retirer le marqueur.
 - [ ] **1.5** `.env.example`, README (architecture, démarrage, limites) et `evals/run_eval.py` → Claude + Whisper.
 - [ ] **1.6** Lancer les évals, coller le tableau de résultats dans le README.
 
@@ -54,6 +58,7 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
 - [ ] **2.2** `worker.py` lit `patient.historique_medical`, qui n'existe pas → l'audit pharmacologique **ne tourne jamais**. Utiliser `patient.antecedents`, et faire le même audit sur la route texte.
 - [ ] **2.3** Docker : l'API écrit l'audio dans son `/tmp`, le worker le cherche dans **son** `/tmp` (autre conteneur) → l'audio échoue en Docker. Volume partagé ou envoi par Redis.
 - [ ] **2.4** `_fail_stale_processing` au démarrage de l'API passe en erreur des consultations que le worker Celery est peut-être encore en train de traiter.
+- [ ] **2.6** Rétablir le contrôle « diagnostic présumé sans citation » dans `check_grounding` (promis par le README, perdu lors d'une réécriture ; révélé par les tests en 1.4).
 - [ ] **2.5** Petits nettoyages : code mort `body.status` dans le PATCH, `prompt_personnalise` (en base mais jamais utilisé : le brancher ou le retirer), chemin relatif de `medicaments.txt`.
 
 ## Phase 3 — Sécuriser Jarvis (prioritaire avant toute démo)

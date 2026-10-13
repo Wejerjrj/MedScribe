@@ -1,5 +1,6 @@
 import sqlite3
 
+import pytest
 from sqlalchemy import select
 
 from app import security
@@ -129,6 +130,43 @@ def test_audio_upload_rules(client, auth, patient, fake_llm, monkeypatch):
     assert ok.status_code == 202 and ok.json()["source"] == "audio" and ok.json()["status"] == "processing"
     done = client.get(f"/api/consultations/{ok.json()['id']}", headers=auth).json()
     assert done["status"] == "draft" and done["compte_rendu"]["motif_consultation"] == "Toux et fièvre"
+
+
+@pytest.fixture
+def allergique(client, auth):
+    r = client.post("/api/patients", json={"nom": "Durand", "prenom": "Alice", "antecedents": "Allergie à la pénicilline"},
+                    headers=auth)
+    return r.json()
+
+
+@pytest.fixture
+def audit_espion(monkeypatch):
+    """Remplace l'appel à Claude de l'audit pharmacologique et note ce qu'il a reçu."""
+    from app import llm
+
+    appels = []
+
+    def audit(ordonnance, antecedents):
+        appels.append((ordonnance, antecedents))
+        return "🚨 ALERTE PHARMACOLOGIQUE : allergie à la pénicilline."
+
+    monkeypatch.setattr(llm, "audit_pharmacologique", audit)
+    return appels
+
+
+def test_pharmaco_audit_runs_on_text_consultation(client, auth, allergique, fake_llm, audit_espion):
+    r = client.post(f"/api/patients/{allergique['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    ordonnance, antecedents = audit_espion[0]
+    assert antecedents == "Allergie à la pénicilline" and ordonnance["medicaments"][0]["nom"] == "Paracétamol 1 g"
+    assert r.json()["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")  # en tête de liste
+
+
+def test_pharmaco_audit_runs_on_audio_consultation(client, auth, allergique, fake_llm, audit_espion):
+    r = client.post(f"/api/patients/{allergique['id']}/consultations/audio",
+                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+    c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
+    assert audit_espion[0][1] == "Allergie à la pénicilline"
+    assert c["status"] == "draft" and c["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")
 
 
 def test_audio_failure_marks_consultation_in_error(client, auth, patient, monkeypatch):

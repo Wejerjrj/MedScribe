@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 # NOUVEAU : Import de vector_store pour la sauvegarde en mémoire long terme
 from app import audit, llm, vector_store
+from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import get_db
 from app.models import Consultation, Doctor, Patient
@@ -22,7 +23,6 @@ log = logging.getLogger("medscribe.consultations")
 router = APIRouter(prefix="/api", tags=["consultations"])
 
 ALLOWED_AUDIO = {".mp3", ".wav", ".m4a", ".webm", ".ogg", ".mp4", ".flac"}
-MODEL_MAX_LEN = 60  # taille de la colonne consultations.model
 
 
 def _get_consultation(db: Session, doctor: Doctor, cid: int) -> Consultation:
@@ -42,20 +42,9 @@ def _require_editable(c: Consultation) -> None:
         raise HTTPException(409, "Le traitement IA a échoué : supprimez cette consultation et recommencez.")
 
 
-def _fill(c: Consultation, ex: Extraction) -> None:
-    """Copie le résultat de l'IA dans la consultation (brouillon à relire)."""
-    c.transcription = ex.transcription
-    c.compte_rendu = ex.compte_rendu.model_dump()
-    c.ordonnance = ex.ordonnance.model_dump()
-    c.warnings = llm.check_grounding(ex)
-    c.model = llm.model_name(ex)[:MODEL_MAX_LEN]
-    c.prompt_version = llm.PROMPT_VERSION
-    c.status = "draft"
-
-
 def _store(db: Session, doctor: Doctor, patient: Patient, ex: Extraction, source: str) -> Consultation:
     c = Consultation(patient_id=patient.id, source=source)
-    _fill(c, ex)
+    remplir_brouillon(c, ex, patient.antecedents)
     db.add(c)
     db.flush()
     audit.log(db, doctor.id, "create", "consultation", c.id)

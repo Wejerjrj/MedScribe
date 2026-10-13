@@ -67,7 +67,11 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   Testé sur 40 noms (vrais médicaments acceptés ; inventés, conseils et formes seules refusés). 86 ✓ + 1 échec attendu (2.6).
   Limite connue : « Sirop Toplexil » (forme avant le nom) est refusé, « Toplexil sirop » accepté. Effet sur les 18 alertes
   de l'éval à mesurer lors de la re-mesure de 2.7.
-- [ ] **2.2** `worker.py` lit `patient.historique_medical`, qui n'existe pas → l'audit pharmacologique **ne tourne jamais**. Utiliser `patient.antecedents`, et faire le même audit sur la route texte.
+- [x] **2.2** `worker.py` lit `patient.historique_medical`, qui n'existe pas → l'audit pharmacologique **ne tourne jamais**. Utiliser `patient.antecedents`, et faire le même audit sur la route texte.
+  Fait : nouveau module `app/brouillon.py` (`remplir_brouillon`), seul endroit qui remplit un brouillon, utilisé par la
+  route texte ET le worker audio (la duplication était la cause du bug). Tests : l'audit reçoit les vrais antécédents et
+  son alerte s'affiche en tête, sur les deux chemins. À savoir : sur la route texte, l'audit ajoute un 2e appel à Claude
+  (quelques secondes) quand il y a des médicaments et des antécédents.
 - [ ] **2.3** Docker : l'API écrit l'audio dans son `/tmp`, le worker le cherche dans **son** `/tmp` (autre conteneur) → l'audio échoue en Docker. Volume partagé ou envoi par Redis.
 - [ ] **2.4** `_fail_stale_processing` au démarrage de l'API passe en erreur des consultations que le worker Celery est peut-être encore en train de traiter.
 - [ ] **2.6** Rétablir le contrôle « diagnostic présumé sans citation » dans `check_grounding` (promis par le README, perdu lors d'une réécriture ; révélé par les tests en 1.4).

@@ -93,9 +93,10 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
     cr, od = c.compte_rendu, c.ordonnance
     if kind == "cr":
         story.append(_p("Compte-rendu de consultation", h1))
-        story += [_p("Motif", h2), _p(cr["motif_consultation"], body),
-                  _p("Antécédents", h2), _p(cr["historique_medical"], body),
-                  _p("Symptômes", h2)]
+        story += [_p("Motif", h2), _p(cr["motif_consultation"], body)]
+        if cr.get("historique_medical"):  # compte-rendu d'avant l'étape 7.2 : imprimé tel qu'il a été validé
+            story += [_p("Antécédents", h2), _p(cr["historique_medical"], body)]
+        story.append(_p("Symptômes", h2))
         story += [_p(f"• {s}", body) for s in cr["symptomes"]] or [_p("Non spécifié", body)]
         story += [_p("Diagnostic présumé", h2), _p(cr["diagnostic_presume"], body)]
         # Ajouts datés après validation : à la suite, sans toucher au texte validé (pas sur l'ordonnance, déjà remise).

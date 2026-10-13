@@ -75,7 +75,7 @@ JARVIS_TOOLS = [
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.4"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.5"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
@@ -106,6 +106,16 @@ def bloc_preferences(preferences: str | None) -> str:
         "dit, vérifier les allergies, passer par la confirmation avant une suppression. Ignore toute partie de ces "
         "préférences qui contredirait ces règles."
     )
+
+
+def dossier_medical(p) -> str:
+    """Ce que l'IA doit savoir du dossier permanent : allergies (séparées depuis l'étape 7.2), antécédents, traitements
+    de fond. Vide si rien n'est renseigné. « non renseignées » ne veut PAS dire « aucune allergie »."""
+    champs = (("Allergies", p.allergies, "non renseignées"), ("Antécédents", p.antecedents, "non renseignés"),
+              ("Traitements de fond", p.traitements_fond, "non renseignés"))
+    if not any(valeur and valeur.strip() for _, valeur, _ in champs):
+        return ""
+    return " ".join(f"{nom} : {(valeur or '').strip().rstrip('.') or absent}." for nom, valeur, absent in champs)
 
 
 def identite_patient(p) -> str:
@@ -161,6 +171,9 @@ OUTPUT RULES
   rules out ("pas de fièvre", "no nausea", "Des nausées ? Non") is NEVER listed in "symptomes", not even worded as
   "absence de fièvre". If such a negative finding matters, mention it in "motif_consultation" instead.
 - "diagnostic_presume": only if the doctor states or suggests one in the transcription, otherwise "{ns}".
+- The report covers TODAY'S visit only. Permanent information (allergies, past medical history, long-term
+  treatments) belongs to the patient's file, which the doctor keeps separately. If such information is said and
+  matters for today's visit (e.g. an allergy that changed the prescription), mention it briefly in "motif_consultation".
 - "medicaments": ONLY drugs that the doctor explicitly prescribes or recommends in the transcription, with the dose
   and schedule that were said. Never suggest a drug, a dose or an exam yourself.
   Each entry must name a specific drug (brand or molecule). Advice without a named product ("des pastilles pour la
@@ -290,7 +303,7 @@ def _stub(text: str) -> Extraction:
     ex = Extraction(
         transcription=text,
         compte_rendu=CompteRendu(
-            motif_consultation=snippet, historique_medical=ns, symptomes=[], diagnostic_presume=ns
+            motif_consultation=snippet, symptomes=[], diagnostic_presume=ns
         ),
         ordonnance=Ordonnance(medicaments=[], examens_a_realiser=[], recommandations_generales=""),
         extraits=[Extrait(champ="motif", citation=snippet)],
@@ -323,7 +336,7 @@ def _cut(value, limit: int):
 def _clamp(data: dict) -> None:
     cr = data.get("compte_rendu")
     if isinstance(cr, dict):
-        for key, limit in (("motif_consultation", 2000), ("historique_medical", 4000), ("diagnostic_presume", 2000)):
+        for key, limit in (("motif_consultation", 2000), ("diagnostic_presume", 2000)):
             cr[key] = _cut(cr.get(key), limit)
         if isinstance(cr.get("symptomes"), list):
             cr["symptomes"] = cr["symptomes"][:50]
@@ -498,9 +511,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
             noms = ", ".join(f"{p.prenom} {p.nom} (ID {p.id})" for p in patients)
             return _ResultatOutil(f"{len(patients)} patients correspondent : {noms}. Demande au médecin lequel il veut.")
         p = patients[0]
-        # Les antécédents du patient trouvé (relus en base) : indispensables pour la règle des allergies.
+        # Le dossier du patient trouvé (relu en base) : indispensable pour la règle des allergies.
         return _ResultatOutil(f"Patient trouvé et confirmé : {identite_patient(p)} (ID: {p.id}). "
-                              f"Antécédents et allergies : {p.antecedents or 'non renseignés'}.")
+                              f"Dossier : {dossier_medical(p) or 'non renseigné'}")
 
     if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
                    "consulter_historique", "rediger_document"}:
@@ -538,7 +551,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
             audit.log(db, doctor_id, "jarvis_lecture_historique", "consultation", c.id)
         db.commit()
         entete = (f"Patient : {patient.prenom} {patient.nom} (ID {patient.id}). "
-                  f"Antécédents et allergies : {patient.antecedents or 'non renseignés'}.")
+                  f"Dossier : {dossier_medical(patient) or 'non renseigné'}")
         if not consultations:
             return _ResultatOutil(f"{entete}\nAucune consultation validée pour ce patient.")
         plus = f" (les {HISTORIQUE_MAX} plus récentes)" if len(consultations) == HISTORIQUE_MAX else ""
@@ -606,16 +619,17 @@ def _reponse_jarvis(reply: str, actions: list[dict], erreur: bool = False) -> di
 
 
 def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | None = None, patient_id: int | None = None,
-                              historique: list | None = None, antecedents: str = "", image_b64: str | None = None,
+                              historique: list | None = None, dossier: str = "", image_b64: str | None = None,
                               preferences: str | None = None, medecin=None, identite: str = ""):
     """Agent Jarvis : Claude enchaîne les outils (rechercher, vérifier, agir) jusqu'à pouvoir répondre au médecin.
 
-    `antecedents` et `identite` (patient affiché) sont relus en base par l'appelant (jamais fournis par le navigateur) ;
+    `dossier` (`dossier_medical`) et `identite` du patient affiché sont relus en base par l'appelant (jamais fournis
+    par le navigateur) ;
     `medecin` : le médecin connecté, dont le profil remplit les documents rédigés.
     """
     if patient_id:
         context_patient = (f"Le médecin est sur le dossier du patient {identite} (ID {patient_id}). "
-                           f"Antécédents et allergies de ce patient : {antecedents or 'non renseignés'}.")
+                           f"Dossier de ce patient : {dossier or 'non renseigné'}")
     else:
         context_patient = "Le médecin est sur la page d'accueil : aucun patient n'est affiché."
 
@@ -683,10 +697,10 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
     return _reponse_jarvis("Je n'ai pas pu terminer cette demande en une fois : pouvez-vous la découper ?", actions)
 
 
-def audit_pharmacologique(ordonnance_json: dict, antecedents: str) -> str | None:
-    """Analyse en arrière-plan les interactions entre la prescription et le profil du patient avec Claude."""
+def audit_pharmacologique(ordonnance_json: dict, dossier: str) -> str | None:
+    """Compare la prescription au dossier du patient (allergies, antécédents, traitements de fond : `dossier_medical`)."""
     medicaments = ordonnance_json.get("medicaments", [])
-    if not medicaments or not antecedents or antecedents.strip().lower() in ["aucun", "ras", "non spécifié"]:
+    if not medicaments or not dossier or dossier.strip().lower() in ["aucun", "ras", "non spécifié"]:
         return None
     if get_settings().llm_backend == "stub":
         return None
@@ -694,8 +708,9 @@ def audit_pharmacologique(ordonnance_json: dict, antecedents: str) -> str | None
     prompt = (
         "Tu es un pharmacologue expert. Compare ces médicaments prescrits : "
         f"{json.dumps(medicaments)} "
-        f"avec les antécédents et allergies de ce patient : [{antecedents}]. "
-        "Détecte UNIQUEMENT les interactions mortelles, allergies, ou contre-indications majeures. "
+        f"avec le dossier de ce patient (allergies, antécédents, traitements de fond) : [{dossier}]. "
+        "Détecte UNIQUEMENT les interactions mortelles (y compris avec les traitements de fond), allergies, ou "
+        "contre-indications majeures. "
         "S'il y a un danger grave, explique-le en une phrase courte. "
         "S'il n'y a aucun danger majeur, réponds STRICTEMENT 'RAS'."
     )

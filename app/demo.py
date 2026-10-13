@@ -33,6 +33,12 @@ def seed_demo(db: Session) -> None:
         prenom="Camille",
         telephone="06 00 00 00 00",
         adresse="1 rue de l'Exemple, 75000 Paris",
+        sexe="F",
+        allergies="Pénicilline (éruption cutanée)",
+        antecedents="Asthme léger",
+        traitements_fond="Salbutamol si besoin",
+        poids_kg=62,
+        taille_cm=168,
     )
     p2 = Patient(doctor_id=doc.id, nom="Fictif", prenom="Lucas")
     db.add_all([p1, p2])
@@ -48,7 +54,6 @@ def seed_demo(db: Session) -> None:
         ),
         compte_rendu={
             "motif_consultation": "Toux depuis trois jours avec fièvre",
-            "historique_medical": "Non spécifié",
             "symptomes": ["Toux", "Fièvre"],
             "diagnostic_presume": "Bronchite virale probable",
         },

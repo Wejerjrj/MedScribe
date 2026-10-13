@@ -135,7 +135,7 @@ def test_audio_upload_rules(client, auth, patient, fake_llm, monkeypatch):
 
 @pytest.fixture
 def allergique(client, auth):
-    r = client.post("/api/patients", json={"nom": "Durand", "prenom": "Alice", "antecedents": "Allergie à la pénicilline"},
+    r = client.post("/api/patients", json={"nom": "Durand", "prenom": "Alice", "allergies": "Pénicilline"},
                     headers=auth)
     return r.json()
 
@@ -158,8 +158,8 @@ def audit_espion(monkeypatch):
 def test_pharmaco_audit_runs_on_text_consultation(client, auth, allergique, fake_llm, audit_espion):
     r = client.post(f"/api/patients/{allergique['id']}/consultations/text", json={**TEXTE, "consentement": "Alice Durand"},
                     headers=auth)
-    ordonnance, antecedents = audit_espion[0]
-    assert antecedents == "Allergie à la pénicilline" and ordonnance["medicaments"][0]["nom"] == "Paracétamol 1 g"
+    ordonnance, dossier = audit_espion[0]  # le dossier permanent du patient (étape 7.2)
+    assert "Allergies : Pénicilline." in dossier and ordonnance["medicaments"][0]["nom"] == "Paracétamol 1 g"
     assert r.json()["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")  # en tête de liste
 
 
@@ -167,7 +167,7 @@ def test_pharmaco_audit_runs_on_audio_consultation(client, auth, allergique, fak
     r = client.post(f"/api/patients/{allergique['id']}/consultations/audio",
                     data={"consentement": "Alice Durand"}, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
-    assert audit_espion[0][1] == "Allergie à la pénicilline"
+    assert "Allergies : Pénicilline." in audit_espion[0][1]
     assert c["status"] == "draft" and c["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")
 
 
@@ -291,7 +291,7 @@ def analyse_en_cours(patient_id: int, depuis_minutes: int) -> int:
     with SessionLocal() as db:
         c = Consultation(
             patient_id=patient_id, source="audio", status="processing", transcription="",
-            compte_rendu={"motif_consultation": "", "historique_medical": "", "symptomes": [], "diagnostic_presume": ""},
+            compte_rendu={"motif_consultation": "", "symptomes": [], "diagnostic_presume": ""},
             ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
             warnings=[], model="processing", prompt_version="processing",
             created_at=datetime.now(UTC) - timedelta(minutes=depuis_minutes),

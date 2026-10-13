@@ -62,3 +62,16 @@ def test_ai_preferences_live_in_jarvis_settings():
     debut = source.index("function initJarvis(")
     jarvis = source[debut:source.index("\n}\n", debut)]
     assert "⚙️" in jarvis and "preferencesPanel()" in jarvis
+
+
+def test_patient_form_has_the_permanent_record():
+    """Étape 7.2 : un seul formulaire (création et modification) avec le dossier permanent ; la consultation n'a plus
+    de champ « antécédents » (sauf ancien compte-rendu qui en contient un)."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("function formulairePatient(")
+    formulaire = source[debut:source.index("\n}\n", debut)]
+    for champ in ("sexe", "numero_secu", "allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
+                  "groupe_sanguin", "medecin_traitant"):
+        assert f"{champ}:" in formulaire, champ
+    assert 'textField("Antécédents", cr' not in source
+    assert "cr.historique_medical && textField(" in source

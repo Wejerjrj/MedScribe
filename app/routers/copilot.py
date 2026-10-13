@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.database import get_db
-from app.llm import executer_commande_copilot, identite_patient
+from app.llm import dossier_medical, executer_commande_copilot, identite_patient
 from app.models import Consultation, Doctor
 from app.pdf import render_document
 from app.routers.patients import get_patient_or_404
@@ -54,7 +54,7 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
             doctor_id=doctor.id,  # Jarvis ne cherche et n'écrit que dans les dossiers de CE médecin
             patient_id=patient.id if patient else None,
             historique=req.history,
-            antecedents=(patient.antecedents or "") if patient else "",
+            dossier=dossier_medical(patient) if patient else "",  # allergies, antécédents, traitements de fond
             image_b64=req.image,
             preferences=doctor.prompt_personnalise,  # style des réponses et des courriers
             medecin=doctor,  # « Je soussigné(e), Docteur ... » : documents remplis avec son profil

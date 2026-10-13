@@ -78,7 +78,7 @@ def test_schema_sent_to_api_has_no_unsupported_constraints():
 # ---------- Appels à Claude (vrai SDK, faux serveur : aucun réseau, aucun coût) ----------
 
 PAYLOAD = {
-    "compte_rendu": {"motif_consultation": "Toux", "historique_medical": "Non spécifié", "symptomes": ["toux"],
+    "compte_rendu": {"motif_consultation": "Toux", "symptomes": ["toux"],
                      "diagnostic_presume": "Non spécifié"},
     "ordonnance": {"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
     "extraits": [{"champ": "motif", "citation": "je tousse"}],

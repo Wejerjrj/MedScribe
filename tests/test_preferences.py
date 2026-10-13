@@ -8,7 +8,7 @@ from tests.conftest import AUDIO, TEXTE, make_doctor, text_reply
 
 PREFS = "Style télégraphique. Abréviations : ATCD, TTT. Courriers : « Bien confraternellement »."
 PAYLOAD = {
-    "compte_rendu": {"motif_consultation": "Toux", "historique_medical": "Non spécifié", "symptomes": ["Toux"],
+    "compte_rendu": {"motif_consultation": "Toux", "symptomes": ["Toux"],
                      "diagnostic_presume": "Non spécifié"},
     "ordonnance": {"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
     "extraits": [{"champ": "motif", "citation": "je tousse"}],

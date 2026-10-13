@@ -12,7 +12,7 @@ BY_ID = {c["id"]: c for c in CASES}
 def ex(meds=(), symptoms=(), exams=(), motif="x"):
     return Extraction(
         transcription="",
-        compte_rendu=CompteRendu(motif_consultation=motif, historique_medical="Non spécifié",
+        compte_rendu=CompteRendu(motif_consultation=motif,
                                  symptomes=list(symptoms), diagnostic_presume="Non spécifié"),
         ordonnance=Ordonnance(medicaments=[Medicament(nom=m, posologie="1/j") for m in meds],
                               examens_a_realiser=list(exams), recommandations_generales=""),

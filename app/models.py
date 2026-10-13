@@ -56,7 +56,16 @@ class Patient(Base):
     date_naissance: Mapped[date | None] = mapped_column(Date)
     telephone: Mapped[str | None] = mapped_column(EncryptedText)
     adresse: Mapped[str | None] = mapped_column(EncryptedText)
+    sexe: Mapped[str | None] = mapped_column(String(1))  # « F » | « M » (état civil)
+    # Dossier médical permanent (étape 7.2) : tout est chiffré ; la consultation ne garde que le jour même.
+    numero_secu: Mapped[str | None] = mapped_column(EncryptedText)  # NIR, 15 caractères, clé vérifiée
+    allergies: Mapped[str | None] = mapped_column(EncryptedText)
     antecedents: Mapped[str | None] = mapped_column(EncryptedText)
+    traitements_fond: Mapped[str | None] = mapped_column(EncryptedText)
+    poids_kg: Mapped[float | None] = mapped_column(EncryptedJSON)
+    taille_cm: Mapped[float | None] = mapped_column(EncryptedJSON)
+    groupe_sanguin: Mapped[str | None] = mapped_column(EncryptedText)
+    medecin_traitant: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Conservation du dossier médical : un patient avec des consultations validées est archivé, jamais effacé.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

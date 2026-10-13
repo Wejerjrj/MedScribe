@@ -30,7 +30,7 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
             c = db.get(Consultation, cid)
             if c is None or c.status != "processing":
                 return
-            remplir_brouillon(c, ex, c.patient.antecedents)
+            remplir_brouillon(c, ex, llm.dossier_medical(c.patient))
 
             audit.log(db, doctor_id, "process_audio", "consultation", c.id)
             db.commit()

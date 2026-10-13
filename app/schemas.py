@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 from typing import Literal
 
@@ -13,10 +14,17 @@ class Medicament(BaseModel):
 
 
 class CompteRendu(BaseModel):
+    """La consultation du jour uniquement : allergies, antécédents et traitements de fond sont dans le dossier
+    patient (étape 7.2)."""
     motif_consultation: str = Field(max_length=2000)
-    historique_medical: str = Field(max_length=4000)
     symptomes: list[str] = Field(max_length=50)
     diagnostic_presume: str = Field(max_length=2000)
+
+
+class CompteRenduOut(CompteRendu):
+    # Ancien champ « antécédents » des comptes-rendus d'avant l'étape 7.2 : conservé tel qu'il a été validé
+    # (affichage, PDF), jamais rempli pour une nouvelle consultation.
+    historique_medical: str | None = Field(default=None, max_length=4000)
 
 
 class Ordonnance(BaseModel):
@@ -133,13 +141,45 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
+NIR_RE = re.compile(r"^[12378]\d{4}(\d{2}|2[AB])\d{6}\d{2}$")
+
+
+def nir_valide(nir: str) -> bool:
+    """N° de sécurité sociale (NIR) : 13 caractères + clé de contrôle = 97 - (nombre modulo 97), où les départements
+    corses 2A et 2B comptent pour 19 et 18. Le premier chiffre : 1/2 (homme/femme), 3/7/8 (numéros provisoires)."""
+    if not NIR_RE.match(nir):
+        return False
+    nombre = int(nir[:13].replace("2A", "19").replace("2B", "18"))
+    return 97 - nombre % 97 == int(nir[13:])
+
+
 class PatientIn(BaseModel):
+    """Dossier patient PERMANENT (étape 7.2) : identité et informations médicales durables. La consultation, elle,
+    ne garde que ce qui concerne le jour même."""
     nom: str = Field(min_length=1, max_length=100)
     prenom: str = Field(min_length=1, max_length=100)
     date_naissance: date | None = None
+    sexe: Literal["F", "M"] | None = None
+    numero_secu: str | None = None  # espaces acceptés à la saisie, retirés ; clé vérifiée
     telephone: str | None = Field(default=None, max_length=30)
     adresse: str | None = Field(default=None, max_length=300)
-    antecedents: str | None = None
+    allergies: str | None = Field(default=None, max_length=4000)
+    antecedents: str | None = Field(default=None, max_length=4000)
+    traitements_fond: str | None = Field(default=None, max_length=4000)
+    poids_kg: float | None = Field(default=None, gt=0, le=500)
+    taille_cm: float | None = Field(default=None, ge=20, le=260)
+    groupe_sanguin: Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] | None = None
+    medecin_traitant: str | None = Field(default=None, max_length=200)
+
+    @field_validator("numero_secu", mode="before")
+    @classmethod
+    def _nir(cls, v):
+        if v is None or not str(v).strip():
+            return None
+        nir = re.sub(r"\s+", "", str(v)).upper()
+        if not nir_valide(nir):
+            raise ValueError("Numéro de sécurité sociale invalide (15 caractères, clé de contrôle).")
+        return nir
 
 
 class PatientOut(PatientIn):
@@ -212,7 +252,7 @@ class ConsultationOut(BaseModel):
     status: str
     validated_at: datetime | None
     transcription: str | None
-    compte_rendu: CompteRendu
+    compte_rendu: CompteRenduOut
     ordonnance: Ordonnance
     warnings: list[str] = Field(default_factory=list)
     complements: list[Complement] = Field(default_factory=list)
@@ -227,7 +267,7 @@ class ConsultationOut(BaseModel):
 
 
 class ConsultationUpdate(BaseModel):
-    compte_rendu: CompteRendu
+    compte_rendu: CompteRenduOut  # un ancien brouillon garde son champ « antécédents »
     ordonnance: Ordonnance
 
 

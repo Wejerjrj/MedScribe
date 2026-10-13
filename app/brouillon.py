@@ -27,15 +27,15 @@ def expirer_si_bloquee(c: Consultation) -> bool:
     return True
 
 
-def remplir_brouillon(c: Consultation, ex: Extraction, antecedents: str | None) -> None:
+def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None) -> None:
     """Copie le résultat de l'IA dans la consultation (brouillon à relire) et calcule les alertes affichées en marge."""
     c.transcription = ex.transcription
     c.compte_rendu = ex.compte_rendu.model_dump()
     c.ordonnance = ex.ordonnance.model_dump()
 
     warnings = llm.check_grounding(ex)
-    # Audit pharmacologique : la prescription comparée aux antécédents et allergies du patient.
-    alerte = llm.audit_pharmacologique(c.ordonnance, antecedents or "")
+    # Audit pharmacologique : la prescription comparée au dossier (allergies, antécédents, traitements de fond).
+    alerte = llm.audit_pharmacologique(c.ordonnance, dossier or "")
     if alerte:
         warnings.insert(0, alerte)  # l'alerte vitale s'affiche tout en haut
     c.warnings = warnings

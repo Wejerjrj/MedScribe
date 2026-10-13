@@ -16,6 +16,9 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - `app/worker.py` : Celery + Redis traite l'audio en arrière-plan (statut `processing` → `draft` | `error`).
 - `app/security.py` : scrypt, JWT HS256, limiteur de débit Redis (fail-open).
 - `app/crypto.py` : colonnes `EncryptedText` / `EncryptedJSON` (Fernet) pour toutes les données de santé.
+- Dossier patient **permanent** (allergies, antécédents, traitements de fond, mesures, NIR) ≠ consultation (le jour
+  même). L'IA lit le dossier via `llm.dossier_medical(patient)` (audit pharmaco, Jarvis) ; ne pas remettre de champ
+  « antécédents » dans le compte-rendu (`historique_medical` ne subsiste que pour les anciens comptes-rendus).
 - Mémoire patient de Jarvis : **pas de base vectorielle** (décision du 13/10/2026). L'historique est relu dans PostgreSQL
   (consultations validées, déjà chiffrées, isolées, effacées en cascade) et donné à Claude. Ne pas réintroduire ChromaDB/torch.
 - `app/routers/medicaments.py` : base `app/data/medicaments.txt` (~14 000 médicaments à AMM active, générée depuis la

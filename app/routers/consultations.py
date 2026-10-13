@@ -70,7 +70,7 @@ def _tracer_creation(db: Session, doctor: Doctor, c: Consultation, action: str) 
 
 def _store(db: Session, doctor: Doctor, patient: Patient, ex: Extraction, source: str) -> Consultation:
     c = Consultation(patient_id=patient.id, source=source)
-    remplir_brouillon(c, ex, patient.antecedents)
+    remplir_brouillon(c, ex, llm.dossier_medical(patient))
     db.add(c)
     db.flush()
     _tracer_creation(db, doctor, c, "create")
@@ -126,8 +126,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
         # Brouillon « en cours » : le front l'interroge jusqu'à ce que l'IA ait terminé.
         c = Consultation(
             patient_id=patient.id, source="audio", status="processing", transcription="",
-            compte_rendu={"motif_consultation": "", "historique_medical": "", "symptomes": [],
-                          "diagnostic_presume": ""},
+            compte_rendu={"motif_consultation": "", "symptomes": [], "diagnostic_presume": ""},
             ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
             warnings=[], model="processing", prompt_version="processing",
         )
@@ -174,7 +173,7 @@ def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depend
                         doctor: Doctor = Depends(current_doctor)):
     c = _get_consultation(db, doctor, cid)
     _require_editable(c)
-    c.compte_rendu = body.compte_rendu.model_dump()
+    c.compte_rendu = body.compte_rendu.model_dump(exclude_none=True)  # pas de champ « antécédents » vide
     c.ordonnance = body.ordonnance.model_dump()
     # La validation passe uniquement par POST /consultations/{id}/validate (verrouillage + mémoire patient).
     audit.log(db, doctor.id, "update", "consultation", c.id)

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (reste 7.2). **311 tests** (sans aucun service externe, ~2 min),
-couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 faite (re-mesure du prompt v3.5 à lancer). **339 tests** (sans aucun service externe, ~1 à 2 min),
+couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval avec le prompt v3.4 (0 alerte, ~0,017 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : 7.2 (séparer le dossier patient permanent de la consultation)**, puis 6.2 (mise en ligne)
+**Prochaine étape recommandée : re-mesurer le prompt v3.5 (accord du propriétaire, ~0,50 $), puis 6.2 (mise en ligne)**
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -25,7 +25,7 @@ quand il le décide.
   téléphone : 6.3b, 6.4, 6.3f), déconnexion après 15 min d'inactivité (6.3c), « Mot de passe oublié » (6.3e),
   compléments sur une consultation validée (7.1), profil à l'inscription et dans « Mon compte » (7.4), document
   de Jarvis modifiable et téléchargé en PDF (7.3), consentement par saisie du nom du patient (7.8), bouton ⚙️
-  du chat de Jarvis (7.6).
+  du chat de Jarvis (7.6), formulaire et fiche du dossier patient (7.2).
 - [ ] **Hors code** (6.3d) : hébergeur HDS, contrats, AIPD, avis réglementaire, juriste (6.5), assurance.
 
 ---
@@ -303,14 +303,23 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   validation » (liste + ajout avec confirmation), nouveau message au moment de valider. 15 tests, 245 ✓.
   ⚠️ Écran à vérifier dans le navigateur. Non fait : Jarvis ne peut pas ajouter de complément lui-même (à demander si
   utile) ; un complément qui change le traitement ne produit pas de nouvelle ordonnance (en faire une nouvelle consultation).
-- [ ] **7.2 Séparer le dossier patient (permanent) de la consultation (ponctuelle).** « Le dossier du patient doit contenir
+- [x] **7.2 Séparer le dossier patient (permanent) de la consultation (ponctuelle).** « Le dossier du patient doit contenir
   les informations permanentes (nom, prénom, âge, poids, adresse, allergies, tout ce que doit contenir un dossier
   médical) et le fichier de la consultation doit être à part ; les allergies doivent faire partie du dossier patient. »
-  Notes : aujourd'hui le patient a nom, prénom, date de naissance, téléphone, adresse et un champ libre « antecedents »
-  (chiffré) ; le compte-rendu contient aussi un champ « historique_medical » qui fait doublon. À prévoir : champs
-  structurés du dossier (allergies séparées des antécédents, poids, taille, traitements de fond, groupe sanguin,
-  médecin traitant...), chiffrés comme le reste ; migration ; l'IA et l'audit pharmacologique lisent les allergies
-  depuis le dossier ; le compte-rendu ne garde que ce qui concerne la consultation du jour. Écran du dossier à revoir.
+  Champs validés par le propriétaire (14/10), plus le n° de sécurité sociale.
+  Fait : dossier = identité (+ **sexe**, **n° de sécurité sociale** avec clé de contrôle vérifiée, Corse 2A/2B) et
+  dossier médical **chiffré** : **allergies** (séparées des antécédents), antécédents, **traitements de fond**, poids,
+  taille, groupe sanguin, médecin traitant. Migration `b8c9d0e1f2a3` testée. L'IA lit le dossier via
+  `llm.dossier_medical` (« Allergies : ... Antécédents : ... Traitements de fond : ... ») : audit pharmacologique
+  (vérifie maintenant aussi les interactions avec les **traitements de fond**), Jarvis (patient affiché, recherche,
+  historique). Le compte-rendu ne garde que le jour même : champ « antécédents » retiré du schéma de l'IA, du PDF et
+  de l'écran ; consigne d'extraction ajoutée (une information permanente importante pour le jour va dans le motif) ;
+  **prompt `v3.5`**. Les comptes-rendus d'avant gardent leur champ tel qu'il a été validé (affichage, PDF). Front :
+  formulaire unique création/modification (Identité / Dossier médical), fiche patient avec bandeau des allergies et
+  résumé du dossier (IMC calculé) ; anciens dossiers : les antécédents ne sont **pas triés automatiquement**, un
+  rappel invite à ranger les allergies. Compte de démo et éval Jarvis mis à jour. 28 tests, 339 ✓.
+  ⚠️ **Re-mesure à faire (prompt modifié, payante)** : `run_eval --repeat 3` (~0,30 $) et scénarios allergies de
+  Jarvis (~0,20 $). Écrans à vérifier dans le navigateur.
 - [x] **7.3 Certificats et courriers de Jarvis en PDF.** « Le certificat, je veux que Jarvis me le donne en fichier .pdf. »
   Fait : dans le chat, le document est **modifiable** (le médecin complète ou corrige) puis « Télécharger en PDF »
   (avertissement s'il reste des [crochets]). Route `POST /api/copilot/document/pdf` : même en-tête que les autres PDF

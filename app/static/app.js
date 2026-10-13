@@ -466,62 +466,98 @@ async function viewSecurity(main) {
       h("button", { class: "btn danger", type: "submit" }, "Désactiver la double authentification")));
 }
 
-// ---------- Nouveau patient ----------
-function viewNewPatient(main) {
-  const f = { nom: h("input", { type: "text", required: true }), prenom: h("input", { type: "text", required: true }),
-    date_naissance: h("input", { type: "date" }), telephone: h("input", { type: "tel" }), adresse: h("input", { type: "text" }) };
-  const msg = h("p", { class: "msg", role: "alert" });
-  main.append(h("h2", {}, "Nouveau patient"), h("form", { class: "panel", onsubmit: async (e) => {
-    e.preventDefault();
-    try {
-      const p = await api("/patients", { method: "POST", json: Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value.trim() || null])) });
-      await loadPatients(); location.hash = "#/p/" + p.id;
-    } catch (err) { flash(msg, err.message, "err"); }
-  } },
-  h("div", { class: "grid2" }, field("Nom", f.nom, "n-nom"), field("Prénom", f.prenom, "n-prenom")),
-  h("div", { class: "grid2" }, field("Date de naissance", f.date_naissance, "n-dob"), field("Téléphone", f.telephone, "n-tel")),
-  field("Adresse", f.adresse, "n-adr"), msg,
-  h("button", { class: "btn", type: "submit" }, "Créer le patient")));
+// ---------- Dossier patient (étape 7.2) ----------
+// Le dossier est PERMANENT (identité, allergies, antécédents, traitements de fond, mesures) ; la consultation ne
+// garde que le jour même. Un seul formulaire pour la création et la modification.
+const SEXES = [["", "—"], ["F", "Femme"], ["M", "Homme"]];
+const GROUPES = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+
+function choix(options, valeur) {
+  const el = h("select", {}, options.map(([v, libelle]) => h("option", { value: v }, libelle)));
+  el.value = valeur || ""; // après les options : sinon la valeur ne peut pas être sélectionnée
+  return el;
 }
 
-
-// ---------- Fiche patient ----------
-
-// Affiche le formulaire d'édition pour un patient existant
-function viewEditPatient(main, patient) {
+function formulairePatient(main, patient) {
+  const p = patient || {};
+  const texte = (props, valeur) => h("input", { type: "text", value: valeur || "", ...props });
+  const zone = (placeholder, valeur) => h("textarea", { rows: 2, maxLength: 4000, placeholder, value: valeur || "" });
+  const nombre = (props, valeur) => h("input", { type: "number", inputMode: "decimal", value: valeur == null ? "" : valeur, ...props });
+  const f = {
+    nom: texte({ required: true, maxLength: 100 }, p.nom),
+    prenom: texte({ required: true, maxLength: 100 }, p.prenom),
+    date_naissance: h("input", { type: "date", value: p.date_naissance || "" }),
+    sexe: choix(SEXES, p.sexe),
+    numero_secu: texte({ maxLength: 21, inputMode: "numeric", placeholder: "1 85 05 78 006 084 91",
+      title: "15 caractères (clé comprise), espaces acceptés" }, p.numero_secu),
+    telephone: h("input", { type: "tel", maxLength: 30, value: p.telephone || "" }),
+    medecin_traitant: texte({ maxLength: 200 }, p.medecin_traitant),
+    adresse: texte({ maxLength: 300 }, p.adresse),
+    allergies: zone("Pénicilline (urticaire en 2019)... Laissez vide si elles ne sont pas connues.", p.allergies),
+    antecedents: zone("Diabète de type 2, appendicectomie (2010)...", p.antecedents),
+    traitements_fond: zone("Metformine 1000 mg matin et soir...", p.traitements_fond),
+    poids_kg: nombre({ min: 0.5, max: 500, step: 0.1 }, p.poids_kg),
+    taille_cm: nombre({ min: 20, max: 260, step: 1 }, p.taille_cm),
+    groupe_sanguin: choix(GROUPES.map((g) => [g, g || "—"]), p.groupe_sanguin),
+  };
+  const valeurs = () => Object.fromEntries(Object.entries(f).map(([k, el]) => {
+    const v = el.value.trim();
+    return [k, !v ? null : el.type === "number" ? Number(v) : v];
+  }));
   const msg = h("p", { class: "msg", role: "alert" });
-  
-  const nom = h("input", { required: true, maxLength: 100, value: patient.nom });
-  const prenom = h("input", { required: true, maxLength: 100, value: patient.prenom });
-  const dn = h("input", { type: "date", value: patient.date_naissance || "" });
-  const tel = h("input", { type: "tel", maxLength: 30, value: patient.telephone || "" });
-  const adresse = h("input", { maxLength: 300, value: patient.adresse || "" });
-  const antecedents = h("textarea", { rows: 4, placeholder: "Diabète type 2, allergie amoxicilline...", value: patient.antecedents || "" });
-
+  const retour = patient ? "#/p/" + patient.id : "#/";
   main.append(
-    h("button", { class: "btn ghost small", style: "margin-bottom:1rem;", onclick: () => { location.hash = "#/p/" + patient.id; } }, "← Retour au dossier"),
-    h("h2", {}, "Modifier le patient"),
+    patient && h("button", { class: "btn ghost small", style: "margin-bottom:1rem;", onclick: () => { location.hash = retour; } }, "← Retour au dossier"),
+    h("h2", {}, patient ? "Modifier le dossier" : "Nouveau patient"),
     h("form", { class: "panel", onsubmit: async (e) => {
       e.preventDefault();
       try {
-        const body = {
-          nom: nom.value.trim(), prenom: prenom.value.trim(),
-          date_naissance: dn.value || null, telephone: tel.value.trim() || null, 
-          adresse: adresse.value.trim() || null, antecedents: antecedents.value.trim() || null
-        };
-        // Nécessite une route PUT /patients/{id} dans l'API FastAPI
-        await api("/patients/" + patient.id, { method: "PUT", json: body });
-        await loadPatients();
-        location.hash = "#/p/" + patient.id;
+        const r = await api(patient ? "/patients/" + patient.id : "/patients",
+          { method: patient ? "PUT" : "POST", json: valeurs() });
+        await loadPatients(); location.hash = "#/p/" + r.id;
       } catch (err) { flash(msg, err.message, "err"); }
     } },
-    field("Nom", nom, "p-nom"), field("Prénom", prenom, "p-prenom"),
-    field("Date de naissance", dn, "p-dn"), field("Téléphone", tel, "p-tel"),
-    field("Adresse", adresse, "p-adresse"),
-    field("Antécédents médicaux & Allergies", antecedents, "p-antecedents"),
+    h("h3", {}, "Identité"),
+    h("div", { class: "grid2" }, field("Nom", f.nom, "p-nom"), field("Prénom", f.prenom, "p-prenom")),
+    h("div", { class: "grid2" }, field("Date de naissance", f.date_naissance, "p-dn"), field("Sexe", f.sexe, "p-sexe")),
+    field("N° de sécurité sociale", f.numero_secu, "p-nir"),
+    h("div", { class: "grid2" }, field("Téléphone", f.telephone, "p-tel"), field("Médecin traitant", f.medecin_traitant, "p-mt")),
+    field("Adresse", f.adresse, "p-adresse"),
+    h("h3", { style: "margin-top:1.25rem" }, "Dossier médical"),
+    field("Allergies", f.allergies, "p-allergies"),
+    field("Antécédents", f.antecedents, "p-antecedents"),
+    field("Traitements de fond", f.traitements_fond, "p-ttt"),
+    h("div", { class: "grid3" }, field("Poids (kg)", f.poids_kg, "p-poids"), field("Taille (cm)", f.taille_cm, "p-taille"),
+      field("Groupe sanguin", f.groupe_sanguin, "p-groupe")),
     msg,
-    h("button", { class: "btn", type: "submit" }, "Sauvegarder les modifications"))
-  );
+    h("button", { class: "btn", type: "submit" }, patient ? "Enregistrer le dossier" : "Créer le patient")));
+}
+
+function viewNewPatient(main) { formulairePatient(main, null); }
+
+function viewEditPatient(main, patient) { formulairePatient(main, patient); }
+
+// Résumé du dossier permanent affiché sur la fiche du patient.
+function resumeDossier(p) {
+  const imc = p.poids_kg && p.taille_cm ? (p.poids_kg / (p.taille_cm / 100) ** 2).toFixed(1) : null;
+  const lignes = [
+    ["Antécédents", p.antecedents], ["Traitements de fond", p.traitements_fond],
+    ["Poids / taille", [p.poids_kg && p.poids_kg + " kg", p.taille_cm && p.taille_cm + " cm", imc && "IMC " + imc]
+      .filter(Boolean).join(" · ")],
+    ["Groupe sanguin", p.groupe_sanguin], ["Médecin traitant", p.medecin_traitant], ["N° sécurité sociale", p.numero_secu],
+  ].filter(([, v]) => v);
+  return h("section", { class: "panel" }, h("h3", {}, "Dossier médical"),
+    lignes.length ? h("dl", { class: "dossier" }, lignes.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))
+      : h("p", { class: "who" }, "Dossier médical non renseigné : « Modifier le dossier » pour le compléter."));
+}
+
+// Bandeau des allergies (lu en premier par le médecin). Les anciens dossiers avaient les allergies mêlées aux
+// antécédents : on invite à les ranger (tri automatique refusé : une erreur sur une allergie est grave).
+function bandeauAllergies(p) {
+  if (p.allergies) return h("div", { class: "allergies", role: "note" }, `⚠️ Allergies : ${p.allergies}`);
+  if (/allerg/i.test(p.antecedents || "")) return h("div", { class: "note", role: "note" },
+    "Des allergies semblent notées dans les antécédents : rangez-les dans le champ « Allergies » (Modifier le dossier).");
+  return h("div", { class: "who" }, "Allergies : non renseignées.");
 }
 
 // Consentement (étape 7.8) : le patient écrit lui-même son nom complet, tel qu'il figure au dossier (« prénom nom »
@@ -595,14 +631,15 @@ async function viewPatient(main, id) {
   });
 
   // Construction de l'affichage du Profil
-  let profilInfos = [p.date_naissance && "Né(e) le " + fmtDay(p.date_naissance), p.telephone, p.adresse].filter(Boolean).join(" · ");
+  const sexe = { F: "Femme", M: "Homme" }[p.sexe];
+  let profilInfos = [p.date_naissance && "Né(e) le " + fmtDay(p.date_naissance), sexe, p.telephone, p.adresse].filter(Boolean).join(" · ");
   
   main.append(
     h("div", { class: "row", style: "justify-content:space-between; align-items:flex-start;" },
       h("div", {}, 
         h("h2", { style: "margin-bottom:5px;" }, `${p.nom.toUpperCase()} ${p.prenom}`),
         h("div", { class: "who", style: "margin-bottom:10px;" }, profilInfos),
-        p.antecedents ? h("div", { class: "allergies", role: "note" }, `⚠️ Antécédents / Allergies : ${p.antecedents}`) : "",
+        bandeauAllergies(p),
         // Une vraie page (#/edit/<id>) : le formulaire s'affiche dans la page, et « Retour » / « Sauvegarder »
         // ramènent au dossier. (Avant, il était dessiné dans un conteneur temporaire jamais affiché : bouton sans effet.)
         h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/edit/" + id; } }, "Modifier le dossier")
@@ -620,6 +657,7 @@ async function viewPatient(main, id) {
         } }, "Supprimer")
       )
     ),
+    resumeDossier(p),
     h("section", { class: "panel" }, h("h3", {}, "Nouvelle consultation"),
       h("div", { style: "margin-bottom:.75rem" },
         h("label", { for: "consent" }, "Consentement du patient : il écrit lui-même son nom complet, tel qu'il figure au "
@@ -985,7 +1023,8 @@ async function viewConsultation(main, id) {
           h("h2", {}, "Consultation du " + fmtDate(c.created_at)),
           h("span", { class: "tag " + c.status }, locked ? "Validée le " + fmtDate(c.validated_at) : "Brouillon à relire")),
         textField("Motif de consultation", cr, "motif_consultation", locked, "c-motif"),
-        textField("Antécédents", cr, "historique_medical", locked, "c-hist"),
+        // Ancien champ (comptes-rendus d'avant l'étape 7.2) : affiché seulement s'il existe ; le dossier patient le remplace.
+        cr.historique_medical && textField("Antécédents (ancien compte-rendu)", cr, "historique_medical", locked, "c-hist"),
         listField("Symptômes", cr.symptomes, locked, "c-sympt"),
         textField("Diagnostic présumé", cr, "diagnostic_presume", locked, "c-diag"),
         h("h3", { style: "margin-top:1.5rem" }, "Ordonnance"),

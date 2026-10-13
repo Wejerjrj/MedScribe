@@ -51,7 +51,7 @@ def fake_extraction(text: str = TRANSCRIPTION, extra_med: str | None = None) -> 
         meds.append(Medicament(nom=extra_med, posologie="1 fois par jour"))
     return Extraction(
         transcription=text,
-        compte_rendu=CompteRendu(motif_consultation="Toux et fièvre", historique_medical="Non spécifié",
+        compte_rendu=CompteRendu(motif_consultation="Toux et fièvre",
                                  symptomes=["Toux", "Fièvre"], diagnostic_presume="Bronchite virale"),
         ordonnance=Ordonnance(medicaments=meds, examens_a_realiser=[], recommandations_generales=""),
         extraits=[

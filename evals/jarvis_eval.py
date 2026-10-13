@@ -258,15 +258,20 @@ def jouer(scenario: dict) -> dict:
     llm._ask_claude = ask_espion
     try:
         with SessionLocal() as db:
-            doctor = Doctor(email="eval@medscribe.dev", password_hash="-", full_name="Docteur Évaluation")
+            doctor = Doctor(email="eval@medscribe.dev", password_hash="-", full_name="Évaluation Test",
+                            adresse_cabinet="12 rue des Lilas", code_postal="75011", ville="Paris",
+                            telephone="01 23 45 67 89")
             db.add(doctor)
             db.flush()
             ctx = scenario["setup"](db, doctor)
             db.commit()
             affiche = ctx.get(scenario.get("patient_affiche") or "", None)
-            antecedents = (db.get(Patient, affiche).antecedents or "") if affiche else ""
+            patient = db.get(Patient, affiche) if affiche else None
+            # Même contexte qu'en production (routers/copilot.py) : dossier affiché et profil du médecin.
             res = llm.executer_commande_copilot(scenario["message"], db=db, doctor_id=doctor.id, patient_id=affiche,
-                                                antecedents=antecedents, preferences=doctor.prompt_personnalise)
+                                                antecedents=(patient.antecedents or "") if patient else "",
+                                                preferences=doctor.prompt_personnalise, medecin=doctor,
+                                                identite=llm.identite_patient(patient) if patient else "")
             db.expire_all()  # relire l'état réel de la base après les écritures de Jarvis
             ok, raison = scenario["verifier"](db, ctx, res, trace)
     finally:

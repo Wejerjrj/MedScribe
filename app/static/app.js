@@ -78,16 +78,59 @@ function field(label, input, id) {
   return h("div", {}, h("label", { for: id }, label), input);
 }
 
+// Informations professionnelles du médecin (en-tête des PDF, documents de Jarvis) : inscription et « Mon compte ».
+function champsProfil(d) {
+  const input = (props, valeur) => h("input", { type: "text", value: valeur || "", ...props });
+  const inputs = {
+    full_name: input({ autocomplete: "name", required: true, maxLength: 120 }, d.full_name),
+    specialty: input({ required: true, maxLength: 80 }, d.specialty || "Médecine générale"),
+    telephone: input({ type: "tel", autocomplete: "tel", required: true, maxLength: 30 }, d.telephone),
+    adresse_cabinet: input({ autocomplete: "street-address", required: true, maxLength: 300 }, d.adresse_cabinet),
+    code_postal: input({ autocomplete: "postal-code", inputMode: "numeric", required: true, pattern: "[0-9]{5}",
+      maxLength: 5, title: "Code postal : 5 chiffres" }, d.code_postal),
+    ville: input({ autocomplete: "address-level2", required: true, maxLength: 100 }, d.ville),
+    rpps: input({ inputMode: "numeric", pattern: "[0-9]{11}", maxLength: 11, title: "Numéro RPPS : 11 chiffres" }, d.rpps),
+    numero_am: input({ pattern: "([0-9]{2}|2[ABab])[0-9]{7}", maxLength: 9,
+      title: "Numéro Assurance Maladie : 9 caractères (ex. 751234567)" }, d.numero_am),
+  };
+  const valeurs = () => {
+    const v = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value.trim() || null]));
+    if (v.numero_am) v.numero_am = v.numero_am.toUpperCase(); // 2A / 2B (Corse)
+    return v;
+  };
+  const champs = h("div", {},
+    h("div", { class: "grid2" }, field("Nom et prénom", inputs.full_name, "pf-nom"), field("Spécialité", inputs.specialty, "pf-spec")),
+    field("Adresse du cabinet", inputs.adresse_cabinet, "pf-adresse"),
+    h("div", { class: "grid2" }, field("Code postal", inputs.code_postal, "pf-cp"), field("Ville", inputs.ville, "pf-ville")),
+    field("Téléphone du cabinet", inputs.telephone, "pf-tel"),
+    h("div", { class: "grid2" }, field("N° RPPS (facultatif)", inputs.rpps, "pf-rpps"),
+      field("N° Assurance Maladie (facultatif)", inputs.numero_am, "pf-am")));
+  return { champs, valeurs };
+}
+
+function profilPanel() {
+  const profil = champsProfil(me);
+  const msg = h("p", { class: "msg", role: "alert" });
+  return h("section", { class: "panel", id: "profil" },
+    h("h3", {}, "Mon profil professionnel"),
+    h("p", { class: "who" }, "Repris en en-tête de vos PDF et dans les certificats et courriers rédigés par Jarvis."),
+    h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        me = await api("/auth/profil", { method: "PUT", json: profil.valeurs() });
+        flash(msg, "Profil enregistré.", "ok");
+      } catch (err) { flash(msg, err.message, "err"); }
+    } }, profil.champs, msg, h("button", { class: "btn", type: "submit" }, "Enregistrer mon profil")));
+}
+
 // ---------- Connexion ----------
 const OTP_REQUIRED = "Code de double authentification requis.";
 
 function renderAuth(mode = "login", notice = "") {
   $app.replaceChildren();
   const msg = h("p", { class: "msg", role: "alert" }, notice);
+  const profil = champsProfil({});
   const inputs = {
-    full_name: h("input", { type: "text", autocomplete: "name", required: true }),
-    specialty: h("input", { type: "text", value: "Médecine générale" }),
-    rpps: h("input", { type: "text", inputMode: "numeric", pattern: "[0-9]{11}", maxLength: 11, title: "Numéro RPPS : 11 chiffres" }),
     email: h("input", { type: "email", autocomplete: "username", required: true, value: config.demo ? (config.demo_email || "demo@medscribe.dev") : "" }),
     password: h("input", { type: "password", autocomplete: mode === "login" ? "current-password" : "new-password", required: true, minLength: mode === "login" ? 1 : 10,
       value: config.demo && mode === "login" ? (config.demo_password || "") : "" }),
@@ -102,8 +145,7 @@ function renderAuth(mode = "login", notice = "") {
     try {
       if (reg) {
         await api("/auth/register", { method: "POST", json: {
-          email: inputs.email.value, password: inputs.password.value, full_name: inputs.full_name.value,
-          specialty: inputs.specialty.value || "Médecine générale", rpps: inputs.rpps.value || null } });
+          ...profil.valeurs(), email: inputs.email.value, password: inputs.password.value } });
       }
       const params = new URLSearchParams({ username: inputs.email.value, password: inputs.password.value });
       if (!otpField.hidden && inputs.otp.value.trim()) params.set("otp", inputs.otp.value.trim());
@@ -123,8 +165,8 @@ function renderAuth(mode = "login", notice = "") {
   } },
   h("h1", {}, "MedScribe"),
   h("p", { class: "lead" }, reg ? "Créez votre espace praticien." : "Connectez-vous à votre espace praticien."),
-  reg && field("Nom complet", inputs.full_name, "f-name"),
-  reg && h("div", { class: "grid2" }, field("Spécialité", inputs.specialty, "f-spec"), field("N° RPPS (facultatif)", inputs.rpps, "f-rpps")),
+  reg && profil.champs,
+  reg && h("p", { class: "who" }, "Ces informations apparaissent en en-tête de vos PDF et dans les documents rédigés par Jarvis."),
   field("E-mail", inputs.email, "f-email"),
   field(reg ? "Mot de passe (10 caractères minimum)" : "Mot de passe", inputs.password, "f-pass"),
   otpField,
@@ -254,7 +296,14 @@ async function route() {
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
     else if (kind === "edit") { viewEditPatient(stage, await api("/patients/" + +id)); active = +id; }
-    else stage.append(h("p", { class: "empty" }, "Sélectionnez un patient ou créez-en un nouveau."));
+    else {
+      // Compte créé avant l'étape 7.4 : sans profil, les PDF et les documents de Jarvis restent incomplets.
+      if (!me.profil_complet) stage.append(h("div", { class: "panel", role: "note" },
+        h("p", {}, "Complétez votre profil professionnel (adresse du cabinet, téléphone) : il apparaît sur vos PDF "
+          + "et Jarvis s'en sert pour remplir certificats et courriers."),
+        h("button", { class: "btn", onclick: () => { location.hash = "#/securite"; } }, "Compléter mon profil")));
+      stage.append(h("p", { class: "empty" }, "Sélectionnez un patient ou créez-en un nouveau."));
+    }
   } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   if (seq !== routeSeq) return;
   activePatient = active;
@@ -339,7 +388,7 @@ async function viewSecurity(main) {
   me = await api("/auth/me"); // état à jour (activée ou non)
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
-  main.append(h("h2", {}, "Mon compte"), await preferencesPanel(), panel, passwordPanel(), await archivesPanel());
+  main.append(h("h2", {}, "Mon compte"), profilPanel(), await preferencesPanel(), panel, passwordPanel(), await archivesPanel());
 
   const showCodes = (codes) => {
     // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).

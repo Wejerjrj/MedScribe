@@ -151,6 +151,7 @@ Documentation interactive : `/docs`.
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | Compte praticien, jeton JWT |
 | GET | `/api/auth/me` | Praticien connecté |
+| PUT | `/api/auth/profil` | Profil professionnel (cabinet, téléphone, RPPS, n° AM) : en-tête des PDF, documents de Jarvis |
 | GET/POST | `/api/patients` | Liste (recherche `?q=`) / création |
 | GET/PUT/DELETE | `/api/patients/{id}` | Fiche / modification (dont antécédents) / retrait : **archivé** s'il a des consultations validées, effacé sinon |
 | GET | `/api/patients/archives` | Patients et consultations archivés |

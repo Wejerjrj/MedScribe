@@ -78,8 +78,13 @@ def fake_llm(monkeypatch):
     return state
 
 
+# Informations professionnelles obligatoires à l'inscription (en-tête des PDF, documents rédigés par Jarvis).
+PROFIL = {"full_name": "Test Docteur", "adresse_cabinet": "12 rue des Lilas", "code_postal": "75011", "ville": "Paris",
+          "telephone": "01 23 45 67 89"}
+
+
 def make_doctor(client: TestClient, email: str = "doc@example.com") -> dict:
-    r = client.post("/api/auth/register", json={"email": email, "password": "motdepasse-solide", "full_name": "Test Docteur"})
+    r = client.post("/api/auth/register", json={**PROFIL, "email": email, "password": "motdepasse-solide"})
     assert r.status_code == 201, r.text
     r = client.post("/api/auth/login", data={"username": email, "password": "motdepasse-solide"})
     return {"Authorization": f"Bearer {r.json()['access_token']}"}

@@ -20,6 +20,10 @@ def seed_demo(db: Session) -> None:
         full_name="Démo MedScribe",
         specialty="Médecine générale",
         rpps="00000000000",
+        adresse_cabinet="1 place de la Démonstration",
+        code_postal="75001",
+        ville="Paris",
+        telephone="01 00 00 00 00",
     )
     db.add(doc)
     db.flush()

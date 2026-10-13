@@ -20,6 +20,13 @@ class Doctor(Base):
     full_name: Mapped[str] = mapped_column(String(120))
     specialty: Mapped[str] = mapped_column(String(80), default="Médecine générale")
     rpps: Mapped[str | None] = mapped_column(String(20))
+    # Coordonnées professionnelles (publiques, imprimées sur les PDF et les documents de Jarvis) : non chiffrées.
+    # Nulles pour les comptes créés avant l'étape 7.4 : l'interface leur demande de compléter le profil.
+    adresse_cabinet: Mapped[str | None] = mapped_column(String(300))
+    code_postal: Mapped[str | None] = mapped_column(String(5))
+    ville: Mapped[str | None] = mapped_column(String(100))
+    telephone: Mapped[str | None] = mapped_column(String(30))
+    numero_am: Mapped[str | None] = mapped_column(String(9))  # identifiant Assurance Maladie (facultatif)
     prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.

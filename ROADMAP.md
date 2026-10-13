@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 commencée (7.1 faite). **245 tests** (sans aucun service externe, ~30 s),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (7.1 et 7.4 faites). **272 tests** (sans aucun service externe, ~30 s),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : la suite de la phase 7 (7.4 profil du médecin, puis 7.3 PDF des documents de Jarvis)**, puis 6.2 (mise en ligne)
+**Prochaine étape recommandée : la suite de la phase 7 (7.3 PDF des documents de Jarvis, puis 7.6 et 7.2)**, puis 6.2 (mise en ligne)
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -23,7 +23,7 @@ quand il le décide.
   confirmation de suppression par Jarvis (3.2), documents rédigés affichés (3.5), surlignage jaune des actions de
   Jarvis, mise en forme gras/listes du chat (5.7), page « Mon compte » (préférences, mot de passe, 2FA avec un vrai
   téléphone : 6.3b, 6.4, 6.3f), déconnexion après 15 min d'inactivité (6.3c), « Mot de passe oublié » (6.3e),
-  compléments sur une consultation validée (7.1).
+  compléments sur une consultation validée (7.1), profil à l'inscription et dans « Mon compte » (7.4).
 - [ ] **Hors code** (6.3d) : hébergeur HDS, contrats, AIPD, avis réglementaire, juriste (6.5), assurance.
 
 ---
@@ -312,12 +312,20 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
 - [ ] **7.3 Certificats et courriers de Jarvis en PDF.** « Le certificat, je veux que Jarvis me le donne en fichier .pdf. »
   Notes : aujourd'hui le document s'affiche en texte dans le chat. Ajouter un bouton « Télécharger en PDF » (même mise
   en page que les autres PDF : en-tête du médecin, patient, date, mention « rédigé avec l'assistance d'une IA »).
-- [ ] **7.4 Documents remplis avec les informations du médecin + profil du médecin.** « "Je soussigné(e), Docteur [Nom et
+- [x] **7.4 Documents remplis avec les informations du médecin + profil du médecin.** « "Je soussigné(e), Docteur [Nom et
   prénom du médecin], [Spécialité]" doit être rempli avec les données qu'on a sur le docteur ; chaque docteur qui crée
   un compte doit aussi entrer quelques informations personnelles nécessaires. »
-  Notes : le médecin a déjà nom complet, spécialité, RPPS (facultatif). À ajouter à l'inscription et dans « Mon compte » :
-  adresse et ville du cabinet, téléphone, éventuellement numéro ADELI/AM, signature (image) ; Jarvis reçoit ces
-  informations pour ne plus laisser de « [crochets] » à compléter ; les PDF les reprennent en en-tête.
+  Fait : adresse du cabinet, code postal, ville et téléphone **obligatoires à l'inscription**, n° Assurance Maladie
+  facultatif (comme le RPPS), formats vérifiés ; page « Mon compte » : panneau « Mon profil professionnel »
+  (`PUT /api/auth/profil`, journal `update_profile`) ; comptes existants : bandeau « Complétez votre profil » sur
+  l'accueil (`profil_complet` dans `/auth/me`). Migration `a7b8c9d0e1f2` testée. **Jarvis** reçoit le profil du médecin
+  (bloc délimité, non refermable), la **date du jour** (Europe/Paris ; il ne la connaissait pas) et l'identité du
+  patient affiché ou trouvé (nom, **date de naissance**) avec la consigne de ne plus laisser de crochets pour une
+  information connue. **PDF** : en-tête du cabinet (adresse, téléphone, RPPS, n° AM) et « Fait à <ville>, le <date> ».
+  L'éval de Jarvis reçoit désormais le même contexte que la production. 27 tests, 272 ✓.
+  ⚠️ Formulaires à vérifier dans le navigateur. Non fait : signature scannée (image) sur les PDF (upload + stockage à
+  prévoir, à demander si utile) ; qualité des certificats rédigés non mesurée sur la vraie API (scénario d'éval à
+  ajouter avec 7.3).
 - [ ] **7.5** « 3) je veux pas » : demande **incomplète**, à faire préciser par le propriétaire.
 - [ ] **7.6 Préférences de l'IA depuis le chat de Jarvis.** « Je veux changer la place des préférences : quand on est sur le
   chat avec Jarvis, il y aura un emoji réglage (⚙️), et c'est là que la personne pourra adapter son IA. »

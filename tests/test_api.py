@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app import security
 from app.database import SessionLocal
 from app.models import AuditLog
-from tests.conftest import TRANSCRIPTION, make_doctor
+from tests.conftest import PROFIL, TRANSCRIPTION, make_doctor
 
 
 def test_auth_required(client):
@@ -23,7 +23,7 @@ def test_register_login_me(client):
 
 def test_duplicate_email_and_bad_login(client):
     make_doctor(client)
-    dup = client.post("/api/auth/register", json={"email": "DOC@example.com", "password": "motdepasse-solide", "full_name": "X Y"})
+    dup = client.post("/api/auth/register", json={**PROFIL, "email": "DOC@example.com", "password": "motdepasse-solide"})
     assert dup.status_code == 409
     bad = client.post("/api/auth/login", data={"username": "doc@example.com", "password": "mauvais"})
     assert bad.status_code == 401
@@ -497,7 +497,7 @@ def test_token_without_session_version_is_rejected(client, auth):
 def test_rpps_must_be_eleven_digits(client):
     """Le RPPS (imprimé sur les PDF) est l'identifiant national à 11 chiffres ; il reste facultatif."""
     def inscription(email, rpps):
-        corps = {"email": email, "password": "motdepasse-solide", "full_name": "Dr Test"}
+        corps = {**PROFIL, "email": email, "password": "motdepasse-solide"}
         if rpps is not None:
             corps["rpps"] = rpps
         return client.post("/api/auth/register", json=corps).status_code

@@ -19,6 +19,7 @@ from app.schemas import (
     PasswordForgotIn,
     PasswordResetIn,
     PreferencesIO,
+    ProfilIn,
     RecoveryCodesOut,
     RegisterIn,
     TokenOut,
@@ -47,8 +48,8 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     email = body.email.lower()
     if db.scalar(select(Doctor).where(Doctor.email == email)):
         raise HTTPException(409, "Un compte existe déjà avec cet e-mail.")
-    doctor = Doctor(email=email, password_hash=hash_password(body.password), full_name=body.full_name,
-                    specialty=body.specialty, rpps=body.rpps)
+    doctor = Doctor(email=email, password_hash=hash_password(body.password),
+                    **body.model_dump(include=set(ProfilIn.model_fields)))
     db.add(doctor)
     try:
         db.flush()
@@ -278,6 +279,16 @@ def refresh_token(doctor: Doctor = Depends(current_doctor)):
 
 @router.get("/auth/me", response_model=DoctorOut)
 def me(doctor: Doctor = Depends(current_doctor)):
+    return doctor
+
+
+@router.put("/auth/profil", response_model=DoctorOut)
+def update_profile(body: ProfilIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Informations professionnelles (en-tête des PDF, documents de Jarvis). L'e-mail de connexion ne change pas ici."""
+    for champ, valeur in body.model_dump().items():
+        setattr(doctor, champ, valeur)
+    audit.log(db, doctor.id, "update_profile", "auth", doctor.id)
+    db.commit()
     return doctor
 
 

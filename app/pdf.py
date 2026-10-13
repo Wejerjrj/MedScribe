@@ -49,9 +49,16 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
     when = (c.validated_at or c.created_at).strftime("%d/%m/%Y")
     naissance = patient.date_naissance.strftime("%d/%m/%Y") if patient.date_naissance else "non renseignée"
 
+    # En-tête du cabinet (profil du médecin, étape 7.4) ; les champs absents (anciens comptes) sont simplement omis.
+    identifiants = [doctor.specialty, doctor.rpps and f"RPPS {doctor.rpps}",
+                    doctor.numero_am and f"N° AM {doctor.numero_am}"]
+    adresse = (f"{doctor.adresse_cabinet}, {doctor.code_postal} {doctor.ville}"
+               if doctor.adresse_cabinet and doctor.code_postal and doctor.ville else None)
+    cabinet = [adresse, doctor.telephone and f"Tél. {doctor.telephone}"]
     story = [
         _p(f"Dr {doctor.full_name}", h1),
-        _p(f"{doctor.specialty}" + (f" — RPPS {doctor.rpps}" if doctor.rpps else ""), small),
+        _p(" — ".join(filter(None, identifiants)), small),
+        *([_p(" — ".join(filter(None, cabinet)), small)] if any(cabinet) else []),
         HRFlowable(width="100%", thickness=1, color=INK, spaceBefore=6, spaceAfter=10),
         _p(f"Patient : {patient.nom.upper()} {patient.prenom}   |   Né(e) le : {naissance}   |   Le {when}", body),
         Spacer(1, 14),
@@ -81,7 +88,8 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
         if od["recommandations_generales"]:
             story += [_p("Recommandations", h2), _p(od["recommandations_generales"], body)]
 
-    story += [Spacer(1, 50), _p("Signature et cachet du praticien :", body), Spacer(1, 50),
+    story += [Spacer(1, 30), _p(f"Fait à {doctor.ville}, le {when}" if doctor.ville else f"Le {when}", body),
+              Spacer(1, 20), _p("Signature et cachet du praticien :", body), Spacer(1, 50),
               HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
               _p("Document rédigé avec l'assistance d'une IA, relu et validé par le praticien. "
                  f"Généré le {datetime.now().strftime('%d/%m/%Y')}. "

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -41,13 +41,32 @@ class Extraction(BaseModel):
 
 
 # ---------- API ----------
-class RegisterIn(BaseModel):
-    email: str = Field(pattern=EMAIL_RE, max_length=255)
-    password: str = Field(min_length=10, max_length=128)
+class ProfilIn(BaseModel):
+    """Informations professionnelles du médecin : en-tête des PDF, documents rédigés par Jarvis (« Je soussigné(e)... »,
+    « Fait à ... »). Demandées à l'inscription, modifiables dans « Mon compte »."""
     full_name: str = Field(min_length=2, max_length=120)
-    specialty: str = Field(default="Médecine générale", max_length=80)
+    specialty: str = Field(default="Médecine générale", min_length=2, max_length=80)
     # Répertoire Partagé des Professionnels de Santé : identifiant national à 11 chiffres (imprimé sur les PDF).
     rpps: str | None = Field(default=None, pattern=r"^\d{11}$")
+    # Identifiant Assurance Maladie : 9 caractères, dont le département en tête (2A / 2B pour la Corse).
+    numero_am: str | None = Field(default=None, pattern=r"^(\d{2}|2[AB])\d{7}$")
+    adresse_cabinet: str = Field(min_length=3, max_length=300)
+    code_postal: str = Field(pattern=r"^\d{5}$")
+    ville: str = Field(min_length=1, max_length=100)
+    telephone: str = Field(pattern=r"^\+?[0-9][0-9 .()-]{5,24}$")
+
+    @field_validator("full_name", "specialty", "rpps", "numero_am", "adresse_cabinet", "code_postal", "ville",
+                     "telephone", mode="before")
+    @classmethod
+    def _sans_espaces_autour(cls, v):
+        """Espaces retirés champ par champ (pas via la config du modèle : RegisterIn en hérite, et le mot de passe ne
+        doit jamais être modifié). Champ vide = non renseigné (refusé s'il est obligatoire)."""
+        return (v.strip() or None) if isinstance(v, str) else v
+
+
+class RegisterIn(ProfilIn):
+    email: str = Field(pattern=EMAIL_RE, max_length=255)
+    password: str = Field(min_length=10, max_length=128)
 
 
 class DoctorOut(BaseModel):
@@ -57,7 +76,18 @@ class DoctorOut(BaseModel):
     full_name: str
     specialty: str
     rpps: str | None
+    numero_am: str | None = None
+    adresse_cabinet: str | None = None
+    code_postal: str | None = None
+    ville: str | None = None
+    telephone: str | None = None
     totp_enabled: bool = False
+
+    @computed_field
+    @property
+    def profil_complet(self) -> bool:
+        """Faux pour les comptes créés avant l'étape 7.4 : l'interface demande de compléter le profil."""
+        return all((self.adresse_cabinet, self.code_postal, self.ville, self.telephone))
 
 
 class TotpSetupOut(BaseModel):

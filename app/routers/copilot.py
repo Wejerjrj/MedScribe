@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.llm import executer_commande_copilot
+from app.llm import executer_commande_copilot, identite_patient
 from app.models import Consultation, Doctor
 from app.routers.patients import get_patient_or_404
 from app.security import RateLimiter, current_doctor
@@ -55,6 +55,8 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
             antecedents=(patient.antecedents or "") if patient else "",
             image_b64=req.image,
             preferences=doctor.prompt_personnalise,  # style des réponses et des courriers
+            medecin=doctor,  # « Je soussigné(e), Docteur ... » : documents remplis avec son profil
+            identite=identite_patient(patient) if patient else "",
         )
     except Exception:
         # Le détail technique reste dans les logs du serveur, jamais dans la réponse au navigateur.

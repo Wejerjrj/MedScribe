@@ -24,7 +24,11 @@ function h(tag, props, ...kids) {
     if (v === false || v == null) continue;
     if (k === "class") el.className = v;
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k in el) el[k] = v;
+    else if (k in el) {
+      // Certaines propriétés sont en lecture seule (input.list, input.form...) : on passe alors par l'attribut HTML.
+      // Sans ça, l'autocomplétion des médicaments faisait planter l'affichage de tout brouillon.
+      try { el[k] = v; } catch { el.setAttribute(k, v); }
+    }
     else el.setAttribute(k, v);
   }
   for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));

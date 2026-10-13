@@ -6,6 +6,7 @@ const $app = document.getElementById("app");
 const $banner = document.getElementById("banner");
 let token = sessionStorage.getItem("ms_token");
 let me = null, config = {}, activePatient = null, searchTimer = null;
+let recordingNow = false; // un enregistrement compte comme une activité : pas de déconnexion en pleine consultation
 
 // Gestionnaire d'événements pour le Copilot IA
 let copilotListeners = [];
@@ -66,9 +67,9 @@ function field(label, input, id) {
 // ---------- Connexion ----------
 const OTP_REQUIRED = "Code de double authentification requis.";
 
-function renderAuth(mode = "login") {
+function renderAuth(mode = "login", notice = "") {
   $app.replaceChildren();
-  const msg = h("p", { class: "msg", role: "alert" });
+  const msg = h("p", { class: "msg", role: "alert" }, notice);
   const inputs = {
     full_name: h("input", { type: "text", autocomplete: "name", required: true }),
     specialty: h("input", { type: "text", value: "Médecine générale" }),
@@ -94,6 +95,7 @@ function renderAuth(mode = "login") {
       if (!otpField.hidden && inputs.otp.value.trim()) params.set("otp", inputs.otp.value.trim());
       const t = await api("/auth/login", { method: "POST", form: params });
       token = t.access_token; sessionStorage.setItem("ms_token", token);
+      lastActivity = lastRefresh = Date.now();
       await boot();
     } catch (err) {
       if (err.message === OTP_REQUIRED) { // message exact renvoyé par le serveur (routers/auth.py : CODE_REQUIS)
@@ -120,11 +122,11 @@ function renderAuth(mode = "login") {
   $app.append(form);
 }
 
-function logout() {
+function logout(notice = "") {
   routeSeq++; clearTimeout(pollTimer); releaseMic();
   token = null; me = null; activePatient = null; sessionStorage.removeItem("ms_token");
   if (location.hash) location.hash = ""; // sinon le médecin suivant retomberait sur la fiche du précédent
-  renderAuth();
+  renderAuth("login", notice);
 }
 
 // ---------- Coque de l'application ----------
@@ -438,21 +440,21 @@ function recorderPane(onAudio) {
       chunks = []; onAudio(null); preview.hidden = true;
       mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       mr.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop()); clearInterval(timer);
+        stream.getTracks().forEach((t) => t.stop()); clearInterval(timer); recordingNow = false;
         const type = mr.mimeType || mime || "audio/webm";
         const blob = new Blob(chunks, { type });
         preview.src = URL.createObjectURL(blob); preview.hidden = false;
         onAudio(blob, type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm");
         status.textContent = "Enregistrement terminé."; start.disabled = false; stop.disabled = true;
       };
-      mr.start(); t0 = Date.now(); start.disabled = true; stop.disabled = false;
+      mr.start(); recordingNow = true; t0 = Date.now(); start.disabled = true; stop.disabled = false;
       timer = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); status.textContent = `Enregistrement… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 500);
     } catch { status.textContent = "Micro inaccessible : autorisez-le dans le navigateur."; }
   });
   stop.addEventListener("click", () => mr && mr.state !== "inactive" && mr.stop());
   // Arrête tout (enregistrement, micro, minuteur, aperçu) et remet le panneau à zéro.
   const reset = () => {
-    clearInterval(timer);
+    clearInterval(timer); recordingNow = false;
     if (mr && mr.state !== "inactive") { mr.onstop = null; mr.stop(); }
     if (stream) stream.getTracks().forEach((t) => t.stop());
     mr = null; stream = null; chunks = [];
@@ -883,6 +885,29 @@ function initJarvis() {
 }
 
 // ---------- Démarrage ----------
+// ---------- Session : déconnexion après inactivité, renouvellement tant que le médecin est actif ----------
+let lastActivity = Date.now(), lastRefresh = Date.now();
+for (const ev of ["keydown", "pointerdown", "pointermove", "touchstart", "scroll"]) {
+  window.addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true, capture: true });
+}
+setInterval(async () => {
+  if (!token) return;
+  const now = Date.now();
+  if (recordingNow) lastActivity = now; // consultation en cours d'enregistrement : le médecin parle, il ne tape pas
+  const idleMin = config.idle_minutes || 15;
+  if (now - lastActivity > idleMin * 60000) {
+    // Écran laissé ouvert dans le cabinet : on ferme la session pour protéger les dossiers.
+    logout(`Session fermée après ${idleMin} minutes d'inactivité, pour protéger les dossiers de vos patients.`);
+    return;
+  }
+  if (now - lastRefresh > 5 * 60000 && now - lastActivity < 5 * 60000) {
+    try {
+      const t = await api("/auth/refresh", { method: "POST" });
+      token = t.access_token; sessionStorage.setItem("ms_token", token); lastRefresh = now;
+    } catch { /* jeton déjà expiré : api() a déconnecté le médecin */ }
+  }
+}, 30000);
+
 async function boot() {
   try { config = await (await fetch("/api/config")).json(); } catch { config = {}; }
   if (config.demo) {

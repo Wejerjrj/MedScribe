@@ -206,8 +206,16 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
     Serveur fait (`app/totp.py`, routes `/api/auth/2fa/setup|enable|disable`, champ `otp` au login) : activation en
     deux temps (QR code SVG puis 1er code), 10 codes de secours à usage unique stockés en empreintes, secret chiffré,
     anti-rejeu, tolérance ±30 s, codes faux comptés pour le verrouillage, désactivation = mot de passe + code.
-    Migration `b2c3d4e5f6a7` testée. 180 ✓. **Reste : l'interface** (écran d'activation, champ code à la connexion).
-  - [ ] **6.3c** Déconnexion après inactivité, réinitialisation du mot de passe (demande un envoi d'e-mails).
+    Migration `b2c3d4e5f6a7` testée. 180 ✓. Interface faite (page « Sécurité », champ code à la connexion, codes de
+    secours téléchargeables ; syntaxe JS validée). ⚠️ **Reste à valider dans le navigateur** avec un vrai téléphone.
+  - [x] **6.3c** Déconnexion après inactivité.
+    Fait : session glissante (jeton de 20 min renouvelé par `/api/auth/refresh` tant que le médecin est actif),
+    déconnexion après 15 min sans clavier/souris (`SESSION_IDLE_MINUTES`) avec message ; **un enregistrement en cours
+    compte comme une activité** (pas de coupure en pleine consultation). Côté serveur, une session non renouvelée
+    expire en 20 min même si le front est contourné. 183 ✓. ⚠️ Comportement du front à valider dans le navigateur.
+  - [ ] **6.3e** Réinitialisation du mot de passe par e-mail (nécessite un service d'envoi d'e-mails : à choisir).
+  - [ ] **6.3f** Révocation des sessions : un jeton reste valide jusqu'à son expiration même après « Déconnexion »
+    ou changement de mot de passe (JWT sans état). Ajouter un compteur de version de session par médecin.
   - [ ] **6.3d** Hors code : hébergeur HDS, contrat fournisseur IA, AIPD, avis réglementaire, CGU, assurance.
 
 ---

@@ -425,3 +425,33 @@ def test_lock_settings_are_configurable(client, auth, monkeypatch):
     connexion(client, "mauvais")
     connexion(client, "mauvais")
     assert connexion(client, "motdepasse-solide").status_code == 401
+
+
+# ---------- Session glissante et inactivité ----------
+
+def test_refresh_gives_a_new_working_token(client, auth):
+    r = client.post("/api/auth/refresh", headers=auth)
+    assert r.status_code == 200
+    nouveau = {"Authorization": "Bearer " + r.json()["access_token"]}
+    assert client.get("/api/auth/me", headers=nouveau).status_code == 200
+    assert client.post("/api/auth/refresh").status_code == 401  # sans session, rien à renouveler
+
+
+def test_expired_token_cannot_be_refreshed(client, auth):
+    """Inactivité : sans renouvellement, la session meurt côté serveur, même si le navigateur est contourné."""
+    from datetime import UTC, datetime, timedelta
+
+    import jwt
+
+    expire = jwt.encode({"sub": "1", "exp": datetime.now(UTC) - timedelta(seconds=1)}, "x" * 48, algorithm="HS256")
+    h = {"Authorization": f"Bearer {expire}"}
+    assert client.post("/api/auth/refresh", headers=h).status_code == 401
+    assert client.get("/api/patients", headers=h).status_code == 401
+
+
+def test_session_settings(client):
+    from app.config import Settings, get_settings
+
+    # Valeur PAR DÉFAUT du projet (un .env local peut la modifier) : session courte, prolongée si le médecin est actif.
+    assert Settings.model_fields["access_token_minutes"].default <= 30
+    assert client.get("/api/config").json()["idle_minutes"] == get_settings().session_idle_minutes

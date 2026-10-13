@@ -16,7 +16,11 @@ class Settings(BaseSettings):
     
     secret_key: str = Field(min_length=32)
     encryption_key: str
-    access_token_minutes: int = 60
+    # Session glissante : jeton court, renouvelé par le front tant que le médecin est actif (/api/auth/refresh).
+    # Sans activité, la session meurt au plus tard après access_token_minutes, même si le front est contourné.
+    access_token_minutes: int = 20
+    # Le front ferme la session après ce délai sans clavier/souris (écran laissé ouvert dans le cabinet).
+    session_idle_minutes: int = 15
     # Verrouillage du compte après N mots de passe faux d'affilée, pendant M minutes.
     login_max_attempts: int = 5
     login_lock_minutes: int = 15

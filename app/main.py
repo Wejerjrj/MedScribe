@@ -98,7 +98,8 @@ def health():
 @app.get("/api/config", tags=["ops"])
 def public_config():
     s = get_settings()
-    cfg = {"demo": s.demo_mode, "allow_registration": s.allow_registration, "llm_backend": s.llm_backend}
+    cfg = {"demo": s.demo_mode, "allow_registration": s.allow_registration, "llm_backend": s.llm_backend,
+           "idle_minutes": s.session_idle_minutes}
     if s.demo_mode:  # démo publique à données fictives : on affiche les identifiants pour faciliter la visite
         from app.demo import DEMO_EMAIL
 

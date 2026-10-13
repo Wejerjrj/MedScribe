@@ -168,6 +168,12 @@ def disable_2fa(body: TotpDisableIn, db: Session = Depends(get_db), doctor: Doct
     return Response(status_code=204)
 
 
+@router.post("/auth/refresh", response_model=TokenOut)
+def refresh_token(doctor: Doctor = Depends(current_doctor)):
+    """Session glissante : le front l'appelle tant que le médecin est actif. Un jeton expiré ne peut pas être renouvelé."""
+    return TokenOut(access_token=create_token(doctor.id))
+
+
 @router.get("/auth/me", response_model=DoctorOut)
 def me(doctor: Doctor = Depends(current_doctor)):
     return doctor

@@ -16,4 +16,3 @@ evals/results.json
 .idea/
 .vscode/
 *.log
-chroma_db/

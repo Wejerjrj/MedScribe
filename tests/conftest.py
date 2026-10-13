@@ -15,10 +15,8 @@ os.environ.update({
     "LLM_BACKEND": "anthropic",
     "ANTHROPIC_API_KEY": "fake",
     "ANTHROPIC_MODEL": "claude-opus-5-5",
-    # Aucun service réel pendant les tests : Redis injoignable (le limiteur est simulé là où on le teste)
-    # et mémoire patient dans un dossier jetable plutôt que dans celui du développeur.
+    # Aucun service réel pendant les tests : Redis injoignable (le limiteur est simulé là où on le teste).
     "REDIS_URL": "redis://127.0.0.1:1/0",
-    "CHROMA_PATH": f"{_tmp}/chroma",
     "RATE_LIMIT_ENABLED": "false",
     "ALLOW_REGISTRATION": "true",
     "DEMO_MODE": "false",

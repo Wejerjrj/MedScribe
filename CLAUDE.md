@@ -16,7 +16,8 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - `app/worker.py` : Celery + Redis traite l'audio en arrière-plan (statut `processing` → `draft` | `error`).
 - `app/security.py` : scrypt, JWT HS256, limiteur de débit Redis (fail-open).
 - `app/crypto.py` : colonnes `EncryptedText` / `EncryptedJSON` (Fernet) pour toutes les données de santé.
-- `app/vector_store.py` : ChromaDB + sentence-transformers, mémoire des consultations validées (RAG, pas encore branché à Jarvis).
+- Mémoire patient de Jarvis : **pas de base vectorielle** (décision du 13/10/2026). L'historique est relu dans PostgreSQL
+  (consultations validées, déjà chiffrées, isolées, effacées en cascade) et donné à Claude. Ne pas réintroduire ChromaDB/torch.
 - `app/routers/medicaments.py` : base `app/data/medicaments.txt` (~15 000 noms FR + israéliens), autocomplétion
   et `est_medicament_valide`.
 - Front : `app/static/app.js`, JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte.

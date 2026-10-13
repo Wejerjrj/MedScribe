@@ -26,7 +26,6 @@ flowchart LR
     L --> C[(API Claude)]
     J --> C
     R --> D[(PostgreSQL / SQLite<br/>champs de santé chiffrés Fernet)]
-    R --> V[(ChromaDB<br/>mémoire des consultations validées)]
     R --> P[pdf.py<br/>ReportLab]
 ```
 
@@ -136,7 +135,6 @@ Ce qu'il **ne fait pas encore** (à traiter avant tout usage réel, voir [ROADMA
 
 - **Hébergement HDS** et contrat de sous-traitance avec le fournisseur d'IA (rétention nulle, accord de traitement des données). Le texte des consultations est envoyé à l'API Claude.
 - **Jarvis** est en cours de sécurisation : il peut aujourd'hui supprimer un patient sans confirmation, et ses écritures ne vérifient pas encore toutes l'appartenance du patient au médecin (phase 3).
-- **Mémoire des consultations (ChromaDB)** : stockée en clair et non effacée avec le patient (phase 4).
 - **Nom et prénom du patient sont en clair** en base (pour la recherche) ; chiffrement du disque/base et *blind index* nécessaires en production.
 - **Clés** : pas de rotation automatique (voir `app/crypto.py`), pas de gestionnaire de secrets.
 - **Pas de double authentification**, pas de réinitialisation de mot de passe, pas de verrouillage de compte.

@@ -138,9 +138,19 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   Fait au fil de 3.1 à 3.5 : `tests/test_jarvis.py` (33 tests à travers la vraie API).
 
 ## Phase 4 — Mémoire patient (RAG) propre
-- [ ] **4.1** Aujourd'hui ChromaDB stocke les comptes-rendus **en clair** dans `/tmp`, ce qui contredit la promesse « chiffré au repos ». Choisir : chiffrer le volume, ou recherche plus simple côté PostgreSQL.
-- [ ] **4.2** Droit à l'effacement : supprimer les vecteurs quand on supprime un patient ou une consultation.
-- [ ] **4.3** `upsert` au lieu de `add` (une revalidation plante), ajouter `doctor_id` aux métadonnées, chargement paresseux du modèle d'embeddings (il se télécharge aujourd'hui à l'import de l'API).
+
+**Décision (13/10/2026)** : pas de base vectorielle. Quand le médecin pose une question sur le passé, Jarvis relit les
+consultations **validées** du patient dans PostgreSQL (déjà chiffrées au repos, isolées par médecin, effacées en cascade
+avec le patient) et Claude cherche la réponse dedans. Alternatives écartées : ChromaDB sécurisé (2e base à synchroniser,
+vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embeddings à héberger).
+
+- [x] **4.1** Aujourd'hui ChromaDB stocke les comptes-rendus **en clair** dans `/tmp`, ce qui contredit la promesse « chiffré au repos ». Choisir : chiffrer le volume, ou recherche plus simple côté PostgreSQL.
+  Fait : ChromaDB, sentence-transformers et torch retirés (code, config, dépendances, venv) ; 129 ✓ sans eux ; plus de
+  téléchargement de modèle au démarrage de l'API ; image Docker allégée d'environ 540 Mo (torch) + ChromaDB.
+- [x] **4.2** Droit à l'effacement : supprimer les vecteurs quand on supprime un patient ou une consultation.
+  Réglé par la décision : les consultations sont déjà supprimées en cascade avec le patient.
+- [x] **4.3** `upsert` au lieu de `add` (une revalidation plante), ajouter `doctor_id` aux métadonnées, chargement paresseux du modèle d'embeddings (il se télécharge aujourd'hui à l'import de l'API).
+  Sans objet : plus de base vectorielle ni de modèle d'embeddings.
 - [ ] **4.4** Brancher `rechercher_historique_patient` dans Jarvis (renvoie actuellement « n'a pas pu être chargé »).
 
 ## Phase 5 — Qualité

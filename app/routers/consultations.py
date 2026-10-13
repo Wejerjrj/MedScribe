@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 import tempfile
@@ -7,8 +6,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
-# NOUVEAU : Import de vector_store pour la sauvegarde en mémoire long terme
-from app import audit, llm, vector_store
+from app import audit, llm
 from app.brouillon import expirer_si_bloquee, remplir_brouillon
 from app.config import get_settings
 from app.database import get_db
@@ -159,12 +157,6 @@ def validate_consultation(cid: int, db: Session = Depends(get_db), doctor: Docto
         raise HTTPException(409, "Consultation déjà validée.")
     _require_editable(c)
     c.status, c.validated_at = "validated", datetime.now(UTC)
-    
-    # NOUVEAU : Sauvegarde dans la base vectorielle lors de la validation explicite
-    cr_data = c.compte_rendu or {}
-    texte_cr = json.dumps(cr_data, ensure_ascii=False)
-    vector_store.sauvegarder_souvenir(patient_id=c.patient.id, consultation_id=c.id, compte_rendu_texte=texte_cr)
-    
     audit.log(db, doctor.id, "validate", "consultation", c.id)
     db.commit()
     return c

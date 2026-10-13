@@ -1,7 +1,4 @@
---extra-index-url https://download.pytorch.org/whl/cpu
-
 # IA locale (Whisper) + API Anthropic
-torch==2.14.1
 faster-whisper==1.0.3
 requests==2.34.2
 anthropic==1.13.0
@@ -25,6 +22,3 @@ psycopg[binary]==3.3.6
 celery==5.6.3
 redis==5.3.1
 
-# Mémoire patient (RAG)
-chromadb==1.5.9
-sentence-transformers==6.1.0

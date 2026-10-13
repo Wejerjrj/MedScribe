@@ -4,14 +4,14 @@ import os
 from celery import Celery
 
 from app import audit, llm
+from app.config import get_settings
 from app.database import SessionLocal
 from app.models import Consultation
 
 log = logging.getLogger("medscribe.worker")
 
 # Initialisation de Celery avec Redis
-redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-celery_app = Celery("medscribe_worker", broker=redis_url)
+celery_app = Celery("medscribe_worker", broker=get_settings().redis_url)
 
 # Empêche le worker de lancer Whisper 15 fois en parallèle et de faire exploser le CPU
 celery_app.conf.worker_concurrency = 1

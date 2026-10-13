@@ -54,9 +54,10 @@ def current_doctor(token: str = Depends(oauth2_scheme), db: Session = Depends(ge
 
 
 # ---------- Limitation de débit (Redis : centralisé pour architecture multi-instances) ----------
-# Connexion globale à Redis (réutilisée pour chaque requête)
-redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-redis_client = redis.from_url(redis_url, decode_responses=True)
+# Connexion globale à Redis (réutilisée pour chaque requête). Délais courts : sans eux, un Redis qui ne répond plus
+# bloquerait chaque connexion indéfiniment au lieu de déclencher le « fail-open » ci-dessous.
+redis_client = redis.from_url(get_settings().redis_url, decode_responses=True,
+                              socket_connect_timeout=1, socket_timeout=1)
 
 class RateLimiter:
     def __init__(self, max_calls: int, per_seconds: int):

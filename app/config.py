@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./medscribe.db"
     redis_url: str = "redis://localhost:6379/0"
+    chroma_path: str = "/tmp/chroma_db"  # mémoire patient (ChromaDB)
     
     secret_key: str = Field(min_length=32)
     encryption_key: str

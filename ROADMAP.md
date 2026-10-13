@@ -40,7 +40,10 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   long est tronqué au lieu de faire échouer la consultation). Réponse coupée (`max_tokens`) → message clair.
   Client unique et réessais faits en 1.1. À voir plus tard : `strict: true` sur les outils de Jarvis (phase 3), et le
   streaming si de très longues consultations dépassent 16 000 tokens.
-- [ ] **1.3** `config.py` : y centraliser `REDIS_URL`, `CHROMA_PATH`, le modèle (aujourd'hui lus par `os.getenv` dans 3 fichiers).
+- [x] **1.3** `config.py` : y centraliser `REDIS_URL`, `CHROMA_PATH`, le modèle (aujourd'hui lus par `os.getenv` dans 3 fichiers).
+  Fait : plus aucun `os.getenv` dans `app/`. Corrigé en route : le client Redis du limiteur n'avait aucun délai → un Redis
+  muet bloquait **toutes les connexions** indéfiniment ; délai de 1 s, le fail-open fonctionne (vérifié en réel).
+  ⚠️ `CHROMA_PATH` vaut `/tmp/chroma_db` : en Docker, la mémoire patient est perdue à chaque redémarrage (→ phase 4).
 - [ ] **1.4** Réécrire `tests/conftest.py` et `tests/test_llm.py` (ils testent `_generate`, `_wait_active`, `_to_mp3`… qui n'existent plus).
   ⚠️ Les tests ne doivent dépendre d'aucun Redis réel : `test_audio_upload_rules` **bloque indéfiniment** car `process_audio_task_celery.delay()` tente de joindre le broker (en local, le port 6379 est tenu par Docker Desktop qui ne répond pas). → Celery en mode `task_always_eager` ou tâche simulée dans les tests ; adapter `test_login_rate_limit` au limiteur Redis.
 - [ ] **1.5** `.env.example`, README (architecture, démarrage, limites) et `evals/run_eval.py` → Claude + Whisper.

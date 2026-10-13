@@ -1,13 +1,10 @@
-import os
-
 import chromadb
 from chromadb.utils import embedding_functions
 
-# Dossier où seront stockés les vecteurs localement
-CHROMA_PATH = os.getenv("CHROMA_PATH", "/tmp/chroma_db")
+from app.config import get_settings
 
-# Initialisation du client de base de données
-client = chromadb.PersistentClient(path=CHROMA_PATH)
+# Initialisation du client de base de données (dossier : CHROMA_PATH)
+client = chromadb.PersistentClient(path=get_settings().chroma_path)
 
 # Modèle d'intelligence artificielle léger pour transformer le texte en vecteurs mathématiques
 sentence_transformer_ef = embedding_functions.SentenceTransformerEmbeddingFunction(

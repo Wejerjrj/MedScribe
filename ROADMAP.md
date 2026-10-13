@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8.1 faites. **339 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7, 8.1 et 8.3 faites. **352 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -403,6 +403,16 @@ liste des patients devrait être à gauche comme un menu. »
   « Jarvis » (doublon de l'icône) ni de carte « Mon compte » sur l'accueil ; le compte passe **en petit en haut à
   droite** (pastille avec initiales : nom, spécialité, « Mon compte », « Déconnexion »), dans la barre ☰ sur
   téléphone. Corrigé en route : barre du haut étirée sur téléphone quand la page est courte.
+- [x] **8.3 « MedScribe » ramène à l'accueil + photo du médecin.** « Quand le médecin veut revenir au menu, il appuie
+  sur MedScribe » ; « le docteur peut mettre sa photo : en petit dans le rond en haut à droite, et en haut à gauche
+  de la page de son compte ».
+  Fait : « MedScribe » (menu de gauche et barre ☰) est un lien vers l'accueil. Photo : `PUT/GET/DELETE
+  /api/auth/photo` ; le fichier n'est **jamais conservé tel quel** (`app/photos.py` : recadrage carré 256 px,
+  ré-encodage JPEG → métadonnées de l'appareil, dont la position GPS, supprimées ; fichier piégé neutralisé) ;
+  JPEG/PNG/WEBP, 5 Mo max, « bombes » (petit fichier, image gigantesque) refusées ; journal `update_photo` /
+  `delete_photo` ; servie en `data:` (CSP inchangée). Front : photo dans la pastille du compte et en grand sur
+  « Mon compte » (Ajouter / Changer / Supprimer), initiales sinon. Migration `c9d0e1f2a3b4` testée. Outil de
+  captures : photo de test, vérification du retour à l'accueil. 13 tests, 352 ✓.
 - [ ] **8.2** (proposé) La liste des patients du menu renvoie le dossier médical complet de **chaque** patient
   (allergies, n° de sécurité sociale...) alors qu'elle n'affiche que nom, âge et sexe : renvoyer une version allégée
   (minimisation des données, RGPD).

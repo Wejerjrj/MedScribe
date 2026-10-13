@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, String, false
+from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.crypto import EncryptedJSON, EncryptedText
@@ -27,6 +27,8 @@ class Doctor(Base):
     ville: Mapped[str | None] = mapped_column(String(100))
     telephone: Mapped[str | None] = mapped_column(String(30))
     numero_am: Mapped[str | None] = mapped_column(String(9))  # identifiant Assurance Maladie (facultatif)
+    # Photo de profil : JPEG 256 px ré-encodé par app/photos.py (jamais le fichier envoyé tel quel).
+    photo: Mapped[bytes | None] = mapped_column(LargeBinary)
     prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
@@ -42,6 +44,10 @@ class Doctor(Base):
     # Mot de passe oublié : seule l'empreinte SHA-256 du jeton est stockée (le jeton n'existe que dans l'e-mail).
     reset_token_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def a_photo(self) -> bool:
+        return self.photo is not None
 
 
 class Patient(Base):

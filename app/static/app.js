@@ -6,6 +6,7 @@ const $app = document.getElementById("app");
 const $banner = document.getElementById("banner");
 let token = sessionStorage.getItem("ms_token");
 let me = null, config = {}, activePatient = null, searchTimer = null;
+let photoMedecin = null; // photo du médecin connecté (« data:image/jpeg... »), chargée une fois par session
 let recordingNow = false; // un enregistrement compte comme une activité : pas de déconnexion en pleine consultation
 
 // Gestionnaire d'événements pour le Copilot IA
@@ -224,7 +225,7 @@ function logout(notice = "", revoke = true) {
   // Révocation côté serveur : le jeton ne doit plus servir, même s'il a été copié. Sans attendre la réponse.
   if (token && revoke) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + token } }).catch(() => {});
   routeSeq++; clearTimeout(pollTimer); releaseMic();
-  token = null; me = null; activePatient = null; sessionStorage.removeItem("ms_token");
+  token = null; me = null; activePatient = null; photoMedecin = null; sessionStorage.removeItem("ms_token");
   if (location.hash) location.hash = ""; // sinon le médecin suivant retomberait sur la fiche du précédent
   // Le chat de Jarvis (hors de #app) contient la conversation et des noms de patients : il disparaît avec la session,
   // sinon le médecin suivant sur un poste partagé lirait la conversation du précédent.
@@ -255,34 +256,47 @@ function renderShell() {
     // Compte du médecin : discret, en haut à droite (usage courant ; ce n'est pas ce qu'il consulte au quotidien).
     h("div", { class: "contenu" }, h("div", { class: "barre-haut" }, compteMenu()), h("main", { class: "main", id: "main" }))));
   carteMedecin();
+  chargerPhoto().then(carteMedecin); // la photo arrive après : les initiales s'affichent en attendant
   loadPatients();
   route();
   initJarvis();
 }
 
-const marque = () => h("span", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }, "M"), "MedScribe");
+// « MedScribe » ramène à l'accueil, comme sur la plupart des sites.
+const marque = () => h("a", { class: "brand", href: "#/", title: "Retour à l'accueil" },
+  h("span", { class: "brand-mark", "aria-hidden": "true" }, "M"), "MedScribe");
 
 // Menu du compte (en haut à droite) : nom du médecin, « Mon compte », « Déconnexion ». <details> natif : s'ouvre au
 // clic, se referme quand on clique ailleurs ou qu'on change de page.
 function compteMenu() {
   return h("details", { class: "compte" },
     h("summary", { "aria-label": "Mon compte" },
-      h("span", { class: "avatar petit compte-init", "aria-hidden": "true" }), h("span", { class: "compte-nom" })),
+      h("span", { class: "compte-init" }), h("span", { class: "compte-nom" })),
     h("div", { class: "compte-menu" },
       h("p", { class: "compte-id" }, h("strong", { class: "compte-nom" }), h("span", { class: "compte-spec" })),
       h("button", { type: "button", onclick: () => { location.hash = "#/securite"; } }, "Mon compte"),
       h("button", { type: "button", onclick: () => logout() }, "Déconnexion")));
 }
 
-// Nom du médecin dans le menu du compte (mis à jour quand il modifie son profil).
+// Photo du médecin si elle existe, sinon ses initiales (pastille du compte, page « Mon compte »).
+function avatarMedecin(cls) {
+  if (photoMedecin) return h("img", { class: "avatar photo " + cls, src: photoMedecin, alt: "" });
+  const mots = me.full_name.split(/\s+/).filter(Boolean);
+  return h("span", { class: "avatar " + cls, "aria-hidden": "true" },
+    ((mots[0] || "")[0] || "") + ((mots.length > 1 ? mots[mots.length - 1] : "")[0] || ""));
+}
+
+async function chargerPhoto() {
+  try { photoMedecin = me && me.a_photo ? (await api("/auth/photo")).photo : null; }
+  catch { photoMedecin = null; } // pas de photo affichée : les initiales suffisent
+}
+
+// Nom et photo du médecin dans le menu du compte (mis à jour quand il modifie son profil ou sa photo).
 function carteMedecin() {
   if (!me) return;
-  const mots = me.full_name.split(/\s+/).filter(Boolean);
   document.querySelectorAll(".compte-nom").forEach((el) => { el.textContent = "Dr " + me.full_name; });
   document.querySelectorAll(".compte-spec").forEach((el) => { el.textContent = me.specialty || ""; });
-  document.querySelectorAll(".compte-init").forEach((el) => {
-    el.textContent = ((mots[0] || "")[0] || "") + ((mots.length > 1 ? mots[mots.length - 1] : "")[0] || "");
-  });
+  document.querySelectorAll(".compte-init").forEach((el) => { el.replaceChildren(avatarMedecin("petit")); });
 }
 
 document.addEventListener("click", (e) => {
@@ -443,11 +457,39 @@ function passwordPanel() {
       h("button", { class: "btn", type: "submit" }, "Changer le mot de passe")));
 }
 
+// En-tête de « Mon compte » : la photo du médecin en grand, en haut à gauche, et de quoi la changer.
+function enteteCompte() {
+  const msg = h("p", { class: "msg", role: "alert" });
+  const fichier = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
+  const apres = async (r) => { me = r; await chargerPhoto(); carteMedecin(); route(); };
+  fichier.addEventListener("change", async () => {
+    const f = fichier.files[0];
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { flash(msg, "Photo trop lourde (5 Mo au maximum).", "err"); return; }
+    const fd = new FormData(); fd.append("photo", f);
+    try { await apres(await api("/auth/photo", { method: "PUT", form: fd })); } catch (e) { flash(msg, e.message, "err"); }
+  });
+  return h("div", { class: "fiche-tete compte-tete" }, avatarMedecin("grand"),
+    h("div", { class: "fiche-id" },
+      h("h1", {}, "Mon compte"),
+      h("p", { class: "who" }, "Dr " + me.full_name + " · " + me.email),
+      h("div", { class: "row", style: "margin-top:.5rem" },
+        h("button", { class: "btn ghost small", type: "button", onclick: () => fichier.click() },
+          me.a_photo ? "Changer la photo" : "Ajouter une photo"),
+        me.a_photo && h("button", { class: "btn ghost small", type: "button", onclick: async () => {
+          try { await apres(await api("/auth/photo", { method: "DELETE" })); } catch (e) { flash(msg, e.message, "err"); }
+        } }, "Supprimer la photo"),
+        fichier),
+      h("p", { class: "who" }, "JPEG, PNG ou WEBP, 5 Mo maximum. Recadrée en carré ; les informations de l'appareil "
+        + "photo (lieu, date) sont supprimées."),
+      msg));
+}
+
 async function viewSecurity(main) {
   me = await api("/auth/me"); // état à jour (activée ou non)
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
-  main.append(enTete("Mon compte", "Dr " + me.full_name + " · " + me.email), profilPanel(),
+  main.append(enteteCompte(), profilPanel(),
     h("p", { class: "who" }, "Les préférences de rédaction de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️)."),
     panel, passwordPanel(), await archivesPanel());
 

@@ -1,14 +1,15 @@
+import base64
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit, emails, totp
+from app import audit, emails, photos, totp
 from app.config import get_settings
 from app.database import get_db
 from app.models import AuditLog, Doctor
@@ -18,6 +19,7 @@ from app.schemas import (
     PasswordChangeIn,
     PasswordForgotIn,
     PasswordResetIn,
+    PhotoOut,
     PreferencesIO,
     ProfilIn,
     RecoveryCodesOut,
@@ -181,6 +183,36 @@ def disable_2fa(body: TotpDisableIn, db: Session = Depends(get_db), doctor: Doct
     audit.log(db, doctor.id, "2fa_disabled", "auth", doctor.id)
     db.commit()
     return Response(status_code=204)
+
+
+@router.put("/auth/photo", response_model=DoctorOut)
+def set_photo(photo: UploadFile = File(...), db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Photo de profil : recadrée et ré-encodée (app/photos.py) ; le fichier envoyé n'est jamais conservé."""
+    contenu = photo.file.read(photos.PHOTO_MAX_OCTETS + 1)
+    if len(contenu) > photos.PHOTO_MAX_OCTETS:
+        raise HTTPException(413, "Photo trop lourde (5 Mo au maximum).")
+    try:
+        doctor.photo = photos.normaliser(contenu)
+    except photos.PhotoInvalide as e:
+        raise HTTPException(415, str(e)) from None
+    audit.log(db, doctor.id, "update_photo", "auth", doctor.id)
+    db.commit()
+    return doctor
+
+
+@router.get("/auth/photo", response_model=PhotoOut)
+def get_photo(doctor: Doctor = Depends(current_doctor)):
+    if doctor.photo is None:
+        raise HTTPException(404, "Aucune photo.")
+    return PhotoOut(photo="data:image/jpeg;base64," + base64.b64encode(doctor.photo).decode())
+
+
+@router.delete("/auth/photo", response_model=DoctorOut)
+def delete_photo(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    doctor.photo = None
+    audit.log(db, doctor.id, "delete_photo", "auth", doctor.id)
+    db.commit()
+    return doctor
 
 
 @router.post("/auth/logout", status_code=204)

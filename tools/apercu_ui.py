@@ -28,6 +28,22 @@ PATIENTS = [("Bernard", "Louise", "F"), ("Moreau", "Hugo", "M"), ("Laurent", "Ch
 TEXTE_CASSE = ("[object ", "undefined", "NaN")
 
 
+def _photo_test() -> str:
+    """Portrait fictif (dessiné) pour voir l'affichage de la photo du médecin, en base64."""
+    import base64
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", (400, 400), (31, 111, 120))
+    dessin = ImageDraw.Draw(img)
+    dessin.ellipse((130, 70, 270, 210), fill=(240, 200, 170))  # visage
+    dessin.ellipse((70, 230, 330, 470), fill=(245, 245, 245))  # blouse
+    buf = BytesIO()
+    img.save(buf, "PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
 def _port_libre() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -71,13 +87,18 @@ def _parcours(page, url: str):
     def accueil():
         page.click("form.auth button[type=submit]")  # identifiants de démo pré-remplis
         page.wait_for_selector("#plist li button")
-        page.evaluate("""async (patients) => {
+        page.evaluate("""async ([patients, photo]) => {
           const t = sessionStorage.getItem("ms_token"), auth = { Authorization: "Bearer " + t };
+          if (!(await (await fetch("/api/auth/me", { headers: auth })).json()).a_photo) {
+            const octets = Uint8Array.from(atob(photo), (c) => c.charCodeAt(0)), fd = new FormData();
+            fd.append("photo", new Blob([octets], { type: "image/png" }), "photo.png");
+            await fetch("/api/auth/photo", { method: "PUT", headers: auth, body: fd });
+          }
           if ((await (await fetch("/api/patients", { headers: auth })).json()).length > 3) return;
           for (const [nom, prenom, sexe] of patients) await fetch("/api/patients", { method: "POST",
             headers: { ...auth, "Content-Type": "application/json" },
             body: JSON.stringify({ nom, prenom, sexe, date_naissance: "1980-05-12", telephone: "06 12 34 56 78" }) });
-        }""", PATIENTS)
+        }""", [PATIENTS, _photo_test()])
         page.goto(url + "#/")
         page.reload()
         page.wait_for_selector("#plist li button")
@@ -109,6 +130,11 @@ def _parcours(page, url: str):
         page.locator("details.compte summary:visible").first.click()
         page.wait_for_selector(".compte[open] .compte-menu")
 
+    def retour_accueil():
+        """« MedScribe » (en haut à gauche) ramène à l'accueil depuis n'importe quelle page."""
+        page.locator(".brand:visible").first.click()
+        page.wait_for_selector("text=Bonjour")
+
     def menu():
         """Petit écran : le menu s'ouvre en tiroir (bouton ☰). Rien à capturer si le menu est déjà affiché à gauche."""
         page.evaluate("location.hash = '#/'")
@@ -125,7 +151,7 @@ def _parcours(page, url: str):
 
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
             ("patient", patient), ("modifier", modifier),
-            ("consultation", consultation),
+            ("consultation", consultation), ("retour_accueil", retour_accueil),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("jarvis", jarvis)]
 

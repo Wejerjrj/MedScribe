@@ -90,6 +90,7 @@ class DoctorOut(BaseModel):
     ville: str | None = None
     telephone: str | None = None
     totp_enabled: bool = False
+    a_photo: bool = False  # la photo elle-même : GET /api/auth/photo
 
     @computed_field
     @property
@@ -134,6 +135,10 @@ class PasswordResetIn(BaseModel):
 class PasswordChangeIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=10, max_length=128)
+
+
+class PhotoOut(BaseModel):
+    photo: str  # « data:image/jpeg;base64,... » : affichable directement (la CSP autorise les images data:)
 
 
 class TokenOut(BaseModel):

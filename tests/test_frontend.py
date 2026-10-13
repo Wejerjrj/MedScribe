@@ -75,3 +75,10 @@ def test_patient_form_has_the_permanent_record():
         assert f"{champ}:" in formulaire, champ
     assert 'textField("Antécédents", cr' not in source
     assert "cr.historique_medical && textField(" in source
+
+
+def test_brand_leads_back_home():
+    """Étape 8.3 : « MedScribe » (en haut à gauche) est un lien vers l'accueil."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("const marque = ")
+    assert 'h("a", { class: "brand", href: "#/"' in source[debut:source.index("\n\n", debut)]

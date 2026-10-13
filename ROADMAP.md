@@ -50,7 +50,10 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   vrai SDK Anthropic sur faux serveur). Tests Gemini supprimés ; nouveaux tests : erreurs API traduites, repli, refus,
   réponse coupée, clé manquante, Jarvis, audit pharmaco, pipeline audio complet (succès et erreur), fail-open Redis.
   Les 3 échecs attendus sont en `xfail(strict=True)` : quand 2.1 / 2.6 seront corrigés, pytest exigera de retirer le marqueur.
-- [ ] **1.5** `.env.example`, README (architecture, démarrage, limites) et `evals/run_eval.py` → Claude + Whisper.
+- [x] **1.5** `.env.example`, README (architecture, démarrage, limites) et `evals/run_eval.py` → Claude + Whisper.
+  Fait : plus aucune mention de Gemini. README : architecture réelle (worker Celery, Whisper local, Jarvis, ChromaDB),
+  démarrage local avec et sans Redis, toutes les routes, limites connues honnêtes (Jarvis, mémoire en clair).
+  L'éval refuse de tourner en mode `stub` et prévient qu'elle consomme des crédits.
 - [ ] **1.6** Lancer les évals, coller le tableau de résultats dans le README.
 
 ## Phase 2 — Bugs fonctionnels

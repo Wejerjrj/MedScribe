@@ -1,13 +1,14 @@
 # 🩺 MedScribe
 
-Assistant de documentation médicale : le praticien enregistre (ou dicte) sa consultation, une IA rédige un **brouillon** de compte-rendu et d'ordonnance, le praticien **relit, corrige et valide**, puis exporte des PDF.
+Assistant de documentation médicale : le praticien enregistre (ou dicte) sa consultation, une IA la transcrit et rédige un **brouillon** de compte-rendu et d'ordonnance, le praticien **relit, corrige et valide**, puis exporte des PDF. Un copilote conversationnel, **Jarvis**, l'assiste dans son travail (recherche de patients, modifications du brouillon, rédaction de courriers).
 
-> ⚠️ **Projet de démonstration — pas un dispositif médical.** Ne saisissez jamais de vraies données de patients dans une instance non conforme (voir [Conformité](#conformité-et-limites)). L'IA produit un brouillon : le praticien reste responsable de tout contenu validé.
+> ⚠️ **Produit en développement, pas encore utilisable avec de vrais patients.** Ne saisissez jamais de vraies données de santé dans une instance non conforme (voir [Conformité](#conformité-et-limites)). L'IA produit un brouillon : le praticien reste responsable de tout contenu validé. Le plan de travail est dans [ROADMAP.md](ROADMAP.md).
 
 ## Ce qui le distingue
 
 - **Humain dans la boucle** : rien n'est exportable tant que le praticien n'a pas validé ; une consultation validée est verrouillée.
-- **IA contrôlée, pas crue sur parole** : le modèle doit citer *mot pour mot* la phrase qui justifie le motif, le diagnostic et chaque médicament. Le code vérifie ces citations ; tout médicament ou diagnostic non retrouvé dans la transcription est signalé en marge du dossier.
+- **L'audio ne quitte pas le serveur** : la transcription est faite en local par Whisper ; seul le texte est envoyé à l'IA.
+- **IA contrôlée, pas crue sur parole** : le modèle doit citer *mot pour mot* la phrase qui justifie le motif, le diagnostic et chaque médicament. Le code vérifie ces citations ; tout médicament absent de la transcription ou de la base officielle est signalé en marge du dossier. Un audit pharmacologique compare la prescription aux antécédents du patient.
 - **Évalué** : un jeu de consultations synthétiques (avec des *pièges* : aucune prescription, traitement habituel du patient, symptôme nié) mesure les hallucinations à chaque changement de prompt ou de modèle.
 - **Sécurité by design** : isolation par médecin, données de santé chiffrées au repos, journal d'audit sans contenu médical, limitation de débit, CSP stricte, droit à l'effacement et à la portabilité.
 
@@ -15,26 +16,31 @@ Assistant de documentation médicale : le praticien enregistre (ou dicte) sa con
 
 ```mermaid
 flowchart LR
-    B[Navigateur<br/>HTML/JS sans dépendance] -->|JWT| A[FastAPI]
-    A --> R[Routeurs<br/>auth · patients · consultations]
-    R --> L[llm.py<br/>sortie structurée Pydantic<br/>+ vérification d'ancrage]
-    L -->|audio / texte| G[(Gemini)]
+    B[Navigateur<br/>HTML/JS sans dépendance] -->|JWT| A[API FastAPI]
+    A --> R[Routeurs<br/>auth · patients · consultations · copilot]
+    R -->|audio| Q[(Redis)]
+    Q --> W[Worker Celery<br/>Whisper local]
+    W --> L
+    R -->|texte| L[llm.py<br/>sortie structurée<br/>+ vérification d'ancrage]
+    R --> J[Jarvis<br/>outils sur la base]
+    L --> C[(API Claude)]
+    J --> C
     R --> D[(PostgreSQL / SQLite<br/>champs de santé chiffrés Fernet)]
+    R --> V[(ChromaDB<br/>mémoire des consultations validées)]
     R --> P[pdf.py<br/>ReportLab]
-    R --> U[audit_logs]
 ```
 
 | Dossier | Rôle |
 |---|---|
-| `app/` | API FastAPI, modèles SQLAlchemy 2, sécurité, IA, PDF, interface (`app/static`) |
+| `app/` | API FastAPI, modèles SQLAlchemy 2, sécurité, IA, worker, PDF, interface (`app/static`) |
 | `migrations/` | Migrations Alembic |
-| `tests/` | 28 tests (API, isolation, chiffrement, ancrage IA, évaluation) |
+| `tests/` | 50 tests (API, isolation, chiffrement, ancrage IA, appels Claude simulés, pipeline audio, évaluation) |
 | `evals/` | Jeu d'évaluation de l'IA et métriques |
 | `docs/BUSINESS.md` | Positionnement, conformité, plan de lancement |
 
 ## Démarrage rapide
 
-### Sans clé API (IA simulée, données fictives)
+### En local, sans clé API (IA simulée, données fictives)
 
 ```bash
 cp .env.example .env
@@ -47,28 +53,37 @@ pip install -r requirements.txt
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
-Ouvre http://localhost:8000 — compte démo : `demo@medscribe.dev` / `demo-medscribe`.
+Ouvre http://localhost:8000. Compte démo : `demo@medscribe.dev` / `demo-medscribe`.
 
-### Avec Gemini
-
-Dans `.env` : `LLM_BACKEND=gemini`, `GEMINI_API_KEY=...`, `GEMINI_MODEL=<ton modèle>`.
-
-### Avec Docker (PostgreSQL)
+Les consultations **dictées en texte** fonctionnent tout de suite. Les consultations **audio** sont traitées en arrière-plan et demandent aussi Redis et le worker :
 
 ```bash
-cp .env.example .env   # remplir SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD, GEMINI_API_KEY
+docker run -d -p 6379:6379 redis:7-alpine
+celery -A app.worker.celery_app worker --loglevel=info          # sous Windows : ajouter --pool=solo
+```
+
+Sans Redis, mets `RATE_LIMIT_ENABLED=false` dans `.env` (sinon chaque connexion attend 1 s avant que le limiteur abandonne).
+
+### Avec Claude
+
+Dans `.env` : `LLM_BACKEND=anthropic`, `ANTHROPIC_API_KEY=...`. Le modèle se choisit avec `ANTHROPIC_MODEL` (défaut `claude-opus-5-5` ; `claude-sonnet-5-5` coûte environ deux fois moins cher, à comparer avec l'évaluation ci-dessous).
+
+### Avec Docker (PostgreSQL, Redis, worker)
+
+```bash
+cp .env.example .env   # remplir SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD, ANTHROPIC_API_KEY
 docker compose up --build
 ```
-L'image est multi-étapes, tourne en utilisateur non-root, applique les migrations au démarrage et expose un healthcheck (`/api/health`).
+Lance l'API, le worker audio, PostgreSQL et Redis. L'image est multi-étapes, tourne en utilisateur non-root, applique les migrations au démarrage et expose un healthcheck (`/api/health`). Le modèle Whisper est téléchargé à la première transcription puis gardé dans un volume.
 
 ## Tests, lint, évaluation
 
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
-pytest --cov=app
+pytest --cov=app        # aucun service externe requis : Claude, Redis et Celery sont simulés
 
-GEMINI_API_KEY=... python -m evals.run_eval --repeat 3   # qualité de l'IA
+python -m evals.run_eval --repeat 3   # qualité de l'IA : appelle réellement Claude (consomme des crédits)
 ```
 
 ### Résultats d'évaluation de l'IA
@@ -82,31 +97,35 @@ Documentation interactive : `/docs`.
 | Méthode | Route | Rôle |
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | Compte praticien, jeton JWT |
+| GET | `/api/auth/me` | Praticien connecté |
 | GET/POST | `/api/patients` | Liste (recherche `?q=`) / création |
-| GET/DELETE | `/api/patients/{id}` | Fiche / effacement (RGPD art. 17) |
+| GET/PUT/DELETE | `/api/patients/{id}` | Fiche / modification (dont antécédents) / effacement (RGPD art. 17) |
 | GET | `/api/patients/{id}/export` | Portabilité (RGPD art. 20) |
-| POST | `/api/patients/{id}/consultations/audio` \| `/text` | Génère un brouillon |
-| PATCH | `/api/consultations/{id}` | Le praticien corrige |
+| POST | `/api/patients/{id}/consultations/text` | Génère un brouillon depuis un texte (201) |
+| POST | `/api/patients/{id}/consultations/audio` | Analyse en arrière-plan (202, statut `processing` puis `draft` ou `error`) |
+| GET/PATCH/DELETE | `/api/consultations/{id}` | Lecture / correction par le praticien / suppression |
 | POST | `/api/consultations/{id}/validate` | Valide et verrouille |
 | GET | `/api/consultations/{id}/pdf?kind=cr\|ordonnance` | PDF (validée uniquement) |
+| POST | `/api/copilot/chat` | Jarvis |
+| GET | `/api/medicaments/search?q=` | Autocomplétion des médicaments |
 | GET | `/api/audit` | Mon journal d'audit |
 
 ## Conformité et limites
 
-Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, effacement/portabilité, consentement affiché avant enregistrement, audio jamais conservé sur le serveur (supprimé aussi chez le fournisseur d'IA après traitement), pas de contenu médical dans les logs.
+Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, effacement/portabilité, consentement affiché avant enregistrement, transcription locale (l'audio n'est jamais envoyé à un tiers et le fichier temporaire est supprimé après analyse), pas de contenu médical dans les logs.
 
-Ce qu'il **ne fait pas** (à traiter avant tout usage réel) :
+Ce qu'il **ne fait pas encore** (à traiter avant tout usage réel, voir [ROADMAP.md](ROADMAP.md)) :
 
-- **Hébergement HDS** et contrat de sous-traitance avec le fournisseur d'IA (rétention nulle, région UE). Le palier gratuit de certaines API peut réutiliser les données : ne pas l'utiliser avec des données réelles.
+- **Hébergement HDS** et contrat de sous-traitance avec le fournisseur d'IA (rétention nulle, accord de traitement des données). Le texte des consultations est envoyé à l'API Claude.
+- **Jarvis** est en cours de sécurisation : il peut aujourd'hui supprimer un patient sans confirmation, et ses écritures ne vérifient pas encore toutes l'appartenance du patient au médecin (phase 3).
+- **Mémoire des consultations (ChromaDB)** : stockée en clair et non effacée avec le patient (phase 4).
 - **Nom et prénom du patient sont en clair** en base (pour la recherche) ; chiffrement du disque/base et *blind index* nécessaires en production.
 - **Clés** : pas de rotation automatique (voir `app/crypto.py`), pas de gestionnaire de secrets.
-- **Limiteur de débit en mémoire** : à remplacer par Redis en multi-instances.
 - **Pas de double authentification**, pas de réinitialisation de mot de passe, pas de verrouillage de compte.
 - **Statut réglementaire** : un « diagnostic présumé » et une ordonnance générés par IA peuvent relever de la réglementation des dispositifs médicaux. À faire valider par un juriste/consultant réglementaire.
-- **Format audio** : le navigateur enregistre en WebM (ou MP4 sur Safari), que Gemini n'accepte pas. L'API convertit donc l'audio en MP3 avec **ffmpeg** (inclus dans l'image Docker). En local sans Docker, installe ffmpeg (`winget install ffmpeg` / `brew install ffmpeg` / `apt install ffmpeg`), sinon l'audio est envoyé tel quel et peut être refusé.
-- **Surcharge de l'IA (erreur 503)** : l'API réessaie 3 fois avec attente, puis bascule sur `GEMINI_FALLBACK_MODEL` s'il est défini. Sinon le message « service surchargé » s'affiche et le praticien peut relancer sans réenregistrer.
+- **Disponibilité de l'IA** : le SDK réessaie automatiquement en cas de surcharge ; si un filtre de sécurité de Claude refuse par erreur une demande médicale, l'API la rejoue sur un modèle de repli. En dernier recours, le message « service surchargé » s'affiche et le praticien peut relancer sans réenregistrer.
 - Le PDF n'est **pas une ordonnance légale** (pas de signature électronique, pas de logiciel d'aide à la prescription certifié).
 
 ## Pistes d'évolution
 
-Vérification des médicaments avec la base publique BDPM · diarisation (médecin/patient) · transcription auto-hébergée (Whisper) pour ne rien envoyer à l'extérieur · double authentification · Redis · intégration aux logiciels métiers · application mobile.
+Vérification des médicaments avec la base publique BDPM · diarisation (médecin/patient) · double authentification · intégration aux logiciels métiers · application mobile.

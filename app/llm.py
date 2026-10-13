@@ -196,6 +196,11 @@ class LLMExtraction(BaseModel):
     extraits: list[Extrait]
 
 
+# Schéma envoyé à l'API. Les limites de longueur (non supportées par les sorties structurées) deviennent de simples
+# indications pour le modèle ; elles sont appliquées ensuite par _clamp() plutôt que de faire échouer la consultation.
+EXTRACTION_SCHEMA = anthropic.transform_schema(LLMExtraction)
+
+
 class LLMError(Exception):
     def __init__(self, message: str, status: int = 502):
         super().__init__(message)
@@ -336,12 +341,6 @@ def _clamp(data: dict) -> None:
 
 def _parse(raw: str, transcription: str) -> Extraction:
     try:
-        # Nettoyage si Claude renvoie du Markdown autour du JSON
-        if raw.startswith("```json"):
-            raw = raw.replace("```json", "").replace("```", "").strip()
-        elif raw.startswith("```"):
-            raw = raw.replace("```", "").strip()
-            
         data = json.loads(raw)
         _clamp(data)
         llm_ex = LLMExtraction.model_validate(data)
@@ -358,18 +357,19 @@ def _parse(raw: str, transcription: str) -> Extraction:
 
 def _generate_json_claude(transcription: str) -> tuple[str, str]:
     """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli)."""
-    schema_str = json.dumps(LLMExtraction.model_json_schema())
-    system_prompt = f"{build_system_prompt()}\n\nTu dois STRICTEMENT renvoyer un objet JSON valide correspondant exactement à ce schéma :\n{schema_str}"
-
     log.info("Appel à Claude (extraction)...")
     resp = _ask_claude(
         max_tokens=16000,  # la réflexion du modèle compte dans ce plafond
-        output_config={"effort": "high"},  # compte-rendu médical : la précision prime sur le coût
-        system=system_prompt,
-        messages=[
-            {"role": "user", "content": f"Transcription:\n{transcription}\n\nRenvoie uniquement le JSON valide, sans aucun texte autour."}
-        ],
+        output_config={
+            "effort": "high",  # compte-rendu médical : la précision prime sur le coût
+            # Sortie structurée : l'API garantit un JSON conforme au schéma (plus besoin de le demander ni de le nettoyer).
+            "format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA},
+        },
+        system=build_system_prompt(),
+        messages=[{"role": "user", "content": f"Transcription:\n{transcription}"}],
     )
+    if resp.stop_reason == "max_tokens":
+        raise LLMError("Consultation trop longue pour être résumée en une fois : découpez-la ou raccourcissez-la.", status=422)
     return _text(resp), resp.model
 
 

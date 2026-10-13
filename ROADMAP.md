@@ -34,7 +34,12 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   Corrigé en route : 2e appel de Jarvis sans `tools` (aurait renvoyé une 400), audit pharmaco qui ignorait une alerte
   contenant « ras » dans un mot (« bras », « trastuzumab »…). Vérifié avec le vrai SDK sur un faux serveur ; **pas encore
   testé contre la vraie API**. Effort : `high` pour l'extraction et l'audit, `medium` pour Jarvis.
-- [ ] **1.2** Sortie structurée fiable : passer l'extraction en *tool use* avec le schéma Pydantic (au lieu de « renvoie du JSON » + nettoyage des ```), un seul client réutilisé, réessais sur 429/529 (`max_retries` du SDK).
+- [x] **1.2** Sortie structurée fiable : passer l'extraction en *tool use* avec le schéma Pydantic (au lieu de « renvoie du JSON » + nettoyage des ```), un seul client réutilisé, réessais sur 429/529 (`max_retries` du SDK).
+  Fait avec `output_config.format` (sorties structurées, mieux adapté que le tool use) : le JSON est garanti par l'API,
+  schéma généré par `anthropic.transform_schema`. Les limites de longueur restent appliquées par `_clamp()` (un champ trop
+  long est tronqué au lieu de faire échouer la consultation). Réponse coupée (`max_tokens`) → message clair.
+  Client unique et réessais faits en 1.1. À voir plus tard : `strict: true` sur les outils de Jarvis (phase 3), et le
+  streaming si de très longues consultations dépassent 16 000 tokens.
 - [ ] **1.3** `config.py` : y centraliser `REDIS_URL`, `CHROMA_PATH`, le modèle (aujourd'hui lus par `os.getenv` dans 3 fichiers).
 - [ ] **1.4** Réécrire `tests/conftest.py` et `tests/test_llm.py` (ils testent `_generate`, `_wait_active`, `_to_mp3`… qui n'existent plus).
   ⚠️ Les tests ne doivent dépendre d'aucun Redis réel : `test_audio_upload_rules` **bloque indéfiniment** car `process_audio_task_celery.delay()` tente de joindre le broker (en local, le port 6379 est tenu par Docker Desktop qui ne répond pas). → Celery en mode `task_always_eager` ou tâche simulée dans les tests ; adapter `test_login_rate_limit` au limiteur Redis.

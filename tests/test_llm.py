@@ -269,7 +269,7 @@ def whisper(monkeypatch):
 def test_audio_is_transcribed_then_summarised(whisper, monkeypatch):
     whisper(FakeWhisper([" Bonjour docteur, ", "je tousse depuis trois jours. "]))
     textes = []
-    monkeypatch.setattr(llm, "extract_from_text", lambda t: textes.append(t) or fake_extraction(t))
+    monkeypatch.setattr(llm, "extract_from_text", lambda t, *_: textes.append(t) or fake_extraction(t))
     ex = llm.extract_from_audio("consultation.webm")
     assert textes == ["Bonjour docteur, je tousse depuis trois jours."] and ex.transcription == textes[0]
 

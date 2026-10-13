@@ -77,6 +77,11 @@ class RecoveryCodesOut(BaseModel):
     access_token: str  # les autres sessions sont révoquées ; celle-ci continue avec ce nouveau jeton
 
 
+class PreferencesIO(BaseModel):
+    """Préférences de rédaction du médecin (style des comptes-rendus et des courriers de Jarvis). Stockées chiffrées."""
+    preferences: str = Field(default="", max_length=2000)
+
+
 class PasswordChangeIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=10, max_length=128)

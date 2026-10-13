@@ -14,6 +14,7 @@ from app.schemas import (
     AuditOut,
     DoctorOut,
     PasswordChangeIn,
+    PreferencesIO,
     RecoveryCodesOut,
     RegisterIn,
     TokenOut,
@@ -198,6 +199,20 @@ def change_password(body: PasswordChangeIn, db: Session = Depends(get_db), docto
     audit.log(db, doctor.id, "password_changed", "auth", doctor.id)
     db.commit()
     return TokenOut(access_token=create_token(doctor))
+
+
+@router.get("/auth/preferences", response_model=PreferencesIO)
+def get_preferences(doctor: Doctor = Depends(current_doctor)):
+    return PreferencesIO(preferences=doctor.prompt_personnalise or "")
+
+
+@router.put("/auth/preferences", response_model=PreferencesIO)
+def set_preferences(body: PreferencesIO, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Appliquées ensuite à chaque compte-rendu et à Jarvis, pour la forme uniquement (voir llm.bloc_preferences)."""
+    doctor.prompt_personnalise = body.preferences.strip() or None
+    audit.log(db, doctor.id, "preferences_updated", "auth", doctor.id)  # jamais le contenu
+    db.commit()
+    return PreferencesIO(preferences=doctor.prompt_personnalise or "")
 
 
 @router.post("/auth/refresh", response_model=TokenOut)

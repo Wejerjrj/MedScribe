@@ -54,6 +54,7 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
             historique=req.history,
             antecedents=(patient.antecedents or "") if patient else "",
             image_b64=req.image,
+            preferences=doctor.prompt_personnalise,  # style des réponses et des courriers
         )
     except Exception:
         # Le détail technique reste dans les logs du serveur, jamais dans la réponse au navigateur.

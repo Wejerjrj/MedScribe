@@ -204,7 +204,7 @@ def test_audio_queue_down_leaves_no_orphan_file(client, auth, patient, monkeypat
 def test_audio_failure_marks_consultation_in_error(client, auth, patient, monkeypatch):
     from app import llm
 
-    def boom(_):
+    def boom(*_):
         raise llm.LLMError("Aucune parole exploitable détectée dans l'audio.", status=422)
 
     monkeypatch.setattr(llm, "extract_from_audio", boom)
@@ -217,7 +217,7 @@ def test_audio_failure_marks_consultation_in_error(client, auth, patient, monkey
 def test_llm_failure_returns_502(client, auth, patient, monkeypatch):
     from app import llm
 
-    def boom(_):
+    def boom(*_):
         raise llm.LLMError("Le service d'IA est momentanément indisponible.")
 
     monkeypatch.setattr(llm, "extract_from_text", boom)
@@ -271,7 +271,7 @@ def test_health_config_and_headers(client):
 def test_overloaded_ai_returns_503_and_keeps_nothing(client, auth, patient, monkeypatch):
     from app import llm
 
-    def overloaded(_):
+    def overloaded(*_):
         raise llm.LLMError("Le service d'IA est surchargé en ce moment. Réessayez dans quelques instants.", status=503)
 
     monkeypatch.setattr(llm, "extract_from_text", overloaded)

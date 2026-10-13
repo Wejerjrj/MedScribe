@@ -62,7 +62,8 @@ def _llm_call(fn, *args) -> Extraction:
 def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db),
                      doctor: Doctor = Depends(current_doctor)):
     patient = get_patient_or_404(db, doctor, patient_id)
-    return _store(db, doctor, patient, _llm_call(llm.extract_from_text, body.transcription), "texte")
+    ex = _llm_call(llm.extract_from_text, body.transcription, doctor.prompt_personnalise)  # style du médecin
+    return _store(db, doctor, patient, ex, "texte")
 
 @router.post("/patients/{patient_id}/consultations/audio", status_code=202, response_model=ConsultationOut,
              dependencies=[Depends(generate_limiter)])

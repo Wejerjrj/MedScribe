@@ -144,7 +144,7 @@ function renderShell() {
       h("header", {},
         h("span", { class: "brand" }, "MedScribe"),
         h("div", { class: "row" },
-          h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/securite"; } }, "Sécurité"),
+          h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/securite"; } }, "Mon compte"),
           h("button", { class: "btn ghost small", onclick: () => logout() }, "Déconnexion"))
       ),
       search,
@@ -208,7 +208,31 @@ async function route() {
 }
 window.addEventListener("hashchange", route);
 
-// ---------- Sécurité du compte : mot de passe et double authentification ----------
+// ---------- Mon compte : préférences de rédaction, mot de passe, double authentification ----------
+async function preferencesPanel() {
+  const { preferences } = await api("/auth/preferences");
+  const zone = h("textarea", { rows: 6, maxLength: 2000, value: preferences,
+    placeholder: "Exemples :\n- Style télégraphique, phrases courtes.\n- Abréviations : ATCD, TTT, RAS, HTA.\n" +
+      "- Courriers : vouvoiement, « Bien confraternellement » en formule finale.\n- Toujours préciser la durée des traitements." });
+  const compteur = h("span", { class: "who" });
+  const majCompteur = () => { compteur.textContent = `${zone.value.length} / 2000`; };
+  zone.addEventListener("input", majCompteur); majCompteur();
+  const msg = h("p", { class: "msg", role: "alert" });
+  return h("section", { class: "panel" },
+    h("h3", {}, "Préférences de rédaction"),
+    h("p", {}, "Décrivez votre façon d'écrire : les comptes-rendus et les courriers de Jarvis s'y adapteront. " +
+      "Ces préférences portent sur la forme uniquement : l'IA ne peut jamais inventer d'information ni ignorer les règles de sécurité."),
+    h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api("/auth/preferences", { method: "PUT", json: { preferences: zone.value } });
+        zone.value = r.preferences; majCompteur();
+        flash(msg, "Préférences enregistrées : elles s'appliqueront aux prochaines consultations.", "ok");
+      } catch (err) { flash(msg, err.message, "err"); }
+    } }, field("Vos préférences", zone, "pref-texte"), compteur, msg,
+      h("button", { class: "btn", type: "submit" }, "Enregistrer mes préférences")));
+}
+
 function passwordPanel() {
   const actuel = h("input", { type: "password", autocomplete: "current-password", required: true });
   const nouveau = h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 10 });
@@ -238,7 +262,7 @@ async function viewSecurity(main) {
   me = await api("/auth/me"); // état à jour (activée ou non)
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
-  main.append(h("h2", {}, "Sécurité du compte"), panel, passwordPanel());
+  main.append(h("h2", {}, "Mon compte"), await preferencesPanel(), panel, passwordPanel());
 
   const showCodes = (codes) => {
     // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).

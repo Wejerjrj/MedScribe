@@ -7,7 +7,7 @@ from app import audit, llm
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
-from app.models import Consultation
+from app.models import Consultation, Doctor
 
 log = logging.getLogger("medscribe.worker")
 
@@ -22,7 +22,8 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
     """Transcrit et analyse l'audio dans un processus totalement isolé de l'API."""
     with SessionLocal() as db:
         try:
-            ex = llm.extract_from_audio(tmp_path)
+            doctor = db.get(Doctor, doctor_id)  # ses préférences de rédaction s'appliquent au compte-rendu
+            ex = llm.extract_from_audio(tmp_path, doctor.prompt_personnalise if doctor else None)
 
             c = db.get(Consultation, cid)
             if c is None or c.status != "processing":

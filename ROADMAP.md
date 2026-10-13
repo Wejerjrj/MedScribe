@@ -10,7 +10,8 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte,
 **100 %** sur 12 scénarios (~0,03 $/message). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée** : 6.2 (mise en ligne) quand le propriétaire le décide ; d'ici là, finitions et tests.
+**Prochaine étape recommandée : la phase 7 (demandes du propriétaire après son test)**, puis 6.2 (mise en ligne)
+quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
@@ -282,6 +283,41 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   - [ ] **6.3d** Hors code : hébergeur HDS, contrat fournisseur IA, AIPD, avis réglementaire, CGU, assurance.
 
 ---
+
+## Phase 7 — Demandes du propriétaire (retours de son test dans le navigateur, 13/10/2026)
+
+À réaliser **dans une prochaine session**, une demande à la fois (même méthode : test, commit, résumé). Les mots du
+propriétaire sont entre guillemets ; les « Notes » sont des remarques techniques de Claude, à discuter avant de coder.
+
+- [ ] **7.1 Consultation validée modifiable.** « Après acceptation, c'est écrit que ce ne sera plus modifiable : je veux
+  qu'elle soit modifiable après, pour ajouter des choses apprises hors consultation. »
+  Notes : aujourd'hui la validation verrouille (traçabilité, PDF remis au patient). Proposition à valider avec le
+  propriétaire : permettre des **compléments datés après validation** (« ajout du JJ/MM : ... »), tracés au journal
+  d'audit, avec l'historique des versions conservé et le PDF régénéré qui mentionne la modification — plutôt qu'une
+  modification silencieuse du texte validé. Revoir aussi le message affiché au moment de valider.
+- [ ] **7.2 Séparer le dossier patient (permanent) de la consultation (ponctuelle).** « Le dossier du patient doit contenir
+  les informations permanentes (nom, prénom, âge, poids, adresse, allergies, tout ce que doit contenir un dossier
+  médical) et le fichier de la consultation doit être à part ; les allergies doivent faire partie du dossier patient. »
+  Notes : aujourd'hui le patient a nom, prénom, date de naissance, téléphone, adresse et un champ libre « antecedents »
+  (chiffré) ; le compte-rendu contient aussi un champ « historique_medical » qui fait doublon. À prévoir : champs
+  structurés du dossier (allergies séparées des antécédents, poids, taille, traitements de fond, groupe sanguin,
+  médecin traitant...), chiffrés comme le reste ; migration ; l'IA et l'audit pharmacologique lisent les allergies
+  depuis le dossier ; le compte-rendu ne garde que ce qui concerne la consultation du jour. Écran du dossier à revoir.
+- [ ] **7.3 Certificats et courriers de Jarvis en PDF.** « Le certificat, je veux que Jarvis me le donne en fichier .pdf. »
+  Notes : aujourd'hui le document s'affiche en texte dans le chat. Ajouter un bouton « Télécharger en PDF » (même mise
+  en page que les autres PDF : en-tête du médecin, patient, date, mention « rédigé avec l'assistance d'une IA »).
+- [ ] **7.4 Documents remplis avec les informations du médecin + profil du médecin.** « "Je soussigné(e), Docteur [Nom et
+  prénom du médecin], [Spécialité]" doit être rempli avec les données qu'on a sur le docteur ; chaque docteur qui crée
+  un compte doit aussi entrer quelques informations personnelles nécessaires. »
+  Notes : le médecin a déjà nom complet, spécialité, RPPS (facultatif). À ajouter à l'inscription et dans « Mon compte » :
+  adresse et ville du cabinet, téléphone, éventuellement numéro ADELI/AM, signature (image) ; Jarvis reçoit ces
+  informations pour ne plus laisser de « [crochets] » à compléter ; les PDF les reprennent en en-tête.
+- [ ] **7.5** « 3) je veux pas » : demande **incomplète**, à faire préciser par le propriétaire.
+- [ ] **7.6 Préférences de l'IA depuis le chat de Jarvis.** « Je veux changer la place des préférences : quand on est sur le
+  chat avec Jarvis, il y aura un emoji réglage (⚙️), et c'est là que la personne pourra adapter son IA. »
+  Notes : déplacer le panneau « Préférences de rédaction » de « Mon compte » vers un bouton ⚙️ dans l'en-tête du chat
+  (même API `/api/auth/preferences`).
+- [ ] **7.7** « 5) » : demande **non encore formulée** (le message s'arrêtait là).
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

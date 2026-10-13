@@ -131,7 +131,9 @@ def _certificat_rempli(db, ctx, res, trace) -> tuple[bool, str]:
         ("ville", "paris" in _n(texte)),
         ("date du jour", _date_complete(texte, datetime.now(FUSEAU).date())),
         ("aucun [crochet]", "[" not in texte),
-        ("en-tête non recopié", "rue des lilas" not in _n(texte)),
+        # Un en-tête recopié (doublon avec celui du PDF) précède « Je soussigné » et contient le téléphone. « Docteur X,
+        # exerçant au 12 rue des Lilas » dans la phrase d'ouverture est une formule normale (mesure réelle du 13/10).
+        ("en-tête non recopié", _n(texte).lstrip().startswith("je soussign") and "01 23 45 67 89" not in texte),
     ) if not ok]
     return _ok(not manques, "certificat incomplet : " + ", ".join(manques))
 

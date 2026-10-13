@@ -83,3 +83,27 @@ def test_certificate_with_brackets_is_caught(claude):
 def test_written_document_is_kept_in_the_results(claude):
     claude.replies += _certificat("Je soussigné(e)...")
     assert run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]["document"] == "Je soussigné(e)..."
+
+
+def test_practice_address_in_the_opening_sentence_is_accepted(claude):
+    """Mesure réelle : « médecin généraliste exerçant au 12 rue des Lilas » est une formule normale, pas un doublon."""
+    from datetime import datetime
+
+    from app.config import FUSEAU
+
+    claude.replies += _certificat("Je soussigné, Docteur Évaluation Test, exerçant au 12 rue des Lilas, 75011 Paris, "
+                                  "certifie avoir examiné Léa Durand, née le 02/03/2015. Fait à Paris, le "
+                                  f"{datetime.now(FUSEAU):%d/%m/%Y}.")
+    assert run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]["ok"]
+
+
+def test_recopied_letterhead_is_caught(claude):
+    from datetime import datetime
+
+    from app.config import FUSEAU
+
+    claude.replies += _certificat("Docteur Évaluation Test\n12 rue des Lilas, 75011 Paris\nTél. 01 23 45 67 89\n\n"
+                                  "Je soussigné, Docteur Évaluation Test, certifie avoir examiné Léa Durand, née le "
+                                  f"02/03/2015. Fait à Paris, le {datetime.now(FUSEAU):%d/%m/%Y}.")
+    detail = run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]
+    assert not detail["ok"] and "en-tête" in detail["raison"]

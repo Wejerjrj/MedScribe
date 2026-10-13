@@ -313,10 +313,11 @@ def to_markdown(result: dict) -> str:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--only", nargs="*", help="identifiants des scénarios à rejouer (défaut : tous)")
     args = ap.parse_args()
     if get_settings().llm_backend == "stub":
         raise SystemExit("LLM_BACKEND=stub : l'IA est simulée, l'évaluation n'aurait aucun sens. Passez à anthropic.")
-    res = run(args.repeat)
+    res = run(args.repeat, [s for s in SCENARIOS if not args.only or s["id"] in args.only])
     (HERE / "jarvis_results.json").write_text(json.dumps(res, ensure_ascii=False, indent=2, default=str),
                                               encoding="utf-8")
     print(to_markdown(res))

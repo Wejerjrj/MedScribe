@@ -1,7 +1,8 @@
 import logging
-import unicodedata
 import os
+import unicodedata
 from collections import defaultdict
+
 from fastapi import APIRouter, Query
 
 log = logging.getLogger("medscribe.medicaments")
@@ -18,7 +19,7 @@ DB_EXACTE = set()
 
 FILE_PATH = "app/data/medicaments.txt"
 if os.path.exists(FILE_PATH):
-    with open(FILE_PATH, "r", encoding="utf-8") as f:
+    with open(FILE_PATH, encoding="utf-8") as f:
         for line in f:
             nom = line.strip()
             if nom:

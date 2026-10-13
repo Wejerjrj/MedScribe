@@ -1,12 +1,12 @@
-from fastapi import APIRouter, HTTPException, Depends
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from typing import List, Optional
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.llm import executer_commande_copilot
 from app.models import Consultation, Doctor
 from app.security import current_doctor
-from app.llm import executer_commande_copilot
 
 router = APIRouter(prefix="/api/copilot", tags=["copilot"])
 
@@ -15,13 +15,13 @@ class ChatMessage(BaseModel):
     content: str
 
 class CopilotRequest(BaseModel):
-    consultation_id: Optional[int] = 0  
-    patient_id: Optional[int] = None   # ✨ NOUVEAU : le serveur écoute l'ID du patient
+    consultation_id: int | None = 0  
+    patient_id: int | None = None   # ✨ NOUVEAU : le serveur écoute l'ID du patient
     message: str
-    history: List[ChatMessage] = []
+    history: list[ChatMessage] = []
     antecedents: str = ""
     symptomes: str = ""
-    image: Optional[str] = None
+    image: str | None = None
 
 @router.post("/chat")
 def chat_with_copilot(

@@ -1,19 +1,18 @@
 """IA 100 % fiable avec Claude 3.5 Sonnet : transcription Faster-Whisper + extraction et Copilot IA."""
 
-import os
 import json
 import logging
+import os
 import re
 import threading
 import unicodedata
 
-from pydantic import BaseModel
 from anthropic import Anthropic
+from pydantic import BaseModel
 
 from app.config import get_settings
 from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
-from app import vector_store
 
 # Définition des outils (Copilot Tools) formatés pour Claude (Anthropic)
 CLAUDE_TOOLS = [
@@ -462,8 +461,9 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
             recherche = arguments.get("recherche", "")
             
             if db and doctor_id:
-                from app.models import Patient
                 from sqlalchemy import or_
+
+                from app.models import Patient
                 patients = db.query(Patient).filter(
                     Patient.doctor_id == doctor_id,
                     or_(Patient.nom.ilike(f"%{recherche}%"), Patient.prenom.ilike(f"%{recherche}%"))

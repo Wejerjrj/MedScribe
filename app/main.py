@@ -11,7 +11,7 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.database import SessionLocal, engine
 from app.models import Consultation
-from app.routers import auth, consultations, patients, medicaments, copilot
+from app.routers import auth, consultations, copilot, medicaments, patients
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("medscribe")

@@ -5,6 +5,7 @@ from cryptography.fernet import Fernet
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
     """Configuration 12-factor : tout vient de l'environnement (ou du .env)."""
 

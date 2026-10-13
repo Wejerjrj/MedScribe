@@ -1,5 +1,7 @@
-import requests
 import time
+
+import requests
+
 
 def forcer_api_israel():
     url = "https://israeldrugs.health.gov.il/GovServiceList/IDRServer/SearchByName"
@@ -79,7 +81,7 @@ def forcer_api_israel():
                     print(f" (Erreur: {e})")
                     break
             
-            print(f" -> OK")
+            print(" -> OK")
 
     fichier_destination = "app/data/medicaments.txt"
     print(f"\nOpération réussie ! {len(noms_extraits)} médicaments israéliens récupérés.")

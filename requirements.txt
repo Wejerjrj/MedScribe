@@ -1,29 +1,30 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 
 # IA locale (Whisper) + API Anthropic
-torch>=2.5,<3
+torch==2.14.1
 faster-whisper==1.0.3
-requests==2.31.0
+requests==2.34.2
 anthropic==0.25.8
 
 # Backend FastAPI
-fastapi==0.110.0
-uvicorn[standard]==0.29.0
-sqlalchemy==2.0.28
-alembic==1.13.1
-pydantic==2.6.4
-pydantic-settings==2.2.1
-python-multipart==0.0.9
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.0.54
+alembic==1.20.0
+pydantic==2.14.1
+pydantic-settings==2.15.0
+python-multipart==0.0.32
 
 # Sécurité & PDF
-PyJWT==2.8.0
-cryptography==42.0.5
-reportlab==4.1.0
+PyJWT==2.15.1
+cryptography==50.0.2
+reportlab==4.5.1
 psycopg[binary]==3.3.6
 
 # Tâches asynchrones (File d'attente & Limiteur de débit)
-celery==5.3.6
-redis==5.0.3
+celery==5.6.3
+redis==5.3.1
 
-chromadb
-sentence-transformers
+# Mémoire patient (RAG)
+chromadb==1.5.9
+sentence-transformers==6.1.0

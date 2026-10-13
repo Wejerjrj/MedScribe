@@ -1,22 +1,22 @@
+import json
 import logging
 import os
 import tempfile
-import json
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 # NOUVEAU : Import de vector_store pour la sauvegarde en mémoire long terme
 from app import audit, llm, vector_store
 from app.config import get_settings
-from app.database import SessionLocal, get_db
+from app.database import get_db
 from app.models import Consultation, Doctor, Patient
 from app.pdf import render_pdf
 from app.routers.patients import get_patient_or_404
 from app.schemas import ConsultationOut, ConsultationUpdate, Extraction, TextIn
-from app.worker import process_audio_task_celery
 from app.security import current_doctor, generate_limiter
+from app.worker import process_audio_task_celery
 
 log = logging.getLogger("medscribe.consultations")
 router = APIRouter(prefix="/api", tags=["consultations"])

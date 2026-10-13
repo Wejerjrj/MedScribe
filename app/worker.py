@@ -1,10 +1,11 @@
-import os
 import logging
+import os
+
 from celery import Celery
 
+from app import audit, llm
 from app.database import SessionLocal
 from app.models import Consultation
-from app import audit, llm
 
 log = logging.getLogger("medscribe.worker")
 

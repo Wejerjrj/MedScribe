@@ -23,11 +23,15 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   - Importer l'API télécharge un modèle d'embeddings depuis Hugging Face (voir 4.3).
 
 ## Phase 1 — Terminer la migration vers Claude
-- [ ] **1.0** Remettre les dépendances d'aplomb : versions cohérentes entre elles (FastAPI récent compatible httpx 0.28), versions figées pour `chromadb` / `sentence-transformers`, puis `ruff --fix`.
+- [x] **1.0** Remettre les dépendances d'aplomb : versions cohérentes entre elles (FastAPI récent compatible httpx 0.28), versions figées pour `chromadb` / `sentence-transformers`, puis `ruff --fix`.
+  Fait : FastAPI 0.143, cryptography 50, python-multipart 0.0.32, etc. (failles de sécurité des anciennes versions corrigées), `pip check` OK.
+  Les 22 plantages ont disparu : 21 ✓ / 8 ✗ / 7 plantages (tous dans des tests obsolètes ou des bugs connus). 24 erreurs `ruff` restantes,
+  surtout des lignes trop longues dans `llm.py` qui sera réécrit en 1.1–1.2. Gardés volontairement : `anthropic` (→ 1.1), `faster-whisper` 1.0.3 (à monter quand on pourra tester avec un vrai audio).
 - [ ] **1.1** Mettre à jour le SDK `anthropic` (0.25.8 est très ancien) et remplacer `claude-3-5-sonnet-20241022` (modèle retiré) par un modèle actuel, **configurable** via `ANTHROPIC_MODEL`.
 - [ ] **1.2** Sortie structurée fiable : passer l'extraction en *tool use* avec le schéma Pydantic (au lieu de « renvoie du JSON » + nettoyage des ```), un seul client réutilisé, réessais sur 429/529 (`max_retries` du SDK).
 - [ ] **1.3** `config.py` : y centraliser `REDIS_URL`, `CHROMA_PATH`, le modèle (aujourd'hui lus par `os.getenv` dans 3 fichiers).
 - [ ] **1.4** Réécrire `tests/conftest.py` et `tests/test_llm.py` (ils testent `_generate`, `_wait_active`, `_to_mp3`… qui n'existent plus).
+  ⚠️ Les tests ne doivent dépendre d'aucun Redis réel : `test_audio_upload_rules` **bloque indéfiniment** car `process_audio_task_celery.delay()` tente de joindre le broker (en local, le port 6379 est tenu par Docker Desktop qui ne répond pas). → Celery en mode `task_always_eager` ou tâche simulée dans les tests ; adapter `test_login_rate_limit` au limiteur Redis.
 - [ ] **1.5** `.env.example`, README (architecture, démarrage, limites) et `evals/run_eval.py` → Claude + Whisper.
 - [ ] **1.6** Lancer les évals, coller le tableau de résultats dans le README.
 

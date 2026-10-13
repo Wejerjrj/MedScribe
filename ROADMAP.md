@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (7.1, 7.3 et 7.4 faites). **288 tests** (sans aucun service externe, ~30 s),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (7.1, 7.3, 7.4 et 7.8 faites). **290 tests** (sans aucun service externe, ~30 s),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message) ; 13e scénario « certificat » à 33 % sur un critère discuté (voir 7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : la suite de la phase 7 (7.8 consentement, puis 7.6 et 7.2)**, puis 6.2 (mise en ligne)
+**Prochaine étape recommandée : la suite de la phase 7 (7.6 réglages de Jarvis, puis 7.2 dossier patient)**, puis 6.2 (mise en ligne)
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -24,7 +24,7 @@ quand il le décide.
   Jarvis, mise en forme gras/listes du chat (5.7), page « Mon compte » (préférences, mot de passe, 2FA avec un vrai
   téléphone : 6.3b, 6.4, 6.3f), déconnexion après 15 min d'inactivité (6.3c), « Mot de passe oublié » (6.3e),
   compléments sur une consultation validée (7.1), profil à l'inscription et dans « Mon compte » (7.4), document
-  de Jarvis modifiable et téléchargé en PDF (7.3).
+  de Jarvis modifiable et téléchargé en PDF (7.3), consentement par saisie du nom du patient (7.8).
 - [ ] **Hors code** (6.3d) : hébergeur HDS, contrats, AIPD, avis réglementaire, juriste (6.5), assurance.
 
 ---
@@ -345,9 +345,17 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   Notes : déplacer le panneau « Préférences de rédaction » de « Mon compte » vers un bouton ⚙️ dans l'en-tête du chat
   (même API `/api/auth/preferences`).
 - [ ] **7.7** « 5) » : demande **non encore formulée** (le message s'arrêtait là).
-- [ ] **7.8 Consentement par saisie du nom du patient.** « Le client n'a pas à cocher une case pour accepter d'être
+- [x] **7.8 Consentement par saisie du nom du patient.** « Le client n'a pas à cocher une case pour accepter d'être
   enregistré, mais plutôt qu'il écrive son nom entier (le même précis que sur le dossier). »
-  Notes : remplace la case « Le patient a été informé et consent... » avant la génération du compte-rendu.
+  Fait : la case à cocher est remplacée par un champ où le patient écrit son nom complet, placé **en tête** de
+  « Nouvelle consultation » : il conditionne le **démarrage de l'enregistrement** (avant : la case se cochait après
+  coup) et la génération du compte-rendu (enregistrement, fichier ou texte). Accepté : « prénom nom » ou « nom
+  prénom », majuscules et espaces en trop indifférents ; accents et traits d'union exigés. Indication en direct
+  (« ✓ Consentement recueilli » / « pas encore identique au dossier »). Test statique ajouté (pas de moteur JS pour
+  tester la règle elle-même). 290 ✓.
+  ⚠️ À vérifier dans le navigateur. Non fait : le consentement n'est vérifié que dans le navigateur (comme la case
+  avant) et n'est pas tracé au journal ; proposition : l'envoyer au serveur, qui le vérifie et journalise
+  `consentement` pour chaque consultation (preuve en cas de litige).
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

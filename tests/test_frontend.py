@@ -36,3 +36,17 @@ def test_logout_removes_jarvis_conversation():
     debut = source.index("function logout(")
     corps = source[debut:source.index("\n}\n", debut)]
     assert 'getElementById("jarvis-widget")' in corps and ".remove()" in corps
+
+
+def test_consent_is_the_patient_typing_their_full_name():
+    """Étape 7.8 : plus de case à cocher ; le patient écrit son nom complet, identique au dossier, et cela conditionne
+    l'enregistrement ET la génération du compte-rendu."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("async function viewPatient(")
+    corps = source[debut:source.index("\n}\n", debut)]
+    assert 'type: "checkbox"' not in corps
+    assert "consentementValide(consent.value, p)" in corps
+    assert "recorderPane(" in corps and "consentOk" in corps  # l'enregistrement ne démarre pas sans consentement
+    debut = source.index("function consentementValide(")
+    regle = source[debut:source.index("\n}\n", debut)]
+    assert "p.prenom" in regle and "p.nom" in regle

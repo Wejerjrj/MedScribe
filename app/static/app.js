@@ -522,23 +522,38 @@ function viewEditPatient(main, patient) {
   );
 }
 
+// Consentement (étape 7.8) : le patient écrit lui-même son nom complet, tel qu'il figure au dossier (« prénom nom »
+// ou « nom prénom »). Majuscules et espaces en trop sont tolérés ; accents et traits d'union doivent être identiques.
+const normNom = (s) => String(s || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
+function consentementValide(saisie, p) {
+  const s = normNom(saisie);
+  return s !== "" && [`${p.prenom} ${p.nom}`, `${p.nom} ${p.prenom}`].some((n) => normNom(n) === s);
+}
+
 async function viewPatient(main, id) {
   const p = await api("/patients/" + id);
   const msg = h("p", { class: "msg", role: "status" });
-  const consent = h("input", { type: "checkbox", id: "consent" });
+  const attendu = `${p.prenom} ${p.nom.toUpperCase()}`;
+  const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210 });
+  const consentEtat = h("p", { class: "who", role: "status" });
+  const consentOk = () => consentementValide(consent.value, p);
+  const MANQUE = "Le patient doit écrire son nom complet";
   let pending = null;
   const go = h("button", { class: "btn", type: "button", disabled: true }, "Générer le compte-rendu");
   const refresh = () => {
-    go.disabled = !(consent.checked && pending);
-    // Consultation prête mais case non cochée : on dit pourquoi le bouton reste grisé.
-    if (pending && !consent.checked) flash(msg, "Cochez la case de consentement du patient pour générer le compte-rendu.");
-    else if (msg.textContent.startsWith("Cochez la case")) flash(msg, "");
+    const ok = consentOk();
+    go.disabled = !(ok && pending);
+    consentEtat.textContent = !consent.value.trim() ? ""
+      : ok ? "✓ Consentement recueilli." : `Pas encore identique au dossier (« ${attendu} »).`;
+    // Consultation prête mais pas de consentement : on dit pourquoi le bouton reste grisé.
+    if (pending && !ok) flash(msg, `${MANQUE} (identique au dossier) pour générer le compte-rendu.`);
+    else if (msg.textContent.startsWith(MANQUE)) flash(msg, "");
   };
-  consent.addEventListener("change", refresh);
+  consent.addEventListener("input", refresh);
   const setPending = (v) => { pending = v; refresh(); };
 
   const panes = {
-    rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext } : null)),
+    rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext } : null), consentOk),
     file: h("div", {}, h("input", { type: "file", accept: ".mp3,.wav,.m4a,.webm,.ogg,.mp4,.flac,audio/*", "aria-label": "Fichier audio",
       onchange: (e) => { const f = e.target.files[0]; setPending(f ? { kind: "audio", blob: f, name: f.name } : null); } })),
     text: h("div", {}, h("label", { for: "t-text" }, "Transcription de la consultation"),
@@ -601,9 +616,12 @@ async function viewPatient(main, id) {
         } }, "Supprimer")
       )
     ),
-    h("section", { class: "panel" }, h("h3", {}, "Nouvelle consultation"), tabs, panes.rec, panes.file, panes.text,
-      h("div", { class: "row", style: "margin-top:.75rem" }, consent,
-        h("label", { for: "consent", style: "margin:0" }, "Le patient a été informé et consent à l'enregistrement et au traitement par IA.")),
+    h("section", { class: "panel" }, h("h3", {}, "Nouvelle consultation"),
+      h("div", { style: "margin-bottom:.75rem" },
+        h("label", { for: "consent" }, "Consentement du patient : il écrit lui-même son nom complet, tel qu'il figure au "
+          + "dossier, pour accepter l'enregistrement et le traitement par IA."),
+        consent, consentEtat),
+      tabs, panes.rec, panes.file, panes.text,
       h("div", { class: "row", style: "margin-top:.6rem" }, go), msg),
     h("section", { class: "panel" }, h("h3", {}, "Historique"),
       p.consultations.length
@@ -658,7 +676,7 @@ function voiceMeter(stream, canvas) {
   return etat;
 }
 
-function recorderPane(onAudio) {
+function recorderPane(onAudio, consentOk) {
   const status = h("span", { class: "who", role: "status" }, "Prêt.");
   const ondes = h("canvas", { class: "vu", width: 320, height: 48, hidden: true, "aria-hidden": "true" });
   let vu = null;
@@ -668,6 +686,8 @@ function recorderPane(onAudio) {
   const start = h("button", { class: "btn", type: "button" }, "Démarrer l'enregistrement");
   const stop = h("button", { class: "btn ghost", type: "button", disabled: true }, "Terminer");
   start.addEventListener("click", async () => {
+    // Pas d'enregistrement avant le consentement du patient (étape 7.8).
+    if (!consentOk()) { status.textContent = "Le patient doit d'abord écrire son nom complet (consentement) ci-dessus."; return; }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
@@ -689,7 +709,7 @@ function recorderPane(onAudio) {
         preview.src = URL.createObjectURL(blob); preview.hidden = false;
         onAudio(blob, type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm");
         // (Le lecteur de Chrome affiche 0:00 tant qu'on ne l'a pas lu : la vraie durée est indiquée ici.)
-        status.textContent = `Enregistrement terminé (${duree}). Cochez la case de consentement puis cliquez sur « Générer le compte-rendu ».`;
+        status.textContent = `Enregistrement terminé (${duree}). Cliquez sur « Générer le compte-rendu ».`;
       };
       // Données transmises toutes les secondes plutôt qu'en un seul bloc à la fin : plus robuste.
       mr.start(1000); recordingNow = true; t0 = Date.now(); start.disabled = true; stop.disabled = false;

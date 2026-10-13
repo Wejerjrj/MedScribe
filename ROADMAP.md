@@ -164,7 +164,11 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   API — enchaînement recherche → action, refus sur allergie, homonymes (doit demander lequel), questions d'historique
   (réponse juste et datée, pas d'invention), demande de suppression (doit passer par la confirmation). Mesurer aussi le
   coût moyen d'un message à Jarvis. C'est l'argument de vente : il faut des chiffres.
-- [ ] **5.4** 🔴 `docker-compose.yml` publie Redis sur le port 6379 de la machine, sans mot de passe : n'importe qui sur le réseau peut lire ou vider la file d'attente. Retirer `ports:` (les conteneurs se parlent sur le réseau interne) et protéger Redis par mot de passe. Idem vérifier que PostgreSQL n'est pas exposé.
+- [x] **5.4** 🔴 `docker-compose.yml` publie Redis sur le port 6379 de la machine, sans mot de passe : n'importe qui sur le réseau peut lire ou vider la file d'attente. Retirer `ports:` (les conteneurs se parlent sur le réseau interne) et protéger Redis par mot de passe. Idem vérifier que PostgreSQL n'est pas exposé.
+  Fait : plus de port publié pour Redis, `--requirepass` obligatoire (`REDIS_PASSWORD`, compose refuse de démarrer
+  sans), URL avec mot de passe pour l'API et le worker (vérifié : lue par redis-py et Celery), healthcheck Redis.
+  PostgreSQL n'était pas exposé. Seul le port 8000 reste publié → en production, le mettre derrière un reverse proxy
+  HTTPS (à prévoir avec le déploiement, 6.2). `docker compose config` validé ; conteneurs non lancés (Docker Desktop HS).
 - [ ] **5.2** Image Docker plus légère (torch + sentence-transformers + chromadb pèsent lourd) : image API sans Whisper, image worker avec.
 - [ ] **5.3** Front : sortir les styles inline de Jarvis vers `style.css`, états de chargement et d'erreur, affichage mobile.
 

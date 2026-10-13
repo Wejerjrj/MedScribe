@@ -70,10 +70,10 @@ Dans `.env` : `LLM_BACKEND=anthropic`, `ANTHROPIC_API_KEY=...`. Le modèle se ch
 ### Avec Docker (PostgreSQL, Redis, worker)
 
 ```bash
-cp .env.example .env   # remplir SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD, ANTHROPIC_API_KEY
+cp .env.example .env   # remplir SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD, REDIS_PASSWORD, ANTHROPIC_API_KEY
 docker compose up --build
 ```
-Lance l'API, le worker audio, PostgreSQL et Redis. L'image est multi-étapes, tourne en utilisateur non-root, applique les migrations au démarrage et expose un healthcheck (`/api/health`). Le modèle Whisper est téléchargé à la première transcription puis gardé dans un volume.
+Lance l'API, le worker audio, PostgreSQL et Redis. Seul le port 8000 de l'API est publié : PostgreSQL et Redis (protégé par mot de passe) ne sont joignables que par les conteneurs de l'application. L'image est multi-étapes, tourne en utilisateur non-root, applique les migrations au démarrage et expose un healthcheck (`/api/health`). Le modèle Whisper est téléchargé à la première transcription puis gardé dans un volume.
 
 ## Tests, lint, évaluation
 

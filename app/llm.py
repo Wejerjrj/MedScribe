@@ -438,18 +438,24 @@ def extract_from_audio(path: str) -> Extraction:
     return extract_from_text(text)
 
 
-def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = None, patient_id: int = None, historique: list = None, antecedents: str = "", symptomes: str = "", image_b64: str = None):
+def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | None = None, patient_id: int | None = None,
+                              historique: list | None = None, antecedents: str = "", image_b64: str | None = None):
+    """Agent Jarvis connecté à Claude et à la base de données.
+
+    `antecedents` est relu en base par l'appelant (jamais fourni par le navigateur).
     """
-    Agent Jarvis connecté à Claude et à la base de données PostgreSQL.
-    """
-    context_patient = f"Tu es sur le dossier du patient ID {patient_id}." if patient_id else "Tu es sur la page d'accueil globale. Aucun patient n'est sélectionné à l'écran."
-    
+    if patient_id:
+        context_patient = (f"Tu es sur le dossier du patient ID {patient_id}. "
+                           f"Antécédents et allergies de ce patient : {antecedents or 'non renseignés'}.")
+    else:
+        context_patient = "Tu es sur la page d'accueil globale. Aucun patient n'est sélectionné à l'écran."
+
     prompt_systeme = (
         "Tu es Jarvis, l'assistant médical IA personnel du médecin. "
         f"{context_patient} "
-        f"Antécédents du patient : [{antecedents}]. "
         "RÈGLES ABSOLUES : "
-        "1. Si le médecin te parle d'un patient (ex: 'Mets du doliprane à Adon', 'Supprime Adon'), UTILISE IMMEDIATEMENT l'outil 'rechercher_patient_par_nom'. "
+        "1. Si le médecin te parle d'un patient (ex: 'Mets du doliprane à Adon', 'Supprime Adon'), "
+        "UTILISE IMMEDIATEMENT l'outil 'rechercher_patient_par_nom'. "
         "2. Si ta recherche trouve PLUSIEURS patients avec le même nom, pose la question au médecin pour qu'il précise. "
         "3. Si tu as trouvé le bon patient unique, valide l'action demandée. "
         "4. Si tu dois prescrire, vérifie TOUJOURS les antécédents médicaux avant. Bloque l'action en cas d'allergie."
@@ -501,9 +507,12 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
                 from sqlalchemy import or_
 
                 from app.models import Patient
+                from app.routers.patients import _like
+
+                motif = _like(recherche)  # « % » et « _ » tapés par le médecin restent littéraux
                 patients = db.query(Patient).filter(
                     Patient.doctor_id == doctor_id,
-                    or_(Patient.nom.ilike(f"%{recherche}%"), Patient.prenom.ilike(f"%{recherche}%"))
+                    or_(Patient.nom.ilike(motif, escape="\\"), Patient.prenom.ilike(motif, escape="\\"))
                 ).all()
                 audit.log(db, doctor_id, "jarvis_recherche", "patient")  # consultation de la liste des patients
                 db.commit()
@@ -512,7 +521,9 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
                     resultat = f"Aucun patient trouvé avec le nom '{recherche}'."
                 elif len(patients) == 1:
                     p = patients[0]
-                    resultat = f"Patient trouvé et confirmé : {p.prenom} {p.nom} (ID: {p.id})."
+                    # Les antécédents du patient trouvé (relus en base) : indispensables pour la règle des allergies.
+                    resultat = (f"Patient trouvé et confirmé : {p.prenom} {p.nom} (ID: {p.id}). "
+                                f"Antécédents et allergies : {p.antecedents or 'non renseignés'}.")
                 else:
                     noms = [f"{p.prenom} {p.nom}" for p in patients]
                     resultat = f"J'ai trouvé {len(patients)} patients correspondants : {', '.join(noms)}. Demande au médecin lequel il veut."

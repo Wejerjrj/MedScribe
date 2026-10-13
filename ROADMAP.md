@@ -120,7 +120,12 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   `jarvis_recherche` et `jarvis_propose_suppression` (sur le patient) ; préfixe `jarvis_` pour distinguer Jarvis du
   médecin ; aucun contenu médical dans le journal (testé). Consultation validée : déjà refusée (Jarvis n'écrit que dans
   un brouillon), désormais couverte par un test. 113 ✓.
-- [ ] **3.4** Antécédents lus **en base** (aujourd'hui envoyés par le navigateur, donc falsifiables) ; ne plus renvoyer `str(e)` au client ; limiteur de débit sur `/copilot/chat` ; `role` limité à user/assistant.
+- [x] **3.4** Antécédents lus **en base** (aujourd'hui envoyés par le navigateur, donc falsifiables) ; ne plus renvoyer `str(e)` au client ; limiteur de débit sur `/copilot/chat` ; `role` limité à user/assistant.
+  Fait : en réalité le front n'envoyait **jamais** les antécédents → la règle « bloque en cas d'allergie » de Jarvis était
+  fictive. Antécédents relus en base (patient affiché, vérifié comme appartenant au médecin) **et** renvoyés avec le
+  résultat de `rechercher_patient_par_nom` (cas « Mets de l'amoxicilline à Alice » depuis l'accueil). Erreurs internes :
+  message générique, détail dans les logs (un 404 n'est plus transformé en 500). Limiteur 30 messages/min/IP ; tailles
+  max (message, historique, image) ; `role` limité ; recherche : `%`/`_` littéraux. 122 ✓.
 - [ ] **3.5** Vraie boucle d'outils (plusieurs appels successifs), type d'image réel (pas toujours JPEG).
 - [ ] **3.6** Tests : isolation Jarvis, confirmation de suppression, refus sur consultation validée.
 

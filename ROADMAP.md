@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée. **220 tests** (sans aucun service externe, ~30 s),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée. **222 tests** (sans aucun service externe, ~30 s),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : 6.2 (mise en ligne d'une démo)** ou 5.3 (interface : mode sombre, mobile).
+**Prochaine étape recommandée : 6.2 (mise en ligne d'une démo)**, ou 6.1 (base officielle des médicaments).
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
@@ -208,9 +208,15 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   Fait : `richText()` dans le chat (gras, listes, titres affichés en gras), construit en nœuds DOM sans HTML brut ;
   consigne de mise en forme dans le prompt de Jarvis ; test anti-injection précisé (`.innerHTML`, `.outerHTML`,
   `insertAdjacentHTML`, `document.write`). 199 ✓. ⚠️ Rendu à vérifier dans le navigateur.
-- [ ] **5.3** Front : sortir les styles inline de Jarvis vers `style.css` (ses couleurs blanches écrites en dur le
+- [x] **5.3** Front : sortir les styles inline de Jarvis vers `style.css` (ses couleurs blanches écrites en dur le
   rendent **illisible en mode sombre**, alors que le reste de l'interface le gère), états de chargement et d'erreur,
   affichage tablette/mobile. Nécessite une vérification à l'œil par le propriétaire.
+  Fait : styles de Jarvis déplacés dans `style.css` (classes `.jarvis-*`, variables de thème : mode sombre), chat
+  plein écran en bas sur téléphone, bandeau des allergies et surlignage des actions de Jarvis lisibles en mode sombre,
+  attributs d'accessibilité (rôles, libellés). 🔴 **Corrigé : à la déconnexion, le chat de Jarvis restait affiché avec
+  la conversation** (noms de patients) → visible par le médecin suivant sur un poste partagé. Ancien CSS `.copilot-*`
+  mort supprimé. Tests permanents : aucune couleur en dur dans app.js, la déconnexion retire le chat. 222 ✓.
+  ⚠️ **Rendu à vérifier à l'œil** (clair, sombre, téléphone).
 
 ## Phase 6 — Produit (dépend de tes choix, voir questions)
 - [ ] **6.1** Marché **France** (décidé, voir Décisions). Reste : base officielle BDPM à jour et rafraîchissable

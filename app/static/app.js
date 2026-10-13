@@ -36,6 +36,13 @@ const fmtDay = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString("fr-FR")
 
 function flash(el, text, kind = "") { el.className = "msg " + kind; el.textContent = text; }
 
+// Ce que Jarvis vient d'écrire clignote quelques secondes (couleur d'avertissement du thème : lisible en mode sombre).
+function surligner(el) {
+  if (!el) return;
+  el.classList.add("jarvis-flash");
+  setTimeout(() => el.classList.remove("jarvis-flash"), 3000);
+}
+
 async function api(path, { method = "GET", json, form, blob } = {}) {
   const headers = token ? { Authorization: "Bearer " + token } : {};
   let body;
@@ -171,6 +178,10 @@ function logout(notice = "", revoke = true) {
   routeSeq++; clearTimeout(pollTimer); releaseMic();
   token = null; me = null; activePatient = null; sessionStorage.removeItem("ms_token");
   if (location.hash) location.hash = ""; // sinon le médecin suivant retomberait sur la fiche du précédent
+  // Le chat de Jarvis (hors de #app) contient la conversation et des noms de patients : il disparaît avec la session,
+  // sinon le médecin suivant sur un poste partagé lirait la conversation du précédent.
+  const jarvis = document.getElementById("jarvis-widget");
+  if (jarvis) jarvis.remove();
   renderAuth("login", notice);
 }
 
@@ -514,8 +525,7 @@ async function viewPatient(main, id) {
       h("div", {}, 
         h("h2", { style: "margin-bottom:5px;" }, `${p.nom.toUpperCase()} ${p.prenom}`),
         h("div", { class: "who", style: "margin-bottom:10px;" }, profilInfos),
-        // NOUVEAU : Affichage des antécédents médicaux
-        p.antecedents ? h("div", { style: "background:#ffebee; color:#c62828; padding:8px; border-radius:4px; font-size:0.9em; margin-bottom:15px; font-weight:bold;" }, `⚠️ Antécédents / Allergies : ${p.antecedents}`) : "",
+        p.antecedents ? h("div", { class: "allergies", role: "note" }, `⚠️ Antécédents / Allergies : ${p.antecedents}`) : "",
         h("button", { class: "btn ghost small", onclick: () => viewEditPatient(main, p) }, "Modifier le dossier")
       ),
       h("div", { class: "row" },
@@ -598,8 +608,7 @@ function textField(label, obj, key, locked, id) {
     if (action === "modifier_diagnostic" && key === "diagnostic_presume") {
       obj[key] = payload.nouveau_diagnostic; // Mise à jour de la donnée
       el.value = payload.nouveau_diagnostic; // Mise à jour du visuel
-      el.style.backgroundColor = "#fff3cd";  // Jaune sécurité
-      setTimeout(() => el.style.backgroundColor = "", 3000);
+      surligner(el);
     }
   });
 
@@ -626,8 +635,7 @@ function listField(label, arr, locked, id) {
       const items = box.querySelectorAll('.item input');
       if (items.length) {
         const last = items[items.length - 1];
-        last.style.backgroundColor = "#fff3cd"; // Jaune sécurité
-        setTimeout(() => last.style.backgroundColor = "", 3000);
+        surligner(last);
       }
     }
   });
@@ -703,7 +711,7 @@ function medsField(arr, locked) {
         }
       } }, "Ajouter");
 
-      box.append(h("div", { class: "item", style: "margin-top: 1rem; border-top: 1px dashed #ccc; padding-top: 1rem;" }, 
+      box.append(h("div", { class: "item", style: "margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: 1rem;" }, 
         inputNom, inputPoso, btnAdd, errSpan
       ));
     }
@@ -727,10 +735,7 @@ function medsField(arr, locked) {
       setTimeout(() => {
         const items = box.querySelectorAll('.item');
         if (items.length > 1) { 
-          const newRow = items[items.length - 2]; // -2 car le dernier c'est la barre d'ajout manuel
-          newRow.style.transition = "background-color 0.5s";
-          newRow.style.backgroundColor = "#fff3cd"; // Jaune
-          setTimeout(() => newRow.style.backgroundColor = "transparent", 2000);
+          surligner(items[items.length - 2]); // -2 car le dernier c'est la barre d'ajout manuel
         }
       }, 50);
     }
@@ -862,12 +867,13 @@ function initJarvis() {
   let isOpen = false;
 
   // Fenêtre de discussion
-  const msgBox = h("div", { style: "flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #f8f9fc;" });
-  const input = h("input", { type: "text", placeholder: "Demandez à Jarvis (ex: Prescris du Doliprane à Adon...)", style: "flex: 1; padding: 12px; border: 1px solid #e0e0e0; border-radius: 20px; outline: none; font-size: 0.95em;" });
+  const msgBox = h("div", { class: "jarvis-msgs", role: "log", "aria-live": "polite" });
+  const input = h("input", { type: "text", placeholder: "Demandez à Jarvis (ex : prescris du Doliprane à Dupont...)",
+    "aria-label": "Message pour Jarvis" });
   
   // Gestionnaire d'image
   let currentImageBase64 = null;
-  const fileInput = h("input", { type: "file", accept: "image/*", style: "display:none" });
+  const fileInput = h("input", { type: "file", accept: "image/*", hidden: true });
   fileInput.addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -878,16 +884,14 @@ function initJarvis() {
     };
     reader.readAsDataURL(file);
   });
-  const attachBtn = h("button", { type: "button", onclick: () => fileInput.click(), style: "background: none; border: none; font-size: 1.2rem; cursor: pointer; padding: 0 10px;" }, "📎");
+  const attachBtn = h("button", { type: "button", class: "jarvis-attach", onclick: () => fileInput.click(),
+    "aria-label": "Joindre une image (bilan, document)" }, "📎");
 
   // Fonction pour ajouter des bulles de chat
   const addMsg = (role, text) => {
     const isAI = role === "ai" || role === "sys";
-    const msgBubble = h("div", { 
-      style: `padding: 10px 15px; border-radius: 15px; max-width: 85%; font-size: 0.95em; line-height: 1.4; box-shadow: 0 1px 2px rgba(0,0,0,0.05); ` + 
-             (isAI ? "background: #ffffff; color: #333; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #e2e8f0;" 
-                   : "background: #0f172a; color: #fff; align-self: flex-end; border-bottom-right-radius: 2px;")
-    }, role === "ai" ? richText(text) : text); // seul Jarvis met en forme ; le texte du médecin reste brut
+    const msgBubble = h("div", { class: "jarvis-bubble " + (isAI ? "ai" : "user") },
+      role === "ai" ? richText(text) : text); // seul Jarvis met en forme ; le texte du médecin reste brut
     msgBox.append(msgBubble);
     msgBox.scrollTop = msgBox.scrollHeight;
   };
@@ -895,10 +899,9 @@ function initJarvis() {
   // Action irréversible proposée par Jarvis (suppression d'un dossier) : rien n'est fait sans le clic du médecin.
   const askConfirmation = (res) => {
     const { patient_id: pid, patient } = res.payload || {};
-    const btnStyle = "border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600;";
-    const cancel = h("button", { type: "button", style: btnStyle + "background: #e2e8f0; color: #0f172a;" }, "Annuler");
-    const confirmBtn = h("button", { type: "button", style: btnStyle + "background: #b91c1c; color: #fff;" },
-      "Supprimer définitivement");
+    const cancel = h("button", { type: "button", class: "jarvis-btn cancel" }, "Annuler");
+    // Libellé neutre : selon le dossier, il sera archivé (consultations validées) ou supprimé (voir le message).
+    const confirmBtn = h("button", { type: "button", class: "jarvis-btn danger" }, "Confirmer le retrait");
     const done = (text) => { cancel.disabled = confirmBtn.disabled = true; addMsg("ai", text); };
     cancel.addEventListener("click", () => {
       done("Suppression annulée. Le dossier de " + patient + " est conservé.");
@@ -918,11 +921,8 @@ function initJarvis() {
         done("❌ " + e.message);
       }
     });
-    msgBox.append(h("div", {
-      role: "alertdialog",
-      style: "padding: 12px 15px; border-radius: 12px; max-width: 85%; align-self: flex-start; background: #fef2f2; " +
-             "border: 1px solid #fecaca; color: #7f1d1d; font-size: 0.95em; line-height: 1.4;"
-    }, "⚠️ " + res.reply, h("div", { style: "display: flex; gap: 8px; margin-top: 10px;" }, cancel, confirmBtn)));
+    msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" },
+      "⚠️ " + res.reply, h("div", { class: "jarvis-actions" }, cancel, confirmBtn)));
     msgBox.scrollTop = msgBox.scrollHeight;
   };
 
@@ -936,7 +936,7 @@ function initJarvis() {
     const currentHistory = [...history];
     if (text) history.push({ role: "user", content: text });
     
-    const loading = h("div", { style: "align-self: flex-start; font-size: 0.85em; color: #64748b; margin-left: 5px; font-style: italic;" }, "Jarvis réfléchit...");
+    const loading = h("div", { class: "jarvis-loading" }, "Jarvis réfléchit...");
     msgBox.append(loading);
     msgBox.scrollTop = msgBox.scrollHeight;
 
@@ -976,11 +976,8 @@ function initJarvis() {
       } else if (res.status === "document") {
         // Courrier, certificat... rédigé par Jarvis : affiché en entier pour que le médecin le relise et le copie.
         const { titre_document: titre, contenu_redige: contenu } = res.payload || {};
-        msgBox.append(h("div", {
-          style: "padding: 12px 15px; border-radius: 12px; max-width: 95%; align-self: flex-start; background: #fff; " +
-                 "border: 1px solid #cbd5e1; font-size: 0.9em; line-height: 1.5;"
-        }, h("strong", {}, "📄 " + (titre || "Document")),
-           h("div", { style: "white-space: pre-wrap; margin-top: 8px;" }, contenu || "")));
+        msgBox.append(h("div", { class: "jarvis-doc" }, h("strong", {}, "📄 " + (titre || "Document")),
+          h("div", { class: "jarvis-doc-body" }, contenu || "")));
         msgBox.scrollTop = msgBox.scrollHeight;
         history.push({ role: "assistant", content: res.reply });
       } else {
@@ -993,36 +990,27 @@ function initJarvis() {
     }
   };
 
-  const btn = h("button", { style: "background: #0f172a; color: white; border: none; border-radius: 20px; padding: 0 15px; cursor: pointer; font-weight: 500;", onclick: send }, "Envoyer");
+  const btn = h("button", { type: "button", class: "jarvis-send", onclick: send }, "Envoyer");
   input.addEventListener("keypress", (e) => { if (e.key === "Enter") send(); });
 
-  // Le Widget de Chat complet (masqué par défaut)
-  const chatContainer = h("div", { 
-    style: "position: fixed; bottom: 90px; right: 20px; width: 350px; max-width: 90vw; height: 500px; max-height: 70vh; background: #fff; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; flex-direction: column; z-index: 9999; border: 1px solid #e2e8f0; overflow: hidden; font-family: system-ui, sans-serif;"
-  },
-    h("div", { style: "background: #0f172a; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center;" },
-      h("div", { style: "display: flex; align-items: center; gap: 10px;" },
-        h("div", { style: "width: 10px; height: 10px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 5px #22c55e;" }),
-        h("span", { style: "font-weight: 600; letter-spacing: 0.5px;" }, "Jarvis IA")
-      ),
-      h("button", { style: "background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 1.2rem;", onclick: () => toggleChat() }, "✖")
+  // Le widget de chat complet (masqué par défaut). Styles : classes .jarvis-* de style.css (mode sombre, mobile).
+  const chatContainer = h("div", { class: "jarvis-panel", role: "dialog", "aria-label": "Jarvis, assistant médical", hidden: true },
+    h("div", { class: "jarvis-head" },
+      h("div", { class: "jarvis-title" }, h("span", { class: "jarvis-dot", "aria-hidden": "true" }), "Jarvis IA"),
+      h("button", { type: "button", class: "jarvis-close", "aria-label": "Fermer Jarvis", onclick: () => toggleChat() }, "✖")
     ),
     msgBox,
-    h("div", { style: "padding: 15px; background: #fff; border-top: 1px solid #e2e8f0; display: flex; gap: 10px;" }, attachBtn, fileInput, input, btn)
+    h("div", { class: "jarvis-input" }, attachBtn, fileInput, input, btn)
   );
 
-  // Le Bouton Flottant (Designé avec la tête de robot)
-  const fab = h("button", { 
-    style: "position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; border-radius: 50%; background: #0f172a; color: white; font-size: 28px; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.4); z-index: 10000; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;",
-    onclick: () => toggleChat(),
-    onmouseover: (e) => e.target.style.transform = "scale(1.08)",
-    onmouseout: (e) => e.target.style.transform = "scale(1)"
-  }, "🤖");
+  // Le bouton flottant
+  const fab = h("button", { type: "button", class: "jarvis-fab", "aria-label": "Ouvrir Jarvis", onclick: () => toggleChat() }, "🤖");
 
   // Logique d'ouverture/fermeture
   const toggleChat = () => {
     isOpen = !isOpen;
-    chatContainer.style.display = isOpen ? "flex" : "none";
+    chatContainer.hidden = !isOpen;
+    fab.setAttribute("aria-label", isOpen ? "Fermer Jarvis" : "Ouvrir Jarvis");
     if (isOpen) {
         input.focus();
         // Message d'accueil de Jarvis à l'ouverture

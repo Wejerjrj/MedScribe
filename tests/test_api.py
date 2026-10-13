@@ -337,3 +337,45 @@ def test_patient_search_word_by_word(client, auth, patient, recherche, trouve):
     """Le médecin tape souvent le nom complet : chaque mot doit figurer dans le nom ou le prénom."""
     noms = [p["nom"] for p in client.get("/api/patients", params={"q": recherche}, headers=auth).json()]
     assert (noms == ["Dupont"]) is trouve
+
+
+def test_drug_autocomplete(client, auth):
+    assert client.get("/api/medicaments/search", params={"q": "doli"}).status_code == 401  # réservé aux médecins
+    resultats = client.get("/api/medicaments/search", params={"q": "doli"}, headers=auth).json()["resultats"]
+    assert all(r.upper().startswith("DOLI") for r in resultats) and len(resultats) <= 10
+    assert "DOLIPRANE 1000 mg" in resultats
+    assert client.get("/api/medicaments/search", params={"q": "d"}, headers=auth).status_code == 422
+
+
+def test_update_patient_including_allergies(client, auth, patient):
+    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "0612345678", "antecedents": "Allergie à la pénicilline"}
+    r = client.put(f"/api/patients/{patient['id']}", json=corps, headers=auth)
+    assert r.status_code == 200 and r.json()["antecedents"] == "Allergie à la pénicilline"
+    autre = make_doctor(client, "autre@example.com")
+    assert client.put(f"/api/patients/{patient['id']}", json=corps, headers=autre).status_code == 404
+
+
+def test_delete_consultation(client, auth, patient, fake_llm):
+    cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION},
+                      headers=auth).json()["id"]
+    autre = make_doctor(client, "autre@example.com")
+    assert client.delete(f"/api/consultations/{cid}", headers=autre).status_code == 404
+    assert client.delete(f"/api/consultations/{cid}", headers=auth).status_code == 204
+    assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404
+    assert any(a["action"] == "delete" and a["entity_id"] == cid for a in client.get("/api/audit", headers=auth).json())
+
+
+def test_demo_mode_seeds_a_fictional_account(client, monkeypatch):
+    """Démo publique (données 100 % fictives) : compte prêt à l'emploi, identifiants affichés, création idempotente."""
+    from app.demo import DEMO_EMAIL, seed_demo
+
+    monkeypatch.setattr(security.get_settings(), "demo_mode", True)
+    with SessionLocal() as db:
+        seed_demo(db)
+        seed_demo(db)  # deuxième démarrage : rien n'est dupliqué
+    cfg = client.get("/api/config").json()
+    assert cfg["demo"] and cfg["demo_email"] == DEMO_EMAIL
+    token = client.post("/api/auth/login", data={"username": cfg["demo_email"], "password": cfg["demo_password"]}).json()
+    h = {"Authorization": f"Bearer {token['access_token']}"}
+    patients = client.get("/api/patients", headers=h).json()
+    assert {p["nom"] for p in patients} == {"Exemple", "Fictif"}

@@ -161,7 +161,11 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   Non testé contre la vraie API (qualité des réponses de Claude sur l'historique à évaluer, cf. éval Jarvis en 5.x).
 
 ## Phase 5 — Qualité
-- [ ] **5.1** Tests du worker et du copilote, CI verte.
+- [x] **5.1** Tests du worker et du copilote, CI verte.
+  Fait : étapes de la CI rejouées en local (ruff vert, tests sans service externe) ; **couverture 90 % → 95 %** avec
+  les tests de la transcription Whisper (succès, silence, audio illisible, modèle non chargé, réglages), du mode démo,
+  de l'autocomplétion (désormais réservée aux médecins connectés), de la modification de patient et de la suppression
+  de consultation. 161 ✓. Reste : voir la CI tourner réellement sur GitHub (dépend de 0.2).
 - [x] **5.5** Évaluation de Jarvis (comme `evals/` pour le compte-rendu) : scénarios synthétiques rejoués contre la vraie
   API — enchaînement recherche → action, refus sur allergie, homonymes (doit demander lequel), questions d'historique
   (réponse juste et datée, pas d'invention), demande de suppression (doit passer par la confirmation). Mesurer aussi le
@@ -190,6 +194,9 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
 - [ ] **6.4** Préférences de rédaction par médecin (style, abréviations, structure du compte-rendu) : la colonne chiffrée
   `doctors.prompt_personnalise` existe déjà mais n'est ni modifiable (pas d'API/UI) ni utilisée. Argument de vente possible
   (« Jarvis s'adapte à votre façon d'écrire »). Attention à l'injection de consignes dans le prompt.
+- [ ] **6.5** ⚖️ Conservation du dossier médical : l'API permet de supprimer un patient ou une consultation **validée**.
+  En France, le dossier médical doit en principe être conservé 20 ans ; le droit à l'effacement RGPD a des exceptions
+  pour les données de santé. À faire trancher par un juriste : archivage au lieu de suppression, qui peut supprimer quoi.
 - [ ] **6.3** Si objectif startup : checklist de `docs/BUSINESS.md` (HDS, 2FA, reset mot de passe, verrouillage de compte, avis réglementaire…).
 
 ---

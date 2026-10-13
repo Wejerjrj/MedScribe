@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import httpx2
 import pytest
@@ -242,3 +243,71 @@ def test_unknown_and_unspoken_drug_is_flagged_as_invention():
 
 def test_prompt_sends_unnamed_advice_to_recommendations():
     assert "recommandations_generales" in llm.build_system_prompt() and "pastilles" in llm.build_system_prompt()
+
+
+# ---------- Transcription Whisper (cœur de la fonction principale) : faux modèle, rien n'est téléchargé ----------
+
+class FakeWhisper:
+    def __init__(self, morceaux=(), erreur=None):
+        self.morceaux, self.erreur, self.appels = morceaux, erreur, []
+
+    def transcribe(self, path, **kwargs):
+        self.appels.append(kwargs)
+        if self.erreur:
+            raise self.erreur
+        return [SimpleNamespace(text=t) for t in self.morceaux], SimpleNamespace(language="fr")
+
+
+@pytest.fixture
+def whisper(monkeypatch):
+    def installer(modele):
+        monkeypatch.setattr(llm, "_get_whisper", lambda: modele)
+        return modele
+    return installer
+
+
+def test_audio_is_transcribed_then_summarised(whisper, monkeypatch):
+    whisper(FakeWhisper([" Bonjour docteur, ", "je tousse depuis trois jours. "]))
+    textes = []
+    monkeypatch.setattr(llm, "extract_from_text", lambda t: textes.append(t) or fake_extraction(t))
+    ex = llm.extract_from_audio("consultation.webm")
+    assert textes == ["Bonjour docteur, je tousse depuis trois jours."] and ex.transcription == textes[0]
+
+
+def test_silent_audio_gives_clear_error(whisper):
+    whisper(FakeWhisper(["euh"]))
+    with pytest.raises(llm.LLMError) as e:
+        llm.extract_from_audio("silence.webm")
+    assert e.value.status == 422 and "parole" in str(e.value)
+
+
+def test_unreadable_audio_gives_clear_error(whisper):
+    whisper(FakeWhisper(erreur=RuntimeError("Invalid data found when processing input")))
+    with pytest.raises(llm.LLMError) as e:
+        llm.extract_from_audio("corrompu.webm")
+    assert e.value.status == 422 and "illisible" in str(e.value)
+
+
+def test_whisper_load_failure_gives_503(monkeypatch):
+    def echec():
+        raise OSError("modèle introuvable")
+
+    monkeypatch.setattr(llm, "_get_whisper", echec)
+    with pytest.raises(llm.LLMError) as e:
+        llm.extract_from_audio("a.webm")
+    assert e.value.status == 503
+
+
+def test_whisper_settings_are_passed(whisper, monkeypatch):
+    modele = whisper(FakeWhisper(["Bonjour docteur, j'ai mal à la tête."]))
+    monkeypatch.setattr(get_settings(), "whisper_language", "he")
+    monkeypatch.setattr(llm, "extract_from_text", fake_extraction)
+    llm.extract_from_audio("a.webm")
+    appel = modele.appels[0]
+    assert appel["language"] == "he" and appel["initial_prompt"] == llm.HEBREW_MEDICAL_HINT and appel["vad_filter"]
+
+
+def test_stub_backend_transcribes_nothing(whisper, monkeypatch):
+    modele = whisper(FakeWhisper(["ne doit pas servir"]))
+    monkeypatch.setattr(get_settings(), "llm_backend", "stub")
+    assert llm.model_name(llm.extract_from_audio("a.webm")) == llm.STUB_MODEL and modele.appels == []

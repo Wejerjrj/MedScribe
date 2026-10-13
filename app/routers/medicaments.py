@@ -4,10 +4,13 @@ import re
 import unicodedata
 from collections import defaultdict
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+
+from app.security import current_doctor
 
 log = logging.getLogger("medscribe.medicaments")
-router = APIRouter(prefix="/api/medicaments", tags=["medicaments"])
+# Réservé aux médecins connectés, comme le reste de l'API (évite l'usage de la route comme service public gratuit).
+router = APIRouter(prefix="/api/medicaments", tags=["medicaments"], dependencies=[Depends(current_doctor)])
 
 def _norm(s: str) -> str:
     """Normalise le texte pour la recherche (minuscules, sans accents)."""

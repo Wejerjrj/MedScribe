@@ -1,11 +1,14 @@
 """IA : transcription locale Faster-Whisper, puis extraction, copilote Jarvis et audit pharmacologique avec Claude."""
 
+import base64
+import binascii
 import copy
 import json
 import logging
 import re
 import threading
 import unicodedata
+from dataclasses import dataclass
 from functools import lru_cache
 
 import anthropic
@@ -16,140 +19,46 @@ from app.config import get_settings
 from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
 
-# Définition des outils (Copilot Tools) formatés pour Claude (Anthropic)
-CLAUDE_TOOLS = [
-    {
-        "name": "ajouter_medicament",
-        "description": "Ajoute un nouveau médicament à l'ordonnance du patient.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "patient_id": {
-                    "type": "integer",
-                    "description": "L'ID exact du patient. Si tu ne le connais pas, utilise d'abord rechercher_patient_par_nom."
-                },
-                "nom": {
-                    "type": "string",
-                    "description": "Le nom du médicament (ex: Acamol, Doliprane)"
-                },
-                "posologie": {
-                    "type": "string",
-                    "description": "La posologie exacte"
-                }
-            },
-            "required": ["patient_id", "nom", "posologie"]
-        }
-    },
-    {
-        "name": "supprimer_patient",
-        "description": "Supprime définitivement un patient de la base de données.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "patient_id": {
-                    "type": "integer",
-                    "description": "L'ID exact du patient à supprimer."
-                }
-            },
-            "required": ["patient_id"]
-        }
-    },
-    {
-        "name": "ajouter_symptome",
-        "description": "Ajoute un nouveau symptôme au compte-rendu médical.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "patient_id": {
-                    "type": "integer",
-                    "description": "L'ID exact du patient."
-                },
-                "description": {
-                    "type": "string",
-                    "description": "La description du symptôme"
-                }
-            },
-            "required": ["patient_id", "description"]
-        }
-    },
-    {
-        "name": "modifier_diagnostic",
-        "description": "Modifie ou remplace le diagnostic du patient.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "patient_id": {
-                    "type": "integer",
-                    "description": "L'ID exact du patient."
-                },
-                "nouveau_diagnostic": {
-                    "type": "string",
-                    "description": "Le texte du nouveau diagnostic complet"
-                }
-            },
-            "required": ["patient_id", "nouveau_diagnostic"]
-        }
-    },
-    {
-        "name": "rechercher_historique_patient",
-        "description": "Fouille dans les anciennes consultations validées du patient pour répondre à une question sur son passé médical.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "question": {
-                    "type": "string",
-                    "description": "La question médicale à chercher dans le dossier (ex: 'toux persistante', 'dernière prise de sang', 'évolution du diabète')."
-                }
-            },
-            "required": ["question"]
-        }
-    },
-    {
-        "name": "consulter_historique",
-        "description": "Recherche dans les archives et l'historique des anciennes consultations du patient pour répondre à une question médicale.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "question": {
-                    "type": "string",
-                    "description": "La question exacte posée par le médecin (ex: 'Combien de bronchites ?', 'Quels étaient ses symptômes l'an dernier ?')"
-                }
-            },
-            "required": ["question"]
-        }
-    },
-    {
-        "name": "rechercher_patient_par_nom",
-        "description": "Recherche un patient dans la base de données globale du médecin à partir de son nom ou prénom.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "recherche": {
-                    "type": "string",
-                    "description": "Le nom ou prénom du patient à rechercher (ex: 'Adon', 'Shoko')."
-                }
-            },
-            "required": ["recherche"]
-        }
-    },
-    {
-        "name": "rediger_document",
-        "description": "Rédige un document médical complet (lettre d'adressage, certificat, arrêt de travail).",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "titre_document": {
-                    "type": "string",
-                    "description": "Le titre du document (ex: 'Lettre pour Cardiologue', 'Certificat Médical')"
-                },
-                "contenu_redige": {
-                    "type": "string",
-                    "description": "Le texte complet, formel et professionnel du document, prêt à être imprimé."
-                }
-            },
-            "required": ["titre_document", "contenu_redige"]
-        }
-    }
+
+def _outil(nom: str, description: str, proprietes: dict) -> dict:
+    """Outil strict : l'API garantit que les arguments de Claude respectent le schéma (types, champs obligatoires)."""
+    return {"name": nom, "description": description, "strict": True,
+            "input_schema": {"type": "object", "properties": proprietes, "required": list(proprietes),
+                             "additionalProperties": False}}
+
+
+_PATIENT_ID = {"type": "integer",
+               "description": "ID exact du patient, obtenu avec rechercher_patient_par_nom ou donné dans le contexte."}
+
+# Outils de Jarvis. La recherche dans l'historique des consultations sera ajoutée avec la mémoire patient (phase 4).
+JARVIS_TOOLS = [
+    _outil("rechercher_patient_par_nom",
+           "Recherche un patient du médecin par nom ou prénom. Renvoie son ID et ses antécédents et allergies. "
+           "À utiliser dès que le médecin désigne un patient par son nom.",
+           {"recherche": {"type": "string", "description": "Nom ou prénom du patient (ex : 'Dupont', 'Alice')."}}),
+    _outil("ajouter_medicament",
+           "Ajoute un médicament à l'ordonnance du brouillon en cours du patient. "
+           "Vérifier d'abord ses antécédents et allergies.",
+           {"patient_id": _PATIENT_ID,
+            "nom": {"type": "string", "description": "Nom du médicament (ex : 'Doliprane', 'Amoxicilline')."},
+            "posologie": {"type": "string", "description": "Posologie exacte dictée par le médecin."}}),
+    _outil("ajouter_symptome",
+           "Ajoute un symptôme au compte-rendu du brouillon en cours du patient.",
+           {"patient_id": _PATIENT_ID,
+            "description": {"type": "string", "description": "Description du symptôme."}}),
+    _outil("modifier_diagnostic",
+           "Remplace le diagnostic présumé du brouillon en cours du patient.",
+           {"patient_id": _PATIENT_ID,
+            "nouveau_diagnostic": {"type": "string", "description": "Texte complet du nouveau diagnostic."}}),
+    _outil("supprimer_patient",
+           "Demande la suppression définitive du dossier d'un patient. Rien n'est supprimé par cet outil : "
+           "l'interface demande elle-même la confirmation au médecin.",
+           {"patient_id": _PATIENT_ID}),
+    _outil("rediger_document",
+           "Rédige un document médical complet (lettre d'adressage, certificat, arrêt de travail) que le médecin relira.",
+           {"titre_document": {"type": "string", "description": "Titre (ex : 'Lettre pour cardiologue')."},
+            "contenu_redige": {"type": "string",
+                               "description": "Texte complet, formel et professionnel, prêt à être relu et imprimé."}}),
 ]
 
 log = logging.getLogger("medscribe.llm")
@@ -438,188 +347,203 @@ def extract_from_audio(path: str) -> Extraction:
     return extract_from_text(text)
 
 
+JARVIS_MAX_TOURS = 6  # appels à Claude par message du médecin (rechercher, vérifier, agir... puis répondre)
+
+
+def _type_image(image_b64: str) -> str | None:
+    """Type réel de l'image d'après ses premiers octets (le navigateur accepte toute image : JPEG, PNG, GIF, WEBP...)."""
+    try:
+        debut = base64.b64decode(image_b64[:24])
+    except (binascii.Error, ValueError):
+        return None
+    if debut.startswith(b"\x89PNG"):
+        return "image/png"
+    if debut.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if debut.startswith(b"GIF8"):
+        return "image/gif"
+    if debut[:4] == b"RIFF" and debut[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+@dataclass
+class _ResultatOutil:
+    texte: str  # renvoyé à Claude (tool_result)
+    erreur: bool = False
+    action: dict | None = None  # action effectuée sur un dossier, pour que l'interface la montre au médecin
+    fin: dict | None = None  # réponse immédiate au médecin (confirmation, document) : la boucle s'arrête
+
+
+def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _ResultatOutil:
+    """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
+    from sqlalchemy import or_
+
+    from app.models import Consultation, Patient
+    from app.routers.patients import _like
+
+    if db is None or doctor_id is None:
+        return _ResultatOutil("Base de données indisponible.", erreur=True)
+
+    if nom == "rechercher_patient_par_nom":
+        motif = _like(args.get("recherche", ""))  # « % » et « _ » tapés par le médecin restent littéraux
+        patients = db.query(Patient).filter(
+            Patient.doctor_id == doctor_id,
+            or_(Patient.nom.ilike(motif, escape="\\"), Patient.prenom.ilike(motif, escape="\\")),
+        ).all()
+        audit.log(db, doctor_id, "jarvis_recherche", "patient")  # consultation de la liste des patients
+        db.commit()
+        if not patients:
+            return _ResultatOutil(f"Aucun patient trouvé avec le nom '{args.get('recherche', '')}'.")
+        if len(patients) > 1:
+            noms = ", ".join(f"{p.prenom} {p.nom} (ID {p.id})" for p in patients)
+            return _ResultatOutil(f"{len(patients)} patients correspondent : {noms}. Demande au médecin lequel il veut.")
+        p = patients[0]
+        # Les antécédents du patient trouvé (relus en base) : indispensables pour la règle des allergies.
+        return _ResultatOutil(f"Patient trouvé et confirmé : {p.prenom} {p.nom} (ID: {p.id}). "
+                              f"Antécédents et allergies : {p.antecedents or 'non renseignés'}.")
+
+    if nom == "rediger_document":
+        titre = args.get("titre_document", "Document")
+        return _ResultatOutil("Document transmis au médecin.", fin={
+            "status": "document", "reply": f"J'ai rédigé le document : {titre}", "action": nom, "payload": args})
+
+    if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient"}:
+        return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
+
+    # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient au
+    # médecin connecté. Même réponse qu'un numéro inexistant, pour ne rien révéler des autres cabinets.
+    pid = args.get("patient_id")
+    patient = db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id).first()
+    if patient is None:
+        return _ResultatOutil("Patient introuvable dans les dossiers de ce médecin.", erreur=True)
+
+    # --- SUPPRESSION DE PATIENT : Jarvis propose, le médecin confirme, l'API exécute ---
+    # Effacement définitif d'un dossier médical : jamais sur une simple phrase (malentendu, hallucination).
+    # Le front affiche une confirmation explicite ; seul le clic du médecin appelle DELETE /api/patients/{id}
+    # (route qui vérifie l'appartenance et journalise l'effacement).
+    if nom == "supprimer_patient":
+        nom_complet = f"{patient.prenom} {patient.nom}"
+        audit.log(db, doctor_id, "jarvis_propose_suppression", "patient", patient.id)
+        db.commit()
+        return _ResultatOutil("Confirmation demandée au médecin.", fin={
+            "status": "confirmation", "action": nom,
+            "reply": f"Voulez-vous vraiment supprimer définitivement le dossier de {nom_complet}, "
+                     "avec toutes ses consultations ? Cette action est irréversible.",
+            "payload": {"patient_id": patient.id, "patient": nom_complet}})
+
+    if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", "")):
+        return _ResultatOutil(f"Le médicament « {args.get('nom', '')} » n'existe pas dans la base officielle : "
+                              "demande au médecin de vérifier le nom.", erreur=True)
+
+    c = (db.query(Consultation)
+         .filter(Consultation.patient_id == patient.id, Consultation.status == "draft")
+         .order_by(Consultation.id.desc()).first())
+    if c is None:
+        return _ResultatOutil("Ce patient n'a aucune consultation en brouillon : rien n'a été modifié "
+                              "(une consultation validée est verrouillée).", erreur=True)
+
+    # Copies profondes : modifier la liste d'origine rendrait l'ancienne et la nouvelle valeur identiques aux yeux de
+    # SQLAlchemy, qui n'écrirait alors rien en base (Jarvis annonçait l'ajout sans l'enregistrer).
+    if nom == "ajouter_medicament":
+        od = copy.deepcopy(c.ordonnance or {})
+        od.setdefault("medicaments", []).append({"nom": args.get("nom", ""), "posologie": args.get("posologie", "")})
+        c.ordonnance = od
+        texte = f"{args.get('nom')} ajouté à l'ordonnance de {patient.prenom} {patient.nom}."
+    elif nom == "ajouter_symptome":
+        cr = copy.deepcopy(c.compte_rendu or {})
+        cr.setdefault("symptomes", []).append(args.get("description", ""))
+        c.compte_rendu = cr
+        texte = f"Symptôme ajouté au dossier de {patient.prenom} {patient.nom}."
+    else:  # modifier_diagnostic
+        cr = copy.deepcopy(c.compte_rendu or {})
+        cr["diagnostic_presume"] = args.get("nouveau_diagnostic", "")
+        c.compte_rendu = cr
+        texte = f"Diagnostic de {patient.prenom} {patient.nom} mis à jour."
+    # Traçabilité : ce qui a été écrit par Jarvis (et non saisi par le médecin) se retrouve dans le journal.
+    audit.log(db, doctor_id, f"jarvis_{nom}", "consultation", c.id)
+    db.commit()
+    return _ResultatOutil(texte, action={"action": nom, "payload": {**args, "patient_id": patient.id}})
+
+
+def _reponse_jarvis(reply: str, actions: list[dict], erreur: bool = False) -> dict:
+    """Réponse envoyée au navigateur : texte de Jarvis + actions effectuées (que l'interface surligne)."""
+    if erreur:
+        return {"status": "error", "reply": reply, "action": None, "actions": actions}
+    if actions:
+        derniere = actions[-1]
+        return {"status": "action", "reply": reply, "action": derniere["action"], "payload": derniere["payload"],
+                "actions": actions}
+    return {"status": "chat", "reply": reply, "action": None}
+
+
 def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | None = None, patient_id: int | None = None,
                               historique: list | None = None, antecedents: str = "", image_b64: str | None = None):
-    """Agent Jarvis connecté à Claude et à la base de données.
+    """Agent Jarvis : Claude enchaîne les outils (rechercher, vérifier, agir) jusqu'à pouvoir répondre au médecin.
 
     `antecedents` est relu en base par l'appelant (jamais fourni par le navigateur).
     """
     if patient_id:
-        context_patient = (f"Tu es sur le dossier du patient ID {patient_id}. "
+        context_patient = (f"Le médecin est sur le dossier du patient ID {patient_id}. "
                            f"Antécédents et allergies de ce patient : {antecedents or 'non renseignés'}.")
     else:
-        context_patient = "Tu es sur la page d'accueil globale. Aucun patient n'est sélectionné à l'écran."
+        context_patient = "Le médecin est sur la page d'accueil : aucun patient n'est affiché."
 
     prompt_systeme = (
-        "Tu es Jarvis, l'assistant médical IA personnel du médecin. "
-        f"{context_patient} "
-        "RÈGLES ABSOLUES : "
-        "1. Si le médecin te parle d'un patient (ex: 'Mets du doliprane à Adon', 'Supprime Adon'), "
-        "UTILISE IMMEDIATEMENT l'outil 'rechercher_patient_par_nom'. "
-        "2. Si ta recherche trouve PLUSIEURS patients avec le même nom, pose la question au médecin pour qu'il précise. "
-        "3. Si tu as trouvé le bon patient unique, valide l'action demandée. "
-        "4. Si tu dois prescrire, vérifie TOUJOURS les antécédents médicaux avant. Bloque l'action en cas d'allergie."
+        "Tu es Jarvis, l'assistant médical du médecin, connecté à ses dossiers patients. Réponds en français. "
+        f"{context_patient}\n"
+        "RÈGLES :\n"
+        "1. Quand le médecin désigne un patient par son nom, utilise rechercher_patient_par_nom pour obtenir son ID "
+        "et ses antécédents.\n"
+        "2. Si plusieurs patients correspondent, demande au médecin lequel il veut avant toute action.\n"
+        "3. Une fois le patient identifié sans ambiguïté, enchaîne directement l'action demandée avec son ID, "
+        "sans redemander.\n"
+        "4. Avant d'ajouter un médicament, vérifie les antécédents et allergies du patient. En cas d'allergie ou de "
+        "contre-indication, n'ajoute rien et explique pourquoi.\n"
+        "5. Pour une suppression, appelle supprimer_patient : l'interface demande elle-même la confirmation.\n"
+        "6. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait."
     )
-    
-    messages = []
-    if historique:
-        for msg in historique:
-            messages.append({"role": msg.role, "content": msg.content})
-            
-    # Gestion de l'image (Biologiste IA)
-    contenu_utilisateur = []
-    if image_b64:
-        contenu_utilisateur.append({
-            "type": "image",
-            "source": {"type": "base64", "media_type": "image/jpeg", "data": image_b64}
-        })
-        contenu_utilisateur.append({"type": "text", "text": "Analyse attentivement ce bilan sanguin ou document médical. "})
-        
-    contenu_utilisateur.append({"type": "text", "text": message_medecin})
-    messages.append({"role": "user", "content": contenu_utilisateur})
 
-    # Le code ci-dessous ne traite qu'UN outil par tour : on interdit les appels parallèles (sinon l'API exige
-    # un résultat pour chacun). La vraie boucle multi-outils est prévue à l'étape 3.5 de ROADMAP.md.
-    appel_jarvis = {
-        "max_tokens": 16000,
-        "output_config": {"effort": "medium"},
-        "system": prompt_systeme,
-        "tools": CLAUDE_TOOLS,
-        "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
-    }
-    try:
-        reponse_ia = _ask_claude(messages=messages, **appel_jarvis)
-    except LLMError as e:
-        return {"status": "error", "reply": f"⚠️ {e}", "action": None}
-    
-    # --- INTERCEPTION DES ACTIONS DE JARVIS (Tool Use) ---
-    if reponse_ia.stop_reason == "tool_use":
-        # Anthropic renvoie une liste de blocs, on cherche celui qui correspond à l'outil
-        tool_block = next(block for block in reponse_ia.content if block.type == "tool_use")
-        action_name = tool_block.name
-        arguments = tool_block.input # Déjà formaté en dictionnaire par le SDK !
-        
-        # 🌟 LE RADAR DE PATIENTS (Nécessite une double réflexion)
-        if action_name == "rechercher_patient_par_nom":
-            recherche = arguments.get("recherche", "")
-            
-            if db and doctor_id:
-                from sqlalchemy import or_
+    messages = [{"role": m.role, "content": m.content} for m in historique or []]
+    contenu = []
+    if image_b64:  # bilan sanguin, document médical...
+        media_type = _type_image(image_b64)
+        if media_type is None:
+            return {"status": "error", "reply": "⚠️ Format d'image non pris en charge (JPEG, PNG, GIF ou WEBP).",
+                    "action": None}
+        contenu.append({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}})
+        contenu.append({"type": "text", "text": "Analyse attentivement ce bilan sanguin ou document médical."})
+    contenu.append({"type": "text", "text": message_medecin})
+    messages.append({"role": "user", "content": contenu})
 
-                from app.models import Patient
-                from app.routers.patients import _like
+    appel = {"max_tokens": 16000, "output_config": {"effort": "medium"}, "system": prompt_systeme,
+             "tools": JARVIS_TOOLS}
+    actions: list[dict] = []
+    for _ in range(JARVIS_MAX_TOURS):
+        try:
+            resp = _ask_claude(messages=messages, **appel)
+        except LLMError as e:
+            return _reponse_jarvis(f"⚠️ {e}", actions, erreur=True)
 
-                motif = _like(recherche)  # « % » et « _ » tapés par le médecin restent littéraux
-                patients = db.query(Patient).filter(
-                    Patient.doctor_id == doctor_id,
-                    or_(Patient.nom.ilike(motif, escape="\\"), Patient.prenom.ilike(motif, escape="\\"))
-                ).all()
-                audit.log(db, doctor_id, "jarvis_recherche", "patient")  # consultation de la liste des patients
-                db.commit()
-                
-                if not patients:
-                    resultat = f"Aucun patient trouvé avec le nom '{recherche}'."
-                elif len(patients) == 1:
-                    p = patients[0]
-                    # Les antécédents du patient trouvé (relus en base) : indispensables pour la règle des allergies.
-                    resultat = (f"Patient trouvé et confirmé : {p.prenom} {p.nom} (ID: {p.id}). "
-                                f"Antécédents et allergies : {p.antecedents or 'non renseignés'}.")
-                else:
-                    noms = [f"{p.prenom} {p.nom}" for p in patients]
-                    resultat = f"J'ai trouvé {len(patients)} patients correspondants : {', '.join(noms)}. Demande au médecin lequel il veut."
-            else:
-                resultat = "Erreur de base de données."
-                
-            # Boucle de réflexion ReAct spécifique à Anthropic
-            messages.append({"role": "assistant", "content": reponse_ia.content})
-            messages.append({
-                "role": "user",
-                "content": [{
-                    "type": "tool_result",
-                    "tool_use_id": tool_block.id,
-                    "content": resultat
-                }]
-            })
-            
-            # Les outils doivent rester déclarés : l'historique contient maintenant un tool_use.
-            try:
-                resp2 = _ask_claude(messages=messages, **appel_jarvis)
-            except LLMError as e:
-                return {"status": "error", "reply": f"⚠️ {e}", "action": None}
-            reply = _text(resp2) or "Patient identifié. Pouvez-vous reformuler l'action à effectuer ?"
-            return {"status": "chat", "reply": reply, "action": None}
+        outils = [b for b in resp.content if b.type == "tool_use"]
+        if resp.stop_reason != "tool_use" or not outils:
+            return _reponse_jarvis(_text(resp) or "Je n'ai pas compris la commande.", actions)
 
-        # 1. ÉCRITURE DIRECTE EN BASE DE DONNÉES
-        elif action_name in ["ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient"]:
-            from app.models import Consultation, Patient
+        # Le tour de Claude est renvoyé tel quel (blocs de réflexion compris), puis TOUS les résultats d'outils
+        # dans un seul message : l'API exige un résultat pour chaque appel.
+        messages.append({"role": "assistant", "content": resp.content})
+        resultats = []
+        for bloc in outils:
+            r = _executer_outil(bloc.name, bloc.input, db, doctor_id)
+            if r.action:
+                actions.append(r.action)
+            if r.fin:  # confirmation de suppression ou document : la main revient au médecin
+                return {**r.fin, "actions": actions}
+            resultats.append({"type": "tool_result", "tool_use_id": bloc.id, "content": r.texte,
+                              **({"is_error": True} if r.erreur else {})})
+        messages.append({"role": "user", "content": resultats})
 
-            # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient
-            # au médecin connecté. Même réponse qu'un numéro inexistant, pour ne rien révéler des autres cabinets.
-            pid = arguments.get("patient_id")
-            patient = None
-            if db is not None and doctor_id is not None and pid is not None:
-                patient = db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id).first()
-            if patient is None:
-                return {"status": "error", "reply": "⚠️ Patient introuvable dans vos dossiers.", "action": None}
-
-            # --- SUPPRESSION DE PATIENT : Jarvis propose, le médecin confirme, l'API exécute ---
-            # Effacement définitif d'un dossier médical : jamais sur une simple phrase (malentendu, hallucination).
-            # Le front affiche une confirmation explicite ; seul le clic du médecin appelle DELETE /api/patients/{id}
-            # (route qui vérifie l'appartenance et journalise l'effacement).
-            if action_name == "supprimer_patient":
-                nom_complet = f"{patient.prenom} {patient.nom}"
-                audit.log(db, doctor_id, "jarvis_propose_suppression", "patient", patient.id)
-                db.commit()
-                return {"status": "confirmation", "action": action_name,
-                        "reply": f"Voulez-vous vraiment supprimer définitivement le dossier de {nom_complet}, "
-                                 "avec toutes ses consultations ? Cette action est irréversible.",
-                        "payload": {"patient_id": patient.id, "patient": nom_complet}}
-
-            if action_name == "ajouter_medicament":
-                nom_med = arguments.get("nom", "")
-                if not est_medicament_valide(nom_med):
-                    return {"status": "error", "reply": f"⚠️ Le médicament « {nom_med} » n'existe pas.", "action": None}
-
-            c = (db.query(Consultation)
-                 .filter(Consultation.patient_id == patient.id, Consultation.status == "draft")
-                 .order_by(Consultation.id.desc()).first())
-            if c is None:
-                return {"status": "error", "reply": "⚠️ Ce patient n'a aucune consultation 'brouillon' en cours.",
-                        "action": None}
-
-            # Copies profondes : modifier la liste d'origine rendrait l'ancienne et la nouvelle valeur identiques aux yeux
-            # de SQLAlchemy, qui n'écrirait alors rien en base (Jarvis annonçait l'ajout sans l'enregistrer).
-            if action_name == "ajouter_medicament":
-                od = copy.deepcopy(c.ordonnance or {})
-                od.setdefault("medicaments", []).append(
-                    {"nom": arguments.get("nom", ""), "posologie": arguments.get("posologie", "")})
-                c.ordonnance = od
-                reponse_texte = f"💊 J'ai ajouté {arguments.get('nom')} à son ordonnance."
-            elif action_name == "ajouter_symptome":
-                cr = copy.deepcopy(c.compte_rendu or {})
-                cr.setdefault("symptomes", []).append(arguments.get("description", ""))
-                c.compte_rendu = cr
-                reponse_texte = "🩺 Symptôme ajouté au dossier."
-            else:  # modifier_diagnostic
-                cr = copy.deepcopy(c.compte_rendu or {})
-                cr["diagnostic_presume"] = arguments.get("nouveau_diagnostic", "")
-                c.compte_rendu = cr
-                reponse_texte = "📋 Le diagnostic a été mis à jour."
-            # Traçabilité : ce qui a été écrit par Jarvis (et non saisi par le médecin) se retrouve dans le journal.
-            audit.log(db, doctor_id, f"jarvis_{action_name}", "consultation", c.id)
-            db.commit()
-
-            return {"status": "action", "reply": reponse_texte, "action": action_name, "payload": arguments}
-            
-        elif action_name == "rediger_document":
-            return {"status": "document", "reply": f"J'ai rédigé le document : {arguments.get('titre_document')}", "action": action_name, "payload": arguments}
-
-        elif action_name in ["rechercher_historique_patient", "consulter_historique"]:
-            return {"status": "chat", "reply": "L'historique n'a pas pu être chargé depuis la base. (Erreur de contexte)", "action": None}
-            
-        return {"status": "action", "reply": "Action en cours.", "action": action_name, "payload": arguments}
-        
-    return {"status": "chat", "reply": _text(reponse_ia) or "Je n'ai pas compris la commande.", "action": None}
+    return _reponse_jarvis("Je n'ai pas pu terminer cette demande en une fois : pouvez-vous la découper ?", actions)
 
 
 def audit_pharmacologique(ordonnance_json: dict, antecedents: str) -> str | None:

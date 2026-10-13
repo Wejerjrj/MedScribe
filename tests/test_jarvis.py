@@ -11,10 +11,22 @@ ECRITURES = [
 ]
 
 
+def appel_outil(outil: str, id_: str = "tu_1", **arguments) -> dict:
+    return {"type": "tool_use", "id": id_, "name": outil, "input": arguments}
+
+
+def tour_outils(*appels) -> dict:
+    """Un tour de Claude qui appelle un ou plusieurs outils."""
+    return {"content": [THINK, *appels], "stop_reason": "tool_use"}
+
+
+def tour_texte(texte: str) -> dict:
+    return {"content": [THINK, {"type": "text", "text": texte}], "stop_reason": "end_turn"}
+
+
 def jarvis_appelle(claude, outil: str, **arguments) -> None:
-    """Le prochain tour de Claude sera un appel à `outil` avec ces arguments."""
-    claude.replies.append({"content": [THINK, {"type": "tool_use", "id": "tu_1", "name": outil, "input": arguments}],
-                           "stop_reason": "tool_use"})
+    """Claude appelle `outil` avec ces arguments, puis (après le résultat de l'outil) conclut par une phrase."""
+    claude.replies += [tour_outils(appel_outil(outil, **arguments)), tour_texte("Voilà.")]
 
 
 def chat(client, headers, message="Fais-le"):
@@ -37,8 +49,10 @@ def test_jarvis_cannot_write_into_another_doctors_patient(client, auth, patient,
     reponse = chat(client, pirate, f"Sur le patient {patient['id']}, fais-le")
 
     apres = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
-    assert reponse["status"] == "error"
+    assert reponse["status"] != "action"
     assert apres["compte_rendu"] == avant["compte_rendu"] and apres["ordonnance"] == avant["ordonnance"]
+    resultat = claude.last["body"]["messages"][-1]["content"][0]
+    assert resultat["is_error"] and "introuvable" in resultat["content"]  # l'outil a refusé
 
 
 @pytest.mark.parametrize("outil, arguments", ECRITURES)
@@ -53,7 +67,7 @@ def test_jarvis_writes_into_own_patient(client, auth, patient, brouillon, claude
 def test_jarvis_cannot_delete_another_doctors_patient(client, auth, patient, claude):
     pirate = make_doctor(client, "pirate@example.com")
     jarvis_appelle(claude, "supprimer_patient", patient_id=patient["id"])
-    assert chat(client, pirate, "Supprime ce patient")["status"] == "error"
+    assert chat(client, pirate, "Supprime ce patient")["status"] not in ("confirmation", "action")
     assert client.get(f"/api/patients/{patient['id']}", headers=auth).status_code == 200
 
 
@@ -110,7 +124,7 @@ def test_jarvis_cannot_modify_a_validated_consultation(client, auth, patient, br
     client.post(f"/api/consultations/{brouillon}/validate", headers=auth)
     avant = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
     jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Doliprane", posologie="1 g")
-    assert chat(client, auth)["status"] == "error"
+    assert chat(client, auth)["status"] != "action"
     apres = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
     assert apres["ordonnance"] == avant["ordonnance"] and apres["status"] == "validated"
 
@@ -190,3 +204,69 @@ def test_jarvis_is_rate_limited(client, auth, claude, monkeypatch):
     claude.replies += [{"content": [THINK, {"type": "text", "text": "ok"}], "stop_reason": "end_turn"}] * 2
     codes = [client.post("/api/copilot/chat", json={"message": "Bonjour"}, headers=auth).status_code for _ in range(3)]
     assert codes == [200, 200, 429] and len(claude.requests) == 2
+
+
+# ---------- Étape 3.5 : la vraie boucle d'outils ----------
+
+def test_jarvis_chains_search_then_action_in_one_message(client, auth, patient, brouillon, claude):
+    """« Mets du Doliprane à Dupont » : Jarvis trouve le patient PUIS ajoute le médicament, sans faire reformuler."""
+    claude.replies += [
+        tour_outils(appel_outil("rechercher_patient_par_nom", recherche="Dupont")),
+        tour_outils(appel_outil("ajouter_medicament", "tu_2", patient_id=patient["id"], nom="Doliprane", posologie="1 g")),
+        tour_texte("J'ai ajouté le Doliprane à l'ordonnance de Jean Dupont."),
+    ]
+    reponse = chat(client, auth, "Mets du Doliprane 1 g à Dupont")
+    assert reponse["status"] == "action" and "Doliprane" in reponse["reply"]
+    assert [a["action"] for a in reponse["actions"]] == ["ajouter_medicament"]
+    noms = [m["nom"] for m in client.get(f"/api/consultations/{brouillon}", headers=auth).json()["ordonnance"]["medicaments"]]
+    assert "Doliprane" in noms and len(claude.requests) == 3
+
+
+def test_jarvis_handles_parallel_tool_calls(client, auth, patient, brouillon, claude):
+    """Deux outils dans le même tour : tous exécutés, tous les résultats renvoyés dans UN seul message."""
+    claude.replies += [
+        tour_outils(appel_outil("ajouter_medicament", "tu_1", patient_id=patient["id"], nom="Doliprane", posologie="1 g"),
+                    appel_outil("ajouter_symptome", "tu_2", patient_id=patient["id"], description="Vertiges")),
+        tour_texte("Fait."),
+    ]
+    reponse = chat(client, auth)
+    assert [a["action"] for a in reponse["actions"]] == ["ajouter_medicament", "ajouter_symptome"]
+    resultats = claude.last["body"]["messages"][-1]["content"]
+    assert [r["tool_use_id"] for r in resultats] == ["tu_1", "tu_2"]
+
+
+def test_jarvis_stops_after_too_many_turns(client, auth, patient, claude):
+    claude.replies += [tour_outils(appel_outil("rechercher_patient_par_nom", recherche="Dupont"))] * 10
+    reponse = chat(client, auth)
+    assert "découper" in reponse["reply"] and len(claude.requests) == 6  # JARVIS_MAX_TOURS : le coût reste borné
+
+
+def test_jarvis_document_is_returned_with_its_content(client, auth, claude):
+    claude.replies.append(tour_outils(appel_outil("rediger_document", titre_document="Certificat",
+                                                  contenu_redige="Je soussigné, Docteur Test, certifie...")))
+    reponse = chat(client, auth, "Rédige un certificat")
+    assert reponse["status"] == "document" and reponse["payload"]["contenu_redige"].startswith("Je soussigné")
+
+
+def test_jarvis_tools_are_strict_and_history_tool_not_offered_yet(client, auth, claude):
+    claude.replies.append(tour_texte("Bonjour."))
+    chat(client, auth, "Bonjour")
+    outils = claude.last["body"]["tools"]
+    assert all(o["strict"] and o["input_schema"]["additionalProperties"] is False for o in outils)
+    assert not any("historique" in o["name"] for o in outils)  # arrive avec la mémoire patient (phase 4)
+
+
+PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+
+
+def test_jarvis_sends_the_real_image_type(client, auth, claude):
+    claude.replies.append(tour_texte("Bilan normal."))
+    client.post("/api/copilot/chat", json={"message": "Analyse ce bilan", "image": PNG_1PX}, headers=auth)
+    image = claude.last["body"]["messages"][-1]["content"][0]
+    assert image["type"] == "image" and image["source"]["media_type"] == "image/png"
+
+
+def test_jarvis_rejects_unknown_image_format(client, auth, claude):
+    r = client.post("/api/copilot/chat", json={"message": "Analyse", "image": "bm9uIGNlY2kgbidlc3QgcGFzIHVuZSBpbWFnZQ=="},
+                    headers=auth).json()
+    assert r["status"] == "error" and "Format" in r["reply"] and claude.requests == []

@@ -126,8 +126,16 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   résultat de `rechercher_patient_par_nom` (cas « Mets de l'amoxicilline à Alice » depuis l'accueil). Erreurs internes :
   message générique, détail dans les logs (un 404 n'est plus transformé en 500). Limiteur 30 messages/min/IP ; tailles
   max (message, historique, image) ; `role` limité ; recherche : `%`/`_` littéraux. 122 ✓.
-- [ ] **3.5** Vraie boucle d'outils (plusieurs appels successifs), type d'image réel (pas toujours JPEG).
-- [ ] **3.6** Tests : isolation Jarvis, confirmation de suppression, refus sur consultation validée.
+- [x] **3.5** Vraie boucle d'outils (plusieurs appels successifs), type d'image réel (pas toujours JPEG).
+  Fait : boucle manuelle (jusqu'à 6 tours par message, coût borné) ; Claude enchaîne recherche → vérification des
+  allergies → action → phrase finale, appels parallèles gérés (tous les résultats dans un seul message), erreurs d'outil
+  renvoyées à Claude (`is_error`) qui les explique. Code découpé : `_executer_outil` / `_reponse_jarvis` / boucle.
+  Outils `strict: true`. Outils d'historique retirés tant que la mémoire patient n'existe pas (phase 4). Type d'image
+  détecté sur les octets (PNG, JPEG, GIF, WEBP). Front : un événement par action (surlignage), plus de « téléportation »
+  hors de la consultation en cours, et **les documents rédigés sont enfin affichés** (avant : seul le titre).
+  `ruff` : **0 erreur sur tout le projet** (la CI peut passer au vert). 129 ✓.
+- [x] **3.6** Tests : isolation Jarvis, confirmation de suppression, refus sur consultation validée.
+  Fait au fil de 3.1 à 3.5 : `tests/test_jarvis.py` (33 tests à travers la vraie API).
 
 ## Phase 4 — Mémoire patient (RAG) propre
 - [ ] **4.1** Aujourd'hui ChromaDB stocke les comptes-rendus **en clair** dans `/tmp`, ce qui contredit la promesse « chiffré au repos ». Choisir : chiffrer le volume, ou recherche plus simple côté PostgreSQL.

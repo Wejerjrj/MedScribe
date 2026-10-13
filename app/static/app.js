@@ -710,21 +710,28 @@ function initJarvis() {
       } else if (res.status === "action") {
         addMsg("ai", "✅ " + res.reply);
         history.push({ role: "assistant", content: res.reply });
-        
-        // MAGIE : Téléportation de l'interface
-        if (res.payload && res.payload.patient_id) {
-             const targetHash = "#/p/" + res.payload.patient_id;
-             if (location.hash !== targetHash) {
-                 location.hash = targetHash; // On téléporte le médecin
-                 // On laisse le temps à la page de charger avant d'afficher le clignotement jaune
-                 setTimeout(() => window.dispatchEvent(new CustomEvent("copilot-action", { detail: res })), 500);
-             } else {
-                 // Si on y est déjà, on déclenche juste le visuel
-                 window.dispatchEvent(new CustomEvent("copilot-action", { detail: res }));
-             }
+
+        // Jarvis peut faire plusieurs actions en un message : un événement par action, pour que chaque champ
+        // concerné (ordonnance, symptômes, diagnostic) se mette à jour et clignote en jaune.
+        const actions = res.actions || [{ action: res.action, payload: res.payload }];
+        const notify = () => actions.forEach((a) => window.dispatchEvent(new CustomEvent("copilot-action", { detail: a })));
+        const pid = res.payload && res.payload.patient_id;
+        if (pid && activePatient !== pid) {
+          location.hash = "#/p/" + pid; // le médecin était sur un autre dossier : on l'emmène sur celui modifié
+          setTimeout(notify, 500); // le temps que la page se charge avant le clignotement
         } else {
-             window.dispatchEvent(new CustomEvent("copilot-action", { detail: res }));
+          notify();
         }
+      } else if (res.status === "document") {
+        // Courrier, certificat... rédigé par Jarvis : affiché en entier pour que le médecin le relise et le copie.
+        const { titre_document: titre, contenu_redige: contenu } = res.payload || {};
+        msgBox.append(h("div", {
+          style: "padding: 12px 15px; border-radius: 12px; max-width: 95%; align-self: flex-start; background: #fff; " +
+                 "border: 1px solid #cbd5e1; font-size: 0.9em; line-height: 1.5;"
+        }, h("strong", {}, "📄 " + (titre || "Document")),
+           h("div", { style: "white-space: pre-wrap; margin-top: 8px;" }, contenu || "")));
+        msgBox.scrollTop = msgBox.scrollHeight;
+        history.push({ role: "assistant", content: res.reply });
       } else {
         addMsg("ai", res.reply); // Réponse classique (texte)
         history.push({ role: "assistant", content: res.reply });

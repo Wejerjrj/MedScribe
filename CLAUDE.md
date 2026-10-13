@@ -58,8 +58,10 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
 - Toute modification du prompt d'extraction → incrémenter `PROMPT_VERSION` puis re-mesurer.
 - Nouvelle colonne → migration Alembic écrite à la main, testée en montée/descente + `alembic check` sur une base
   jetable, puis appliquée à la base locale (`alembic upgrade head`).
-- Le front n'a jamais été vu dans un navigateur par Claude : `tests/test_frontend.py` vérifie au moins la syntaxe de
-  `app.js` ; signaler au propriétaire ce qui reste à valider à l'œil.
+- Front : `tests/test_frontend.py` vérifie la syntaxe d'`app.js` ; **après toute modification de l'interface, lancer
+  `python -m tools.apercu_ui`** (démo jetable, IA simulée, gratuit) puis **regarder les captures** (`apercu_ui/`,
+  4 largeurs) : l'outil signale texte cassé, débordement horizontal et erreurs JS, mais pas un écran laid ou confus.
+  Le micro, le vrai téléphone (2FA) et l'envoi d'e-mails restent à valider par le propriétaire.
 
 ## Pièges connus de cet environnement (Windows + OneDrive)
 - Pour modifier du code contenant `\n` ou des antislashs, utiliser l'outil d'édition, **pas** un script Python dans

@@ -1,0 +1,156 @@
+"""Aperçu de l'interface : captures d'écran de chaque page à plusieurs largeurs + détection d'anomalies.
+
+Lance une démo JETABLE (base SQLite temporaire, mode démo, IA simulée : aucune donnée réelle, aucun appel payant),
+la pilote avec Chrome (ou Edge) déjà installé, enregistre les captures et signale :
+  - du texte cassé (« [object ... », « undefined », « NaN ») ;
+  - un débordement horizontal (la page est plus large que la fenêtre) ;
+  - les erreurs JavaScript de la page.
+
+Usage (Playwright à installer une fois : pip install playwright ; pas besoin de télécharger de navigateur) :
+    python -m tools.apercu_ui [dossier_de_sortie]     # par défaut : ./apercu_ui (ignoré par git)
+Code de sortie 1 s'il y a des anomalies.
+"""
+
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parent.parent
+LARGEURS = (1440, 1024, 800, 390)  # grand écran, portable zoomé, petite fenêtre, téléphone
+PATIENTS = [("Bernard", "Louise", "F"), ("Moreau", "Hugo", "M"), ("Laurent", "Chloé", "F"), ("Garcia", "Nathan", "M"),
+            ("Roux", "Emma", "F"), ("Fournier", "Léo", "M"), ("Girard", "Manon", "F")]
+TEXTE_CASSE = ("[object ", "undefined", "NaN")
+
+
+def _port_libre() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _demarrer_demo(dossier: Path) -> tuple[subprocess.Popen, str]:
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{(dossier / 'demo.db').as_posix()}", "DEMO_MODE": "true",
+           "LLM_BACKEND": "stub", "REDIS_URL": "redis://127.0.0.1:1/0"}  # Redis injoignable : limiteur en fail-open
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=RACINE, env=env, check=True,
+                   capture_output=True)
+    port = _port_libre()
+    serveur = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=RACINE,
+                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}/"
+    for _ in range(60):
+        try:
+            urllib.request.urlopen(url + "api/config", timeout=1)
+            return serveur, url
+        except OSError:
+            time.sleep(0.5)
+    serveur.kill()
+    raise RuntimeError("Le serveur de démo n'a pas démarré.")
+
+
+def _navigateur(p):
+    for canal in ("chrome", "msedge"):
+        try:
+            return p.chromium.launch(channel=canal)
+        except Exception:  # navigateur absent : on essaie le suivant
+            continue
+    return p.chromium.launch()  # navigateur téléchargé par « playwright install chromium »
+
+
+def _parcours(page, url: str):
+    """(nom, action) de chaque écran à capturer, dans l'ordre."""
+    def connexion():
+        page.goto(url)
+        page.wait_for_selector("form.auth")
+
+    def accueil():
+        page.click("form.auth button[type=submit]")  # identifiants de démo pré-remplis
+        page.wait_for_selector("#plist li button")
+        page.evaluate("""async (patients) => {
+          const t = sessionStorage.getItem("ms_token"), auth = { Authorization: "Bearer " + t };
+          if ((await (await fetch("/api/patients", { headers: auth })).json()).length > 3) return;
+          for (const [nom, prenom, sexe] of patients) await fetch("/api/patients", { method: "POST",
+            headers: { ...auth, "Content-Type": "application/json" },
+            body: JSON.stringify({ nom, prenom, sexe, date_naissance: "1980-05-12", telephone: "06 12 34 56 78" }) });
+        }""", PATIENTS)
+        page.goto(url + "#/")
+        page.reload()
+        page.wait_for_selector("#plist li button")
+
+    def aller(hash_, attendu):
+        def action():
+            page.evaluate(f"location.hash = {hash_!r}")
+            page.wait_for_selector(attendu)
+        return action
+
+    def patient():
+        page.evaluate("location.hash = '#/'")
+        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.wait_for_selector("text=Nouvelle consultation")
+
+    def consultation():
+        page.locator(".clist button").first.evaluate("b => b.click()")
+        page.wait_for_selector(".paper")
+
+    def jarvis():
+        page.evaluate("location.hash = '#/'")
+        page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.wait_for_selector(".jarvis-panel:not([hidden])")
+
+    return [("connexion", connexion), ("accueil", accueil), ("patient", patient), ("consultation", consultation),
+            ("nouveau_patient", aller("#/new", "text=Créer le patient")),
+            ("compte", aller("#/securite", "text=Mon profil professionnel")), ("jarvis", jarvis)]
+
+
+def _anomalies(page, erreurs: list[str]) -> list[str]:
+    trouve = [f"erreur JavaScript : {e}" for e in erreurs]
+    texte = page.evaluate("document.body.innerText")
+    trouve += [f"texte cassé : « {t.strip()} »" for t in TEXTE_CASSE if t in texte]
+    large, fenetre = page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
+    if large > fenetre + 1:
+        trouve.append(f"débordement horizontal : page de {large} px pour une fenêtre de {fenetre} px")
+    return trouve
+
+
+def main() -> int:
+    from playwright.sync_api import sync_playwright
+
+    sortie = Path(sys.argv[1] if len(sys.argv) > 1 else RACINE / "apercu_ui")
+    sortie.mkdir(parents=True, exist_ok=True)
+    problemes = []
+    # ignore_cleanup_errors : sous Windows, la base reste verrouillée un instant après l'arrêt du serveur.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        serveur, url = _demarrer_demo(Path(tmp))
+        try:
+            with sync_playwright() as p:
+                navigateur = _navigateur(p)
+                for largeur in LARGEURS:
+                    page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800})
+                    erreurs = []
+                    page.on("pageerror", lambda e, erreurs=erreurs: erreurs.append(str(e)))
+                    for nom, action in _parcours(page, url):
+                        erreurs.clear()
+                        try:
+                            action()
+                            page.wait_for_timeout(400)
+                        except Exception as e:  # écran inaccessible à cette largeur : c'est aussi une anomalie
+                            problemes.append(f"{largeur} px · {nom} : impossible d'afficher l'écran ({e})")
+                            continue
+                        page.screenshot(path=str(sortie / f"{largeur}_{nom}.png"), full_page=True)
+                        problemes += [f"{largeur} px · {nom} : {a}" for a in _anomalies(page, erreurs)]
+                    page.close()
+                navigateur.close()
+        finally:
+            serveur.terminate()
+            serveur.wait(timeout=10)
+    print(f"Captures : {sortie}")
+    print("\n".join(problemes) if problemes else "Aucune anomalie détectée.")
+    return 1 if problemes else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

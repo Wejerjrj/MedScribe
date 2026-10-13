@@ -31,7 +31,8 @@ function h(tag, props, ...kids) {
     }
     else el.setAttribute(k, v);
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+  // flat(Infinity) : une liste de listes (ex. paires <dt>/<dd>) donnait « [object HTMLElement] » à l'écran.
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
   return el;
 }
 const fmtDate = (iso) => (iso ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z")

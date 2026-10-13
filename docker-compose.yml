@@ -27,8 +27,11 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://medscribe:${POSTGRES_PASSWORD}@db:5432/medscribe
       REDIS_URL: redis://redis:6379/0
+      # Dossier partagé avec le worker : l'audio déposé par l'API doit être visible par le worker.
+      AUDIO_TMP_DIR: /home/medscribe/audio-tmp
     volumes:
       - whispercache:/home/medscribe/.cache
+      - audiotmp:/home/medscribe/audio-tmp
     depends_on:
       db:
         condition: service_healthy
@@ -44,8 +47,11 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://medscribe:${POSTGRES_PASSWORD}@db:5432/medscribe
       REDIS_URL: redis://redis:6379/0
+      # Dossier partagé avec le worker : l'audio déposé par l'API doit être visible par le worker.
+      AUDIO_TMP_DIR: /home/medscribe/audio-tmp
     volumes:
       - whispercache:/home/medscribe/.cache
+      - audiotmp:/home/medscribe/audio-tmp
     depends_on:
       db:
         condition: service_healthy
@@ -56,3 +62,4 @@ services:
 volumes:
   pgdata:
   whispercache:
+  audiotmp:

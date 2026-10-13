@@ -76,9 +76,13 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     if ext not in ALLOWED_AUDIO:
         raise HTTPException(415, f"Format non supporté. Formats acceptés : {', '.join(sorted(ALLOWED_AUDIO))}.")
 
-    max_mb = get_settings().max_audio_mb
+    settings = get_settings()
+    max_mb = settings.max_audio_mb
     limit = max_mb * 1024 * 1024
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
+    # Le worker tourne dans un autre conteneur : l'audio doit être écrit dans un dossier qu'il voit aussi (AUDIO_TMP_DIR).
+    if settings.audio_tmp_dir:
+        os.makedirs(settings.audio_tmp_dir, exist_ok=True)
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext, dir=settings.audio_tmp_dir or None)
     try:
         size = 0
         while chunk := audio.file.read(1024 * 1024):
@@ -110,7 +114,18 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
             os.remove(tmp.name)
         raise
 
-    process_audio_task_celery.delay(c.id, doctor.id, tmp.name)
+    try:
+        process_audio_task_celery.delay(c.id, doctor.id, tmp.name)
+    except Exception:
+        # File d'attente (Redis) indisponible : la tâche ne partira jamais. On ne laisse ni audio orphelin sur le
+        # disque ni consultation bloquée « en cours » ; le médecin peut relancer.
+        log.exception("Impossible de mettre l'analyse audio en file d'attente.")
+        if os.path.exists(tmp.name):
+            os.remove(tmp.name)
+        c.status = "error"
+        c.warnings = ["Le service d'analyse audio est indisponible : supprimez cette consultation et réessayez."]
+        db.commit()
+        raise HTTPException(503, "Le service d'analyse audio est momentanément indisponible. Réessayez.") from None
     return c
 
 

@@ -11,8 +11,8 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 10001 medscribe \
- && mkdir -p /home/medscribe/.cache/whisper \
- && chown -R medscribe:medscribe /home/medscribe/.cache
+ && mkdir -p /home/medscribe/.cache/whisper /home/medscribe/audio-tmp \
+ && chown -R medscribe:medscribe /home/medscribe/.cache /home/medscribe/audio-tmp
 WORKDIR /app
 COPY --from=builder /install /usr/local
 COPY --chown=medscribe:medscribe app ./app

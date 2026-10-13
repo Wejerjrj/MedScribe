@@ -72,7 +72,12 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   route texte ET le worker audio (la duplication était la cause du bug). Tests : l'audit reçoit les vrais antécédents et
   son alerte s'affiche en tête, sur les deux chemins. À savoir : sur la route texte, l'audit ajoute un 2e appel à Claude
   (quelques secondes) quand il y a des médicaments et des antécédents.
-- [ ] **2.3** Docker : l'API écrit l'audio dans son `/tmp`, le worker le cherche dans **son** `/tmp` (autre conteneur) → l'audio échoue en Docker. Volume partagé ou envoi par Redis.
+- [x] **2.3** Docker : l'API écrit l'audio dans son `/tmp`, le worker le cherche dans **son** `/tmp` (autre conteneur) → l'audio échoue en Docker. Volume partagé ou envoi par Redis.
+  Fait : volume partagé `audiotmp` (choisi plutôt que Redis : 25 Mo de données de santé n'ont pas à transiter ni être
+  persistés dans Redis), variable `AUDIO_TMP_DIR`, dossier créé avec les bons droits dans l'image. Corrigé en route : si la
+  file d'attente est en panne, l'audio restait orphelin sur le disque et la consultation bloquée « en cours » → 503,
+  fichier supprimé, consultation en erreur. Tests ajoutés (90 ✓). ⚠️ **Conteneurs non testés en réel** : Docker Desktop
+  ne démarre pas sur le PC de dev ; `docker compose config` valide la syntaxe. À tester dès que Docker refonctionne.
 - [ ] **2.4** `_fail_stale_processing` au démarrage de l'API passe en erreur des consultations que le worker Celery est peut-être encore en train de traiter.
 - [ ] **2.6** Rétablir le contrôle « diagnostic présumé sans citation » dans `check_grounding` (promis par le README, perdu lors d'une réécriture ; révélé par les tests en 1.4).
 - [ ] **2.7** Symptômes niés : règle explicite dans le prompt (un symptôme nié par le patient ne va jamais dans
@@ -97,6 +102,7 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
 
 ## Phase 5 — Qualité
 - [ ] **5.1** Tests du worker et du copilote, CI verte.
+- [ ] **5.4** 🔴 `docker-compose.yml` publie Redis sur le port 6379 de la machine, sans mot de passe : n'importe qui sur le réseau peut lire ou vider la file d'attente. Retirer `ports:` (les conteneurs se parlent sur le réseau interne) et protéger Redis par mot de passe. Idem vérifier que PostgreSQL n'est pas exposé.
 - [ ] **5.2** Image Docker plus légère (torch + sentence-transformers + chromadb pèsent lourd) : image API sans Whisper, image worker avec.
 - [ ] **5.3** Front : sortir les styles inline de Jarvis vers `style.css`, états de chargement et d'erreur, affichage mobile.
 

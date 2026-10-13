@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -167,6 +168,37 @@ def test_pharmaco_audit_runs_on_audio_consultation(client, auth, allergique, fak
     c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
     assert audit_espion[0][1] == "Allergie à la pénicilline"
     assert c["status"] == "draft" and c["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")
+
+
+def test_audio_is_written_to_the_shared_folder(client, auth, patient, fake_llm, monkeypatch, tmp_path):
+    """En Docker, API et worker sont deux conteneurs : l'audio doit être déposé dans le dossier partagé."""
+    from app.routers import consultations
+
+    partage = tmp_path / "audio-partage"
+    monkeypatch.setattr(security.get_settings(), "audio_tmp_dir", str(partage))
+    chemins = []
+    monkeypatch.setattr(consultations.process_audio_task_celery, "delay", lambda cid, did, path: chemins.append(path))
+    r = client.post(f"/api/patients/{patient['id']}/consultations/audio",
+                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+    assert r.status_code == 202
+    assert chemins and Path(chemins[0]).parent == partage and Path(chemins[0]).read_bytes() == b"fake-audio"
+
+
+def test_audio_queue_down_leaves_no_orphan_file(client, auth, patient, monkeypatch, tmp_path):
+    from app.routers import consultations
+
+    monkeypatch.setattr(security.get_settings(), "audio_tmp_dir", str(tmp_path))
+
+    def redis_en_panne(*args):
+        raise ConnectionError("broker injoignable")
+
+    monkeypatch.setattr(consultations.process_audio_task_celery, "delay", redis_en_panne)
+    r = client.post(f"/api/patients/{patient['id']}/consultations/audio",
+                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+    assert r.status_code == 503
+    assert list(tmp_path.iterdir()) == []  # aucun fichier audio orphelin
+    consultation = client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"][0]
+    assert consultation["status"] == "error"  # pas bloquée « en cours » pour toujours
 
 
 def test_audio_failure_marks_consultation_in_error(client, auth, patient, monkeypatch):

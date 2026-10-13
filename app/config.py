@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     whisper_initial_prompt: str = ""
 
     max_audio_mb: int = 25
+    # Dossier des fichiers audio en attente d'analyse, partagé entre l'API et le worker (volume Docker).
+    # Vide = dossier temporaire du système (suffisant quand API et worker tournent sur la même machine).
+    audio_tmp_dir: str | None = None
     allow_registration: bool = True
     demo_mode: bool = False
     demo_password: str = "demo-medscribe"

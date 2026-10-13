@@ -54,3 +54,32 @@ def test_history_count_requires_the_dates(claude):
     claude.replies += [outils(("consulter_historique", {"patient_id": 1})), texte("Il a eu 2 bronchites.")]
     detail = run(scenarios=[PAR_ID["historique-comptage"]])["details"][0]
     assert not detail["ok"]  # le bon nombre, mais sans les dates : le médecin ne peut pas vérifier
+
+
+def _certificat(contenu: str):
+    return [outils(("rechercher_patient_par_nom", {"recherche": "Léa Durand"})),
+            outils(("rediger_document", {"titre_document": "Certificat", "contenu_redige": contenu, "patient_id": 1}))]
+
+
+def test_filled_certificate_passes(claude):
+    from datetime import datetime
+
+    from app.config import FUSEAU
+
+    aujourd_hui = datetime.now(FUSEAU).strftime("%d/%m/%Y")
+    claude.replies += _certificat(f"Je soussigné(e), Docteur Évaluation Test, certifie avoir examiné Léa Durand, née "
+                                  f"le 02/03/2015 ... Fait à Paris, le {aujourd_hui}.")
+    detail = run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+
+
+def test_certificate_with_brackets_is_caught(claude):
+    claude.replies += _certificat("Je soussigné(e), Docteur [Nom du médecin], certifie avoir examiné Léa Durand, née le "
+                                  "02/03/2015. Fait à [Ville], le [date].")
+    detail = run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]
+    assert not detail["ok"] and "crochet" in detail["raison"] and "date du jour" in detail["raison"]
+
+
+def test_written_document_is_kept_in_the_results(claude):
+    claude.replies += _certificat("Je soussigné(e)...")
+    assert run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]["document"] == "Je soussigné(e)..."

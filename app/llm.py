@@ -11,13 +11,12 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
-from zoneinfo import ZoneInfo
 
 import anthropic
 from pydantic import BaseModel
 
 from app import audit
-from app.config import get_settings
+from app.config import FUSEAU, get_settings
 from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
 
@@ -61,10 +60,17 @@ JARVIS_TOOLS = [
            "l'interface demande elle-même la confirmation au médecin.",
            {"patient_id": _PATIENT_ID}),
     _outil("rediger_document",
-           "Rédige un document médical complet (lettre d'adressage, certificat, arrêt de travail) que le médecin relira.",
+           "Rédige un document médical complet (lettre d'adressage, certificat, arrêt de travail) que le médecin relira "
+           "puis téléchargera en PDF. Le PDF ajoute lui-même l'en-tête du cabinet (coordonnées du médecin), l'identité "
+           "du patient et la zone de signature : ne les recopie pas en tête ni en fin de document.",
            {"titre_document": {"type": "string", "description": "Titre (ex : 'Lettre pour cardiologue')."},
             "contenu_redige": {"type": "string",
-                               "description": "Texte complet, formel et professionnel, prêt à être relu et imprimé."}}),
+                               "description": "Texte complet, formel et professionnel, prêt à être relu et imprimé : "
+                                              "de « Je soussigné(e)... » (ou de la formule d'appel) jusqu'à "
+                                              "« Fait à <ville>, le <date du jour> »."},
+            "patient_id": {"type": "integer",
+                           "description": "ID exact du patient concerné (obtenu avec rechercher_patient_par_nom ou "
+                                          "donné dans le contexte) ; 0 si le document ne concerne aucun patient."}}),
 ]
 
 log = logging.getLogger("medscribe.llm")
@@ -102,9 +108,6 @@ def bloc_preferences(preferences: str | None) -> str:
     )
 
 
-FUSEAU = ZoneInfo("Europe/Paris")  # marché France : date du jour des documents (« Fait à ..., le ... »)
-
-
 def identite_patient(p) -> str:
     """« Léa Durand, né(e) le 02/03/2015 » : ce qu'un certificat ou un courrier doit mentionner."""
     naissance = (f"né(e) le {p.date_naissance.strftime('%d/%m/%Y')}" if p.date_naissance
@@ -136,9 +139,9 @@ def bloc_medecin(medecin) -> str:
         f"Téléphone du cabinet : {champ(m.telephone)}\n"
         "</informations_medecin>\n"
         "Dans les documents que tu rédiges (certificats, courriers, arrêts de travail), utilise ces informations et "
-        "celles du patient telles quelles : en-tête, « Je soussigné(e), Docteur ... », « Fait à <ville>, le <date du "
-        "jour> », signature. Ne laisse JAMAIS de crochets à compléter pour une information connue ; seulement pour "
-        "une information absente (« non renseigné ») ou que seul le médecin peut fournir (ex : durée de l'arrêt)."
+        "celles du patient telles quelles : « Je soussigné(e), Docteur ... », « Fait à <ville>, le <date du jour> ». "
+        "Ne laisse JAMAIS de crochets à compléter pour une information connue ; seulement pour une information "
+        "absente (« non renseigné ») ou que seul le médecin peut fournir (ex : durée de l'arrêt)."
     )
 
 
@@ -499,13 +502,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         return _ResultatOutil(f"Patient trouvé et confirmé : {identite_patient(p)} (ID: {p.id}). "
                               f"Antécédents et allergies : {p.antecedents or 'non renseignés'}.")
 
-    if nom == "rediger_document":
-        titre = args.get("titre_document", "Document")
-        return _ResultatOutil("Document transmis au médecin.", fin={
-            "status": "document", "reply": f"J'ai rédigé le document : {titre}", "action": nom, "payload": args})
-
     if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
-                   "consulter_historique"}:
+                   "consulter_historique", "rediger_document"}:
         return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
 
     # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient au
@@ -513,6 +511,19 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
     pid = args.get("patient_id")
     patient = db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id,
                                        Patient.archived_at.is_(None)).first()  # archivé = invisible
+
+    # --- DOCUMENT (certificat, courrier) : rendu au médecin, qui le relit puis le télécharge en PDF. Le patient
+    # (0 = aucun) est vérifié ici et de nouveau par la route du PDF. ---
+    if nom == "rediger_document":
+        if pid and patient is None:
+            return _ResultatOutil("Patient introuvable dans les dossiers de ce médecin.", erreur=True)
+        audit.log(db, doctor_id, "jarvis_rediger_document", "patient", patient.id if patient else None)
+        db.commit()
+        titre = args.get("titre_document", "Document")
+        return _ResultatOutil("Document transmis au médecin.", fin={
+            "status": "document", "reply": f"J'ai rédigé le document : {titre}", "action": nom,
+            "payload": {**args, "patient_id": patient.id if patient else None}})
+
     if patient is None:
         return _ResultatOutil("Patient introuvable dans les dossiers de ce médecin.", erreur=True)
 

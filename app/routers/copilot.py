@@ -1,13 +1,15 @@
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.database import get_db
 from app.llm import executer_commande_copilot, identite_patient
 from app.models import Consultation, Doctor
+from app.pdf import render_document
 from app.routers.patients import get_patient_or_404
 from app.security import RateLimiter, current_doctor
 
@@ -63,3 +65,22 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
         log.exception("Erreur inattendue de Jarvis.")
         db.rollback()
         raise HTTPException(500, "Jarvis a rencontré une erreur inattendue. Réessayez.") from None
+
+
+class DocumentIn(BaseModel):
+    """Document rédigé par Jarvis, tel que le médecin l'a relu (et éventuellement corrigé) dans le chat."""
+
+    titre: str = Field(min_length=1, max_length=200)
+    contenu: str = Field(min_length=1, max_length=20000)
+    patient_id: int | None = None  # vérifié : il doit appartenir au médecin
+
+
+@router.post("/document/pdf")
+def document_pdf(body: DocumentIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Certificat ou courrier en PDF (en-tête du cabinet, patient, zone de signature). Rien n'est conservé : seul le
+    téléchargement est tracé, sans le contenu."""
+    patient = get_patient_or_404(db, doctor, body.patient_id) if body.patient_id else None
+    audit.log(db, doctor.id, "pdf_document", "patient", patient.id if patient else None)
+    db.commit()
+    pdf = render_document(doctor, patient, body.titre, body.contenu)
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": 'inline; filename="document.pdf"'})

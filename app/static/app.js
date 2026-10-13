@@ -1013,6 +1013,24 @@ function richText(text) {
   return out;
 }
 
+// Document rédigé par Jarvis : texte modifiable (le médecin reste l'auteur), puis PDF avec l'en-tête du cabinet.
+function documentJarvis({ titre_document: titre = "Document", contenu_redige: contenu = "", patient_id: patientId = null }) {
+  const zone = h("textarea", { class: "jarvis-doc-body", rows: 12, value: contenu, "aria-label": "Texte du document" });
+  const msg = h("p", { class: "msg", role: "status" });
+  const telecharger = h("button", { class: "btn small", type: "button", onclick: async () => {
+    if (/\[[^\]]*\]/.test(zone.value)
+      && !confirm("Le document contient encore des champs entre [crochets] à compléter. Télécharger quand même ?")) return;
+    try {
+      const pdf = await api("/copilot/document/pdf", { method: "POST", blob: true,
+        json: { titre, contenu: zone.value, patient_id: patientId } });
+      download(pdf, (titre.replace(/[\\/:*?"<>|.]+/g, "").trim().replace(/\s+/g, "_") || "document") + ".pdf");
+      flash(msg, "PDF téléchargé : relisez-le, signez-le.", "ok");
+    } catch (e) { flash(msg, e.message, "err"); }
+  } }, "Télécharger en PDF");
+  return h("div", { class: "jarvis-doc" }, h("strong", {}, "📄 " + titre),
+    h("p", { class: "who" }, "Relisez et corrigez si besoin avant de télécharger."), zone, telecharger, msg);
+}
+
 function initJarvis() {
   if (document.getElementById("jarvis-widget")) return; // Évite les doublons
 
@@ -1127,10 +1145,8 @@ function initJarvis() {
           notify();
         }
       } else if (res.status === "document") {
-        // Courrier, certificat... rédigé par Jarvis : affiché en entier pour que le médecin le relise et le copie.
-        const { titre_document: titre, contenu_redige: contenu } = res.payload || {};
-        msgBox.append(h("div", { class: "jarvis-doc" }, h("strong", {}, "📄 " + (titre || "Document")),
-          h("div", { class: "jarvis-doc-body" }, contenu || "")));
+        // Courrier, certificat... rédigé par Jarvis : le médecin le relit, le corrige si besoin, puis le télécharge en PDF.
+        msgBox.append(documentJarvis(res.payload || {}));
         msgBox.scrollTop = msgBox.scrollHeight;
         history.push({ role: "assistant", content: res.reply });
       } else {

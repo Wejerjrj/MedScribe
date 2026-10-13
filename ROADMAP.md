@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (7.1 et 7.4 faites). **272 tests** (sans aucun service externe, ~30 s),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (7.1, 7.3 et 7.4 faites). **288 tests** (sans aucun service externe, ~30 s),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
-**100 %** sur 12 scénarios (~0,03 $/message). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
+**100 %** sur 12 scénarios (~0,03 $/message) ; 13e scénario « certificat » à 33 % sur un critère discuté (voir 7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : la suite de la phase 7 (7.3 PDF des documents de Jarvis, puis 7.6 et 7.2)**, puis 6.2 (mise en ligne)
+**Prochaine étape recommandée : la suite de la phase 7 (7.8 consentement, puis 7.6 et 7.2)**, puis 6.2 (mise en ligne)
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -23,7 +23,8 @@ quand il le décide.
   confirmation de suppression par Jarvis (3.2), documents rédigés affichés (3.5), surlignage jaune des actions de
   Jarvis, mise en forme gras/listes du chat (5.7), page « Mon compte » (préférences, mot de passe, 2FA avec un vrai
   téléphone : 6.3b, 6.4, 6.3f), déconnexion après 15 min d'inactivité (6.3c), « Mot de passe oublié » (6.3e),
-  compléments sur une consultation validée (7.1), profil à l'inscription et dans « Mon compte » (7.4).
+  compléments sur une consultation validée (7.1), profil à l'inscription et dans « Mon compte » (7.4), document
+  de Jarvis modifiable et téléchargé en PDF (7.3).
 - [ ] **Hors code** (6.3d) : hébergeur HDS, contrats, AIPD, avis réglementaire, juriste (6.5), assurance.
 
 ---
@@ -309,9 +310,21 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   structurés du dossier (allergies séparées des antécédents, poids, taille, traitements de fond, groupe sanguin,
   médecin traitant...), chiffrés comme le reste ; migration ; l'IA et l'audit pharmacologique lisent les allergies
   depuis le dossier ; le compte-rendu ne garde que ce qui concerne la consultation du jour. Écran du dossier à revoir.
-- [ ] **7.3 Certificats et courriers de Jarvis en PDF.** « Le certificat, je veux que Jarvis me le donne en fichier .pdf. »
-  Notes : aujourd'hui le document s'affiche en texte dans le chat. Ajouter un bouton « Télécharger en PDF » (même mise
-  en page que les autres PDF : en-tête du médecin, patient, date, mention « rédigé avec l'assistance d'une IA »).
+- [x] **7.3 Certificats et courriers de Jarvis en PDF.** « Le certificat, je veux que Jarvis me le donne en fichier .pdf. »
+  Fait : dans le chat, le document est **modifiable** (le médecin complète ou corrige) puis « Télécharger en PDF »
+  (avertissement s'il reste des [crochets]). Route `POST /api/copilot/document/pdf` : même en-tête que les autres PDF
+  (cabinet, patient, date), zone de signature, mention « rédigé avec l'assistance d'une IA, relu par le praticien » ;
+  rien n'est conservé, seul le téléchargement est journalisé (`pdf_document`, sans contenu). L'outil
+  `rediger_document` reçoit un `patient_id` (0 = aucun) **vérifié** (un patient d'un autre médecin est refusé) et
+  journalisé (`jarvis_rediger_document`) ; consigne : ne pas recopier l'en-tête ni la signature (ajoutés par le PDF).
+  `pdf.py` réorganisé (en-tête et signature partagés). 16 tests, 288 ✓.
+  Éval réelle (nouveau scénario `certificat-rempli`, 3 exécutions, ~0,10 $) : **3/3** rattachés au bon patient, avec
+  le nom du médecin, le nom et la date de naissance du patient, la ville et la date du jour, **aucun crochet**. Mais
+  **2/3 contiennent l'adresse du cabinet** dans le texte, ce que le critère strict compte comme un échec (33 %). Le
+  texte n'était pas enregistré : impossible de savoir s'il s'agit d'un en-tête recopié (doublon dans le PDF) ou d'une
+  formule normale (« exerçant au 12 rue des Lilas »). L'éval enregistre maintenant le texte (`document`) ; à
+  rejouer (~0,10 $) pour trancher entre corriger la consigne et assouplir le critère.
+  ⚠️ Chat et PDF à vérifier dans le navigateur.
 - [x] **7.4 Documents remplis avec les informations du médecin + profil du médecin.** « "Je soussigné(e), Docteur [Nom et
   prénom du médecin], [Spécialité]" doit être rempli avec les données qu'on a sur le docteur ; chaque docteur qui crée
   un compte doit aussi entrer quelques informations personnelles nécessaires. »
@@ -332,6 +345,9 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   Notes : déplacer le panneau « Préférences de rédaction » de « Mon compte » vers un bouton ⚙️ dans l'en-tête du chat
   (même API `/api/auth/preferences`).
 - [ ] **7.7** « 5) » : demande **non encore formulée** (le message s'arrêtait là).
+- [ ] **7.8 Consentement par saisie du nom du patient.** « Le client n'a pas à cocher une case pour accepter d'être
+  enregistré, mais plutôt qu'il écrive son nom entier (le même précis que sur le dossier). »
+  Notes : remplace la case « Le patient a été informé et consent... » avant la génération du compte-rendu.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

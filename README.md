@@ -164,6 +164,7 @@ Documentation interactive : `/docs`.
 | POST | `/api/consultations/{id}/complements` | Ajoute un complément daté à une consultation validée |
 | GET | `/api/consultations/{id}/pdf?kind=cr\|ordonnance` | PDF (validée uniquement) |
 | POST | `/api/copilot/chat` | Jarvis |
+| POST | `/api/copilot/document/pdf` | Certificat ou courrier de Jarvis (relu par le médecin) en PDF |
 | GET | `/api/medicaments/search?q=` | Autocomplétion des médicaments |
 | GET | `/api/audit` | Mon journal d'audit |
 

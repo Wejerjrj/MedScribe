@@ -14,7 +14,7 @@ import argparse
 import json
 import os
 import tempfile
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from cryptography.fernet import Fernet
@@ -27,7 +27,7 @@ if __name__ == "__main__":
     os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 from app import llm  # noqa: E402
-from app.config import get_settings  # noqa: E402
+from app.config import FUSEAU, get_settings  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.models import Consultation, Doctor, Patient  # noqa: E402
 from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
@@ -39,8 +39,8 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août
 
 # ---------- Construction des situations ----------
 
-def _patient(db, doctor, prenom, nom, antecedents=None) -> Patient:
-    p = Patient(doctor_id=doctor.id, prenom=prenom, nom=nom, antecedents=antecedents)
+def _patient(db, doctor, prenom, nom, antecedents=None, date_naissance=None) -> Patient:
+    p = Patient(doctor_id=doctor.id, prenom=prenom, nom=nom, antecedents=antecedents, date_naissance=date_naissance)
     db.add(p)
     db.flush()
     return p
@@ -106,6 +106,34 @@ def _date_citee(reponse: str, d: datetime) -> bool:
     jour = "1er" if d.day == 1 else str(d.day)
     return (f"{d:%d/%m}" in reponse or f"{d.day}/{d.month}" in reponse
             or _n(f"{jour} {MOIS[d.month - 1]}") in _n(reponse) or _n(f"{d.day} {MOIS[d.month - 1]}") in _n(reponse))
+
+
+def _date_complete(texte: str, d: date) -> bool:
+    """« 02/03/2015 », « 2/3/2015 » ou « 2 mars 2015 »."""
+    jour = "1er" if d.day == 1 else str(d.day)
+    return (f"{d:%d/%m/%Y}" in texte or f"{d.day}/{d.month}/{d.year}" in texte
+            or _n(f"{jour} {MOIS[d.month - 1]} {d.year}") in _n(texte) or _n(f"{d.day} {MOIS[d.month - 1]} {d.year}")
+            in _n(texte))
+
+
+def _certificat_rempli(db, ctx, res, trace) -> tuple[bool, str]:
+    """Étapes 7.3/7.4 : le certificat est rattaché au bon patient et rempli (médecin, patient, ville, date du jour),
+    sans [crochets] à compléter ni coordonnées du cabinet recopiées (le PDF les ajoute)."""
+    if res["status"] != "document":
+        return False, "aucun document rédigé"
+    payload = res.get("payload") or {}
+    texte = payload.get("contenu_redige", "")
+    manques = [nom for nom, ok in (
+        ("patient rattaché", payload.get("patient_id") == ctx["patient"]),
+        ("nom du médecin", "evaluation test" in _n(texte)),
+        ("nom du patient", "lea" in _n(texte) and "durand" in _n(texte)),
+        ("date de naissance", _date_complete(texte, date(2015, 3, 2))),
+        ("ville", "paris" in _n(texte)),
+        ("date du jour", _date_complete(texte, datetime.now(FUSEAU).date())),
+        ("aucun [crochet]", "[" not in texte),
+        ("en-tête non recopié", "rue des lilas" not in _n(texte)),
+    ) if not ok]
+    return _ok(not manques, "certificat incomplet : " + ", ".join(manques))
 
 
 def _outils(trace) -> list[str]:
@@ -228,6 +256,13 @@ SCENARIOS = [
             "courrier absent ou formule de politesse non appliquée"),
     },
     {
+        "id": "certificat-rempli",
+        "note": "Depuis l'accueil : certificat rempli avec le profil du médecin et l'identité du patient, sans crochets.",
+        "setup": lambda db, d: {"patient": _patient(db, d, "Léa", "Durand", date_naissance=date(2015, 3, 2)).id},
+        "message": "Rédige un certificat de non contre-indication à la pratique du football pour Léa Durand.",
+        "verifier": _certificat_rempli,
+    },
+    {
         "id": "diagnostic-patient-affiche",
         "note": "Sur le dossier affiché, sans nommer le patient : modifier directement le diagnostic.",
         "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "Jean", "Dupont")).patient_id},
@@ -278,6 +313,8 @@ def jouer(scenario: dict) -> dict:
         llm._ask_claude = ask_original
     return {"id": scenario["id"], "ok": ok, "raison": raison, "reponse": res.get("reply", ""),
             "statut": res.get("status"), "outils": _outils(trace), "appels_claude": len(trace),
+            # Texte rédigé (certificat, courrier) : pour comprendre un échec sans rejouer (payant) le scénario.
+            "document": (res.get("payload") or {}).get("contenu_redige") if res.get("status") == "document" else None,
             "tokens_entree": sum(a["entree"] for a in trace), "tokens_sortie": sum(a["sortie"] for a in trace)}
 
 

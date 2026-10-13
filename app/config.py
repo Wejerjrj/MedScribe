@@ -1,9 +1,12 @@
 from functools import lru_cache
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from cryptography.fernet import Fernet
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+FUSEAU = ZoneInfo("Europe/Paris")  # marché France : date du jour des documents (« Fait à ..., le ... »)
 
 
 class Settings(BaseSettings):

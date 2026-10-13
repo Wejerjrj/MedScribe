@@ -12,6 +12,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 
+from app.config import FUSEAU
 from app.models import Consultation, Doctor, Patient
 
 INK = colors.HexColor("#12263A")
@@ -37,32 +38,57 @@ def _p(text: str, style) -> Paragraph:
     return Paragraph(escape(text or "").replace("\n", "<br/>"), style)
 
 
-def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> bytes:
-    """kind = 'cr' (compte-rendu, dossier) ou 'ordonnance' (remis au patient)."""
+def _styles() -> dict:
     regular, bold = _fonts()
-    base = getSampleStyleSheet()["Normal"]
-    body = ParagraphStyle("body", parent=base, fontName=regular, fontSize=10.5, leading=15, textColor=INK)
-    small = ParagraphStyle("small", parent=body, fontSize=8.5, leading=11, textColor=colors.HexColor("#5B6B7A"))
-    h1 = ParagraphStyle("h1", parent=body, fontName=bold, fontSize=15, leading=19)
-    h2 = ParagraphStyle("h2", parent=body, fontName=bold, fontSize=11.5, spaceBefore=12, spaceAfter=3)
+    body = ParagraphStyle("body", parent=getSampleStyleSheet()["Normal"], fontName=regular, fontSize=10.5, leading=15,
+                          textColor=INK)
+    return {
+        "body": body,
+        "small": ParagraphStyle("small", parent=body, fontSize=8.5, leading=11, textColor=colors.HexColor("#5B6B7A")),
+        "h1": ParagraphStyle("h1", parent=body, fontName=bold, fontSize=15, leading=19),
+        "h2": ParagraphStyle("h2", parent=body, fontName=bold, fontSize=11.5, spaceBefore=12, spaceAfter=3),
+    }
 
-    when = (c.validated_at or c.created_at).strftime("%d/%m/%Y")
-    naissance = patient.date_naissance.strftime("%d/%m/%Y") if patient.date_naissance else "non renseignée"
 
-    # En-tête du cabinet (profil du médecin, étape 7.4) ; les champs absents (anciens comptes) sont simplement omis.
+def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> list:
+    """En-tête du cabinet (profil du médecin, étape 7.4) puis patient et date. Champs absents (anciens comptes) omis."""
     identifiants = [doctor.specialty, doctor.rpps and f"RPPS {doctor.rpps}",
                     doctor.numero_am and f"N° AM {doctor.numero_am}"]
     adresse = (f"{doctor.adresse_cabinet}, {doctor.code_postal} {doctor.ville}"
                if doctor.adresse_cabinet and doctor.code_postal and doctor.ville else None)
     cabinet = [adresse, doctor.telephone and f"Tél. {doctor.telephone}"]
     story = [
-        _p(f"Dr {doctor.full_name}", h1),
-        _p(" — ".join(filter(None, identifiants)), small),
-        *([_p(" — ".join(filter(None, cabinet)), small)] if any(cabinet) else []),
+        _p(f"Dr {doctor.full_name}", st["h1"]),
+        _p(" — ".join(filter(None, identifiants)), st["small"]),
+        *([_p(" — ".join(filter(None, cabinet)), st["small"])] if any(cabinet) else []),
         HRFlowable(width="100%", thickness=1, color=INK, spaceBefore=6, spaceAfter=10),
-        _p(f"Patient : {patient.nom.upper()} {patient.prenom}   |   Né(e) le : {naissance}   |   Le {when}", body),
-        Spacer(1, 14),
     ]
+    if patient is not None:
+        naissance = patient.date_naissance.strftime("%d/%m/%Y") if patient.date_naissance else "non renseignée"
+        story.append(_p(f"Patient : {patient.nom.upper()} {patient.prenom}   |   Né(e) le : {naissance}   |   Le {when}",
+                        st["body"]))
+    return [*story, Spacer(1, 14)]
+
+
+def _signature(st: dict, mention: str) -> list:
+    return [Spacer(1, 20), _p("Signature et cachet du praticien :", st["body"]), Spacer(1, 50),
+            HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
+            _p(f"{mention} Généré le {datetime.now(FUSEAU).strftime('%d/%m/%Y')}.", st["small"])]
+
+
+def _construire(story: list, titre: str) -> bytes:
+    buf = BytesIO()
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm,
+                      topMargin=2 * cm, bottomMargin=2 * cm, title=titre).build(story)
+    return buf.getvalue()
+
+
+def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> bytes:
+    """kind = 'cr' (compte-rendu, dossier) ou 'ordonnance' (remis au patient)."""
+    st = _styles()
+    body, h1, h2 = st["body"], st["h1"], st["h2"]
+    when = (c.validated_at or c.created_at).strftime("%d/%m/%Y")
+    story = _entete(st, doctor, patient, when)
 
     cr, od = c.compte_rendu, c.ordonnance
     if kind == "cr":
@@ -88,14 +114,20 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
         if od["recommandations_generales"]:
             story += [_p("Recommandations", h2), _p(od["recommandations_generales"], body)]
 
-    story += [Spacer(1, 30), _p(f"Fait à {doctor.ville}, le {when}" if doctor.ville else f"Le {when}", body),
-              Spacer(1, 20), _p("Signature et cachet du praticien :", body), Spacer(1, 50),
-              HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
-              _p("Document rédigé avec l'assistance d'une IA, relu et validé par le praticien. "
-                 f"Généré le {datetime.now().strftime('%d/%m/%Y')}. "
-                 "Ne remplace pas une ordonnance officielle signée.", small)]
+    story += [Spacer(1, 30), _p(f"Fait à {doctor.ville}, le {when}" if doctor.ville else f"Le {when}", body)]
+    story += _signature(st, "Document rédigé avec l'assistance d'une IA, relu et validé par le praticien. "
+                            "Ne remplace pas une ordonnance officielle signée.")
+    return _construire(story, f"{kind} {patient.nom}")
 
-    buf = BytesIO()
-    SimpleDocTemplate(buf, pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm,
-                      topMargin=2 * cm, bottomMargin=2 * cm, title=f"{kind} {patient.nom}").build(story)
-    return buf.getvalue()
+
+def render_document(doctor: Doctor, patient: Patient | None, titre: str, contenu: str) -> bytes:
+    """Certificat, courrier... rédigé par Jarvis puis relu (et éventuellement corrigé) par le médecin.
+
+    Le texte contient déjà « Je soussigné(e)... » et « Fait à ..., le ... » (consigne de Jarvis) : le PDF ajoute
+    seulement l'en-tête du cabinet, le patient et la zone de signature.
+    """
+    st = _styles()
+    story = _entete(st, doctor, patient, datetime.now(FUSEAU).strftime("%d/%m/%Y"))
+    story += [_p(titre, st["h1"]), Spacer(1, 8), _p(contenu, st["body"])]
+    story += _signature(st, "Document rédigé avec l'assistance d'une IA, relu par le praticien avant signature.")
+    return _construire(story, titre)

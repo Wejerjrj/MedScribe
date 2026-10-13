@@ -76,3 +76,40 @@ def test_confirmed_deletion_goes_through_the_audited_route(client, auth, patient
     assert client.get(f"/api/patients/{pid}", headers=auth).status_code == 404
     journal = client.get("/api/audit", headers=auth).json()
     assert any(a["action"] == "delete" and a["entity"] == "patient" and a["entity_id"] == pid for a in journal)
+
+
+def journal(client, headers):
+    return client.get("/api/audit", headers=headers).json()
+
+
+@pytest.mark.parametrize("outil, arguments", ECRITURES)
+def test_jarvis_writes_are_traced_in_the_audit_log(client, auth, patient, brouillon, claude, outil, arguments):
+    """Si une ordonnance est contestée, on doit savoir ce que Jarvis a écrit (et non le médecin), et quand."""
+    jarvis_appelle(claude, outil, patient_id=patient["id"], **arguments)
+    chat(client, auth)
+    lignes = [a for a in journal(client, auth) if a["action"] == f"jarvis_{outil}"]
+    assert len(lignes) == 1 and lignes[0]["entity"] == "consultation" and lignes[0]["entity_id"] == brouillon
+    # Le journal ne contient jamais de contenu médical : ni le médicament, ni le symptôme, ni le diagnostic.
+    assert next(iter(arguments.values())) not in str(journal(client, auth))
+
+
+def test_jarvis_search_and_deletion_proposal_are_traced(client, auth, patient, claude):
+    claude.replies.append({"content": [THINK, {"type": "tool_use", "id": "tu_1", "name": "rechercher_patient_par_nom",
+                                               "input": {"recherche": "Dupont"}}], "stop_reason": "tool_use"})
+    claude.replies.append({"content": [THINK, {"type": "text", "text": "J'ai trouvé Jean Dupont."}], "stop_reason": "end_turn"})
+    chat(client, auth, "Trouve Dupont")
+    jarvis_appelle(claude, "supprimer_patient", patient_id=patient["id"])
+    chat(client, auth, "Supprime-le")
+    actions = {(a["action"], a["entity"], a["entity_id"]) for a in journal(client, auth)}
+    assert ("jarvis_recherche", "patient", None) in actions
+    assert ("jarvis_propose_suppression", "patient", patient["id"]) in actions
+
+
+def test_jarvis_cannot_modify_a_validated_consultation(client, auth, patient, brouillon, claude):
+    """Une consultation validée est verrouillée : ni le médecin ni Jarvis ne peuvent plus la modifier."""
+    client.post(f"/api/consultations/{brouillon}/validate", headers=auth)
+    avant = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
+    jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Doliprane", posologie="1 g")
+    assert chat(client, auth)["status"] == "error"
+    apres = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
+    assert apres["ordonnance"] == avant["ordonnance"] and apres["status"] == "validated"

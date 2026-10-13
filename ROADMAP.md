@@ -115,7 +115,11 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   [Annuler] [Supprimer définitivement] ; seul ce clic appelle `DELETE /api/patients/{id}` (isolation + journal d'audit).
   Tests serveur : rien n'est effacé sans confirmation, la suppression confirmée est journalisée (108 ✓).
   ⚠️ Front non testé en navigateur (pas de Node ni de navigateur automatisé sur le PC) : à vérifier à la main.
-- [ ] **3.3** Toutes les actions de Jarvis passent par le journal d'audit et refusent une consultation validée.
+- [x] **3.3** Toutes les actions de Jarvis passent par le journal d'audit et refusent une consultation validée.
+  Fait : `jarvis_ajouter_medicament`, `jarvis_ajouter_symptome`, `jarvis_modifier_diagnostic` (sur la consultation),
+  `jarvis_recherche` et `jarvis_propose_suppression` (sur le patient) ; préfixe `jarvis_` pour distinguer Jarvis du
+  médecin ; aucun contenu médical dans le journal (testé). Consultation validée : déjà refusée (Jarvis n'écrit que dans
+  un brouillon), désormais couverte par un test. 113 ✓.
 - [ ] **3.4** Antécédents lus **en base** (aujourd'hui envoyés par le navigateur, donc falsifiables) ; ne plus renvoyer `str(e)` au client ; limiteur de débit sur `/copilot/chat` ; `role` limité à user/assistant.
 - [ ] **3.5** Vraie boucle d'outils (plusieurs appels successifs), type d'image réel (pas toujours JPEG).
 - [ ] **3.6** Tests : isolation Jarvis, confirmation de suppression, refus sur consultation validée.

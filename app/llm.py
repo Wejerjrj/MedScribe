@@ -11,6 +11,7 @@ from functools import lru_cache
 import anthropic
 from pydantic import BaseModel
 
+from app import audit
 from app.config import get_settings
 from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
@@ -504,6 +505,8 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
                     Patient.doctor_id == doctor_id,
                     or_(Patient.nom.ilike(f"%{recherche}%"), Patient.prenom.ilike(f"%{recherche}%"))
                 ).all()
+                audit.log(db, doctor_id, "jarvis_recherche", "patient")  # consultation de la liste des patients
+                db.commit()
                 
                 if not patients:
                     resultat = f"Aucun patient trouvé avec le nom '{recherche}'."
@@ -554,6 +557,8 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
             # (route qui vérifie l'appartenance et journalise l'effacement).
             if action_name == "supprimer_patient":
                 nom_complet = f"{patient.prenom} {patient.nom}"
+                audit.log(db, doctor_id, "jarvis_propose_suppression", "patient", patient.id)
+                db.commit()
                 return {"status": "confirmation", "action": action_name,
                         "reply": f"Voulez-vous vraiment supprimer définitivement le dossier de {nom_complet}, "
                                  "avec toutes ses consultations ? Cette action est irréversible.",
@@ -589,6 +594,8 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
                 cr["diagnostic_presume"] = arguments.get("nouveau_diagnostic", "")
                 c.compte_rendu = cr
                 reponse_texte = "📋 Le diagnostic a été mis à jour."
+            # Traçabilité : ce qui a été écrit par Jarvis (et non saisi par le médecin) se retrouve dans le journal.
+            audit.log(db, doctor_id, f"jarvis_{action_name}", "consultation", c.id)
             db.commit()
 
             return {"status": "action", "reply": reponse_texte, "action": action_name, "payload": arguments}

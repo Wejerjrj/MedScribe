@@ -163,8 +163,17 @@ class EmptyQuery:
 
 
 class FakeDB:
+    def __init__(self):
+        self.added = []
+
     def query(self, *a):
         return EmptyQuery()
+
+    def add(self, obj):  # lignes du journal d'audit
+        self.added.append(obj)
+
+    def commit(self):
+        pass
 
 
 def test_jarvis_search_then_answer_keeps_tools_declared(claude):

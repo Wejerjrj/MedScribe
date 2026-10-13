@@ -94,10 +94,12 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   listé, **3 alertes au lieu de 18** (effet de 2.1). Coût estimé : **~0,018 $ par consultation** pour l'extraction
   (≈2 200 tokens en entrée, ≈460 en sortie ; hors audit pharmaco et Jarvis). `results.json` contient maintenant la
   sortie brute, les alertes et les tokens de chaque cas.
-- [ ] **2.8** Les 3 alertes restantes : un conseil sans nom de produit (« pastilles pour la gorge en vente libre ») est
+- [x] **2.8** Les 3 alertes restantes : un conseil sans nom de produit (« pastilles pour la gorge en vente libre ») est
   placé dans `medicaments` et signalé « hallucination probable », ce qui est faux et anxiogène. → Prompt : les conseils
   sans produit nommé vont dans `recommandations_generales` ; et formulation d'alerte plus juste (« absent de la base
   officielle : vérifiez le nom ») pour distinguer « inconnu » de « inventé ».
+  Fait : prompt `v3.4` + alertes distinctes (« introuvable, vérifiez le nom » si prononcé, « invention probable »
+  sinon). Re-mesure : **100 %, 0 alerte** (3 avant), 0,017 $ par consultation. 151 ✓.
 - [x] **2.5** Petits nettoyages : code mort `body.status` dans le PATCH, `prompt_personnalise` (en base mais jamais utilisé : le brancher ou le retirer), chemin relatif de `medicaments.txt`.
   Fait : code mort retiré (la validation passe uniquement par `/validate`) ; chemin absolu pour `medicaments.txt`
   (lancée depuis un autre dossier, l'appli chargeait une base vide → tous les médicaments signalés) ; `ruff` : 21 → 16

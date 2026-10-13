@@ -198,6 +198,13 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   En France, le dossier médical doit en principe être conservé 20 ans ; le droit à l'effacement RGPD a des exceptions
   pour les données de santé. À faire trancher par un juriste : archivage au lieu de suppression, qui peut supprimer quoi.
 - [ ] **6.3** Si objectif startup : checklist de `docs/BUSINESS.md` (HDS, 2FA, reset mot de passe, verrouillage de compte, avis réglementaire…).
+  - [x] **6.3a** Verrouillage du compte : 5 mots de passe faux d'affilée → 15 min (`LOGIN_MAX_ATTEMPTS`,
+    `LOGIN_LOCK_MINUTES`), bon mot de passe refusé pendant le verrou, compteur remis à zéro au succès, même message
+    d'erreur dans tous les cas (pas d'énumération des comptes), journal : `login_failed` (visible du médecin),
+    `account_locked`, `login_refused_locked`. Migration `a1b2c3d4e5f6` testée (montée/descente, `alembic check`). 165 ✓.
+  - [ ] **6.3b** Double authentification (TOTP : code à 6 chiffres, Google Authenticator & co).
+  - [ ] **6.3c** Déconnexion après inactivité, réinitialisation du mot de passe (demande un envoi d'e-mails).
+  - [ ] **6.3d** Hors code : hébergeur HDS, contrat fournisseur IA, AIPD, avis réglementaire, CGU, assurance.
 
 ---
 

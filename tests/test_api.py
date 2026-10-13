@@ -379,3 +379,49 @@ def test_demo_mode_seeds_a_fictional_account(client, monkeypatch):
     h = {"Authorization": f"Bearer {token['access_token']}"}
     patients = client.get("/api/patients", headers=h).json()
     assert {p["nom"] for p in patients} == {"Exemple", "Fictif"}
+
+
+# ---------- Verrouillage du compte (force brute) ----------
+
+def connexion(client, mot_de_passe, email="doc@example.com"):
+    return client.post("/api/auth/login", data={"username": email, "password": mot_de_passe})
+
+
+def test_account_locks_after_five_wrong_passwords(client, auth):
+    for _ in range(5):
+        assert connexion(client, "mauvais").status_code == 401
+    # Verrouillé : même le BON mot de passe est refusé, avec le même message qu'une erreur ordinaire.
+    r = connexion(client, "motdepasse-solide")
+    assert r.status_code == 401 and r.json()["detail"] == connexion(client, "x", "inconnu@example.com").json()["detail"]
+    actions = [a["action"] for a in client.get("/api/audit", headers=auth).json()]
+    assert "account_locked" in actions and "login_refused_locked" in actions and actions.count("login_failed") == 5
+
+
+def test_lock_expires(client, auth):
+    from app.models import Doctor
+
+    for _ in range(5):
+        connexion(client, "mauvais")
+    with SessionLocal() as db:  # 15 minutes plus tard...
+        from datetime import UTC, datetime, timedelta
+
+        doc = db.scalar(select(Doctor).where(Doctor.email == "doc@example.com"))
+        doc.locked_until = datetime.now(UTC) - timedelta(seconds=1)
+        db.commit()
+    assert connexion(client, "motdepasse-solide").status_code == 200
+
+
+def test_successful_login_resets_the_counter(client, auth):
+    for _ in range(4):
+        connexion(client, "mauvais")
+    assert connexion(client, "motdepasse-solide").status_code == 200
+    for _ in range(4):
+        connexion(client, "mauvais")
+    assert connexion(client, "motdepasse-solide").status_code == 200  # 4 + 4 échecs non consécutifs : pas de verrou
+
+
+def test_lock_settings_are_configurable(client, auth, monkeypatch):
+    monkeypatch.setattr(security.get_settings(), "login_max_attempts", 2)
+    connexion(client, "mauvais")
+    connexion(client, "mauvais")
+    assert connexion(client, "motdepasse-solide").status_code == 401

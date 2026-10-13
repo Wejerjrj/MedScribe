@@ -22,6 +22,10 @@ class Doctor(Base):
     rpps: Mapped[str | None] = mapped_column(String(20))
     prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
+    failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
 
 class Patient(Base):
     """Chaque patient appartient à UN médecin (isolation multi-tenant)."""

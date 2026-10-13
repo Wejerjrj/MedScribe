@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
@@ -36,14 +38,45 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     return doctor
 
 
+# Même message dans tous les cas d'échec : un attaquant ne doit pas pouvoir deviner quels e-mails ont un compte,
+# ni lesquels sont verrouillés.
+ECHEC_CONNEXION = "E-mail ou mot de passe incorrect, ou compte temporairement verrouillé après trop d'essais."
+
+
+def _verrouille(doctor: Doctor, maintenant: datetime) -> bool:
+    if doctor.locked_until is None:
+        return False
+    fin = doctor.locked_until if doctor.locked_until.tzinfo else doctor.locked_until.replace(tzinfo=UTC)  # SQLite
+    return maintenant < fin
+
+
 @router.post("/auth/login", response_model=TokenOut, dependencies=[Depends(login_limiter)])
 def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    s = get_settings()
+    maintenant = datetime.now(UTC)
     doctor = db.scalar(select(Doctor).where(Doctor.email == form.username.lower()))
+    # Le mot de passe est toujours vérifié (même compte inconnu ou verrouillé) : temps de réponse identique.
     ok = verify_password(form.password, doctor.password_hash if doctor else _DUMMY_HASH)
-    if not doctor or not ok:
-        audit.log(db, None, "login_failed", "auth")
+
+    if doctor is not None and _verrouille(doctor, maintenant):
+        # Pendant le verrouillage, même le bon mot de passe est refusé (sinon l'attaquant n'aurait qu'à continuer).
+        audit.log(db, doctor.id, "login_refused_locked", "auth", doctor.id)
         db.commit()
-        raise HTTPException(401, "E-mail ou mot de passe incorrect.")
+        raise HTTPException(401, ECHEC_CONNEXION)
+
+    if not doctor or not ok:
+        if doctor is not None:
+            doctor.failed_logins = (doctor.failed_logins or 0) + 1
+            if doctor.failed_logins >= s.login_max_attempts:
+                doctor.locked_until = maintenant + timedelta(minutes=s.login_lock_minutes)
+                doctor.failed_logins = 0
+                audit.log(db, doctor.id, "account_locked", "auth", doctor.id)
+        # Le médecin voit dans son journal les tentatives échouées sur son compte.
+        audit.log(db, doctor.id if doctor else None, "login_failed", "auth")
+        db.commit()
+        raise HTTPException(401, ECHEC_CONNEXION)
+
+    doctor.failed_logins, doctor.locked_until = 0, None
     audit.log(db, doctor.id, "login", "auth", doctor.id)
     db.commit()
     return TokenOut(access_token=create_token(doctor.id))

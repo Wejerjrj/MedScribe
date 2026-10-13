@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     secret_key: str = Field(min_length=32)
     encryption_key: str
     access_token_minutes: int = 60
+    # Verrouillage du compte après N mots de passe faux d'affilée, pendant M minutes.
+    login_max_attempts: int = 5
+    login_lock_minutes: int = 15
 
     # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
     llm_backend: Literal["anthropic", "stub"] = "anthropic"

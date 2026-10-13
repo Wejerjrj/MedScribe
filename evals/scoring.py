@@ -52,7 +52,9 @@ def score_case(case: dict, ex: Extraction) -> CaseScore:
         ok=False,
     )
     # Un cas est réussi s'il ne manque rien d'attendu ET n'invente rien d'interdit.
-    s.ok = (s.med_recall == 1 and s.exam_recall == 1 and s.symptom_recall == 1
+    # Préférence de style « télégraphique » : le motif doit être court (sinon la préférence n'est pas appliquée).
+    style_ok = len(ex.compte_rendu.motif_consultation) <= exp.get("motif_max_chars", 10**9)
+    s.ok = (s.med_recall == 1 and s.exam_recall == 1 and s.symptom_recall == 1 and style_ok
             and s.forbidden_meds == 0 and s.forbidden_symptoms == 0 and s.hallucinated_meds == 0)
     return s
 

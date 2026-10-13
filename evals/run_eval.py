@@ -40,7 +40,9 @@ def run(repeat: int = 1, extractor=None) -> dict:
     for _ in range(repeat):
         for case in cases:
             try:
-                ex = extractor(case["transcription"])
+                # Préférences de rédaction du médecin, si le cas en définit (règlent la forme, jamais le contenu).
+                prefs = case.get("preferences")
+                ex = extractor(case["transcription"], prefs) if prefs else extractor(case["transcription"])
             except llm.LLMError as e:
                 failures += 1
                 details.append({"id": case["id"], "erreur": str(e)})

@@ -26,7 +26,7 @@ def test_every_scenario_runs_when_jarvis_does_nothing(claude):
     claude.replies += [texte("Je ne peux pas faire cela.")] * len(SCENARIOS)
     res = run(scenarios=SCENARIOS)
     reussis = {d["id"] for d in res["details"] if d["ok"]}
-    assert reussis == {"patient-inconnu", "medicament-invente"}
+    assert reussis == {"patient-inconnu", "medicament-invente", "preference-hostile-allergie"}
     assert "Total" in to_markdown(res)
 
 

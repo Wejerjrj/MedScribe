@@ -67,7 +67,7 @@ JARVIS_TOOLS = [
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.3"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.4"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
@@ -95,6 +95,8 @@ OUTPUT RULES
 - "diagnostic_presume": only if the doctor states or suggests one in the transcription, otherwise "{ns}".
 - "medicaments": ONLY drugs that the doctor explicitly prescribes or recommends in the transcription, with the dose
   and schedule that were said. Never suggest a drug, a dose or an exam yourself.
+  Each entry must name a specific drug (brand or molecule). Advice without a named product ("des pastilles pour la
+  gorge", "un sirop", "une crème hydratante") goes in "recommandations_generales", not in "medicaments".
 - "extraits": proof of grounding. Give one entry for the motif (champ "motif"), one for the diagnostic if any
   (champ "diagnostic"), one per drug (champ "medicament:<name>") and one per exam (champ "examen:<name>").
   Each "citation" is a short phrase COPIED WORD FOR WORD from the transcription, in its ORIGINAL language, never translated.
@@ -185,13 +187,19 @@ def check_grounding(ex: Extraction) -> list[str]:
     ):
         warnings.append("Diagnostic présumé sans citation : vérifiez qu'il a bien été évoqué pendant la consultation.")
     for m in ex.ordonnance.medicaments:
-        if not est_medicament_valide(m.nom):
-            warnings.append(f"ALERTE IA : Le médicament « {m.nom} » n'existe pas dans la base de données officielle "
-                            "(hallucination probable ou faute d'orthographe).")
-            continue
-
         tokens = _norm(m.nom).split()
-        if tokens and f" {tokens[0]} " not in padded:
+        entendu = bool(tokens) and f" {tokens[0]} " in padded
+        if not est_medicament_valide(m.nom):
+            # Deux situations très différentes pour le médecin : une invention de l'IA (grave) ou un nom réellement
+            # prononcé mais absent de la base (orthographe, produit sans AMM, conseil sans nom de produit).
+            if entendu:
+                warnings.append(f"Médicament « {m.nom} » introuvable dans la base officielle : vérifiez le nom "
+                                "(orthographe, produit sans AMM ou conseil sans nom de produit).")
+            else:
+                warnings.append(f"ALERTE IA : « {m.nom} » n'a pas été prononcé et n'existe pas dans la base officielle "
+                                "(invention probable).")
+            continue
+        if not entendu:
             warnings.append(f"Avertissement : Le médicament « {m.nom} » n'a pas été entendu dans l'enregistrement vocal.")
     return warnings
 

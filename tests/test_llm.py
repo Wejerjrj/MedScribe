@@ -223,3 +223,22 @@ def test_extraction_reports_token_usage(claude):
     """Les tokens consommés remontent jusqu'à l'évaluation : c'est ce qui permet de chiffrer le coût par consultation."""
     claude.replies.append(text_reply(json.dumps(PAYLOAD)))
     assert llm.extract_from_text("Bonjour, je tousse depuis hier.")._usage == {"input_tokens": 1, "output_tokens": 1}
+
+
+def test_unknown_but_spoken_drug_is_not_called_an_invention():
+    """Nom réellement prononcé mais absent de la base : « vérifiez le nom », jamais « invention »."""
+    ex = fake_extraction("Prenez des pastilles pour la gorge si vous êtes gêné.")
+    ex.ordonnance.medicaments[0].nom = "Pastilles pour la gorge"
+    w = [x for x in llm.check_grounding(ex) if "Pastilles" in x]
+    assert len(w) == 1 and "vérifiez le nom" in w[0] and "invention" not in w[0]
+
+
+def test_unknown_and_unspoken_drug_is_flagged_as_invention():
+    ex = fake_extraction()
+    ex.ordonnance.medicaments[0].nom = "Paracetamolix 500 mg"
+    w = [x for x in llm.check_grounding(ex) if "Paracetamolix" in x]
+    assert len(w) == 1 and w[0].startswith("ALERTE IA") and "invention probable" in w[0]
+
+
+def test_prompt_sends_unnamed_advice_to_recommendations():
+    assert "recommandations_generales" in llm.build_system_prompt() and "pastilles" in llm.build_system_prompt()

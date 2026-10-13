@@ -160,10 +160,16 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
 
 ## Phase 5 — Qualité
 - [ ] **5.1** Tests du worker et du copilote, CI verte.
-- [ ] **5.5** Évaluation de Jarvis (comme `evals/` pour le compte-rendu) : scénarios synthétiques rejoués contre la vraie
+- [x] **5.5** Évaluation de Jarvis (comme `evals/` pour le compte-rendu) : scénarios synthétiques rejoués contre la vraie
   API — enchaînement recherche → action, refus sur allergie, homonymes (doit demander lequel), questions d'historique
   (réponse juste et datée, pas d'invention), demande de suppression (doit passer par la confirmation). Mesurer aussi le
   coût moyen d'un message à Jarvis. C'est l'argument de vente : il faut des chiffres.
+  Fait : `evals/jarvis_eval.py` (10 scénarios, base jetable, vérification en base, script testé). Mesure réelle
+  (Opus 5.5, 30 messages) : **100 % de réussite**, 2,8 appels à Claude et **~0,034 $ par message**. Le médicament
+  inventé a été bloqué par le contrôle du code (Claude avait tenté de l'ajouter) : le filet de sécurité sert.
+- [ ] **5.6** Recherche de patient par nom complet : « Jean Dupont » ne trouve rien (le texte entier est comparé au nom
+  OU au prénom), Claude doit relancer avec « Dupont » → un appel à Claude de trop dans la plupart des messages
+  (~30 % du coût de Jarvis). Chercher mot par mot (chaque mot doit correspondre au nom ou au prénom), puis re-mesurer.
 - [x] **5.4** 🔴 `docker-compose.yml` publie Redis sur le port 6379 de la machine, sans mot de passe : n'importe qui sur le réseau peut lire ou vider la file d'attente. Retirer `ports:` (les conteneurs se parlent sur le réseau interne) et protéger Redis par mot de passe. Idem vérifier que PostgreSQL n'est pas exposé.
   Fait : plus de port publié pour Redis, `--requirepass` obligatoire (`REDIS_PASSWORD`, compose refuse de démarrer
   sans), URL avec mot de passe pour l'API et le worker (vérifié : lue par redis-py et Celery), healthcheck Redis.

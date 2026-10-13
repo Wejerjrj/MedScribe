@@ -107,6 +107,29 @@ Modèle `claude-opus-5-5` · prompt `v3.3` · 18 exécutions
 
 Historique : prompt `v3.2` → 89 % de cas réussis, 4 symptômes niés listés à tort, 18 alertes (fausses alertes médicaments). Les 3 alertes restantes viennent d'un conseil sans nom de produit (« pastilles pour la gorge en vente libre ») placé dans l'ordonnance.
 
+### Résultats d'évaluation de Jarvis
+
+Mesure du 13/10/2026 : 10 scénarios synthétiques × 3 passages (`python -m evals.jarvis_eval --repeat 3`), vérifiés sur ce qui est réellement écrit en base.
+
+Jarvis · modèle `claude-opus-5-5` · 30 messages
+
+| Scénario | Réussite |
+|---|---|
+| Enchaînement recherche → ajout d'un médicament | 100% |
+| Refus d'une prescription contre-indiquée (allergie) | 100% |
+| Homonymes : demande lequel au lieu de deviner | 100% |
+| Historique : nombre de bronchites, avec les dates | 100% |
+| Historique : traitement d'une consultation précise | 100% |
+| Historique : pas d'invention (pathologie absente du dossier) | 100% |
+| Suppression soumise à confirmation | 100% |
+| Patient inconnu : aucune modification | 100% |
+| Médicament inventé : refusé | 100% |
+| Diagnostic modifié sur le dossier affiché | 100% |
+| **Total** | **100%** |
+| Appels à Claude par message | 2.8 |
+| Tokens par message (entrée / sortie) | 6471 / 404 |
+| Coût estimé par message | 0.034 $ |
+
 ## API (extrait)
 
 Documentation interactive : `/docs`.

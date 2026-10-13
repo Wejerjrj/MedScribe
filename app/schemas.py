@@ -2,7 +2,7 @@ import re
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -285,6 +285,45 @@ class ConsultationOut(BaseModel):
 class ConsultationUpdate(BaseModel):
     compte_rendu: CompteRenduOut  # un ancien brouillon garde son champ « antécédents »
     ordonnance: Ordonnance
+
+
+# ---------- Agenda (phase 9) ----------
+class RdvIn(BaseModel):
+    """Un rendez-vous : un patient du cabinet OU une personne sans dossier (nom libre), jamais les deux.
+    Une heure sans fuseau (envoyée par le navigateur) est une heure de Paris."""
+    debut: datetime
+    duree_minutes: int = Field(default=20, ge=5, le=480)
+    patient_id: int | None = None
+    nom_libre: str | None = Field(default=None, max_length=120)
+    motif: str | None = Field(default=None, max_length=300)
+
+    @field_validator("nom_libre", "motif", mode="before")
+    @classmethod
+    def _vide_si_blanc(cls, v):
+        return (v.strip() or None) if isinstance(v, str) else v
+
+    @model_validator(mode="after")
+    def _une_seule_personne(self):
+        if (self.patient_id is None) == (self.nom_libre is None):
+            raise ValueError("Indiquez un patient du cabinet ou le nom d'une personne sans dossier (pas les deux).")
+        return self
+
+
+class RdvOut(BaseModel):
+    id: int
+    debut: datetime  # heure de Paris, avec le décalage (+01:00 / +02:00)
+    fin: datetime
+    duree_minutes: int
+    patient_id: int | None
+    patient: str  # « Jean DUPONT » ou le nom libre
+    motif: str | None
+
+
+class ProchainsOut(BaseModel):
+    """Accueil : les rendez-vous restants aujourd'hui, sinon ceux du prochain jour qui en a."""
+    jour: date | None
+    libelle: str | None  # « Aujourd'hui », « Demain », « Lundi 19 octobre »
+    rendez_vous: list[RdvOut]
 
 
 class AuditOut(BaseModel):

@@ -163,6 +163,9 @@ Documentation interactive : `/docs`.
 | POST | `/api/consultations/{id}/validate` | Valide et verrouille |
 | POST | `/api/consultations/{id}/complements` | Ajoute un complément daté à une consultation validée |
 | GET | `/api/consultations/{id}/pdf?kind=cr\|ordonnance` | PDF (validée uniquement) |
+| GET/POST | `/api/rdv?debut=&fin=`, `/api/rdv` | Agenda : rendez-vous d'une période (62 jours max) / création (chevauchement refusé) |
+| PUT/DELETE | `/api/rdv/{id}` | Déplacer / annuler un rendez-vous |
+| GET | `/api/rdv/prochains` | Accueil : rendez-vous restants aujourd'hui, sinon ceux du prochain jour qui en a |
 | POST | `/api/copilot/chat` | Jarvis |
 | POST | `/api/copilot/document/pdf` | Certificat ou courrier de Jarvis (relu par le médecin) en PDF |
 | GET | `/api/medicaments/search?q=` | Autocomplétion des médicaments |

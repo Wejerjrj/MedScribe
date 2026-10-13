@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8.1 à 8.3 faites. **353 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 en cours (9.1). **379 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -429,11 +429,17 @@ rendez-vous qui se chevauchent = refusé avec un message clair ; un rendez-vous 
 (« nouveau patient : M. Leroy », à rattacher ensuite) ; heures en heure de Paris ; motif et nom libre chiffrés ;
 chaque création / modification / annulation journalisée (sans contenu).
 
-- [ ] **9.1 Le moteur (serveur).** Table `rendez_vous` (médecin, patient ou nom libre, début, durée, motif) +
+- [x] **9.1 Le moteur (serveur).** Table `rendez_vous` (médecin, patient ou nom libre, début, durée, motif) +
   migration ; routes : créer, modifier, annuler, lister une période (60 jours au plus), et `prochains` : les
   rendez-vous restants aujourd'hui (pas encore terminés), sinon ceux du prochain jour qui en a, avec le libellé
   du jour (« Aujourd'hui », « Demain », « Lundi 19 octobre »). Isolation par médecin, patient vérifié, archivé
   refusé, chevauchements refusés. Tests (dont les cas limites : minuit, rendez-vous en cours, fin de journée).
+  Fait : table `rendez_vous` (UTC en base, heure de Paris à l'affichage, changement d'heure géré), migration
+  `d0e1f2a3b4c5` testée ; `app/routers/agenda.py` : `GET/POST /api/rdv`, `PUT/DELETE /api/rdv/{id}`,
+  `GET /api/rdv/prochains` ; chevauchement refusé avec le rendez-vous en cause (bout à bout autorisé) ; rendez-vous
+  d'un patient archivé masqués, supprimés avec le patient ; inclus dans l'export RGPD du patient ; journal
+  `rdv_create/update/delete`. 26 tests (midi avec un rendez-vous en cours, soir → « Demain », vendredi soir →
+  « Lundi 19 octobre », 23 h 50, heure d'hiver, jours de Paris vs UTC). 379 ✓. Pas encore d'écran (9.2).
 - [ ] **9.2 L'accueil : « Prochains rendez-vous ».** Au centre de l'accueil, une frise de la journée : heure,
   patient (initiales, nom), motif, durée ; le rendez-vous en cours et le suivant mis en avant (« En cours »,
   « Dans 25 min ») ; clic → dossier du patient ; bouton « + Rendez-vous » (fenêtre : patient existant cherché par

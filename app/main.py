@@ -12,7 +12,7 @@ from app.brouillon import expirer_si_bloquee
 from app.config import get_settings
 from app.database import SessionLocal, engine
 from app.models import Consultation
-from app.routers import auth, consultations, copilot, medicaments, patients
+from app.routers import agenda, auth, consultations, copilot, medicaments, patients
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("medscribe")
@@ -51,6 +51,7 @@ app.include_router(patients.router)
 app.include_router(consultations.router)
 app.include_router(medicaments.router)
 app.include_router(copilot.router)
+app.include_router(agenda.router)
 
 CSP = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
 # La documentation interactive (/docs, /redoc) charge ses scripts depuis un CDN : CSP assouplie sur ces seules pages.

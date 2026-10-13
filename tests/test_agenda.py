@@ -1,0 +1,216 @@
+"""Étape 9.1 : le moteur des rendez-vous (serveur).
+
+Le médecin saisit lui-même ses rendez-vous (patient du cabinet, ou personne sans dossier : « nouveau patient »).
+L'accueil montre les rendez-vous restants de la journée, sinon ceux du prochain jour qui en a.
+Heures en heure de Paris ; une heure sans fuseau envoyée par le navigateur est une heure de Paris.
+"""
+
+import sqlite3
+from datetime import datetime
+
+import pytest
+
+from app.config import FUSEAU
+from app.routers import agenda
+from tests.conftest import make_doctor
+
+# 14/10/2026 est un mercredi : 19/10 lundi, 20/10 mardi.
+
+
+def rdv(client, auth, debut, patient_id=None, nom_libre=None, duree=20, motif="Suivi tension"):
+    corps = {"debut": debut, "duree_minutes": duree, "motif": motif}
+    if patient_id is not None:
+        corps["patient_id"] = patient_id
+    if nom_libre is not None:
+        corps["nom_libre"] = nom_libre
+    return client.post("/api/rdv", json=corps, headers=auth)
+
+
+def periode(client, auth, debut="2026-10-01", fin="2026-10-31"):
+    return client.get("/api/rdv", params={"debut": debut, "fin": fin}, headers=auth)
+
+
+@pytest.fixture
+def maintenant(monkeypatch):
+    """Fixe « maintenant » (heure de Paris) pour la règle des prochains rendez-vous."""
+    def regler(texte):
+        monkeypatch.setattr(agenda, "maintenant", lambda: datetime.fromisoformat(texte).replace(tzinfo=FUSEAU))
+    return regler
+
+
+# ---------- Créer, lire, modifier, annuler ----------
+
+def test_appointment_with_a_patient(client, auth, patient):
+    r = rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"])
+    assert r.status_code == 201, r.text
+    cree = r.json()
+    assert cree["patient_id"] == patient["id"] and cree["patient"] == "Jean DUPONT"
+    assert cree["debut"].startswith("2026-10-20T09:00:00") and cree["debut"].endswith("+02:00")  # heure de Paris
+    assert cree["fin"].startswith("2026-10-20T09:20:00") and cree["motif"] == "Suivi tension"
+    assert [x["id"] for x in periode(client, auth).json()] == [cree["id"]]
+
+
+def test_appointment_for_someone_without_a_record(client, auth):
+    r = rdv(client, auth, "2026-10-20T10:00", nom_libre="  M. Leroy (nouveau patient)  ")
+    assert r.status_code == 201 and r.json()["patient"] == "M. Leroy (nouveau patient)" and r.json()["patient_id"] is None
+
+
+@pytest.mark.parametrize("cible", [{}, {"patient_id": 1, "nom_libre": "M. Leroy"}], ids=["personne", "les_deux"])
+def test_exactly_one_person_is_required(client, auth, patient, cible):
+    assert rdv(client, auth, "2026-10-20T10:00", **cible).status_code == 422
+
+
+@pytest.mark.parametrize("duree", [0, 4, 481])
+def test_duration_is_checked(client, auth, patient, duree):
+    assert rdv(client, auth, "2026-10-20T10:00", patient_id=patient["id"], duree=duree).status_code == 422
+
+
+def test_explicit_timezone_is_respected(client, auth, patient):
+    r = rdv(client, auth, "2026-10-20T07:00:00Z", patient_id=patient["id"])  # 7 h UTC = 9 h à Paris
+    assert r.json()["debut"].startswith("2026-10-20T09:00:00+02:00")
+
+
+def test_winter_time_is_handled(client, auth, patient):
+    r = rdv(client, auth, "2026-11-10T09:00", patient_id=patient["id"])  # heure d'hiver : UTC+1
+    assert r.json()["debut"] == "2026-11-10T09:00:00+01:00"
+
+
+def test_appointment_can_be_moved_and_cancelled(client, auth, patient):
+    cid = rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"]).json()["id"]
+    r = client.put(f"/api/rdv/{cid}", json={"debut": "2026-10-21T15:30", "duree_minutes": 30, "patient_id": patient["id"],
+                                             "motif": None}, headers=auth)
+    assert r.status_code == 200 and r.json()["debut"].startswith("2026-10-21T15:30") and r.json()["motif"] is None
+    assert client.delete(f"/api/rdv/{cid}", headers=auth).status_code == 204
+    assert periode(client, auth).json() == []
+    assert client.delete(f"/api/rdv/{cid}", headers=auth).status_code == 404
+
+
+def test_period_is_bounded(client, auth):
+    assert periode(client, auth, "2026-10-01", "2026-12-31").status_code == 422  # plus de 62 jours
+    assert periode(client, auth, "2026-10-31", "2026-10-01").status_code == 422
+    assert periode(client, auth, "2026-10-01", "2026-10-01").status_code == 200
+
+
+def test_period_is_in_paris_days(client, auth, patient):
+    """Un rendez-vous à 0 h 30 le 21 (heure de Paris) appartient au 21, pas au 20 (même s'il est 22 h 30 UTC le 20)."""
+    rdv(client, auth, "2026-10-21T00:30", patient_id=patient["id"])
+    assert periode(client, auth, "2026-10-20", "2026-10-20").json() == []
+    assert len(periode(client, auth, "2026-10-21", "2026-10-21").json()) == 1
+
+
+# ---------- Chevauchements ----------
+
+def test_overlapping_appointments_are_refused(client, auth, patient):
+    rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"], duree=30)
+    r = rdv(client, auth, "2026-10-20T09:15", nom_libre="M. Leroy")
+    assert r.status_code == 409 and "09:00" in r.json()["detail"]
+    assert rdv(client, auth, "2026-10-20T08:45", nom_libre="M. Leroy", duree=30).status_code == 409
+
+
+def test_back_to_back_appointments_are_allowed(client, auth, patient):
+    rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"], duree=30)
+    assert rdv(client, auth, "2026-10-20T09:30", nom_libre="M. Leroy").status_code == 201
+    assert rdv(client, auth, "2026-10-20T08:40", nom_libre="Mme Petit").status_code == 201
+
+
+def test_moving_an_appointment_does_not_collide_with_itself(client, auth, patient):
+    cid = rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"], duree=30).json()["id"]
+    r = client.put(f"/api/rdv/{cid}", json={"debut": "2026-10-20T09:10", "duree_minutes": 30,
+                                             "patient_id": patient["id"]}, headers=auth)
+    assert r.status_code == 200
+
+
+def test_other_doctors_schedule_does_not_collide(client, auth, patient):
+    rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"])
+    autre = make_doctor(client, "autre@example.com")
+    assert rdv(client, autre, "2026-10-20T09:00", nom_libre="M. Leroy").status_code == 201
+
+
+# ---------- Isolation, journal, chiffrement ----------
+
+def test_appointments_are_private_to_each_doctor(client, auth, patient):
+    cid = rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"]).json()["id"]
+    autre = make_doctor(client, "autre@example.com")
+    assert periode(client, autre).json() == []
+    assert client.delete(f"/api/rdv/{cid}", headers=autre).status_code == 404
+    assert client.put(f"/api/rdv/{cid}", json={"debut": "2026-10-20T10:00", "nom_libre": "X"},
+                      headers=autre).status_code == 404
+    assert rdv(client, autre, "2026-10-22T09:00", patient_id=patient["id"]).status_code == 404  # patient d'un autre
+
+
+def test_appointments_are_traced_and_encrypted(client, auth, patient):
+    cid = rdv(client, auth, "2026-10-20T09:00", nom_libre="M. Leroy", motif="Douleur thoracique").json()["id"]
+    client.delete(f"/api/rdv/{cid}", headers=auth)
+    journal = [(a["action"], a["entity"], a["entity_id"]) for a in client.get("/api/audit", headers=auth).json()]
+    assert ("rdv_create", "rendez_vous", cid) in journal and ("rdv_delete", "rendez_vous", cid) in journal
+    rdv(client, auth, "2026-10-20T09:00", nom_libre="M. Leroy", motif="Douleur thoracique")
+    from app.database import engine
+
+    nom, motif = sqlite3.connect(engine.url.database).execute("select nom_libre, motif from rendez_vous").fetchone()
+    assert "Leroy" not in nom and "thoracique" not in motif
+
+
+def test_archived_patient_appointments_are_hidden(client, auth, patient, fake_llm):
+    from tests.conftest import TEXTE
+
+    rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"])
+    cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()["id"]
+    client.post(f"/api/consultations/{cid}/validate", headers=auth)
+    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # consultation validée : archivé
+    assert periode(client, auth).json() == []
+
+
+def test_deleted_patient_appointments_are_deleted(client, auth, patient):
+    rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"])
+    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # sans consultation validée : supprimé
+    assert periode(client, auth).json() == []
+    from app.database import engine
+
+    assert sqlite3.connect(engine.url.database).execute("select count(*) from rendez_vous").fetchone()[0] == 0
+
+
+# ---------- « Prochains rendez-vous » (accueil) ----------
+
+def test_next_appointments_at_noon_are_the_rest_of_today(client, auth, patient, maintenant):
+    for debut in ("2026-10-20T09:00", "2026-10-20T11:50", "2026-10-20T14:00", "2026-10-21T10:00"):
+        rdv(client, auth, debut, nom_libre=f"Patient {debut[-5:]}")
+    maintenant("2026-10-20T12:00")
+    r = client.get("/api/rdv/prochains", headers=auth).json()
+    assert r["libelle"] == "Aujourd'hui" and r["jour"] == "2026-10-20"
+    assert [x["debut"][11:16] for x in r["rendez_vous"]] == ["11:50", "14:00"]  # 11 h 50 : encore en cours
+
+
+def test_in_the_evening_it_shows_tomorrow(client, auth, maintenant):
+    rdv(client, auth, "2026-10-20T09:00", nom_libre="Ce matin")
+    rdv(client, auth, "2026-10-21T08:30", nom_libre="Demain matin")
+    rdv(client, auth, "2026-10-21T17:00", nom_libre="Demain soir")
+    rdv(client, auth, "2026-10-22T09:00", nom_libre="Après-demain")
+    maintenant("2026-10-20T19:00")
+    r = client.get("/api/rdv/prochains", headers=auth).json()
+    assert r["libelle"] == "Demain" and [x["patient"] for x in r["rendez_vous"]] == ["Demain matin", "Demain soir"]
+
+
+def test_next_working_day_is_named(client, auth, maintenant):
+    rdv(client, auth, "2026-10-19T09:00", nom_libre="Lundi")  # rien samedi ni dimanche
+    maintenant("2026-10-16T18:30")  # vendredi soir
+    r = client.get("/api/rdv/prochains", headers=auth).json()
+    assert r["libelle"] == "Lundi 19 octobre" and r["jour"] == "2026-10-19"
+
+
+def test_just_before_midnight(client, auth, maintenant):
+    rdv(client, auth, "2026-10-21T00:10", nom_libre="Garde de nuit")
+    maintenant("2026-10-20T23:50")
+    assert client.get("/api/rdv/prochains", headers=auth).json()["libelle"] == "Demain"
+
+
+def test_no_upcoming_appointment(client, auth, maintenant):
+    rdv(client, auth, "2026-10-20T09:00", nom_libre="Passé")
+    maintenant("2026-10-20T12:00")
+    r = client.get("/api/rdv/prochains", headers=auth).json()
+    assert r == {"jour": None, "libelle": None, "rendez_vous": []}
+
+
+def test_patient_export_includes_appointments(client, auth, patient):
+    rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"], motif="Résultats prise de sang")
+    exporte = client.get(f"/api/patients/{patient['id']}/export", headers=auth).json()
+    assert [r["motif"] for r in exporte["rendez_vous"]] == ["Résultats prise de sang"]

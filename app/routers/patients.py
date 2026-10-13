@@ -105,6 +105,8 @@ def read_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor 
 @router.get("/{patient_id}/export")
 def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Portabilité des données (RGPD art. 20) : tout le dossier du patient en JSON."""
+    from app.routers.agenda import rdv_out  # import local : agenda importe déjà ce module
+
     p = get_patient_or_404(db, doctor, patient_id)
     audit.log(db, doctor.id, "export", "patient", p.id)
     db.commit()
@@ -115,6 +117,7 @@ def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
             ConsultationOut.model_validate(c).model_dump(mode="json")
             for c in p.consultations if c.status in ("draft", "validated")
         ],
+        "rendez_vous": [rdv_out(r).model_dump(mode="json") for r in sorted(p.rendez_vous, key=lambda r: r.debut)],
     }
 
 @router.put("/{patient_id}", response_model=PatientOut)

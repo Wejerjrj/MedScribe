@@ -160,6 +160,10 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
 
 ## Phase 5 — Qualité
 - [ ] **5.1** Tests du worker et du copilote, CI verte.
+- [ ] **5.5** Évaluation de Jarvis (comme `evals/` pour le compte-rendu) : scénarios synthétiques rejoués contre la vraie
+  API — enchaînement recherche → action, refus sur allergie, homonymes (doit demander lequel), questions d'historique
+  (réponse juste et datée, pas d'invention), demande de suppression (doit passer par la confirmation). Mesurer aussi le
+  coût moyen d'un message à Jarvis. C'est l'argument de vente : il faut des chiffres.
 - [ ] **5.4** 🔴 `docker-compose.yml` publie Redis sur le port 6379 de la machine, sans mot de passe : n'importe qui sur le réseau peut lire ou vider la file d'attente. Retirer `ports:` (les conteneurs se parlent sur le réseau interne) et protéger Redis par mot de passe. Idem vérifier que PostgreSQL n'est pas exposé.
 - [ ] **5.2** Image Docker plus légère (torch + sentence-transformers + chromadb pèsent lourd) : image API sans Whisper, image worker avec.
 - [ ] **5.3** Front : sortir les styles inline de Jarvis vers `style.css`, états de chargement et d'erreur, affichage mobile.

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app import audit
@@ -14,6 +14,19 @@ router = APIRouter(prefix="/api/patients", tags=["patients"])
 def _like(q: str) -> str:
     """Motif LIKE sûr : les caractères % et _ saisis par l'utilisateur sont littéraux (sinon « _ » trouverait tout)."""
     return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def filtre_nom(recherche: str):
+    """Filtre de recherche par nom : chaque mot doit figurer dans le nom ou le prénom.
+
+    « Jean Dupont », « Dupont Jean » et « dup » trouvent Jean Dupont ; « Jean Martin » ne le trouve pas.
+    Utilisé par la barre de recherche ET par Jarvis. Appeler avec une recherche non vide.
+    """
+    conditions = []
+    for mot in recherche.split():
+        motif = _like(mot)
+        conditions.append(or_(Patient.nom.ilike(motif, escape="\\"), Patient.prenom.ilike(motif, escape="\\")))
+    return and_(*conditions)
 
 
 def get_patient_or_404(db: Session, doctor: Doctor, patient_id: int) -> Patient:
@@ -40,8 +53,7 @@ def list_patients(q: str = Query("", max_length=100), limit: int = Query(100, ge
                   doctor: Doctor = Depends(current_doctor)):
     stmt = select(Patient).where(Patient.doctor_id == doctor.id)
     if q.strip():
-        like = _like(q.strip())
-        stmt = stmt.where(or_(Patient.nom.ilike(like, escape="\\"), Patient.prenom.ilike(like, escape="\\")))
+        stmt = stmt.where(filtre_nom(q))
     return db.scalars(stmt.order_by(Patient.nom, Patient.prenom).limit(limit).offset(offset)).all()
 
 

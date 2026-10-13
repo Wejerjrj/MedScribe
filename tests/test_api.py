@@ -327,3 +327,13 @@ def test_late_worker_result_does_not_revive_expired_consultation(client, auth, p
     client.get(f"/api/consultations/{cid}", headers=auth)  # expire
     process_audio_task_celery(cid, 1, "/chemin/inexistant.webm")
     assert client.get(f"/api/consultations/{cid}", headers=auth).json()["status"] == "error"
+
+
+@pytest.mark.parametrize("recherche, trouve", [
+    ("Jean Dupont", True), ("Dupont Jean", True), ("dup", True), ("  jean   DUPONT ", True),
+    ("Jean Martin", False), ("_", False), ("%", False),
+])
+def test_patient_search_word_by_word(client, auth, patient, recherche, trouve):
+    """Le médecin tape souvent le nom complet : chaque mot doit figurer dans le nom ou le prénom."""
+    noms = [p["nom"] for p in client.get("/api/patients", params={"q": recherche}, headers=auth).json()]
+    assert (noms == ["Dupont"]) is trouve

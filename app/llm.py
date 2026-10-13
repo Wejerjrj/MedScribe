@@ -398,20 +398,18 @@ class _ResultatOutil:
 
 def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _ResultatOutil:
     """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
-    from sqlalchemy import or_
-
     from app.models import Consultation, Patient
-    from app.routers.patients import _like
+    from app.routers.patients import filtre_nom
 
     if db is None or doctor_id is None:
         return _ResultatOutil("Base de données indisponible.", erreur=True)
 
     if nom == "rechercher_patient_par_nom":
-        motif = _like(args.get("recherche", ""))  # « % » et « _ » tapés par le médecin restent littéraux
-        patients = db.query(Patient).filter(
-            Patient.doctor_id == doctor_id,
-            or_(Patient.nom.ilike(motif, escape="\\"), Patient.prenom.ilike(motif, escape="\\")),
-        ).all()
+        recherche = args.get("recherche", "").strip()
+        if not recherche:
+            return _ResultatOutil("Indique le nom ou le prénom du patient à rechercher.", erreur=True)
+        # Mot par mot : « Jean Dupont » trouve le patient du premier coup (sans relance de Claude, donc moins cher).
+        patients = db.query(Patient).filter(Patient.doctor_id == doctor_id, filtre_nom(recherche)).all()
         audit.log(db, doctor_id, "jarvis_recherche", "patient")  # consultation de la liste des patients
         db.commit()
         if not patients:

@@ -330,3 +330,17 @@ def test_jarvis_history_is_capped_to_most_recent(client, auth, patient, fake_llm
     texte = historique_renvoye(claude)["content"]
     assert f"n°{recente1}" in texte and f"n°{recente2}" in texte and f"n°{ancienne}" not in texte
     assert "les 2 plus récentes" in texte
+
+
+def test_jarvis_finds_patient_by_full_name_first_time(client, auth, patient, claude):
+    """« Jean Dupont » doit être trouvé au premier essai : une relance coûterait un appel à Claude de plus."""
+    claude.replies += [tour_outils(appel_outil("rechercher_patient_par_nom", recherche="Jean Dupont")),
+                       tour_texte("Trouvé.")]
+    chat(client, auth, "Ouvre Jean Dupont")
+    assert "Patient trouvé et confirmé : Jean Dupont" in claude.last["body"]["messages"][-1]["content"][0]["content"]
+
+
+def test_jarvis_empty_search_is_an_error(client, auth, claude):
+    claude.replies += [tour_outils(appel_outil("rechercher_patient_par_nom", recherche="  ")), tour_texte("?")]
+    chat(client, auth, "Cherche")
+    assert claude.last["body"]["messages"][-1]["content"][0]["is_error"]

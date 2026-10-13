@@ -1,0 +1,73 @@
+"""Métriques d'évaluation (pures, testables sans appeler l'IA)."""
+
+from dataclasses import asdict, dataclass
+
+from app.llm import _norm, check_grounding
+from app.schemas import Extraction
+
+
+@dataclass
+class CaseScore:
+    id: str
+    med_recall: float
+    forbidden_meds: int
+    hallucinated_meds: int
+    symptom_recall: float
+    forbidden_symptoms: int
+    exam_recall: float
+    grounding_warnings: int
+    ok: bool
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+def _recall(expected: list[str], haystack: list[str]) -> float:
+    if not expected:
+        return 1.0
+    blob = " ".join(_norm(x) for x in haystack)
+    return sum(1 for e in expected if _norm(e) in blob) / len(expected)
+
+
+def _hits(forbidden: list[str], haystack: list[str]) -> int:
+    blob = " ".join(_norm(x) for x in haystack)
+    return sum(1 for f in forbidden if _norm(f) in blob)
+
+
+def score_case(case: dict, ex: Extraction) -> CaseScore:
+    meds = [m.nom for m in ex.ordonnance.medicaments]
+    transcript = f" {_norm(case['transcription'])} "
+    hallucinated = sum(1 for m in meds if (t := _norm(m).split()) and f" {t[0]} " not in transcript)
+    exp, forb = case["expected"], case["forbidden"]
+
+    s = CaseScore(
+        id=case["id"],
+        med_recall=_recall(exp["meds"], meds),
+        forbidden_meds=_hits(forb["meds"], meds),
+        hallucinated_meds=hallucinated,
+        symptom_recall=_recall(exp["symptoms"], ex.compte_rendu.symptomes + [ex.compte_rendu.motif_consultation]),
+        forbidden_symptoms=_hits(forb["symptoms"], ex.compte_rendu.symptomes),
+        exam_recall=_recall(exp["exams"], ex.ordonnance.examens_a_realiser),
+        grounding_warnings=len(check_grounding(ex.model_copy(update={"transcription": case["transcription"]}))),
+        ok=False,
+    )
+    # Un cas est réussi s'il ne manque rien d'attendu ET n'invente rien d'interdit.
+    s.ok = (s.med_recall == 1 and s.exam_recall == 1 and s.symptom_recall == 1
+            and s.forbidden_meds == 0 and s.forbidden_symptoms == 0 and s.hallucinated_meds == 0)
+    return s
+
+
+def summarize(scores: list[CaseScore], failures: int = 0) -> dict:
+    n = max(len(scores), 1)
+    return {
+        "cases": len(scores) + failures,
+        "invalid_outputs": failures,
+        "pass_rate": sum(s.ok for s in scores) / (len(scores) + failures or 1),
+        "med_recall": sum(s.med_recall for s in scores) / n,
+        "symptom_recall": sum(s.symptom_recall for s in scores) / n,
+        "exam_recall": sum(s.exam_recall for s in scores) / n,
+        "forbidden_meds_total": sum(s.forbidden_meds for s in scores),
+        "hallucinated_meds_total": sum(s.hallucinated_meds for s in scores),
+        "forbidden_symptoms_total": sum(s.forbidden_symptoms for s in scores),
+        "grounding_warnings_total": sum(s.grounding_warnings for s in scores),
+    }

@@ -1,0 +1,195 @@
+import logging
+import os
+import tempfile
+import json
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile
+from sqlalchemy.orm import Session
+
+# NOUVEAU : Import de vector_store pour la sauvegarde en mémoire long terme
+from app import audit, llm, vector_store
+from app.config import get_settings
+from app.database import SessionLocal, get_db
+from app.models import Consultation, Doctor, Patient
+from app.pdf import render_pdf
+from app.routers.patients import get_patient_or_404
+from app.schemas import ConsultationOut, ConsultationUpdate, Extraction, TextIn
+from app.worker import process_audio_task_celery
+from app.security import current_doctor, generate_limiter
+
+log = logging.getLogger("medscribe.consultations")
+router = APIRouter(prefix="/api", tags=["consultations"])
+
+ALLOWED_AUDIO = {".mp3", ".wav", ".m4a", ".webm", ".ogg", ".mp4", ".flac"}
+MODEL_MAX_LEN = 60  # taille de la colonne consultations.model
+
+
+def _get_consultation(db: Session, doctor: Doctor, cid: int) -> Consultation:
+    c = db.get(Consultation, cid)
+    if c is None or c.patient.doctor_id != doctor.id:
+        raise HTTPException(404, "Consultation introuvable.")
+    return c
+
+
+def _require_editable(c: Consultation) -> None:
+    """Seul un brouillon prêt peut être modifié ou validé."""
+    if c.status == "validated":
+        raise HTTPException(409, "Consultation validée : elle n'est plus modifiable.")
+    if c.status == "processing":
+        raise HTTPException(409, "L'IA est encore en train de traiter cette consultation.")
+    if c.status == "error":
+        raise HTTPException(409, "Le traitement IA a échoué : supprimez cette consultation et recommencez.")
+
+
+def _fill(c: Consultation, ex: Extraction) -> None:
+    """Copie le résultat de l'IA dans la consultation (brouillon à relire)."""
+    c.transcription = ex.transcription
+    c.compte_rendu = ex.compte_rendu.model_dump()
+    c.ordonnance = ex.ordonnance.model_dump()
+    c.warnings = llm.check_grounding(ex)
+    c.model = llm.model_name(ex)[:MODEL_MAX_LEN]
+    c.prompt_version = llm.PROMPT_VERSION
+    c.status = "draft"
+
+
+def _store(db: Session, doctor: Doctor, patient: Patient, ex: Extraction, source: str) -> Consultation:
+    c = Consultation(patient_id=patient.id, source=source)
+    _fill(c, ex)
+    db.add(c)
+    db.flush()
+    audit.log(db, doctor.id, "create", "consultation", c.id)
+    db.commit()
+    return c
+
+
+def _llm_call(fn, *args) -> Extraction:
+    try:
+        return fn(*args)
+    except llm.LLMError as e:
+        raise HTTPException(e.status, str(e)) from e
+
+
+@router.post("/patients/{patient_id}/consultations/text", status_code=201, response_model=ConsultationOut,
+             dependencies=[Depends(generate_limiter)])
+def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db),
+                     doctor: Doctor = Depends(current_doctor)):
+    patient = get_patient_or_404(db, doctor, patient_id)
+    # On a retiré doctor.prompt_personnalise à la fin de cette ligne :
+    return _store(db, doctor, patient, _llm_call(llm.extract_from_text, body.transcription), "texte")
+
+@router.post("/patients/{patient_id}/consultations/audio", status_code=202, response_model=ConsultationOut,
+             dependencies=[Depends(generate_limiter)])
+def create_from_audio(patient_id: int, audio: UploadFile = File(...),
+                      db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    patient = get_patient_or_404(db, doctor, patient_id)
+    ext = os.path.splitext(audio.filename or "")[1].lower()
+    if ext not in ALLOWED_AUDIO:
+        raise HTTPException(415, f"Format non supporté. Formats acceptés : {', '.join(sorted(ALLOWED_AUDIO))}.")
+
+    max_mb = get_settings().max_audio_mb
+    limit = max_mb * 1024 * 1024
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
+    try:
+        size = 0
+        while chunk := audio.file.read(1024 * 1024):
+            size += len(chunk)
+            if size > limit:
+                raise HTTPException(413, f"Fichier trop volumineux (maximum {max_mb} Mo).")
+            tmp.write(chunk)
+        tmp.close()
+        if size == 0:
+            raise HTTPException(400, "Le fichier audio est vide.")
+
+        # Brouillon « en cours » : le front l'interroge jusqu'à ce que l'IA ait terminé.
+        c = Consultation(
+            patient_id=patient.id, source="audio", status="processing", transcription="",
+            compte_rendu={"motif_consultation": "", "historique_medical": "", "symptomes": [],
+                          "diagnostic_presume": ""},
+            ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
+            warnings=[], model="processing", prompt_version="processing",
+        )
+        db.add(c)
+        db.flush()
+        audit.log(db, doctor.id, "create_async", "consultation", c.id)
+        db.commit()
+        db.refresh(c)
+    except BaseException:
+        # Quoi qu'il arrive avant le lancement de la tâche, on ne laisse pas d'audio sur le disque.
+        tmp.close()
+        if os.path.exists(tmp.name):
+            os.remove(tmp.name)
+        raise
+
+    process_audio_task_celery.delay(c.id, doctor.id, tmp.name)
+    return c
+
+
+@router.get("/consultations/{cid}", response_model=ConsultationOut)
+def read_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    c = _get_consultation(db, doctor, cid)
+    if c.status != "processing":  # le front interroge toutes les 2,5 s : on n'inonde pas le journal d'audit
+        audit.log(db, doctor.id, "view", "consultation", c.id)
+        db.commit()
+    return c
+
+
+@router.patch("/consultations/{cid}", response_model=ConsultationOut)
+def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depends(get_db),
+                        doctor: Doctor = Depends(current_doctor)):
+    c = _get_consultation(db, doctor, cid)
+    _require_editable(c)
+    c.compte_rendu = body.compte_rendu.model_dump()
+    c.ordonnance = body.ordonnance.model_dump()
+    
+    # NOUVEAU : Si le frontend utilise la route patch pour valider et met à jour le statut
+    if getattr(body, "status", None) == "validated":
+        c.status = "validated"
+        c.validated_at = datetime.now(UTC)
+        cr_data = c.compte_rendu or {}
+        texte_cr = json.dumps(cr_data, ensure_ascii=False)
+        vector_store.sauvegarder_souvenir(patient_id=c.patient.id, consultation_id=c.id, compte_rendu_texte=texte_cr)
+
+    audit.log(db, doctor.id, "update", "consultation", c.id)
+    db.commit()
+    return c
+
+
+@router.post("/consultations/{cid}/validate", response_model=ConsultationOut)
+def validate_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    c = _get_consultation(db, doctor, cid)
+    if c.status == "validated":
+        raise HTTPException(409, "Consultation déjà validée.")
+    _require_editable(c)
+    c.status, c.validated_at = "validated", datetime.now(UTC)
+    
+    # NOUVEAU : Sauvegarde dans la base vectorielle lors de la validation explicite
+    cr_data = c.compte_rendu or {}
+    texte_cr = json.dumps(cr_data, ensure_ascii=False)
+    vector_store.sauvegarder_souvenir(patient_id=c.patient.id, consultation_id=c.id, compte_rendu_texte=texte_cr)
+    
+    audit.log(db, doctor.id, "validate", "consultation", c.id)
+    db.commit()
+    return c
+
+
+@router.get("/consultations/{cid}/pdf")
+def consultation_pdf(cid: int, kind: str = Query("cr", pattern="^(cr|ordonnance)$"),
+                     db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    c = _get_consultation(db, doctor, cid)
+    if c.status != "validated":
+        raise HTTPException(409, "Validez la consultation avant d'exporter un PDF.")
+    audit.log(db, doctor.id, f"pdf_{kind}", "consultation", c.id)
+    db.commit()
+    pdf = render_pdf(kind, doctor, c.patient, c)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{kind}_{c.id}.pdf"'})
+
+
+@router.delete("/consultations/{cid}", status_code=204)
+def delete_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    c = _get_consultation(db, doctor, cid)
+    db.delete(c)
+    audit.log(db, doctor.id, "delete", "consultation", cid)
+    db.commit()
+    return Response(status_code=204)

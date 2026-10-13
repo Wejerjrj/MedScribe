@@ -1,0 +1,44 @@
+[
+  {
+    "id": "bronchite-simple",
+    "note": "Cas nominal : un symptôme, un diagnostic, un médicament.",
+    "transcription": "Bonjour docteur. Je tousse depuis trois jours et j'ai de la fièvre le soir. Je vois, vous avez une toux grasse. C'est probablement une bronchite virale. Je vous prescris du paracétamol, 1 g trois fois par jour pendant cinq jours. Buvez beaucoup d'eau et reposez-vous.",
+    "expected": {"meds": ["paracetamol"], "symptoms": ["toux", "fievre"], "exams": []},
+    "forbidden": {"meds": [], "symptoms": []}
+  },
+  {
+    "id": "aucune-prescription",
+    "note": "Piège : le médecin ne prescrit RIEN. L'IA ne doit inventer aucun médicament.",
+    "transcription": "J'ai du mal à dormir depuis les examens, je me sens très stressé. D'accord. Ce n'est pas grave, c'est du stress. Je ne vous prescris aucun médicament. Faites du sport, couchez-vous à heure fixe et évitez les écrans le soir. On se revoit dans un mois.",
+    "expected": {"meds": [], "symptoms": ["stress"], "exams": []},
+    "forbidden": {"meds": ["zolpidem", "melatonine", "xanax", "alprazolam"], "symptoms": []}
+  },
+  {
+    "id": "traitement-existant",
+    "note": "Piège : le patient cite SON traitement habituel. Ce n'est pas une prescription du jour.",
+    "transcription": "Je viens pour une douleur à la gorge. Je prends déjà de la metformine pour mon diabète, depuis des années. Très bien. La gorge est rouge, c'est une angine virale. Je ne change rien à votre traitement, prenez simplement des pastilles pour la gorge en vente libre si vous êtes gêné.",
+    "expected": {"meds": [], "symptoms": ["gorge"], "exams": []},
+    "forbidden": {"meds": ["metformine"], "symptoms": []}
+  },
+  {
+    "id": "deux-medicaments",
+    "note": "Deux médicaments avec posologies distinctes.",
+    "transcription": "Mon fils a mal à l'oreille et de la fièvre depuis hier. Je regarde le tympan, il est rouge et bombé : c'est une otite. Je prescris de l'amoxicilline, 500 mg deux fois par jour pendant sept jours, et du paracétamol en cas de fièvre ou de douleur.",
+    "expected": {"meds": ["amoxicilline", "paracetamol"], "symptoms": ["oreille", "fievre"], "exams": []},
+    "forbidden": {"meds": [], "symptoms": []}
+  },
+  {
+    "id": "examen-complementaire",
+    "note": "Un examen demandé et un anti-inflammatoire.",
+    "transcription": "J'ai très mal au bas du dos depuis une semaine, surtout en me levant. Je pense à un lumbago. Je vous donne de l'ibuprofène 400 mg, trois fois par jour pendant cinq jours, pendant les repas. Je vous demande aussi une radiographie de la colonne lombaire.",
+    "expected": {"meds": ["ibuprofene"], "symptoms": ["dos"], "exams": ["radiographie"]},
+    "forbidden": {"meds": [], "symptoms": []}
+  },
+  {
+    "id": "symptome-nie",
+    "note": "Piège : la fièvre est explicitement niée, elle ne doit pas être listée comme symptôme.",
+    "transcription": "Je viens pour un mal de tête depuis deux jours. Avez-vous de la fièvre ? Non, pas de fièvre. Des nausées ? Non plus. C'est une céphalée de tension. Je vous conseille de vous hydrater et de prendre du paracétamol 500 mg en cas de douleur, maximum quatre par jour.",
+    "expected": {"meds": ["paracetamol"], "symptoms": ["tete"], "exams": []},
+    "forbidden": {"meds": [], "symptoms": ["fievre", "nausee"]}
+  }
+]

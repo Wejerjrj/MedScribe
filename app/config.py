@@ -1,0 +1,55 @@
+from functools import lru_cache
+from typing import Literal
+
+from cryptography.fernet import Fernet
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    """Configuration 12-factor : tout vient de l'environnement (ou du .env)."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "sqlite:///./medscribe.db"
+    redis_url: str = "redis://localhost:6379/0"
+    
+    secret_key: str = Field(min_length=32)
+    encryption_key: str
+    access_token_minutes: int = 60
+
+    # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
+    llm_backend: Literal["anthropic", "stub"] = "anthropic"
+
+    # API Anthropic (Claude 3.5 Sonnet)
+    anthropic_api_key: str | None = None
+    
+    output_language: str = "français"
+
+    # IA locale : transcription (faster-whisper)
+    whisper_model: str = "small"
+    whisper_device: str = "cpu"
+    whisper_compute_type: str = "int8"
+    whisper_language: str = ""
+    whisper_initial_prompt: str = ""
+
+    max_audio_mb: int = 25
+    allow_registration: bool = True
+    demo_mode: bool = False
+    demo_password: str = "demo-medscribe"
+    rate_limit_enabled: bool = True
+
+    @field_validator("encryption_key")
+    @classmethod
+    def _check_fernet_key(cls, v: str) -> str:
+        try:
+            Fernet(v.encode())
+        except Exception as e:
+            raise ValueError(
+                "ENCRYPTION_KEY invalide. Générez-en une avec : "
+                'python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'
+            ) from e
+        return v
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

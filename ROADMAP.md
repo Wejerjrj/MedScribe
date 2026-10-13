@@ -1,0 +1,64 @@
+# MedScribe — plan de travail
+
+État au 13/10/2026. On coche au fur et à mesure. Une étape = une session de travail (environ), un commit propre.
+
+**Constat** : le projet est solide sur le fond (isolation, chiffrement, audit, ancrage IA, évals), mais il est
+**à mi-chemin d'une migration Gemini → Claude** : le code appelle Claude, alors que les tests, le README,
+`.env.example` et les évals parlent encore de Gemini. En l'état, **la suite de tests ne peut pas passer**
+(`conftest.py` force `LLM_BACKEND=gemini`, refusé par `config.py`). Plusieurs fonctions récentes (Jarvis, worker
+Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
+
+---
+
+## Phase 0 — Filet de sécurité
+- [x] **0.1** `git init`, vérifier que `.env`, `.venv`, `*.db` sont ignorés, premier commit. (Aujourd'hui rien n'est versionné : une fausse manip = travail perdu.)
+- [ ] **0.2** Dépôt GitHub **privé** + push (sauvegarde, et la CI existe déjà).
+- [ ] **0.3** Installer `requirements-dev.txt`, lancer `pytest` et `ruff` → photographier ce qui casse.
+
+## Phase 1 — Terminer la migration vers Claude
+- [ ] **1.1** Mettre à jour le SDK `anthropic` (0.25.8 est très ancien) et remplacer `claude-3-5-sonnet-20241022` (modèle retiré) par un modèle actuel, **configurable** via `ANTHROPIC_MODEL`.
+- [ ] **1.2** Sortie structurée fiable : passer l'extraction en *tool use* avec le schéma Pydantic (au lieu de « renvoie du JSON » + nettoyage des ```), un seul client réutilisé, réessais sur 429/529 (`max_retries` du SDK).
+- [ ] **1.3** `config.py` : y centraliser `REDIS_URL`, `CHROMA_PATH`, le modèle (aujourd'hui lus par `os.getenv` dans 3 fichiers).
+- [ ] **1.4** Réécrire `tests/conftest.py` et `tests/test_llm.py` (ils testent `_generate`, `_wait_active`, `_to_mp3`… qui n'existent plus).
+- [ ] **1.5** `.env.example`, README (architecture, démarrage, limites) et `evals/run_eval.py` → Claude + Whisper.
+- [ ] **1.6** Lancer les évals, coller le tableau de résultats dans le README.
+
+## Phase 2 — Bugs fonctionnels
+- [ ] **2.1** **Validation des médicaments** : `est_medicament_valide` exige le libellé exact de la base (« DOLIPRANE 1000 mg » ✅, « Doliprane » ❌, « Paracétamol » ❌, « Amoxicilline » ❌). Presque chaque prescription déclenche donc une fausse « ALERTE hallucination », et Jarvis refuse d'ajouter des médicaments courants. → correspondance sur le nom commercial / la molécule, insensible au dosage.
+- [ ] **2.2** `worker.py` lit `patient.historique_medical`, qui n'existe pas → l'audit pharmacologique **ne tourne jamais**. Utiliser `patient.antecedents`, et faire le même audit sur la route texte.
+- [ ] **2.3** Docker : l'API écrit l'audio dans son `/tmp`, le worker le cherche dans **son** `/tmp` (autre conteneur) → l'audio échoue en Docker. Volume partagé ou envoi par Redis.
+- [ ] **2.4** `_fail_stale_processing` au démarrage de l'API passe en erreur des consultations que le worker Celery est peut-être encore en train de traiter.
+- [ ] **2.5** Petits nettoyages : code mort `body.status` dans le PATCH, `prompt_personnalise` (en base mais jamais utilisé : le brancher ou le retirer), chemin relatif de `medicaments.txt`.
+
+## Phase 3 — Sécuriser Jarvis (prioritaire avant toute démo)
+- [ ] **3.1** 🔴 **Faille d'isolation** : `ajouter_medicament` / `ajouter_symptome` / `modifier_diagnostic` cherchent la consultation par `patient_id` **sans vérifier qu'il appartient au médecin** → un médecin peut écrire dans le dossier d'un autre via Jarvis.
+- [ ] **3.2** `supprimer_patient` efface sans confirmation sur une simple phrase. → Jarvis *propose*, le front demande confirmation, l'API exécute.
+- [ ] **3.3** Toutes les actions de Jarvis passent par le journal d'audit et refusent une consultation validée.
+- [ ] **3.4** Antécédents lus **en base** (aujourd'hui envoyés par le navigateur, donc falsifiables) ; ne plus renvoyer `str(e)` au client ; limiteur de débit sur `/copilot/chat` ; `role` limité à user/assistant.
+- [ ] **3.5** Vraie boucle d'outils (plusieurs appels successifs), type d'image réel (pas toujours JPEG).
+- [ ] **3.6** Tests : isolation Jarvis, confirmation de suppression, refus sur consultation validée.
+
+## Phase 4 — Mémoire patient (RAG) propre
+- [ ] **4.1** Aujourd'hui ChromaDB stocke les comptes-rendus **en clair** dans `/tmp`, ce qui contredit la promesse « chiffré au repos ». Choisir : chiffrer le volume, ou recherche plus simple côté PostgreSQL.
+- [ ] **4.2** Droit à l'effacement : supprimer les vecteurs quand on supprime un patient ou une consultation.
+- [ ] **4.3** `upsert` au lieu de `add` (une revalidation plante), ajouter `doctor_id` aux métadonnées, chargement paresseux du modèle d'embeddings (il se télécharge aujourd'hui à l'import de l'API).
+- [ ] **4.4** Brancher `rechercher_historique_patient` dans Jarvis (renvoie actuellement « n'a pas pu être chargé »).
+
+## Phase 5 — Qualité
+- [ ] **5.1** Tests du worker et du copilote, CI verte.
+- [ ] **5.2** Image Docker plus légère (torch + sentence-transformers + chromadb pèsent lourd) : image API sans Whisper, image worker avec.
+- [ ] **5.3** Front : sortir les styles inline de Jarvis vers `style.css`, états de chargement et d'erreur, affichage mobile.
+
+## Phase 6 — Produit (dépend de tes choix, voir questions)
+- [ ] **6.1** Choix du marché : France (BDPM, RPPS) et/ou Israël (hébreu, RTL dans l'UI et les PDF, base israélienne).
+- [ ] **6.2** Démo en ligne (mode `stub` ou clé limitée), vidéo de 2 minutes, README final.
+- [ ] **6.3** Si objectif startup : checklist de `docs/BUSINESS.md` (HDS, 2FA, reset mot de passe, verrouillage de compte, avis réglementaire…).
+
+---
+
+## Décisions (13/10/2026)
+1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.
+2. **Marché : France** → base officielle BDPM, RPPS, sorties en français. Le support hébreu / base israélienne passe au second plan.
+3. **Jarvis = argument de vente principal**, il doit être le plus intelligent possible. Mais **la base du produit**
+   reste : le médecin enregistre la consultation → l'IA écoute, transcrit, résume → fichier (PDF ou autre).
+   Ordre de travail : d'abord rendre ce socle fiable de bout en bout (phases 0 à 2), puis Jarvis sûr (3), puis Jarvis brillant (4+).

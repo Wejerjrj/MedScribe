@@ -1,0 +1,760 @@
+"use strict";
+/* MedScribe — interface praticien. JS sans dépendance. Aucun innerHTML : tout le contenu
+   (potentiellement issu de l'IA ou saisi par un patient) passe par textContent → pas de XSS. */
+
+const $app = document.getElementById("app");
+const $banner = document.getElementById("banner");
+let token = sessionStorage.getItem("ms_token");
+let me = null, config = {}, activePatient = null, searchTimer = null;
+
+// Gestionnaire d'événements pour le Copilot IA
+let copilotListeners = [];
+const onCopilot = (cb) => {
+  window.addEventListener("copilot-action", cb);
+  copilotListeners.push(cb);
+};
+
+let routeSeq = 0, listSeq = 0, pollTimer = null, releaseMic = () => {};
+
+// ---------- Utilitaires ----------
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === false || v == null) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el) el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+  return el;
+}
+const fmtDate = (iso) => (iso ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z")
+  .toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "");
+const fmtDay = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString("fr-FR") : "");
+
+function flash(el, text, kind = "") { el.className = "msg " + kind; el.textContent = text; }
+
+async function api(path, { method = "GET", json, form, blob } = {}) {
+  const headers = token ? { Authorization: "Bearer " + token } : {};
+  let body;
+  if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
+  if (form instanceof URLSearchParams) { headers["Content-Type"] = "application/x-www-form-urlencoded"; body = form.toString(); }
+  else if (form) body = form;
+  const r = await fetch("/api" + path, { method, headers, body });
+  if (r.status === 401 && token) { logout(); throw new Error("Session expirée, reconnectez-vous."); }
+  if (!r.ok) {
+    let d = "";
+    try { const j = await r.json(); d = typeof j.detail === "string" ? j.detail : "Certaines données sont invalides."; } catch { /* corps vide */ }
+    throw new Error(d || "Erreur " + r.status);
+  }
+  if (blob) return r.blob();
+  return r.status === 204 ? null : r.json();
+}
+
+function download(blob, name) {
+  const a = h("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function field(label, input, id) {
+  input.id = id;
+  return h("div", {}, h("label", { for: id }, label), input);
+}
+
+// ---------- Connexion ----------
+function renderAuth(mode = "login") {
+  $app.replaceChildren();
+  const msg = h("p", { class: "msg", role: "alert" });
+  const inputs = {
+    full_name: h("input", { type: "text", autocomplete: "name", required: true }),
+    specialty: h("input", { type: "text", value: "Médecine générale" }),
+    rpps: h("input", { type: "text", inputMode: "numeric" }),
+    email: h("input", { type: "email", autocomplete: "username", required: true, value: config.demo ? (config.demo_email || "demo@medscribe.dev") : "" }),
+    password: h("input", { type: "password", autocomplete: mode === "login" ? "current-password" : "new-password", required: true, minLength: mode === "login" ? 1 : 10,
+      value: config.demo && mode === "login" ? (config.demo_password || "") : "" }),
+  };
+  const reg = mode === "register";
+  const form = h("form", { class: "auth", onsubmit: async (e) => {
+    e.preventDefault(); flash(msg, "");
+    try {
+      if (reg) {
+        await api("/auth/register", { method: "POST", json: {
+          email: inputs.email.value, password: inputs.password.value, full_name: inputs.full_name.value,
+          specialty: inputs.specialty.value || "Médecine générale", rpps: inputs.rpps.value || null } });
+      }
+      const t = await api("/auth/login", { method: "POST", form: new URLSearchParams({ username: inputs.email.value, password: inputs.password.value }) });
+      token = t.access_token; sessionStorage.setItem("ms_token", token);
+      await boot();
+    } catch (err) { flash(msg, err.message, "err"); }
+  } },
+  h("h1", {}, "MedScribe"),
+  h("p", { class: "lead" }, reg ? "Créez votre espace praticien." : "Connectez-vous à votre espace praticien."),
+  reg && field("Nom complet", inputs.full_name, "f-name"),
+  reg && h("div", { class: "grid2" }, field("Spécialité", inputs.specialty, "f-spec"), field("N° RPPS (facultatif)", inputs.rpps, "f-rpps")),
+  field("E-mail", inputs.email, "f-email"),
+  field(reg ? "Mot de passe (10 caractères minimum)" : "Mot de passe", inputs.password, "f-pass"),
+  msg,
+  h("div", { class: "row" },
+    h("button", { class: "btn", type: "submit" }, reg ? "Créer mon compte" : "Se connecter"),
+    (reg || config.allow_registration) && h("button", { class: "btn ghost", type: "button", onclick: () => renderAuth(reg ? "login" : "register") },
+      reg ? "J'ai déjà un compte" : "Créer un compte")));
+  $app.append(form);
+}
+
+function logout() {
+  routeSeq++; clearTimeout(pollTimer); releaseMic();
+  token = null; me = null; activePatient = null; sessionStorage.removeItem("ms_token");
+  if (location.hash) location.hash = ""; // sinon le médecin suivant retomberait sur la fiche du précédent
+  renderAuth();
+}
+
+// ---------- Coque de l'application ----------
+function renderShell() {
+  const search = h("input", { type: "search", placeholder: "Rechercher un patient", "aria-label": "Rechercher un patient",
+    oninput: () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadPatients(search.value), 250); } });
+  
+  $app.replaceChildren(h("div", { class: "shell" },
+    h("nav", { class: "side", "aria-label": "Patients" },
+      h("header", {}, 
+        h("span", { class: "brand" }, "MedScribe"), 
+        h("button", { class: "btn ghost small", onclick: logout }, "Déconnexion")
+      ),
+      search,
+      h("button", { class: "btn", onclick: () => { location.hash = "#/new"; } }, "Nouveau patient"),
+      h("ul", { class: "plist", id: "plist" })),
+    h("main", { class: "main", id: "main" })));
+    
+  loadPatients();
+  route();
+  initJarvis();
+}
+
+async function loadPatients(q = "") {
+  const list = document.getElementById("plist");
+  if (!list) return;
+  const seq = ++listSeq;
+  try {
+    const patients = await api("/patients?q=" + encodeURIComponent(q));
+    if (seq !== listSeq) return; // une recherche plus récente a été lancée entre-temps
+    list.replaceChildren(...patients.map((p) => h("li", {},
+      h("button", { type: "button", "data-id": p.id, onclick: () => { location.hash = "#/p/" + p.id; } }, `${p.nom.toUpperCase()} ${p.prenom}`))));
+    if (!patients.length) list.append(h("li", { class: "who" }, q ? "Aucun résultat." : "Aucun patient pour l'instant."));
+    markActive();
+  } catch (e) { if (seq === listSeq) list.replaceChildren(h("li", { class: "msg err" }, e.message)); }
+}
+
+function markActive() {
+  document.querySelectorAll("#plist button").forEach((b) => {
+    if (+b.dataset.id === activePatient) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  });
+}
+
+async function route() {
+  const main = document.getElementById("main");
+  if (!me || !main) return;
+  const seq = ++routeSeq;
+  clearTimeout(pollTimer);
+  releaseMic(); // coupe le micro si le praticien quitte une fiche pendant un enregistrement
+  
+  // Nettoyage de la mémoire du Copilot
+  copilotListeners.forEach(cb => window.removeEventListener("copilot-action", cb));
+  copilotListeners = [];
+  
+  const [, kind, id] = location.hash.split("/");
+  // Rendu dans un conteneur détaché : si l'utilisateur navigue pendant le chargement, ce rendu périmé est jeté
+  // au lieu de s'empiler dans la page.
+  const stage = h("div", {});
+  let active = null;
+  try {
+    if (kind === "p") active = await viewPatient(stage, +id);
+    else if (kind === "c") active = await viewConsultation(stage, +id);
+    else if (kind === "new") viewNewPatient(stage);
+    else stage.append(h("p", { class: "empty" }, "Sélectionnez un patient ou créez-en un nouveau."));
+  } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
+  if (seq !== routeSeq) return;
+  activePatient = active;
+  releaseMic = stage.releaseMic || (() => {});
+  main.replaceChildren(...stage.childNodes);
+  markActive();
+}
+window.addEventListener("hashchange", route);
+
+// ---------- Nouveau patient ----------
+function viewNewPatient(main) {
+  const f = { nom: h("input", { type: "text", required: true }), prenom: h("input", { type: "text", required: true }),
+    date_naissance: h("input", { type: "date" }), telephone: h("input", { type: "tel" }), adresse: h("input", { type: "text" }) };
+  const msg = h("p", { class: "msg", role: "alert" });
+  main.append(h("h2", {}, "Nouveau patient"), h("form", { class: "panel", onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      const p = await api("/patients", { method: "POST", json: Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value.trim() || null])) });
+      await loadPatients(); location.hash = "#/p/" + p.id;
+    } catch (err) { flash(msg, err.message, "err"); }
+  } },
+  h("div", { class: "grid2" }, field("Nom", f.nom, "n-nom"), field("Prénom", f.prenom, "n-prenom")),
+  h("div", { class: "grid2" }, field("Date de naissance", f.date_naissance, "n-dob"), field("Téléphone", f.telephone, "n-tel")),
+  field("Adresse", f.adresse, "n-adr"), msg,
+  h("button", { class: "btn", type: "submit" }, "Créer le patient")));
+}
+
+
+// ---------- Fiche patient ----------
+
+// Affiche le formulaire d'édition pour un patient existant
+function viewEditPatient(main, patient) {
+  main.replaceChildren(); // Efface la vue actuelle
+  const msg = h("p", { class: "msg", role: "alert" });
+  
+  const nom = h("input", { required: true, maxLength: 100, value: patient.nom });
+  const prenom = h("input", { required: true, maxLength: 100, value: patient.prenom });
+  const dn = h("input", { type: "date", value: patient.date_naissance || "" });
+  const tel = h("input", { type: "tel", maxLength: 30, value: patient.telephone || "" });
+  const adresse = h("input", { maxLength: 300, value: patient.adresse || "" });
+  const antecedents = h("textarea", { rows: 4, placeholder: "Diabète type 2, allergie amoxicilline...", value: patient.antecedents || "" });
+
+  main.append(
+    h("button", { class: "btn ghost small", style: "margin-bottom:1rem;", onclick: () => { location.hash = "#/p/" + patient.id; } }, "← Retour au dossier"),
+    h("h2", {}, "Modifier le patient"),
+    h("form", { class: "panel", onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        const body = {
+          nom: nom.value.trim(), prenom: prenom.value.trim(),
+          date_naissance: dn.value || null, telephone: tel.value.trim() || null, 
+          adresse: adresse.value.trim() || null, antecedents: antecedents.value.trim() || null
+        };
+        // Nécessite une route PUT /patients/{id} dans l'API FastAPI
+        await api("/patients/" + patient.id, { method: "PUT", json: body });
+        await loadPatients();
+        location.hash = "#/p/" + patient.id;
+      } catch (err) { flash(msg, err.message, "err"); }
+    } },
+    field("Nom", nom, "p-nom"), field("Prénom", prenom, "p-prenom"),
+    field("Date de naissance", dn, "p-dn"), field("Téléphone", tel, "p-tel"),
+    field("Adresse", adresse, "p-adresse"),
+    field("Antécédents médicaux & Allergies", antecedents, "p-antecedents"),
+    msg,
+    h("button", { class: "btn", type: "submit" }, "Sauvegarder les modifications"))
+  );
+}
+
+async function viewPatient(main, id) {
+  const p = await api("/patients/" + id);
+  const msg = h("p", { class: "msg", role: "status" });
+  const consent = h("input", { type: "checkbox", id: "consent" });
+  let pending = null;
+  const go = h("button", { class: "btn", type: "button", disabled: true }, "Générer le compte-rendu");
+  const refresh = () => { go.disabled = !(consent.checked && pending); };
+  consent.addEventListener("change", refresh);
+  const setPending = (v) => { pending = v; refresh(); };
+
+  const panes = {
+    rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext } : null)),
+    file: h("div", {}, h("input", { type: "file", accept: ".mp3,.wav,.m4a,.webm,.ogg,.mp4,.flac,audio/*", "aria-label": "Fichier audio",
+      onchange: (e) => { const f = e.target.files[0]; setPending(f ? { kind: "audio", blob: f, name: f.name } : null); } })),
+    text: h("div", {}, h("label", { for: "t-text" }, "Transcription de la consultation"),
+      h("textarea", { id: "t-text", rows: 6, oninput: (e) => setPending(e.target.value.trim().length >= 10 ? { kind: "text", text: e.target.value } : null) })),
+  };
+  const labels = { rec: "Enregistrer", file: "Fichier audio", text: "Texte" };
+  const tabs = h("div", { class: "tabs", role: "tablist" });
+  const show = (key) => {
+    setPending(null);
+    if (key !== "rec") panes.rec.reset();
+    for (const [k, el] of Object.entries(panes)) el.hidden = k !== key;
+    tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === key)));
+  };
+  for (const k of Object.keys(panes)) tabs.append(h("button", { type: "button", role: "tab", "data-k": k, onclick: () => show(k) }, labels[k]));
+
+  const stillHere = () => location.hash === "#/p/" + id;
+  go.addEventListener("click", async () => {
+    go.disabled = true; flash(msg, "L'IA analyse la consultation (environ 1 à 3 minutes)...");
+    try {
+      let c;
+      if (pending.kind === "text") {
+        c = await api(`/patients/${id}/consultations/text`, { method: "POST", json: { transcription: pending.text } });
+      } else {
+        const fd = new FormData(); fd.append("audio", pending.blob, pending.name);
+        c = await api(`/patients/${id}/consultations/audio`, { method: "POST", form: fd });
+        while (c.status === "processing") {
+          await new Promise((r) => setTimeout(r, 2500));
+          if (!stillHere()) return; 
+          c = await api(`/consultations/${c.id}`);
+        }
+        if (c.status === "error") throw new Error((c.warnings && c.warnings[0]) || "L'IA n'a pas pu traiter ce fichier audio.");
+      }
+      if (stillHere()) location.hash = "#/c/" + c.id;
+    } catch (err) { if (stillHere()) { flash(msg, err.message, "err"); refresh(); } }
+  });
+
+  // Construction de l'affichage du Profil
+  let profilInfos = [p.date_naissance && "Né(e) le " + fmtDay(p.date_naissance), p.telephone, p.adresse].filter(Boolean).join(" · ");
+  
+  main.append(
+    h("div", { class: "row", style: "justify-content:space-between; align-items:flex-start;" },
+      h("div", {}, 
+        h("h2", { style: "margin-bottom:5px;" }, `${p.nom.toUpperCase()} ${p.prenom}`),
+        h("div", { class: "who", style: "margin-bottom:10px;" }, profilInfos),
+        // NOUVEAU : Affichage des antécédents médicaux
+        p.antecedents ? h("div", { style: "background:#ffebee; color:#c62828; padding:8px; border-radius:4px; font-size:0.9em; margin-bottom:15px; font-weight:bold;" }, `⚠️ Antécédents / Allergies : ${p.antecedents}`) : "",
+        h("button", { class: "btn ghost small", onclick: () => viewEditPatient(main, p) }, "Modifier le dossier")
+      ),
+      h("div", { class: "row" },
+        h("button", { class: "btn ghost small", onclick: async () => {
+          try { download(new Blob([JSON.stringify(await api(`/patients/${id}/export`), null, 2)], { type: "application/json" }), `patient_${id}.json`); }
+          catch (e) { flash(msg, e.message, "err"); }
+        } }, "Exporter le dossier"),
+        h("button", { class: "btn danger small", onclick: async () => {
+          if (!confirm("Supprimer définitivement ce patient et toutes ses consultations ?")) return;
+          try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }
+          catch (e) { flash(msg, e.message, "err"); }
+        } }, "Supprimer")
+      )
+    ),
+    h("section", { class: "panel" }, h("h3", {}, "Nouvelle consultation"), tabs, panes.rec, panes.file, panes.text,
+      h("div", { class: "row", style: "margin-top:.75rem" }, consent,
+        h("label", { for: "consent", style: "margin:0" }, "Le patient a été informé et consent à l'enregistrement et au traitement par IA.")),
+      h("div", { class: "row", style: "margin-top:.6rem" }, go), msg),
+    h("section", { class: "panel" }, h("h3", {}, "Historique"),
+      p.consultations.length
+        ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {}, h("button", { onclick: () => { location.hash = "#/c/" + c.id; } },
+            h("span", {}, `${fmtDate(c.created_at)} — ${c.motif || (c.status === "processing" ? "Génération en cours..." : "Sans motif")}`),
+            h("span", { class: "tag " + c.status }, c.status === "validated" ? "Validée" : (c.status === "processing" ? "Analyse IA..." : (c.status === "error" ? "Erreur" : "Brouillon")))))))
+        : h("p", { class: "who" }, "Aucune consultation. Enregistrez la première ci-dessus.")));
+  main.releaseMic = panes.rec.reset;
+  show("rec");
+  return id;
+}
+
+function recorderPane(onAudio) {
+  const status = h("span", { class: "who", role: "status" }, "Prêt.");
+  const preview = h("audio", { controls: true, hidden: true });
+  let mr = null, chunks = [], stream = null, t0 = 0, timer = null;
+  const start = h("button", { class: "btn", type: "button" }, "Démarrer l'enregistrement");
+  const stop = h("button", { class: "btn ghost", type: "button", disabled: true }, "Terminer");
+  start.addEventListener("click", async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+      mr = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+      chunks = []; onAudio(null); preview.hidden = true;
+      mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop()); clearInterval(timer);
+        const type = mr.mimeType || mime || "audio/webm";
+        const blob = new Blob(chunks, { type });
+        preview.src = URL.createObjectURL(blob); preview.hidden = false;
+        onAudio(blob, type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm");
+        status.textContent = "Enregistrement terminé."; start.disabled = false; stop.disabled = true;
+      };
+      mr.start(); t0 = Date.now(); start.disabled = true; stop.disabled = false;
+      timer = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); status.textContent = `Enregistrement… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 500);
+    } catch { status.textContent = "Micro inaccessible : autorisez-le dans le navigateur."; }
+  });
+  stop.addEventListener("click", () => mr && mr.state !== "inactive" && mr.stop());
+  // Arrête tout (enregistrement, micro, minuteur, aperçu) et remet le panneau à zéro.
+  const reset = () => {
+    clearInterval(timer);
+    if (mr && mr.state !== "inactive") { mr.onstop = null; mr.stop(); }
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    mr = null; stream = null; chunks = [];
+    if (preview.src) { URL.revokeObjectURL(preview.src); preview.removeAttribute("src"); }
+    preview.hidden = true; start.disabled = false; stop.disabled = true; status.textContent = "Prêt.";
+  };
+  const root = h("div", {}, h("div", { class: "row" }, start, stop, status), h("div", { style: "margin-top:.6rem" }, preview));
+  root.reset = reset;
+  return root;
+}
+
+// ---------- Dossier de consultation ----------
+
+function textField(label, obj, key, locked, id) {
+  const el = h("textarea", { value: obj[key], disabled: locked, oninput: (e) => { obj[key] = e.target.value; } });
+  
+  // Écouteur Copilot
+  onCopilot((e) => {
+    if (locked) return;
+    const { action, payload } = e.detail;
+    if (action === "modifier_diagnostic" && key === "diagnostic_presume") {
+      obj[key] = payload.nouveau_diagnostic; // Mise à jour de la donnée
+      el.value = payload.nouveau_diagnostic; // Mise à jour du visuel
+      el.style.backgroundColor = "#fff3cd";  // Jaune sécurité
+      setTimeout(() => el.style.backgroundColor = "", 3000);
+    }
+  });
+
+  return field(label, el, id);
+}
+
+function listField(label, arr, locked, id) {
+  const box = h("div", {});
+  const draw = () => {
+    box.replaceChildren(...arr.map((v, i) => h("div", { class: "item" },
+      h("input", { type: "text", value: v, disabled: locked, "aria-label": `${label} ${i + 1}`, oninput: (e) => { arr[i] = e.target.value; } }),
+      !locked && h("button", { class: "btn ghost small", type: "button", "aria-label": "Retirer", onclick: () => { arr.splice(i, 1); draw(); } }, "×"))));
+    if (!locked) box.append(h("button", { class: "btn ghost small", type: "button", onclick: () => { arr.push(""); draw(); box.querySelector(".item:last-of-type input").focus(); } }, "Ajouter"));
+  };
+  draw();
+
+  // Écouteur Copilot
+  onCopilot((e) => {
+    if (locked) return;
+    const { action, payload } = e.detail;
+    if (action === "ajouter_symptome" && id === "c-sympt") {
+      arr.push(payload.description);
+      draw();
+      const items = box.querySelectorAll('.item input');
+      if (items.length) {
+        const last = items[items.length - 1];
+        last.style.backgroundColor = "#fff3cd"; // Jaune sécurité
+        setTimeout(() => last.style.backgroundColor = "", 3000);
+      }
+    }
+  });
+
+  return h("div", {}, h("label", { id }, label), box);
+}
+
+function medsField(arr, locked) {
+  const box = h("div", { id: "meds-container" });
+  let newMedNom = "";
+  let newMedPoso = "";
+  let timeoutId = null;
+  const listId = "datalist-medicaments";
+
+  const draw = () => {
+    box.replaceChildren();
+    const datalist = h("datalist", { id: listId });
+    box.append(datalist);
+
+    arr.forEach((m, i) => {
+      const el = h("div", { class: "item" },
+        h("input", { type: "text", value: m.nom, disabled: locked, placeholder: "Médicament", "aria-label": `Médicament ${i + 1}`, oninput: (e) => { m.nom = e.target.value; } }),
+        h("input", { type: "text", class: "posologie", value: m.posologie, disabled: locked, placeholder: "Posologie", "aria-label": `Posologie ${i + 1}`, oninput: (e) => { m.posologie = e.target.value; } }),
+        !locked && h("button", { class: "btn ghost small", type: "button", "aria-label": "Retirer", onclick: () => { arr.splice(i, 1); draw(); } }, "×")
+      );
+      box.append(el);
+    });
+
+    if (!locked) {
+      const errSpan = h("span", { class: "msg err", style: "display:none; font-size: 0.85em; margin-left: 10px;" }, "Médicament introuvable.");
+      
+      const inputNom = h("input", { 
+        type: "text", 
+        list: listId, 
+        placeholder: "Rechercher un médicament (ex: Doliprane)...", 
+        autocomplete: "off",
+        value: newMedNom,
+        oninput: (e) => {
+          newMedNom = e.target.value;
+          errSpan.style.display = 'none'; 
+          
+          if (newMedNom.length < 2) return;
+          
+          clearTimeout(timeoutId);
+          timeoutId = setTimeout(async () => {
+            try {
+              const res = await api(`/medicaments/search?q=${encodeURIComponent(newMedNom)}`);
+              datalist.replaceChildren(...res.resultats.map(med => h("option", { value: med })));
+            } catch (err) {
+              console.error("Erreur API Médicaments:", err);
+            }
+          }, 300); 
+        } 
+      });
+
+      const inputPoso = h("input", { 
+        type: "text", 
+        class: "posologie", 
+        placeholder: "Posologie", 
+        value: newMedPoso,
+        oninput: (e) => { newMedPoso = e.target.value; }
+      });
+
+      const btnAdd = h("button", { class: "btn ghost small", type: "button", onclick: () => {
+        const options = Array.from(datalist.options).map(o => o.value);
+        if (options.includes(newMedNom)) {
+          arr.push({ nom: newMedNom, posologie: newMedPoso });
+          newMedNom = ""; 
+          newMedPoso = "";
+          draw(); 
+        } else {
+          errSpan.style.display = 'inline-block';
+        }
+      } }, "Ajouter");
+
+      box.append(h("div", { class: "item", style: "margin-top: 1rem; border-top: 1px dashed #ccc; padding-top: 1rem;" }, 
+        inputNom, inputPoso, btnAdd, errSpan
+      ));
+    }
+
+    if (!arr.length && locked) box.append(h("p", { class: "who" }, "Aucun traitement."));
+  };
+  
+  draw();
+
+// Écouteur Copilot (Ordonnance)
+  onCopilot((e) => {
+    if (locked) return;
+    const { action, payload } = e.detail;
+    if (action === "ajouter_medicament") {
+      // 1. On ajoute la donnée dans la liste javascript
+      arr.push({ nom: payload.nom, posologie: payload.posologie });
+      // 2. On redessine complètement l'interface
+      draw();
+      
+      // 3. On fait clignoter le petit nouveau en jaune
+      setTimeout(() => {
+        const items = box.querySelectorAll('.item');
+        if (items.length > 1) { 
+          const newRow = items[items.length - 2]; // -2 car le dernier c'est la barre d'ajout manuel
+          newRow.style.transition = "background-color 0.5s";
+          newRow.style.backgroundColor = "#fff3cd"; // Jaune
+          setTimeout(() => newRow.style.backgroundColor = "transparent", 2000);
+        }
+      }, 50);
+    }
+  });
+
+  return h("div", {}, h("label", {}, "Prescription sécurisée (Base de données)"), box);
+}
+
+async function viewConsultation(main, id) {
+  let c = await api("/consultations/" + id);
+
+  if (c.status === "processing") {
+    main.append(
+      h("p", {}, h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "Retour au patient")),
+      h("div", { class: "panel", style: "text-align: center; padding: 3rem;" },
+        h("h3", {}, "Analyse de la consultation en cours..."),
+        h("p", { class: "who" }, "L'intelligence artificielle rédige le compte-rendu. Veuillez patienter.")
+      )
+    );
+    pollTimer = setTimeout(() => { if (location.hash === "#/c/" + id) route(); }, 2500);
+    return c.patient_id;
+  }
+
+  if (c.status === "error") {
+    const errMsg = h("p", { class: "msg err", role: "alert" },
+      (c.warnings && c.warnings[0]) || "L'IA a rencontré une erreur lors de l'analyse.");
+    main.append(
+      h("p", {}, h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "Retour au patient")),
+      h("div", { class: "panel" },
+        h("h3", {}, "L'analyse a échoué"), errMsg,
+        h("p", { class: "who" }, "Supprimez cette tentative puis relancez l'enregistrement ou collez la transcription."),
+        h("button", { class: "btn danger", onclick: async () => {
+          try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
+          catch (e) { flash(errMsg, e.message, "err"); }
+        } }, "Supprimer cette tentative")));
+    return c.patient_id;
+  }
+
+  const locked = c.status === "validated";
+  const cr = c.compte_rendu, od = c.ordonnance;
+  const msg = h("p", { class: "msg", role: "status" });
+  const clean = () => ({
+    compte_rendu: { ...cr, symptomes: cr.symptomes.map((s) => s.trim()).filter(Boolean) },
+    ordonnance: { ...od, medicaments: od.medicaments.filter((m) => m.nom.trim()).map((m) => ({ nom: m.nom.trim(), posologie: m.posologie.trim() })),
+      examens_a_realiser: od.examens_a_realiser.map((s) => s.trim()).filter(Boolean) },
+  });
+  const save = async () => { c = await api("/consultations/" + id, { method: "PATCH", json: clean() }); };
+
+  const buttons = locked
+    ? [["cr", "compte-rendu", "PDF compte-rendu"], ["ordonnance", "ordonnance", "PDF ordonnance"]].map(([kind, file, label]) =>
+        h("button", { class: "btn", onclick: async () => {
+          try { download(await api(`/consultations/${id}/pdf?kind=${kind}`, { blob: true }), `${file}_${id}.pdf`); }
+          catch (e) { flash(msg, e.message, "err"); }
+        } }, label))
+    : [h("button", { class: "btn ghost", onclick: async () => { try { await save(); flash(msg, "Modifications enregistrées.", "ok"); } catch (e) { flash(msg, e.message, "err"); } } }, "Enregistrer"),
+       h("button", { class: "btn", onclick: async () => {
+         if (!confirm("Valider cette consultation ? Elle ne sera plus modifiable.")) return;
+         try { await save(); await api(`/consultations/${id}/validate`, { method: "POST" }); route(); } catch (e) { flash(msg, e.message, "err"); }
+       } }, "Relu — valider")];
+
+  const warnList = c.warnings || [];
+  const warnings = warnList.length
+    ? warnList.map((w) => h("div", { class: "note", role: "note" }, w))
+    : [h("p", { class: "good" }, "Chaque citation de l'IA a été retrouvée dans la transcription.")];
+
+  main.append(
+    h("p", {}, h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "Retour au patient")),
+    h("div", { class: "sheet" },
+      h("article", { class: "paper" },
+        h("div", { class: "row", style: "justify-content:space-between" },
+          h("h2", {}, "Consultation du " + fmtDate(c.created_at)),
+          h("span", { class: "tag " + c.status }, locked ? "Validée le " + fmtDate(c.validated_at) : "Brouillon à relire")),
+        textField("Motif de consultation", cr, "motif_consultation", locked, "c-motif"),
+        textField("Antécédents", cr, "historique_medical", locked, "c-hist"),
+        listField("Symptômes", cr.symptomes, locked, "c-sympt"),
+        textField("Diagnostic présumé", cr, "diagnostic_presume", locked, "c-diag"),
+        h("h3", { style: "margin-top:1.5rem" }, "Ordonnance"),
+        medsField(od.medicaments, locked), 
+        listField("Examens à réaliser", od.examens_a_realiser, locked, "c-exam"),
+        textField("Recommandations", od, "recommandations_generales", locked, "c-reco"),
+        c.transcription && h("details", {}, h("summary", {}, "Transcription source"), h("div", { class: "transcript" }, c.transcription)),
+        h("div", { class: "row" }, buttons, !locked && h("button", { class: "btn danger", onclick: async () => {
+          if (!confirm("Supprimer cette consultation ?")) return;
+          try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
+          catch (e) { flash(msg, e.message, "err"); }
+        } }, "Supprimer")), msg),
+      h("aside", { class: "margin", "aria-label": "Contrôles de l'IA" },
+        h("h3", {}, "Contrôles de l'IA"), warnings,
+        h("p", { class: "who" }, `Brouillon généré par IA (${c.model || "?"}, prompt ${c.prompt_version || "?"}). Vous restez responsable du contenu.`))));
+
+  return c.patient_id;
+}
+
+// ---------- JARVIS : L'AGENT IA GLOBAL ----------
+function initJarvis() {
+  if (document.getElementById("jarvis-widget")) return; // Évite les doublons
+
+  let history = [];
+  let isOpen = false;
+
+  // Fenêtre de discussion
+  const msgBox = h("div", { style: "flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #f8f9fc;" });
+  const input = h("input", { type: "text", placeholder: "Demandez à Jarvis (ex: Prescris du Doliprane à Adon...)", style: "flex: 1; padding: 12px; border: 1px solid #e0e0e0; border-radius: 20px; outline: none; font-size: 0.95em;" });
+  
+  // Gestionnaire d'image
+  let currentImageBase64 = null;
+  const fileInput = h("input", { type: "file", accept: "image/*", style: "display:none" });
+  fileInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      currentImageBase64 = ev.target.result.split(",")[1];
+      addMsg("sys", `📎 Document joint : ${file.name}`);
+    };
+    reader.readAsDataURL(file);
+  });
+  const attachBtn = h("button", { type: "button", onclick: () => fileInput.click(), style: "background: none; border: none; font-size: 1.2rem; cursor: pointer; padding: 0 10px;" }, "📎");
+
+  // Fonction pour ajouter des bulles de chat
+  const addMsg = (role, text) => {
+    const isAI = role === "ai" || role === "sys";
+    const msgBubble = h("div", { 
+      style: `padding: 10px 15px; border-radius: 15px; max-width: 85%; font-size: 0.95em; line-height: 1.4; box-shadow: 0 1px 2px rgba(0,0,0,0.05); ` + 
+             (isAI ? "background: #ffffff; color: #333; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #e2e8f0;" 
+                   : "background: #0f172a; color: #fff; align-self: flex-end; border-bottom-right-radius: 2px;")
+    }, text);
+    msgBox.append(msgBubble);
+    msgBox.scrollTop = msgBox.scrollHeight;
+  };
+
+  const send = async () => {
+    const text = input.value.trim();
+    if (!text && !currentImageBase64) return;
+    
+    input.value = "";
+    if (text) addMsg("user", text);
+    
+    const currentHistory = [...history];
+    if (text) history.push({ role: "user", content: text });
+    
+    const loading = h("div", { style: "align-self: flex-start; font-size: 0.85em; color: #64748b; margin-left: 5px; font-style: italic;" }, "Jarvis réfléchit...");
+    msgBox.append(loading);
+    msgBox.scrollTop = msgBox.scrollHeight;
+
+    // Payload de transition (le consultation_id=0 évite un crash backend temporaire)
+    const payload = { 
+      consultation_id: 0, 
+      patient_id: activePatient || null, // ✨ On envoie le bon ID au bon endroit
+      message: text, 
+      history: currentHistory,
+      image: currentImageBase64
+    };
+    currentImageBase64 = null;
+
+    try {
+      const res = await api("/copilot/chat", { method: "POST", json: payload });
+      loading.remove();
+      
+      if (res.status === "error") {
+        addMsg("ai", "❌ " + res.reply);
+      } else if (res.status === "action") {
+        addMsg("ai", "✅ " + res.reply);
+        history.push({ role: "assistant", content: res.reply });
+        
+        // MAGIE : Téléportation de l'interface
+        if (res.payload && res.payload.patient_id) {
+             const targetHash = "#/p/" + res.payload.patient_id;
+             if (location.hash !== targetHash) {
+                 location.hash = targetHash; // On téléporte le médecin
+                 // On laisse le temps à la page de charger avant d'afficher le clignotement jaune
+                 setTimeout(() => window.dispatchEvent(new CustomEvent("copilot-action", { detail: res })), 500);
+             } else {
+                 // Si on y est déjà, on déclenche juste le visuel
+                 window.dispatchEvent(new CustomEvent("copilot-action", { detail: res }));
+             }
+        } else {
+             window.dispatchEvent(new CustomEvent("copilot-action", { detail: res }));
+        }
+      } else {
+        addMsg("ai", res.reply); // Réponse classique (texte)
+        history.push({ role: "assistant", content: res.reply });
+      }
+    } catch (e) {
+      loading.remove();
+      addMsg("ai", "⚠️ Erreur de connexion avec Jarvis.");
+    }
+  };
+
+  const btn = h("button", { style: "background: #0f172a; color: white; border: none; border-radius: 20px; padding: 0 15px; cursor: pointer; font-weight: 500;", onclick: send }, "Envoyer");
+  input.addEventListener("keypress", (e) => { if (e.key === "Enter") send(); });
+
+  // Le Widget de Chat complet (masqué par défaut)
+  const chatContainer = h("div", { 
+    style: "position: fixed; bottom: 90px; right: 20px; width: 350px; max-width: 90vw; height: 500px; max-height: 70vh; background: #fff; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; flex-direction: column; z-index: 9999; border: 1px solid #e2e8f0; overflow: hidden; font-family: system-ui, sans-serif;"
+  },
+    h("div", { style: "background: #0f172a; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center;" },
+      h("div", { style: "display: flex; align-items: center; gap: 10px;" },
+        h("div", { style: "width: 10px; height: 10px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 5px #22c55e;" }),
+        h("span", { style: "font-weight: 600; letter-spacing: 0.5px;" }, "Jarvis IA")
+      ),
+      h("button", { style: "background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 1.2rem;", onclick: () => toggleChat() }, "✖")
+    ),
+    msgBox,
+    h("div", { style: "padding: 15px; background: #fff; border-top: 1px solid #e2e8f0; display: flex; gap: 10px;" }, attachBtn, fileInput, input, btn)
+  );
+
+  // Le Bouton Flottant (Designé avec la tête de robot)
+  const fab = h("button", { 
+    style: "position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; border-radius: 50%; background: #0f172a; color: white; font-size: 28px; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.4); z-index: 10000; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;",
+    onclick: () => toggleChat(),
+    onmouseover: (e) => e.target.style.transform = "scale(1.08)",
+    onmouseout: (e) => e.target.style.transform = "scale(1)"
+  }, "🤖");
+
+  // Logique d'ouverture/fermeture
+  const toggleChat = () => {
+    isOpen = !isOpen;
+    chatContainer.style.display = isOpen ? "flex" : "none";
+    if (isOpen) {
+        input.focus();
+        // Message d'accueil de Jarvis à l'ouverture
+        if (history.length === 0) {
+            addMsg("sys", `Bonjour Dr ${me.full_name}. Je suis connecté à toute votre base de données. Que puis-je faire pour vous ?`);
+        }
+    }
+  };
+
+  const wrapper = h("div", { id: "jarvis-widget" }, chatContainer, fab);
+  document.body.append(wrapper);
+}
+
+// ---------- Démarrage ----------
+async function boot() {
+  try { config = await (await fetch("/api/config")).json(); } catch { config = {}; }
+  if (config.demo) {
+    $banner.hidden = false;
+    $banner.textContent = "Mode démo : données fictives uniquement" + (config.llm_backend === "stub" ? ", IA simulée. " : ". ")
+      + (config.demo_email ? `Identifiants : ${config.demo_email} / ${config.demo_password}. ` : "") + "Ne saisissez aucune information réelle.";
+  }
+  if (token) {
+    try { me = await api("/auth/me"); renderShell(); return; } catch { token = null; sessionStorage.removeItem("ms_token"); }
+  }
+  renderAuth();
+}
+boot();

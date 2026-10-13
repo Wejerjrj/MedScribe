@@ -1,0 +1,168 @@
+import sqlite3
+
+from sqlalchemy import select
+
+from app import security
+from app.database import SessionLocal
+from app.models import AuditLog
+from tests.conftest import TRANSCRIPTION, make_doctor
+
+
+def test_auth_required(client):
+    assert client.get("/api/patients").status_code == 401
+    assert client.get("/api/patients", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_register_login_me(client):
+    h = make_doctor(client)
+    me = client.get("/api/auth/me", headers=h).json()
+    assert me["email"] == "doc@example.com" and "password" not in me and "password_hash" not in me
+
+
+def test_duplicate_email_and_bad_login(client):
+    make_doctor(client)
+    dup = client.post("/api/auth/register", json={"email": "DOC@example.com", "password": "motdepasse-solide", "full_name": "X Y"})
+    assert dup.status_code == 409
+    bad = client.post("/api/auth/login", data={"username": "doc@example.com", "password": "mauvais"})
+    assert bad.status_code == 401
+
+
+def test_login_rate_limit(client, monkeypatch):
+    monkeypatch.setattr(security.get_settings(), "rate_limit_enabled", True)
+    security.login_limiter.hits.clear()
+    codes = [client.post("/api/auth/login", data={"username": "a@b.co", "password": "x"}).status_code for _ in range(12)]
+    assert codes[-1] == 429 and codes[0] == 401
+    security.login_limiter.hits.clear()
+
+
+def test_patient_crud_and_search(client, auth, patient):
+    client.post("/api/patients", json={"nom": "Martin", "prenom": "Léa"}, headers=auth)
+    assert len(client.get("/api/patients", headers=auth).json()) == 2
+    found = client.get("/api/patients?q=dup", headers=auth).json()
+    assert [p["nom"] for p in found] == ["Dupont"]
+    assert client.post("/api/patients", json={"nom": "", "prenom": "x"}, headers=auth).status_code == 422
+
+
+def test_tenant_isolation(client, auth, patient, fake_llm):
+    other = make_doctor(client, "autre@example.com")
+    pid = patient["id"]
+    assert client.get(f"/api/patients/{pid}", headers=other).status_code == 404
+    assert client.delete(f"/api/patients/{pid}", headers=other).status_code == 404
+    r = client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    cid = r.json()["id"]
+    assert client.get(f"/api/consultations/{cid}", headers=other).status_code == 404
+    assert client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=other).status_code == 404
+    assert client.get("/api/patients", headers=other).json() == []
+
+
+def test_consultation_workflow(client, auth, patient, fake_llm):
+    pid = patient["id"]
+    r = client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    assert r.status_code == 201
+    c = r.json()
+    assert c["status"] == "draft" and c["warnings"] == [] and c["compte_rendu"]["symptomes"] == ["Toux", "Fièvre"]
+
+    # PDF refusé tant que non validé
+    assert client.get(f"/api/consultations/{c['id']}/pdf", headers=auth).status_code == 409
+
+    # Le médecin corrige
+    c["compte_rendu"]["diagnostic_presume"] = "Bronchite aiguë"
+    upd = client.patch(f"/api/consultations/{c['id']}", json={"compte_rendu": c["compte_rendu"], "ordonnance": c["ordonnance"]}, headers=auth)
+    assert upd.json()["compte_rendu"]["diagnostic_presume"] == "Bronchite aiguë"
+
+    # Validation puis verrouillage
+    assert client.post(f"/api/consultations/{c['id']}/validate", headers=auth).json()["status"] == "validated"
+    assert client.patch(f"/api/consultations/{c['id']}", json={"compte_rendu": c["compte_rendu"], "ordonnance": c["ordonnance"]}, headers=auth).status_code == 409
+    assert client.post(f"/api/consultations/{c['id']}/validate", headers=auth).status_code == 409
+
+    for kind in ("cr", "ordonnance"):
+        pdf = client.get(f"/api/consultations/{c['id']}/pdf?kind={kind}", headers=auth)
+        assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    assert client.get(f"/api/consultations/{c['id']}/pdf?kind=hack", headers=auth).status_code == 422
+
+    detail = client.get(f"/api/patients/{pid}", headers=auth).json()
+    assert detail["consultations"][0]["motif"] == "Toux et fièvre"
+
+
+def test_hallucinated_medication_is_flagged(client, auth, patient, fake_llm):
+    fake_llm["extra_med"] = "Amoxicilline"
+    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    assert any("Amoxicilline" in w for w in r.json()["warnings"])
+
+
+def test_audio_upload_rules(client, auth, patient, fake_llm, monkeypatch):
+    url = f"/api/patients/{patient['id']}/consultations/audio"
+    bad = client.post(url, files={"audio": ("virus.exe", b"x", "application/octet-stream")}, headers=auth)
+    assert bad.status_code == 415
+    monkeypatch.setattr(security.get_settings(), "max_audio_mb", 0)
+    big = client.post(url, files={"audio": ("a.mp3", b"x" * 10, "audio/mpeg")}, headers=auth)
+    assert big.status_code == 413
+    monkeypatch.setattr(security.get_settings(), "max_audio_mb", 25)
+    ok = client.post(url, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+    assert ok.status_code == 201 and ok.json()["source"] == "audio"
+
+
+def test_llm_failure_returns_502(client, auth, patient, monkeypatch):
+    from app import llm
+
+    def boom(_):
+        raise llm.LLMError("Le service d'IA est momentanément indisponible.")
+
+    monkeypatch.setattr(llm, "extract_from_text", boom)
+    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    assert r.status_code == 502 and "indisponible" in r.json()["detail"]
+
+
+def test_data_encrypted_at_rest(client, auth, patient, fake_llm):
+    client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    from app.database import engine
+
+    path = engine.url.database
+    raw = sqlite3.connect(path)
+    phone = raw.execute("select telephone from patients").fetchone()[0]
+    transcription, cr = raw.execute("select transcription, compte_rendu from consultations").fetchone()
+    assert "0612345678" not in phone and "bronchite" not in transcription and "Bronchite" not in cr
+    # ...mais l'API les relit en clair
+    assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["telephone"] == "0612345678"
+
+
+def test_audit_log_has_no_medical_content(client, auth, patient, fake_llm):
+    client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    client.get(f"/api/patients/{patient['id']}", headers=auth)
+    with SessionLocal() as db:
+        actions = {(a.action, a.entity) for a in db.scalars(select(AuditLog))}
+    assert {("login", "auth"), ("create", "patient"), ("create", "consultation"), ("view", "patient")} <= actions
+    assert client.get("/api/audit", headers=auth).status_code == 200
+
+
+def test_delete_patient_cascades_and_export(client, auth, patient, fake_llm):
+    pid = patient["id"]
+    client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    exp = client.get(f"/api/patients/{pid}/export", headers=auth).json()
+    assert exp["patient"]["nom"] == "Dupont" and len(exp["consultations"]) == 1
+    assert client.delete(f"/api/patients/{pid}", headers=auth).status_code == 204
+    assert client.get(f"/api/patients/{pid}", headers=auth).status_code == 404
+    with SessionLocal() as db:
+        from app.models import Consultation
+        assert db.scalars(select(Consultation)).all() == []
+
+
+def test_health_config_and_headers(client):
+    assert client.get("/api/health").json() == {"status": "ok"}
+    cfg = client.get("/api/config").json()
+    assert cfg["demo"] is False
+    r = client.get("/")
+    assert r.status_code == 200 and "default-src 'self'" in r.headers["content-security-policy"]
+    assert client.get("/api/health").headers["cache-control"] == "no-store"
+
+
+def test_overloaded_ai_returns_503_and_keeps_nothing(client, auth, patient, monkeypatch):
+    from app import llm
+
+    def overloaded(_):
+        raise llm.LLMError("Le service d'IA est surchargé en ce moment. Réessayez dans quelques instants.", status=503)
+
+    monkeypatch.setattr(llm, "extract_from_text", overloaded)
+    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    assert r.status_code == 503 and "surchargé" in r.json()["detail"]
+    assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"] == []

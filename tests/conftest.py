@@ -1,0 +1,86 @@
+import os
+import tempfile
+
+from cryptography.fernet import Fernet
+
+# L'environnement de test doit être posé AVANT l'import de l'application.
+_tmp = tempfile.mkdtemp()
+os.environ.update({
+    "DATABASE_URL": f"sqlite:///{_tmp}/test.db",
+    "SECRET_KEY": "x" * 48,
+    "ENCRYPTION_KEY": Fernet.generate_key().decode(),
+    "LLM_BACKEND": "gemini",
+    "GEMINI_API_KEY": "fake",
+    "RATE_LIMIT_ENABLED": "false",
+    "ALLOW_REGISTRATION": "true",
+    "DEMO_MODE": "false",
+})
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app import llm  # noqa: E402
+from app.database import Base, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.schemas import CompteRendu, Extraction, Extrait, Medicament, Ordonnance  # noqa: E402
+
+TRANSCRIPTION = (
+    "Bonjour docteur, je tousse depuis trois jours avec de la fièvre. "
+    "Je pense à une bronchite virale. Je vous prescris du paracétamol 1 g trois fois par jour."
+)
+
+
+def fake_extraction(text: str = TRANSCRIPTION, extra_med: str | None = None) -> Extraction:
+    meds = [Medicament(nom="Paracétamol 1 g", posologie="3 fois par jour")]
+    if extra_med:
+        meds.append(Medicament(nom=extra_med, posologie="1 fois par jour"))
+    return Extraction(
+        transcription=text,
+        compte_rendu=CompteRendu(motif_consultation="Toux et fièvre", historique_medical="Non spécifié",
+                                 symptomes=["Toux", "Fièvre"], diagnostic_presume="Bronchite virale"),
+        ordonnance=Ordonnance(medicaments=meds, examens_a_realiser=[], recommandations_generales=""),
+        extraits=[
+            Extrait(champ="diagnostic", citation="Je pense à une bronchite virale"),
+            Extrait(champ="medicament:Paracétamol", citation="Je vous prescris du paracétamol 1 g trois fois par jour"),
+        ],
+    )
+
+
+@pytest.fixture(autouse=True)
+def fresh_db():
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    yield
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def fake_llm(monkeypatch):
+    """Remplace l'appel réseau à Gemini par une extraction fixe."""
+    state = {"extra_med": None}
+    monkeypatch.setattr(llm, "extract_from_text", lambda t: fake_extraction(t, state["extra_med"]))
+    monkeypatch.setattr(llm, "extract_from_audio", lambda p: fake_extraction(state.get("audio_text", TRANSCRIPTION)))
+    return state
+
+
+def make_doctor(client: TestClient, email: str = "doc@example.com") -> dict:
+    r = client.post("/api/auth/register", json={"email": email, "password": "motdepasse-solide", "full_name": "Test Docteur"})
+    assert r.status_code == 201, r.text
+    r = client.post("/api/auth/login", data={"username": email, "password": "motdepasse-solide"})
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+@pytest.fixture
+def auth(client):
+    return make_doctor(client)
+
+
+@pytest.fixture
+def patient(client, auth):
+    r = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean", "telephone": "0612345678"}, headers=auth)
+    return r.json()

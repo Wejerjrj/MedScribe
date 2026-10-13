@@ -1,0 +1,88 @@
+from datetime import datetime
+from functools import lru_cache
+from io import BytesIO
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import cm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
+
+from app.models import Consultation, Doctor, Patient
+
+INK = colors.HexColor("#12263A")
+_FONT_DIRS = ("/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu", "/Library/Fonts", "C:/Windows/Fonts")
+
+
+@lru_cache
+def _fonts() -> tuple[str, str]:
+    """(normal, gras). DejaVu Sans gère accents, cyrillique, grec... ; repli sur Helvetica (latin uniquement)."""
+    for d in _FONT_DIRS:
+        reg, bold = Path(d) / "DejaVuSans.ttf", Path(d) / "DejaVuSans-Bold.ttf"
+        if reg.is_file() and bold.is_file():
+            try:
+                pdfmetrics.registerFont(TTFont("DejaVuSans", str(reg)))
+                pdfmetrics.registerFont(TTFont("DejaVuSans-Bold", str(bold)))
+                return "DejaVuSans", "DejaVuSans-Bold"
+            except Exception:  # police illisible : on se rabat sur Helvetica
+                continue
+    return "Helvetica", "Helvetica-Bold"
+
+
+def _p(text: str, style) -> Paragraph:
+    return Paragraph(escape(text or "").replace("\n", "<br/>"), style)
+
+
+def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> bytes:
+    """kind = 'cr' (compte-rendu, dossier) ou 'ordonnance' (remis au patient)."""
+    regular, bold = _fonts()
+    base = getSampleStyleSheet()["Normal"]
+    body = ParagraphStyle("body", parent=base, fontName=regular, fontSize=10.5, leading=15, textColor=INK)
+    small = ParagraphStyle("small", parent=body, fontSize=8.5, leading=11, textColor=colors.HexColor("#5B6B7A"))
+    h1 = ParagraphStyle("h1", parent=body, fontName=bold, fontSize=15, leading=19)
+    h2 = ParagraphStyle("h2", parent=body, fontName=bold, fontSize=11.5, spaceBefore=12, spaceAfter=3)
+
+    when = (c.validated_at or c.created_at).strftime("%d/%m/%Y")
+    naissance = patient.date_naissance.strftime("%d/%m/%Y") if patient.date_naissance else "non renseignée"
+
+    story = [
+        _p(f"Dr {doctor.full_name}", h1),
+        _p(f"{doctor.specialty}" + (f" — RPPS {doctor.rpps}" if doctor.rpps else ""), small),
+        HRFlowable(width="100%", thickness=1, color=INK, spaceBefore=6, spaceAfter=10),
+        _p(f"Patient : {patient.nom.upper()} {patient.prenom}   |   Né(e) le : {naissance}   |   Le {when}", body),
+        Spacer(1, 14),
+    ]
+
+    cr, od = c.compte_rendu, c.ordonnance
+    if kind == "cr":
+        story.append(_p("Compte-rendu de consultation", h1))
+        story += [_p("Motif", h2), _p(cr["motif_consultation"], body),
+                  _p("Antécédents", h2), _p(cr["historique_medical"], body),
+                  _p("Symptômes", h2)]
+        story += [_p(f"• {s}", body) for s in cr["symptomes"]] or [_p("Non spécifié", body)]
+        story += [_p("Diagnostic présumé", h2), _p(cr["diagnostic_presume"], body)]
+    else:
+        story.append(_p("Ordonnance", h1))
+        story.append(_p("Médicaments", h2))
+        lignes = [_p(f"• {m['nom']} — {m['posologie']}", body) for m in od["medicaments"]]
+        story += lignes or [_p("Aucun traitement.", body)]
+        if od["examens_a_realiser"]:
+            story.append(_p("Examens à réaliser", h2))
+            story += [_p(f"• {e}", body) for e in od["examens_a_realiser"]]
+        if od["recommandations_generales"]:
+            story += [_p("Recommandations", h2), _p(od["recommandations_generales"], body)]
+
+    story += [Spacer(1, 50), _p("Signature et cachet du praticien :", body), Spacer(1, 50),
+              HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
+              _p("Document rédigé avec l'assistance d'une IA, relu et validé par le praticien. "
+                 f"Généré le {datetime.now().strftime('%d/%m/%Y')}. "
+                 "Ne remplace pas une ordonnance officielle signée.", small)]
+
+    buf = BytesIO()
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm,
+                      topMargin=2 * cm, bottomMargin=2 * cm, title=f"{kind} {patient.nom}").build(story)
+    return buf.getvalue()

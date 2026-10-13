@@ -1,0 +1,126 @@
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
+
+EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+# ---------- Contenu médical (partagé entre LLM, API et PDF) ----------
+class Medicament(BaseModel):
+    nom: str = Field(max_length=200)
+    posologie: str = Field(max_length=500)
+
+
+class CompteRendu(BaseModel):
+    motif_consultation: str = Field(max_length=2000)
+    historique_medical: str = Field(max_length=4000)
+    symptomes: list[str] = Field(max_length=50)
+    diagnostic_presume: str = Field(max_length=2000)
+
+
+class Ordonnance(BaseModel):
+    medicaments: list[Medicament] = Field(max_length=30)
+    examens_a_realiser: list[str] = Field(max_length=30)
+    recommandations_generales: str = Field(max_length=4000)
+
+
+# ---------- Schéma imposé au LLM (structured output, aucun défaut) ----------
+class Extrait(BaseModel):
+    champ: str  # "motif", "diagnostic", "medicament:<nom>", "examen:<nom>"
+    citation: str  # phrase COPIÉE MOT POUR MOT depuis la transcription
+
+
+class Extraction(BaseModel):
+    _model_used: str = PrivateAttr(default="")  # renseigné par llm.py ; non envoyé à l'IA
+    transcription: str
+    compte_rendu: CompteRendu
+    ordonnance: Ordonnance
+    extraits: list[Extrait]
+
+
+# ---------- API ----------
+class RegisterIn(BaseModel):
+    email: str = Field(pattern=EMAIL_RE, max_length=255)
+    password: str = Field(min_length=10, max_length=128)
+    full_name: str = Field(min_length=2, max_length=120)
+    specialty: str = Field(default="Médecine générale", max_length=80)
+    rpps: str | None = Field(default=None, max_length=20)
+
+
+class DoctorOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    email: str
+    full_name: str
+    specialty: str
+    rpps: str | None
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class PatientIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=100)
+    prenom: str = Field(min_length=1, max_length=100)
+    date_naissance: date | None = None
+    telephone: str | None = Field(default=None, max_length=30)
+    adresse: str | None = Field(default=None, max_length=300)
+    antecedents: str | None = None
+
+
+class PatientOut(PatientIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    created_at: datetime
+
+
+class ConsultationSummary(BaseModel):
+    id: int
+    created_at: datetime
+    status: str
+    source: str
+    motif: str
+
+
+class PatientDetail(PatientOut):
+    consultations: list[ConsultationSummary]
+
+
+class TextIn(BaseModel):
+    transcription: str = Field(min_length=10, max_length=60000)
+
+
+class ConsultationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    patient_id: int
+    created_at: datetime
+    source: str
+    status: str
+    validated_at: datetime | None
+    transcription: str | None
+    compte_rendu: CompteRendu
+    ordonnance: Ordonnance
+    warnings: list[str] = Field(default_factory=list)
+    model: str
+    prompt_version: str
+
+    @field_validator("warnings", mode="before")
+    @classmethod
+    def _none_to_empty(cls, v):
+        """La colonne `warnings` est nullable en base : None doit devenir [] (sinon erreur 500 à la sérialisation)."""
+        return [] if v is None else v
+
+
+class ConsultationUpdate(BaseModel):
+    compte_rendu: CompteRendu
+    ordonnance: Ordonnance
+
+
+class AuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    action: str
+    entity: str
+    entity_id: int | None
+    created_at: datetime

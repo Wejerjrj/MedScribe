@@ -1,0 +1,80 @@
+from datetime import UTC, date, datetime
+
+from sqlalchemy import Date, DateTime, ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.crypto import EncryptedJSON, EncryptedText
+from app.database import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class Doctor(Base):
+    __tablename__ = "doctors"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    full_name: Mapped[str] = mapped_column(String(120))
+    specialty: Mapped[str] = mapped_column(String(80), default="Médecine générale")
+    rpps: Mapped[str | None] = mapped_column(String(20))
+    prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class Patient(Base):
+    """Chaque patient appartient à UN médecin (isolation multi-tenant)."""
+
+    __tablename__ = "patients"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    nom: Mapped[str] = mapped_column(String(100), index=True)
+    prenom: Mapped[str] = mapped_column(String(100))
+    date_naissance: Mapped[date | None] = mapped_column(Date)
+    telephone: Mapped[str | None] = mapped_column(EncryptedText)
+    adresse: Mapped[str | None] = mapped_column(EncryptedText)
+    antecedents: Mapped[str | None] = mapped_column(EncryptedText)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    consultations: Mapped[list["Consultation"]] = relationship(
+        back_populates="patient", cascade="all, delete-orphan", order_by="Consultation.id.desc()"
+    )
+
+
+class Consultation(Base):
+    __tablename__ = "consultations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    source: Mapped[str] = mapped_column(String(10))  # "audio" | "texte"
+    # "processing" (IA en cours, audio) | "draft" | "validated" | "error". Max 10 caractères.
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Données de santé : toutes chiffrées au repos
+    transcription: Mapped[str | None] = mapped_column(EncryptedText)
+    compte_rendu: Mapped[dict] = mapped_column(EncryptedJSON)
+    ordonnance: Mapped[dict] = mapped_column(EncryptedJSON)
+    warnings: Mapped[list | None] = mapped_column(EncryptedJSON)
+
+    model: Mapped[str] = mapped_column(String(60), default="")
+    # PostgreSQL refuse une valeur plus longue que la colonne (SQLite non) : llm.PROMPT_VERSION <= 10 car.
+    prompt_version: Mapped[str] = mapped_column(String(10), default="")
+
+    patient: Mapped[Patient] = relationship(back_populates="consultations")
+
+
+class AuditLog(Base):
+    """Qui a fait quoi, quand. Ne contient JAMAIS de contenu médical."""
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int | None] = mapped_column(index=True)
+    action: Mapped[str] = mapped_column(String(40))
+    entity: Mapped[str] = mapped_column(String(30))
+    entity_id: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

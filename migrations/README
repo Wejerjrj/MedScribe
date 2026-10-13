@@ -1,0 +1,137 @@
+# 🩺 MedScribe
+
+Assistant de documentation médicale **100 % local** : le praticien enregistre (ou dicte) sa consultation, une IA qui tourne sur la machine (Whisper + Ollama) rédige un **brouillon** de compte-rendu et d'ordonnance, le praticien **relit, corrige et valide**, puis exporte des PDF. Aucune donnée n'est envoyée à un service externe.
+
+> ⚠️ **Projet de démonstration — pas un dispositif médical.** Ne saisissez jamais de vraies données de patients dans une instance non conforme (voir [Conformité](#conformité-et-limites)). L'IA produit un brouillon : le praticien reste responsable de tout contenu validé.
+
+## Ce qui le distingue
+
+- **Humain dans la boucle** : rien n'est exportable tant que le praticien n'a pas validé ; une consultation validée est verrouillée.
+- **IA contrôlée, pas crue sur parole** : le modèle doit citer *mot pour mot* la phrase qui justifie le motif, le diagnostic et chaque médicament. Le code vérifie ces citations (français, anglais, russe, hébreu) ; tout médicament ou citation non retrouvé dans la transcription est signalé en marge du dossier.
+- **Confidentialité** : transcription (Whisper) et rédaction (Ollama) s'exécutent localement ; l'audio est supprimé du serveur dès le traitement terminé.
+- **Évalué** : un jeu de consultations synthétiques (avec des *pièges* : aucune prescription, traitement habituel du patient, symptôme nié) mesure les hallucinations à chaque changement de prompt ou de modèle.
+- **Sécurité by design** : isolation par médecin, données de santé chiffrées au repos, journal d'audit sans contenu médical, limitation de débit, CSP stricte, droit à l'effacement et à la portabilité.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B[Navigateur<br/>HTML/JS sans dépendance] -->|JWT| A[FastAPI]
+    A --> R[Routeurs<br/>auth · patients · consultations]
+    R -->|audio, en arrière-plan| W[Whisper<br/>transcription locale]
+    W --> L[llm.py<br/>sortie structurée Pydantic<br/>+ vérification d'ancrage]
+    R -->|texte| L
+    L --> O[(Ollama<br/>llama3.2)]
+    R --> D[(PostgreSQL / SQLite<br/>champs de santé chiffrés Fernet)]
+    R --> P[pdf.py<br/>ReportLab]
+    R --> U[audit_logs]
+```
+
+Une consultation audio est créée immédiatement à l'état `processing`, analysée en arrière-plan, puis passe à `draft` (à relire) ou `error`. L'interface interroge l'API toutes les 2,5 s ; si le serveur redémarre pendant une analyse, la consultation est automatiquement marquée en erreur.
+
+| Dossier | Rôle |
+|---|---|
+| `app/` | API FastAPI, modèles SQLAlchemy 2, sécurité, IA, PDF, interface (`app/static`) |
+| `migrations/` | Migrations Alembic |
+| `tests/` | Tests (API, isolation, chiffrement, ancrage IA, évaluation) |
+| `evals/` | Jeu d'évaluation de l'IA et métriques |
+| `docs/BUSINESS.md` | Positionnement, conformité, plan de lancement |
+
+## Démarrage rapide
+
+### Prérequis (IA locale)
+
+1. **Ollama** : <https://ollama.com>, puis `ollama pull llama3.2` et laisser `ollama serve` tourner.
+2. **ffmpeg** (lecture de l'audio par Whisper) : `winget install ffmpeg` / `brew install ffmpeg` / `apt install ffmpeg`. Déjà inclus dans l'image Docker.
+3. Au premier enregistrement, Whisper télécharge son modèle (~460 Mo pour `small`) ; la transcription CPU d'une consultation prend de 1 à 3 minutes.
+
+### Sans IA (IA simulée, données fictives)
+
+```bash
+cp .env.example .env
+# Génère les deux clés et colle-les dans .env :
+python -c "import secrets; print(secrets.token_urlsafe(48))"                               # SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # ENCRYPTION_KEY
+# Dans .env : LLM_BACKEND=stub  et  DEMO_MODE=true
+
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+Ouvre http://localhost:8000 — compte démo : `demo@medscribe.dev` / `demo-medscribe`.
+
+### Avec l'IA locale
+
+Dans `.env` : `LLM_BACKEND=local`, `OLLAMA_URL=http://localhost:11434`, `OLLAMA_MODEL=llama3.2`, `WHISPER_MODEL=small` (`tiny`/`base` plus rapides, `medium` plus précis). Le reste est identique.
+
+### Avec Docker (PostgreSQL)
+
+```bash
+cp .env.example .env   # remplir SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD
+ollama serve           # sur la machine hôte (le conteneur l'atteint via host.docker.internal)
+docker compose up --build
+```
+L'image est multi-étapes, tourne en utilisateur non-root, applique les migrations au démarrage et expose un healthcheck (`/api/health`). Le modèle Whisper est conservé dans un volume (`whispercache`).
+
+## Tests, lint, évaluation
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+pytest --cov=app
+
+python -m evals.run_eval --repeat 3   # qualité de l'IA (Ollama lancé)
+```
+
+### Résultats d'évaluation de l'IA
+
+> À compléter : lance la commande ci-dessus et colle le tableau produit. Refais-le à chaque changement de modèle ou de `PROMPT_VERSION`.
+
+## API (extrait)
+
+Documentation interactive : `/docs`.
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| POST | `/api/auth/register`, `/api/auth/login` | Compte praticien, jeton JWT |
+| GET/POST | `/api/patients` | Liste (recherche `?q=`) / création |
+| GET/DELETE | `/api/patients/{id}` | Fiche / effacement (RGPD art. 17) |
+| GET | `/api/patients/{id}/export` | Portabilité (RGPD art. 20) |
+| POST | `/api/patients/{id}/consultations/text` | Génère un brouillon (synchrone, 201) |
+| POST | `/api/patients/{id}/consultations/audio` | Démarre l'analyse en arrière-plan (202, statut `processing`) |
+| GET | `/api/consultations/{id}` | Lecture / suivi du statut (`processing` → `draft` \| `error`) |
+| PATCH | `/api/consultations/{id}` | Le praticien corrige (brouillon uniquement) |
+| POST | `/api/consultations/{id}/validate` | Valide et verrouille |
+| GET | `/api/consultations/{id}/pdf?kind=cr\|ordonnance` | PDF (validée uniquement) |
+| GET | `/api/audit` | Mon journal d'audit |
+
+## Conformité et limites
+
+Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, effacement/portabilité, consentement affiché avant enregistrement, **traitement IA entièrement local** (aucun tiers), audio jamais conservé sur le serveur, pas de contenu médical dans les logs.
+
+Ce qu'il **ne fait pas** (à traiter avant tout usage réel) :
+
+- **Hébergement HDS** et chiffrement du disque/de la base en production.
+- **Nom et prénom du patient sont en clair** en base (pour la recherche) ; *blind index* nécessaire en production.
+- **Clés** : pas de rotation automatique (voir `app/crypto.py`), pas de gestionnaire de secrets. Ne jamais partager `.env`.
+- **Limiteur de débit en mémoire** et **analyses audio en arrière-plan dans le processus API** : à remplacer par Redis + une file de tâches (ex. Celery/RQ) en multi-instances.
+- **Une seule inférence IA à la fois** (verrou) : les demandes simultanées sont mises en file.
+- **Qualité du modèle** : `llama3.2` (3B) est léger ; un modèle plus gros améliore nettement fiabilité et multilinguisme. Le rapport est rédigé en anglais quelle que soit la langue parlée ; les noms de médicaments sont recopiés tels que prononcés, et les citations de contrôle restent dans la langue d'origine.
+- **Pas de double authentification**, pas de réinitialisation de mot de passe, pas de verrouillage de compte.
+- **Statut réglementaire** : un « diagnostic présumé » et une ordonnance générés par IA peuvent relever de la réglementation des dispositifs médicaux. À faire valider par un juriste/consultant réglementaire.
+- Le PDF n'est **pas une ordonnance légale** (pas de signature électronique, pas de logiciel d'aide à la prescription certifié).
+
+## Dépannage
+
+| Symptôme | Cause / solution |
+|---|---|
+| « Le modèle IA local est injoignable » | Ollama n'est pas lancé (`ollama serve`) ou `OLLAMA_URL` est faux. |
+| « Modèle … absent d'Ollama » | `ollama pull <OLLAMA_MODEL>`. |
+| « ffmpeg n'est pas installé » | Installer ffmpeg (voir prérequis). |
+| « Aucune parole exploitable » | Audio vide/silencieux : vérifier le micro. |
+| Analyse bloquée / « Erreur » après redémarrage | Normal : supprimer la tentative et relancer. |
+| Données illisibles après changement de `ENCRYPTION_KEY` | La clé a changé : supprimer `medscribe.db` (démo) ou restaurer l'ancienne clé. |
+
+## Pistes d'évolution
+
+Vérification des médicaments avec la base publique BDPM · diarisation (médecin/patient) · file de tâches et notifications · double authentification · Redis · intégration aux logiciels métiers · application mobile.

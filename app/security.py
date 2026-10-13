@@ -1,0 +1,95 @@
+import hashlib
+import hmac
+import os
+from datetime import UTC, datetime, timedelta
+
+import jwt
+import redis
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.database import get_db
+from app.models import Doctor
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+
+
+# ---------- Mots de passe (scrypt, stdlib : aucune dépendance native) ----------
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    dk = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    return f"scrypt${salt.hex()}${dk.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        _, salt_hex, dk_hex = stored.split("$")
+        dk = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), n=2**14, r=8, p=1, dklen=32)
+        return hmac.compare_digest(dk.hex(), dk_hex)
+    except ValueError:
+        return False
+
+
+# ---------- JWT ----------
+def create_token(doctor_id: int) -> str:
+    s = get_settings()
+    exp = datetime.now(UTC) + timedelta(minutes=s.access_token_minutes)
+    return jwt.encode({"sub": str(doctor_id), "exp": exp}, s.secret_key, algorithm="HS256")
+
+
+def current_doctor(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Doctor:
+    unauthorized = HTTPException(status.HTTP_401_UNAUTHORIZED, "Session invalide ou expirée.",
+                                 headers={"WWW-Authenticate": "Bearer"})
+    try:
+        payload = jwt.decode(token, get_settings().secret_key, algorithms=["HS256"],
+                             options={"require": ["exp", "sub"]})
+        doctor = db.get(Doctor, int(payload["sub"]))
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise unauthorized from None
+    if doctor is None:
+        raise unauthorized
+    return doctor
+
+
+# ---------- Limitation de débit (Redis : centralisé pour architecture multi-instances) ----------
+# Connexion globale à Redis (réutilisée pour chaque requête)
+redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+redis_client = redis.from_url(redis_url, decode_responses=True)
+
+class RateLimiter:
+    def __init__(self, max_calls: int, per_seconds: int):
+        self.max_calls = max_calls
+        self.per_seconds = per_seconds
+
+    def __call__(self, request: Request) -> None:
+        if not get_settings().rate_limit_enabled:
+            return
+            
+        # Récupération de l'IP (gérer les reverse proxy en production avec FORWARDED_ALLOW_IPS)
+        ip = request.client.host if request.client else "unknown"
+        # Clé unique par route et par IP
+        key = f"rate_limit:{request.url.path}:{ip}"
+        
+        try:
+            # Incrémente le compteur atomiquement dans Redis
+            current = redis_client.incr(key)
+            
+            if current == 1:
+                # Si c'est la première requête du cycle, on définit sa durée de vie (TTL)
+                redis_client.expire(key, self.per_seconds)
+                
+            if current > self.max_calls:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS, 
+                    detail="Trop de requêtes, réessayez plus tard."
+                )
+        except redis.RedisError:
+            # Si Redis tombe en panne, on laisse passer la requête (Fail-Open)
+            # pour ne pas bloquer les médecins à cause d'un souci d'infrastructure.
+            pass
+
+# Instanciation inchangée
+login_limiter = RateLimiter(10, 60)
+generate_limiter = RateLimiter(20, 60)

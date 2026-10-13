@@ -1,12 +1,28 @@
 # MedScribe — plan de travail
 
-État au 13/10/2026. On coche au fur et à mesure. Une étape = une session de travail (environ), un commit propre.
+On coche au fur et à mesure. Une étape = un commit propre. **Ce fichier est la source de vérité de l'avancement** :
+une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de travail).
 
-**Constat** : le projet est solide sur le fond (isolation, chiffrement, audit, ancrage IA, évals), mais il est
-**à mi-chemin d'une migration Gemini → Claude** : le code appelle Claude, alors que les tests, le README,
-`.env.example` et les évals parlent encore de Gemini. En l'état, **la suite de tests ne peut pas passer**
-(`conftest.py` force `LLM_BACKEND=gemini`, refusé par `config.py`). Plusieurs fonctions récentes (Jarvis, worker
-Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
+## Où on en est (mis à jour le 13/10/2026, en fin de journée)
+
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée. **211 tests** (sans aucun service externe, ~30 s),
+couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
+**100 %** sur 12 scénarios (~0,03 $/message). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
+révocation, mot de passe oublié).
+
+**Prochaine étape recommandée : 6.5 (archiver au lieu de supprimer)**, puis 6.2 (mise en ligne d'une démo) ou 5.3.
+
+## ✋ À faire par le propriétaire du projet (pas par Claude)
+- [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
+- [ ] **GitHub** (0.2) : créer un dépôt **privé** vide, puis donner son adresse à Claude pour le relier et pousser.
+- [ ] **Docker Desktop** : le relancer (il ne démarrait plus ; son processus a été arrêté par erreur le 13/10).
+  Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
+- [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
+- [ ] **Tester dans le navigateur** (`uvicorn app.main:app --reload` puis http://localhost:8000) — jamais vérifié à l'œil :
+  confirmation de suppression par Jarvis (3.2), documents rédigés affichés (3.5), surlignage jaune des actions de
+  Jarvis, mise en forme gras/listes du chat (5.7), page « Mon compte » (préférences, mot de passe, 2FA avec un vrai
+  téléphone : 6.3b, 6.4, 6.3f), déconnexion après 15 min d'inactivité (6.3c), « Mot de passe oublié » (6.3e).
+- [ ] **Hors code** (6.3d) : hébergeur HDS, contrats, AIPD, avis réglementaire, juriste (6.5), assurance.
 
 ---
 
@@ -185,16 +201,20 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   sans), URL avec mot de passe pour l'API et le worker (vérifié : lue par redis-py et Celery), healthcheck Redis.
   PostgreSQL n'était pas exposé. Seul le port 8000 reste publié → en production, le mettre derrière un reverse proxy
   HTTPS (à prévoir avec le déploiement, 6.2). `docker compose config` validé ; conteneurs non lancés (Docker Desktop HS).
-- [ ] **5.2** Image Docker plus légère (torch + sentence-transformers + chromadb pèsent lourd) : image API sans Whisper, image worker avec.
+- [ ] **5.2** Image Docker plus légère : torch, sentence-transformers et chromadb ont déjà été retirés (4.1, ~540 Mo).
+  Reste : image API sans faster-whisper ni ffmpeg, image worker avec. Bloqué tant que Docker ne fonctionne pas sur le PC.
 - [x] **5.7** Jarvis répond parfois en Markdown (`**gras**`) mais le chat affiche le texte brut : le médecin voit des
   astérisques. Consigne « texte simple » dans le prompt de Jarvis, ou rendu minimal et sûr du gras/des listes.
   Fait : `richText()` dans le chat (gras, listes, titres affichés en gras), construit en nœuds DOM sans HTML brut ;
   consigne de mise en forme dans le prompt de Jarvis ; test anti-injection précisé (`.innerHTML`, `.outerHTML`,
   `insertAdjacentHTML`, `document.write`). 199 ✓. ⚠️ Rendu à vérifier dans le navigateur.
-- [ ] **5.3** Front : sortir les styles inline de Jarvis vers `style.css`, états de chargement et d'erreur, affichage mobile.
+- [ ] **5.3** Front : sortir les styles inline de Jarvis vers `style.css` (ses couleurs blanches écrites en dur le
+  rendent **illisible en mode sombre**, alors que le reste de l'interface le gère), états de chargement et d'erreur,
+  affichage tablette/mobile. Nécessite une vérification à l'œil par le propriétaire.
 
 ## Phase 6 — Produit (dépend de tes choix, voir questions)
-- [ ] **6.1** Choix du marché : France (BDPM, RPPS) et/ou Israël (hébreu, RTL dans l'UI et les PDF, base israélienne).
+- [ ] **6.1** Marché **France** (décidé, voir Décisions). Reste : base officielle BDPM à jour et rafraîchissable
+  (aujourd'hui `app/data/medicaments.txt` mêle libellés BDPM et noms israéliens), contrôle du format RPPS (11 chiffres).
 - [ ] **6.2** Démo en ligne (mode `stub` ou clé limitée), vidéo de 2 minutes, README final.
 - [x] **6.4** Préférences de rédaction par médecin (style, abréviations, structure du compte-rendu) : la colonne chiffrée
   `doctors.prompt_personnalise` existe déjà mais n'est ni modifiable (pas d'API/UI) ni utilisée. Argument de vente possible
@@ -213,7 +233,7 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
     `LOGIN_LOCK_MINUTES`), bon mot de passe refusé pendant le verrou, compteur remis à zéro au succès, même message
     d'erreur dans tous les cas (pas d'énumération des comptes), journal : `login_failed` (visible du médecin),
     `account_locked`, `login_refused_locked`. Migration `a1b2c3d4e5f6` testée (montée/descente, `alembic check`). 165 ✓.
-  - [ ] **6.3b** Double authentification (TOTP : code à 6 chiffres, Google Authenticator & co).
+  - [x] **6.3b** Double authentification (TOTP : code à 6 chiffres, Google Authenticator & co).
     Serveur fait (`app/totp.py`, routes `/api/auth/2fa/setup|enable|disable`, champ `otp` au login) : activation en
     deux temps (QR code SVG puis 1er code), 10 codes de secours à usage unique stockés en empreintes, secret chiffré,
     anti-rejeu, tolérance ±30 s, codes faux comptés pour le verrouillage, désactivation = mot de passe + code.

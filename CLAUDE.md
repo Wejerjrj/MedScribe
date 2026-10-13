@@ -37,6 +37,29 @@ ruff check .
 pytest --cov=app
 alembic upgrade head && uvicorn app.main:app --reload
 docker compose up --build          # api + worker + postgres + redis
-python -m evals.run_eval --repeat 3
+python -m evals.run_eval --repeat 3                     # comptes-rendus (vraie API, payant)
+python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (vraie API, payant)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.
+
+## Méthode de travail (demandée par le propriétaire)
+- **Commencer chaque session par `ROADMAP.md`** : état, actions en attente côté propriétaire, prochaine étape.
+- **Une étape de la ROADMAP à la fois** : coder → tester → cocher l'étape dans ROADMAP.md avec une note (ce qui a
+  été fait, chiffres, limites) → **un commit** en français expliquant le pourquoi → résumé au propriétaire →
+  proposer l'étape suivante et attendre son accord.
+- Prouver un bug par un test qui échoue avant de le corriger ; un bug connu non corrigé = `xfail(strict=True)`.
+- **Les évaluations appellent la vraie API et coûtent de l'argent : toujours annoncer le coût et demander l'accord**
+  avant de les lancer (`--only` pour ne rejouer que quelques cas). Les tests, eux, n'appellent jamais la vraie API
+  (faux serveur Claude : fixture `claude` de `tests/conftest.py`).
+- Toute modification du prompt d'extraction → incrémenter `PROMPT_VERSION` puis re-mesurer.
+- Nouvelle colonne → migration Alembic écrite à la main, testée en montée/descente + `alembic check` sur une base
+  jetable, puis appliquée à la base locale (`alembic upgrade head`).
+- Le front n'a jamais été vu dans un navigateur par Claude : `tests/test_frontend.py` vérifie au moins la syntaxe de
+  `app.js` ; signaler au propriétaire ce qui reste à valider à l'œil.
+
+## Pièges connus de cet environnement (Windows + OneDrive)
+- Pour modifier du code contenant `\n` ou des antislashs, utiliser l'outil d'édition, **pas** un script Python dans
+  un heredoc bash (les `\n` y deviennent de vrais retours à la ligne et cassent les chaînes).
+- OneDrive peut verrouiller un fichier pendant un test (`OSError: [Errno 22]`) : relancer.
+- Le port 6379 peut être tenu par Docker Desktop sans répondre : les tests ne dépendent d'aucun Redis réel.
+- Avant d'arrêter un processus par son port, vérifier son nom (un `Stop-Process` a déjà tué Docker Desktop).

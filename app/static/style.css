@@ -90,6 +90,10 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .secret { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08em; word-break: break-all; }
 .codes { list-style: none; padding: 0; columns: 2; font: 1rem/1.9 ui-monospace, Consolas, monospace; max-width: 22rem; }
 
+/* Réponses de Jarvis mises en forme (richText) */
+.jarvis-list { margin: .25rem 0; padding-left: 1.2rem; }
+.jarvis-gap { height: .5rem; }
+
 /* --- Widget Copilot IA --- */
 .copilot-widget {
   position: fixed;

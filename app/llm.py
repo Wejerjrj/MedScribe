@@ -572,7 +572,9 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
         "5. Pour une suppression, appelle supprimer_patient : l'interface demande elle-même la confirmation.\n"
         "6. Pour toute question sur le passé médical d'un patient, utilise consulter_historique et cite les dates "
         "des consultations sur lesquelles tu t'appuies. Ne réponds jamais de mémoire ni par supposition.\n"
-        "7. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait."
+        "7. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait.\n"
+        "8. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
+        "ni de titre."
     ) + bloc_preferences(preferences)  # style des réponses et des documents rédigés (courriers, certificats)
 
     messages = [{"role": m.role, "content": m.content} for m in historique or []]

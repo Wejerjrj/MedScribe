@@ -763,6 +763,33 @@ async function viewConsultation(main, id) {
 }
 
 // ---------- JARVIS : L'AGENT IA GLOBAL ----------
+// Mise en forme minimale des réponses de Jarvis : **gras**, listes « - » et titres « ## » (affichés en gras).
+// Construit des nœuds DOM, jamais d'innerHTML : le texte reste du texte, aucune balise ne peut être injectée.
+function inlineBold(line) {
+  const parts = String(line).split("**");
+  if (parts.length % 2 === 0) { const last = parts.pop(); parts[parts.length - 1] += "**" + last; } // « ** » orphelin
+  return parts.map((p, i) => (i % 2 === 1 ? h("strong", {}, p) : p));
+}
+
+function richText(text) {
+  const out = [];
+  let list = null;
+  for (const line of String(text || "").split("\n")) {
+    const item = /^\s*(?:[-•]|\*(?!\*))\s+(.*)$/.exec(line);
+    if (item) {
+      if (!list) { list = h("ul", { class: "jarvis-list" }); out.push(list); }
+      list.append(h("li", {}, inlineBold(item[1])));
+      continue;
+    }
+    list = null;
+    const titre = /^\s*#{1,6}\s+(.*)$/.exec(line);
+    if (titre) out.push(h("div", {}, h("strong", {}, titre[1])));
+    else if (line.trim()) out.push(h("div", {}, inlineBold(line)));
+    else out.push(h("div", { class: "jarvis-gap" }));
+  }
+  return out;
+}
+
 function initJarvis() {
   if (document.getElementById("jarvis-widget")) return; // Évite les doublons
 
@@ -795,7 +822,7 @@ function initJarvis() {
       style: `padding: 10px 15px; border-radius: 15px; max-width: 85%; font-size: 0.95em; line-height: 1.4; box-shadow: 0 1px 2px rgba(0,0,0,0.05); ` + 
              (isAI ? "background: #ffffff; color: #333; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #e2e8f0;" 
                    : "background: #0f172a; color: #fff; align-self: flex-end; border-bottom-right-radius: 2px;")
-    }, text);
+    }, role === "ai" ? richText(text) : text); // seul Jarvis met en forme ; le texte du médecin reste brut
     msgBox.append(msgBubble);
     msgBox.scrollTop = msgBox.scrollHeight;
   };

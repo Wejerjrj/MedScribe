@@ -15,6 +15,9 @@ def test_app_js_is_valid_javascript():
     esprima.parseScript(re.sub(r"catch\s*\{", "catch (_e) {", source))
 
 
-def test_no_inner_html_in_frontend():
-    """Règle du projet : jamais d'innerHTML (risque d'injection de code via les données des patients)."""
-    assert "innerHTML" not in (STATIC / "app.js").read_text(encoding="utf-8").replace("Aucun innerHTML", "")
+def test_no_html_injection_sinks_in_frontend():
+    """Règle du projet : jamais d'insertion de HTML brut (risque d'injection de code via les données des patients).
+    Tout passe par h() / textContent. On cherche les usages dans le code, pas les mentions dans les commentaires."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    for dangereux in (".innerHTML", ".outerHTML", "insertAdjacentHTML", "document.write"):
+        assert dangereux not in source, dangereux

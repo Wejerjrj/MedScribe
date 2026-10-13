@@ -186,8 +186,11 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   PostgreSQL n'était pas exposé. Seul le port 8000 reste publié → en production, le mettre derrière un reverse proxy
   HTTPS (à prévoir avec le déploiement, 6.2). `docker compose config` validé ; conteneurs non lancés (Docker Desktop HS).
 - [ ] **5.2** Image Docker plus légère (torch + sentence-transformers + chromadb pèsent lourd) : image API sans Whisper, image worker avec.
-- [ ] **5.7** Jarvis répond parfois en Markdown (`**gras**`) mais le chat affiche le texte brut : le médecin voit des
+- [x] **5.7** Jarvis répond parfois en Markdown (`**gras**`) mais le chat affiche le texte brut : le médecin voit des
   astérisques. Consigne « texte simple » dans le prompt de Jarvis, ou rendu minimal et sûr du gras/des listes.
+  Fait : `richText()` dans le chat (gras, listes, titres affichés en gras), construit en nœuds DOM sans HTML brut ;
+  consigne de mise en forme dans le prompt de Jarvis ; test anti-injection précisé (`.innerHTML`, `.outerHTML`,
+  `insertAdjacentHTML`, `document.write`). 199 ✓. ⚠️ Rendu à vérifier dans le navigateur.
 - [ ] **5.3** Front : sortir les styles inline de Jarvis vers `style.css`, états de chargement et d'erreur, affichage mobile.
 
 ## Phase 6 — Produit (dépend de tes choix, voir questions)

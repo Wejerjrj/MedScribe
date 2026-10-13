@@ -344,3 +344,10 @@ def test_jarvis_empty_search_is_an_error(client, auth, claude):
     claude.replies += [tour_outils(appel_outil("rechercher_patient_par_nom", recherche="  ")), tour_texte("?")]
     chat(client, auth, "Cherche")
     assert claude.last["body"]["messages"][-1]["content"][0]["is_error"]
+
+
+def test_jarvis_is_told_which_formatting_the_chat_displays(client, auth, claude):
+    """Le chat n'affiche que le gras et les listes : Jarvis doit le savoir (sinon le médecin voit des symboles bruts)."""
+    claude.replies.append(tour_texte("Bonjour."))
+    chat(client, auth, "Bonjour")
+    assert "**gras**" in claude.last["body"]["system"] and "listes" in claude.last["body"]["system"]

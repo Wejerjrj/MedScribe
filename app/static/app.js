@@ -119,7 +119,7 @@ function profilPanel() {
       e.preventDefault();
       try {
         me = await api("/auth/profil", { method: "PUT", json: profil.valeurs() });
-        carteMedecin(); // nom et spécialité en bas du menu
+        carteMedecin(); // nom et spécialité du menu du compte
         flash(msg, "Profil enregistré.", "ok");
       } catch (err) { flash(msg, err.message, "err"); }
     } }, profil.champs, msg, h("button", { class: "btn", type: "submit" }, "Enregistrer mon profil")));
@@ -243,21 +243,17 @@ function renderShell() {
   $app.replaceChildren(h("div", { class: "shell" },
     h("header", { class: "topbar" },
       h("button", { class: "menu-btn", type: "button", "aria-label": "Ouvrir le menu", onclick: () => menu(true) }, "☰"),
-      marque()),
+      marque(), compteMenu()),
     h("nav", { class: "side", "aria-label": "Menu principal" },
       h("div", { class: "side-head" }, marque(),
         h("button", { class: "menu-close", type: "button", "aria-label": "Fermer le menu", onclick: () => menu(false) }, "✕")),
       search,
       h("button", { class: "btn side-new", onclick: () => { location.hash = "#/new"; } }, "+ Nouveau patient"),
       h("div", { class: "side-label", id: "plist-titre" }, "Patients"),
-      h("ul", { class: "plist", id: "plist", "aria-labelledby": "plist-titre" }),
-      h("div", { class: "side-foot" },
-        h("div", { class: "side-doc", id: "side-doc" }),
-        h("div", { class: "side-links" },
-          h("button", { class: "side-link", type: "button", onclick: () => { location.hash = "#/securite"; } }, "Mon compte"),
-          h("button", { class: "side-link", type: "button", onclick: () => logout() }, "Déconnexion")))),
+      h("ul", { class: "plist", id: "plist", "aria-labelledby": "plist-titre" })),
     h("div", { class: "voile", onclick: () => menu(false) }),
-    h("main", { class: "main", id: "main" })));
+    // Compte du médecin : discret, en haut à droite (usage courant ; ce n'est pas ce qu'il consulte au quotidien).
+    h("div", { class: "contenu" }, h("div", { class: "barre-haut" }, compteMenu()), h("main", { class: "main", id: "main" }))));
   carteMedecin();
   loadPatients();
   route();
@@ -266,11 +262,32 @@ function renderShell() {
 
 const marque = () => h("span", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }, "M"), "MedScribe");
 
-// Médecin connecté, en bas du menu (mis à jour quand il modifie son profil).
-function carteMedecin() {
-  const el = document.getElementById("side-doc");
-  if (el && me) el.replaceChildren(h("strong", {}, "Dr " + me.full_name), h("span", {}, me.specialty || ""));
+// Menu du compte (en haut à droite) : nom du médecin, « Mon compte », « Déconnexion ». <details> natif : s'ouvre au
+// clic, se referme quand on clique ailleurs ou qu'on change de page.
+function compteMenu() {
+  return h("details", { class: "compte" },
+    h("summary", { "aria-label": "Mon compte" },
+      h("span", { class: "avatar petit compte-init", "aria-hidden": "true" }), h("span", { class: "compte-nom" })),
+    h("div", { class: "compte-menu" },
+      h("p", { class: "compte-id" }, h("strong", { class: "compte-nom" }), h("span", { class: "compte-spec" })),
+      h("button", { type: "button", onclick: () => { location.hash = "#/securite"; } }, "Mon compte"),
+      h("button", { type: "button", onclick: () => logout() }, "Déconnexion")));
 }
+
+// Nom du médecin dans le menu du compte (mis à jour quand il modifie son profil).
+function carteMedecin() {
+  if (!me) return;
+  const mots = me.full_name.split(/\s+/).filter(Boolean);
+  document.querySelectorAll(".compte-nom").forEach((el) => { el.textContent = "Dr " + me.full_name; });
+  document.querySelectorAll(".compte-spec").forEach((el) => { el.textContent = me.specialty || ""; });
+  document.querySelectorAll(".compte-init").forEach((el) => {
+    el.textContent = ((mots[0] || "")[0] || "") + ((mots.length > 1 ? mots[mots.length - 1] : "")[0] || "");
+  });
+}
+
+document.addEventListener("click", (e) => {
+  document.querySelectorAll("details.compte[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+});
 
 const initiales = (p) => ((p.prenom || "")[0] || "") + ((p.nom || "")[0] || "");
 function age(dateNaissance) {
@@ -319,6 +336,7 @@ async function route() {
   const [, kind, id] = location.hash.split("/");
   const shell = document.querySelector(".shell");
   if (shell) shell.classList.remove("menu-ouvert"); // petit écran : le tiroir se ferme quand on change de page
+  document.querySelectorAll("details.compte").forEach((d) => { d.open = false; });
   // Rendu dans un conteneur détaché : si l'utilisateur navigue pendant le chargement, ce rendu périmé est jeté
   // au lieu de s'empiler dans la page.
   const stage = h("div", {});
@@ -348,21 +366,10 @@ function enTete(titre, sousTitre, ...actions) {
 
 function viewAccueil(main) {
   const jour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const carte = (titre, texte, action) => h("button", { class: "carte", type: "button", onclick: action },
-    h("strong", {}, titre), h("span", {}, texte));
-  main.append(enTete(`Bonjour Dr ${me.full_name}`, jour.charAt(0).toUpperCase() + jour.slice(1)));
-  // Compte créé avant l'étape 7.4 : sans profil, les PDF et les documents de Jarvis restent incomplets.
-  if (!me.profil_complet) main.append(h("div", { class: "panel note-panel", role: "note" },
-    h("p", {}, "Complétez votre profil professionnel (adresse du cabinet, téléphone) : il apparaît sur vos PDF "
-      + "et Jarvis s'en sert pour remplir certificats et courriers."),
-    h("button", { class: "btn", onclick: () => { location.hash = "#/securite"; } }, "Compléter mon profil")));
-  main.append(h("div", { class: "cartes" },
-    carte("+ Nouveau patient", "Créer un dossier : identité, allergies, antécédents.", () => { location.hash = "#/new"; }),
-    carte("Jarvis", "Votre assistant : prescrire, rédiger un certificat, retrouver l'historique d'un patient.",
-      () => { const fab = document.querySelector(".jarvis-fab"); if (fab) fab.click(); }),
-    carte("Mon compte", "Profil professionnel, mot de passe, double authentification, archives.",
-      () => { location.hash = "#/securite"; })),
-    h("p", { class: "who" }, "Choisissez un patient dans le menu de gauche pour ouvrir son dossier."));
+  main.append(enTete(`Bonjour Dr ${me.full_name}`, jour.charAt(0).toUpperCase() + jour.slice(1)),
+    h("div", { class: "panel accueil" },
+      h("p", {}, "Choisissez un patient dans le menu de gauche pour ouvrir son dossier, ou créez-en un nouveau."),
+      h("button", { class: "btn", onclick: () => { location.hash = "#/new"; } }, "+ Nouveau patient")));
 }
 
 // ---------- Mon compte : préférences de rédaction, mot de passe, double authentification ----------

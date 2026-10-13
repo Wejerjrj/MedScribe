@@ -35,7 +35,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 @media (prefers-color-scheme: dark) {
   :root { --nav-bg: #0b1620; --nav-ink: #e6edf3; --nav-muted: #8296a6; --shadow: none; }
 }
-.shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; }
+.shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-content: start; min-height: 100vh; }
 .topbar { display: none; }
 .side { position: sticky; top: var(--bandeau, 0px); height: calc(100vh - var(--bandeau, 0px)); background: var(--nav-bg); color: var(--nav-ink); padding: 1rem .85rem;
         display: flex; flex-direction: column; gap: .7rem; border-right: 1px solid var(--nav-line); }
@@ -60,15 +60,25 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .pl-txt { display: flex; flex-direction: column; min-width: 0; }
 .pl-nom { font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-meta { font-size: .75rem; color: var(--nav-muted); }
-.side-foot { border-top: 1px solid var(--nav-line); padding-top: .75rem; }
-.side-doc { display: flex; flex-direction: column; padding: 0 .35rem .55rem; font-size: .88rem; }
-.side-doc span { color: var(--nav-muted); font-size: .8rem; }
-.side-links { display: flex; gap: .35rem; }
-.side-link { flex: 1; background: none; border: 1px solid var(--nav-line); color: var(--nav-ink); border-radius: 6px;
-             padding: .38rem .5rem; cursor: pointer; font-size: .82rem; }
-.side-link:hover { background: var(--nav-hover); }
 .voile { display: none; }
-.main { padding: 1.75rem clamp(1rem, 3vw, 2.5rem) 6rem; width: 100%; max-width: 1240px; min-width: 0; }
+.contenu { min-width: 0; }
+/* Compte du médecin : en petit, en haut à droite */
+.barre-haut { display: flex; justify-content: flex-end; padding: .9rem clamp(1rem, 3vw, 2.5rem) 0; max-width: 1240px; }
+.compte { position: relative; }
+.compte summary { list-style: none; display: flex; align-items: center; gap: .5rem; cursor: pointer; padding: .3rem .6rem .3rem .3rem;
+                  border-radius: 99px; border: 1px solid var(--line); background: var(--paper); font-size: .85rem; }
+.compte summary::-webkit-details-marker { display: none; }
+.compte summary:hover, .compte[open] summary { border-color: var(--accent); }
+.avatar.petit { width: 26px; height: 26px; font-size: .68rem; background: var(--accent); color: var(--accent-ink); }
+.compte-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 300; min-width: 220px; background: var(--paper);
+               color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .15); padding: .4rem; }
+.compte-id { display: flex; flex-direction: column; margin: 0; padding: .5rem .6rem .6rem; border-bottom: 1px solid var(--line); font-size: .88rem; }
+.compte-id span { color: var(--muted); font-size: .8rem; }
+.compte-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: .5rem .6rem; border-radius: 6px; cursor: pointer; }
+.compte-menu button:hover { background: var(--bg); }
+.accueil { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; max-width: 760px; }
+.accueil p { margin: 0; }
+.main { padding: .5rem clamp(1rem, 3vw, 2.5rem) 6rem; width: 100%; max-width: 1240px; min-width: 0; }
 .who { font-size: .85rem; color: var(--muted); }
 .empty { color: var(--muted); margin-top: 20vh; text-align: center; }
 
@@ -79,14 +89,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .lien-retour { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; margin-bottom: .9rem; font-weight: 600; font-size: .9rem; }
 .lien-retour:hover { text-decoration: underline; }
 
-/* Accueil */
-.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; margin: 1rem 0 1.25rem; }
-.carte { text-align: left; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.2rem;
-         cursor: pointer; display: flex; flex-direction: column; gap: .35rem; box-shadow: var(--shadow); }
-.carte strong { color: var(--accent); font-size: 1.02rem; }
-.carte span { color: var(--muted); font-size: .9rem; }
-.carte:hover { border-color: var(--accent); }
-.note-panel { border-color: var(--warn-ink); background: var(--warn-bg); color: var(--warn-ink); }
 
 /* Fiche patient : en-tête, puis consultation (gauche) et dossier permanent (droite) */
 .fiche-tete { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
@@ -174,9 +176,14 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
           transition: transform .2s ease; }
   .menu-ouvert .side { transform: none; box-shadow: 0 0 30px rgba(0, 0, 0, .35); }
   .menu-close { display: block; }
+  .barre-haut { display: none; }
+  .topbar .compte { margin-left: auto; }
+  .topbar .compte-nom { display: none; }
+  .topbar .compte summary { background: transparent; border-color: var(--nav-line); color: var(--nav-ink); }
   .menu-ouvert .voile { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 150; }
   .grid2 { grid-template-columns: minmax(0, 1fr); }
   .main { padding-top: 1.1rem; }
+  .compte-id .compte-nom { display: block; }
   .barre-actions { padding-right: 84px; } /* place pour le bouton de Jarvis */
 }
 @media (prefers-reduced-motion: reduce) { .side { transition: none; } }

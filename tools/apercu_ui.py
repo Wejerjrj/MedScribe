@@ -103,6 +103,12 @@ def _parcours(page, url: str):
         page.locator(".clist button").first.evaluate("b => b.click()")
         page.wait_for_selector(".paper")
 
+    def menu_compte():
+        page.evaluate("location.hash = '#/'")
+        page.wait_for_selector("#plist li button")
+        page.locator("details.compte summary:visible").first.click()
+        page.wait_for_selector(".compte[open] .compte-menu")
+
     def menu():
         """Petit écran : le menu s'ouvre en tiroir (bouton ☰). Rien à capturer si le menu est déjà affiché à gauche."""
         page.evaluate("location.hash = '#/'")
@@ -117,7 +123,8 @@ def _parcours(page, url: str):
         page.locator(".jarvis-fab").evaluate("b => b.click()")
         page.wait_for_selector(".jarvis-panel:not([hidden])")
 
-    return [("connexion", connexion), ("accueil", accueil), ("menu", menu), ("patient", patient), ("modifier", modifier),
+    return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
+            ("patient", patient), ("modifier", modifier),
             ("consultation", consultation),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("jarvis", jarvis)]

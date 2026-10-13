@@ -398,6 +398,11 @@ liste des patients devrait être à gauche comme un menu. »
   bandeau de démo fixe. Corrigés en route : bouton « Envoyer » de Jarvis coupé, étiquette « Validée » étirée, bouton
   de Jarvis invisible en mode sombre. Vérifié sur les captures (1440, 1024, 800, 390 px, sombre). 339 ✓.
   ⚠️ À valider par le propriétaire sur son écran (goût, habitudes) : itérations possibles.
+  Retours du propriétaire (14/10) appliqués : plus de bandeau « Complétez votre profil » (le profil est obligatoire
+  à l'inscription ; le compte de démo local, créé avant 7.4, a reçu des coordonnées fictives) ; plus de carte
+  « Jarvis » (doublon de l'icône) ni de carte « Mon compte » sur l'accueil ; le compte passe **en petit en haut à
+  droite** (pastille avec initiales : nom, spécialité, « Mon compte », « Déconnexion »), dans la barre ☰ sur
+  téléphone. Corrigé en route : barre du haut étirée sur téléphone quand la page est courte.
 - [ ] **8.2** (proposé) La liste des patients du menu renvoie le dossier médical complet de **chaque** patient
   (allergies, n° de sécurité sociale...) alors qu'elle n'affiche que nom, âge et sexe : renvoyer une version allégée
   (minimisation des données, RGPD).

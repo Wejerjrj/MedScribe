@@ -24,6 +24,9 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - `app/routers/medicaments.py` : base `app/data/medicaments.txt` (~14 000 médicaments à AMM active, générée depuis la
   BDPM officielle par `python -m app.data.maj_bdpm` ; ne pas l'éditer à la main), autocomplétion et `est_medicament_valide`.
 - Front : `app/static/app.js`, JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte.
+- Agenda (`app/routers/agenda.py`) : rendez-vous stockés en **UTC** ; le navigateur envoie son fuseau (`?fuseau=`,
+  le PC de dev est à l'heure d'Israël !) et des heures exactes (`toISOString`) ; « aujourd'hui » se calcule dans ce
+  fuseau (Paris par défaut). Ne jamais comparer des heures sans fuseau.
 
 ## Invariants à respecter
 - Isolation par médecin : tout accès passe par `get_patient_or_404` / `_get_consultation` (même 404 qu'un id inexistant).

@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 en cours (9.1). **379 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 en cours (9.1, 9.2). **386 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -440,10 +440,18 @@ chaque création / modification / annulation journalisée (sans contenu).
   d'un patient archivé masqués, supprimés avec le patient ; inclus dans l'export RGPD du patient ; journal
   `rdv_create/update/delete`. 26 tests (midi avec un rendez-vous en cours, soir → « Demain », vendredi soir →
   « Lundi 19 octobre », 23 h 50, heure d'hiver, jours de Paris vs UTC). 379 ✓. Pas encore d'écran (9.2).
-- [ ] **9.2 L'accueil : « Prochains rendez-vous ».** Au centre de l'accueil, une frise de la journée : heure,
+- [x] **9.2 L'accueil : « Prochains rendez-vous ».** Au centre de l'accueil, une frise de la journée : heure,
   patient (initiales, nom), motif, durée ; le rendez-vous en cours et le suivant mis en avant (« En cours »,
   « Dans 25 min ») ; clic → dossier du patient ; bouton « + Rendez-vous » (fenêtre : patient existant cherché par
   son nom ou nouveau patient, date, heure, durée, motif) ; modifier / annuler ; état vide soigné. Captures.
+  Fait : frise de la journée (heure, durée, initiales, nom, motif ; « En cours » et « Dans 35 min » mis en avant,
+  « Nouveau patient » pour une personne sans dossier), rafraîchie chaque minute ; clic → dossier ; fenêtre native
+  (Échap) : patient cherché par son nom ou nouveau patient, date, heure, durée, motif, erreur de chevauchement
+  affichée, « Annuler le rendez-vous ». 🔴 **Corrigé en route grâce aux captures : décalage horaire.** Le PC de
+  développement est à l'heure d'Israël : un rendez-vous « en cours » apparaissait « demain ». L'agenda suit
+  désormais le **fuseau de l'appareil du médecin** (`?fuseau=`, heures exactes envoyées), Paris par défaut ;
+  6 tests de fuseau. Corrigé aussi : une fenêtre ouverte survivait au changement de page. Outil de captures :
+  rendez-vous de démo autour de l'heure actuelle + 2 parcours réels (chevauchement refusé, modification).
 - [ ] **9.3 Le calendrier du mois.** Icône 📅 dans le menu de gauche → page « Agenda » : grille du mois
   (aujourd'hui en évidence, rendez-vous de chaque jour), mois précédent / suivant, clic sur un jour → ses
   rendez-vous (ajouter, modifier, annuler) ; sur téléphone, une liste par jour. Captures.

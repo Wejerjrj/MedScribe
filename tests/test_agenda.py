@@ -34,7 +34,8 @@ def periode(client, auth, debut="2026-10-01", fin="2026-10-31"):
 def maintenant(monkeypatch):
     """Fixe « maintenant » (heure de Paris) pour la règle des prochains rendez-vous."""
     def regler(texte):
-        monkeypatch.setattr(agenda, "maintenant", lambda: datetime.fromisoformat(texte).replace(tzinfo=FUSEAU))
+        instant = datetime.fromisoformat(texte).replace(tzinfo=FUSEAU)
+        monkeypatch.setattr(agenda, "maintenant", lambda fuseau: instant.astimezone(fuseau))
     return regler
 
 
@@ -214,3 +215,45 @@ def test_patient_export_includes_appointments(client, auth, patient):
     rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"], motif="Résultats prise de sang")
     exporte = client.get(f"/api/patients/{patient['id']}/export", headers=auth).json()
     assert [r["motif"] for r in exporte["rendez_vous"]] == ["Résultats prise de sang"]
+
+
+
+# ---------- Fuseau horaire du médecin (son navigateur) ----------
+# Le PC de développement est à l'heure d'Israël : l'agenda doit suivre le fuseau de l'appareil du médecin, sinon
+# « en cours » / « dans 25 min » / « demain » seraient faux d'une heure. Sans précision : heure de Paris.
+
+def test_times_are_shown_in_the_doctors_time_zone(client, auth, patient):
+    rdv(client, auth, "2026-10-20T07:00:00Z", patient_id=patient["id"])  # 9 h à Paris, 10 h à Jérusalem
+    r = client.get("/api/rdv", params={"debut": "2026-10-20", "fin": "2026-10-20", "fuseau": "Asia/Jerusalem"},
+                   headers=auth).json()
+    assert r[0]["debut"] == "2026-10-20T10:00:00+03:00"
+
+
+def test_days_follow_the_doctors_time_zone(client, auth, patient):
+    rdv(client, auth, "2026-10-20T21:30:00Z", patient_id=patient["id"])  # 21 octobre à 0 h 30 à Jérusalem
+    jour = {"debut": "2026-10-21", "fin": "2026-10-21"}
+    assert len(client.get("/api/rdv", params={**jour, "fuseau": "Asia/Jerusalem"}, headers=auth).json()) == 1
+    assert client.get("/api/rdv", params=jour, headers=auth).json() == []  # à Paris, c'est encore le 20 (23 h 30)
+
+
+def test_next_appointments_in_the_doctors_time_zone(client, auth, maintenant):
+    rdv(client, auth, "2026-10-20T21:30:00Z", nom_libre="Tard")  # 23 h 30 à Paris, 0 h 30 le 21 à Jérusalem
+    maintenant("2026-10-20T23:00")  # 23 h à Paris = minuit à Jérusalem : on est déjà le 21 là-bas
+    paris = client.get("/api/rdv/prochains", headers=auth).json()
+    jerusalem = client.get("/api/rdv/prochains", params={"fuseau": "Asia/Jerusalem"}, headers=auth).json()
+    assert paris["libelle"] == "Aujourd'hui" and paris["jour"] == "2026-10-20"
+    assert jerusalem["libelle"] == "Aujourd'hui" and jerusalem["jour"] == "2026-10-21"
+    assert jerusalem["rendez_vous"][0]["debut"] == "2026-10-21T00:30:00+03:00"
+
+
+def test_overlap_message_uses_the_doctors_time_zone(client, auth, patient):
+    rdv(client, auth, "2026-10-20T07:00:00Z", patient_id=patient["id"])
+    r = client.post("/api/rdv", params={"fuseau": "Asia/Jerusalem"}, headers=auth,
+                    json={"debut": "2026-10-20T07:10:00Z", "nom_libre": "M. Leroy"})
+    assert r.status_code == 409 and "10:00" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("fuseau", ["Mars/Olympus", "../etc/passwd", ""])
+def test_unknown_time_zone_is_refused(client, auth, fuseau):
+    r = client.get("/api/rdv/prochains", params={"fuseau": fuseau}, headers=auth)
+    assert r.status_code == 422

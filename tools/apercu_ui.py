@@ -94,10 +94,24 @@ def _parcours(page, url: str):
             fd.append("photo", new Blob([octets], { type: "image/png" }), "photo.png");
             await fetch("/api/auth/photo", { method: "PUT", headers: auth, body: fd });
           }
-          if ((await (await fetch("/api/patients", { headers: auth })).json()).length > 3) return;
-          for (const [nom, prenom, sexe] of patients) await fetch("/api/patients", { method: "POST",
-            headers: { ...auth, "Content-Type": "application/json" },
-            body: JSON.stringify({ nom, prenom, sexe, date_naissance: "1980-05-12", telephone: "06 12 34 56 78" }) });
+          const json = { ...auth, "Content-Type": "application/json" };
+          if ((await (await fetch("/api/patients", { headers: auth })).json()).length <= 3)
+            for (const [nom, prenom, sexe] of patients) await fetch("/api/patients", { method: "POST", headers: json,
+              body: JSON.stringify({ nom, prenom, sexe, date_naissance: "1980-05-12", telephone: "06 12 34 56 78" }) });
+          // Rendez-vous autour de l'heure actuelle : un en cours, un « nouveau patient », d'autres plus tard.
+          if ((await (await fetch("/api/rdv/prochains", { headers: auth })).json()).rendez_vous.length) return;
+          const liste = await (await fetch("/api/patients", { headers: auth })).json();
+          const id = (nom) => liste.find((x) => x.nom === nom).id;
+          const local = (min) => {  // instant exact, arrondi à 5 min (comme le formulaire du médecin)
+            const d = new Date(Date.now() + min * 60000); d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
+            return d.toISOString();
+          };
+          const rdvs = [[-10, { patient_id: id("Exemple") }, "Contrôle tension artérielle"],
+            [35, { nom_libre: "M. Leroy (nouveau patient)" }, "Première consultation"],
+            [120, { patient_id: id("Bernard") }, "Résultats de prise de sang"],
+            [210, { patient_id: id("Moreau") }, null]];
+          for (const [min, qui, motif] of rdvs) await fetch("/api/rdv", { method: "POST", headers: json,
+            body: JSON.stringify({ debut: local(min), duree_minutes: 20, motif, ...qui }) });
         }""", [PATIENTS, _photo_test()])
         page.goto(url + "#/")
         page.reload()
@@ -144,7 +158,44 @@ def _parcours(page, url: str):
         page.click(".menu-btn")
         page.wait_for_timeout(300)
 
+    def fenetre_rdv():
+        page.evaluate("location.hash = '#/'")
+        page.locator("button", has_text="+ Rendez-vous").first.click()
+        page.wait_for_selector("dialog[open]")
+        page.fill("#rdv-patient", "mor")
+        page.wait_for_selector(".suggestions li")
+
+    def accueil_propre():
+        # Fenêtre restée ouverte : le 1er Échap vide le champ de recherche (comportement du navigateur), le 2e ferme.
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        page.evaluate("location.hash = '#/'")
+        page.wait_for_selector(".rdv-panel")
+
+    def chevauchement():
+        """Un rendez-vous sur le créneau d'un autre : la fenêtre doit afficher l'erreur du serveur."""
+        accueil_propre()
+        carte = page.locator(".frise-item", has_text="Louise BERNARD")
+        heure = carte.locator(".frise-heure strong").inner_text()
+        page.locator("button", has_text="+ Rendez-vous").first.click()
+        page.fill("#rdv-patient", "fict")
+        page.locator(".suggestions button").first.click()
+        page.fill("#rdv-heure", heure)
+        date_carte = page.evaluate("document.querySelector('#rdv-date').value")  # le jour affiché sur l'accueil
+        page.fill("#rdv-date", date_carte)
+        page.locator("dialog button[type=submit]").click()
+        page.wait_for_selector("dialog .msg.err:has-text('chevauche')")
+
+    def modifier_rdv():
+        """Modifier un rendez-vous par la fenêtre : le nouveau motif apparaît sur l'accueil."""
+        accueil_propre()
+        page.locator(".frise-item", has_text="Hugo MOREAU").locator("button", has_text="Modifier").click()
+        page.fill("#rdv-motif", "Renouvellement d'ordonnance")
+        page.locator("dialog button[type=submit]").click()
+        page.wait_for_selector(".frise-item:has-text('Renouvellement d') >> nth=0")
+
     def jarvis():
+        page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
         page.locator(".jarvis-fab").evaluate("b => b.click()")
         page.wait_for_selector(".jarvis-panel:not([hidden])")
@@ -153,7 +204,8 @@ def _parcours(page, url: str):
             ("patient", patient), ("modifier", modifier),
             ("consultation", consultation), ("retour_accueil", retour_accueil),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
-            ("compte", aller("#/securite", "text=Mon profil professionnel")), ("jarvis", jarvis)]
+            ("compte", aller("#/securite", "text=Mon profil professionnel")), ("fenetre_rdv", fenetre_rdv),
+            ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

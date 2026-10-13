@@ -83,8 +83,51 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .compte-id span { color: var(--muted); font-size: .8rem; }
 .compte-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: .5rem .6rem; border-radius: 6px; cursor: pointer; }
 .compte-menu button:hover { background: var(--bg); }
-.accueil { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; max-width: 760px; }
-.accueil p { margin: 0; }
+/* Accueil : frise des prochains rendez-vous (étape 9.2) */
+.rdv-panel { max-width: 860px; }
+.rdv-tete { display: flex; justify-content: space-between; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.rdv-tete h3 { margin: 0; }
+.rdv-tete .who { margin: .15rem 0 0; }
+.frise { list-style: none; margin: 0; padding: 0; }
+.frise-item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 1rem; position: relative; }
+.frise-item::before { content: ""; position: absolute; left: 78px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.frise-item:first-child::before { top: 1.6rem; } .frise-item:last-child::before { bottom: calc(100% - 1.6rem); }
+.frise-heure { display: flex; flex-direction: column; align-items: flex-end; padding-top: 1.05rem; }
+.frise-heure strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.frise-heure span { font-size: .75rem; color: var(--muted); }
+.frise-carte { position: relative; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: .4rem 0 .4rem 1.1rem;
+               padding: .7rem .85rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.frise-carte::before { content: ""; position: absolute; left: calc(-1.1rem - 6px); top: 1.25rem; width: 10px; height: 10px;
+                       border-radius: 50%; background: var(--paper); border: 2px solid var(--line); }
+.frise-item.actif .frise-carte { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.frise-item.actif .frise-carte::before { background: var(--accent); border-color: var(--accent); }
+.frise-ouvrir { flex: 1; min-width: 180px; display: flex; align-items: center; gap: .7rem; background: none; border: 0;
+                padding: 0; text-align: left; cursor: pointer; color: inherit; }
+.frise-ouvrir:hover strong { color: var(--accent); }
+.frise-txt { display: flex; flex-direction: column; min-width: 0; }
+.frise-txt span { font-size: .85rem; color: var(--muted); }
+.frise-badges { display: flex; gap: .35rem; flex-wrap: wrap; }
+.avatar.moyen { width: 36px; height: 36px; font-size: .8rem; background: var(--bg); color: var(--ink); }
+.badge { font-size: .74rem; padding: .12rem .55rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.badge.en-cours { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.badge.suivant { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.vide { text-align: center; padding: 1.5rem 1rem; }
+.vide p { margin: .2rem 0; }
+
+/* Fenêtre (rendez-vous) : <dialog> natif, Échap pour fermer */
+.fenetre { width: min(560px, calc(100vw - 2rem)); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem 1.4rem;
+           background: var(--paper); color: var(--ink); box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
+.fenetre::backdrop { background: rgba(10, 20, 30, .45); }
+.fenetre h2 { margin-bottom: .75rem; }
+.fenetre-actions { margin-top: .5rem; }
+.suggestions { list-style: none; margin: .25rem 0 0; padding: 0; border-radius: 8px; overflow: hidden; }
+.suggestions:not(:empty) { border: 1px solid var(--line); }
+.suggestions button { width: 100%; text-align: left; background: none; border: 0; padding: .5rem .7rem; cursor: pointer; }
+.suggestions button:hover { background: var(--bg); }
+.suggestions .who { padding: .5rem .7rem; }
+.puce-patient { display: inline-flex; align-items: center; gap: .5rem; margin-top: .6rem; padding: .35rem .5rem .35rem .8rem;
+                border-radius: 99px; background: var(--bg); border: 1px solid var(--accent); font-weight: 600; }
+.puce-patient button { background: none; border: 0; cursor: pointer; color: var(--muted); }
 .main { padding: .5rem clamp(1rem, 3vw, 2.5rem) 6rem; width: 100%; max-width: 1240px; min-width: 0; }
 .who { font-size: .85rem; color: var(--muted); }
 .empty { color: var(--muted); margin-top: 20vh; text-align: center; }
@@ -119,7 +162,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 /* Éléments */
 label { display: block; font-size: .85rem; color: var(--muted); margin: .6rem 0 .2rem; }
-input[type=text], input[type=email], input[type=password], input[type=date], input[type=tel], input[type=search], input[type=number], select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=date], input[type=tel], input[type=search], input[type=number], input[type=time], select, textarea {
   width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: .5rem .6rem; }
 textarea { min-height: 4.5rem; resize: vertical; }
 input:disabled, textarea:disabled { background: transparent; border-style: dashed; opacity: .9; }

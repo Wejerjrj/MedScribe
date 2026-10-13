@@ -351,6 +351,7 @@ async function route() {
   const shell = document.querySelector(".shell");
   if (shell) shell.classList.remove("menu-ouvert"); // petit écran : le tiroir se ferme quand on change de page
   document.querySelectorAll("details.compte").forEach((d) => { d.open = false; });
+  document.querySelectorAll("dialog.fenetre").forEach((d) => d.remove()); // une fenêtre ne survit pas au changement de page
   // Rendu dans un conteneur détaché : si l'utilisateur navigue pendant le chargement, ce rendu périmé est jeté
   // au lieu de s'empiler dans la page.
   const stage = h("div", {});
@@ -361,7 +362,7 @@ async function route() {
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
     else if (kind === "edit") { viewEditPatient(stage, await api("/patients/" + +id)); active = +id; }
-    else viewAccueil(stage);
+    else await viewAccueil(stage);
   } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   if (seq !== routeSeq) return;
   activePatient = active;
@@ -378,12 +379,152 @@ function enTete(titre, sousTitre, ...actions) {
     actions.length ? h("div", { class: "row" }, actions) : null);
 }
 
-function viewAccueil(main) {
+// ---------- Accueil : les prochains rendez-vous (étape 9.2) ----------
+// L'agenda suit le fuseau horaire de l'appareil du médecin : il est envoyé au serveur, qui calcule « aujourd'hui » /
+// « demain » et renvoie les heures dans ce fuseau, avec leur décalage (« 2026-10-20T09:00:00+02:00 ») ; on lit donc
+// l'heure et la date dans le texte. Les heures saisies partent en heure exacte (toISOString).
+const FUSEAU_APPAREIL = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
+const avecFuseau = (url) => url + (url.includes("?") ? "&" : "?") + "fuseau=" + encodeURIComponent(FUSEAU_APPAREIL);
+const heureDe = (iso) => iso.slice(11, 16);
+const jourDe = (iso) => iso.slice(0, 10);
+
+function dansCombien(ms) {
+  const min = Math.round(ms / 60000);
+  if (min < 60) return `Dans ${min} min`;
+  const hres = Math.floor(min / 60), reste = min % 60;
+  return `Dans ${hres} h${reste ? " " + String(reste).padStart(2, "0") : ""}`;
+}
+
+async function viewAccueil(main) {
   const jour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const p = await api(avecFuseau("/rdv/prochains"));
+  const maintenant = Date.now();
+  const enCours = (r) => new Date(r.debut).getTime() <= maintenant && maintenant < new Date(r.fin).getTime();
+  const suivant = p.rendez_vous.find((r) => new Date(r.debut).getTime() > maintenant);
+
+  const carte = (r) => {
+    const badges = [
+      enCours(r) && h("span", { class: "badge en-cours" }, "En cours"),
+      r === suivant && h("span", { class: "badge suivant" }, dansCombien(new Date(r.debut).getTime() - maintenant)),
+      r.patient_id == null && h("span", { class: "badge" }, "Nouveau patient"),
+    ];
+    const nom = r.patient.split(" ");
+    return h("li", { class: "frise-item" + (enCours(r) ? " actif" : "") },
+      h("div", { class: "frise-heure" }, h("strong", {}, heureDe(r.debut)), h("span", {}, r.duree_minutes + " min")),
+      h("div", { class: "frise-carte" },
+        h("button", { class: "frise-ouvrir", type: "button", title: r.patient_id ? "Ouvrir le dossier" : "Modifier",
+          onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
+          h("span", { class: "avatar moyen", "aria-hidden": "true" }, (nom[0][0] || "") + ((nom[1] || "")[0] || "")),
+          h("span", { class: "frise-txt" }, h("strong", {}, r.patient), h("span", {}, r.motif || "Sans motif"))),
+        h("span", { class: "frise-badges" }, badges),
+        h("button", { class: "btn ghost small", type: "button", "aria-label": "Modifier le rendez-vous de " + r.patient,
+          onclick: () => fenetreRdv(r) }, "Modifier")));
+  };
+
+  const ajouter = h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: p.jour }) }, "+ Rendez-vous");
   main.append(enTete(`Bonjour Dr ${me.full_name}`, jour.charAt(0).toUpperCase() + jour.slice(1)),
-    h("div", { class: "panel accueil" },
-      h("p", {}, "Choisissez un patient dans le menu de gauche pour ouvrir son dossier, ou créez-en un nouveau."),
-      h("button", { class: "btn", onclick: () => { location.hash = "#/new"; } }, "+ Nouveau patient")));
+    h("section", { class: "panel rdv-panel" },
+      h("div", { class: "rdv-tete" },
+        h("div", {}, h("h3", {}, "Prochains rendez-vous"),
+          p.libelle && h("p", { class: "who" }, `${p.libelle} · ${p.rendez_vous.length} rendez-vous`)),
+        ajouter),
+      p.rendez_vous.length
+        ? h("ol", { class: "frise" }, p.rendez_vous.map(carte))
+        : h("div", { class: "vide" }, h("p", {}, "Aucun rendez-vous à venir."),
+            h("p", { class: "who" }, "Ajoutez vos rendez-vous : ils s'afficheront ici, de l'heure actuelle jusqu'au soir, "
+              + "puis ceux du lendemain."))));
+  // Les « En cours » / « Dans 25 min » restent justes : rafraîchissement chaque minute (sauf fenêtre ouverte).
+  const rafraichir = () => {
+    if (!["", "#", "#/"].includes(location.hash)) return;
+    if (document.querySelector("dialog[open]")) { pollTimer = setTimeout(rafraichir, 60000); return; }
+    route();
+  };
+  pollTimer = setTimeout(rafraichir, 60000);
+}
+
+// Fenêtre « Rendez-vous » : création (rdv = null) ou modification / annulation. Le patient est un patient du cabinet
+// (cherché par son nom) ou une personne sans dossier (nom libre).
+function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
+  const prochainQuart = () => {
+    const d = new Date(Date.now() + 15 * 60000);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(Math.floor(d.getMinutes() / 15) * 15).padStart(2, "0")}`;
+  };
+  const aujourdHui = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-JJ dans le fuseau du navigateur
+  let choisi = rdv && rdv.patient_id ? { id: rdv.patient_id, nom: rdv.patient } : patient;
+  const sansDossier = h("input", { type: "checkbox", id: "rdv-nouveau", checked: Boolean(rdv && rdv.patient_id == null) });
+  const recherche = h("input", { type: "search", id: "rdv-patient", placeholder: "Nom du patient", autocomplete: "off" });
+  const suggestions = h("ul", { class: "suggestions", role: "listbox" });
+  const puce = h("div", { class: "puce-patient" });
+  const nomLibre = h("input", { type: "text", id: "rdv-nom", maxLength: 120, value: rdv && rdv.patient_id == null ? rdv.patient : "",
+    placeholder: "Ex. : M. Leroy (nouveau patient)" });
+  const date = h("input", { type: "date", id: "rdv-date", required: true,
+    value: rdv ? jourDe(rdv.debut) : (jour && jour > aujourdHui ? jour : aujourdHui) });
+  const heure = h("input", { type: "time", id: "rdv-heure", required: true, step: 300, value: rdv ? heureDe(rdv.debut) : prochainQuart() });
+  const duree = choix([10, 15, 20, 30, 45, 60, 90].map((m) => [String(m), m + " min"]), String(rdv ? rdv.duree_minutes : 20));
+  const motif = h("input", { type: "text", id: "rdv-motif", maxLength: 300, value: (rdv && rdv.motif) || "",
+    placeholder: "Ex. : renouvellement d'ordonnance" });
+  const msg = h("p", { class: "msg", role: "alert" });
+  const dialog = h("dialog", { class: "fenetre", "aria-labelledby": "rdv-titre" });
+
+  const dessinerPatient = () => {
+    const libre = sansDossier.checked;
+    nomLibre.parentElement.hidden = !libre;
+    recherche.parentElement.hidden = libre || Boolean(choisi);
+    puce.hidden = libre || !choisi;
+    puce.replaceChildren(...(choisi ? [h("span", {}, choisi.nom), h("button", { type: "button", "aria-label": "Changer de patient",
+      onclick: () => { choisi = null; dessinerPatient(); recherche.focus(); } }, "✕")] : []));
+  };
+  let minuterie = null;
+  recherche.addEventListener("input", () => {
+    clearTimeout(minuterie);
+    minuterie = setTimeout(async () => {
+      const q = recherche.value.trim();
+      if (!q) { suggestions.replaceChildren(); return; }
+      try {
+        const res = await api("/patients?q=" + encodeURIComponent(q));
+        suggestions.replaceChildren(...(res.length ? res.slice(0, 8).map((x) => h("li", {},
+          h("button", { type: "button", onclick: () => {
+            choisi = { id: x.id, nom: `${x.prenom} ${x.nom.toUpperCase()}` };
+            recherche.value = ""; suggestions.replaceChildren(); dessinerPatient();
+          } }, `${x.nom.toUpperCase()} ${x.prenom}`, x.date_naissance ? h("span", { class: "who" }, " · " + age(x.date_naissance)) : null)))
+          : [h("li", { class: "who" }, "Aucun patient : cochez « Nouveau patient ».")]));
+      } catch (e) { flash(msg, e.message, "err"); }
+    }, 250);
+  });
+  sansDossier.addEventListener("change", dessinerPatient);
+
+  const fermer = () => { dialog.close(); dialog.remove(); };
+  const apres = async () => { fermer(); route(); };
+  dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); }); // touche Échap
+
+  dialog.append(h("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    const libre = sansDossier.checked;
+    if (!libre && !choisi) { flash(msg, "Choisissez le patient (ou cochez « Nouveau patient »).", "err"); return; }
+    const corps = { debut: new Date(`${date.value}T${heure.value}`).toISOString(), // heure locale → instant exact
+      duree_minutes: Number(duree.value), motif: motif.value.trim() || null,
+      patient_id: libre ? null : choisi.id, nom_libre: libre ? nomLibre.value.trim() || null : null };
+    try { await api(avecFuseau(rdv ? "/rdv/" + rdv.id : "/rdv"), { method: rdv ? "PUT" : "POST", json: corps }); await apres(); }
+    catch (err) { flash(msg, err.message, "err"); }
+  } },
+  h("h2", { id: "rdv-titre" }, rdv ? "Modifier le rendez-vous" : "Nouveau rendez-vous"),
+  h("div", { class: "row" }, sansDossier, h("label", { for: "rdv-nouveau", style: "margin:0" }, "Nouveau patient (pas encore de dossier)")),
+  field("Patient", recherche, "rdv-patient"), suggestions, puce,
+  field("Nom de la personne", nomLibre, "rdv-nom"),
+  h("div", { class: "grid3" }, field("Date", date, "rdv-date"), field("Heure", heure, "rdv-heure"), field("Durée", duree, "rdv-duree")),
+  field("Motif (facultatif)", motif, "rdv-motif"),
+  msg,
+  h("div", { class: "row fenetre-actions" },
+    h("button", { class: "btn", type: "submit" }, rdv ? "Enregistrer" : "Ajouter le rendez-vous"),
+    h("button", { class: "btn ghost", type: "button", onclick: fermer }, "Fermer"),
+    rdv && h("button", { class: "btn danger", type: "button", style: "margin-left:auto", onclick: async () => {
+      if (!confirm(`Annuler le rendez-vous de ${rdv.patient} (${heureDe(rdv.debut)}) ?`)) return;
+      try { await api("/rdv/" + rdv.id, { method: "DELETE" }); await apres(); } catch (err) { flash(msg, err.message, "err"); }
+    } }, "Annuler le rendez-vous"))));
+  document.body.append(dialog);
+  dessinerPatient();
+  dialog.showModal();
+  (sansDossier.checked ? nomLibre : choisi ? date : recherche).focus();
 }
 
 // ---------- Mon compte : préférences de rédaction, mot de passe, double authentification ----------

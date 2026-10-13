@@ -151,7 +151,12 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   Réglé par la décision : les consultations sont déjà supprimées en cascade avec le patient.
 - [x] **4.3** `upsert` au lieu de `add` (une revalidation plante), ajouter `doctor_id` aux métadonnées, chargement paresseux du modèle d'embeddings (il se télécharge aujourd'hui à l'import de l'API).
   Sans objet : plus de base vectorielle ni de modèle d'embeddings.
-- [ ] **4.4** Brancher `rechercher_historique_patient` dans Jarvis (renvoie actuellement « n'a pas pu être chargé »).
+- [x] **4.4** Brancher `rechercher_historique_patient` dans Jarvis (renvoie actuellement « n'a pas pu être chargé »).
+  Fait : outil `consulter_historique` (strict) : consultations **validées** du patient (les brouillons peuvent contenir
+  des erreurs de l'IA), résumé compact (date, motif, symptômes, diagnostic, traitement, examens, sans la transcription),
+  50 plus récentes au plus, antécédents en tête ; appartenance vérifiée ; chaque consultation relue tracée
+  (`jarvis_lecture_historique`) ; consigne : citer les dates, ne jamais répondre de mémoire. 134 ✓.
+  Non testé contre la vraie API (qualité des réponses de Claude sur l'historique à évaluer, cf. éval Jarvis en 5.x).
 
 ## Phase 5 — Qualité
 - [ ] **5.1** Tests du worker et du copilote, CI verte.

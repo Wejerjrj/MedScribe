@@ -30,7 +30,7 @@ def _outil(nom: str, description: str, proprietes: dict) -> dict:
 _PATIENT_ID = {"type": "integer",
                "description": "ID exact du patient, obtenu avec rechercher_patient_par_nom ou donné dans le contexte."}
 
-# Outils de Jarvis. La recherche dans l'historique des consultations sera ajoutée avec la mémoire patient (phase 4).
+# Outils de Jarvis.
 JARVIS_TOOLS = [
     _outil("rechercher_patient_par_nom",
            "Recherche un patient du médecin par nom ou prénom. Renvoie son ID et ses antécédents et allergies. "
@@ -50,6 +50,10 @@ JARVIS_TOOLS = [
            "Remplace le diagnostic présumé du brouillon en cours du patient.",
            {"patient_id": _PATIENT_ID,
             "nouveau_diagnostic": {"type": "string", "description": "Texte complet du nouveau diagnostic."}}),
+    _outil("consulter_historique",
+           "Relit les consultations validées du patient (dates, motifs, symptômes, diagnostics, traitements, examens) "
+           "pour répondre à une question sur son passé médical.",
+           {"patient_id": _PATIENT_ID}),
     _outil("supprimer_patient",
            "Demande la suppression définitive du dossier d'un patient. Rien n'est supprimé par cet outil : "
            "l'interface demande elle-même la confirmation au médecin.",
@@ -348,6 +352,23 @@ def extract_from_audio(path: str) -> Extraction:
 
 
 JARVIS_MAX_TOURS = 6  # appels à Claude par message du médecin (rechercher, vérifier, agir... puis répondre)
+HISTORIQUE_MAX = 50  # consultations relues au plus par question sur le passé : coût borné même après des années de suivi
+
+
+def _resume_consultation(c) -> str:
+    """Résumé compact d'une consultation validée pour l'historique (sans la transcription : moins de tokens)."""
+    cr, od = c.compte_rendu or {}, c.ordonnance or {}
+    date = (c.validated_at or c.created_at).strftime("%d/%m/%Y")
+    traitements = "; ".join(f"{m.get('nom', '')} ({m.get('posologie', '')})" for m in od.get("medicaments", []))
+    lignes = [
+        f"Consultation du {date} (n°{c.id})",
+        f"Motif : {cr.get('motif_consultation') or 'non renseigné'}",
+        f"Symptômes : {', '.join(cr.get('symptomes', [])) or 'aucun'}",
+        f"Diagnostic : {cr.get('diagnostic_presume') or 'non renseigné'}",
+        f"Traitement : {traitements or 'aucun'}",
+        f"Examens : {', '.join(od.get('examens_a_realiser', [])) or 'aucun'}",
+    ]
+    return "\n".join(lignes)
 
 
 def _type_image(image_b64: str) -> str | None:
@@ -408,7 +429,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         return _ResultatOutil("Document transmis au médecin.", fin={
             "status": "document", "reply": f"J'ai rédigé le document : {titre}", "action": nom, "payload": args})
 
-    if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient"}:
+    if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
+                   "consulter_historique"}:
         return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
 
     # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient au
@@ -417,6 +439,23 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
     patient = db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id).first()
     if patient is None:
         return _ResultatOutil("Patient introuvable dans les dossiers de ce médecin.", erreur=True)
+
+    # --- HISTORIQUE : consultations VALIDÉES uniquement (relues et approuvées par le médecin ; un brouillon peut
+    # contenir des erreurs de l'IA). Lues dans PostgreSQL : chiffrées au repos, effacées avec le patient. ---
+    if nom == "consulter_historique":
+        consultations = (db.query(Consultation)
+                         .filter(Consultation.patient_id == patient.id, Consultation.status == "validated")
+                         .order_by(Consultation.id.desc()).limit(HISTORIQUE_MAX).all())
+        for c in consultations:  # traçabilité : chaque dossier relu par Jarvis, comme une consultation ouverte
+            audit.log(db, doctor_id, "jarvis_lecture_historique", "consultation", c.id)
+        db.commit()
+        entete = (f"Patient : {patient.prenom} {patient.nom} (ID {patient.id}). "
+                  f"Antécédents et allergies : {patient.antecedents or 'non renseignés'}.")
+        if not consultations:
+            return _ResultatOutil(f"{entete}\nAucune consultation validée pour ce patient.")
+        plus = f" (les {HISTORIQUE_MAX} plus récentes)" if len(consultations) == HISTORIQUE_MAX else ""
+        return _ResultatOutil(f"{entete}\n{len(consultations)} consultation(s) validée(s){plus}, de la plus récente "
+                              "à la plus ancienne :\n\n" + "\n\n".join(_resume_consultation(c) for c in consultations))
 
     # --- SUPPRESSION DE PATIENT : Jarvis propose, le médecin confirme, l'API exécute ---
     # Effacement définitif d'un dossier médical : jamais sur une simple phrase (malentendu, hallucination).
@@ -501,7 +540,9 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
         "4. Avant d'ajouter un médicament, vérifie les antécédents et allergies du patient. En cas d'allergie ou de "
         "contre-indication, n'ajoute rien et explique pourquoi.\n"
         "5. Pour une suppression, appelle supprimer_patient : l'interface demande elle-même la confirmation.\n"
-        "6. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait."
+        "6. Pour toute question sur le passé médical d'un patient, utilise consulter_historique et cite les dates "
+        "des consultations sur lesquelles tu t'appuies. Ne réponds jamais de mémoire ni par supposition.\n"
+        "7. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait."
     )
 
     messages = [{"role": m.role, "content": m.content} for m in historique or []]

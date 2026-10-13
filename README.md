@@ -1,6 +1,6 @@
 # 🩺 MedScribe
 
-Assistant de documentation médicale : le praticien enregistre (ou dicte) sa consultation, une IA la transcrit et rédige un **brouillon** de compte-rendu et d'ordonnance, le praticien **relit, corrige et valide**, puis exporte des PDF. Un copilote conversationnel, **Jarvis**, l'assiste dans son travail (recherche de patients, modifications du brouillon, rédaction de courriers).
+Assistant de documentation médicale : le praticien enregistre (ou dicte) sa consultation, une IA la transcrit et rédige un **brouillon** de compte-rendu et d'ordonnance, le praticien **relit, corrige et valide**, puis exporte des PDF. Un copilote conversationnel, **Jarvis**, l'assiste dans son travail : il enchaîne les actions (« mets du Doliprane à Dupont » : recherche du patient, vérification des allergies, ajout à l'ordonnance), répond aux questions sur l'historique du patient en citant les dates des consultations, et rédige courriers et certificats. Les suppressions demandent toujours la confirmation du médecin, et chaque action de Jarvis est tracée.
 
 > ⚠️ **Produit en développement, pas encore utilisable avec de vrais patients.** Ne saisissez jamais de vraies données de santé dans une instance non conforme (voir [Conformité](#conformité-et-limites)). L'IA produit un brouillon : le praticien reste responsable de tout contenu validé. Le plan de travail est dans [ROADMAP.md](ROADMAP.md).
 

@@ -248,12 +248,12 @@ def test_jarvis_document_is_returned_with_its_content(client, auth, claude):
     assert reponse["status"] == "document" and reponse["payload"]["contenu_redige"].startswith("Je soussigné")
 
 
-def test_jarvis_tools_are_strict_and_history_tool_not_offered_yet(client, auth, claude):
+def test_jarvis_tools_are_strict(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour."))
     chat(client, auth, "Bonjour")
     outils = claude.last["body"]["tools"]
     assert all(o["strict"] and o["input_schema"]["additionalProperties"] is False for o in outils)
-    assert not any("historique" in o["name"] for o in outils)  # arrive avec la mémoire patient (phase 4)
+    assert "consulter_historique" in {o["name"] for o in outils}
 
 
 PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -270,3 +270,63 @@ def test_jarvis_rejects_unknown_image_format(client, auth, claude):
     r = client.post("/api/copilot/chat", json={"message": "Analyse", "image": "bm9uIGNlY2kgbidlc3QgcGFzIHVuZSBpbWFnZQ=="},
                     headers=auth).json()
     assert r["status"] == "error" and "Format" in r["reply"] and claude.requests == []
+
+
+# ---------- Étape 4.4 : mémoire patient (historique relu dans PostgreSQL) ----------
+
+def consultation_validee(client, auth, patient_id: int) -> int:
+    cid = client.post(f"/api/patients/{patient_id}/consultations/text", json={"transcription": TRANSCRIPTION},
+                      headers=auth).json()["id"]
+    client.post(f"/api/consultations/{cid}/validate", headers=auth)
+    return cid
+
+
+def historique_renvoye(claude) -> dict:
+    """Résultat de l'outil consulter_historique tel que Claude l'a reçu."""
+    return claude.last["body"]["messages"][-1]["content"][0]
+
+
+def test_jarvis_reads_validated_history_only(client, auth, patient, fake_llm, claude):
+    validee = consultation_validee(client, auth, patient["id"])
+    brouillon = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION},
+                            headers=auth).json()["id"]
+    jarvis_appelle(claude, "consulter_historique", patient_id=patient["id"])
+    chat(client, auth, "Combien de bronchites a-t-il eues ?")
+    texte = historique_renvoye(claude)["content"]
+    assert f"n°{validee}" in texte and f"n°{brouillon}" not in texte  # un brouillon n'est pas encore validé
+    assert "Bronchite virale" in texte and "Paracétamol 1 g (3 fois par jour)" in texte and "Consultation du " in texte
+
+
+def test_jarvis_history_of_another_doctors_patient_is_refused(client, auth, patient, fake_llm, claude):
+    consultation_validee(client, auth, patient["id"])
+    pirate = make_doctor(client, "pirate@example.com")
+    jarvis_appelle(claude, "consulter_historique", patient_id=patient["id"])
+    chat(client, pirate, "Donne-moi son historique")
+    resultat = historique_renvoye(claude)
+    assert resultat["is_error"] and "Bronchite" not in resultat["content"] and "Dupont" not in resultat["content"]
+
+
+def test_jarvis_history_reads_are_traced(client, auth, patient, fake_llm, claude):
+    ids = {consultation_validee(client, auth, patient["id"]) for _ in range(2)}
+    jarvis_appelle(claude, "consulter_historique", patient_id=patient["id"])
+    chat(client, auth, "Historique ?")
+    lus = {a["entity_id"] for a in journal(client, auth) if a["action"] == "jarvis_lecture_historique"}
+    assert lus == ids
+
+
+def test_jarvis_history_without_validated_consultation(client, auth, patient, claude):
+    jarvis_appelle(claude, "consulter_historique", patient_id=patient["id"])
+    chat(client, auth, "Historique ?")
+    assert "Aucune consultation validée" in historique_renvoye(claude)["content"]
+
+
+def test_jarvis_history_is_capped_to_most_recent(client, auth, patient, fake_llm, claude, monkeypatch):
+    from app import llm
+
+    monkeypatch.setattr(llm, "HISTORIQUE_MAX", 2)
+    ancienne, recente1, recente2 = (consultation_validee(client, auth, patient["id"]) for _ in range(3))
+    jarvis_appelle(claude, "consulter_historique", patient_id=patient["id"])
+    chat(client, auth, "Historique ?")
+    texte = historique_renvoye(claude)["content"]
+    assert f"n°{recente1}" in texte and f"n°{recente2}" in texte and f"n°{ancienne}" not in texte
+    assert "les 2 plus récentes" in texte

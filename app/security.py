@@ -33,10 +33,17 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 # ---------- JWT ----------
-def create_token(doctor_id: int) -> str:
+def create_token(doctor: Doctor) -> str:
+    """Le jeton porte la version de session du médecin : l'incrémenter révoque tous ses jetons d'un coup."""
     s = get_settings()
     exp = datetime.now(UTC) + timedelta(minutes=s.access_token_minutes)
-    return jwt.encode({"sub": str(doctor_id), "exp": exp}, s.secret_key, algorithm="HS256")
+    return jwt.encode({"sub": str(doctor.id), "ver": doctor.session_version or 0, "exp": exp}, s.secret_key,
+                      algorithm="HS256")
+
+
+def revoquer_sessions(doctor: Doctor) -> None:
+    """Invalide tous les jetons déjà émis pour ce médecin (déconnexion, changement de mot de passe, 2FA activée)."""
+    doctor.session_version = (doctor.session_version or 0) + 1
 
 
 def current_doctor(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Doctor:
@@ -44,11 +51,11 @@ def current_doctor(token: str = Depends(oauth2_scheme), db: Session = Depends(ge
                                  headers={"WWW-Authenticate": "Bearer"})
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=["HS256"],
-                             options={"require": ["exp", "sub"]})
+                             options={"require": ["exp", "sub", "ver"]})
         doctor = db.get(Doctor, int(payload["sub"]))
     except (jwt.PyJWTError, KeyError, ValueError):
         raise unauthorized from None
-    if doctor is None:
+    if doctor is None or payload["ver"] != (doctor.session_version or 0):  # session révoquée
         raise unauthorized
     return doctor
 

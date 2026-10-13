@@ -74,6 +74,12 @@ class TotpDisableIn(TotpCodeIn):
 
 class RecoveryCodesOut(BaseModel):
     recovery_codes: list[str]  # affichés UNE seule fois : seules leurs empreintes sont conservées
+    access_token: str  # les autres sessions sont révoquées ; celle-ci continue avec ce nouveau jeton
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
 
 
 class TokenOut(BaseModel):

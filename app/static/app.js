@@ -43,7 +43,10 @@ async function api(path, { method = "GET", json, form, blob } = {}) {
   if (form instanceof URLSearchParams) { headers["Content-Type"] = "application/x-www-form-urlencoded"; body = form.toString(); }
   else if (form) body = form;
   const r = await fetch("/api" + path, { method, headers, body });
-  if (r.status === 401 && token) { logout(); throw new Error("Session expirée, reconnectez-vous."); }
+  if (r.status === 401 && token) {
+    logout("Session expirée ou fermée, reconnectez-vous.", false); // jeton déjà invalide : rien à révoquer
+    throw new Error("Session expirée, reconnectez-vous.");
+  }
   if (!r.ok) {
     let d = "";
     try { const j = await r.json(); d = typeof j.detail === "string" ? j.detail : "Certaines données sont invalides."; } catch { /* corps vide */ }
@@ -122,7 +125,9 @@ function renderAuth(mode = "login", notice = "") {
   $app.append(form);
 }
 
-function logout(notice = "") {
+function logout(notice = "", revoke = true) {
+  // Révocation côté serveur : le jeton ne doit plus servir, même s'il a été copié. Sans attendre la réponse.
+  if (token && revoke) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + token } }).catch(() => {});
   routeSeq++; clearTimeout(pollTimer); releaseMic();
   token = null; me = null; activePatient = null; sessionStorage.removeItem("ms_token");
   if (location.hash) location.hash = ""; // sinon le médecin suivant retomberait sur la fiche du précédent
@@ -140,7 +145,7 @@ function renderShell() {
         h("span", { class: "brand" }, "MedScribe"),
         h("div", { class: "row" },
           h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/securite"; } }, "Sécurité"),
-          h("button", { class: "btn ghost small", onclick: logout }, "Déconnexion"))
+          h("button", { class: "btn ghost small", onclick: () => logout() }, "Déconnexion"))
       ),
       search,
       h("button", { class: "btn", onclick: () => { location.hash = "#/new"; } }, "Nouveau patient"),
@@ -203,12 +208,37 @@ async function route() {
 }
 window.addEventListener("hashchange", route);
 
-// ---------- Sécurité du compte : double authentification ----------
+// ---------- Sécurité du compte : mot de passe et double authentification ----------
+function passwordPanel() {
+  const actuel = h("input", { type: "password", autocomplete: "current-password", required: true });
+  const nouveau = h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 10 });
+  const confirmation = h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 10 });
+  const msg = h("p", { class: "msg", role: "alert" });
+  return h("section", { class: "panel" },
+    h("h3", {}, "Mot de passe"),
+    h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      if (nouveau.value !== confirmation.value) { flash(msg, "Les deux nouveaux mots de passe ne correspondent pas.", "err"); return; }
+      try {
+        const t = await api("/auth/password", { method: "POST",
+          json: { current_password: actuel.value, new_password: nouveau.value } });
+        token = t.access_token; sessionStorage.setItem("ms_token", token); // les autres sessions sont fermées
+        actuel.value = nouveau.value = confirmation.value = "";
+        flash(msg, "Mot de passe modifié. Vos autres sessions ont été fermées.", "ok");
+      } catch (err) { flash(msg, err.message, "err"); }
+    } },
+      field("Mot de passe actuel", actuel, "pw-actuel"),
+      h("div", { class: "grid2" }, field("Nouveau mot de passe (10 caractères minimum)", nouveau, "pw-nouveau"),
+        field("Confirmez le nouveau mot de passe", confirmation, "pw-confirm")),
+      msg,
+      h("button", { class: "btn", type: "submit" }, "Changer le mot de passe")));
+}
+
 async function viewSecurity(main) {
   me = await api("/auth/me"); // état à jour (activée ou non)
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
-  main.append(h("h2", {}, "Sécurité du compte"), panel);
+  main.append(h("h2", {}, "Sécurité du compte"), panel, passwordPanel());
 
   const showCodes = (codes) => {
     // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).
@@ -239,7 +269,11 @@ async function viewSecurity(main) {
       h("p", { class: "who" }, "Impossible de scanner ? Saisissez cette clé dans l'application : ", h("code", { class: "secret" }, s.secret)),
       h("form", { onsubmit: async (e) => {
         e.preventDefault();
-        try { showCodes((await api("/auth/2fa/enable", { method: "POST", json: { code: code.value.trim() } })).recovery_codes); }
+        try {
+          const r = await api("/auth/2fa/enable", { method: "POST", json: { code: code.value.trim() } });
+          token = r.access_token; sessionStorage.setItem("ms_token", token); // autres sessions révoquées
+          showCodes(r.recovery_codes);
+        }
         catch (err) { flash(msg, err.message, "err"); }
       } },
         field("3. Saisissez le code à 6 chiffres affiché par l'application", code, "s-code"),

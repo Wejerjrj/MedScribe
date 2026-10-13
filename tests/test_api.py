@@ -455,3 +455,39 @@ def test_session_settings(client):
     # Valeur PAR DÉFAUT du projet (un .env local peut la modifier) : session courte, prolongée si le médecin est actif.
     assert Settings.model_fields["access_token_minutes"].default <= 30
     assert client.get("/api/config").json()["idle_minutes"] == get_settings().session_idle_minutes
+
+
+# ---------- Révocation des sessions ----------
+
+def test_logout_revokes_the_token_on_every_device(client, auth):
+    autre_appareil = {"Authorization": "Bearer " + connexion(client, "motdepasse-solide").json()["access_token"]}
+    assert client.post("/api/auth/logout", headers=auth).status_code == 204
+    assert client.get("/api/auth/me", headers=auth).status_code == 401  # le jeton volé ne sert plus à rien
+    assert client.get("/api/auth/me", headers=autre_appareil).status_code == 401
+    assert connexion(client, "motdepasse-solide").status_code == 200  # on peut évidemment se reconnecter
+
+
+def test_password_change(client, auth):
+    autre_appareil = {"Authorization": "Bearer " + connexion(client, "motdepasse-solide").json()["access_token"]}
+    faux = client.post("/api/auth/password", json={"current_password": "faux", "new_password": "nouveau-mdp-solide"}, headers=auth)
+    assert faux.status_code == 400
+    court = client.post("/api/auth/password", json={"current_password": "motdepasse-solide", "new_password": "court"}, headers=auth)
+    assert court.status_code == 422
+    r = client.post("/api/auth/password", json={"current_password": "motdepasse-solide", "new_password": "nouveau-mdp-solide"},
+                    headers=auth)
+    assert r.status_code == 200
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + r.json()["access_token"]}).status_code == 200
+    assert client.get("/api/auth/me", headers=autre_appareil).status_code == 401  # autres sessions fermées
+    assert connexion(client, "motdepasse-solide").status_code == 401
+    assert connexion(client, "nouveau-mdp-solide").status_code == 200
+    actions = [a["action"] for a in client.get("/api/audit", headers={"Authorization": "Bearer " + r.json()["access_token"]}).json()]
+    assert "password_changed" in actions and "password_change_failed" in actions
+
+
+def test_token_without_session_version_is_rejected(client, auth):
+    from datetime import UTC, datetime, timedelta
+
+    import jwt
+
+    ancien = jwt.encode({"sub": "1", "exp": datetime.now(UTC) + timedelta(minutes=5)}, "x" * 48, algorithm="HS256")
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {ancien}"}).status_code == 401

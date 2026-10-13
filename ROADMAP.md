@@ -214,8 +214,12 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
     compte comme une activité** (pas de coupure en pleine consultation). Côté serveur, une session non renouvelée
     expire en 20 min même si le front est contourné. 183 ✓. ⚠️ Comportement du front à valider dans le navigateur.
   - [ ] **6.3e** Réinitialisation du mot de passe par e-mail (nécessite un service d'envoi d'e-mails : à choisir).
-  - [ ] **6.3f** Révocation des sessions : un jeton reste valide jusqu'à son expiration même après « Déconnexion »
+  - [x] **6.3f** Révocation des sessions : un jeton reste valide jusqu'à son expiration même après « Déconnexion »
     ou changement de mot de passe (JWT sans état). Ajouter un compteur de version de session par médecin.
+    Fait : `doctors.session_version` dans chaque jeton ; incrémentée à la déconnexion (`/api/auth/logout`, tous
+    appareils), au changement de mot de passe (nouvelle route `/api/auth/password` + formulaire dans « Sécurité » :
+    il n'existait aucun moyen de changer son mot de passe) et à l'activation de la 2FA. Migration `c3d4e5f6a7b8`.
+    Corrigé en route : le bouton « Déconnexion » aurait affiché « [object PointerEvent] » (bug introduit en 6.3c). 186 ✓.
   - [ ] **6.3d** Hors code : hébergeur HDS, contrat fournisseur IA, AIPD, avis réglementaire, CGU, assurance.
 
 ---

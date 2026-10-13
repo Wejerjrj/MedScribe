@@ -13,6 +13,7 @@ from app.models import AuditLog, Doctor
 from app.schemas import (
     AuditOut,
     DoctorOut,
+    PasswordChangeIn,
     RecoveryCodesOut,
     RegisterIn,
     TokenOut,
@@ -20,7 +21,14 @@ from app.schemas import (
     TotpDisableIn,
     TotpSetupOut,
 )
-from app.security import create_token, current_doctor, hash_password, login_limiter, verify_password
+from app.security import (
+    create_token,
+    current_doctor,
+    hash_password,
+    login_limiter,
+    revoquer_sessions,
+    verify_password,
+)
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -117,7 +125,7 @@ def login(form: OAuth2PasswordRequestForm = Depends(), otp: str | None = Form(de
     doctor.failed_logins, doctor.locked_until = 0, None
     audit.log(db, doctor.id, "login", "auth", doctor.id)
     db.commit()
-    return TokenOut(access_token=create_token(doctor.id))
+    return TokenOut(access_token=create_token(doctor))
 
 
 # ---------- Double authentification : activation en deux temps, désactivation protégée ----------
@@ -147,9 +155,10 @@ def enable_2fa(body: TotpCodeIn, db: Session = Depends(get_db), doctor: Doctor =
     codes = totp.nouveaux_codes_de_secours()
     doctor.totp_enabled, doctor.totp_last_step = True, pas
     doctor.totp_recovery_codes = [totp.empreinte(c) for c in codes]
+    revoquer_sessions(doctor)  # les sessions ouvertes avec le seul mot de passe sont fermées
     audit.log(db, doctor.id, "2fa_enabled", "auth", doctor.id)
     db.commit()
-    return RecoveryCodesOut(recovery_codes=codes)
+    return RecoveryCodesOut(recovery_codes=codes, access_token=create_token(doctor))
 
 
 @router.post("/auth/2fa/disable", status_code=204, dependencies=[Depends(login_limiter)])
@@ -168,10 +177,33 @@ def disable_2fa(body: TotpDisableIn, db: Session = Depends(get_db), doctor: Doct
     return Response(status_code=204)
 
 
+@router.post("/auth/logout", status_code=204)
+def logout(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Déconnexion réelle : le jeton est révoqué côté serveur (et ceux des autres appareils du médecin)."""
+    revoquer_sessions(doctor)
+    audit.log(db, doctor.id, "logout", "auth", doctor.id)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/auth/password", response_model=TokenOut, dependencies=[Depends(login_limiter)])
+def change_password(body: PasswordChangeIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Change le mot de passe ; toutes les autres sessions sont fermées, celle-ci continue avec un nouveau jeton."""
+    if not verify_password(body.current_password, doctor.password_hash):
+        audit.log(db, doctor.id, "password_change_failed", "auth", doctor.id)
+        db.commit()
+        raise HTTPException(400, "Mot de passe actuel incorrect.")
+    doctor.password_hash = hash_password(body.new_password)
+    revoquer_sessions(doctor)
+    audit.log(db, doctor.id, "password_changed", "auth", doctor.id)
+    db.commit()
+    return TokenOut(access_token=create_token(doctor))
+
+
 @router.post("/auth/refresh", response_model=TokenOut)
 def refresh_token(doctor: Doctor = Depends(current_doctor)):
     """Session glissante : le front l'appelle tant que le médecin est actif. Un jeton expiré ne peut pas être renouvelé."""
-    return TokenOut(access_token=create_token(doctor.id))
+    return TokenOut(access_token=create_token(doctor))
 
 
 @router.get("/auth/me", response_model=DoctorOut)

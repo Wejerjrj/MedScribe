@@ -30,6 +30,8 @@ class Doctor(Base):
     totp_secret: Mapped[str | None] = mapped_column(EncryptedText)
     totp_last_step: Mapped[int | None]  # dernier code accepté : un code ne peut pas servir deux fois
     totp_recovery_codes: Mapped[list | None] = mapped_column(EncryptedJSON)
+    # Version de session portée par chaque jeton : l'incrémenter révoque toutes les sessions (security.revoquer_sessions).
+    session_version: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class Patient(Base):

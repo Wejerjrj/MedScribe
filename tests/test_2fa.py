@@ -31,8 +31,11 @@ def secret(client, auth):
 
 @pytest.fixture
 def codes_secours(client, auth, secret):
-    """2FA activée ; renvoie les codes de secours. Le code d'activation (pas actuel) est déjà consommé."""
-    return client.post("/api/auth/2fa/enable", json={"code": code(secret)}, headers=auth).json()["recovery_codes"]
+    """2FA activée ; renvoie les codes de secours. Le code d'activation (pas actuel) est déjà consommé.
+    L'activation révoque les autres sessions : `auth` est mis à jour avec le nouveau jeton renvoyé."""
+    r = client.post("/api/auth/2fa/enable", json={"code": code(secret)}, headers=auth).json()
+    auth["Authorization"] = "Bearer " + r["access_token"]
+    return r["recovery_codes"]
 
 
 def test_setup_gives_a_qr_code_but_does_not_enable_yet(client, auth):
@@ -49,7 +52,10 @@ def test_enable_requires_a_valid_first_code(client, auth, secret):
     codes = r.json()["recovery_codes"]
     assert r.status_code == 200 and len(codes) == 10 and len(set(codes)) == 10
     assert all(len(c) == 9 and c[4] == "-" for c in codes)
-    assert client.get("/api/auth/me", headers=auth).json()["totp_enabled"] is True
+    # Les sessions ouvertes avec le seul mot de passe sont fermées ; celle-ci continue avec le nouveau jeton.
+    assert client.get("/api/auth/me", headers=auth).status_code == 401
+    nouveau = {"Authorization": "Bearer " + r.json()["access_token"]}
+    assert client.get("/api/auth/me", headers=nouveau).json()["totp_enabled"] is True
 
 
 def test_login_requires_the_code_once_enabled(client, auth, secret, codes_secours):

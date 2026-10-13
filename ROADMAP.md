@@ -13,9 +13,17 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
 ## Phase 0 — Filet de sécurité
 - [x] **0.1** `git init`, vérifier que `.env`, `.venv`, `*.db` sont ignorés, premier commit. (Aujourd'hui rien n'est versionné : une fausse manip = travail perdu.)
 - [ ] **0.2** Dépôt GitHub **privé** + push (sauvegarde, et la CI existe déjà).
-- [ ] **0.3** Installer `requirements-dev.txt`, lancer `pytest` et `ruff` → photographier ce qui casse.
+- [x] **0.3** Installer `requirements-dev.txt`, lancer `pytest` et `ruff` → photographier ce qui casse.
+  Résultat (13/10) : `anthropic` n'était même pas installé dans le venv. Tel quel, **0 test ne démarre**
+  (`LLM_BACKEND=gemini`). En corrigeant cette seule ligne : 38 tests → **9 OK, 6 échecs, 22 plantages, 1 ignoré**.
+  - 22 plantages : `httpx 0.28` est incompatible avec `fastapi 0.110` (le `TestClient` ne se crée plus) + tests Gemini obsolètes.
+  - 6 échecs : fausses alertes médicaments (2.1), signature de `_parse` changée, test de diagnostic sans citation (règle supprimée du code).
+  - Les tests d'évaluation passent.
+  - `ruff` : 44 erreurs (19 corrigeables automatiquement).
+  - Importer l'API télécharge un modèle d'embeddings depuis Hugging Face (voir 4.3).
 
 ## Phase 1 — Terminer la migration vers Claude
+- [ ] **1.0** Remettre les dépendances d'aplomb : versions cohérentes entre elles (FastAPI récent compatible httpx 0.28), versions figées pour `chromadb` / `sentence-transformers`, puis `ruff --fix`.
 - [ ] **1.1** Mettre à jour le SDK `anthropic` (0.25.8 est très ancien) et remplacer `claude-3-5-sonnet-20241022` (modèle retiré) par un modèle actuel, **configurable** via `ANTHROPIC_MODEL`.
 - [ ] **1.2** Sortie structurée fiable : passer l'extraction en *tool use* avec le schéma Pydantic (au lieu de « renvoie du JSON » + nettoyage des ```), un seul client réutilisé, réessais sur 429/529 (`max_retries` du SDK).
 - [ ] **1.3** `config.py` : y centraliser `REDIS_URL`, `CHROMA_PATH`, le modèle (aujourd'hui lus par `os.getenv` dans 3 fichiers).

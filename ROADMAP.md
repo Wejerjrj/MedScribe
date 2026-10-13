@@ -54,7 +54,11 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   Fait : plus aucune mention de Gemini. README : architecture réelle (worker Celery, Whisper local, Jarvis, ChromaDB),
   démarrage local avec et sans Redis, toutes les routes, limites connues honnêtes (Jarvis, mémoire en clair).
   L'éval refuse de tourner en mode `stub` et prévient qu'elle consomme des crédits.
-- [ ] **1.6** Lancer les évals, coller le tableau de résultats dans le README.
+- [x] **1.6** Lancer les évals, coller le tableau de résultats dans le README.
+  Fait (Opus 5.5, prompt v3.2, 18 exécutions) : **89 % de cas réussis**, 0 médicament inventé, 0 traitement habituel
+  recopié, 0 sortie invalide, rappel 100 %. Échecs : cas « symptôme nié » 2/3 (fièvre et nausées niées mais listées) → 2.7.
+  **18 alertes d'ancrage alors que l'IA ne s'est pas trompée** : une alerte sur chaque consultation = alerte ignorée par le
+  médecin → 2.1 est prioritaire. Coût réel non mesuré par le script (voir la console Anthropic).
 
 ## Phase 2 — Bugs fonctionnels
 - [ ] **2.1** **Validation des médicaments** : `est_medicament_valide` exige le libellé exact de la base (« DOLIPRANE 1000 mg » ✅, « Doliprane » ❌, « Paracétamol » ❌, « Amoxicilline » ❌). Presque chaque prescription déclenche donc une fausse « ALERTE hallucination », et Jarvis refuse d'ajouter des médicaments courants. → correspondance sur le nom commercial / la molécule, insensible au dosage.
@@ -62,6 +66,10 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
 - [ ] **2.3** Docker : l'API écrit l'audio dans son `/tmp`, le worker le cherche dans **son** `/tmp` (autre conteneur) → l'audio échoue en Docker. Volume partagé ou envoi par Redis.
 - [ ] **2.4** `_fail_stale_processing` au démarrage de l'API passe en erreur des consultations que le worker Celery est peut-être encore en train de traiter.
 - [ ] **2.6** Rétablir le contrôle « diagnostic présumé sans citation » dans `check_grounding` (promis par le README, perdu lors d'une réécriture ; révélé par les tests en 1.4).
+- [ ] **2.7** Symptômes niés : règle explicite dans le prompt (un symptôme nié par le patient ne va jamais dans
+  `symptomes`), `PROMPT_VERSION` incrémentée, puis re-mesure. Au passage : faire enregistrer par `run_eval` la sortie brute
+  de chaque cas dans `results.json` (aujourd'hui on voit qu'un cas échoue, pas ce que l'IA a écrit), et le nombre de
+  tokens consommés pour connaître le coût réel par consultation.
 - [ ] **2.5** Petits nettoyages : code mort `body.status` dans le PATCH, `prompt_personnalise` (en base mais jamais utilisé : le brancher ou le retirer), chemin relatif de `medicaments.txt`.
 
 ## Phase 3 — Sécuriser Jarvis (prioritaire avant toute démo)

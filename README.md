@@ -88,7 +88,22 @@ python -m evals.run_eval --repeat 3   # qualité de l'IA : appelle réellement C
 
 ### Résultats d'évaluation de l'IA
 
-> À compléter : lance la commande ci-dessus et colle le tableau produit. Refais-le à chaque changement de modèle ou de `PROMPT_VERSION`.
+Mesure du 13/10/2026 (6 consultations synthétiques × 3 passages). Refaire à chaque changement de modèle ou de `PROMPT_VERSION`.
+
+Modèle `claude-opus-5-5` · prompt `v3.2` · 18 exécutions
+
+| Métrique | Résultat |
+|---|---|
+| Taux de cas réussis | 89% |
+| Rappel médicaments | 100% |
+| Rappel symptômes | 100% |
+| Rappel examens | 100% |
+| Médicaments interdits (inventés / patient) | 0 |
+| Médicaments absents de la transcription | 0 |
+| Symptômes niés listés à tort | 4 |
+| Sorties invalides | 0 |
+
+Point faible identifié : les symptômes explicitement niés (« pas de fièvre ») se retrouvent parfois dans la liste des symptômes (2 passages sur 3 du cas piège). Correction du prompt prévue (ROADMAP, étape 2.7).
 
 ## API (extrait)
 

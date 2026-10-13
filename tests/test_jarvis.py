@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.conftest import THINK, TRANSCRIPTION, make_doctor
+from tests.conftest import TEXTE, THINK, make_doctor
 
 ECRITURES = [
     ("ajouter_medicament", {"nom": "Doliprane", "posologie": "1 g trois fois par jour"}),
@@ -36,7 +36,7 @@ def chat(client, headers, message="Fais-le"):
 @pytest.fixture
 def brouillon(client, auth, patient, fake_llm):
     """Une consultation en brouillon du patient du médecin `auth`."""
-    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     return r.json()["id"]
 
 
@@ -275,7 +275,7 @@ def test_jarvis_rejects_unknown_image_format(client, auth, claude):
 # ---------- Étape 4.4 : mémoire patient (historique relu dans PostgreSQL) ----------
 
 def consultation_validee(client, auth, patient_id: int) -> int:
-    cid = client.post(f"/api/patients/{patient_id}/consultations/text", json={"transcription": TRANSCRIPTION},
+    cid = client.post(f"/api/patients/{patient_id}/consultations/text", json=TEXTE,
                       headers=auth).json()["id"]
     client.post(f"/api/consultations/{cid}/validate", headers=auth)
     return cid
@@ -288,7 +288,7 @@ def historique_renvoye(claude) -> dict:
 
 def test_jarvis_reads_validated_history_only(client, auth, patient, fake_llm, claude):
     validee = consultation_validee(client, auth, patient["id"])
-    brouillon = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION},
+    brouillon = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE,
                             headers=auth).json()["id"]
     jarvis_appelle(claude, "consulter_historique", patient_id=patient["id"])
     chat(client, auth, "Combien de bronchites a-t-il eues ?")

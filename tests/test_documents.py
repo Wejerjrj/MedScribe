@@ -5,7 +5,7 @@ corrigé par le médecin) ; le patient est toujours vérifié côté serveur."""
 import pytest
 
 from app import pdf
-from tests.conftest import TRANSCRIPTION, make_doctor
+from tests.conftest import TEXTE, make_doctor
 from tests.test_jarvis import appel_outil, chat, journal, tour_outils, tour_texte
 
 CERTIFICAT = "Je soussigné(e), Docteur Test Docteur, certifie avoir examiné Léa Durand.\nFait à Paris, le 13/10/2026."
@@ -98,7 +98,7 @@ def test_document_pdf_for_another_doctors_patient_is_404(client, lea):
 
 
 def test_document_pdf_for_archived_patient_is_404(client, auth, lea, fake_llm):
-    cid = client.post(f"/api/patients/{lea['id']}/consultations/text", json={"transcription": TRANSCRIPTION},
+    cid = client.post(f"/api/patients/{lea['id']}/consultations/text", json={**TEXTE, "consentement": "Léa Durand"},
                       headers=auth).json()["id"]
     client.post(f"/api/consultations/{cid}/validate", headers=auth)
     assert client.delete(f"/api/patients/{lea['id']}", headers=auth).json() == {"resultat": "archive"}

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app import security
 from app.database import SessionLocal
 from app.models import AuditLog
-from tests.conftest import PROFIL, TRANSCRIPTION, make_doctor
+from tests.conftest import AUDIO, PROFIL, TEXTE, make_doctor
 
 
 def test_auth_required(client):
@@ -76,16 +76,16 @@ def test_tenant_isolation(client, auth, patient, fake_llm):
     pid = patient["id"]
     assert client.get(f"/api/patients/{pid}", headers=other).status_code == 404
     assert client.delete(f"/api/patients/{pid}", headers=other).status_code == 404
-    r = client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    r = client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE, headers=auth)
     cid = r.json()["id"]
     assert client.get(f"/api/consultations/{cid}", headers=other).status_code == 404
-    assert client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=other).status_code == 404
+    assert client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE, headers=other).status_code == 404
     assert client.get("/api/patients", headers=other).json() == []
 
 
 def test_consultation_workflow(client, auth, patient, fake_llm):
     pid = patient["id"]
-    r = client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    r = client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE, headers=auth)
     assert r.status_code == 201
     c = r.json()
     assert c["status"] == "draft" and c["warnings"] == [] and c["compte_rendu"]["symptomes"] == ["Toux", "Fièvre"]
@@ -114,19 +114,19 @@ def test_consultation_workflow(client, auth, patient, fake_llm):
 
 def test_hallucinated_medication_is_flagged(client, auth, patient, fake_llm):
     fake_llm["extra_med"] = "Amoxicilline"
-    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     assert any("Amoxicilline" in w for w in r.json()["warnings"])
 
 
 def test_audio_upload_rules(client, auth, patient, fake_llm, monkeypatch):
     url = f"/api/patients/{patient['id']}/consultations/audio"
-    bad = client.post(url, files={"audio": ("virus.exe", b"x", "application/octet-stream")}, headers=auth)
+    bad = client.post(url, data=AUDIO, files={"audio": ("virus.exe", b"x", "application/octet-stream")}, headers=auth)
     assert bad.status_code == 415
     monkeypatch.setattr(security.get_settings(), "max_audio_mb", 0)
-    big = client.post(url, files={"audio": ("a.mp3", b"x" * 10, "audio/mpeg")}, headers=auth)
+    big = client.post(url, data=AUDIO, files={"audio": ("a.mp3", b"x" * 10, "audio/mpeg")}, headers=auth)
     assert big.status_code == 413
     monkeypatch.setattr(security.get_settings(), "max_audio_mb", 25)
-    ok = client.post(url, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+    ok = client.post(url, data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     # 202 : accepté, l'analyse se fait en arrière-plan (Celery) et le front interroge jusqu'à la fin.
     assert ok.status_code == 202 and ok.json()["source"] == "audio" and ok.json()["status"] == "processing"
     done = client.get(f"/api/consultations/{ok.json()['id']}", headers=auth).json()
@@ -156,7 +156,8 @@ def audit_espion(monkeypatch):
 
 
 def test_pharmaco_audit_runs_on_text_consultation(client, auth, allergique, fake_llm, audit_espion):
-    r = client.post(f"/api/patients/{allergique['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    r = client.post(f"/api/patients/{allergique['id']}/consultations/text", json={**TEXTE, "consentement": "Alice Durand"},
+                    headers=auth)
     ordonnance, antecedents = audit_espion[0]
     assert antecedents == "Allergie à la pénicilline" and ordonnance["medicaments"][0]["nom"] == "Paracétamol 1 g"
     assert r.json()["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")  # en tête de liste
@@ -164,7 +165,7 @@ def test_pharmaco_audit_runs_on_text_consultation(client, auth, allergique, fake
 
 def test_pharmaco_audit_runs_on_audio_consultation(client, auth, allergique, fake_llm, audit_espion):
     r = client.post(f"/api/patients/{allergique['id']}/consultations/audio",
-                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+                    data={"consentement": "Alice Durand"}, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
     assert audit_espion[0][1] == "Allergie à la pénicilline"
     assert c["status"] == "draft" and c["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")
@@ -179,7 +180,7 @@ def test_audio_is_written_to_the_shared_folder(client, auth, patient, fake_llm, 
     chemins = []
     monkeypatch.setattr(consultations.process_audio_task_celery, "delay", lambda cid, did, path: chemins.append(path))
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio",
-                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+                    data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     assert r.status_code == 202
     assert chemins and Path(chemins[0]).parent == partage and Path(chemins[0]).read_bytes() == b"fake-audio"
 
@@ -194,7 +195,7 @@ def test_audio_queue_down_leaves_no_orphan_file(client, auth, patient, monkeypat
 
     monkeypatch.setattr(consultations.process_audio_task_celery, "delay", redis_en_panne)
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio",
-                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+                    data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     assert r.status_code == 503
     assert list(tmp_path.iterdir()) == []  # aucun fichier audio orphelin
     consultation = client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"][0]
@@ -209,7 +210,7 @@ def test_audio_failure_marks_consultation_in_error(client, auth, patient, monkey
 
     monkeypatch.setattr(llm, "extract_from_audio", boom)
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio",
-                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+                    data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
     assert c["status"] == "error" and "parole" in c["warnings"][0]
 
@@ -221,12 +222,12 @@ def test_llm_failure_returns_502(client, auth, patient, monkeypatch):
         raise llm.LLMError("Le service d'IA est momentanément indisponible.")
 
     monkeypatch.setattr(llm, "extract_from_text", boom)
-    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     assert r.status_code == 502 and "indisponible" in r.json()["detail"]
 
 
 def test_data_encrypted_at_rest(client, auth, patient, fake_llm):
-    client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     from app.database import engine
 
     path = engine.url.database
@@ -239,7 +240,7 @@ def test_data_encrypted_at_rest(client, auth, patient, fake_llm):
 
 
 def test_audit_log_has_no_medical_content(client, auth, patient, fake_llm):
-    client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     client.get(f"/api/patients/{patient['id']}", headers=auth)
     with SessionLocal() as db:
         actions = {(a.action, a.entity) for a in db.scalars(select(AuditLog))}
@@ -249,7 +250,7 @@ def test_audit_log_has_no_medical_content(client, auth, patient, fake_llm):
 
 def test_delete_patient_cascades_and_export(client, auth, patient, fake_llm):
     pid = patient["id"]
-    client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE, headers=auth)
     exp = client.get(f"/api/patients/{pid}/export", headers=auth).json()
     assert exp["patient"]["nom"] == "Dupont" and len(exp["consultations"]) == 1
     # Aucune consultation validée : rien à conserver, le patient est réellement effacé.
@@ -276,7 +277,7 @@ def test_overloaded_ai_returns_503_and_keeps_nothing(client, auth, patient, monk
         raise llm.LLMError("Le service d'IA est surchargé en ce moment. Réessayez dans quelques instants.", status=503)
 
     monkeypatch.setattr(llm, "extract_from_text", overloaded)
-    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     assert r.status_code == 503 and "surchargé" in r.json()["detail"]
     assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"] == []
 
@@ -357,7 +358,7 @@ def test_update_patient_including_allergies(client, auth, patient):
 
 
 def test_delete_consultation(client, auth, patient, fake_llm):
-    cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION},
+    cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE,
                       headers=auth).json()["id"]
     autre = make_doctor(client, "autre@example.com")
     assert client.delete(f"/api/consultations/{cid}", headers=autre).status_code == 404

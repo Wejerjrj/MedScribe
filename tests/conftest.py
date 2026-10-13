@@ -39,6 +39,11 @@ TRANSCRIPTION = (
     "Je pense à une bronchite virale. Je vous prescris du paracétamol 1 g trois fois par jour."
 )
 
+# Consentement (étape 7.9) : le patient de la fixture `patient` écrit son nom complet.
+CONSENTEMENT = "Jean Dupont"
+TEXTE = {"transcription": TRANSCRIPTION, "consentement": CONSENTEMENT}  # corps d'une consultation « texte »
+AUDIO = {"consentement": CONSENTEMENT}  # champ de formulaire d'une consultation « audio »
+
 
 def fake_extraction(text: str = TRANSCRIPTION, extra_med: str | None = None) -> Extraction:
     meds = [Medicament(nom="Paracétamol 1 g", posologie="3 fois par jour")]

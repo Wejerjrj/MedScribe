@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (reste 7.2). **293 tests** (sans aucun service externe, ~3 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (reste 7.2). **311 tests** (sans aucun service externe, ~2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : 7.9 (consentement vérifié par le serveur), puis 7.2 (dossier patient)**, puis 6.2 (mise en ligne)
+**Prochaine étape recommandée : 7.2 (séparer le dossier patient permanent de la consultation)**, puis 6.2 (mise en ligne)
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -359,9 +359,14 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   prénom », majuscules et espaces en trop indifférents ; accents et traits d'union exigés. Indication en direct
   (« ✓ Consentement recueilli » / « pas encore identique au dossier »). Test statique ajouté (pas de moteur JS pour
   tester la règle elle-même). 290 ✓.
-  ⚠️ À vérifier dans le navigateur. Non fait : le consentement n'est vérifié que dans le navigateur (comme la case
-  avant) et n'est pas tracé au journal ; proposition : l'envoyer au serveur, qui le vérifie et journalise
-  `consentement` pour chaque consultation (preuve en cas de litige).
+  ⚠️ À vérifier dans le navigateur. Vérification serveur et journal : voir 7.9.
+- [x] **7.9 Consentement vérifié par le serveur et journalisé** (proposé par Claude, accepté par le propriétaire).
+  Fait : le nom saisi part avec chaque demande (champ `consentement`, texte et audio) ; le serveur applique la même
+  règle que le navigateur (+ normalisation Unicode) **avant** tout appel à l'IA et avant d'écrire l'audio sur le
+  disque (422 sinon : rien n'est créé) ; chaque consultation créée a sa ligne `consentement` au journal (date,
+  médecin, consultation ; le nom saisi n'est pas conservé). Tests existants adaptés (constante `CONSENTEMENT`).
+  18 tests, 311 ✓. Limite : cela prouve qu'un nom identique au dossier a été saisi sur le poste du médecin, pas qui
+  l'a tapé ; le texte d'information remis au patient reste à faire valider par le juriste (6.3d).
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

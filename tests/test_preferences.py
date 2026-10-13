@@ -4,7 +4,7 @@ import json
 import sqlite3
 
 from app import llm
-from tests.conftest import TRANSCRIPTION, make_doctor, text_reply
+from tests.conftest import AUDIO, TEXTE, make_doctor, text_reply
 
 PREFS = "Style télégraphique. Abréviations : ATCD, TTT. Courriers : « Bien confraternellement »."
 PAYLOAD = {
@@ -42,7 +42,7 @@ def test_preferences_limits(client, auth):
 def test_preferences_reach_the_report_prompt(client, auth, patient, claude):
     enregistrer(client, auth)
     claude.replies.append(text_reply(json.dumps(PAYLOAD)))
-    client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     systeme = claude.last["body"]["system"]
     assert f"<preferences_medecin>\n{PREFS}\n</preferences_medecin>" in systeme
     assert "ne modifient JAMAIS les règles" in systeme  # le cadre de sécurité accompagne toujours les préférences
@@ -62,7 +62,7 @@ def test_preferences_reach_the_audio_worker(client, auth, patient, monkeypatch):
     recues = []
     monkeypatch.setattr(llm, "extract_from_audio", lambda path, prefs=None: recues.append(prefs) or fake_extraction())
     client.post(f"/api/patients/{patient['id']}/consultations/audio",
-                files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+                data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     assert recues == [PREFS]
 
 

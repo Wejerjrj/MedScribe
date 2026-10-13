@@ -1,9 +1,10 @@
 import logging
 import os
 import tempfile
+import unicodedata
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app import audit, llm
@@ -44,12 +45,35 @@ def _require_editable(c: Consultation) -> None:
         raise HTTPException(409, "Le traitement IA a échoué : supprimez cette consultation et recommencez.")
 
 
+CONSENTEMENT_REFUSE = ("Consentement non valide : le patient doit écrire lui-même son nom complet, identique au "
+                       "dossier (prénom et nom).")
+
+
+def _norm_nom(s: str) -> str:
+    """Même règle que le navigateur (app.js, consentementValide) : espaces et majuscules indifférents, accents exigés."""
+    return " ".join(unicodedata.normalize("NFC", s or "").split()).lower()
+
+
+def _exiger_consentement(patient: Patient, saisie: str) -> None:
+    """Le patient a écrit son nom complet (« prénom nom » ou « nom prénom ») : vérifié AVANT tout envoi à l'IA ou
+    écriture de l'audio sur le disque. Le navigateur fait la même vérification, mais il peut être contourné."""
+    attendus = {_norm_nom(f"{patient.prenom} {patient.nom}"), _norm_nom(f"{patient.nom} {patient.prenom}")}
+    if _norm_nom(saisie) not in attendus:
+        raise HTTPException(422, CONSENTEMENT_REFUSE)
+
+
+def _tracer_creation(db: Session, doctor: Doctor, c: Consultation, action: str) -> None:
+    """Création d'une consultation + preuve du consentement (date, médecin, consultation), sans le nom saisi."""
+    audit.log(db, doctor.id, "consentement", "consultation", c.id)
+    audit.log(db, doctor.id, action, "consultation", c.id)
+
+
 def _store(db: Session, doctor: Doctor, patient: Patient, ex: Extraction, source: str) -> Consultation:
     c = Consultation(patient_id=patient.id, source=source)
     remplir_brouillon(c, ex, patient.antecedents)
     db.add(c)
     db.flush()
-    audit.log(db, doctor.id, "create", "consultation", c.id)
+    _tracer_creation(db, doctor, c, "create")
     db.commit()
     return c
 
@@ -66,14 +90,17 @@ def _llm_call(fn, *args) -> Extraction:
 def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db),
                      doctor: Doctor = Depends(current_doctor)):
     patient = get_patient_or_404(db, doctor, patient_id)
+    _exiger_consentement(patient, body.consentement)
     ex = _llm_call(llm.extract_from_text, body.transcription, doctor.prompt_personnalise)  # style du médecin
     return _store(db, doctor, patient, ex, "texte")
 
 @router.post("/patients/{patient_id}/consultations/audio", status_code=202, response_model=ConsultationOut,
              dependencies=[Depends(generate_limiter)])
 def create_from_audio(patient_id: int, audio: UploadFile = File(...),
+                      consentement: str = Form(..., max_length=210),
                       db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     patient = get_patient_or_404(db, doctor, patient_id)
+    _exiger_consentement(patient, consentement)
     ext = os.path.splitext(audio.filename or "")[1].lower()
     if ext not in ALLOWED_AUDIO:
         raise HTTPException(415, f"Format non supporté. Formats acceptés : {', '.join(sorted(ALLOWED_AUDIO))}.")
@@ -106,7 +133,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
         )
         db.add(c)
         db.flush()
-        audit.log(db, doctor.id, "create_async", "consultation", c.id)
+        _tracer_creation(db, doctor, c, "create_async")
         db.commit()
         db.refresh(c)
     except BaseException:

@@ -7,14 +7,14 @@ import sqlite3
 import pytest
 
 from app import pdf
-from tests.conftest import TRANSCRIPTION, make_doctor
+from tests.conftest import TEXTE, make_doctor
 from tests.test_jarvis import chat, historique_renvoye, jarvis_appelle
 
 AJOUT = "Résultat de la radio reçu : pas de foyer pulmonaire."
 
 
 def consultation(client, auth, patient_id, valider=True) -> int:
-    cid = client.post(f"/api/patients/{patient_id}/consultations/text", json={"transcription": TRANSCRIPTION},
+    cid = client.post(f"/api/patients/{patient_id}/consultations/text", json=TEXTE,
                       headers=auth).json()["id"]
     if valider:
         client.post(f"/api/consultations/{cid}/validate", headers=auth)

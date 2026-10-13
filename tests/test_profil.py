@@ -11,7 +11,7 @@ from app import pdf
 from app.database import SessionLocal
 from app.models import Doctor
 from app.security import hash_password
-from tests.conftest import PROFIL, TRANSCRIPTION
+from tests.conftest import PROFIL, TEXTE
 from tests.test_jarvis import chat, jarvis_appelle, tour_texte
 
 PROFIL_COMPLET = {**PROFIL, "full_name": "Claire Martin", "specialty": "Pédiatrie", "rpps": "10101010101",
@@ -143,7 +143,7 @@ def test_patient_search_result_includes_birth_date(client, auth, claude):
 
 def test_pdf_header_shows_the_practice_details(client, auth, patient, fake_llm, monkeypatch):
     modifier(client, auth)
-    cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION},
+    cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE,
                       headers=auth).json()["id"]
     validee = client.post(f"/api/consultations/{cid}/validate", headers=auth).json()["validated_at"]
     textes = []

@@ -4,11 +4,11 @@ from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.models import Consultation, Patient
-from tests.conftest import THINK, TRANSCRIPTION, make_doctor
+from tests.conftest import TEXTE, THINK, make_doctor
 
 
 def consultation(client, auth, patient_id, valider=True) -> int:
-    cid = client.post(f"/api/patients/{patient_id}/consultations/text", json={"transcription": TRANSCRIPTION},
+    cid = client.post(f"/api/patients/{patient_id}/consultations/text", json=TEXTE,
                       headers=auth).json()["id"]
     if valider:
         client.post(f"/api/consultations/{cid}/validate", headers=auth)
@@ -61,7 +61,7 @@ def test_patient_with_validated_record_is_archived(client, auth, patient, fake_l
     assert client.get("/api/patients", headers=auth).json() == []
     assert client.get("/api/patients", params={"q": "Dupont"}, headers=auth).json() == []
     assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404  # son dossier aussi
-    assert client.post(f"/api/patients/{pid}/consultations/text", json={"transcription": TRANSCRIPTION},
+    assert client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE,
                        headers=auth).status_code == 404  # plus de nouvelle consultation sur un patient archivé
     with SessionLocal() as db:
         assert db.get(Patient, pid) is not None and db.get(Consultation, cid) is not None

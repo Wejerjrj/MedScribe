@@ -577,9 +577,11 @@ async function viewPatient(main, id) {
     try {
       let c;
       if (pending.kind === "text") {
-        c = await api(`/patients/${id}/consultations/text`, { method: "POST", json: { transcription: pending.text } });
+        c = await api(`/patients/${id}/consultations/text`, { method: "POST",
+          json: { transcription: pending.text, consentement: consent.value } });
       } else {
         const fd = new FormData(); fd.append("audio", pending.blob, pending.name);
+        fd.append("consentement", consent.value); // vérifié et journalisé par le serveur (étape 7.9)
         c = await api(`/patients/${id}/consultations/audio`, { method: "POST", form: fd });
         while (c.status === "processing") {
           await new Promise((r) => setTimeout(r, 2500));

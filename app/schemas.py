@@ -188,6 +188,7 @@ class ArchivesOut(BaseModel):
 
 class TextIn(BaseModel):
     transcription: str = Field(min_length=10, max_length=60000)
+    consentement: str = Field(max_length=210)  # nom complet écrit par le patient (vérifié : routers/consultations.py)
 
 
 class ComplementIn(BaseModel):

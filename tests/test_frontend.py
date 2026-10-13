@@ -47,6 +47,8 @@ def test_consent_is_the_patient_typing_their_full_name():
     assert 'type: "checkbox"' not in corps
     assert "consentementValide(consent.value, p)" in corps
     assert "recorderPane(" in corps and "consentOk" in corps  # l'enregistrement ne démarre pas sans consentement
+    # Étape 7.9 : le nom saisi part avec la demande (texte et audio), le serveur le vérifie et le journalise.
+    assert "consentement: consent.value" in corps and 'fd.append("consentement", consent.value)' in corps
     debut = source.index("function consentementValide(")
     regle = source[debut:source.index("\n}\n", debut)]
     assert "p.prenom" in regle and "p.nom" in regle

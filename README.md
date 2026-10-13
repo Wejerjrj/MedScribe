@@ -157,8 +157,8 @@ Documentation interactive : `/docs`.
 | GET | `/api/patients/archives` | Patients et consultations archivés |
 | POST | `/api/patients/{id}/restore`, `/api/consultations/{id}/restore` | Restauration |
 | GET | `/api/patients/{id}/export` | Portabilité (RGPD art. 20) |
-| POST | `/api/patients/{id}/consultations/text` | Génère un brouillon depuis un texte (201) |
-| POST | `/api/patients/{id}/consultations/audio` | Analyse en arrière-plan (202, statut `processing` puis `draft` ou `error`) |
+| POST | `/api/patients/{id}/consultations/text` | Génère un brouillon depuis un texte (201) ; `consentement` = nom complet écrit par le patient (vérifié, journalisé) |
+| POST | `/api/patients/{id}/consultations/audio` | Analyse en arrière-plan (202, statut `processing` puis `draft` ou `error`) ; même champ `consentement` |
 | GET/PATCH/DELETE | `/api/consultations/{id}` | Lecture / correction par le praticien / retrait (validée : archivée ; brouillon : supprimé) |
 | POST | `/api/consultations/{id}/validate` | Valide et verrouille |
 | POST | `/api/consultations/{id}/complements` | Ajoute un complément daté à une consultation validée |

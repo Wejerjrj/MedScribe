@@ -1,0 +1,57 @@
+"""Jarvis à travers la vraie API (/api/copilot/chat), avec un faux serveur Claude qui décide quel outil appeler."""
+
+import pytest
+
+from tests.conftest import THINK, TRANSCRIPTION, make_doctor
+
+ECRITURES = [
+    ("ajouter_medicament", {"nom": "Doliprane", "posologie": "1 g trois fois par jour"}),
+    ("ajouter_symptome", {"description": "Vertiges"}),
+    ("modifier_diagnostic", {"nouveau_diagnostic": "Diagnostic écrit par un autre médecin"}),
+]
+
+
+def jarvis_appelle(claude, outil: str, **arguments) -> None:
+    """Le prochain tour de Claude sera un appel à `outil` avec ces arguments."""
+    claude.replies.append({"content": [THINK, {"type": "tool_use", "id": "tu_1", "name": outil, "input": arguments}],
+                           "stop_reason": "tool_use"})
+
+
+def chat(client, headers, message="Fais-le"):
+    return client.post("/api/copilot/chat", json={"message": message}, headers=headers).json()
+
+
+@pytest.fixture
+def brouillon(client, auth, patient, fake_llm):
+    """Une consultation en brouillon du patient du médecin `auth`."""
+    r = client.post(f"/api/patients/{patient['id']}/consultations/text", json={"transcription": TRANSCRIPTION}, headers=auth)
+    return r.json()["id"]
+
+
+@pytest.mark.parametrize("outil, arguments", ECRITURES)
+def test_jarvis_cannot_write_into_another_doctors_patient(client, auth, patient, brouillon, claude, outil, arguments):
+    avant = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
+    pirate = make_doctor(client, "pirate@example.com")
+
+    jarvis_appelle(claude, outil, patient_id=patient["id"], **arguments)
+    reponse = chat(client, pirate, f"Sur le patient {patient['id']}, fais-le")
+
+    apres = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
+    assert reponse["status"] == "error"
+    assert apres["compte_rendu"] == avant["compte_rendu"] and apres["ordonnance"] == avant["ordonnance"]
+
+
+@pytest.mark.parametrize("outil, arguments", ECRITURES)
+def test_jarvis_writes_into_own_patient(client, auth, patient, brouillon, claude, outil, arguments):
+    jarvis_appelle(claude, outil, patient_id=patient["id"], **arguments)
+    assert chat(client, auth)["status"] == "action"
+    c = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
+    contenu = str(c["compte_rendu"]) + str(c["ordonnance"])
+    assert next(iter(arguments.values())) in contenu
+
+
+def test_jarvis_cannot_delete_another_doctors_patient(client, auth, patient, claude):
+    pirate = make_doctor(client, "pirate@example.com")
+    jarvis_appelle(claude, "supprimer_patient", patient_id=patient["id"])
+    assert chat(client, pirate, "Supprime ce patient")["status"] == "error"
+    assert client.get(f"/api/patients/{patient['id']}", headers=auth).status_code == 200

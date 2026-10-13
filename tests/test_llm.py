@@ -1,12 +1,11 @@
 import json
 
-import anthropic
 import httpx2
 import pytest
 
 from app import llm
 from app.config import get_settings
-from tests.conftest import fake_extraction
+from tests.conftest import THINK, api_error, fake_extraction, text_reply
 
 # ---------- Vérification d'ancrage (citations et médicaments) ----------
 
@@ -77,50 +76,12 @@ def test_schema_sent_to_api_has_no_unsupported_constraints():
 
 # ---------- Appels à Claude (vrai SDK, faux serveur : aucun réseau, aucun coût) ----------
 
-THINK = {"type": "thinking", "thinking": "", "signature": "sig"}
 PAYLOAD = {
     "compte_rendu": {"motif_consultation": "Toux", "historique_medical": "Non spécifié", "symptomes": ["toux"],
                      "diagnostic_presume": "Non spécifié"},
     "ordonnance": {"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
     "extraits": [{"champ": "motif", "citation": "je tousse"}],
 }
-
-
-def text_reply(text, stop="end_turn", model="claude-opus-5-5"):
-    """Réponse comme celles des modèles récents : un bloc de réflexion (vide) avant le texte."""
-    return {"content": [THINK, {"type": "text", "text": text}], "stop_reason": stop, "model": model}
-
-
-class FakeClaude:
-    def __init__(self):
-        self.replies = []  # dict de réponse, ou (code HTTP, corps), ou exception à lever
-        self.requests = []
-
-    def handler(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append({"body": json.loads(request.content), "beta": request.headers.get("anthropic-beta", "")})
-        r = self.replies.pop(0)
-        if isinstance(r, Exception):
-            raise r
-        if isinstance(r, tuple):
-            return httpx2.Response(r[0], json=r[1])
-        return httpx2.Response(200, json={
-            "id": "msg_1", "type": "message", "role": "assistant", "model": r.get("model", "claude-opus-5-5"),
-            "content": r["content"], "stop_reason": r["stop_reason"], "stop_sequence": None,
-            "usage": {"input_tokens": 1, "output_tokens": 1},
-        })
-
-    @property
-    def last(self):
-        return self.requests[-1]
-
-
-@pytest.fixture
-def claude(monkeypatch):
-    fake = FakeClaude()
-    client = anthropic.Anthropic(api_key="fake", max_retries=0,
-                                 http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(fake.handler)))
-    monkeypatch.setattr(llm, "_client", lambda: client)
-    return fake
 
 
 def test_extraction_request_and_response(claude):
@@ -153,10 +114,6 @@ def test_refusal_gives_clear_error(claude):
     with pytest.raises(llm.LLMError) as e:
         llm.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == 422
-
-
-def api_error(code, kind):
-    return (code, {"type": "error", "error": {"type": kind, "message": "erreur simulée"}})
 
 
 @pytest.mark.parametrize("reply, status", [

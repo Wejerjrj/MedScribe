@@ -1,6 +1,9 @@
+import json
 import os
 import tempfile
 
+import anthropic
+import httpx2
 from cryptography.fernet import Fernet
 
 # L'environnement de test doit être posé AVANT l'import de l'application.
@@ -93,3 +96,49 @@ def auth(client):
 def patient(client, auth):
     r = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean", "telephone": "0612345678"}, headers=auth)
     return r.json()
+
+
+# ---------- Faux serveur Claude : vrai SDK anthropic, aucun réseau, aucun coût ----------
+
+THINK = {"type": "thinking", "thinking": "", "signature": "sig"}
+
+
+def text_reply(text, stop="end_turn", model="claude-opus-5-5"):
+    """Réponse comme celles des modèles récents : un bloc de réflexion (vide) avant le texte."""
+    return {"content": [THINK, {"type": "text", "text": text}], "stop_reason": stop, "model": model}
+
+
+class FakeClaude:
+    def __init__(self):
+        self.replies = []  # dict de réponse, ou (code HTTP, corps), ou exception à lever
+        self.requests = []
+
+    def handler(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append({"body": json.loads(request.content), "beta": request.headers.get("anthropic-beta", "")})
+        r = self.replies.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        if isinstance(r, tuple):
+            return httpx2.Response(r[0], json=r[1])
+        return httpx2.Response(200, json={
+            "id": "msg_1", "type": "message", "role": "assistant", "model": r.get("model", "claude-opus-5-5"),
+            "content": r["content"], "stop_reason": r["stop_reason"], "stop_sequence": None,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+        })
+
+    @property
+    def last(self):
+        return self.requests[-1]
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    fake = FakeClaude()
+    client = anthropic.Anthropic(api_key="fake", max_retries=0,
+                                 http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(fake.handler)))
+    monkeypatch.setattr(llm, "_client", lambda: client)
+    return fake
+
+
+def api_error(code, kind):
+    return (code, {"type": "error", "error": {"type": kind, "message": "erreur simulée"}})

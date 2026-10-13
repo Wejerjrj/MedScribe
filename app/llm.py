@@ -1,5 +1,6 @@
 """IA : transcription locale Faster-Whisper, puis extraction, copilote Jarvis et audit pharmacologique avec Claude."""
 
+import copy
 import json
 import logging
 import re
@@ -536,55 +537,56 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int = No
 
         # 1. ÉCRITURE DIRECTE EN BASE DE DONNÉES
         elif action_name in ["ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient"]:
+            from app.models import Consultation, Patient
+
+            # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient
+            # au médecin connecté. Même réponse qu'un numéro inexistant, pour ne rien révéler des autres cabinets.
             pid = arguments.get("patient_id")
-            
+            patient = None
+            if db is not None and doctor_id is not None and pid is not None:
+                patient = db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id).first()
+            if patient is None:
+                return {"status": "error", "reply": "⚠️ Patient introuvable dans vos dossiers.", "action": None}
+
             # --- SUPPRESSION DE PATIENT ---
             if action_name == "supprimer_patient":
-                if db and pid:
-                    from app.models import Patient
-                    p = db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id).first()
-                    if p:
-                        db.delete(p)
-                        db.commit()
-                        return {"status": "action", "reply": f"🗑️ Le patient {p.prenom} {p.nom} a été supprimé de la base de données.", "action": action_name, "payload": arguments}
-                    else:
-                        return {"status": "error", "reply": "⚠️ Impossible de trouver ce patient.", "action": None}
-                return {"status": "error", "reply": "⚠️ ID du patient manquant pour la suppression.", "action": None}
-            
+                db.delete(patient)
+                db.commit()
+                return {"status": "action", "reply": f"🗑️ Le patient {patient.prenom} {patient.nom} a été supprimé.",
+                        "action": action_name, "payload": arguments}
+
             if action_name == "ajouter_medicament":
                 nom_med = arguments.get("nom", "")
                 if not est_medicament_valide(nom_med):
                     return {"status": "error", "reply": f"⚠️ Le médicament « {nom_med} » n'existe pas.", "action": None}
-                
-            if db and pid:
-                from app.models import Consultation
-                c = db.query(Consultation).filter(Consultation.patient_id == pid, Consultation.status == "draft").order_by(Consultation.id.desc()).first()
-                
-                if c:
-                    if action_name == "ajouter_medicament":
-                        od = dict(c.ordonnance) if c.ordonnance else {}
-                        od.setdefault("medicaments", []).append({"nom": arguments.get("nom", ""), "posologie": arguments.get("posologie", "")})
-                        c.ordonnance = od
-                        reponse_texte = f"💊 J'ai ajouté {arguments.get('nom')} à son ordonnance."
-                        
-                    elif action_name == "ajouter_symptome":
-                        cr = dict(c.compte_rendu) if c.compte_rendu else {}
-                        cr.setdefault("symptomes", []).append(arguments.get("description", ""))
-                        c.compte_rendu = cr
-                        reponse_texte = "🩺 Symptôme ajouté au dossier."
-                        
-                    elif action_name == "modifier_diagnostic":
-                        cr = dict(c.compte_rendu) if c.compte_rendu else {}
-                        cr["diagnostic_presume"] = arguments.get("nouveau_diagnostic", "")
-                        c.compte_rendu = cr
-                        reponse_texte = "📋 Le diagnostic a été mis à jour."
-                        
-                    db.commit()
-                else:
-                    return {"status": "error", "reply": "⚠️ Ce patient n'a aucune consultation 'brouillon' en cours.", "action": None}
-            else:
-                return {"status": "error", "reply": "Erreur : Je n'ai pas l'ID du patient pour écrire.", "action": None}
-                    
+
+            c = (db.query(Consultation)
+                 .filter(Consultation.patient_id == patient.id, Consultation.status == "draft")
+                 .order_by(Consultation.id.desc()).first())
+            if c is None:
+                return {"status": "error", "reply": "⚠️ Ce patient n'a aucune consultation 'brouillon' en cours.",
+                        "action": None}
+
+            # Copies profondes : modifier la liste d'origine rendrait l'ancienne et la nouvelle valeur identiques aux yeux
+            # de SQLAlchemy, qui n'écrirait alors rien en base (Jarvis annonçait l'ajout sans l'enregistrer).
+            if action_name == "ajouter_medicament":
+                od = copy.deepcopy(c.ordonnance or {})
+                od.setdefault("medicaments", []).append(
+                    {"nom": arguments.get("nom", ""), "posologie": arguments.get("posologie", "")})
+                c.ordonnance = od
+                reponse_texte = f"💊 J'ai ajouté {arguments.get('nom')} à son ordonnance."
+            elif action_name == "ajouter_symptome":
+                cr = copy.deepcopy(c.compte_rendu or {})
+                cr.setdefault("symptomes", []).append(arguments.get("description", ""))
+                c.compte_rendu = cr
+                reponse_texte = "🩺 Symptôme ajouté au dossier."
+            else:  # modifier_diagnostic
+                cr = copy.deepcopy(c.compte_rendu or {})
+                cr["diagnostic_presume"] = arguments.get("nouveau_diagnostic", "")
+                c.compte_rendu = cr
+                reponse_texte = "📋 Le diagnostic a été mis à jour."
+            db.commit()
+
             return {"status": "action", "reply": reponse_texte, "action": action_name, "payload": arguments}
             
         elif action_name == "rediger_document":

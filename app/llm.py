@@ -244,7 +244,7 @@ def _ask_claude(**kwargs):
 
 
 def _text(resp) -> str:
-    """Texte de la réponse. Les modèles récents placent d'abord des blocs de réflexion : on lit par type, pas par position."""
+    """Texte de la réponse. Les modèles récents renvoient d'abord des blocs de réflexion : lecture par type de bloc."""
     return "".join(b.text for b in resp.content if b.type == "text").strip()
 
 
@@ -271,7 +271,8 @@ def check_grounding(ex: Extraction) -> list[str]:
         warnings.append("Diagnostic présumé sans citation : vérifiez qu'il a bien été évoqué pendant la consultation.")
     for m in ex.ordonnance.medicaments:
         if not est_medicament_valide(m.nom):
-            warnings.append(f"ALERTE IA : Le médicament « {m.nom} » n'existe pas dans la base de données officielle (hallucination probable ou faute d'orthographe).")
+            warnings.append(f"ALERTE IA : Le médicament « {m.nom} » n'existe pas dans la base de données officielle "
+                            "(hallucination probable ou faute d'orthographe).")
             continue
 
         tokens = _norm(m.nom).split()
@@ -378,7 +379,8 @@ def _generate_json_claude(transcription: str) -> tuple[str, str, dict]:
         messages=[{"role": "user", "content": f"Transcription:\n{transcription}"}],
     )
     if resp.stop_reason == "max_tokens":
-        raise LLMError("Consultation trop longue pour être résumée en une fois : découpez-la ou raccourcissez-la.", status=422)
+        raise LLMError("Consultation trop longue pour être résumée en une fois : découpez-la ou raccourcissez-la.",
+                       status=422)
     usage = {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}  # réflexion incluse
     return _text(resp), resp.model, usage
 

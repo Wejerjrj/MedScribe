@@ -98,7 +98,11 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
   placé dans `medicaments` et signalé « hallucination probable », ce qui est faux et anxiogène. → Prompt : les conseils
   sans produit nommé vont dans `recommandations_generales` ; et formulation d'alerte plus juste (« absent de la base
   officielle : vérifiez le nom ») pour distinguer « inconnu » de « inventé ».
-- [ ] **2.5** Petits nettoyages : code mort `body.status` dans le PATCH, `prompt_personnalise` (en base mais jamais utilisé : le brancher ou le retirer), chemin relatif de `medicaments.txt`.
+- [x] **2.5** Petits nettoyages : code mort `body.status` dans le PATCH, `prompt_personnalise` (en base mais jamais utilisé : le brancher ou le retirer), chemin relatif de `medicaments.txt`.
+  Fait : code mort retiré (la validation passe uniquement par `/validate`) ; chemin absolu pour `medicaments.txt`
+  (lancée depuis un autre dossier, l'appli chargeait une base vide → tous les médicaments signalés) ; `ruff` : 21 → 16
+  erreurs, **les 16 restantes sont toutes dans le code de Jarvis** réécrit en phase 3 (la CI sera verte après).
+  `prompt_personnalise` : colonne conservée (la supprimer demanderait une migration) → idée de fonctionnalité en 6.4.
 
 ## Phase 3 — Sécuriser Jarvis (prioritaire avant toute démo)
 - [ ] **3.1** 🔴 **Faille d'isolation** : `ajouter_medicament` / `ajouter_symptome` / `modifier_diagnostic` cherchent la consultation par `patient_id` **sans vérifier qu'il appartient au médecin** → un médecin peut écrire dans le dossier d'un autre via Jarvis.
@@ -123,6 +127,9 @@ Celery, mémoire ChromaDB) ont des bugs, dont un problème de sécurité.
 ## Phase 6 — Produit (dépend de tes choix, voir questions)
 - [ ] **6.1** Choix du marché : France (BDPM, RPPS) et/ou Israël (hébreu, RTL dans l'UI et les PDF, base israélienne).
 - [ ] **6.2** Démo en ligne (mode `stub` ou clé limitée), vidéo de 2 minutes, README final.
+- [ ] **6.4** Préférences de rédaction par médecin (style, abréviations, structure du compte-rendu) : la colonne chiffrée
+  `doctors.prompt_personnalise` existe déjà mais n'est ni modifiable (pas d'API/UI) ni utilisée. Argument de vente possible
+  (« Jarvis s'adapte à votre façon d'écrire »). Attention à l'injection de consignes dans le prompt.
 - [ ] **6.3** Si objectif startup : checklist de `docs/BUSINESS.md` (HDS, 2FA, reset mot de passe, verrouillage de compte, avis réglementaire…).
 
 ---

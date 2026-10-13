@@ -76,7 +76,8 @@ def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
     }
 
 @router.put("/{patient_id}", response_model=PatientOut)
-def update_patient(patient_id: int, body: PatientIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+def update_patient(patient_id: int, body: PatientIn, db: Session = Depends(get_db),
+                   doctor: Doctor = Depends(current_doctor)):
     """Met à jour les informations d'un patient existant (incluant les antécédents)."""
     p = get_patient_or_404(db, doctor, patient_id)
     

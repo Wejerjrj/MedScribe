@@ -64,7 +64,6 @@ def _llm_call(fn, *args) -> Extraction:
 def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db),
                      doctor: Doctor = Depends(current_doctor)):
     patient = get_patient_or_404(db, doctor, patient_id)
-    # On a retiré doctor.prompt_personnalise à la fin de cette ligne :
     return _store(db, doctor, patient, _llm_call(llm.extract_from_text, body.transcription), "texte")
 
 @router.post("/patients/{patient_id}/consultations/audio", status_code=202, response_model=ConsultationOut,
@@ -147,15 +146,7 @@ def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depend
     _require_editable(c)
     c.compte_rendu = body.compte_rendu.model_dump()
     c.ordonnance = body.ordonnance.model_dump()
-    
-    # NOUVEAU : Si le frontend utilise la route patch pour valider et met à jour le statut
-    if getattr(body, "status", None) == "validated":
-        c.status = "validated"
-        c.validated_at = datetime.now(UTC)
-        cr_data = c.compte_rendu or {}
-        texte_cr = json.dumps(cr_data, ensure_ascii=False)
-        vector_store.sauvegarder_souvenir(patient_id=c.patient.id, consultation_id=c.id, compte_rendu_texte=texte_cr)
-
+    # La validation passe uniquement par POST /consultations/{id}/validate (verrouillage + mémoire patient).
     audit.log(db, doctor.id, "update", "consultation", c.id)
     db.commit()
     return c

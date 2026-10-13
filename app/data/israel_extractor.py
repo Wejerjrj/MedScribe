@@ -42,7 +42,7 @@ def forcer_api_israel():
                     
                     # 1. Protection : Si l'API englobe la liste dans un dictionnaire {"results": [...]}
                     if isinstance(data, dict):
-                        for key, value in data.items():
+                        for value in data.values():
                             if isinstance(value, list):
                                 data = value
                                 break

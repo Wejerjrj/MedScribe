@@ -40,7 +40,9 @@ DB_INDEX = defaultdict(list)
 # Tous les débuts de noms de la base : « paracetamol », « paracetamol accord », « acide folique », ...
 DB_DEBUTS_DE_NOMS = set()
 
-FILE_PATH = "app/data/medicaments.txt"
+# Chemin absolu : la base doit se charger quel que soit le dossier depuis lequel on lance l'application
+# (sinon elle serait vide et TOUS les médicaments seraient signalés comme inventés).
+FILE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "medicaments.txt")
 if os.path.exists(FILE_PATH):
     with open(FILE_PATH, encoding="utf-8") as f:
         for line in f:
@@ -58,7 +60,7 @@ if os.path.exists(FILE_PATH):
                     prefixe = nom_norm[:2]
                     DB_INDEX[prefixe].append((nom_norm, nom))
 else:
-    log.warning("Fichier medicaments.txt introuvable dans app/data/")
+    log.error("Base de médicaments introuvable : %s", FILE_PATH)
 
 
 def est_medicament_valide(nom: str) -> bool:

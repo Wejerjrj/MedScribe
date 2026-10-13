@@ -85,6 +85,11 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .sheet { grid-template-columns: 1fr; } .margin { position: static; }
 }
 
+/* Sécurité : double authentification */
+.qr { width: 200px; height: 200px; background: #fff; padding: 10px; border-radius: 8px; border: 1px solid var(--line); } /* toujours noir sur blanc, même en mode sombre : sinon illisible pour les téléphones */
+.secret { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08em; word-break: break-all; }
+.codes { list-style: none; padding: 0; columns: 2; font: 1rem/1.9 ui-monospace, Consolas, monospace; max-width: 22rem; }
+
 /* --- Widget Copilot IA --- */
 .copilot-widget {
   position: fixed;

@@ -64,6 +64,8 @@ function field(label, input, id) {
 }
 
 // ---------- Connexion ----------
+const OTP_REQUIRED = "Code de double authentification requis.";
+
 function renderAuth(mode = "login") {
   $app.replaceChildren();
   const msg = h("p", { class: "msg", role: "alert" });
@@ -74,7 +76,11 @@ function renderAuth(mode = "login") {
     email: h("input", { type: "email", autocomplete: "username", required: true, value: config.demo ? (config.demo_email || "demo@medscribe.dev") : "" }),
     password: h("input", { type: "password", autocomplete: mode === "login" ? "current-password" : "new-password", required: true, minLength: mode === "login" ? 1 : 10,
       value: config.demo && mode === "login" ? (config.demo_password || "") : "" }),
+    otp: h("input", { type: "text", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 20 }),
   };
+  // Champ de double authentification : caché tant que le serveur ne le demande pas (mot de passe correct, 2FA activée).
+  const otpField = field("Code de double authentification (ou code de secours)", inputs.otp, "f-otp");
+  otpField.hidden = true;
   const reg = mode === "register";
   const form = h("form", { class: "auth", onsubmit: async (e) => {
     e.preventDefault(); flash(msg, "");
@@ -84,10 +90,20 @@ function renderAuth(mode = "login") {
           email: inputs.email.value, password: inputs.password.value, full_name: inputs.full_name.value,
           specialty: inputs.specialty.value || "Médecine générale", rpps: inputs.rpps.value || null } });
       }
-      const t = await api("/auth/login", { method: "POST", form: new URLSearchParams({ username: inputs.email.value, password: inputs.password.value }) });
+      const params = new URLSearchParams({ username: inputs.email.value, password: inputs.password.value });
+      if (!otpField.hidden && inputs.otp.value.trim()) params.set("otp", inputs.otp.value.trim());
+      const t = await api("/auth/login", { method: "POST", form: params });
       token = t.access_token; sessionStorage.setItem("ms_token", token);
       await boot();
-    } catch (err) { flash(msg, err.message, "err"); }
+    } catch (err) {
+      if (err.message === OTP_REQUIRED) { // message exact renvoyé par le serveur (routers/auth.py : CODE_REQUIS)
+        otpField.hidden = false;
+        inputs.otp.focus();
+        flash(msg, "Saisissez le code à 6 chiffres affiché par votre application d'authentification.");
+      } else {
+        flash(msg, err.message, "err");
+      }
+    }
   } },
   h("h1", {}, "MedScribe"),
   h("p", { class: "lead" }, reg ? "Créez votre espace praticien." : "Connectez-vous à votre espace praticien."),
@@ -95,6 +111,7 @@ function renderAuth(mode = "login") {
   reg && h("div", { class: "grid2" }, field("Spécialité", inputs.specialty, "f-spec"), field("N° RPPS (facultatif)", inputs.rpps, "f-rpps")),
   field("E-mail", inputs.email, "f-email"),
   field(reg ? "Mot de passe (10 caractères minimum)" : "Mot de passe", inputs.password, "f-pass"),
+  otpField,
   msg,
   h("div", { class: "row" },
     h("button", { class: "btn", type: "submit" }, reg ? "Créer mon compte" : "Se connecter"),
@@ -117,9 +134,11 @@ function renderShell() {
   
   $app.replaceChildren(h("div", { class: "shell" },
     h("nav", { class: "side", "aria-label": "Patients" },
-      h("header", {}, 
-        h("span", { class: "brand" }, "MedScribe"), 
-        h("button", { class: "btn ghost small", onclick: logout }, "Déconnexion")
+      h("header", {},
+        h("span", { class: "brand" }, "MedScribe"),
+        h("div", { class: "row" },
+          h("button", { class: "btn ghost small", onclick: () => { location.hash = "#/securite"; } }, "Sécurité"),
+          h("button", { class: "btn ghost small", onclick: logout }, "Déconnexion"))
       ),
       search,
       h("button", { class: "btn", onclick: () => { location.hash = "#/new"; } }, "Nouveau patient"),
@@ -171,6 +190,7 @@ async function route() {
     if (kind === "p") active = await viewPatient(stage, +id);
     else if (kind === "c") active = await viewConsultation(stage, +id);
     else if (kind === "new") viewNewPatient(stage);
+    else if (kind === "securite") await viewSecurity(stage);
     else stage.append(h("p", { class: "empty" }, "Sélectionnez un patient ou créez-en un nouveau."));
   } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   if (seq !== routeSeq) return;
@@ -180,6 +200,83 @@ async function route() {
   markActive();
 }
 window.addEventListener("hashchange", route);
+
+// ---------- Sécurité du compte : double authentification ----------
+async function viewSecurity(main) {
+  me = await api("/auth/me"); // état à jour (activée ou non)
+  const panel = h("section", { class: "panel" });
+  const msg = h("p", { class: "msg", role: "alert" });
+  main.append(h("h2", {}, "Sécurité du compte"), panel);
+
+  const showCodes = (codes) => {
+    // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).
+    const texte = "Codes de secours MedScribe (" + me.email + ")\nChaque code ne fonctionne qu'une seule fois.\n\n" +
+      codes.join("\n") + "\n";
+    panel.replaceChildren(
+      h("h3", {}, "✅ Double authentification activée"),
+      h("p", {}, "Conservez ces codes de secours en lieu sûr (papier, gestionnaire de mots de passe). Chacun permet de " +
+        "vous connecter une fois si vous perdez votre téléphone. Ils ne seront plus jamais affichés."),
+      h("ul", { class: "codes" }, codes.map((c) => h("li", {}, c))),
+      h("div", { class: "row" },
+        h("button", { class: "btn ghost", type: "button",
+          onclick: () => download(new Blob([texte], { type: "text/plain" }), "medscribe-codes-de-secours.txt") },
+          "Télécharger les codes"),
+        h("button", { class: "btn", type: "button", onclick: () => route() }, "J'ai conservé mes codes")));
+  };
+
+  const showSetup = async () => {
+    const s = await api("/auth/2fa/setup", { method: "POST" });
+    const code = h("input", { type: "text", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 6, required: true });
+    panel.replaceChildren(
+      h("h3", {}, "Activer la double authentification"),
+      h("ol", {},
+        h("li", {}, "Installez une application d'authentification sur votre téléphone (Google Authenticator, Microsoft Authenticator...)."),
+        h("li", {}, "Scannez ce QR code avec l'application :"),
+      ),
+      h("img", { class: "qr", src: s.qr_code, alt: "QR code de configuration de la double authentification" }),
+      h("p", { class: "who" }, "Impossible de scanner ? Saisissez cette clé dans l'application : ", h("code", { class: "secret" }, s.secret)),
+      h("form", { onsubmit: async (e) => {
+        e.preventDefault();
+        try { showCodes((await api("/auth/2fa/enable", { method: "POST", json: { code: code.value.trim() } })).recovery_codes); }
+        catch (err) { flash(msg, err.message, "err"); }
+      } },
+        field("3. Saisissez le code à 6 chiffres affiché par l'application", code, "s-code"),
+        msg,
+        h("div", { class: "row" },
+          h("button", { class: "btn", type: "submit" }, "Activer"),
+          h("button", { class: "btn ghost", type: "button", onclick: () => route() }, "Annuler"))));
+    code.focus();
+  };
+
+  if (!me.totp_enabled) {
+    panel.append(
+      h("h3", {}, "Double authentification : désactivée"),
+      h("p", {}, "Protégez l'accès aux dossiers de vos patients : en plus du mot de passe, un code à 6 chiffres affiché " +
+        "par votre téléphone sera demandé à chaque connexion. Fortement recommandé pour des données de santé."),
+      msg,
+      h("button", { class: "btn", type: "button", onclick: async () => {
+        try { await showSetup(); } catch (err) { flash(msg, err.message, "err"); }
+      } }, "Activer la double authentification"));
+    return;
+  }
+
+  const password = h("input", { type: "password", autocomplete: "current-password", required: true });
+  const code = h("input", { type: "text", autocomplete: "one-time-code", maxLength: 20, required: true });
+  panel.append(
+    h("h3", {}, "Double authentification : ✅ activée"),
+    h("p", {}, "Un code est demandé à chaque connexion. Pour la désactiver, confirmez votre mot de passe et un code " +
+      "(ou un code de secours)."),
+    h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        await api("/auth/2fa/disable", { method: "POST", json: { password: password.value, code: code.value.trim() } });
+        route();
+      } catch (err) { flash(msg, err.message, "err"); }
+    } },
+      h("div", { class: "grid2" }, field("Mot de passe", password, "s-pass"), field("Code ou code de secours", code, "s-otp")),
+      msg,
+      h("button", { class: "btn danger", type: "submit" }, "Désactiver la double authentification")));
+}
 
 // ---------- Nouveau patient ----------
 function viewNewPatient(main) {

@@ -388,7 +388,9 @@ async function viewSecurity(main) {
   me = await api("/auth/me"); // état à jour (activée ou non)
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
-  main.append(h("h2", {}, "Mon compte"), profilPanel(), await preferencesPanel(), panel, passwordPanel(), await archivesPanel());
+  main.append(h("h2", {}, "Mon compte"), profilPanel(),
+    h("p", { class: "who" }, "Les préférences de rédaction de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️)."),
+    panel, passwordPanel(), await archivesPanel());
 
   const showCodes = (codes) => {
     // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).
@@ -1182,14 +1184,34 @@ function initJarvis() {
   const btn = h("button", { type: "button", class: "jarvis-send", onclick: send }, "Envoyer");
   input.addEventListener("keypress", (e) => { if (e.key === "Enter") send(); });
 
+  // Réglages de l'IA (⚙️, étape 7.6) : les préférences de rédaction s'affichent à la place de la conversation.
+  const inputRow = h("div", { class: "jarvis-input" }, attachBtn, fileInput, input, btn);
+  const settings = h("div", { class: "jarvis-settings", hidden: true });
+  const gear = h("button", { type: "button", class: "jarvis-close", "aria-label": "Réglages de l'IA",
+    "aria-expanded": "false", title: "Adapter l'IA à votre façon d'écrire" }, "⚙️");
+  const showSettings = async (open) => {
+    settings.hidden = !open; msgBox.hidden = inputRow.hidden = open;
+    gear.setAttribute("aria-expanded", String(open));
+    if (!open) { input.focus(); return; }
+    settings.replaceChildren(h("p", { class: "who" }, "Chargement..."));
+    try {
+      settings.replaceChildren(
+        h("button", { type: "button", class: "btn ghost small", onclick: () => showSettings(false) }, "← Retour au chat"),
+        await preferencesPanel()); // relues à chaque ouverture : toujours l'état enregistré
+    } catch (e) { settings.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
+  };
+  gear.addEventListener("click", () => showSettings(settings.hidden));
+
   // Le widget de chat complet (masqué par défaut). Styles : classes .jarvis-* de style.css (mode sombre, mobile).
   const chatContainer = h("div", { class: "jarvis-panel", role: "dialog", "aria-label": "Jarvis, assistant médical", hidden: true },
     h("div", { class: "jarvis-head" },
       h("div", { class: "jarvis-title" }, h("span", { class: "jarvis-dot", "aria-hidden": "true" }), "Jarvis IA"),
-      h("button", { type: "button", class: "jarvis-close", "aria-label": "Fermer Jarvis", onclick: () => toggleChat() }, "✖")
+      h("div", { class: "jarvis-tools" }, gear,
+        h("button", { type: "button", class: "jarvis-close", "aria-label": "Fermer Jarvis", onclick: () => toggleChat() }, "✖"))
     ),
     msgBox,
-    h("div", { class: "jarvis-input" }, attachBtn, fileInput, input, btn)
+    settings,
+    inputRow
   );
 
   // Le bouton flottant

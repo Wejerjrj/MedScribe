@@ -50,3 +50,13 @@ def test_consent_is_the_patient_typing_their_full_name():
     debut = source.index("function consentementValide(")
     regle = source[debut:source.index("\n}\n", debut)]
     assert "p.prenom" in regle and "p.nom" in regle
+
+
+def test_ai_preferences_live_in_jarvis_settings():
+    """Étape 7.6 : les préférences de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️), plus dans « Mon compte »."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("async function viewSecurity(")
+    assert "preferencesPanel()" not in source[debut:source.index("\n}\n", debut)]
+    debut = source.index("function initJarvis(")
+    jarvis = source[debut:source.index("\n}\n", debut)]
+    assert "⚙️" in jarvis and "preferencesPanel()" in jarvis

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (7.1, 7.3, 7.4 et 7.8 faites). **290 tests** (sans aucun service externe, ~30 s),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 en cours (reste 7.2). **293 tests** (sans aucun service externe, ~3 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
-**100 %** sur 12 scénarios (~0,03 $/message) ; 13e scénario « certificat » à 33 % sur un critère discuté (voir 7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
+**100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : la suite de la phase 7 (7.6 réglages de Jarvis, puis 7.2 dossier patient)**, puis 6.2 (mise en ligne)
+**Prochaine étape recommandée : 7.9 (consentement vérifié par le serveur), puis 7.2 (dossier patient)**, puis 6.2 (mise en ligne)
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -24,7 +24,8 @@ quand il le décide.
   Jarvis, mise en forme gras/listes du chat (5.7), page « Mon compte » (préférences, mot de passe, 2FA avec un vrai
   téléphone : 6.3b, 6.4, 6.3f), déconnexion après 15 min d'inactivité (6.3c), « Mot de passe oublié » (6.3e),
   compléments sur une consultation validée (7.1), profil à l'inscription et dans « Mon compte » (7.4), document
-  de Jarvis modifiable et téléchargé en PDF (7.3), consentement par saisie du nom du patient (7.8).
+  de Jarvis modifiable et téléchargé en PDF (7.3), consentement par saisie du nom du patient (7.8), bouton ⚙️
+  du chat de Jarvis (7.6).
 - [ ] **Hors code** (6.3d) : hébergeur HDS, contrats, AIPD, avis réglementaire, juriste (6.5), assurance.
 
 ---
@@ -322,8 +323,11 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   le nom du médecin, le nom et la date de naissance du patient, la ville et la date du jour, **aucun crochet**. Mais
   **2/3 contiennent l'adresse du cabinet** dans le texte, ce que le critère strict compte comme un échec (33 %). Le
   texte n'était pas enregistré : impossible de savoir s'il s'agit d'un en-tête recopié (doublon dans le PDF) ou d'une
-  formule normale (« exerçant au 12 rue des Lilas »). L'éval enregistre maintenant le texte (`document`) ; à
-  rejouer (~0,10 $) pour trancher entre corriger la consigne et assouplir le critère.
+  formule normale (« exerçant au 12 rue des Lilas »). L'éval enregistre maintenant le texte (`document`).
+  Re-mesure (3 exécutions, ~0,10 $, textes lus) : l'adresse apparaît dans « médecin généraliste **exerçant au** 12 rue
+  des Lilas » = formule normale, pas un en-tête recopié. **Critère corrigé** (rien avant « Je soussigné », pas le
+  téléphone du cabinet) et testé dans les deux sens : les 3 certificats réels passent → **100 %** (3/3). Les 3 sont
+  complets, datés du jour, « Fait à Paris », sans crochet.
   ⚠️ Chat et PDF à vérifier dans le navigateur.
 - [x] **7.4 Documents remplis avec les informations du médecin + profil du médecin.** « "Je soussigné(e), Docteur [Nom et
   prénom du médecin], [Spécialité]" doit être rempli avec les données qu'on a sur le docteur ; chaque docteur qui crée
@@ -339,12 +343,14 @@ propriétaire sont entre guillemets ; les « Notes » sont des remarques techniq
   ⚠️ Formulaires à vérifier dans le navigateur. Non fait : signature scannée (image) sur les PDF (upload + stockage à
   prévoir, à demander si utile) ; qualité des certificats rédigés non mesurée sur la vraie API (scénario d'éval à
   ajouter avec 7.3).
-- [ ] **7.5** « 3) je veux pas » : demande **incomplète**, à faire préciser par le propriétaire.
-- [ ] **7.6 Préférences de l'IA depuis le chat de Jarvis.** « Je veux changer la place des préférences : quand on est sur le
+- [x] **7.5** « 3) je veux pas » : **sans objet** (le propriétaire confirme qu'il ne voulait rien demander).
+- [x] **7.6 Préférences de l'IA depuis le chat de Jarvis.** « Je veux changer la place des préférences : quand on est sur le
   chat avec Jarvis, il y aura un emoji réglage (⚙️), et c'est là que la personne pourra adapter son IA. »
-  Notes : déplacer le panneau « Préférences de rédaction » de « Mon compte » vers un bouton ⚙️ dans l'en-tête du chat
-  (même API `/api/auth/preferences`).
-- [ ] **7.7** « 5) » : demande **non encore formulée** (le message s'arrêtait là).
+  Fait : bouton ⚙️ dans l'en-tête du chat ; les préférences de rédaction s'affichent à la place de la conversation
+  (relues à chaque ouverture), « ← Retour au chat » pour revenir (la conversation est conservée). Panneau retiré de
+  « Mon compte », qui indique où le trouver. Même API (`/api/auth/preferences`), rien à changer côté serveur. Test
+  statique ajouté. ⚠️ À vérifier dans le navigateur (clair, sombre, téléphone).
+- [x] **7.7** « 5) » : **sans objet** (idem).
 - [x] **7.8 Consentement par saisie du nom du patient.** « Le client n'a pas à cocher une case pour accepter d'être
   enregistré, mais plutôt qu'il écrive son nom entier (le même précis que sur le dossier). »
   Fait : la case à cocher est remplacée par un champ où le patient écrit son nom complet, placé **en tête** de

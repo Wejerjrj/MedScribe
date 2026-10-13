@@ -25,7 +25,8 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 ## Invariants à respecter
 - Isolation par médecin : tout accès passe par `get_patient_or_404` / `_get_consultation` (même 404 qu'un id inexistant).
 - Aucune donnée médicale en clair en base, dans les logs ou dans `audit_logs`.
-- Une consultation `validated` n'est plus modifiable ; PDF seulement si validée.
+- Une consultation `validated` n'est plus modifiable ; PDF seulement si validée. Seule exception : des **compléments
+  datés** s'y ajoutent (`POST /consultations/{id}/complements`), jamais modifiés ni supprimés (dossier médical).
 - Chaque action métier écrit une ligne d'audit (`app.audit.log`, commit par l'appelant).
 - `prompt_version` ≤ 10 caractères, `model` ≤ 60 (contrainte PostgreSQL).
 - L'IA ne doit rien inventer : citations mot pour mot vérifiées par `check_grounding`.

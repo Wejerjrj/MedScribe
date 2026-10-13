@@ -65,6 +65,11 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
                   _p("Symptômes", h2)]
         story += [_p(f"• {s}", body) for s in cr["symptomes"]] or [_p("Non spécifié", body)]
         story += [_p("Diagnostic présumé", h2), _p(cr["diagnostic_presume"], body)]
+        # Ajouts datés après validation : à la suite, sans toucher au texte validé (pas sur l'ordonnance, déjà remise).
+        if c.complements:
+            story.append(_p("Compléments ajoutés après validation", h2))
+            story += [_p(f"Le {datetime.fromisoformat(x['date']).strftime('%d/%m/%Y')} : {x['texte']}", body)
+                      for x in c.complements]
     else:
         story.append(_p("Ordonnance", h1))
         story.append(_p("Médicaments", h2))

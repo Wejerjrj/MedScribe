@@ -819,6 +819,33 @@ function medsField(arr, locked) {
   return h("div", {}, h("label", {}, "Prescription sécurisée (Base de données)"), box);
 }
 
+// Consultation validée : le texte reste verrouillé, on y ajoute des compléments datés (résultat d'examen, appel...).
+// Un complément ne se modifie ni ne se supprime : une erreur se corrige par un nouveau complément.
+function complementsField(c) {
+  const list = h("div", {});
+  const draw = () => list.replaceChildren(...(c.complements.length
+    ? c.complements.map((x) => h("div", { class: "complement" }, h("strong", {}, fmtDate(x.date) + " — "), x.texte))
+    : [h("p", { class: "who" }, "Aucun complément.")]));
+  draw();
+  const zone = h("textarea", { rows: 3, maxLength: 4000, "aria-label": "Nouveau complément",
+    placeholder: "Ex. : résultat de la radio reçu le 14/10, pas de foyer pulmonaire." });
+  const msg = h("p", { class: "msg", role: "status" });
+  const ajouter = h("button", { class: "btn ghost small", type: "button", onclick: async () => {
+    if (!zone.value.trim()) { flash(msg, "Écrivez le complément avant de l'ajouter.", "err"); return; }
+    if (!confirm("Ajouter ce complément ? Il sera daté d'aujourd'hui et ne pourra plus être modifié ni supprimé.")) return;
+    try {
+      const r = await api(`/consultations/${c.id}/complements`, { method: "POST", json: { texte: zone.value } });
+      c.complements = r.complements; zone.value = ""; draw(); surligner(list.lastElementChild);
+      flash(msg, "Complément ajouté.", "ok");
+    } catch (e) { flash(msg, e.message, "err"); }
+  } }, "Ajouter le complément");
+  return h("div", { id: "c-complements" },
+    h("h3", { style: "margin-top:1.5rem" }, "Compléments après validation"),
+    h("p", { class: "who" }, "Informations apprises après la consultation. Le compte-rendu validé ci-dessus reste inchangé ; "
+      + "les compléments apparaissent datés dans le PDF du compte-rendu."),
+    list, zone, h("div", { class: "row" }, ajouter), msg);
+}
+
 async function viewConsultation(main, id) {
   let c = await api("/consultations/" + id);
 
@@ -867,7 +894,8 @@ async function viewConsultation(main, id) {
         } }, label))
     : [h("button", { class: "btn ghost", onclick: async () => { try { await save(); flash(msg, "Modifications enregistrées.", "ok"); } catch (e) { flash(msg, e.message, "err"); } } }, "Enregistrer"),
        h("button", { class: "btn", onclick: async () => {
-         if (!confirm("Valider cette consultation ? Elle ne sera plus modifiable.")) return;
+         if (!confirm("Valider cette consultation ? Le compte-rendu sera verrouillé. Vous pourrez ensuite y ajouter "
+           + "des compléments datés (résultats d'examens, informations reçues après la consultation).")) return;
          try { await save(); await api(`/consultations/${id}/validate`, { method: "POST" }); route(); } catch (e) { flash(msg, e.message, "err"); }
        } }, "Relu — valider")];
 
@@ -891,6 +919,7 @@ async function viewConsultation(main, id) {
         medsField(od.medicaments, locked), 
         listField("Examens à réaliser", od.examens_a_realiser, locked, "c-exam"),
         textField("Recommandations", od, "recommandations_generales", locked, "c-reco"),
+        locked && complementsField(c),
         c.transcription && h("details", {}, h("summary", {}, "Transcription source"), h("div", { class: "transcript" }, c.transcription)),
         h("div", { class: "row" }, buttons, h("button", { class: "btn danger", onclick: async () => {
           // Validée = dossier médical : archivée (conservée, restaurable). Brouillon : supprimé définitivement.

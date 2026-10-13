@@ -9,6 +9,7 @@ import re
 import threading
 import unicodedata
 from dataclasses import dataclass
+from datetime import datetime
 from functools import lru_cache
 
 import anthropic
@@ -399,6 +400,9 @@ def _resume_consultation(c) -> str:
         f"Traitement : {traitements or 'aucun'}",
         f"Examens : {', '.join(od.get('examens_a_realiser', [])) or 'aucun'}",
     ]
+    # Informations apprises après la consultation (résultats d'examens...) : souvent la réponse à la question posée.
+    lignes += [f"Complément du {datetime.fromisoformat(x['date']).strftime('%d/%m/%Y')} : {x['texte']}"
+               for x in c.complements or []]
     return "\n".join(lignes)
 
 

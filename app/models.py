@@ -75,6 +75,8 @@ class Consultation(Base):
     compte_rendu: Mapped[dict] = mapped_column(EncryptedJSON)
     ordonnance: Mapped[dict] = mapped_column(EncryptedJSON)
     warnings: Mapped[list | None] = mapped_column(EncryptedJSON)
+    # Ajouts datés après validation : [{"date": ISO 8601, "texte": ...}]. Le compte-rendu validé n'est jamais réécrit.
+    complements: Mapped[list | None] = mapped_column(EncryptedJSON)
 
     model: Mapped[str] = mapped_column(String(60), default="")
     # PostgreSQL refuse une valeur plus longue que la colonne (SQLite non) : llm.PROMPT_VERSION <= 10 car.

@@ -160,6 +160,18 @@ class TextIn(BaseModel):
     transcription: str = Field(min_length=10, max_length=60000)
 
 
+class ComplementIn(BaseModel):
+    """Information apprise après la consultation (résultat d'examen, appel du patient...), ajoutée sans réécrire le
+    compte-rendu validé."""
+    model_config = ConfigDict(str_strip_whitespace=True)
+    texte: str = Field(min_length=1, max_length=4000)
+
+
+class Complement(BaseModel):
+    date: datetime
+    texte: str
+
+
 class ConsultationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -172,13 +184,14 @@ class ConsultationOut(BaseModel):
     compte_rendu: CompteRendu
     ordonnance: Ordonnance
     warnings: list[str] = Field(default_factory=list)
+    complements: list[Complement] = Field(default_factory=list)
     model: str
     prompt_version: str
 
-    @field_validator("warnings", mode="before")
+    @field_validator("warnings", "complements", mode="before")
     @classmethod
     def _none_to_empty(cls, v):
-        """La colonne `warnings` est nullable en base : None doit devenir [] (sinon erreur 500 à la sérialisation)."""
+        """Colonnes nullables en base : None doit devenir [] (sinon erreur 500 à la sérialisation)."""
         return [] if v is None else v
 
 

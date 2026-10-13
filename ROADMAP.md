@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée. **230 tests** (sans aucun service externe, ~30 s),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phase 7 commencée (7.1 faite). **245 tests** (sans aucun service externe, ~30 s),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : la phase 7 (demandes du propriétaire après son test)**, puis 6.2 (mise en ligne)
+**Prochaine étape recommandée : la suite de la phase 7 (7.4 profil du médecin, puis 7.3 PDF des documents de Jarvis)**, puis 6.2 (mise en ligne)
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -22,7 +22,8 @@ quand il le décide.
 - [ ] **Tester dans le navigateur** (`uvicorn app.main:app --reload` puis http://localhost:8000) — jamais vérifié à l'œil :
   confirmation de suppression par Jarvis (3.2), documents rédigés affichés (3.5), surlignage jaune des actions de
   Jarvis, mise en forme gras/listes du chat (5.7), page « Mon compte » (préférences, mot de passe, 2FA avec un vrai
-  téléphone : 6.3b, 6.4, 6.3f), déconnexion après 15 min d'inactivité (6.3c), « Mot de passe oublié » (6.3e).
+  téléphone : 6.3b, 6.4, 6.3f), déconnexion après 15 min d'inactivité (6.3c), « Mot de passe oublié » (6.3e),
+  compléments sur une consultation validée (7.1).
 - [ ] **Hors code** (6.3d) : hébergeur HDS, contrats, AIPD, avis réglementaire, juriste (6.5), assurance.
 
 ---
@@ -289,12 +290,17 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
 À réaliser **dans une prochaine session**, une demande à la fois (même méthode : test, commit, résumé). Les mots du
 propriétaire sont entre guillemets ; les « Notes » sont des remarques techniques de Claude, à discuter avant de coder.
 
-- [ ] **7.1 Consultation validée modifiable.** « Après acceptation, c'est écrit que ce ne sera plus modifiable : je veux
+- [x] **7.1 Consultation validée modifiable.** « Après acceptation, c'est écrit que ce ne sera plus modifiable : je veux
   qu'elle soit modifiable après, pour ajouter des choses apprises hors consultation. »
-  Notes : aujourd'hui la validation verrouille (traçabilité, PDF remis au patient). Proposition à valider avec le
-  propriétaire : permettre des **compléments datés après validation** (« ajout du JJ/MM : ... »), tracés au journal
-  d'audit, avec l'historique des versions conservé et le PDF régénéré qui mentionne la modification — plutôt qu'une
-  modification silencieuse du texte validé. Revoir aussi le message affiché au moment de valider.
+  Décision du propriétaire (13/10) : **compléments datés** (le texte validé reste intact).
+  Fait : colonne chiffrée `consultations.complements` (migration `f6a7b8c9d0e1` testée), route
+  `POST /api/consultations/{id}/complements` (consultation validée uniquement, 1 à 4 000 car., 50 au plus, journal
+  `complement` sans contenu) ; un complément ne se modifie ni ne se supprime (une erreur se corrige par un nouveau
+  complément). Les compléments apparaissent datés dans le **PDF du compte-rendu** (pas sur l'ordonnance, déjà remise
+  au patient), dans l'**historique lu par Jarvis** et dans l'export RGPD. Front : section « Compléments après
+  validation » (liste + ajout avec confirmation), nouveau message au moment de valider. 15 tests, 245 ✓.
+  ⚠️ Écran à vérifier dans le navigateur. Non fait : Jarvis ne peut pas ajouter de complément lui-même (à demander si
+  utile) ; un complément qui change le traitement ne produit pas de nouvelle ordonnance (en faire une nouvelle consultation).
 - [ ] **7.2 Séparer le dossier patient (permanent) de la consultation (ponctuelle).** « Le dossier du patient doit contenir
   les informations permanentes (nom, prénom, âge, poids, adresse, allergies, tout ce que doit contenir un dossier
   médical) et le fichier de la consultation doit être à part ; les allergies doivent faire partie du dossier patient. »

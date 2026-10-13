@@ -6,7 +6,7 @@ Assistant de documentation médicale : le praticien enregistre (ou dicte) sa con
 
 ## Ce qui le distingue
 
-- **Humain dans la boucle** : rien n'est exportable tant que le praticien n'a pas validé ; une consultation validée est verrouillée.
+- **Humain dans la boucle** : rien n'est exportable tant que le praticien n'a pas validé ; une consultation validée est verrouillée (seuls des compléments datés peuvent y être ajoutés, sans réécrire le texte validé).
 - **L'audio ne quitte pas le serveur** : la transcription est faite en local par Whisper ; seul le texte est envoyé à l'IA.
 - **IA contrôlée, pas crue sur parole** : le modèle doit citer *mot pour mot* la phrase qui justifie le motif, le diagnostic et chaque médicament. Le code vérifie ces citations ; tout médicament absent de la transcription ou de la base officielle (BDPM de l'ANSM, AMM actives uniquement : un médicament retiré ou suspendu est signalé) est signalé en marge du dossier. Un audit pharmacologique compare la prescription aux antécédents du patient.
 - **Évalué** : un jeu de consultations synthétiques (avec des *pièges* : aucune prescription, traitement habituel du patient, symptôme nié) mesure les hallucinations à chaque changement de prompt ou de modèle.
@@ -160,6 +160,7 @@ Documentation interactive : `/docs`.
 | POST | `/api/patients/{id}/consultations/audio` | Analyse en arrière-plan (202, statut `processing` puis `draft` ou `error`) |
 | GET/PATCH/DELETE | `/api/consultations/{id}` | Lecture / correction par le praticien / retrait (validée : archivée ; brouillon : supprimé) |
 | POST | `/api/consultations/{id}/validate` | Valide et verrouille |
+| POST | `/api/consultations/{id}/complements` | Ajoute un complément daté à une consultation validée |
 | GET | `/api/consultations/{id}/pdf?kind=cr\|ordonnance` | PDF (validée uniquement) |
 | POST | `/api/copilot/chat` | Jarvis |
 | GET | `/api/medicaments/search?q=` | Autocomplétion des médicaments |

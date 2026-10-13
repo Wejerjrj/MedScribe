@@ -13,7 +13,7 @@ from app.database import get_db
 from app.models import Consultation, Doctor, Patient
 from app.pdf import render_pdf
 from app.routers.patients import get_patient_or_404
-from app.schemas import ConsultationOut, ConsultationUpdate, Extraction, SuppressionOut, TextIn
+from app.schemas import ComplementIn, ConsultationOut, ConsultationUpdate, Extraction, SuppressionOut, TextIn
 from app.security import current_doctor, generate_limiter
 from app.worker import process_audio_task_celery
 
@@ -21,6 +21,7 @@ log = logging.getLogger("medscribe.consultations")
 router = APIRouter(prefix="/api", tags=["consultations"])
 
 ALLOWED_AUDIO = {".mp3", ".wav", ".m4a", ".webm", ".ogg", ".mp4", ".flac"}
+COMPLEMENTS_MAX = 50  # par consultation : borne la taille de la colonne chiffrée et du PDF
 
 
 def _get_consultation(db: Session, doctor: Doctor, cid: int, archive: bool = False) -> Consultation:
@@ -162,6 +163,24 @@ def validate_consultation(cid: int, db: Session = Depends(get_db), doctor: Docto
     _require_editable(c)
     c.status, c.validated_at = "validated", datetime.now(UTC)
     audit.log(db, doctor.id, "validate", "consultation", c.id)
+    db.commit()
+    return c
+
+
+@router.post("/consultations/{cid}/complements", status_code=201, response_model=ConsultationOut)
+def add_complement(cid: int, body: ComplementIn, db: Session = Depends(get_db),
+                   doctor: Doctor = Depends(current_doctor)):
+    """Ajout daté à une consultation validée. Le compte-rendu validé n'est jamais réécrit et un complément ne se
+    modifie ni ne se supprime : une erreur se corrige par un nouveau complément (traçabilité du dossier médical)."""
+    c = _get_consultation(db, doctor, cid)
+    if c.status != "validated":
+        raise HTTPException(409, "Seule une consultation validée reçoit des compléments : un brouillon se modifie "
+                                 "directement.")
+    if len(c.complements or []) >= COMPLEMENTS_MAX:
+        raise HTTPException(409, f"Nombre maximal de compléments atteint ({COMPLEMENTS_MAX}).")
+    # Nouvelle liste (et non append) : sinon SQLAlchemy ne voit pas la modification de la colonne JSON.
+    c.complements = [*(c.complements or []), {"date": datetime.now(UTC).isoformat(), "texte": body.texte}]
+    audit.log(db, doctor.id, "complement", "consultation", c.id)
     db.commit()
     return c
 

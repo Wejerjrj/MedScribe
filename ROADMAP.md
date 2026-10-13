@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : avis du propriétaire sur la nouvelle interface (8.1), puis 8.2 et 6.2 (mise en ligne)**
+**Prochaine étape : phase 9 (agenda des rendez-vous), étape par étape, puis phase 10 (Jarvis, lots 1 et 2)**
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -417,6 +417,68 @@ liste des patients devrait être à gauche comme un menu. »
   n° de sécurité sociale...) alors qu'elle n'affiche que nom, âge et sexe. Fait : `GET /api/patients` renvoie
   `PatientResume` (id, nom, prénom, date de naissance, sexe) ; le dossier complet n'est envoyé qu'à l'ouverture de la
   fiche (minimisation des données, RGPD). 353 ✓, captures vérifiées.
+
+## Phase 9 — Agenda des rendez-vous (demande du propriétaire, 14/10/2026)
+
+« Au milieu de l'accueil : les prochains rendez-vous. S'il est 12 h, il voit ses rendez-vous de 12 h jusqu'au soir ;
+s'il regarde le soir, ça lui montre le lendemain. Logique et beau. C'est le médecin lui-même qui ajoute les rendez-vous :
+tout le système est à créer. Une petite icône calendrier dans le menu montre tous les rendez-vous du mois. »
+
+Règles choisies par Claude (modifiables par le propriétaire) : durée par défaut 20 min (modifiable) ; deux
+rendez-vous qui se chevauchent = refusé avec un message clair ; un rendez-vous peut viser une personne sans dossier
+(« nouveau patient : M. Leroy », à rattacher ensuite) ; heures en heure de Paris ; motif et nom libre chiffrés ;
+chaque création / modification / annulation journalisée (sans contenu).
+
+- [ ] **9.1 Le moteur (serveur).** Table `rendez_vous` (médecin, patient ou nom libre, début, durée, motif) +
+  migration ; routes : créer, modifier, annuler, lister une période (60 jours au plus), et `prochains` : les
+  rendez-vous restants aujourd'hui (pas encore terminés), sinon ceux du prochain jour qui en a, avec le libellé
+  du jour (« Aujourd'hui », « Demain », « Lundi 19 octobre »). Isolation par médecin, patient vérifié, archivé
+  refusé, chevauchements refusés. Tests (dont les cas limites : minuit, rendez-vous en cours, fin de journée).
+- [ ] **9.2 L'accueil : « Prochains rendez-vous ».** Au centre de l'accueil, une frise de la journée : heure,
+  patient (initiales, nom), motif, durée ; le rendez-vous en cours et le suivant mis en avant (« En cours »,
+  « Dans 25 min ») ; clic → dossier du patient ; bouton « + Rendez-vous » (fenêtre : patient existant cherché par
+  son nom ou nouveau patient, date, heure, durée, motif) ; modifier / annuler ; état vide soigné. Captures.
+- [ ] **9.3 Le calendrier du mois.** Icône 📅 dans le menu de gauche → page « Agenda » : grille du mois
+  (aujourd'hui en évidence, rendez-vous de chaque jour), mois précédent / suivant, clic sur un jour → ses
+  rendez-vous (ajouter, modifier, annuler) ; sur téléphone, une liste par jour. Captures.
+- [ ] **9.4 Rendez-vous ↔ dossier.** Sur la fiche du patient : son prochain rendez-vous et « + Rendez-vous » ;
+  depuis un rendez-vous : « Ouvrir le dossier / Démarrer la consultation » ; rattacher un « nouveau patient » à
+  son dossier une fois créé.
+
+## Phase 10 — Jarvis, bras droit du médecin (lots 1 et 2, demande du propriétaire, 14/10/2026)
+
+Méthode pour chaque étape : outil `strict`, patient vérifié (isolation), journal d'audit, confirmation dans
+l'interface pour ce qui est sensible ou irréversible, tests sur faux serveur, scénarios ajoutés à
+`evals/jarvis_eval.py` et mesurés sur la vraie API (coût annoncé, accord demandé), captures de l'interface.
+Règle permanente : Jarvis **exécute et rédige**, il ne décide pas à la place du médecin.
+
+Lot 1 — les mains de Jarvis
+- [ ] **10.1 Créer un patient.** « Crée Paul Martin, né le 3 mars 1980, allergique à la pénicilline. » Homonyme
+  existant → Jarvis le signale et demande avant de créer un doublon.
+- [ ] **10.2 Mettre à jour le dossier.** Allergies, antécédents, traitements de fond, poids, taille, médecin
+  traitant. **Retirer une allergie** → confirmation du médecin (comme la suppression). Ajouter une allergie ne
+  remplace jamais les autres.
+- [ ] **10.3 L'ordonnance entière.** Retirer ou modifier un médicament (posologie), ajouter / retirer des examens,
+  écrire les recommandations ; sur le brouillon uniquement, avec les mêmes contrôles (base officielle, allergies).
+- [ ] **10.4 Compléments.** « Ajoute à la dernière consultation de Dupont que la radio est normale » → complément daté
+  sur une consultation validée (7.1), jamais de réécriture du texte validé.
+- [ ] **10.5 Naviguer.** « Ouvre le dossier de Dupont », « montre sa dernière consultation », « ouvre l'agenda » :
+  Jarvis change la page affichée.
+
+Lot 2 — un vrai bras droit
+- [ ] **10.6 Parler à Jarvis.** Bouton micro dans le chat : le médecin parle, la transcription (Whisper local, déjà
+  utilisé pour les consultations) part à Jarvis. Option : Jarvis répond à voix haute (synthèse vocale du
+  navigateur, rien n'est envoyé). Indicateur d'écoute, arrêt automatique sur silence.
+- [ ] **10.7 Résumé avant consultation.** « Briefe-moi sur Mme Durand » : allergies, traitements de fond, 3 dernières
+  consultations, compléments récents, ce qui est en suspens (brouillon non validé, examens demandés) en 5 lignes.
+- [ ] **10.8 Recherche dans la patientèle.** « Quels patients sont sous metformine ? », « mes patients allergiques à la
+  pénicilline », « qui n'est pas venu depuis 6 mois ? » : recherche dans les dossiers et consultations validées du
+  médecin (coût borné), résultats cliquables.
+- [ ] **10.9 Rappels et tâches.** « Rappelle-moi de rappeler M. Dupont pour ses résultats vendredi » : tâche datée
+  (liée au patient si cité), affichée sur l'accueil à côté des rendez-vous, cochable ; Jarvis peut lister les
+  tâches du jour.
+- [ ] **10.10** (proposé, après la phase 9) **Jarvis et l'agenda** : « Donne un rendez-vous à Dupont jeudi à 10 h »,
+  « qu'est-ce que j'ai demain ? », « décale Mme Durand à 15 h » (avec les mêmes règles que 9.1).
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

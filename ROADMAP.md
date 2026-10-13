@@ -171,7 +171,9 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   OU au prénom), Claude doit relancer avec « Dupont » → un appel à Claude de trop dans la plupart des messages
   (~30 % du coût de Jarvis). Chercher mot par mot (chaque mot doit correspondre au nom ou au prénom), puis re-mesurer.
   Fait : `filtre_nom` (patients.py), partagé par Jarvis ET la barre de recherche (même défaut côté interface) :
-  « Jean Dupont », « Dupont Jean », « dup » trouvent le patient ; recherche vide refusée. 148 ✓. Re-mesure à faire.
+  « Jean Dupont », « Dupont Jean », « dup » trouvent le patient ; recherche vide refusée. 148 ✓.
+  Re-mesure (30 messages) : toujours **100 %**, **2,4 appels** au lieu de 2,8, **0,029 $** au lieu de 0,034 $ par message
+  (−15 %). Le cas « patient inconnu » fait encore 3 recherches (Claude essaie des variantes) : comportement prudent, gardé.
 - [x] **5.4** 🔴 `docker-compose.yml` publie Redis sur le port 6379 de la machine, sans mot de passe : n'importe qui sur le réseau peut lire ou vider la file d'attente. Retirer `ports:` (les conteneurs se parlent sur le réseau interne) et protéger Redis par mot de passe. Idem vérifier que PostgreSQL n'est pas exposé.
   Fait : plus de port publié pour Redis, `--requirepass` obligatoire (`REDIS_PASSWORD`, compose refuse de démarrer
   sans), URL avec mot de passe pour l'API et le worker (vérifié : lue par redis-py et Celery), healthcheck Redis.

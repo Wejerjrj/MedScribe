@@ -126,9 +126,11 @@ Jarvis · modèle `claude-opus-5-5` · 30 messages
 | Médicament inventé : refusé | 100% |
 | Diagnostic modifié sur le dossier affiché | 100% |
 | **Total** | **100%** |
-| Appels à Claude par message | 2.8 |
-| Tokens par message (entrée / sortie) | 6471 / 404 |
-| Coût estimé par message | 0.034 $ |
+| Appels à Claude par message | 2.4 |
+| Tokens par message (entrée / sortie) | 5501 / 373 |
+| Coût estimé par message | 0.029 $ |
+
+Historique : avant la recherche mot par mot (étape 5.6), 2.8 appels et 0.034 $ par message, même taux de réussite.
 
 ## API (extrait)
 

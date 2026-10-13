@@ -18,8 +18,8 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - `app/crypto.py` : colonnes `EncryptedText` / `EncryptedJSON` (Fernet) pour toutes les données de santé.
 - Mémoire patient de Jarvis : **pas de base vectorielle** (décision du 13/10/2026). L'historique est relu dans PostgreSQL
   (consultations validées, déjà chiffrées, isolées, effacées en cascade) et donné à Claude. Ne pas réintroduire ChromaDB/torch.
-- `app/routers/medicaments.py` : base `app/data/medicaments.txt` (~15 000 noms FR + israéliens), autocomplétion
-  et `est_medicament_valide`.
+- `app/routers/medicaments.py` : base `app/data/medicaments.txt` (~14 000 médicaments à AMM active, générée depuis la
+  BDPM officielle par `python -m app.data.maj_bdpm` ; ne pas l'éditer à la main), autocomplétion et `est_medicament_valide`.
 - Front : `app/static/app.js`, JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte.
 
 ## Invariants à respecter

@@ -50,7 +50,7 @@ if os.path.exists(FILE_PATH):
     with open(FILE_PATH, encoding="utf-8") as f:
         for line in f:
             nom = line.strip()
-            if nom:
+            if nom and not nom.startswith("#"):  # en-tête (source, date) : sinon « source » deviendrait un médicament
                 nom_norm = _norm(nom)
                 mots = _mots_du_nom(nom)
                 for i in range(1, len(mots) + 1):

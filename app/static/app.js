@@ -83,7 +83,7 @@ function renderAuth(mode = "login", notice = "") {
   const inputs = {
     full_name: h("input", { type: "text", autocomplete: "name", required: true }),
     specialty: h("input", { type: "text", value: "Médecine générale" }),
-    rpps: h("input", { type: "text", inputMode: "numeric" }),
+    rpps: h("input", { type: "text", inputMode: "numeric", pattern: "[0-9]{11}", maxLength: 11, title: "Numéro RPPS : 11 chiffres" }),
     email: h("input", { type: "email", autocomplete: "username", required: true, value: config.demo ? (config.demo_email || "demo@medscribe.dev") : "" }),
     password: h("input", { type: "password", autocomplete: mode === "login" ? "current-password" : "new-password", required: true, minLength: mode === "login" ? 1 : 10,
       value: config.demo && mode === "login" ? (config.demo_password || "") : "" }),

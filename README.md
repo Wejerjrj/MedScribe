@@ -8,7 +8,7 @@ Assistant de documentation médicale : le praticien enregistre (ou dicte) sa con
 
 - **Humain dans la boucle** : rien n'est exportable tant que le praticien n'a pas validé ; une consultation validée est verrouillée.
 - **L'audio ne quitte pas le serveur** : la transcription est faite en local par Whisper ; seul le texte est envoyé à l'IA.
-- **IA contrôlée, pas crue sur parole** : le modèle doit citer *mot pour mot* la phrase qui justifie le motif, le diagnostic et chaque médicament. Le code vérifie ces citations ; tout médicament absent de la transcription ou de la base officielle est signalé en marge du dossier. Un audit pharmacologique compare la prescription aux antécédents du patient.
+- **IA contrôlée, pas crue sur parole** : le modèle doit citer *mot pour mot* la phrase qui justifie le motif, le diagnostic et chaque médicament. Le code vérifie ces citations ; tout médicament absent de la transcription ou de la base officielle (BDPM de l'ANSM, AMM actives uniquement : un médicament retiré ou suspendu est signalé) est signalé en marge du dossier. Un audit pharmacologique compare la prescription aux antécédents du patient.
 - **Évalué** : un jeu de consultations synthétiques (avec des *pièges* : aucune prescription, traitement habituel du patient, symptôme nié) mesure les hallucinations à chaque changement de prompt ou de modèle.
 - **Sécurité by design** : isolation par médecin, données de santé chiffrées au repos, journal d'audit sans contenu médical, limitation de débit, CSP stricte, droit à l'effacement et à la portabilité.
 
@@ -182,4 +182,4 @@ Ce qu'il **ne fait pas encore** (à traiter avant tout usage réel, voir [ROADMA
 
 ## Pistes d'évolution
 
-Vérification des médicaments avec la base publique BDPM · diarisation (médecin/patient) · double authentification · intégration aux logiciels métiers · application mobile.
+Diarisation (médecin/patient) · double authentification · intégration aux logiciels métiers · application mobile.

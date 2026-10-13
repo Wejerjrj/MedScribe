@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée. **222 tests** (sans aucun service externe, ~30 s),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée. **230 tests** (sans aucun service externe, ~30 s),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (0 alerte, ~0,017 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape recommandée : 6.2 (mise en ligne d'une démo)**, ou 6.1 (base officielle des médicaments).
+**Prochaine étape recommandée** : 6.2 (mise en ligne) quand le propriétaire le décide ; d'ici là, finitions et tests.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
@@ -219,8 +219,13 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   ⚠️ **Rendu à vérifier à l'œil** (clair, sombre, téléphone).
 
 ## Phase 6 — Produit (dépend de tes choix, voir questions)
-- [ ] **6.1** Marché **France** (décidé, voir Décisions). Reste : base officielle BDPM à jour et rafraîchissable
+- [x] **6.1** Marché **France** (décidé, voir Décisions). Reste : base officielle BDPM à jour et rafraîchissable
   (aujourd'hui `app/data/medicaments.txt` mêle libellés BDPM et noms israéliens), contrôle du format RPPS (11 chiffres).
+  Fait : `python -m app.data.maj_bdpm` régénère la liste depuis le fichier officiel de l'ANSM (AMM **actives**
+  uniquement : 14 124 noms ; 802 médicaments retirés/abrogés/suspendus en moins, qui déclenchent maintenant une
+  alerte), en-tête de traçabilité (source, date), refus des fichiers suspects (page HTML, format, fichier tronqué)
+  avec écriture atomique. L'ancienne liste ne contenait en fait aucun nom israélien : `israel_extractor.py` supprimé.
+  RPPS validé (11 chiffres, facultatif). 230 ✓. À faire de temps en temps : relancer la mise à jour (la BDPM évolue).
 - [ ] **6.2** Démo en ligne (mode `stub` ou clé limitée), vidéo de 2 minutes, README final.
 - [x] **6.4** Préférences de rédaction par médecin (style, abréviations, structure du compte-rendu) : la colonne chiffrée
   `doctors.prompt_personnalise` existe déjà mais n'est ni modifiable (pas d'API/UI) ni utilisée. Argument de vente possible

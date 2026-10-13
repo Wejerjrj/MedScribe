@@ -46,7 +46,8 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=10, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
     specialty: str = Field(default="Médecine générale", max_length=80)
-    rpps: str | None = Field(default=None, max_length=20)
+    # Répertoire Partagé des Professionnels de Santé : identifiant national à 11 chiffres (imprimé sur les PDF).
+    rpps: str | None = Field(default=None, pattern=r"^\d{11}$")
 
 
 class DoctorOut(BaseModel):

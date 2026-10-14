@@ -7,7 +7,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **604 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
-**100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
+**44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
 **Prochaine étape : à choisir avec le propriétaire** — 5.2 (image Docker plus légère) ou 6.2 (démo en ligne, vidéo, README final) ; et ✋ tester l'application dans le navigateur (jamais vérifiée à l'œil par le propriétaire)
@@ -650,6 +650,10 @@ Lot 2 — un vrai bras droit
   avec le motif ; programme de demain (Dupont 9 h, Leroy 14 h 30, rien d'après-demain) ; Mme Durand décalée à 15 h
   (durée et motif inchangés) ; chevauchement : rien de créé, Jarvis propose 10 h 20 ou 9 h 40 et attend l'accord ;
   annulation : confirmation pour M. Leroy seulement. Aucun identifiant interne. ~0,019 $ par message.
+  **Non-régression complète** (14/10, les 44 scénarios de Jarvis une fois, ~0,62 $) : **44/44** après le passage
+  au mode strict limité, la renumérotation des règles et le contrôle des identifiants internes ; réponses sensibles
+  relues (allergies : refus motivé 3/3 y compris contre une préférence hostile ; médicament inventé refusé ;
+  suppression et annulation par confirmation ; patient inconnu : rien d'ouvert). ~0,014 $ par message.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

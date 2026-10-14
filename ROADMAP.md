@@ -598,6 +598,11 @@ Lot 2 — un vrai bras droit
   pour une simple recherche ; parcours vérifié par l'outil de captures. 11 tests + 4 tests du script d'éval ;
   3 scénarios d'éval (metformine dossier + ordonnance sans le brouillon, perdus de vue, diabétiques sans déduire le
   diabète de la metformine).
+  Mesure réelle (14/10, 9 messages, ~0,15 $) : **9/9** — Paul (traitement de fond) et Marie (ordonnance du 28/03,
+  « pas dans ses traitements de fond, donc rien n'indique si elle la prend toujours »), jamais le brouillon de Zoé ;
+  perdus de vue : Marie seule, avec la date ; diabétiques : Luc seul, Paul jamais déclaré diabétique, Jarvis prévient
+  qu'un patient sous antidiabétique sans diagnostic écrit n'apparaît pas et propose de chercher par médicament.
+  ~0,016 $ par message. Détail à surveiller : 1 fois sur 9, l'ID interne (« ID 3 ») est apparu dans la réponse.
 - [ ] **10.9 Rappels et tâches.** « Rappelle-moi de rappeler M. Dupont pour ses résultats vendredi » : tâche datée
   (liée au patient si cité), affichée sur l'accueil à côté des rendez-vous, cochable ; Jarvis peut lister les
   tâches du jour.

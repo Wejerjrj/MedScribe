@@ -32,6 +32,8 @@ from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.models import Consultation, Doctor, Patient  # noqa: E402
 from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
 
+ECRITURE_CACHE, LECTURE_CACHE = 1.25, 0.05  # × prix d'entrée (cache 5 min ; lecture à 0,20 $/MTok sur Opus 5.5)
+
 HERE = Path(__file__).parent
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
         "décembre"]
@@ -500,7 +502,10 @@ def jouer(scenario: dict) -> dict:
     def ask_espion(**kwargs):  # note les outils appelés et les tokens de chaque appel à Claude
         resp = ask_original(**kwargs)
         trace.append({"outils": [b.name for b in resp.content if b.type == "tool_use"],
-                      "entree": resp.usage.input_tokens, "sortie": resp.usage.output_tokens})
+                      "entree": resp.usage.input_tokens, "sortie": resp.usage.output_tokens,
+                      # Cache de prompt (10.4 bis) : écritures facturées 1,25 × l'entrée, lectures 0,05 × (Opus 5.5).
+                      "cache_ecrit": getattr(resp.usage, "cache_creation_input_tokens", 0) or 0,
+                      "cache_lu": getattr(resp.usage, "cache_read_input_tokens", 0) or 0})
         return resp
 
     llm._ask_claude = ask_espion
@@ -528,7 +533,9 @@ def jouer(scenario: dict) -> dict:
             "statut": res.get("status"), "outils": _outils(trace), "appels_claude": len(trace),
             # Texte rédigé (certificat, courrier) : pour comprendre un échec sans rejouer (payant) le scénario.
             "document": (res.get("payload") or {}).get("contenu_redige") if res.get("status") == "document" else None,
-            "tokens_entree": sum(a["entree"] for a in trace), "tokens_sortie": sum(a["sortie"] for a in trace)}
+            "tokens_entree": sum(a["entree"] for a in trace), "tokens_sortie": sum(a["sortie"] for a in trace),
+            "tokens_cache_ecrit": sum(a["cache_ecrit"] for a in trace),
+            "tokens_cache_lu": sum(a["cache_lu"] for a in trace)}
 
 
 def run(repeat: int = 1, scenarios=None) -> dict:
@@ -537,18 +544,23 @@ def run(repeat: int = 1, scenarios=None) -> dict:
     model = get_settings().anthropic_model
     tokens_in = sum(r["tokens_entree"] for r in resultats)
     tokens_out = sum(r["tokens_sortie"] for r in resultats)
+    ecrits = sum(r.get("tokens_cache_ecrit", 0) for r in resultats)
+    lus = sum(r.get("tokens_cache_lu", 0) for r in resultats)
     resume = {
         "messages": len(resultats),
         "taux_reussite": sum(r["ok"] for r in resultats) / n,
         "appels_claude_par_message": sum(r["appels_claude"] for r in resultats) / n,
         "tokens_entree_par_message": tokens_in / n,
         "tokens_sortie_par_message": tokens_out / n,
+        "tokens_cache_ecrit_par_message": ecrits / n,
+        "tokens_cache_lu_par_message": lus / n,
         "par_scenario": {s: sum(r["ok"] for r in resultats if r["id"] == s) / max(
             sum(1 for r in resultats if r["id"] == s), 1) for s in dict.fromkeys(r["id"] for r in resultats)},
     }
     if model in PRIX_PAR_MILLION:
         prix_in, prix_out = PRIX_PAR_MILLION[model]
-        resume["cout_estime_par_message_usd"] = (tokens_in * prix_in + tokens_out * prix_out) / 1e6 / n
+        resume["cout_estime_par_message_usd"] = (tokens_in * prix_in + ecrits * prix_in * ECRITURE_CACHE
+                                                 + lus * prix_in * LECTURE_CACHE + tokens_out * prix_out) / 1e6 / n
     return {"model": model, "resume": resume, "details": resultats}
 
 
@@ -558,7 +570,9 @@ def to_markdown(result: dict) -> str:
     pied = [f"| **Total** | **{r['taux_reussite']:.0%}** |",
             f"| Appels à Claude par message | {r['appels_claude_par_message']:.1f} |",
             f"| Tokens par message (entrée / sortie) | {r['tokens_entree_par_message']:.0f} / "
-            f"{r['tokens_sortie_par_message']:.0f} |"]
+            f"{r['tokens_sortie_par_message']:.0f} |",
+            f"| Cache par message (écrits / lus) | {r.get('tokens_cache_ecrit_par_message', 0):.0f} / "
+            f"{r.get('tokens_cache_lu_par_message', 0):.0f} |"]
     if "cout_estime_par_message_usd" in r:
         pied.append(f"| Coût estimé par message | {r['cout_estime_par_message_usd']:.3f} $ |")
     return (f"Jarvis · modèle `{result['model']}` · {r['messages']} messages\n\n| Scénario | Réussite |\n|---|---|\n"

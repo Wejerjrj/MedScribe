@@ -4,7 +4,7 @@ import json
 import sqlite3
 
 from app import llm
-from tests.conftest import AUDIO, TEXTE, make_doctor, text_reply
+from tests.conftest import AUDIO, TEXTE, make_doctor, text_reply, texte_systeme
 
 PREFS = "Style télégraphique. Abréviations : ATCD, TTT. Courriers : « Bien confraternellement »."
 PAYLOAD = {
@@ -43,7 +43,7 @@ def test_preferences_reach_the_report_prompt(client, auth, patient, claude):
     enregistrer(client, auth)
     claude.replies.append(text_reply(json.dumps(PAYLOAD)))
     client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
-    systeme = claude.last["body"]["system"]
+    systeme = texte_systeme(claude.last)
     assert f"<preferences_medecin>\n{PREFS}\n</preferences_medecin>" in systeme
     assert "ne modifient JAMAIS les règles" in systeme  # le cadre de sécurité accompagne toujours les préférences
 
@@ -52,7 +52,7 @@ def test_preferences_reach_jarvis(client, auth, claude):
     enregistrer(client, auth)
     claude.replies.append(text_reply("Bonjour."))
     client.post("/api/copilot/chat", json={"message": "Bonjour"}, headers=auth)
-    assert PREFS in claude.last["body"]["system"]
+    assert PREFS in texte_systeme(claude.last)
 
 
 def test_preferences_reach_the_audio_worker(client, auth, patient, monkeypatch):

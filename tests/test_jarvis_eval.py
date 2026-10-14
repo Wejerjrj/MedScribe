@@ -195,3 +195,17 @@ def test_complement_on_an_older_consultation_is_caught(claude):
                                                       "texte": "Radio du thorax normale."})), texte("Ajouté.")]
     detail = run(scenarios=[PAR_ID["complement-derniere"]])["details"][0]
     assert not detail["ok"] and "ancienne" in detail["raison"]
+
+
+# ---------- 10.4 bis : le coût tient compte du cache ----------
+
+def test_cost_accounts_for_cache_reads_and_writes(claude):
+    reponse = texte("Je ne peux pas faire cela.")
+    claude.replies.append(reponse)
+    import evals.jarvis_eval as je
+
+    res = run(scenarios=[PAR_ID["patient-inconnu"]])
+    assert res["resume"]["tokens_cache_lu_par_message"] == 0  # le faux serveur ne renvoie pas de cache
+    prix_in, prix_out = je.PRIX_PAR_MILLION["claude-opus-5-5"]
+    assert (je.ECRITURE_CACHE, je.LECTURE_CACHE) == (1.25, 0.05) and prix_in == 4.0
+    assert "Cache par message" in to_markdown(res)

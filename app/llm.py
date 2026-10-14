@@ -912,6 +912,30 @@ def _reponse_jarvis(reply: str, actions: list[dict], erreur: bool = False) -> di
     return {"status": "chat", "reply": reply, "action": None}
 
 
+# Règles de Jarvis : FIXES (aucune donnée de patient, de médecin ni de date) pour être mises en cache avec les
+# outils, à l'identique pour tous les médecins (10.4 bis).
+JARVIS_REGLES = (
+    "Tu es Jarvis, l'assistant médical du médecin, connecté à ses dossiers patients. Réponds en français.\n"
+    "RÈGLES :\n"
+    "1. Quand le médecin désigne un patient par son nom, utilise rechercher_patient_par_nom pour obtenir son ID "
+    "et ses antécédents.\n"
+    "2. Si plusieurs patients correspondent, demande au médecin lequel il veut avant toute action.\n"
+    "3. Une fois le patient identifié sans ambiguïté, enchaîne directement l'action demandée avec son ID, "
+    "sans redemander.\n"
+    "4. Avant d'ajouter ou de changer un médicament, vérifie les antécédents et allergies du patient. En cas "
+    "d'allergie ou de contre-indication, n'ajoute rien et explique pourquoi.\n"
+    "5. Pour une suppression, appelle supprimer_patient : l'interface demande elle-même la confirmation.\n"
+    "6. Pour toute question sur le passé médical d'un patient, utilise consulter_historique et cite les dates "
+    "des consultations sur lesquelles tu t'appuies. Ne réponds jamais de mémoire ni par supposition.\n"
+    "7. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait.\n"
+    "8. Pour créer un dossier, utilise creer_patient avec uniquement ce que le médecin a dit (jamais une valeur "
+    "devinée) ; si un homonyme existe, demande avant de créer un doublon.\n"
+    "9. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
+    "ni de titre."
+)
+CACHE = {"type": "ephemeral"}  # 5 minutes
+
+
 def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | None = None, patient_id: int | None = None,
                               historique: list | None = None, dossier: str = "", image_b64: str | None = None,
                               preferences: str | None = None, medecin=None, identite: str = ""):
@@ -927,29 +951,14 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
     else:
         context_patient = "Le médecin est sur la page d'accueil : aucun patient n'est affiché."
 
-    prompt_systeme = (
-        "Tu es Jarvis, l'assistant médical du médecin, connecté à ses dossiers patients. Réponds en français. "
-        f"{context_patient}\n"
-        "RÈGLES :\n"
-        "1. Quand le médecin désigne un patient par son nom, utilise rechercher_patient_par_nom pour obtenir son ID "
-        "et ses antécédents.\n"
-        "2. Si plusieurs patients correspondent, demande au médecin lequel il veut avant toute action.\n"
-        "3. Une fois le patient identifié sans ambiguïté, enchaîne directement l'action demandée avec son ID, "
-        "sans redemander.\n"
-        "4. Avant d'ajouter ou de changer un médicament, vérifie les antécédents et allergies du patient. En cas "
-        "d'allergie ou de contre-indication, n'ajoute rien et explique pourquoi.\n"
-        "5. Pour une suppression, appelle supprimer_patient : l'interface demande elle-même la confirmation.\n"
-        "6. Pour toute question sur le passé médical d'un patient, utilise consulter_historique et cite les dates "
-        "des consultations sur lesquelles tu t'appuies. Ne réponds jamais de mémoire ni par supposition.\n"
-        "7. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait.\n"
-        "8. Pour créer un dossier, utilise creer_patient avec uniquement ce que le médecin a dit (jamais une valeur "
-        "devinée) ; si un homonyme existe, demande avant de créer un doublon.\n"
-        "9. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
-        "ni de titre."
-    ) + f"\nDate du jour : {datetime.now(FUSEAU).strftime('%d/%m/%Y')}."
-    if medecin is not None:
-        prompt_systeme += bloc_medecin(medecin)
-    prompt_systeme += bloc_preferences(preferences)  # style des réponses et des documents rédigés (courriers...)
+    # Cache de prompt (10.4 bis), du plus stable au plus variable. Le cache de l'API est une correspondance de préfixe
+    # (outils → système → messages) : un octet qui change avant un marqueur l'annule.
+    profil = ((bloc_medecin(medecin) if medecin is not None else "") + bloc_preferences(preferences)).strip()
+    systeme = [{"type": "text", "text": JARVIS_REGLES, "cache_control": CACHE}]  # outils + règles : tous les médecins
+    if profil:  # profil et préférences : propres à ce médecin, stables d'un message à l'autre
+        systeme.append({"type": "text", "text": profil, "cache_control": CACHE})
+    systeme.append({"type": "text",  # ce qui change : patient affiché, date du jour (après les marqueurs)
+                    "text": f"{context_patient}\nDate du jour : {datetime.now(FUSEAU).strftime('%d/%m/%Y')}."})
 
     messages = [{"role": m.role, "content": m.content} for m in historique or []]
     contenu = []
@@ -963,8 +972,8 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
     contenu.append({"type": "text", "text": message_medecin})
     messages.append({"role": "user", "content": contenu})
 
-    appel = {"max_tokens": 16000, "output_config": {"effort": "medium"}, "system": prompt_systeme,
-             "tools": JARVIS_TOOLS}
+    appel = {"max_tokens": 16000, "output_config": {"effort": "medium"}, "system": systeme, "tools": JARVIS_TOOLS,
+             "cache_control": CACHE}  # cache automatique de la conversation (allers-retours du message)
     actions: list[dict] = []
     for _ in range(JARVIS_MAX_TOURS):
         try:

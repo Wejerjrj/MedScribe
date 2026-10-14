@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.conftest import TEXTE, THINK, make_doctor
+from tests.conftest import TEXTE, THINK, make_doctor, texte_systeme
 
 ECRITURES = [
     ("ajouter_medicament", {"nom": "Doliprane", "posologie": "1 g trois fois par jour"}),
@@ -143,7 +143,7 @@ def test_jarvis_reads_allergies_from_the_database(client, auth, allergique, clau
     client.post("/api/copilot/chat", json={"message": "Prescris de l'amoxicilline", "patient_id": allergique["id"],
                                            "antecedents": "RAS"},  # valeur falsifiée par le navigateur : ignorée
                 headers=auth)
-    systeme = claude.last["body"]["system"]
+    systeme = texte_systeme(claude.last)
     assert "Allergie à la pénicilline" in systeme and "RAS" not in systeme
 
 
@@ -350,4 +350,4 @@ def test_jarvis_is_told_which_formatting_the_chat_displays(client, auth, claude)
     """Le chat n'affiche que le gras et les listes : Jarvis doit le savoir (sinon le médecin voit des symboles bruts)."""
     claude.replies.append(tour_texte("Bonjour."))
     chat(client, auth, "Bonjour")
-    assert "**gras**" in claude.last["body"]["system"] and "listes" in claude.last["body"]["system"]
+    assert "**gras**" in texte_systeme(claude.last) and "listes" in texte_systeme(claude.last)

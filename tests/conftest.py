@@ -111,6 +111,12 @@ def patient(client, auth):
 THINK = {"type": "thinking", "thinking": "", "signature": "sig"}
 
 
+def texte_systeme(requete: dict) -> str:
+    """Prompt système envoyé à Claude, en texte : une chaîne, ou la liste de blocs de Jarvis (mise en cache, 10.4 bis)."""
+    sys_ = requete["body"]["system"]
+    return sys_ if isinstance(sys_, str) else "\n".join(bloc["text"] for bloc in sys_)
+
+
 def text_reply(text, stop="end_turn", model="claude-opus-5-5"):
     """Réponse comme celles des modèles récents : un bloc de réflexion (vide) avant le texte."""
     return {"content": [THINK, {"type": "text", "text": text}], "stop_reason": stop, "model": model}

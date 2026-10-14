@@ -13,7 +13,7 @@ import pytest
 from app import llm, pdf
 from app.database import SessionLocal
 from app.models import Consultation
-from tests.conftest import TEXTE
+from tests.conftest import TEXTE, texte_systeme
 from tests.test_jarvis import chat, historique_renvoye, jarvis_appelle, tour_texte
 
 DOSSIER = {
@@ -114,8 +114,8 @@ def test_jarvis_sees_allergies_of_the_displayed_patient(client, auth, claude):
     pid = creer(client, auth).json()["id"]
     claude.replies.append(tour_texte("OK"))
     client.post("/api/copilot/chat", json={"message": "Prescris de l'amoxicilline", "patient_id": pid}, headers=auth)
-    assert "Allergies : Pénicilline (urticaire en 2019)" in claude.last["body"]["system"]
-    assert "Metformine" in claude.last["body"]["system"]
+    assert "Allergies : Pénicilline (urticaire en 2019)" in texte_systeme(claude.last)
+    assert "Metformine" in texte_systeme(claude.last)
 
 
 def test_jarvis_search_and_history_include_the_record(client, auth, claude):

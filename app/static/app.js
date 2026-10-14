@@ -371,6 +371,8 @@ function logout(notice = "", revoke = true) {
   // sinon le médecin suivant sur un poste partagé lirait la conversation du précédent.
   const jarvis = document.getElementById("jarvis-widget");
   if (jarvis) jarvis.remove();
+  // Même raison pour une fenêtre restée ouverte (rendez-vous : nom du patient, motif), ex. déconnexion après inactivité.
+  document.querySelectorAll("dialog.fenetre").forEach((d) => d.remove());
   renderAuth("login", notice);
 }
 
@@ -549,11 +551,31 @@ const avecFuseau = (url) => url + (url.includes("?") ? "&" : "?") + "fuseau=" + 
 const heureDe = (iso) => iso.slice(11, 16);
 const jourDe = (iso) => iso.slice(0, 10);
 
+// Dates dans la langue choisie (étape 11.8), écrites par le navigateur (Intl). Chiffres latins dans toutes les
+// langues : les heures (« 09:30 ») viennent telles quelles du serveur, et c'est l'usage courant en Israël et au Maghreb.
+const FORMATS_DATE = { fr: "fr-FR", en: "en-GB", he: "he-IL", ar: "ar-u-nu-latn", ru: "ru-RU", es: "es-ES" };
+const formatLocal = () => FORMATS_DATE[langue] || "fr-FR";
+const majuscule = (texte) => texte.charAt(0).toLocaleUpperCase(formatLocal()) + texte.slice(1);
+
+// « Aujourd'hui », « Demain », sinon « Lundi 19 octobre » (avec l'année si ce n'est pas celle en cours). `cle` :
+// « 2026-10-19 », un jour de l'appareil du médecin (le même que celui du serveur, grâce à avecFuseau).
+function libelleJour(cle) {
+  const jour = new Date(cle + "T00:00:00"), auj = new Date();
+  auj.setHours(0, 0, 0, 0);
+  const ecart = Math.round((jour - auj) / 86400000); // arrondi : un changement d'heure donne 23 h ou 25 h
+  if (ecart === 0 || ecart === 1) {
+    return majuscule(new Intl.RelativeTimeFormat(formatLocal(), { numeric: "auto" }).format(ecart, "day"));
+  }
+  return majuscule(jour.toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long",
+    year: jour.getFullYear() === auj.getFullYear() ? undefined : "numeric" }));
+}
+
 function dansCombien(ms) {
   const min = Math.round(ms / 60000);
-  if (min < 60) return `Dans ${min} min`;
+  if (min < 60) return tr("accueil.dans_minutes", { n: min });
   const hres = Math.floor(min / 60), reste = min % 60;
-  return `Dans ${hres} h${reste ? " " + String(reste).padStart(2, "0") : ""}`;
+  return reste ? tr("accueil.dans_heures", { h: hres, min: String(reste).padStart(2, "0") })
+    : tr("accueil.dans_heures_pile", { h: hres });
 }
 
 // Tâches et rappels (étape 10.9), à côté des rendez-vous : cochées, elles restent barrées jusqu'au lendemain.
@@ -563,32 +585,34 @@ function panneauTaches(taches) {
     try { await api(avecFuseau(url), options); route(); } catch (e) { flash(msg, e.message, "err"); }
   };
   const texte = h("input", { type: "text", id: "tache-texte", maxLength: 300, required: true,
-    placeholder: "Ex. : rappeler M. Dupont", "aria-label": "Nouvelle tâche" });
+    placeholder: tr("taches.exemple"), "aria-label": tr("taches.nouvelle") });
   const echeance = h("input", { type: "date", id: "tache-date", required: true, value: new Date().toLocaleDateString("sv-SE"),
-    "aria-label": "Échéance" });
+    "aria-label": tr("taches.echeance") });
   const ligne = (t) => h("li", { class: "tache" + (t.faite ? " faite" : "") + (t.en_retard ? " retard" : "") },
-    h("input", { type: "checkbox", checked: t.faite, "aria-label": (t.faite ? "Remettre à faire : " : "Fait : ") + t.texte,
+    h("input", { type: "checkbox", checked: t.faite,
+      "aria-label": t.faite ? tr("taches.remettre", { texte: t.texte }) : tr("taches.cocher", { texte: t.texte }),
       onchange: (e) => agir("/taches/" + t.id, { method: "PATCH", json: { faite: e.target.checked } }) }),
     h("div", { class: "tache-txt" }, h("span", {}, t.texte),
-      h("span", { class: "who" }, t.en_retard ? "En retard · " + t.libelle : t.libelle,
+      h("span", { class: "who" }, t.en_retard ? tr("taches.en_retard") + " · " + libelleJour(t.echeance) : libelleJour(t.echeance),
         t.patient && [" · ", h("a", { href: "#/p/" + t.patient_id }, t.patient)])),
-    h("button", { type: "button", class: "tache-suppr", title: "Supprimer", "aria-label": "Supprimer la tâche : " + t.texte,
+    h("button", { type: "button", class: "tache-suppr", title: tr("commun.supprimer"),
+      "aria-label": tr("taches.supprimer", { texte: t.texte }),
       onclick: () => agir("/taches/" + t.id, { method: "DELETE" }) }, "✕"));
   const restantes = taches.filter((t) => !t.faite).length;
   return h("section", { class: "panel taches-panel" },
-    h("div", { class: "rdv-tete" }, h("div", {}, h("h3", {}, "Tâches"),
-      h("p", { class: "who" }, restantes ? `${restantes} à faire` : "Rien à faire"))),
+    h("div", { class: "rdv-tete" }, h("div", {}, h("h3", {}, tr("taches.titre")),
+      h("p", { class: "who" }, restantes ? tr("taches.a_faire", { n: restantes }) : tr("taches.rien")))),
     taches.length ? h("ul", { class: "taches" }, taches.map(ligne))
-      : h("p", { class: "who" }, "Ajoutez vos rappels ici, ou demandez à Jarvis\u00a0: «\u00a0Rappelle-moi de rappeler M. Dupont vendredi\u00a0»."),
+      : h("p", { class: "who" }, tr("taches.aide")),
     h("form", { class: "tache-ajout", onsubmit: (e) => {
       e.preventDefault();
       agir("/taches", { method: "POST", json: { texte: texte.value.trim(), echeance: echeance.value } });
-    } }, texte, echeance, h("button", { class: "btn small", type: "submit" }, "Ajouter")),
+    } }, texte, echeance, h("button", { class: "btn small", type: "submit" }, tr("taches.ajouter"))),
     msg);
 }
 
 async function viewAccueil(main) {
-  const jour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const jour = new Date().toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const [p, taches] = await Promise.all([api(avecFuseau("/rdv/prochains")), api(avecFuseau("/taches"))]);
   const maintenant = Date.now();
   const enCours = (r) => new Date(r.debut).getTime() <= maintenant && maintenant < new Date(r.fin).getTime();
@@ -596,38 +620,39 @@ async function viewAccueil(main) {
 
   const carte = (r) => {
     const badges = [
-      enCours(r) && h("span", { class: "badge en-cours" }, "En cours"),
+      enCours(r) && h("span", { class: "badge en-cours" }, tr("accueil.en_cours")),
       r === suivant && h("span", { class: "badge suivant" }, dansCombien(new Date(r.debut).getTime() - maintenant)),
-      r.patient_id == null && h("span", { class: "badge" }, "Nouveau patient"),
+      r.patient_id == null && h("span", { class: "badge" }, tr("rdv.nouveau_patient")),
     ];
     const nom = r.patient.split(" ");
     return h("li", { class: "frise-item" + (enCours(r) ? " actif" : "") },
-      h("div", { class: "frise-heure" }, h("strong", {}, heureDe(r.debut)), h("span", {}, r.duree_minutes + " min")),
+      h("div", { class: "frise-heure" }, h("strong", {}, heureDe(r.debut)),
+        h("span", {}, tr("commun.minutes", { n: r.duree_minutes }))),
       h("div", { class: "frise-carte" },
-        h("button", { class: "frise-ouvrir", type: "button", title: r.patient_id ? "Ouvrir le dossier" : "Modifier",
+        h("button", { class: "frise-ouvrir", type: "button", title: r.patient_id ? tr("commun.ouvrir_dossier") : tr("commun.modifier"),
           onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
           h("span", { class: "avatar moyen", "aria-hidden": "true" }, (nom[0][0] || "") + ((nom[1] || "")[0] || "")),
-          h("span", { class: "frise-txt" }, h("strong", {}, r.patient), h("span", {}, r.motif || "Sans motif"))),
+          h("span", { class: "frise-txt" }, h("strong", {}, r.patient), h("span", {}, r.motif || tr("accueil.sans_motif")))),
         h("span", { class: "frise-badges" }, badges),
         r.patient_id != null && (enCours(r) || r === suivant) && h("button", { class: "btn small", type: "button",
-          title: "Ouvrir le dossier sur « Nouvelle consultation »",
-          onclick: () => { location.hash = `#/p/${r.patient_id}/consultation`; } }, "Démarrer"),
-        h("button", { class: "btn ghost small", type: "button", "aria-label": "Modifier le rendez-vous de " + r.patient,
-          onclick: () => fenetreRdv(r) }, "Modifier")));
+          title: tr("accueil.demarrer_aide"),
+          onclick: () => { location.hash = `#/p/${r.patient_id}/consultation`; } }, tr("accueil.demarrer")),
+        h("button", { class: "btn ghost small", type: "button", "aria-label": tr("rdv.modifier_de", { patient: r.patient }),
+          onclick: () => fenetreRdv(r) }, tr("commun.modifier"))));
   };
 
-  const ajouter = h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: p.jour }) }, "+ Rendez-vous");
-  main.append(enTete(`Bonjour Dr ${me.full_name}`, jour.charAt(0).toUpperCase() + jour.slice(1)),
+  const ajouter = h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: p.jour }) },
+    tr("accueil.ajouter_rdv"));
+  main.append(enTete(tr("accueil.bonjour", { medecin: tr("medecin.titre", { nom: me.full_name }) }), majuscule(jour)),
     h("div", { class: "accueil-grille" }, h("section", { class: "panel rdv-panel" },
       h("div", { class: "rdv-tete" },
-        h("div", {}, h("h3", {}, "Prochains rendez-vous"),
-          p.libelle && h("p", { class: "who" }, `${p.libelle} · ${p.rendez_vous.length} rendez-vous`)),
+        h("div", {}, h("h3", {}, tr("accueil.prochains")),
+          p.jour && h("p", { class: "who" },
+            libelleJour(p.jour) + " · " + tr("accueil.nombre_rdv", { n: p.rendez_vous.length }))),
         ajouter),
       p.rendez_vous.length
         ? h("ol", { class: "frise" }, p.rendez_vous.map(carte))
-        : h("div", { class: "vide" }, h("p", {}, "Aucun rendez-vous à venir."),
-            h("p", { class: "who" }, "Ajoutez vos rendez-vous : ils s'afficheront ici, de l'heure actuelle jusqu'au soir, "
-              + "puis ceux du lendemain."))),
+        : h("div", { class: "vide" }, h("p", {}, tr("accueil.aucun_rdv")), h("p", { class: "who" }, tr("accueil.aucun_rdv_aide")))),
       panneauTaches(taches)));
   // Les « En cours » / « Dans 25 min » restent justes : rafraîchissement chaque minute (sauf fenêtre ouverte).
   const rafraichir = () => {
@@ -721,17 +746,17 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
   const aujourdHui = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-JJ dans le fuseau du navigateur
   let choisi = rdv && rdv.patient_id ? { id: rdv.patient_id, nom: rdv.patient } : patient;
   const sansDossier = h("input", { type: "checkbox", id: "rdv-nouveau", checked: Boolean(rdv && rdv.patient_id == null) });
-  const recherche = h("input", { type: "search", id: "rdv-patient", placeholder: "Nom du patient", autocomplete: "off" });
+  const recherche = h("input", { type: "search", id: "rdv-patient", placeholder: tr("rdv.nom_patient"), autocomplete: "off" });
   const suggestions = h("ul", { class: "suggestions", role: "listbox" });
   const puce = h("div", { class: "puce-patient" });
   const nomLibre = h("input", { type: "text", id: "rdv-nom", maxLength: 120, value: rdv && rdv.patient_id == null ? rdv.patient : "",
-    placeholder: "Ex. : M. Leroy (nouveau patient)" });
+    placeholder: tr("rdv.nom_exemple") });
   const date = h("input", { type: "date", id: "rdv-date", required: true,
     value: rdv ? jourDe(rdv.debut) : (jour || aujourdHui) });
   const heure = h("input", { type: "time", id: "rdv-heure", required: true, step: 300, value: rdv ? heureDe(rdv.debut) : prochainQuart() });
-  const duree = choix([10, 15, 20, 30, 45, 60, 90].map((m) => [String(m), m + " min"]), String(rdv ? rdv.duree_minutes : 20));
+  const duree = choix([10, 15, 20, 30, 45, 60, 90].map((m) => [String(m), tr("commun.minutes", { n: m })]), String(rdv ? rdv.duree_minutes : 20));
   const motif = h("input", { type: "text", id: "rdv-motif", maxLength: 300, value: (rdv && rdv.motif) || "",
-    placeholder: "Ex. : renouvellement d'ordonnance" });
+    placeholder: tr("rdv.motif_exemple") });
   const msg = h("p", { class: "msg", role: "alert" });
   const dialog = h("dialog", { class: "fenetre", "aria-labelledby": "rdv-titre" });
 
@@ -740,7 +765,7 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
     nomLibre.parentElement.hidden = !libre;
     recherche.parentElement.hidden = libre || Boolean(choisi);
     puce.hidden = libre || !choisi;
-    puce.replaceChildren(...(choisi ? [h("span", {}, choisi.nom), h("button", { type: "button", "aria-label": "Changer de patient",
+    puce.replaceChildren(...(choisi ? [h("span", {}, choisi.nom), h("button", { type: "button", "aria-label": tr("rdv.changer_patient"),
       onclick: () => { choisi = null; dessinerPatient(); recherche.focus(); } }, "✕")] : []));
   };
   let minuterie = null;
@@ -756,7 +781,7 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
             choisi = { id: x.id, nom: `${x.prenom} ${x.nom.toUpperCase()}` };
             recherche.value = ""; suggestions.replaceChildren(); dessinerPatient();
           } }, `${x.nom.toUpperCase()} ${x.prenom}`, x.date_naissance ? h("span", { class: "who" }, " · " + age(x.date_naissance)) : null)))
-          : [h("li", { class: "who" }, "Aucun patient : cochez « Nouveau patient ».")]));
+          : [h("li", { class: "who" }, tr("rdv.aucun_patient"))]));
       } catch (e) { flash(msg, e.message, "err"); }
     }, 250);
   });
@@ -769,35 +794,36 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
   dialog.append(h("form", { onsubmit: async (e) => {
     e.preventDefault();
     const libre = sansDossier.checked;
-    if (!libre && !choisi) { flash(msg, "Choisissez le patient (ou cochez « Nouveau patient »).", "err"); return; }
+    if (!libre && !choisi) { flash(msg, tr("rdv.choisir_patient"), "err"); return; }
     const corps = { debut: new Date(`${date.value}T${heure.value}`).toISOString(), // heure locale → instant exact
       duree_minutes: Number(duree.value), motif: motif.value.trim() || null,
       patient_id: libre ? null : choisi.id, nom_libre: libre ? nomLibre.value.trim() || null : null };
     try { await api(avecFuseau(rdv ? "/rdv/" + rdv.id : "/rdv"), { method: rdv ? "PUT" : "POST", json: corps }); await apres(); }
     catch (err) { flash(msg, err.message, "err"); }
   } },
-  h("h2", { id: "rdv-titre" }, rdv ? "Modifier le rendez-vous" : "Nouveau rendez-vous"),
+  h("h2", { id: "rdv-titre" }, rdv ? tr("rdv.titre_modifier") : tr("rdv.titre_nouveau")),
   rdv && h("div", { class: "row fenetre-liens" }, rdv.patient_id != null
     ? [h("button", { class: "btn ghost small", type: "button", onclick: () => { location.hash = "#/p/" + rdv.patient_id; } },
-        "Ouvrir le dossier"),
+        tr("commun.ouvrir_dossier")),
        h("button", { class: "btn small", type: "button",
-         onclick: () => { location.hash = `#/p/${rdv.patient_id}/consultation`; } }, "Démarrer la consultation")]
+         onclick: () => { location.hash = `#/p/${rdv.patient_id}/consultation`; } }, tr("rdv.demarrer_consultation"))]
     : [h("button", { class: "btn small", type: "button", onclick: () => { rdvARattacher = rdv; location.hash = "#/new"; } },
-        "Créer son dossier"),
-       h("span", { class: "who" }, "ou décochez « Nouveau patient » pour choisir un dossier existant.")]),
-  h("div", { class: "row" }, sansDossier, h("label", { for: "rdv-nouveau", style: "margin:0" }, "Nouveau patient (pas encore de dossier)")),
-  field("Patient", recherche, "rdv-patient"), suggestions, puce,
-  field("Nom de la personne", nomLibre, "rdv-nom"),
-  h("div", { class: "grid3" }, field("Date", date, "rdv-date"), field("Heure", heure, "rdv-heure"), field("Durée", duree, "rdv-duree")),
-  field("Motif (facultatif)", motif, "rdv-motif"),
+        tr("rdv.creer_dossier")),
+       h("span", { class: "who" }, tr("rdv.ou_decocher"))]),
+  h("div", { class: "row" }, sansDossier, h("label", { for: "rdv-nouveau", style: "margin:0" }, tr("rdv.sans_dossier"))),
+  field(tr("rdv.patient"), recherche, "rdv-patient"), suggestions, puce,
+  field(tr("rdv.nom_personne"), nomLibre, "rdv-nom"),
+  h("div", { class: "grid3" }, field(tr("rdv.date"), date, "rdv-date"), field(tr("rdv.heure"), heure, "rdv-heure"),
+    field(tr("rdv.duree"), duree, "rdv-duree")),
+  field(tr("rdv.motif"), motif, "rdv-motif"),
   msg,
   h("div", { class: "row fenetre-actions" },
-    h("button", { class: "btn", type: "submit" }, rdv ? "Enregistrer" : "Ajouter le rendez-vous"),
-    h("button", { class: "btn ghost", type: "button", onclick: fermer }, "Fermer"),
+    h("button", { class: "btn", type: "submit" }, rdv ? tr("commun.enregistrer") : tr("rdv.ajouter")),
+    h("button", { class: "btn ghost", type: "button", onclick: fermer }, tr("commun.fermer")),
     rdv && h("button", { class: "btn danger", type: "button", style: "margin-inline-start:auto", onclick: async () => {
-      if (!confirm(`Annuler le rendez-vous de ${rdv.patient} (${heureDe(rdv.debut)}) ?`)) return;
+      if (!confirm(tr("rdv.annuler_confirmation", { patient: rdv.patient, heure: heureDe(rdv.debut) }))) return;
       try { await api("/rdv/" + rdv.id, { method: "DELETE" }); await apres(); } catch (err) { flash(msg, err.message, "err"); }
-    } }, "Annuler le rendez-vous"))));
+    } }, tr("rdv.annuler")))));
   document.body.append(dialog);
   dessinerPatient();
   dialog.showModal();

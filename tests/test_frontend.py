@@ -36,6 +36,9 @@ def test_logout_removes_jarvis_conversation():
     debut = source.index("function logout(")
     corps = source[debut:source.index("\n}\n", debut)]
     assert 'getElementById("jarvis-widget")' in corps and ".remove()" in corps
+    # Étape 11.8a : une fenêtre de rendez-vous ouverte (nom du patient, motif) disparaît aussi (outil de captures :
+    # parcours fenetre_rdv_hebreu puis connexion_arabe).
+    assert 'querySelectorAll("dialog.fenetre").forEach((d) => d.remove())' in corps
 
 
 def test_consent_is_the_patient_typing_their_full_name():

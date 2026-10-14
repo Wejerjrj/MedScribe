@@ -277,10 +277,25 @@ def _parcours(page, url: str):
         if abs(boite["x"] + boite["width"] - largeur) > 2:
             raise RuntimeError(f"menu pas collé à droite en hébreu ({boite}, fenêtre de {largeur} px)")
 
+    def accueil_hebreu():
+        """Étape 11.8a : accueil en hébreu (rendez-vous, « היום », tâches) ; sur téléphone, le menu est refermé."""
+        page.evaluate("document.querySelector('.shell').classList.remove('menu-ouvert')")
+        page.wait_for_selector("text=התורים הקרובים")
+        if page.locator("text=Aujourd'hui").count() or page.locator("text=Demain").count():
+            raise RuntimeError("date restée en français sur l'accueil en hébreu")
+
+    def fenetre_rdv_hebreu():
+        """Fenêtre « + תור » en hébreu ; elle reste ouverte pour vérifier que la déconnexion suivante la ferme."""
+        page.locator(".rdv-tete .btn", has_text="+ תור").click()
+        page.wait_for_selector("dialog.fenetre[open] >> text=תור חדש")
+
     def connexion_arabe():
-        """Écran de connexion : la langue se choisit en bas du formulaire (ici l'arabe), sans être connecté."""
+        """Écran de connexion : la langue se choisit en bas du formulaire (ici l'arabe), sans être connecté. La
+        fenêtre de rendez-vous restée ouverte (nom du patient) disparaît avec la session."""
         page.evaluate("logout()")
         page.wait_for_selector("#f-langue")
+        if page.locator("dialog.fenetre").count():
+            raise RuntimeError("fenêtre de rendez-vous restée affichée après la déconnexion")
         page.select_option("#f-langue", "ar")
         page.wait_for_selector("button:has-text('تسجيل الدخول')")
         if page.evaluate("document.documentElement.dir") != "rtl":
@@ -708,6 +723,7 @@ def _parcours(page, url: str):
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("reglages", reglages),
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
+            ("accueil_hebreu", accueil_hebreu), ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
             ("connexion_arabe", connexion_arabe), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),

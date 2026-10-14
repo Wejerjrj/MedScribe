@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **776 tests** (sans aucun service externe, ~5 à 7 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **782 tests** (sans aucun service externe, ~6 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8** (traduction du reste de l'interface, écran par écran) ; 11.1 à 11.7 faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8b** (agenda du mois en 6 langues) ; 11.1 à 11.7 et 11.8a (accueil) faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -897,6 +897,24 @@ Bloc B — Réglages et langues
   serveur : passer à un code d'erreur avant de traduire ; code postal (5 chiffres), RPPS et n° Assurance Maladie sont
   propres à la France (un médecin en Israël ne peut pas s'inscrire) : à décider avec le propriétaire ; mettre à jour
   `IDENTIQUES_PERMIS` de `test_langues.py` si un texte est vraiment le même qu'en français.
+  - [x] **11.8a Accueil et fenêtre de rendez-vous.** Salutation, date du jour, frise (« En cours », « Dans 25 min »,
+    durée, « Sans motif », Démarrer / Modifier), nombre de rendez-vous et de tâches au pluriel de chaque langue,
+    panneau des tâches, fenêtre « Nouveau rendez-vous / Modifier » complète (54 phrases × 6 langues). Dates écrites par
+    le navigateur dans la langue choisie : `formatLocal()` (`FORMATS_DATE` : en-GB pour l'ordre jour/mois, chiffres
+    latins en arabe comme les heures du serveur) et `libelleJour()` (« Aujourd'hui » / « Demain » par
+    `Intl.RelativeTimeFormat`, sinon « Lundi 19 octobre ») : le champ `libelle` (français) des réponses
+    `/rdv/prochains` et `/taches` n'est plus affiché (gardé dans l'API, à retirer avec les messages du serveur).
+    🔴 Défaut trouvé en route : la déconnexion (ex. après 15 min d'inactivité) laissait une fenêtre de rendez-vous
+    ouverte par-dessus l'écran de connexion (nom du patient, motif) : elle est maintenant fermée, comme le chat de
+    Jarvis (test + parcours). 6 tests, 782 ✓ ; outil de captures : `accueil_hebreu` (aucune date en français),
+    `fenetre_rdv_hebreu`, puis déconnexion → plus de fenêtre ; aucune anomalie aux 5 affichages ; captures regardées.
+  - [ ] **11.8b Agenda du mois** (calendrier, jours de la semaine, liste du jour).
+  - [ ] **11.8c Fiche patient et formulaire du dossier.**
+  - [ ] **11.8d Consultation** (enregistrement, consentement, compte-rendu, ordonnance, compléments).
+  - [ ] **11.8e « Mon compte »** (photo, profil, archives).
+  - [ ] **11.8f Chat de Jarvis** (boutons, confirmations, réglages de l'IA).
+  - [ ] **11.8g Messages du serveur** (codes d'erreur traduits par l'interface), puis PDF, e-mails, et Jarvis qui
+    répond dans la langue du médecin.
 
 Bloc C — l'IA multilingue et les documents
 - [ ] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;

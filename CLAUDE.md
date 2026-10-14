@@ -67,7 +67,8 @@ Ce que fait l'application, et où :
   écrite en toutes lettres dans `tr("...")` (jamais calculée). `tests/test_langues.py` refuse une clé manquante, en
   trop, inutilisée, une variable oubliée, un texte resté en français. Hébreu et arabe : `dir="rtl"` sur la page ; le
   CSS n'utilise que des côtés début / fin (`inset-inline-start`, `margin-inline-end`, `text-align: start`...), jamais
-  left / right (test), sauf dans des règles `[dir="rtl"]`. Messages du serveur, PDF et Jarvis : encore en français (11.8).
+  left / right (test), sauf dans des règles `[dir="rtl"]`. Dates : `formatLocal()` et `libelleJour()` (jamais
+  `"fr-FR"` en dur). Messages du serveur, PDF et Jarvis : encore en français (11.8g).
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par

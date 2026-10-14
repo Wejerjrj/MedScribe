@@ -488,10 +488,19 @@ def extract_from_text(transcription: str, preferences: str | None = None) -> Ext
 
 
 def extract_from_audio(path: str, preferences: str | None = None) -> Extraction:
+    if get_settings().llm_backend == "stub":
+        return _stub("[Mode démo] Le patient se plaint de maux de tête depuis deux jours.")
+    text = transcrire(path)
+    if len(text) < 10:
+        raise LLMError("Aucune parole exploitable détectée dans l'audio.", status=422)
+    return extract_from_text(text, preferences)
+
+
+def transcrire(path: str) -> str:
+    """Whisper EN LOCAL : texte d'un fichier audio (consultation, dictée à Jarvis). Rien ne quitte la machine."""
     settings = get_settings()
     if settings.llm_backend == "stub":
-        return _stub("[Mode démo] Le patient se plaint de maux de tête depuis deux jours.")
-
+        return "[Mode démo] Ouvre l'agenda."
     log.info("Début de la transcription locale avec Faster-Whisper...")
     try:
         model = _get_whisper()
@@ -521,9 +530,7 @@ def extract_from_audio(path: str, preferences: str | None = None) -> Extraction:
         raise LLMError("Impossible d'extraire la voix de ce fichier audio (format illisible ?).", status=422) from e
 
     log.info("Transcription terminée : %d caractères extraits.", len(text))
-    if len(text) < 10:
-        raise LLMError("Aucune parole exploitable détectée dans l'audio.", status=422)
-    return extract_from_text(text, preferences)
+    return text
 
 
 JARVIS_MAX_TOURS = 6  # appels à Claude par message du médecin (rechercher, vérifier, agir... puis répondre)

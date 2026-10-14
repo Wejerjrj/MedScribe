@@ -89,3 +89,10 @@ def test_jarvis_navigation_only_opens_app_pages():
     """Étape 10.5 : une adresse reçue de Jarvis est revérifiée (liste blanche), même construite par le serveur."""
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "const pageAutorisee = " in source and "pageAutorisee(a.payload.hash)" in source
+
+
+def test_dictation_defaults_are_safe():
+    """Étape 10.6 : la dictée remplit le champ sans l'envoyer (sauf réglage), lecture à voix haute désactivée."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert '"/copilot/transcrire"' in source and "if (reglagesVoix.envoiAuto) send();" in source
+    assert 'lireReglage("ms_jarvis_envoi_auto")' in source and 'localStorage.getItem(cle) === "1"' in source

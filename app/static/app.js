@@ -1525,7 +1525,21 @@ function initJarvis() {
     "aria-label": "Joindre une image (bilan, document)" }, "📎");
 
   // Fonction pour ajouter des bulles de chat
+  // Réglages de voix (étape 10.6) : propres à cet appareil (stockage du navigateur), désactivés par défaut.
+  const lireReglage = (cle) => { try { return localStorage.getItem(cle) === "1"; } catch { return false; } };
+  const ecrireReglage = (cle, oui) => { try { localStorage.setItem(cle, oui ? "1" : "0"); } catch { /* stockage indisponible */ } };
+  const reglagesVoix = { envoiAuto: lireReglage("ms_jarvis_envoi_auto"), lire: lireReglage("ms_jarvis_lire") };
+  // Lecture à voix haute avec la synthèse vocale du navigateur (rien n'est envoyé) ; sans le gras ni les puces.
+  const lireAVoixHaute = (texte) => {
+    if (!reglagesVoix.lire || !window.speechSynthesis) return;
+    const phrase = new SpeechSynthesisUtterance(String(texte).replace(/[*#_`>]/g, "").replace(/^\s*[-•]\s+/gm, ""));
+    phrase.lang = "fr-FR";
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(phrase);
+  };
+
   const addMsg = (role, text) => {
+    if (role === "ai") lireAVoixHaute(text);
     const isAI = role === "ai" || role === "sys";
     const msgBubble = h("div", { class: "jarvis-bubble " + (isAI ? "ai" : "user") },
       role === "ai" ? richText(text) : text); // seul Jarvis met en forme ; le texte du médecin reste brut
@@ -1669,10 +1683,90 @@ function initJarvis() {
   input.addEventListener("keypress", (e) => { if (e.key === "Enter") send(); });
 
   // Réglages de l'IA (⚙️, étape 7.6) : les préférences de rédaction s'affichent à la place de la conversation.
-  const inputRow = h("div", { class: "jarvis-input" }, attachBtn, fileInput, input, btn);
+  // ---------- Parler à Jarvis (étape 10.6) ----------
+  // 🎤 : la dictée est transcrite sur le serveur du cabinet (Whisper local, audio supprimé aussitôt), puis le texte
+  // arrive dans le champ. Par défaut le médecin relit avant d'envoyer (un nom de médicament peut être mal entendu) ;
+  // l'envoi automatique et la lecture à voix haute (synthèse du navigateur, rien n'est envoyé) se règlent dans ⚙️.
+  const PLACEHOLDER = input.placeholder;
+  const micro = h("button", { type: "button", class: "jarvis-micro", "aria-label": "Parler à Jarvis", "aria-pressed": "false",
+    title: "Parler à Jarvis (l'écoute s'arrête toute seule après un silence)" }, "🎤");
+  let dictee = null;
+  const arreterDictee = () => { if (dictee && dictee.mr.state !== "inactive") dictee.mr.stop(); };
+  micro.addEventListener("click", async () => {
+    if (dictee) { arreterDictee(); return; }
+    if (window.speechSynthesis) window.speechSynthesis.cancel(); // Jarvis se tait quand le médecin parle
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { addMsg("sys", "🎤 Micro inaccessible : autorisez-le dans le navigateur."); return; }
+    const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+    const morceaux = [];
+    // Fin de phrase détectée au volume (Web Audio, dans le navigateur) : 1,5 s de silence après avoir parlé.
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const audio = Ctx ? new Ctx() : null;
+    const analyser = audio ? audio.createAnalyser() : null;
+    if (audio) { analyser.fftSize = 1024; audio.createMediaStreamSource(stream).connect(analyser); }
+    const echantillons = new Uint8Array(1024);
+    const debut = Date.now();
+    let dernierSon = Date.now(), aParle = !analyser; // sans Web Audio, on se fie au bouton et à la durée maximale
+    const surveillance = setInterval(() => {
+      if (analyser) {
+        analyser.getByteTimeDomainData(echantillons);
+        let somme = 0;
+        for (const v of echantillons) { const x = (v - 128) / 128; somme += x * x; }
+        if (Math.sqrt(somme / echantillons.length) * 4 > VU_SILENCE) { dernierSon = Date.now(); aParle = true; }
+      }
+      const silence = Date.now() - dernierSon;
+      if ((aParle && silence > 1500) || (!aParle && silence > 6000) || Date.now() - debut > 60000) arreterDictee();
+    }, 100);
+    dictee = { mr };
+    micro.classList.add("ecoute"); micro.setAttribute("aria-pressed", "true"); micro.textContent = "■";
+    input.placeholder = "Je vous écoute… (cliquez sur ■ pour terminer)";
+    mr.ondataavailable = (e) => { if (e.data.size) morceaux.push(e.data); };
+    mr.onstop = async () => {
+      clearInterval(surveillance);
+      stream.getTracks().forEach((t) => t.stop());
+      if (audio) audio.close().catch(() => {});
+      dictee = null;
+      micro.classList.remove("ecoute"); micro.setAttribute("aria-pressed", "false"); micro.textContent = "🎤";
+      input.placeholder = PLACEHOLDER;
+      const type = mr.mimeType || mime || "audio/webm";
+      const blob = new Blob(morceaux, { type });
+      if (!aParle || blob.size < 2000) { addMsg("sys", "🎤 Je n'ai rien entendu."); return; }
+      const attente = h("div", { class: "jarvis-loading" }, "Transcription…");
+      msgBox.append(attente); msgBox.scrollTop = msgBox.scrollHeight;
+      try {
+        const fd = new FormData();
+        fd.append("audio", blob, "dictee." + (type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm"));
+        const r = await api("/copilot/transcrire", { method: "POST", form: fd });
+        attente.remove();
+        input.value = r.texte;
+        input.focus();
+        if (reglagesVoix.envoiAuto) send();
+      } catch (e) { attente.remove(); addMsg("sys", "🎤 " + e.message); }
+    };
+    mr.start(250);
+  });
+
+  const inputRow = h("div", { class: "jarvis-input" }, attachBtn, fileInput, micro, input, btn);
   const settings = h("div", { class: "jarvis-settings", hidden: true });
   const gear = h("button", { type: "button", class: "jarvis-close", "aria-label": "Réglages de l'IA",
     "aria-expanded": "false", title: "Adapter l'IA à votre façon d'écrire" }, "⚙️");
+  const panneauVoix = () => {
+    const option = (cle, prop, libelle) => {
+      const c = h("input", { type: "checkbox", id: "voix-" + prop, checked: reglagesVoix[prop] });
+      c.addEventListener("change", () => {
+        reglagesVoix[prop] = c.checked; ecrireReglage(cle, c.checked);
+        if (prop === "lire" && !c.checked && window.speechSynthesis) window.speechSynthesis.cancel();
+      });
+      return h("div", { class: "row voix-option" }, c, h("label", { for: c.id }, libelle));
+    };
+    return h("section", { class: "panel" }, h("h3", {}, "Voix (🎤)"),
+      option("ms_jarvis_envoi_auto", "envoiAuto", "Envoyer automatiquement après la dictée (sinon, vous relisez le texte puis appuyez sur Entrée)"),
+      option("ms_jarvis_lire", "lire", "Jarvis lit ses réponses à voix haute"),
+      h("p", { class: "who" }, "Réglages propres à cet appareil. La dictée est transcrite sur le serveur du cabinet ; "
+        + "l'enregistrement est supprimé aussitôt."));
+  };
   const showSettings = async (open) => {
     settings.hidden = !open; msgBox.hidden = inputRow.hidden = open;
     gear.setAttribute("aria-expanded", String(open));
@@ -1681,7 +1775,7 @@ function initJarvis() {
     try {
       settings.replaceChildren(
         h("button", { type: "button", class: "btn ghost small", onclick: () => showSettings(false) }, "← Retour au chat"),
-        await preferencesPanel()); // relues à chaque ouverture : toujours l'état enregistré
+        panneauVoix(), await preferencesPanel()); // relues à chaque ouverture : toujours l'état enregistré
     } catch (e) { settings.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   };
   gear.addEventListener("click", () => showSettings(settings.hidden));

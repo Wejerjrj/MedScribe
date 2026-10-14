@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lot 1 fait : 10.1 à 10.5). **489 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lot 1 fait, 10.6 fait). **501 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -559,9 +559,18 @@ Lot 1 — les mains de Jarvis
   avant, 0,042 $ → 0,011 $ par message (−74 %)** ; ~10 300 tokens lus en cache et ~6 facturés plein tarif par message.
 
 Lot 2 — un vrai bras droit
-- [ ] **10.6 Parler à Jarvis.** Bouton micro dans le chat : le médecin parle, la transcription (Whisper local, déjà
+- [x] **10.6 Parler à Jarvis.** Bouton micro dans le chat : le médecin parle, la transcription (Whisper local, déjà
   utilisé pour les consultations) part à Jarvis. Option : Jarvis répond à voix haute (synthèse vocale du
   navigateur, rien n'est envoyé). Indicateur d'écoute, arrêt automatique sur silence.
+  Fait : `POST /api/copilot/transcrire` (Whisper local via `llm.transcrire()`, extrait d'`extract_from_audio` et
+  partagé avec les consultations ; audio supprimé aussitôt, même en cas d'échec ; formats, 5 Mo, vide, silence
+  contrôlés ; limiteur de Jarvis). Chat : bouton 🎤 (■ rouge pendant l'écoute), arrêt automatique après 1,5 s de
+  silence (60 s au plus), « Transcription… », texte placé dans le champ. **Par défaut le médecin relit puis appuie sur
+  Entrée** (un nom de médicament peut être mal entendu) ; dans ⚙️ « Voix » : envoi automatique et lecture des réponses
+  à voix haute (synthèse du navigateur), désactivés par défaut, propres à l'appareil. Panneau de Jarvis élargi
+  (390 px). 12 tests ; outil de captures : **faux micro de Chrome** (fichier son : 1,5 s de son puis silence) → vrai
+  parcours vérifié à toutes les largeurs (écoute, arrêt au silence, envoi, texte dans le champ). Aucun changement du
+  prompt : pas d'éval payante. ⚠️ À essayer avec un vrai micro par le propriétaire.
 - [ ] **10.7 Résumé avant consultation.** « Briefe-moi sur Mme Durand » : allergies, traitements de fond, 3 dernières
   consultations, compléments récents, ce qui est en suspens (brouillon non validé, examens demandés) en 5 lignes.
 - [ ] **10.8 Recherche dans la patientèle.** « Quels patients sont sous metformine ? », « mes patients allergiques à la

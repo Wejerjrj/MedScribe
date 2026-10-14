@@ -69,13 +69,34 @@ def _demarrer_demo(dossier: Path) -> tuple[subprocess.Popen, str]:
     raise RuntimeError("Le serveur de démo n'a pas démarré.")
 
 
-def _navigateur(p):
+def _son_de_test(dossier: Path) -> Path:
+    """Faux micro (étape 10.6) : 0,5 s de silence, 1,5 s de son, puis 4 s de silence (fin de dictée détectée)."""
+    import math
+    import struct
+    import wave
+
+    chemin = dossier / "dictee.wav"
+    taux = 16000
+    bip = [0.5 * math.sin(2 * math.pi * 440 * i / taux) for i in range(int(taux * 1.5))]
+    son = [0.0] * (taux // 2) + bip + [0.0] * (taux * 4)
+    with wave.open(str(chemin), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(taux)
+        w.writeframes(b"".join(struct.pack("<h", int(x * 32767)) for x in son))
+    return chemin
+
+
+def _navigateur(p, son: Path):
+    # Faux micro de Chrome : lit le fichier au lieu du vrai micro, et accepte l'autorisation tout seul.
+    args = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+            f"--use-file-for-fake-audio-capture={son.as_posix()}%noloop"]
     for canal in ("chrome", "msedge"):
         try:
-            return p.chromium.launch(channel=canal)
+            return p.chromium.launch(channel=canal, args=args)
         except Exception:  # navigateur absent : on essaie le suivant
             continue
-    return p.chromium.launch()  # navigateur téléchargé par « playwright install chromium »
+    return p.chromium.launch(args=args)  # navigateur téléchargé par « playwright install chromium »
 
 
 def _parcours(page, url: str):
@@ -388,6 +409,31 @@ def _parcours(page, url: str):
         if page.evaluate("location.hostname") != "127.0.0.1" or page.evaluate("location.hash") not in ("", "#/"):
             raise RuntimeError("une adresse extérieure a été suivie")
 
+    def jarvis_dictee():
+        """Étape 10.6 : 🎤 → faux micro (1,5 s de son puis silence) → arrêt automatique → transcription (démo) →
+        le texte arrive dans le champ, sans être envoyé (le médecin relit d'abord)."""
+        accueil_propre()
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.fill(".jarvis-input input[type=text]", "")
+        page.locator(".jarvis-micro").click()
+        page.wait_for_selector(".jarvis-micro.ecoute")
+        for _ in range(150):  # arrêt au silence puis transcription : quelques secondes
+            if "Ouvre l'agenda" in page.locator(".jarvis-input input[type=text]").input_value():
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise RuntimeError("la dictée n'a pas rempli le champ de Jarvis")
+        if page.is_visible(".jarvis-micro.ecoute"):
+            raise RuntimeError("le micro écoute encore après la dictée")
+
+    def jarvis_reglages():
+        """⚙️ : options de voix (envoi automatique, lecture à voix haute) au-dessus des préférences de rédaction."""
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.locator("button[aria-label=\"Réglages de l'IA\"]").click()
+        page.wait_for_selector("#voix-lire")
+
     def jarvis():
         page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
@@ -406,7 +452,8 @@ def _parcours(page, url: str):
             ("rattacher", rattacher), ("jarvis_confirmation", jarvis_confirmation),
             ("jarvis_confirme", jarvis_confirme), ("jarvis_ordonnance", jarvis_ordonnance),
             ("jarvis_complement", jarvis_complement), ("jarvis_navigation", jarvis_navigation),
-            ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis", jarvis)]
+            ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis_dictee", jarvis_dictee),
+            ("jarvis_reglages", jarvis_reglages), ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:
@@ -430,7 +477,7 @@ def main() -> int:
         serveur, url = _demarrer_demo(Path(tmp))
         try:
             with sync_playwright() as p:
-                navigateur = _navigateur(p)
+                navigateur = _navigateur(p, _son_de_test(Path(tmp)))
                 for largeur, theme in AFFICHAGES:
                     page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800},
                                                color_scheme=theme)

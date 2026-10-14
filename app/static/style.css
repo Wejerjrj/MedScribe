@@ -317,7 +317,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .jarvis-fab:hover { transform: scale(1.08); }
 @media (prefers-color-scheme: dark) { .jarvis-fab { box-shadow: 0 0 0 2px var(--accent), 0 4px 15px rgba(0, 0, 0, .5); } }
 .jarvis-panel {
-  position: fixed; bottom: 90px; right: 20px; width: 350px; max-width: 90vw; height: 500px; max-height: 70vh;
+  position: fixed; bottom: 90px; right: 20px; width: 390px; max-width: 90vw; height: 500px; max-height: 70vh;
   display: flex; flex-direction: column; z-index: 9999; overflow: hidden;
   background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, .2);
@@ -348,6 +348,10 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .jarvis-input { padding: 15px; background: var(--paper); border-top: 1px solid var(--line); display: flex; gap: 10px; }
 .jarvis-input input[type=text] { flex: 1; width: auto; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--bg); font-size: .95em; }
 .jarvis-attach { background: none; border: none; font-size: 1.2rem; cursor: pointer; padding: 0 6px; }
+.jarvis-micro { background: none; border: none; font-size: 1.15rem; cursor: pointer; padding: 0 6px; color: var(--ink); }
+.jarvis-micro.ecoute { color: var(--danger); animation: pulse 1.2s infinite; } /* écoute en cours */
+.voix-option { align-items: flex-start; flex-wrap: nowrap; margin: .35rem 0; }
+.voix-option label { margin: 0; color: var(--ink); font-size: .9rem; }
 .jarvis-send { background: var(--chat-user); color: var(--chat-user-ink); border: none; border-radius: 20px; padding: 0 15px; cursor: pointer; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .jarvis-fab { transition: none; } .jarvis-fab:hover { transform: none; } }
 /* Téléphone : le chat occupe tout le bas de l'écran */

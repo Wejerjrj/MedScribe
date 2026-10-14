@@ -1,11 +1,13 @@
 import logging
+import os
+import tempfile
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, llm
 from app.database import get_db
 from app.llm import dossier_medical, executer_commande_copilot, identite_patient
 from app.models import Consultation, Doctor
@@ -65,6 +67,38 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
         log.exception("Erreur inattendue de Jarvis.")
         db.rollback()
         raise HTTPException(500, "Jarvis a rencontré une erreur inattendue. Réessayez.") from None
+
+
+DICTEE_MAX_OCTETS = 5 * 1024 * 1024  # environ 5 minutes de parole en webm : une dictée à Jarvis dure quelques secondes
+FORMATS_DICTEE = {".webm", ".ogg", ".mp4", ".m4a", ".wav", ".mp3"}
+
+
+@router.post("/transcrire", dependencies=[Depends(copilot_limiter)])
+def transcrire_dictee(audio: UploadFile = File(...), doctor: Doctor = Depends(current_doctor)):
+    """Parler à Jarvis (étape 10.6) : transcription locale (Whisper), puis le texte revient au navigateur, qui
+    l'envoie à Jarvis. L'audio est supprimé dès la transcription faite (ou échouée) : rien n'est conservé."""
+    ext = os.path.splitext(audio.filename or "")[1].lower()
+    if ext not in FORMATS_DICTEE:
+        raise HTTPException(415, "Format audio non pris en charge.")
+    contenu = audio.file.read(DICTEE_MAX_OCTETS + 1)
+    if len(contenu) > DICTEE_MAX_OCTETS:
+        raise HTTPException(413, "Dictée trop longue.")
+    if not contenu:
+        raise HTTPException(400, "Enregistrement vide.")
+    fichier = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
+    try:
+        fichier.write(contenu)
+        fichier.close()
+        texte = llm.transcrire(fichier.name)
+    except llm.LLMError as e:
+        raise HTTPException(e.status, str(e)) from None
+    finally:
+        fichier.close()
+        if os.path.exists(fichier.name):
+            os.remove(fichier.name)
+    if not texte.strip():
+        raise HTTPException(422, "Je n'ai rien entendu : parlez plus près du micro et réessayez.")
+    return {"texte": texte.strip()}
 
 
 class DocumentIn(BaseModel):

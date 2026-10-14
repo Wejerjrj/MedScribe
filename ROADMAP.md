@@ -11,8 +11,8 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 révocation, mot de passe oublié).
 
 **Prochaine étape** : **11.1** (bug de l'historique des consultations). Les nouvelles demandes du propriétaire
-(14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; 4 choix lui reviennent (Q1 à Q4, à trancher
-avant l'étape concernée). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
+(14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
+envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
@@ -20,7 +20,7 @@ avant l'étape concernée). Restent ouverts : 6.2 (démo en ligne, vidéo, READM
 - [ ] **Docker Desktop** : le relancer (il ne démarrait plus ; son processus a été arrêté par erreur le 13/10).
   Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
 - [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
-- [ ] **Phase 11** : répondre à Q1 à Q4 ; plus tard, compte chez le fournisseur SMS choisi (11.11) ; faire relire par
+- [ ] **Phase 11** : plus tard, ouvrir un compte chez le fournisseur SMS choisi (11.11) ; faire relire par
   un avocat le texte de consentement (11.4) et par des locuteurs natifs les traductions (11.8).
 - [ ] **Tester dans le navigateur** (`uvicorn app.main:app --reload` puis http://localhost:8000) — jamais vérifié à l'œil :
   confirmation de suppression par Jarvis (3.2), documents rédigés affichés (3.5), surlignage jaune des actions de
@@ -739,16 +739,15 @@ change → note ici → un commit → résumé → accord du propriétaire avant
   Jarvis rédige, le médecin voit le message exact et clique « Envoyer ». Le message est rédigé dans la langue du
   patient (nouvelle info du dossier, liée à D1/D2).
 
-### ❓ Choix qui reviennent au propriétaire (à trancher avant l'étape concernée, pas tout de suite)
-- **Q1 (avant 11.7)** — Quelles langues ? Recommandation : **français, anglais, hébreu, arabe, russe, espagnol**
-  (France + Israël ; hébreu et arabe de droite à gauche).
-- **Q2 (avant 11.11)** — Canal des messages aux patients : **SMS** (recommandé : tout le monde le reçoit, simple ;
-  fournisseurs : Brevo, Twilio, OVH ; quelques centimes par SMS), WhatsApp (très utilisé en Israël mais modèles à
-  faire approuver par Meta, plus long), ou les deux plus tard.
-- **Q3 (avant 11.13)** — Message de résultats : recommandation **« Jarvis rédige, le médecin voit et clique Envoyer »**
-  (jamais d'envoi sans clic). Alternative : envoi direct sur ordre oral (« envoie-lui que c'est bon »).
-- **Q4 (avant 11.12)** — Rappel 24 h : recommandation **automatique** pour les patients qui ont accepté les messages
-  (désactivable par patient et par médecin), sans clic du médecin.
+### ✅ Choix du propriétaire (tranchés le 14/10/2026, recommandations acceptées)
+- **Q1 (11.7)** — Langues : **français, anglais, hébreu, arabe, russe, espagnol** (France + Israël ; hébreu et arabe
+  de droite à gauche).
+- **Q2 (11.11)** — Canal des messages aux patients : **SMS** (fournisseur à choisir à l'étape 11.11 : Brevo, Twilio,
+  OVH... ; quelques centimes par SMS). WhatsApp écarté pour l'instant.
+- **Q3 (11.13)** — Message de résultats : **Jarvis rédige, le médecin voit le message exact et clique « Envoyer »**
+  (jamais d'envoi sans clic).
+- **Q4 (11.12)** — Rappel 24 h : **automatique** pour les patients qui ont accepté les messages (désactivable par
+  patient et par médecin), sans clic du médecin.
 
 ### Les étapes, dans l'ordre (du plus sûr et rapide au plus lourd ; chaque étape prépare la suivante)
 Bloc A — réparer et consolider

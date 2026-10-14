@@ -30,7 +30,8 @@ CAS_PLURIEL = {"fr": {"one", "other"}, "en": {"one", "other"}, "es": {"one", "ot
                "ru": {"one", "few", "many", "other"}, "ar": {"zero", "one", "two", "few", "many", "other"}}
 # Textes identiques au français parce que c'est juste dans cette langue (pas un oubli de traduction).
 IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre"), ("en", "medecin.titre"),
-                     ("en", "commun.minutes"), ("es", "commun.minutes"), ("en", "rdv.patient"), ("en", "rdv.date")}
+                     ("en", "commun.minutes"), ("es", "commun.minutes"), ("en", "rdv.patient"), ("en", "rdv.date"),
+                     ("es", "agenda.titre")}
 
 
 def corps_de(signature: str) -> str:
@@ -163,14 +164,14 @@ def test_every_key_used_exists_and_every_key_is_used():
 # ---------- Interface ----------
 
 # Écrans traduits : il ne doit plus y rester de texte en dur. Étape 11.7 : connexion, menu, Réglages ; 11.8a : accueil
-# (rendez-vous, tâches) et fenêtre de rendez-vous.
+# (rendez-vous, tâches) et fenêtre de rendez-vous ; 11.8b : agenda du mois.
 ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function renderReset(", "function choixLangueConnexion(",
                    "function champsProfil(", "function champTelephone(", "function renderShell(", "function compteMenu(",
                    "async function loadPatients(", "function age(", "async function viewReglages(",
                    "function panneauApparence(", "function panneauLangue(", "function panneau2FA(", "function passwordPanel(",
                    "function afficherBandeau(",
                    "function libelleJour(", "function dansCombien(", "function panneauTaches(", "async function viewAccueil(",
-                   "function fenetreRdv("]
+                   "function fenetreRdv(", "async function viewAgenda("]
 
 
 def textes_en_dur(code: str) -> list[str]:
@@ -242,10 +243,20 @@ def test_dates_are_written_in_the_language_of_the_interface():
     assert 'ar: "ar-u-nu-latn"' in formats
     jour = corps_de("function libelleJour(")
     assert "Intl.RelativeTimeFormat(formatLocal()" in jour and "toLocaleDateString(formatLocal()" in jour
-    for signature in ("async function viewAccueil(", "function panneauTaches("):
+    for signature in ("async function viewAccueil(", "function panneauTaches(", "async function viewAgenda("):
         corps = corps_de(signature)
         assert ".libelle" not in corps and '"fr-FR"' not in corps, signature
         assert "libelleJour(" in corps, signature
+
+
+def test_calendar_week_starts_on_sunday_in_hebrew():
+    """Étape 11.8b : en Israël la semaine commence le dimanche ; en France (et au Maghreb) le lundi. Les en-têtes des
+    colonnes sont les jours de la première ligne de la grille, abrégés par le navigateur : toujours dans le bon ordre."""
+    assert 'const premierJourSemaine = () => (langue === "he" ? 0 : 1);' in SOURCE
+    agenda = corps_de("async function viewAgenda(")
+    assert agenda.count("rangDansSemaine(") == 2 and "JOURS_COURTS" not in SOURCE
+    assert 'weekday: "short"' in agenda and "debut.getDate() + i" in agenda
+    assert 'class: "puce-rdv", dir: "auto"' in agenda  # nom latin dans une page en hébreu : coupé à la fin, pas au début
 
 
 def test_country_names_follow_the_language():

@@ -176,5 +176,16 @@
   "rdv.motif": "Motif (facultatif)",
   "rdv.ajouter": "Ajouter le rendez-vous",
   "rdv.annuler_confirmation": "Annuler le rendez-vous de {patient} ({heure}) ?",
-  "rdv.annuler": "Annuler le rendez-vous"
+  "rdv.annuler": "Annuler le rendez-vous",
+  "agenda.titre": "Agenda",
+  "agenda.mois_precedent": "Mois précédent",
+  "agenda.mois_suivant": "Mois suivant",
+  "agenda.grille": "Rendez-vous du mois",
+  "agenda.jour_aria": "{jour} : {nombre}",
+  "agenda.autres": {
+    "one": "+{n} autre",
+    "other": "+{n} autres"
+  },
+  "agenda.aucun": "Aucun rendez-vous ce jour-là.",
+  "agenda.ajouter_jour": "+ Rendez-vous ce jour"
 }

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **782 tests** (sans aucun service externe, ~6 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **784 tests** (sans aucun service externe, ~6 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8b** (agenda du mois en 6 langues) ; 11.1 à 11.7 et 11.8a (accueil) faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8c** (fiche patient et formulaire du dossier en 6 langues) ; 11.1 à 11.7, 11.8a (accueil) et 11.8b (agenda) faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -908,7 +908,19 @@ Bloc B — Réglages et langues
     ouverte par-dessus l'écran de connexion (nom du patient, motif) : elle est maintenant fermée, comme le chat de
     Jarvis (test + parcours). 6 tests, 782 ✓ ; outil de captures : `accueil_hebreu` (aucune date en français),
     `fenetre_rdv_hebreu`, puis déconnexion → plus de fenêtre ; aucune anomalie aux 5 affichages ; captures regardées.
-  - [ ] **11.8b Agenda du mois** (calendrier, jours de la semaine, liste du jour).
+  - [x] **11.8b Agenda du mois** (calendrier, jours de la semaine, liste du jour).
+    Fait : titre du mois, en-têtes des colonnes (abrégés par le navigateur à partir des jours de la grille : plus de
+    liste « Lun, Mar... » en dur), cases (lecteur d'écran : « Lundi 19 octobre : 2 rendez-vous »), « +2 autres » au
+    pluriel de chaque langue, liste du jour, boutons ; 8 nouvelles phrases × 6 langues, le reste repris de l'accueil.
+    **La semaine commence le dimanche en hébreu** (usage en Israël), le lundi dans les autres langues (France,
+    Maghreb) ; à changer facilement si un médecin arabophone d'Israël le demande (`premierJourSemaine`). Les flèches ‹ ›
+    se retournent seules en hébreu et en arabe. Défaut vu sur les captures : en hébreu, un nom en lettres latines trop
+    long était coupé au début dans une case (« …ouveau patient) ») ; chaque pastille prend maintenant le sens de son
+    contenu (`dir="auto"`). Outil de captures : parcours `agenda_hebreu` (première colonne = dimanche, mois sans lettres
+    latines) ; **rendez-vous de démonstration resserrés** (toutes les 30 min sur 1 h 30) : étalés jusqu'à +3 h 30, ceux
+    du soir passaient au lendemain et l'outil échouait dès 20 h 20 (`modifier_rdv` aux 5 affichages, vu ce soir) ; entre
+    22 h 10 et 0 h 10, il refuse de démarrer avec une explication au lieu de 30 erreurs. 2 tests, 784 ✓ ; aucune anomalie
+    aux 5 affichages ; captures regardées (hébreu grand écran et téléphone, français).
   - [ ] **11.8c Fiche patient et formulaire du dossier.**
   - [ ] **11.8d Consultation** (enregistrement, consentement, compte-rendu, ordonnance, compléments).
   - [ ] **11.8e « Mon compte »** (photo, profil, archives).

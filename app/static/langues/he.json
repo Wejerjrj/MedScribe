@@ -180,5 +180,17 @@
   "rdv.motif": "סיבת הביקור (לא חובה)",
   "rdv.ajouter": "הוספת התור",
   "rdv.annuler_confirmation": "לבטל את התור של {patient} ({heure})?",
-  "rdv.annuler": "ביטול התור"
+  "rdv.annuler": "ביטול התור",
+  "agenda.titre": "יומן",
+  "agenda.mois_precedent": "החודש הקודם",
+  "agenda.mois_suivant": "החודש הבא",
+  "agenda.grille": "התורים של החודש",
+  "agenda.jour_aria": "{jour}: {nombre}",
+  "agenda.autres": {
+    "one": "+{n} נוסף",
+    "two": "+{n} נוספים",
+    "other": "+{n} נוספים"
+  },
+  "agenda.aucun": "אין תורים ביום הזה.",
+  "agenda.ajouter_jour": "+ תור ביום הזה"
 }

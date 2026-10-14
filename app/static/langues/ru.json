@@ -184,5 +184,18 @@
   "rdv.motif": "Причина (необязательно)",
   "rdv.ajouter": "Добавить приём",
   "rdv.annuler_confirmation": "Отменить приём: {patient} ({heure})?",
-  "rdv.annuler": "Отменить приём"
+  "rdv.annuler": "Отменить приём",
+  "agenda.titre": "Календарь",
+  "agenda.mois_precedent": "Предыдущий месяц",
+  "agenda.mois_suivant": "Следующий месяц",
+  "agenda.grille": "Приёмы за месяц",
+  "agenda.jour_aria": "{jour}: {nombre}",
+  "agenda.autres": {
+    "one": "ещё {n}",
+    "few": "ещё {n}",
+    "many": "ещё {n}",
+    "other": "ещё {n}"
+  },
+  "agenda.aucun": "В этот день приёмов нет.",
+  "agenda.ajouter_jour": "+ Приём в этот день"
 }

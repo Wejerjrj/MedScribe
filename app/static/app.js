@@ -667,7 +667,13 @@ async function viewAccueil(main) {
 // Adresse : #/agenda/AAAA-MM/AAAA-MM-JJ (mois affiché, jour choisi) : un rechargement garde la vue.
 // Les jours sont ceux de l'appareil du médecin (même fuseau que le serveur grâce à avecFuseau).
 const cleJour = (d) => d.toLocaleDateString("sv-SE"); // « 2026-10-20 »
-const JOURS_COURTS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+// Premier jour de la semaine (étape 11.8b) : le dimanche en Israël (hébreu), le lundi ailleurs (France, Maghreb...).
+// getDay() : 0 = dimanche. Rang d'un jour dans la semaine affichée : 0 à 6.
+const premierJourSemaine = () => (langue === "he" ? 0 : 1);
+const rangDansSemaine = (d) => (d.getDay() - premierJourSemaine() + 7) % 7;
+
+// « Lundi 19 octobre » (sans « Aujourd'hui » : dans le calendrier, c'est la date qui compte).
+const libelleCase = (d) => majuscule(d.toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long" }));
 
 async function viewAgenda(main) {
   const [, , moisTexte, jourTexte] = location.hash.split("/");
@@ -675,10 +681,10 @@ async function viewAgenda(main) {
   const [an, mois] = /^\d{4}-\d{2}$/.test(moisTexte || "") ? moisTexte.split("-").map(Number)
     : [new Date().getFullYear(), new Date().getMonth() + 1];
   const premier = new Date(an, mois - 1, 1);
-  // Grille du lundi précédant le 1er au dimanche suivant le dernier jour du mois (5 ou 6 semaines).
-  const debut = new Date(an, mois - 1, 1 - ((premier.getDay() + 6) % 7));
+  // Grille du début de la semaine du 1er à la fin de la semaine du dernier jour du mois (5 ou 6 semaines).
+  const debut = new Date(an, mois - 1, 1 - rangDansSemaine(premier));
   const dernier = new Date(an, mois, 0);
-  const fin = new Date(an, mois - 1, dernier.getDate() + (7 - ((dernier.getDay() + 6) % 7) - 1));
+  const fin = new Date(an, mois - 1, dernier.getDate() + 6 - rangDansSemaine(dernier));
   const rdvs = await api(avecFuseau(`/rdv?debut=${cleJour(debut)}&fin=${cleJour(fin)}`));
   const parJour = {};
   for (const r of rdvs) (parJour[jourDe(r.debut)] = parJour[jourDe(r.debut)] || []).push(r);
@@ -688,51 +694,62 @@ async function viewAgenda(main) {
   const dansLeMois = (cle) => cle.startsWith(cleMois(an, mois));
   const choisi = /^\d{4}-\d{2}-\d{2}$/.test(jourTexte || "") ? jourTexte : (dansLeMois(auj) ? auj : cleJour(premier));
   const aller = (m, j) => { location.hash = `#/agenda/${m}` + (j ? "/" + j : ""); };
-  const titre = premier.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const titre = premier.toLocaleDateString(formatLocal(), { month: "long", year: "numeric" });
+  // En-têtes des colonnes : les 7 premiers jours de la grille, abrégés par le navigateur (« Lun », « Mon », « יום ב׳ »).
+  const entetes = Array.from({ length: 7 }, (_, i) => majuscule(
+    new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + i)
+      .toLocaleDateString(formatLocal(), { weekday: "short" }).replace(/\.$/, "")));
 
   const cases = [];
   for (let d = new Date(debut); d <= fin; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
     const cle = cleJour(d), liste = parJour[cle] || [];
     cases.push(h("button", { type: "button", role: "gridcell",
       class: ["jour", dansLeMois(cle) ? "" : "hors-mois", cle === auj ? "aujourdhui" : "", cle === choisi ? "choisi" : ""].join(" ").trim(),
-      "aria-label": d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })
-        + (liste.length ? ` : ${liste.length} rendez-vous` : ""),
+      "aria-label": liste.length ? tr("agenda.jour_aria", { jour: libelleCase(d), nombre: tr("accueil.nombre_rdv",
+        { n: liste.length }) }) : libelleCase(d),
       onclick: () => aller(cle.slice(0, 7), cle) },
       h("span", { class: "jour-num" }, String(d.getDate())),
       liste.length ? h("span", { class: "jour-point", "aria-hidden": "true" }, String(liste.length)) : null,
-      h("span", { class: "jour-rdv" }, liste.slice(0, 3).map((r) => h("span", { class: "puce-rdv" },
+      // dir="auto" : la pastille prend le sens de son contenu. Sinon, en hébreu, un nom en lettres latines trop long est
+      // coupé au début (« …ouveau patient) » au lieu de « M. Leroy (n… ») : vu sur les captures.
+      h("span", { class: "jour-rdv" }, liste.slice(0, 3).map((r) => h("span", { class: "puce-rdv", dir: "auto" },
         h("b", {}, heureDe(r.debut)), " " + r.patient)),
-        liste.length > 3 ? h("span", { class: "puce-plus" }, `+${liste.length - 3} autre${liste.length > 4 ? "s" : ""}`) : null)));
+        liste.length > 3 ? h("span", { class: "puce-plus" }, tr("agenda.autres", { n: liste.length - 3 })) : null)));
   }
 
   // Le jour choisi : ses rendez-vous, à ajouter / modifier / annuler.
   const duJour = parJour[choisi] || [];
   const dateChoisie = new Date(choisi + "T00:00:00");
-  const jourLong = dateChoisie.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const jourLong = libelleCase(dateChoisie);
   const ligne = (r) => h("li", {},
-    h("span", { class: "j-heure" }, h("strong", {}, heureDe(r.debut)), h("span", {}, `${r.duree_minutes} min`)),
-    h("button", { class: "j-patient", type: "button", title: r.patient_id ? "Ouvrir le dossier" : "Modifier",
+    h("span", { class: "j-heure" }, h("strong", {}, heureDe(r.debut)), h("span", {}, tr("commun.minutes", { n: r.duree_minutes }))),
+    h("button", { class: "j-patient", type: "button", title: r.patient_id ? tr("commun.ouvrir_dossier") : tr("commun.modifier"),
       onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
-      h("strong", {}, r.patient), h("span", {}, r.motif || "Sans motif"),
-      r.patient_id == null ? h("span", { class: "badge" }, "Nouveau patient") : null),
-    h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(r) }, "Modifier"));
+      h("strong", {}, r.patient), h("span", {}, r.motif || tr("accueil.sans_motif")),
+      r.patient_id == null ? h("span", { class: "badge" }, tr("rdv.nouveau_patient")) : null),
+    h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(r) }, tr("commun.modifier")));
 
   main.append(
-    enTete("Agenda", null,
-      h("button", { class: "btn ghost small", type: "button", onclick: () => aller(cleJour(new Date()).slice(0, 7), auj) }, "Aujourd'hui"),
-      h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: choisi }) }, "+ Rendez-vous")),
+    enTete(tr("agenda.titre"), null,
+      h("button", { class: "btn ghost small", type: "button", onclick: () => aller(cleJour(new Date()).slice(0, 7), auj) },
+        libelleJour(auj)),
+      h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: choisi }) }, tr("accueil.ajouter_rdv"))),
     h("section", { class: "panel calendrier" },
       h("div", { class: "cal-tete" },
-        h("button", { class: "btn ghost small", type: "button", "aria-label": "Mois précédent", onclick: () => aller(moisVoisin(-1)) }, "‹"),
-        h("h2", { "aria-live": "polite" }, titre.charAt(0).toUpperCase() + titre.slice(1)),
-        h("button", { class: "btn ghost small", type: "button", "aria-label": "Mois suivant", onclick: () => aller(moisVoisin(1)) }, "›")),
-      h("div", { class: "cal-grille", role: "grid", "aria-label": "Rendez-vous du mois" },
-        JOURS_COURTS.map((j) => h("span", { class: "cal-entete", role: "columnheader" }, j)), cases)),
+        // ‹ et › se retournent d'eux-mêmes en hébreu et en arabe (caractères « miroir ») : « précédent » pointe vers la droite.
+        h("button", { class: "btn ghost small", type: "button", "aria-label": tr("agenda.mois_precedent"),
+          onclick: () => aller(moisVoisin(-1)) }, "‹"),
+        h("h2", { "aria-live": "polite" }, majuscule(titre)),
+        h("button", { class: "btn ghost small", type: "button", "aria-label": tr("agenda.mois_suivant"),
+          onclick: () => aller(moisVoisin(1)) }, "›")),
+      h("div", { class: "cal-grille", role: "grid", "aria-label": tr("agenda.grille") },
+        entetes.map((j) => h("span", { class: "cal-entete", role: "columnheader" }, j)), cases)),
     h("section", { class: "panel jour-detail" },
       h("div", { class: "rdv-tete" },
-        h("div", {}, h("h3", {}, jourLong.charAt(0).toUpperCase() + jourLong.slice(1)),
-          h("p", { class: "who" }, duJour.length ? `${duJour.length} rendez-vous` : "Aucun rendez-vous ce jour-là.")),
-        h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(null, { jour: choisi }) }, "+ Rendez-vous ce jour")),
+        h("div", {}, h("h3", {}, jourLong),
+          h("p", { class: "who" }, duJour.length ? tr("accueil.nombre_rdv", { n: duJour.length }) : tr("agenda.aucun"))),
+        h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(null, { jour: choisi }) },
+          tr("agenda.ajouter_jour"))),
       duJour.length ? h("ul", { class: "jour-liste" }, duJour.map(ligne)) : null));
 }
 

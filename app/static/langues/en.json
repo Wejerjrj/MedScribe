@@ -176,5 +176,16 @@
   "rdv.motif": "Reason (optional)",
   "rdv.ajouter": "Add the appointment",
   "rdv.annuler_confirmation": "Cancel {patient}'s appointment ({heure})?",
-  "rdv.annuler": "Cancel the appointment"
+  "rdv.annuler": "Cancel the appointment",
+  "agenda.titre": "Calendar",
+  "agenda.mois_precedent": "Previous month",
+  "agenda.mois_suivant": "Next month",
+  "agenda.grille": "Appointments of the month",
+  "agenda.jour_aria": "{jour}: {nombre}",
+  "agenda.autres": {
+    "one": "+{n} more",
+    "other": "+{n} more"
+  },
+  "agenda.aucun": "No appointments that day.",
+  "agenda.ajouter_jour": "+ Appointment on this day"
 }

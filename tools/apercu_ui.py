@@ -27,6 +27,9 @@ AFFICHAGES = ((1440, "light"), (1024, "light"), (800, "light"), (390, "light"), 
 PATIENTS = [("Bernard", "Louise", "F"), ("Moreau", "Hugo", "M"), ("Laurent", "Chloé", "F"), ("Garcia", "Nathan", "M"),
             ("Roux", "Emma", "F"), ("Fournier", "Léo", "M"), ("Girard", "Manon", "F")]
 TEXTE_CASSE = ("[object ", "undefined", "NaN")
+# Les rendez-vous de démonstration vont de 10 min avant à 1 h 50 après l'heure actuelle, et l'accueil ne montre que
+# ceux du jour : de 22 h 10 à 0 h 10, une partie tombe sur un autre jour et les parcours de l'accueil échouent.
+HEURE_LIMITE, HEURE_REPRISE = (22, 10), (0, 10)
 # Clés des dictionnaires (étape 11.7) : une clé affichée telle quelle (« menu.reglages ») = traduction introuvable.
 CLES = list(json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8")))
 
@@ -137,10 +140,12 @@ def _parcours(page, url: str):
             const d = new Date(Date.now() + min * 60000); d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
             return d.toISOString();
           };
+          // Resserrés sur 1 h 30 : ils restent dans la journée jusqu'à 22 h 10 (voir HEURE_LIMITE) ; plus étalés, ceux
+          // du soir passaient au lendemain et quittaient l'accueil (parcours en échec dès 20 h 20).
           const rdvs = [[-10, { patient_id: id("Exemple") }, "Contrôle tension artérielle"],
-            [35, { nom_libre: "M. Leroy (nouveau patient)" }, "Première consultation"],
-            [120, { patient_id: id("Bernard") }, "Résultats de prise de sang"],
-            [210, { patient_id: id("Moreau") }, null]];
+            [30, { nom_libre: "M. Leroy (nouveau patient)" }, "Première consultation"],
+            [60, { patient_id: id("Bernard") }, "Résultats de prise de sang"],
+            [90, { patient_id: id("Moreau") }, null]];
           for (const [min, qui, motif] of rdvs) await fetch("/api/rdv", { method: "POST", headers: json,
             body: JSON.stringify({ debut: local(min), duree_minutes: 20, motif, ...qui }) });
         }""", [PATIENTS, _photo_test()])
@@ -284,8 +289,22 @@ def _parcours(page, url: str):
         if page.locator("text=Aujourd'hui").count() or page.locator("text=Demain").count():
             raise RuntimeError("date restée en français sur l'accueil en hébreu")
 
+    def agenda_hebreu():
+        """Étape 11.8b : agenda du mois en hébreu, semaine commençant le dimanche (usage en Israël)."""
+        page.evaluate("location.hash = '#/agenda'")
+        page.wait_for_selector(".cal-grille .jour")
+        premiere = page.locator(".cal-entete").first.text_content()
+        dimanche = page.evaluate("new Date(2026, 9, 18).toLocaleDateString('he-IL', { weekday: 'short' })")  # un dimanche
+        if premiere != dimanche:
+            raise RuntimeError(f"la semaine ne commence pas le dimanche en hébreu ({premiere!r} au lieu de {dimanche!r})")
+        titre = page.locator(".cal-tete h2").text_content()
+        if any("a" <= c.lower() <= "z" for c in titre):
+            raise RuntimeError(f"mois pas écrit en hébreu : {titre!r}")
+
     def fenetre_rdv_hebreu():
         """Fenêtre « + תור » en hébreu ; elle reste ouverte pour vérifier que la déconnexion suivante la ferme."""
+        page.evaluate("location.hash = '#/'")
+        page.wait_for_selector("text=התורים הקרובים")
         page.locator(".rdv-tete .btn", has_text="+ תור").click()
         page.wait_for_selector("dialog.fenetre[open] >> text=תור חדש")
 
@@ -723,7 +742,8 @@ def _parcours(page, url: str):
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("reglages", reglages),
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
-            ("accueil_hebreu", accueil_hebreu), ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
+            ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
+            ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
             ("connexion_arabe", connexion_arabe), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),
@@ -754,6 +774,11 @@ def main() -> int:
 
     sortie = Path(sys.argv[1] if len(sys.argv) > 1 else RACINE / "apercu_ui")
     sortie.mkdir(parents=True, exist_ok=True)
+    maintenant = time.localtime()
+    if not HEURE_REPRISE <= (maintenant.tm_hour, maintenant.tm_min) < HEURE_LIMITE:
+        print("Entre 22 h 10 et 0 h 10, les rendez-vous de démonstration débordent sur un autre jour et les parcours "
+              "de l'accueil échoueraient : relancez l'aperçu après 0 h 10.")
+        return 2
     problemes = []
     # ignore_cleanup_errors : sous Windows, la base reste verrouillée un instant après l'arrêt du serveur.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

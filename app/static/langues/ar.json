@@ -192,5 +192,20 @@
   "rdv.motif": "سبب الزيارة (اختياري)",
   "rdv.ajouter": "إضافة الموعد",
   "rdv.annuler_confirmation": "هل تريد إلغاء موعد {patient} ({heure})؟",
-  "rdv.annuler": "إلغاء الموعد"
+  "rdv.annuler": "إلغاء الموعد",
+  "agenda.titre": "التقويم",
+  "agenda.mois_precedent": "الشهر السابق",
+  "agenda.mois_suivant": "الشهر التالي",
+  "agenda.grille": "مواعيد الشهر",
+  "agenda.jour_aria": "{jour}: {nombre}",
+  "agenda.autres": {
+    "zero": "+{n}",
+    "one": "+{n} آخر",
+    "two": "+{n} آخران",
+    "few": "+{n} أخرى",
+    "many": "+{n} أخرى",
+    "other": "+{n} أخرى"
+  },
+  "agenda.aucun": "لا توجد مواعيد في هذا اليوم.",
+  "agenda.ajouter_jour": "+ موعد في هذا اليوم"
 }

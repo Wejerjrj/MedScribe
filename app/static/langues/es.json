@@ -176,5 +176,16 @@
   "rdv.motif": "Motivo (opcional)",
   "rdv.ajouter": "Añadir la cita",
   "rdv.annuler_confirmation": "¿Anular la cita de {patient} ({heure})?",
-  "rdv.annuler": "Anular la cita"
+  "rdv.annuler": "Anular la cita",
+  "agenda.titre": "Agenda",
+  "agenda.mois_precedent": "Mes anterior",
+  "agenda.mois_suivant": "Mes siguiente",
+  "agenda.grille": "Citas del mes",
+  "agenda.jour_aria": "{jour}: {nombre}",
+  "agenda.autres": {
+    "one": "+{n} más",
+    "other": "+{n} más"
+  },
+  "agenda.aucun": "No hay citas ese día.",
+  "agenda.ajouter_jour": "+ Cita este día"
 }

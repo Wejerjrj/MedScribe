@@ -22,7 +22,8 @@ from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
 
 
 def _outil(nom: str, description: str, proprietes: dict) -> dict:
-    """Outil strict : l'API garantit que les arguments de Claude respectent le schéma (types, champs obligatoires)."""
+    """Outil strict : l'API garantit que les arguments de Claude respectent le schéma (types, champs obligatoires).
+    Réservé à OUTILS_STRICTS (limites de l'API) : le mode strict est retiré des autres outils."""
     return {"name": nom, "description": description, "strict": True,
             "input_schema": {"type": "object", "properties": proprietes, "required": list(proprietes),
                              "additionalProperties": False}}
@@ -229,6 +230,40 @@ JARVIS_TOOLS = [
                            "description": "ID exact du patient concerné (obtenu avec rechercher_patient_par_nom ou "
                                           "donné dans le contexte) ; 0 si le document ne concerne aucun patient."}}),
 ]
+
+# Mode strict : réservé aux outils qui ÉCRIVENT DU CONTENU MÉDICAL (texte libre, médicaments, dossier) : l'API
+# garantit alors le format dès le premier essai. L'API limite les outils stricts (20 au plus, et une « grammaire »
+# compilée de taille bornée : erreurs 400 mesurées le 14/10 avec les 24 outils, puis avec 18) ; tout ajout ici se
+# vérifie sur la vraie API (une requête refusée n'est pas facturée). Les autres outils (lecture, agenda, tâches,
+# navigation, demandes de confirmation) n'ont que des arguments simples, revérifiés par `_arguments_invalides` puis
+# par les contrôles métier (RdvIn, TacheIn, patient du médecin, confirmation du médecin).
+OUTILS_STRICTS = {"creer_patient", "modifier_dossier", "ajouter_complement", "rediger_document", "ajouter_medicament",
+                  "retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations",
+                  "ajouter_symptome", "modifier_diagnostic"}
+JARVIS_TOOLS = [{k: v for k, v in o.items() if k != "strict" or o["name"] in OUTILS_STRICTS} for o in JARVIS_TOOLS]
+_SCHEMAS = {o["name"]: o["input_schema"] for o in JARVIS_TOOLS}
+_TYPES = {"string": lambda v: isinstance(v, str), "boolean": lambda v: isinstance(v, bool),
+          "integer": lambda v: isinstance(v, int) and not isinstance(v, bool), "array": lambda v: isinstance(v, list)}
+
+
+def _arguments_invalides(nom: str, args) -> str | None:
+    """Ce que garantit le mode strict, vérifié côté serveur : champs obligatoires, aucun champ en plus, types, enum."""
+    schema = _SCHEMAS[nom]
+    if not isinstance(args, dict):
+        return "les arguments doivent être un objet"
+    problemes = [f"« {k} » inconnu" for k in args if k not in schema["properties"]]
+    problemes += [f"« {k} » manquant" for k in schema["required"] if k not in args]
+    for k, v in args.items():
+        attendu = schema["properties"].get(k)
+        if attendu is None:
+            continue
+        if not _TYPES[attendu["type"]](v):
+            problemes.append(f"« {k} » doit être de type {attendu['type']}")
+        elif attendu["type"] == "array" and not all(_TYPES[attendu["items"]["type"]](x) for x in v):
+            problemes.append(f"« {k} » : liste de {attendu['items']['type']} attendue")
+        elif "enum" in attendu and v not in attendu["enum"]:
+            problemes.append(f"« {k} » doit valoir l'une de ces valeurs : {', '.join(map(str, attendu['enum']))}")
+    return " ; ".join(problemes) or None
 
 log = logging.getLogger("medscribe.llm")
 
@@ -1268,6 +1303,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
 
     if db is None or doctor_id is None:
         return _ResultatOutil("Base de données indisponible.", erreur=True)
+    if nom in _SCHEMAS and (probleme := _arguments_invalides(nom, args)):
+        return _ResultatOutil(f"Arguments invalides pour {nom} : {probleme}. Rappelle l'outil avec des arguments "
+                              "conformes.", erreur=True)
 
     if nom == "rechercher_patient_par_nom":
         recherche = args.get("recherche", "").strip()

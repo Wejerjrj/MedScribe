@@ -243,17 +243,54 @@ def test_jarvis_stops_after_too_many_turns(client, auth, patient, claude):
 
 def test_jarvis_document_is_returned_with_its_content(client, auth, claude):
     claude.replies.append(tour_outils(appel_outil("rediger_document", titre_document="Certificat",
-                                                  contenu_redige="Je soussigné, Docteur Test, certifie...")))
+                                                  contenu_redige="Je soussigné, Docteur Test, certifie...",
+                                                  patient_id=0)))
     reponse = chat(client, auth, "Rédige un certificat")
     assert reponse["status"] == "document" and reponse["payload"]["contenu_redige"].startswith("Je soussigné")
 
 
-def test_jarvis_tools_are_strict(client, auth, claude):
+# Outils qui écrivent du CONTENU MÉDICAL : stricts (l'API garantit le format de leurs arguments).
+STRICTS = {"creer_patient", "modifier_dossier", "ajouter_complement", "rediger_document", "ajouter_medicament",
+           "retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations", "ajouter_symptome",
+           "modifier_diagnostic"}
+# Arguments simples (ID, dates, heures), revérifiés par le serveur (test ci-dessous) : non stricts. L'API refuse trop
+# d'outils stricts (erreurs 400 mesurées le 14/10 : « too many strict tools », puis « compiled grammar is too large »).
+AUTRES = {"rechercher_patient_par_nom", "rechercher_patientele", "resume_patient", "consulter_historique",
+          "lister_taches", "lister_rdv", "ouvrir_page", "supprimer_patient", "creer_tache", "cocher_tache",
+          "creer_rdv", "modifier_rdv", "annuler_rdv"}
+
+
+def test_jarvis_tools_respect_the_api_limits_and_medical_writing_tools_are_strict(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour."))
     chat(client, auth, "Bonjour")
     outils = claude.last["body"]["tools"]
-    assert all(o["strict"] and o["input_schema"]["additionalProperties"] is False for o in outils)
-    assert "consulter_historique" in {o["name"] for o in outils}
+    assert {o["name"] for o in outils} == STRICTS | AUTRES
+    assert {o["name"] for o in outils if o.get("strict")} == STRICTS  # ensemble accepté par la vraie API
+    assert all(o["input_schema"]["additionalProperties"] is False
+               and set(o["input_schema"]["required"]) == set(o["input_schema"]["properties"]) for o in outils)
+    from app.llm import _TYPES  # tout type déclaré est revérifié par le serveur (sinon : plantage à l'appel)
+
+    assert all(p["type"] in _TYPES and p.get("items", {"type": "string"})["type"] in _TYPES
+               for o in outils for p in o["input_schema"]["properties"].values())
+
+
+@pytest.mark.parametrize("nom, arguments", [
+    ("resume_patient", {"patient_id": "1"}),  # texte au lieu d'un nombre (PostgreSQL le refuserait)
+    ("consulter_historique", {}),  # champ obligatoire absent
+    ("consulter_historique", {"patient_id": 1, "question": "?"}),  # champ en trop
+    ("rechercher_patient_par_nom", {"recherche": 5}),
+    ("lister_taches", {"jusqu_au": None}),
+    ("lister_rdv", {"du": "2026-10-15", "au": "2026-10-15", "patient_id": True}),  # booléen : pas un entier
+    ("rechercher_patientele", {"terme": "asthme", "champ": "partout", "sans_visite_depuis_jours": 0}),  # hors enum
+    ("modifier_examens", {"patient_id": 1, "ajouter": "NFS", "retirer": []}),  # texte au lieu d'une liste
+    ("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", 3], "retirer": []}),  # élément de liste invalide
+])
+def test_malformed_arguments_are_refused(client, auth, claude, patient, nom, arguments):
+    claude.replies += [tour_outils(appel_outil(nom, **arguments)), tour_texte("Je corrige.")]
+    reponse = chat(client, auth, "Cherche")
+    resultat = next(b for b in claude.last["body"]["messages"][-1]["content"] if b["type"] == "tool_result")
+    assert resultat["is_error"] and "Arguments invalides" in resultat["content"]
+    assert reponse["reply"] == "Je corrige."  # Jarvis peut se reprendre : rien n'a planté
 
 
 PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="

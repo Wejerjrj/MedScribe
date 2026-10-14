@@ -35,11 +35,11 @@ def consultation(client, auth, patient_id) -> int:
     return client.post(f"/api/patients/{patient_id}/consultations/text", json=TEXTE, headers=auth).json()["id"]
 
 
-def test_tool_is_offered_and_strict(client, auth, claude):
+def test_tool_is_offered(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour"))
     chat(client, auth, "Bonjour")
     outil = next(o for o in claude.last["body"]["tools"] if o["name"] == "ouvrir_page")
-    assert outil["strict"] is True and set(outil["input_schema"]["required"]) == set(PARAMS)
+    assert set(outil["input_schema"]["required"]) == set(PARAMS)  # non strict : revérifié par le serveur
 
 
 def test_open_patient_record(client, auth, patient, claude):

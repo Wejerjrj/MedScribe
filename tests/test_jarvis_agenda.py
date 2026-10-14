@@ -43,13 +43,13 @@ def rdv(client, auth, debut, patient_id=None, nom_libre=None, motif="Suivi") -> 
     return client.post("/api/rdv", json=corps, headers=auth).json()["id"]
 
 
-def test_tools_are_offered_and_strict(client, auth, claude):
+def test_tools_are_offered(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour"))
     chat(client, auth, "Bonjour")
     outils = {o["name"]: o for o in claude.last["body"]["tools"]}
     for nom, champs in (("creer_rdv", set(RDV)), ("lister_rdv", {"du", "au", "patient_id"}),
                         ("modifier_rdv", {"rdv_id", *MODIF}), ("annuler_rdv", {"rdv_id"})):
-        assert outils[nom]["strict"] is True and set(outils[nom]["input_schema"]["required"]) == champs
+        assert set(outils[nom]["input_schema"]["required"]) == champs
 
 
 def test_rules_explain_the_agenda(client, auth, claude):

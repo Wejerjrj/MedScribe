@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **595 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **604 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -639,6 +639,17 @@ Lot 2 — un vrai bras droit
   se mettent à jour. 27 tests + 4 tests du script d'éval ; 5 scénarios d'éval (jeudi 10 h, programme de demain,
   décaler, chevauchement sans prise de créneau, annulation du bon rendez-vous) ; parcours d'annulation vérifié par
   l'outil de captures.
+  **Incident pendant la mesure** (aucun coût : requêtes refusées) : l'API a rejeté toutes les requêtes, d'abord
+  « Too many strict tools (24), maximum 20 », puis, avec 18, « compiled grammar is too large ». Le faux serveur des
+  tests ne pouvait pas le voir. Correction : mode strict réservé aux 11 outils qui écrivent du contenu médical
+  (`OUTILS_STRICTS`, sous-ensemble de la configuration acceptée au 10.9, vérifié par une requête réelle) ; les
+  autres (lecture, agenda, tâches, navigation, demandes de confirmation) ont des arguments simples, désormais
+  revérifiés côté serveur pour TOUS les outils (`_arguments_invalides` : champs obligatoires, champ en trop, types,
+  listes, enum) avant les contrôles métier. 10 tests (limite, liste des outils stricts, arguments malformés).
+  Mesure réelle (14/10, 15 messages + 1 requête de vérification, ~0,32 $) : **15/15** — Dupont jeudi 15/10 à 10 h
+  avec le motif ; programme de demain (Dupont 9 h, Leroy 14 h 30, rien d'après-demain) ; Mme Durand décalée à 15 h
+  (durée et motif inchangés) ; chevauchement : rien de créé, Jarvis propose 10 h 20 ou 9 h 40 et attend l'accord ;
+  annulation : confirmation pour M. Leroy seulement. Aucun identifiant interne. ~0,019 $ par message.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

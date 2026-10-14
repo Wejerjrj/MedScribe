@@ -38,13 +38,13 @@ def nouvelle(client, auth, texte, echeance, patient_id=None) -> int:
     return client.post("/api/taches", json=corps, headers=auth).json()["id"]
 
 
-def test_tools_are_offered_and_strict(client, auth, claude):
+def test_tools_are_offered(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour"))
     chat(client, auth, "Bonjour")
     outils = {o["name"]: o for o in claude.last["body"]["tools"]}
     for nom, champs in (("creer_tache", {"texte", "echeance", "patient_id"}), ("lister_taches", {"jusqu_au"}),
                         ("cocher_tache", {"tache_id", "faite"})):
-        assert outils[nom]["strict"] is True and set(outils[nom]["input_schema"]["required"]) == champs
+        assert set(outils[nom]["input_schema"]["required"]) == champs
 
 
 # ---------- creer_tache ----------

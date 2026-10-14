@@ -184,7 +184,7 @@ def test_jarvis_search_then_answer_keeps_tools_declared(claude):
     out = llm.executer_commande_copilot("Mets du doliprane à Adon", db=FakeDB(), doctor_id=1)
     second = claude.last["body"]
     assert out == {"status": "chat", "reply": "Aucun patient Adon. Voulez-vous le créer ?", "action": None}
-    assert second["tools"] and all(t["strict"] for t in second["tools"])  # outils toujours déclarés, et stricts
+    assert [t["name"] for t in second["tools"]] == [t["name"] for t in llm.JARVIS_TOOLS]  # outils toujours déclarés
     assert second["messages"][1]["content"][0]["type"] == "thinking"  # bloc de réflexion renvoyé tel quel
     assert second["messages"][2]["content"][0]["type"] == "tool_result"
 

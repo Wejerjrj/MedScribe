@@ -60,11 +60,11 @@ def cabinet(client, auth, fake_llm) -> dict:
     return ids
 
 
-def test_tool_is_offered_and_strict(client, auth, claude):
+def test_tool_is_offered(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour"))
     chat(client, auth, "Bonjour")
     outil = next(o for o in claude.last["body"]["tools"] if o["name"] == "rechercher_patientele")
-    assert outil["strict"] is True and set(outil["input_schema"]["required"]) == set(CRITERES)
+    assert set(outil["input_schema"]["required"]) == set(CRITERES)  # lecture seule : non strict (test_jarvis)
 
 
 def test_search_a_treatment_in_records_and_validated_consultations(client, auth, claude, cabinet):

@@ -54,6 +54,24 @@ def test_consent_is_the_patient_typing_their_full_name():
     assert "p.prenom" in regle and "p.nom" in regle
 
 
+def test_consent_is_a_short_sentence_below_the_recorder():
+    """Étape 11.2 : le consentement n'est plus un gros bloc en tête de « Nouvelle consultation » mais une phrase
+    juridique (provisoire, à valider par un avocat) sous « Démarrer l'enregistrement », avec le nom du patient dessous.
+    Il reste commun aux trois façons de créer la consultation (enregistrement, fichier, texte)."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("async function viewPatient(")
+    corps = source[debut:source.index("\n}\n", debut)]
+    panneau = corps[corps.index('"Nouvelle consultation"'):corps.index('"Historique des consultations"')]
+    assert panneau.index("panes.text") < panneau.index("consentBloc") < panneau.index("go)")
+    assert "Je consens" in source and "PHRASE_CONSENTEMENT" in corps
+    debut = source.index("function recorderPane(")
+    enregistreur = source[debut:source.index("\n}\n", debut)]
+    assert "ci-dessous" in enregistreur and "ci-dessus" not in enregistreur
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    regle = re.search(r"\.consent\s*\{([^}]*)\}", css).group(1)
+    assert "background" not in regle  # plus de bloc coloré
+
+
 def test_ai_preferences_live_in_jarvis_settings():
     """Étape 7.6 : les préférences de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️), plus dans « Mon compte »."""
     source = (STATIC / "app.js").read_text(encoding="utf-8")

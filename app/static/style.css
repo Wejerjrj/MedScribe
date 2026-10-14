@@ -210,7 +210,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .rdv-patient-liste li { padding: .45rem 0; border-top: 1px solid var(--line); }
 .note-rdv { background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: .55rem .8rem; margin: 0 0 .5rem; }
 .fenetre-liens { margin: -.25rem 0 .5rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
-.consent { background: var(--bg); border-radius: 8px; padding: .2rem .8rem .8rem; margin-bottom: .9rem; }
+/* Consentement (étape 11.2) : une phrase discrète sous l'enregistreur, le nom du patient dessous. */
+.consent { margin-top: 1rem; padding-top: .8rem; border-top: 1px dashed var(--line); }
+.consent-texte { margin: 0 0 .5rem; font-size: .82rem; line-height: 1.45; color: var(--muted); }
+.consent input { max-width: 26rem; }
 .c-ligne { display: flex; flex-direction: column; }
 .c-date { font-size: .8rem; color: var(--muted); }
 

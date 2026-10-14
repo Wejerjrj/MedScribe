@@ -5,13 +5,13 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **614 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **615 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.2** (consentement plus discret sous « Démarrer l'enregistrement ») ; 11.1 faite (bug de
-l'historique : serveur resté ouvert avec du code du 13/10). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.3** (stockage de fichiers chiffrés, socle du PDF de consentement et des PDF médicaux) ;
+11.1 et 11.2 faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -767,10 +767,21 @@ Bloc A — réparer et consolider
   confirmé (y compris par un serveur trop ancien pour connaître ce champ). En production (Docker) le code ne change
   pas sous un serveur lancé : le bandeau n'apparaît jamais. L'outil de captures signale aussi désormais le message
   d'erreur affiché quand un écran ne s'ouvre pas, et vérifie qu'aucun bandeau n'apparaît avec un serveur à jour.
-  6 tests, 614 ✓. ✋ Le propriétaire doit **redémarrer son serveur** pour avoir toutes les étapes depuis le 13/10 au soir.
+  6 tests, 614 ✓. Le vieux serveur a été arrêté (14/10) ; le relancer avec `uvicorn app.main:app --reload`.
 - [ ] **11.2 Consentement plus discret (D7, partie écran).** Une phrase juridique provisoire en petit **sous**
   « Démarrer l'enregistrement », champ « Nom complet du patient » dessous ; même règle et même vérification
   serveur (7.8 / 7.9) ; aussi pour « Importer un fichier » et « Coller le texte ». Captures.
+  Fait : plus de bloc coloré en tête du panneau ; sous l'enregistreur (onglets → boutons → **consentement** →
+  « Générer le compte-rendu »), une phrase en petit, puis « Nom complet du patient » et l'indication en direct.
+  Phrase provisoire (`PHRASE_CONSENTEMENT`, avec le nom du médecin connecté) : « Je consens à ce que le Dr X
+  enregistre cette consultation et à ce qu'un outil d'intelligence artificielle la transcrive et la résume pour mon
+  dossier médical. L'audio est effacé après la transcription ; le texte reste protégé par le secret médical. »
+  Vérifié dans le code avant de l'écrire : l'audio est supprimé après traitement (succès ou échec), la
+  transcription est chiffrée. ⚖️ **Texte à faire valider par l'avocat** (il sera repris dans le PDF de 11.4).
+  Règle et vérification serveur inchangées (7.8 / 7.9), commune aux 3 onglets ; « Démarrer » sans nom → « écrire
+  son nom complet ci-dessous ». Test statique de la disposition ; outil de captures : parcours `consentement`
+  (champ sous le bouton, nom tapé → « ✓ Consentement recueilli ») ; captures regardées (grand écran, téléphone,
+  sombre). 615 ✓. Le vieux serveur de 11.1 a été arrêté par Claude à la demande du propriétaire.
 - [ ] **11.3 Stockage de fichiers chiffrés.** Table des fichiers (chiffrés, liés au médecin et au patient, effacés en
   cascade, dans l'export RGPD), contrôle « vrai PDF », taille max, téléchargement protégé, journal. Socle de 11.4 et 11.10.
 - [ ] **11.4 PDF de consentement (D7, partie PDF).** Au clic « Démarrer » : consentement enregistré (date, heure,

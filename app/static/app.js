@@ -965,13 +965,24 @@ function consentementValide(saisie, p) {
   const s = normNom(saisie);
   return s !== "" && [`${p.prenom} ${p.nom}`, `${p.nom} ${p.prenom}`].some((n) => normNom(n) === s);
 }
+// Phrase lue par le patient avant d'écrire son nom (étape 11.2). ⚠️ Texte PROVISOIRE, à faire valider par un avocat
+// (6.3d). Ce qu'elle affirme est vrai aujourd'hui : l'audio est effacé après traitement, la transcription est chiffrée.
+const PHRASE_CONSENTEMENT = (medecin) => `Je consens à ce que le Dr ${medecin} enregistre cette consultation et à ce `
+  + "qu'un outil d'intelligence artificielle la transcrive et la résume pour mon dossier médical. L'audio est effacé "
+  + "après la transcription ; le texte reste protégé par le secret médical.";
 
 async function viewPatient(main, id) {
   const [p, rdvs] = await Promise.all([api("/patients/" + id), api(avecFuseau(`/rdv/patient/${id}`))]);
   const msg = h("p", { class: "msg", role: "status" });
   const attendu = `${p.prenom} ${p.nom.toUpperCase()}`;
-  const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210 });
+  const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210,
+    placeholder: "Prénom Nom", "aria-describedby": "consent-texte" });
   const consentEtat = h("p", { class: "who", role: "status" });
+  // Sous « Démarrer l'enregistrement » (étape 11.2) : une phrase, et le patient écrit son nom dessous. Commun aux trois
+  // façons de créer la consultation (enregistrement, fichier audio, texte).
+  const consentBloc = h("div", { class: "consent" },
+    h("p", { class: "consent-texte", id: "consent-texte" }, PHRASE_CONSENTEMENT(me.full_name)),
+    h("label", { for: "consent" }, "Nom complet du patient"), consent, consentEtat);
   const consentOk = () => consentementValide(consent.value, p);
   const MANQUE = "Le patient doit écrire son nom complet";
   let pending = null;
@@ -1057,11 +1068,7 @@ async function viewPatient(main, id) {
     h("div", { class: "fiche" },
       h("div", {},
         h("section", { class: "panel" }, h("h3", {}, "Nouvelle consultation"),
-          h("div", { class: "consent" },
-            h("label", { for: "consent" }, "Consentement du patient : il écrit lui-même son nom complet, tel qu'il figure "
-              + "au dossier, pour accepter l'enregistrement et le traitement par IA."),
-            consent, consentEtat),
-          tabs, panes.rec, panes.file, panes.text,
+          tabs, panes.rec, panes.file, panes.text, consentBloc,
           h("div", { class: "row", style: "margin-top:.6rem" }, go), msg),
         h("section", { class: "panel" }, h("h3", {}, "Historique des consultations"),
           p.consultations.length
@@ -1136,7 +1143,7 @@ function recorderPane(onAudio, consentOk) {
   const stop = h("button", { class: "btn ghost", type: "button", disabled: true }, "Terminer");
   start.addEventListener("click", async () => {
     // Pas d'enregistrement avant le consentement du patient (étape 7.8).
-    if (!consentOk()) { status.textContent = "Le patient doit d'abord écrire son nom complet (consentement) ci-dessus."; return; }
+    if (!consentOk()) { status.textContent = "Le patient doit d'abord écrire son nom complet ci-dessous (consentement)."; return; }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));

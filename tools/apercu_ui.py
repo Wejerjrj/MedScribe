@@ -149,6 +149,16 @@ def _parcours(page, url: str):
         page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
         page.wait_for_selector("text=Nouvelle consultation")
 
+    def consentement():
+        """Étape 11.2 : la phrase de consentement est sous « Démarrer l'enregistrement », le patient écrit son nom."""
+        haut = page.locator("button", has_text="Démarrer l'enregistrement").first.bounding_box()
+        champ = page.locator("#consent").bounding_box()
+        if not (haut and champ and champ["y"] > haut["y"]):
+            raise RuntimeError("le consentement n'est pas sous « Démarrer l'enregistrement »")
+        page.fill("#consent", "Camille Exemple")
+        page.wait_for_selector("text=✓ Consentement recueilli.")
+        page.locator("#consent").scroll_into_view_if_needed()
+
     def modifier():
         page.locator("button", has_text="Modifier le dossier").first.evaluate("b => b.click()")
         page.wait_for_selector("text=Enregistrer le dossier")
@@ -574,7 +584,7 @@ def _parcours(page, url: str):
         page.wait_for_selector(".jarvis-panel:not([hidden])")
 
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
-            ("patient", patient), ("modifier", modifier),
+            ("patient", patient), ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
             ("apres_ancien_serveur", apres_ancien_serveur), ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),

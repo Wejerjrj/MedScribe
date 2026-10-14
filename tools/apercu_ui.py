@@ -194,6 +194,35 @@ def _parcours(page, url: str):
         page.locator("dialog button[type=submit]").click()
         page.wait_for_selector(".frise-item:has-text('Renouvellement d') >> nth=0")
 
+    def agenda():
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        page.evaluate("location.hash = '#/agenda'")
+        page.wait_for_selector(".cal-grille .jour.aujourdhui")
+
+    def agenda_ajout():
+        """Depuis le calendrier : choisir un jour de la semaine prochaine et y ajouter un rendez-vous."""
+        cle = page.evaluate("cleJour(new Date(Date.now() + 7 * 86400000))")
+        page.evaluate(f"location.hash = '#/agenda/{cle[:7]}/{cle}'")
+        page.wait_for_selector(f".jour.choisi .jour-num:text-is('{int(cle[8:])}')")  # le bon jour est affiché
+        if not page.locator(".jour-liste li", has_text="Emma ROUX").count():  # déjà ajouté à une largeur précédente
+            page.locator("button", has_text="+ Rendez-vous ce jour").click()
+            page.fill("#rdv-patient", "rou")
+            page.locator(".suggestions button", has_text="ROUX").first.click()
+            page.fill("#rdv-heure", "10:00")
+            page.fill("#rdv-motif", "Vaccin grippe")
+            page.locator("dialog button[type=submit]").click()
+        page.wait_for_selector(".jour-liste li:has-text('Emma ROUX')")
+
+    def agenda_mois_suivant():
+        titre = page.locator(".cal-tete h2").inner_text()
+        page.locator("button[aria-label='Mois suivant']").click()
+        for _ in range(50):  # pas de wait_for_function : la CSP de l'application interdit l'évaluation de code
+            if page.locator(".cal-tete h2").inner_text() != titre:
+                return
+            page.wait_for_timeout(100)
+        raise RuntimeError("le mois affiché n'a pas changé")
+
     def jarvis():
         page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
@@ -205,7 +234,8 @@ def _parcours(page, url: str):
             ("consultation", consultation), ("retour_accueil", retour_accueil),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("fenetre_rdv", fenetre_rdv),
-            ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("jarvis", jarvis)]
+            ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),
+            ("agenda_ajout", agenda_ajout), ("agenda_mois_suivant", agenda_mois_suivant), ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:
@@ -245,6 +275,9 @@ def main() -> int:
                         except Exception as e:  # écran inaccessible à cette largeur : c'est aussi une anomalie
                             problemes.append(f"{prefixe} · {nom} : impossible d'afficher l'écran ({e})")
                             continue
+                        # En haut de page : sinon les éléments collants (bandeau, barre ☰) apparaissent au milieu de la
+                        # capture pleine page.
+                        page.evaluate("window.scrollTo(0, 0)")
                         page.screenshot(path=str(sortie / f"{prefixe}_{nom}.png"), full_page=True)
                         problemes += [f"{prefixe} · {nom} : {a}" for a in _anomalies(page, erreurs)]
                     page.close()

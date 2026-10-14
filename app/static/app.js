@@ -249,7 +249,11 @@ function renderShell() {
       h("div", { class: "side-head" }, marque(),
         h("button", { class: "menu-close", type: "button", "aria-label": "Fermer le menu", onclick: () => menu(false) }, "✕")),
       search,
-      h("button", { class: "btn side-new", onclick: () => { location.hash = "#/new"; } }, "+ Nouveau patient"),
+      h("div", { class: "side-actions" },
+        h("button", { class: "btn side-new", onclick: () => { location.hash = "#/new"; } }, "+ Nouveau patient"),
+        // Agenda du mois (étape 9.3) : une petite icône, en évidence quand la page est ouverte (markActive).
+        h("button", { class: "side-agenda", id: "lien-agenda", type: "button", "aria-label": "Agenda du mois",
+          title: "Agenda du mois", onclick: () => { location.hash = "#/agenda"; } }, "📅")),
       h("div", { class: "side-label", id: "plist-titre" }, "Patients"),
       h("ul", { class: "plist", id: "plist", "aria-labelledby": "plist-titre" })),
     h("div", { class: "voile", onclick: () => menu(false) }),
@@ -334,6 +338,8 @@ function markActive() {
   document.querySelectorAll("#plist button").forEach((b) => {
     if (+b.dataset.id === activePatient) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   });
+  const agenda = document.getElementById("lien-agenda");
+  if (agenda) agenda.toggleAttribute("aria-current", location.hash.startsWith("#/agenda"));
 }
 
 async function route() {
@@ -361,6 +367,7 @@ async function route() {
     else if (kind === "c") active = await viewConsultation(stage, +id);
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
+    else if (kind === "agenda") await viewAgenda(stage);
     else if (kind === "edit") { viewEditPatient(stage, await api("/patients/" + +id)); active = +id; }
     else await viewAccueil(stage);
   } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
@@ -442,6 +449,79 @@ async function viewAccueil(main) {
   pollTimer = setTimeout(rafraichir, 60000);
 }
 
+// ---------- Agenda : le calendrier du mois (étape 9.3) ----------
+// Adresse : #/agenda/AAAA-MM/AAAA-MM-JJ (mois affiché, jour choisi) : un rechargement garde la vue.
+// Les jours sont ceux de l'appareil du médecin (même fuseau que le serveur grâce à avecFuseau).
+const cleJour = (d) => d.toLocaleDateString("sv-SE"); // « 2026-10-20 »
+const JOURS_COURTS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+
+async function viewAgenda(main) {
+  const [, , moisTexte, jourTexte] = location.hash.split("/");
+  const auj = cleJour(new Date());
+  const [an, mois] = /^\d{4}-\d{2}$/.test(moisTexte || "") ? moisTexte.split("-").map(Number)
+    : [new Date().getFullYear(), new Date().getMonth() + 1];
+  const premier = new Date(an, mois - 1, 1);
+  // Grille du lundi précédant le 1er au dimanche suivant le dernier jour du mois (5 ou 6 semaines).
+  const debut = new Date(an, mois - 1, 1 - ((premier.getDay() + 6) % 7));
+  const dernier = new Date(an, mois, 0);
+  const fin = new Date(an, mois - 1, dernier.getDate() + (7 - ((dernier.getDay() + 6) % 7) - 1));
+  const rdvs = await api(avecFuseau(`/rdv?debut=${cleJour(debut)}&fin=${cleJour(fin)}`));
+  const parJour = {};
+  for (const r of rdvs) (parJour[jourDe(r.debut)] = parJour[jourDe(r.debut)] || []).push(r);
+
+  const cleMois = (a, m) => `${a}-${String(m).padStart(2, "0")}`;
+  const moisVoisin = (decalage) => { const d = new Date(an, mois - 1 + decalage, 1); return cleMois(d.getFullYear(), d.getMonth() + 1); };
+  const dansLeMois = (cle) => cle.startsWith(cleMois(an, mois));
+  const choisi = /^\d{4}-\d{2}-\d{2}$/.test(jourTexte || "") ? jourTexte : (dansLeMois(auj) ? auj : cleJour(premier));
+  const aller = (m, j) => { location.hash = `#/agenda/${m}` + (j ? "/" + j : ""); };
+  const titre = premier.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+
+  const cases = [];
+  for (let d = new Date(debut); d <= fin; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    const cle = cleJour(d), liste = parJour[cle] || [];
+    cases.push(h("button", { type: "button", role: "gridcell",
+      class: ["jour", dansLeMois(cle) ? "" : "hors-mois", cle === auj ? "aujourdhui" : "", cle === choisi ? "choisi" : ""].join(" ").trim(),
+      "aria-label": d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })
+        + (liste.length ? ` : ${liste.length} rendez-vous` : ""),
+      onclick: () => aller(cle.slice(0, 7), cle) },
+      h("span", { class: "jour-num" }, String(d.getDate())),
+      liste.length ? h("span", { class: "jour-point", "aria-hidden": "true" }, String(liste.length)) : null,
+      h("span", { class: "jour-rdv" }, liste.slice(0, 3).map((r) => h("span", { class: "puce-rdv" },
+        h("b", {}, heureDe(r.debut)), " " + r.patient)),
+        liste.length > 3 ? h("span", { class: "puce-plus" }, `+${liste.length - 3} autre${liste.length > 4 ? "s" : ""}`) : null)));
+  }
+
+  // Le jour choisi : ses rendez-vous, à ajouter / modifier / annuler.
+  const duJour = parJour[choisi] || [];
+  const dateChoisie = new Date(choisi + "T00:00:00");
+  const jourLong = dateChoisie.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const ligne = (r) => h("li", {},
+    h("span", { class: "j-heure" }, h("strong", {}, heureDe(r.debut)), h("span", {}, `${r.duree_minutes} min`)),
+    h("button", { class: "j-patient", type: "button", title: r.patient_id ? "Ouvrir le dossier" : "Modifier",
+      onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
+      h("strong", {}, r.patient), h("span", {}, r.motif || "Sans motif"),
+      r.patient_id == null ? h("span", { class: "badge" }, "Nouveau patient") : null),
+    h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(r) }, "Modifier"));
+
+  main.append(
+    enTete("Agenda", null,
+      h("button", { class: "btn ghost small", type: "button", onclick: () => aller(cleJour(new Date()).slice(0, 7), auj) }, "Aujourd'hui"),
+      h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: choisi }) }, "+ Rendez-vous")),
+    h("section", { class: "panel calendrier" },
+      h("div", { class: "cal-tete" },
+        h("button", { class: "btn ghost small", type: "button", "aria-label": "Mois précédent", onclick: () => aller(moisVoisin(-1)) }, "‹"),
+        h("h2", { "aria-live": "polite" }, titre.charAt(0).toUpperCase() + titre.slice(1)),
+        h("button", { class: "btn ghost small", type: "button", "aria-label": "Mois suivant", onclick: () => aller(moisVoisin(1)) }, "›")),
+      h("div", { class: "cal-grille", role: "grid", "aria-label": "Rendez-vous du mois" },
+        JOURS_COURTS.map((j) => h("span", { class: "cal-entete", role: "columnheader" }, j)), cases)),
+    h("section", { class: "panel jour-detail" },
+      h("div", { class: "rdv-tete" },
+        h("div", {}, h("h3", {}, jourLong.charAt(0).toUpperCase() + jourLong.slice(1)),
+          h("p", { class: "who" }, duJour.length ? `${duJour.length} rendez-vous` : "Aucun rendez-vous ce jour-là.")),
+        h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(null, { jour: choisi }) }, "+ Rendez-vous ce jour")),
+      duJour.length ? h("ul", { class: "jour-liste" }, duJour.map(ligne)) : null));
+}
+
 // Fenêtre « Rendez-vous » : création (rdv = null) ou modification / annulation. Le patient est un patient du cabinet
 // (cherché par son nom) ou une personne sans dossier (nom libre).
 function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
@@ -458,7 +538,7 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
   const nomLibre = h("input", { type: "text", id: "rdv-nom", maxLength: 120, value: rdv && rdv.patient_id == null ? rdv.patient : "",
     placeholder: "Ex. : M. Leroy (nouveau patient)" });
   const date = h("input", { type: "date", id: "rdv-date", required: true,
-    value: rdv ? jourDe(rdv.debut) : (jour && jour > aujourdHui ? jour : aujourdHui) });
+    value: rdv ? jourDe(rdv.debut) : (jour || aujourdHui) });
   const heure = h("input", { type: "time", id: "rdv-heure", required: true, step: 300, value: rdv ? heureDe(rdv.debut) : prochainQuart() });
   const duree = choix([10, 15, 20, 30, 45, 60, 90].map((m) => [String(m), m + " min"]), String(rdv ? rdv.duree_minutes : 20));
   const motif = h("input", { type: "text", id: "rdv-motif", maxLength: 300, value: (rdv && rdv.motif) || "",

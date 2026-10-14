@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 en cours (9.1, 9.2). **386 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 en cours (9.1 à 9.3). **386 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -452,9 +452,15 @@ chaque création / modification / annulation journalisée (sans contenu).
   désormais le **fuseau de l'appareil du médecin** (`?fuseau=`, heures exactes envoyées), Paris par défaut ;
   6 tests de fuseau. Corrigé aussi : une fenêtre ouverte survivait au changement de page. Outil de captures :
   rendez-vous de démo autour de l'heure actuelle + 2 parcours réels (chevauchement refusé, modification).
-- [ ] **9.3 Le calendrier du mois.** Icône 📅 dans le menu de gauche → page « Agenda » : grille du mois
+- [x] **9.3 Le calendrier du mois.** Icône 📅 dans le menu de gauche → page « Agenda » : grille du mois
   (aujourd'hui en évidence, rendez-vous de chaque jour), mois précédent / suivant, clic sur un jour → ses
   rendez-vous (ajouter, modifier, annuler) ; sur téléphone, une liste par jour. Captures.
+  Fait : icône 📅 à côté de « + Nouveau patient » (en évidence sur l'agenda) → page « Agenda » : grille du lundi au
+  dimanche (jours des mois voisins grisés, aujourd'hui en pastille, 3 rendez-vous par case puis « +N autres »),
+  ‹ › et « Aujourd'hui », clic sur un jour → sa liste (ouvrir le dossier, modifier, annuler, « + Rendez-vous ce
+  jour » prérempli) ; adresse `#/agenda/AAAA-MM/AAAA-MM-JJ` (un rechargement garde la vue) ; téléphone : grille
+  compacte avec le nombre de rendez-vous par jour. Même fuseau que l'accueil. Outil de captures : agenda, ajout réel
+  d'un rendez-vous depuis un jour du calendrier, mois suivant (vérifié aussi : la CSP bloque l'évaluation de code).
 - [ ] **9.4 Rendez-vous ↔ dossier.** Sur la fiche du patient : son prochain rendez-vous et « + Rendez-vous » ;
   depuis un rendez-vous : « Ouvrir le dossier / Démarrer la consultation » ; rattacher un « nouveau patient » à
   son dossier une fois créé.

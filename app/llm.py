@@ -45,8 +45,10 @@ JARVIS_TOOLS = [
             "prenom": {"type": "string", "description": "Prénom."},
             "date_naissance": {"type": "string", "description": "Date de naissance AAAA-MM-JJ, chaîne vide si non dite."},
             "sexe": {"type": "string", "enum": ["F", "M", ""],
-                     "description": "F ou M seulement si le médecin l'a dit explicitement (« madame », « elle »...) ; "
-                                    "chaîne vide sinon."},
+                     "description": "F ou M seulement si le médecin le dit en toutes lettres (« madame », « monsieur », "
+                                    "« une femme », « sexe masculin »...). Le prénom et l'accord grammatical (« né » / "
+                                    "« née ») ne suffisent PAS : un sexe erroné est plus grave qu'un champ vide. "
+                                    "Chaîne vide sinon."},
             "allergies": {"type": "string", "description": _TEXTE_DIT},
             "antecedents": {"type": "string", "description": _TEXTE_DIT},
             "traitements_fond": {"type": "string", "description": "Traitements au long cours. " + _TEXTE_DIT},

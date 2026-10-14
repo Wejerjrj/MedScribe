@@ -490,7 +490,10 @@ Lot 1 — les mains de Jarvis
   le chat ouvre le nouveau dossier et rafraîchit le menu. Corrigé en route : une date de naissance dans le futur (ou
   avant 1900) était acceptée, y compris par le formulaire. 13 tests ; 3 scénarios d'éval (`creation-patient`,
   `creation-homonyme`, `creation-sans-invention`) dont le script détecte les mauvais comportements.
-  ⏳ **Mesure sur la vraie API en attente de l'accord du propriétaire** (~0,30 $ : 3 scénarios × 3).
+  Mesure réelle (14/10, 9 messages, ~0,35 $) : **8/9**. Homonyme 3/3 (jamais de doublon, Jarvis cite le dossier
+  existant et demande), sans invention 3/3. Création complète 2/3 : une fois, sexe « M » déduit de « **né** le 3 mars ».
+  Consigne précisée (le prénom et l'accord né/née ne suffisent pas : un sexe erroné est pire qu'un champ vide) ;
+  re-mesure de `creation-patient` à faire avec l'éval de 10.2.
 - [ ] **10.2 Mettre à jour le dossier.** Allergies, antécédents, traitements de fond, poids, taille, médecin
   traitant. **Retirer une allergie** → confirmation du médecin (comme la suppression). Ajouter une allergie ne
   remplace jamais les autres.

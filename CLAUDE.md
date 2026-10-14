@@ -58,6 +58,9 @@ Ce que fait l'application, et où :
   nom, `crypto.EncryptedBytes`, contenu différé), enregistrés uniquement par `fichiers.enregistrer` (vrai PDF,
   taille, nom nettoyé, journal), lus par `GET /api/fichiers/{id}` (même 404 pour un autre médecin ou un patient
   archivé), effacés avec le patient, dans l'export RGPD.
+- **Réglages** (`#/reglages`, `viewReglages`, `PUT /api/auth/reglages`) : thème (`doctors.theme`), langue (11.7),
+  double authentification et mot de passe. Mode sombre : le CSS ne lit QUE `data-theme` (posé par `appliquerTheme`),
+  jamais `prefers-color-scheme` directement (test).
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par

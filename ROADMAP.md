@@ -5,13 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **693 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **705 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.6** (icône ⚙️ Réglages en haut à gauche : apparence, sécurité, langue) ; 11.1 à 11.5
-faites (bloc A terminé). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.7** (système de traduction + langue du médecin) ; 11.1 à 11.6 faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -846,6 +845,19 @@ Bloc B — Réglages et langues
 - [ ] **11.6 Icône ⚙️ Réglages en haut à gauche (D1).** Page « Réglages » : apparence (clair / sombre / automatique,
   appliqué tout de suite, retenu sur le compte), sécurité (mot de passe, 2FA, sessions : déplacés de « Mon compte »),
   langue (désactivée jusqu'à 11.7). Captures (clair, sombre, téléphone).
+  Fait : bouton ⚙️ à droite de « MedScribe », en haut à gauche du menu (et dans la barre ☰ sur téléphone), en
+  évidence sur la page ; aussi « Réglages » dans le menu du compte. Page `#/reglages` : **Apparence** (Automatique —
+  comme l'appareil —, Clair, Sombre : appliqué tout de suite, retenu sur le compte — colonne `doctors.theme`,
+  migration `b4c5d6e7f8a9` testée, `PUT /api/auth/reglages` journalisé `update_reglages` —, donc le même sur tous ses
+  appareils ; copie sur l'appareil pour éviter un flash de couleur au chargement) ; **Langue** (liste désactivée,
+  « Bientôt : English, עברית, العربية, Русский, Español », chaque nom isolé par `<bdi>` : sans cela les virgules entre
+  l'hébreu et l'arabe se mélangeaient — vu sur les captures) ; **Sécurité** (double authentification et mot de passe,
+  retirés de « Mon compte », qui garde photo, profil et archives et indique où trouver le reste). Mode sombre
+  **réécrit** : le CSS ne lit plus que `data-theme` (posé par `appliquerTheme`, qui suit l'appareil et ses changements
+  en automatique) ; avant, un « Clair » forcé serait resté sombre sur un ordinateur en mode sombre. 12 tests, 705 ✓ ;
+  outil de captures : parcours `reglages` (vraie icône → Sombre → rechargement : toujours sombre → Automatique : suit
+  l'appareil ; double authentification présente) aux 5 affichages ; captures regardées (clair, sombre, téléphone).
+  À noter : le chat de Jarvis garde son propre ⚙️ (préférences de rédaction de l'IA, choix de 7.6).
 - [ ] **11.7 Système de traduction + langue du médecin (D1).** Langue enregistrée sur le compte, dictionnaires par
   langue, sens d'écriture droite-à-gauche, test qui refuse une clé manquante dans une langue. Premier écran traduit
   (connexion, menu, réglages) pour valider la mécanique. → **Q1**.

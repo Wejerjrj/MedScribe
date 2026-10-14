@@ -24,6 +24,7 @@ from app.schemas import (
     ProfilIn,
     RecoveryCodesOut,
     RegisterIn,
+    ReglagesIn,
     TokenOut,
     TotpCodeIn,
     TotpDisableIn,
@@ -320,6 +321,16 @@ def update_profile(body: ProfilIn, db: Session = Depends(get_db), doctor: Doctor
     for champ, valeur in body.model_dump().items():
         setattr(doctor, champ, valeur)
     audit.log(db, doctor.id, "update_profile", "auth", doctor.id)
+    db.commit()
+    return doctor
+
+
+@router.put("/auth/reglages", response_model=DoctorOut)
+def update_reglages(body: ReglagesIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Réglages de l'application (étape 11.6) : retenus sur le compte, donc sur tous les appareils du médecin."""
+    for champ, valeur in body.model_dump().items():
+        setattr(doctor, champ, valeur)
+    audit.log(db, doctor.id, "update_reglages", "auth", doctor.id)
     db.commit()
     return doctor
 

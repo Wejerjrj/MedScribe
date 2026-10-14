@@ -30,6 +30,8 @@ class Doctor(Base):
     # Photo de profil : JPEG 256 px ré-encodé par app/photos.py (jamais le fichier envoyé tel quel).
     photo: Mapped[bytes | None] = mapped_column(LargeBinary)
     prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
+    # Réglages (étape 11.6) : « auto » (comme l'appareil) | « clair » | « sombre ».
+    theme: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")

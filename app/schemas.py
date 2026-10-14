@@ -91,6 +91,11 @@ class ProfilIn(BaseModel):
         return self
 
 
+class ReglagesIn(BaseModel):
+    """Page « Réglages » (étape 11.6) : apparence de l'application, retenue sur le compte du médecin."""
+    theme: Literal["auto", "clair", "sombre"]
+
+
 class RegisterIn(ProfilIn):
     email: str = Field(pattern=EMAIL_RE, max_length=255)
     password: str = Field(min_length=10, max_length=128)
@@ -110,6 +115,7 @@ class DoctorOut(BaseModel):
     telephone: str | None = None
     totp_enabled: bool = False
     a_photo: bool = False  # la photo elle-même : GET /api/auth/photo
+    theme: str = "auto"  # Réglages (étape 11.6)
 
     @computed_field
     @property

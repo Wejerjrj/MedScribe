@@ -19,6 +19,22 @@ const onCopilot = (cb) => {
 
 let routeSeq = 0, listSeq = 0, pollTimer = null, releaseMic = () => {};
 
+// ---------- Thème (étape 11.6) ----------
+// « auto » suit l'appareil (et ses changements, ex. passage en mode nuit), « clair » / « sombre » le forcent. Le CSS
+// ne lit que data-theme. Le choix est retenu sur le compte (Réglages) ; une copie sur l'appareil évite un flash de
+// la mauvaise couleur au chargement, avant la connexion.
+const ecranSombre = window.matchMedia("(prefers-color-scheme: dark)");
+let themeChoisi = "auto";
+function appliquerTheme(choix) {
+  themeChoisi = ["auto", "clair", "sombre"].includes(choix) ? choix : "auto";
+  const sombre = themeChoisi === "sombre" || (themeChoisi === "auto" && ecranSombre.matches);
+  document.documentElement.dataset.theme = sombre ? "dark" : "light";
+  document.documentElement.style.colorScheme = sombre ? "dark" : "light"; // listes, calendriers, barres de défilement
+  try { localStorage.setItem("ms_theme", themeChoisi); } catch { /* stockage refusé : sans conséquence */ }
+}
+ecranSombre.addEventListener("change", () => appliquerTheme(themeChoisi));
+try { appliquerTheme(localStorage.getItem("ms_theme")); } catch { appliquerTheme("auto"); }
+
 // ---------- Utilitaires ----------
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -294,9 +310,9 @@ function renderShell() {
   $app.replaceChildren(h("div", { class: "shell" },
     h("header", { class: "topbar" },
       h("button", { class: "menu-btn", type: "button", "aria-label": "Ouvrir le menu", onclick: () => menu(true) }, "☰"),
-      marque(), compteMenu()),
+      marque(), boutonReglages(), compteMenu()),
     h("nav", { class: "side", "aria-label": "Menu principal" },
-      h("div", { class: "side-head" }, marque(),
+      h("div", { class: "side-head" }, h("div", { class: "row side-marque" }, marque(), boutonReglages()),
         h("button", { class: "menu-close", type: "button", "aria-label": "Fermer le menu", onclick: () => menu(false) }, "✕")),
       search,
       h("div", { class: "side-actions" },
@@ -309,12 +325,17 @@ function renderShell() {
     h("div", { class: "voile", onclick: () => menu(false) }),
     // Compte du médecin : discret, en haut à droite (usage courant ; ce n'est pas ce qu'il consulte au quotidien).
     h("div", { class: "contenu" }, h("div", { class: "barre-haut" }, compteMenu()), h("main", { class: "main", id: "main" }))));
+  appliquerTheme(me.theme); // thème retenu sur le compte (Réglages), le même sur tous ses appareils
   carteMedecin();
   chargerPhoto().then(carteMedecin); // la photo arrive après : les initiales s'affichent en attendant
   loadPatients();
   route();
   initJarvis();
 }
+
+// Réglages de l'application (étape 11.6), en haut à gauche à côté de « MedScribe » (menu, et barre ☰ sur téléphone).
+const boutonReglages = () => h("button", { class: "reglages-btn", type: "button", "aria-label": "Réglages",
+  title: "Réglages", onclick: () => { location.hash = "#/reglages"; } }, "⚙️");
 
 // « MedScribe » ramène à l'accueil, comme sur la plupart des sites.
 const marque = () => h("a", { class: "brand", href: "#/", title: "Retour à l'accueil" },
@@ -329,6 +350,7 @@ function compteMenu() {
     h("div", { class: "compte-menu" },
       h("p", { class: "compte-id" }, h("strong", { class: "compte-nom" }), h("span", { class: "compte-spec" })),
       h("button", { type: "button", onclick: () => { location.hash = "#/securite"; } }, "Mon compte"),
+      h("button", { type: "button", onclick: () => { location.hash = "#/reglages"; } }, "Réglages"),
       h("button", { type: "button", onclick: () => logout() }, "Déconnexion")));
 }
 
@@ -392,6 +414,7 @@ function markActive() {
   });
   const agenda = document.getElementById("lien-agenda");
   if (agenda) agenda.toggleAttribute("aria-current", location.hash.startsWith("#/agenda"));
+  document.querySelectorAll(".reglages-btn").forEach((b) => b.toggleAttribute("aria-current", location.hash === "#/reglages"));
 }
 
 async function route() {
@@ -420,6 +443,7 @@ async function route() {
     else if (kind === "c") active = await viewConsultation(stage, +id);
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
+    else if (kind === "reglages") await viewReglages(stage);
     else if (kind === "agenda") await viewAgenda(stage);
     else if (kind === "edit") { viewEditPatient(stage, await api("/patients/" + +id)); active = +id; }
     else await viewAccueil(stage);
@@ -802,13 +826,56 @@ function enteteCompte() {
       msg));
 }
 
+// « Mon compte » : qui je suis (photo, profil professionnel) et mes archives. La sécurité et l'apparence sont dans
+// les Réglages (étape 11.6).
 async function viewSecurity(main) {
-  me = await api("/auth/me"); // état à jour (activée ou non)
+  me = await api("/auth/me");
+  main.append(enteteCompte(), profilPanel(),
+    h("p", { class: "who" }, "Mot de passe, double authentification et apparence : ⚙️ Réglages, en haut à gauche. "
+      + "Les préférences de rédaction de l'IA se règlent depuis le chat de Jarvis (son bouton ⚙️)."),
+    await archivesPanel());
+}
+
+// Réglages de l'application (étape 11.6) : apparence, langue, sécurité. D'autres réglages viendront s'y ajouter.
+async function viewReglages(main) {
+  me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème)
+  main.append(enTete("Réglages", "Apparence, langue et sécurité de votre compte."),
+    panneauApparence(), panneauLangue(),
+    h("h2", { class: "titre-section" }, "Sécurité"), panneau2FA(), passwordPanel(),
+    h("p", { class: "who" }, "Profil professionnel, photo et archives : « Mon compte » (menu en haut à droite). "
+      + "Préférences de rédaction de l'IA : bouton ⚙️ du chat de Jarvis."));
+}
+
+function panneauApparence() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const CHOIX = [["auto", "Automatique", "comme l'appareil"], ["clair", "Clair", ""], ["sombre", "Sombre", ""]];
+  const marquer = () => boutons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.choix === themeChoisi)));
+  const boutons = CHOIX.map(([valeur, libelle, precision]) => h("button", { type: "button", class: "choix-theme",
+    "data-choix": valeur, onclick: async () => {
+      const avant = themeChoisi;
+      appliquerTheme(valeur); marquer(); // appliqué tout de suite, retenu sur le compte ensuite
+      try { await api("/auth/reglages", { method: "PUT", json: { theme: valeur } }); me.theme = valeur; flash(msg, "Apparence enregistrée.", "ok"); }
+      catch (e) { appliquerTheme(avant); marquer(); flash(msg, e.message, "err"); }
+    } }, libelle, precision && h("span", { class: "who" }, ` (${precision})`)));
+  marquer();
+  return h("section", { class: "panel" }, h("h3", {}, "Apparence"),
+    h("p", { class: "who" }, "Retenue sur votre compte : la même sur tous vos appareils."),
+    h("div", { class: "row choix-groupe", role: "group", "aria-label": "Thème de l'application" }, boutons), msg);
+}
+
+// Langue (active à l'étape 11.7) : visible dès maintenant pour annoncer les langues prévues.
+function panneauLangue() {
+  return h("section", { class: "panel" }, h("h3", {}, "Langue"),
+    field("Langue de l'application", h("select", { disabled: true }, h("option", {}, "Français")), "r-langue"),
+    // <bdi> : chaque nom garde son sens d'écriture (hébreu et arabe de droite à gauche) sans mélanger les virgules.
+    h("p", { class: "who" }, "Bientôt : ",
+      ["English", "עברית", "العربية", "Русский", "Español"].flatMap((nom, i) => [i ? ", " : "", h("bdi", {}, nom)]), "."));
+}
+
+// Double authentification (étape 6.3b), dans les Réglages depuis l'étape 11.6.
+function panneau2FA() {
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
-  main.append(enteteCompte(), profilPanel(),
-    h("p", { class: "who" }, "Les préférences de rédaction de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️)."),
-    panel, passwordPanel(), await archivesPanel());
 
   const showCodes = (codes) => {
     // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).
@@ -863,7 +930,7 @@ async function viewSecurity(main) {
       h("button", { class: "btn", type: "button", onclick: async () => {
         try { await showSetup(); } catch (err) { flash(msg, err.message, "err"); }
       } }, "Activer la double authentification"));
-    return;
+    return panel;
   }
 
   const password = h("input", { type: "password", autocomplete: "current-password", required: true });
@@ -882,6 +949,7 @@ async function viewSecurity(main) {
       h("div", { class: "grid2" }, field("Mot de passe", password, "s-pass"), field("Code ou code de secours", code, "s-otp")),
       msg,
       h("button", { class: "btn danger", type: "submit" }, "Désactiver la double authentification")));
+  return panel;
 }
 
 // ---------- Dossier patient (étape 7.2) ----------

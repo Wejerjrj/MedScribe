@@ -223,6 +223,28 @@ def _parcours(page, url: str):
         page.locator("button", has_text="Enregistrer le dossier").click()
         page.wait_for_selector("text=+972 54-412-3456")
 
+    def reglages():
+        """Étape 11.6 : ⚙️ en haut à gauche → Réglages ; « Sombre » s'applique tout de suite, reste après un rechargement
+        (retenu sur le compte), puis « Automatique » revient au réglage de l'appareil (clair ou sombre selon la capture)."""
+        page.keyboard.press("Escape")
+        page.evaluate("location.hash = '#/'")
+        page.wait_for_selector("#plist li button")
+        page.locator(".reglages-btn:visible").first.click()
+        page.wait_for_selector("text=Apparence")
+        appareil = page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") and "dark" or "light"
+        page.locator(".choix-theme", has_text="Sombre").click()
+        page.wait_for_selector("text=Apparence enregistrée.")
+        page.reload()
+        page.wait_for_selector("text=Apparence")
+        if page.evaluate("document.documentElement.dataset.theme") != "dark":
+            raise RuntimeError("le thème sombre choisi n'est pas resté après un rechargement")
+        page.locator(".choix-theme", has_text="Automatique").click()
+        page.wait_for_selector("text=Apparence enregistrée.")
+        if page.evaluate("document.documentElement.dataset.theme") != appareil:
+            raise RuntimeError("« Automatique » ne suit pas le réglage de l'appareil")
+        if page.locator("text=Double authentification").count() == 0:
+            raise RuntimeError("la double authentification n'est pas dans les Réglages")
+
     def menu_compte():
         page.evaluate("location.hash = '#/'")
         page.wait_for_selector("#plist li button")
@@ -629,7 +651,8 @@ def _parcours(page, url: str):
             ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays),
             ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
-            ("compte", aller("#/securite", "text=Mon profil professionnel")), ("fenetre_rdv", fenetre_rdv),
+            ("compte", aller("#/securite", "text=Mon profil professionnel")), ("reglages", reglages),
+            ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),
             ("agenda_ajout", agenda_ajout), ("agenda_mois_suivant", agenda_mois_suivant),
             ("fenetre_modifier", fenetre_modifier), ("demarrer", demarrer),

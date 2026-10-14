@@ -5,6 +5,7 @@ from typing import ClassVar, Literal
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
 from app import telephones
+from app.langues import LANGUE_DEFAUT, LANGUES
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -92,13 +93,22 @@ class ProfilIn(BaseModel):
 
 
 class ReglagesIn(BaseModel):
-    """Page « Réglages » (étape 11.6) : apparence de l'application, retenue sur le compte du médecin."""
-    theme: Literal["auto", "clair", "sombre"]
+    """Page « Réglages » : apparence (étape 11.6) et langue (étape 11.7) de l'application, retenues sur le compte du
+    médecin. Un réglage à la fois suffit ; les autres ne changent pas."""
+    theme: Literal["auto", "clair", "sombre"] | None = None
+    langue: Literal[LANGUES] | None = None
+
+    @model_validator(mode="after")
+    def _au_moins_un(self):
+        if self.theme is None and self.langue is None:
+            raise ValueError("Aucun réglage à enregistrer.")
+        return self
 
 
 class RegisterIn(ProfilIn):
     email: str = Field(pattern=EMAIL_RE, max_length=255)
     password: str = Field(min_length=10, max_length=128)
+    langue: Literal[LANGUES] = LANGUE_DEFAUT  # celle de l'écran d'inscription (étape 11.7)
 
 
 class DoctorOut(BaseModel):
@@ -116,6 +126,7 @@ class DoctorOut(BaseModel):
     totp_enabled: bool = False
     a_photo: bool = False  # la photo elle-même : GET /api/auth/photo
     theme: str = "auto"  # Réglages (étape 11.6)
+    langue: str = LANGUE_DEFAUT  # Réglages (étape 11.7)
 
     @computed_field
     @property

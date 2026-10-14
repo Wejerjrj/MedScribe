@@ -1,0 +1,270 @@
+"""Étape 11.7 : langues de l'application (français, anglais, hébreu, arabe, russe, espagnol). La langue est retenue sur
+le compte du médecin ; les textes sont dans un dictionnaire par langue (une clé par phrase, les mêmes clés partout) ;
+hébreu et arabe s'affichent de droite à gauche. Premiers écrans traduits : connexion, menu, Réglages."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from app.langues import DROITE_A_GAUCHE, LANGUES
+from tests.conftest import PROFIL
+from tests.test_jarvis import journal
+
+STATIC = Path(__file__).parent.parent / "app" / "static"
+SOURCE = (STATIC / "app.js").read_text(encoding="utf-8")
+CSS = (STATIC / "style.css").read_text(encoding="utf-8")
+
+
+def dictionnaire(code: str) -> dict:
+    return json.loads((STATIC / "langues" / f"{code}.json").read_text(encoding="utf-8"))
+
+
+FR = dictionnaire("fr")
+AUTRES = [code for code in LANGUES if code != "fr"]
+
+# Formes du pluriel que chaque langue distingue (règles CLDR, celles qu'applique Intl.PluralRules dans le navigateur) :
+# sans elles, « 21 лет » (au lieu de « 21 год ») en russe, ou « 3 سنة » en arabe.
+CAS_PLURIEL = {"fr": {"one", "other"}, "en": {"one", "other"}, "es": {"one", "other"}, "he": {"one", "two", "other"},
+               "ru": {"one", "few", "many", "other"}, "ar": {"zero", "one", "two", "few", "many", "other"}}
+# Textes identiques au français parce que c'est juste dans cette langue (pas un oubli de traduction).
+IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre"), ("en", "medecin.titre")}
+
+
+def corps_de(signature: str) -> str:
+    debut = SOURCE.index(signature)
+    return SOURCE[debut:SOURCE.index("\n}\n", debut)]
+
+
+def formes(valeur) -> list[str]:
+    return list(valeur.values()) if isinstance(valeur, dict) else [valeur]
+
+
+def generale(valeur) -> str:
+    """Texte au pluriel : sa forme générale (« other »), qui contient toujours le nombre."""
+    return valeur["other"] if isinstance(valeur, dict) else valeur
+
+
+def variables(texte: str) -> set[str]:
+    return set(re.findall(r"\{(\w+)\}", texte))
+
+
+# ---------- Serveur : la langue est retenue sur le compte ----------
+
+def test_language_is_french_by_default(client, auth):
+    assert client.get("/api/auth/me", headers=auth).json()["langue"] == "fr"
+
+
+@pytest.mark.parametrize("code", LANGUES)
+def test_language_is_saved_on_the_account(client, auth, code):
+    r = client.put("/api/auth/reglages", json={"langue": code}, headers=auth)
+    assert r.status_code == 200 and r.json()["langue"] == code
+    assert client.get("/api/auth/me", headers=auth).json()["langue"] == code
+    assert "update_reglages" in [a["action"] for a in journal(client, auth)]
+
+
+@pytest.mark.parametrize("valeur", ["de", "FR", "fr-FR", "", None, 3])
+def test_unknown_language_is_refused(client, auth, valeur):
+    assert client.put("/api/auth/reglages", json={"langue": valeur}, headers=auth).status_code == 422
+    assert client.get("/api/auth/me", headers=auth).json()["langue"] == "fr"
+
+
+def test_theme_and_language_change_independently(client, auth):
+    client.put("/api/auth/reglages", json={"langue": "he"}, headers=auth)
+    client.put("/api/auth/reglages", json={"theme": "sombre"}, headers=auth)
+    me = client.get("/api/auth/me", headers=auth).json()
+    assert (me["langue"], me["theme"]) == ("he", "sombre")
+    client.put("/api/auth/reglages", json={"langue": "ru"}, headers=auth)
+    me = client.get("/api/auth/me", headers=auth).json()
+    assert (me["langue"], me["theme"]) == ("ru", "sombre")
+
+
+def connecter(client, email):
+    r = client.post("/api/auth/login", data={"username": email, "password": "motdepasse-solide"})
+    return {"Authorization": "Bearer " + r.json()["access_token"]}
+
+
+def test_new_account_keeps_the_language_of_the_registration_screen(client):
+    corps = {**PROFIL, "email": "he@example.com", "password": "motdepasse-solide", "langue": "he"}
+    assert client.post("/api/auth/register", json=corps).status_code == 201
+    assert client.get("/api/auth/me", headers=connecter(client, "he@example.com")).json()["langue"] == "he"
+    sans = {**PROFIL, "email": "fr@example.com", "password": "motdepasse-solide"}
+    assert client.post("/api/auth/register", json=sans).status_code == 201
+    assert client.get("/api/auth/me", headers=connecter(client, "fr@example.com")).json()["langue"] == "fr"
+    inconnue = {**PROFIL, "email": "de@example.com", "password": "motdepasse-solide", "langue": "de"}
+    assert client.post("/api/auth/register", json=inconnue).status_code == 422
+
+
+@pytest.mark.parametrize("code", LANGUES)
+def test_dictionaries_are_served(client, code):
+    r = client.get(f"/static/langues/{code}.json")
+    assert r.status_code == 200 and r.json() == dictionnaire(code)
+
+
+# ---------- Dictionnaires ----------
+
+def test_same_languages_everywhere():
+    """Une seule liste : app/langues.py, app.js et les fichiers du dossier static/langues."""
+    js = re.search(r"const LANGUES = (\[.*?\]);\n", SOURCE).group(1)
+    assert [code for code, _ in json.loads(js)] == list(LANGUES)
+    assert sorted(p.stem for p in (STATIC / "langues").glob("*.json")) == sorted(LANGUES)
+    rtl = re.search(r"const DROITE_A_GAUCHE = (\[.*?\]);", SOURCE).group(1)
+    assert json.loads(rtl) == list(DROITE_A_GAUCHE) == ["he", "ar"]
+
+
+@pytest.mark.parametrize("code", AUTRES)
+def test_every_language_has_exactly_the_french_keys(code):
+    cles = dictionnaire(code).keys()
+    assert not FR.keys() - cles, f"{code} : traduction manquante"
+    assert not cles - FR.keys(), f"{code} : clé inconnue du français"
+
+
+@pytest.mark.parametrize("code", LANGUES)
+def test_texts_are_filled_and_keep_their_variables(code):
+    """« {nom} » oublié ou mal recopié dans une langue = le nom du médecin n'apparaît pas, ou « {nom} » s'affiche."""
+    for cle, valeur in dictionnaire(code).items():
+        assert isinstance(valeur, str | dict), cle
+        assert all(isinstance(t, str) and t.strip() for t in formes(valeur)), f"{code} {cle} : texte vide"
+        attendues = variables(generale(FR[cle]))
+        # Une forme particulière peut écrire le nombre en toutes lettres (« שנתיים », « سنتان ») ; la forme générale non.
+        assert all(variables(t) <= attendues for t in formes(valeur)), f"{code} {cle} : variable inconnue"
+        assert variables(generale(valeur)) == attendues, f"{code} {cle} : variable manquante"
+        assert not re.search(r"[‎‏‪-‮⁦-⁩]", "".join(formes(valeur))), \
+            f"{code} {cle} : caractère de sens invisible (le placer dans app.js, avec un commentaire)"
+
+
+@pytest.mark.parametrize("code", LANGUES)
+def test_plural_texts_have_every_case_of_the_language(code):
+    for cle, valeur in dictionnaire(code).items():
+        if isinstance(valeur, dict) or isinstance(FR[cle], dict):
+            assert isinstance(valeur, dict), f"{code} {cle} : texte au pluriel attendu"
+            assert CAS_PLURIEL[code] <= valeur.keys() <= {"zero", "one", "two", "few", "many", "other"}, f"{code} {cle}"
+
+
+@pytest.mark.parametrize("code", AUTRES)
+def test_texts_are_really_translated(code):
+    """Un texte resté en français dans un autre dictionnaire est un oubli (copier-coller)."""
+    d = dictionnaire(code)
+    oublis = [cle for cle in FR if d[cle] == FR[cle] and (code, cle) not in IDENTIQUES_PERMIS]
+    assert not oublis, f"{code} : {oublis}"
+
+
+def test_every_key_used_exists_and_every_key_is_used():
+    """Les clés sont toujours écrites en toutes lettres (jamais calculées) : ce test voit donc toutes celles utilisées."""
+    appels = re.findall(r"(?<![\w.$\"])tr\(", SOURCE)
+    utilisees = set(re.findall(r"(?<![\w.$\"])tr\(\"([^\"]+)\"", SOURCE))
+    assert len(appels) == len(re.findall(r"(?<![\w.$\"])tr\(\"", SOURCE)) + 1  # + la définition de tr()
+    assert not utilisees - FR.keys(), "clé utilisée dans app.js mais absente des dictionnaires"
+    assert not FR.keys() - utilisees, "clé des dictionnaires utilisée nulle part"
+
+
+# ---------- Interface ----------
+
+# Écrans traduits à l'étape 11.7 : il ne doit plus y rester de texte en dur. (Les suivants : étape 11.8.)
+ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function renderReset(", "function choixLangueConnexion(",
+                   "function champsProfil(", "function champTelephone(", "function renderShell(", "function compteMenu(",
+                   "async function loadPatients(", "function age(", "async function viewReglages(",
+                   "function panneauApparence(", "function panneauLangue(", "function panneau2FA(", "function passwordPanel(",
+                   "function afficherBandeau("]
+
+
+def textes_en_dur(code: str) -> list[str]:
+    code = re.sub(r"(?<![\w.$\"])tr\(\"[^\"]*\"", "tr(", code)  # les clés ne sont pas des textes
+    litteraux = re.findall(r"\"((?:[^\"\\\n]|\\.)*)\"", code) + re.findall(r"`([^`]*)`", code)
+    trouves = []
+    for texte in litteraux:
+        texte = re.sub(r"\$\{[^}]*\}", "", texte)
+        if texte == "MedScribe":  # nom du produit : le même dans toutes les langues
+            continue
+        # Accent, mot qui commence par une majuscule (« Réglages », « Mon compte ») ou ponctuation de phrase. Les classes
+        # CSS, types et motifs de saisie (« [0-9]{11} », « 2[ABab] ») n'en ont pas.
+        if re.search(r"[À-ÿ]", texte) or re.search(r"(?<![A-Za-z])[A-Z][a-z]{2,}", texte) or re.search(r"[a-z][.:!?] ", texte):
+            trouves.append(texte)
+    return trouves
+
+
+@pytest.mark.parametrize("signature", ECRANS_TRADUITS)
+def test_translated_screens_have_no_text_left_in_french(signature):
+    assert not textes_en_dur(corps_de(signature)), signature
+
+
+def test_header_buttons_are_translated():
+    for nom in ("const boutonReglages", "const marque"):
+        debut = SOURCE.index(nom)
+        assert not textes_en_dur(SOURCE[debut:SOURCE.index(";\n", debut)]), nom
+
+
+def test_language_is_applied_to_the_whole_page():
+    applique = corps_de("async function appliquerLangue(")
+    assert "documentElement.lang = code" in applique
+    assert 'documentElement.dir = DROITE_A_GAUCHE.includes(code) ? "rtl" : "ltr"' in applique
+    assert 'tr("page.titre")' in applique and "afficherBandeau()" in applique
+    # Fichier d'une langue introuvable : le français, jamais des clés à l'écran.
+    assert 'lireDictionnaire("fr")' in applique and "{ ...base, ...choisis }" in applique
+    assert "Intl.PluralRules(langue)" in corps_de("function tr(")
+
+
+def test_account_language_wins_after_login():
+    boot = corps_de("async function boot(")
+    assert boot.index("appliquerLangue(langueDeLAppareil())") < boot.index("renderReset(") < boot.index("renderAuth()")
+    assert boot.index("appliquerLangue(me.langue)") < boot.index("renderShell()")
+
+
+def test_login_screens_offer_the_language_and_registration_keeps_it():
+    for signature in ("function renderAuth(", "function renderForgot(", "function renderReset("):
+        assert "choixLangueConnexion(" in corps_de(signature), signature
+    assert "password: inputs.password.value, langue }" in corps_de("function renderAuth(")
+
+
+def test_language_choice_in_settings_is_saved_then_redraws_everything():
+    langue = corps_de("function panneauLangue(")
+    assert "disabled" not in langue and "optionsLangues()" in langue
+    # La langue n'est enregistrée que si son dictionnaire se charge ; puis tout l'écran (menu compris) est redessiné.
+    assert langue.index("lireDictionnaire(choisie)") < langue.index('"/auth/reglages"') < langue.index("renderShell()")
+    assert "langue: choisie" in langue
+
+
+def test_language_names_are_written_in_their_own_language():
+    assert '["he", "עברית"]' in SOURCE and '["ar", "العربية"]' in SOURCE and '["ru", "Русский"]' in SOURCE
+    assert "lang: code" in SOURCE[SOURCE.index("const optionsLangues"):][:200]
+
+
+def test_country_names_follow_the_language():
+    assert "new Intl.DisplayNames([langue], { type: \"region\" })" in corps_de("function nomPays(")
+    assert "nomPays(code)" in corps_de("function champTelephone(")
+
+
+# ---------- Droite à gauche ----------
+
+PROPRIETES_PHYSIQUES = re.compile(
+    r"(?<![\w-])(left|right)\s*:|(margin|padding|border)-(left|right)|border-(top|bottom)-(left|right)-radius"
+    r"|text-align:\s*(left|right)|float:\s*(left|right)")
+
+
+def test_css_uses_only_start_and_end_sides():
+    """Hébreu et arabe : dir="rtl" retourne la page entière, à condition que le CSS dise « début / fin »
+    (inline-start / inline-end) et jamais « gauche / droite ». Exceptions : les règles écrites pour [dir="rtl"]."""
+    sans_commentaires = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    for regle in re.findall(r"[^{}]+\{[^{}]*\}", sans_commentaires):
+        selecteur = regle.split("{")[0]
+        if '[dir="rtl"]' in selecteur:
+            continue
+        assert not PROPRIETES_PHYSIQUES.search(regle), regle.strip()
+        # Valeurs à 4 côtés (haut droite bas gauche) différentes à gauche et à droite : à écrire en « début / fin ».
+        for valeurs in re.findall(r"(?<![\w-])(?:margin|padding):\s*([^;}]+)", regle):
+            v = re.sub(r"\([^()]*\)", "()", valeurs).split()  # clamp(1rem, 3vw, 2.5rem) = une seule valeur
+            assert len(v) < 4 or v[1] == v[3], regle.strip()
+
+
+def test_rtl_mirrors_what_logical_sides_cannot():
+    assert '[dir="rtl"] .side { transform: translateX(100%); }' in CSS  # tiroir du menu, sur téléphone
+    assert CSS.index('[dir="rtl"] .side {') < CSS.index(".menu-ouvert .side {")  # ouvert : il doit rester visible
+    assert '[dir="rtl"] .plist button[aria-current="true"]' in CSS
+    # E-mails et numéros de téléphone restent de gauche à droite.
+    assert re.search(r'\[dir="rtl"\] input\[type=email\], \[dir="rtl"\] input\[type=tel\] \{ direction: ltr;', CSS)
+
+
+def test_inline_styles_use_only_start_and_end_sides():
+    for style in re.findall(r'style: "([^"]*)"', SOURCE):
+        assert not PROPRIETES_PHYSIQUES.search(style), style

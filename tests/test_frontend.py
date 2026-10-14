@@ -97,7 +97,8 @@ def test_phone_fields_ask_for_the_country():
         assert "champTelephone(" in corps and "tel.valeurs()" in corps, fonction
     debut = source.index("function champTelephone(")
     champ = source[debut:source.index("\n}\n", debut)]
-    assert "telephone_pays" in champ and '["IL", "Israël", 972]' in source and '["FR", "France", 33]' in source
+    # Noms des pays dans la langue de l'interface, fournis par le navigateur depuis l'étape 11.7 (test_langues).
+    assert "telephone_pays" in champ and '["IL", 972]' in source and '["FR", 33]' in source
     assert source.count('type: "tel"') == 1 and 'type: "tel"' in champ  # aucun numéro saisi sans son pays
     debut = source.index("async function viewPatient(")
     fiche = source[debut:source.index("\n}\n", debut)]

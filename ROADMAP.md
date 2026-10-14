@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **705 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **776 tests** (sans aucun service externe, ~5 à 7 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.7** (système de traduction + langue du médecin) ; 11.1 à 11.6 faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8** (traduction du reste de l'interface, écran par écran) ; 11.1 à 11.7 faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -767,7 +767,7 @@ Bloc A — réparer et consolider
   pas sous un serveur lancé : le bandeau n'apparaît jamais. L'outil de captures signale aussi désormais le message
   d'erreur affiché quand un écran ne s'ouvre pas, et vérifie qu'aucun bandeau n'apparaît avec un serveur à jour.
   6 tests, 614 ✓. Le vieux serveur a été arrêté (14/10) ; le relancer avec `uvicorn app.main:app --reload`.
-- [ ] **11.2 Consentement plus discret (D7, partie écran).** Une phrase juridique provisoire en petit **sous**
+- [x] **11.2 Consentement plus discret (D7, partie écran).** Une phrase juridique provisoire en petit **sous**
   « Démarrer l'enregistrement », champ « Nom complet du patient » dessous ; même règle et même vérification
   serveur (7.8 / 7.9) ; aussi pour « Importer un fichier » et « Coller le texte ». Captures.
   Fait : plus de bloc coloré en tête du panneau ; sous l'enregistreur (onglets → boutons → **consentement** →
@@ -781,7 +781,7 @@ Bloc A — réparer et consolider
   son nom complet ci-dessous ». Test statique de la disposition ; outil de captures : parcours `consentement`
   (champ sous le bouton, nom tapé → « ✓ Consentement recueilli ») ; captures regardées (grand écran, téléphone,
   sombre). 615 ✓. Le vieux serveur de 11.1 a été arrêté par Claude à la demande du propriétaire.
-- [ ] **11.3 Stockage de fichiers chiffrés.** Table des fichiers (chiffrés, liés au médecin et au patient, effacés en
+- [x] **11.3 Stockage de fichiers chiffrés.** Table des fichiers (chiffrés, liés au médecin et au patient, effacés en
   cascade, dans l'export RGPD), contrôle « vrai PDF », taille max, téléchargement protégé, journal. Socle de 11.4 et 11.10.
   Fait : table `fichiers` (médecin, patient, catégorie « consentement » / « document », nom et contenu **chiffrés**
   — nouveau type `EncryptedBytes` —, taille, date ; contenu en chargement différé : lister un dossier ne déchiffre
@@ -798,7 +798,7 @@ Bloc A — réparer et consolider
   dernière migration ; base créée sans Alembic ou vérification impossible = pas de fausse alerte) et l'interface
   affiche « ⚠️ La base de données n'est pas à jour : lancez « alembic upgrade head » » (vérifié : la vraie base
   locale était signalée avant la mise à jour, plus après). 26 tests, 641 ✓.
-- [ ] **11.4 PDF de consentement (D7, partie PDF).** Au clic « Démarrer » : consentement enregistré (date, heure,
+- [x] **11.4 PDF de consentement (D7, partie PDF).** Au clic « Démarrer » : consentement enregistré (date, heure,
   médecin, patient, texte juridique versionné, nom écrit) → PDF généré côté serveur ; rattaché à la consultation à
   sa création ; icône 📄 sur la consultation (et dans l'historique) qui l'ouvre ; enregistrement abandonné → le
   consentement reste daté sans consultation (traçabilité). Texte provisoire marqué « à valider par un avocat ».
@@ -819,7 +819,7 @@ Bloc A — réparer et consolider
   `pypdf`, ajouté aux dépendances de dev) ; outil de captures : parcours réel (faux micro → Terminer → Générer →
   « 📄 Consentement » → onglet du PDF) aux 5 affichages ; PDF d'exemple relu. ⚖️ À faire valider par l'avocat : le
   texte, la valeur du nom écrit comme signature, et l'engagement de confidentialité du prestataire d'IA (contrat).
-- [ ] **11.5 Téléphone avec le pays (D6).** Sélecteur de pays (indicatif) pour le patient et le cabinet, stockage
+- [x] **11.5 Téléphone avec le pays (D6).** Sélecteur de pays (indicatif) pour le patient et le cabinet, stockage
   international, contrôle de longueur par pays, migration des numéros existants, affichage lisible (+33 6 12 34 56 78).
   Fait : `app/telephones.py` avec `phonenumbers` 9.0.41 (portage de la bibliothèque de référence de Google : plan de
   numérotation de chaque pays). Règle **stricte** : un numéro n'est accepté que s'il existe pour le pays choisi
@@ -842,7 +842,7 @@ Bloc A — réparer et consolider
   Pas d'éval payante : la protection contre un pays deviné est dans le code, pas dans le prompt.
 
 Bloc B — Réglages et langues
-- [ ] **11.6 Icône ⚙️ Réglages en haut à gauche (D1).** Page « Réglages » : apparence (clair / sombre / automatique,
+- [x] **11.6 Icône ⚙️ Réglages en haut à gauche (D1).** Page « Réglages » : apparence (clair / sombre / automatique,
   appliqué tout de suite, retenu sur le compte), sécurité (mot de passe, 2FA, sessions : déplacés de « Mon compte »),
   langue (désactivée jusqu'à 11.7). Captures (clair, sombre, téléphone).
   Fait : bouton ⚙️ à droite de « MedScribe », en haut à gauche du menu (et dans la barre ☰ sur téléphone), en
@@ -858,12 +858,45 @@ Bloc B — Réglages et langues
   outil de captures : parcours `reglages` (vraie icône → Sombre → rechargement : toujours sombre → Automatique : suit
   l'appareil ; double authentification présente) aux 5 affichages ; captures regardées (clair, sombre, téléphone).
   À noter : le chat de Jarvis garde son propre ⚙️ (préférences de rédaction de l'IA, choix de 7.6).
-- [ ] **11.7 Système de traduction + langue du médecin (D1).** Langue enregistrée sur le compte, dictionnaires par
+- [x] **11.7 Système de traduction + langue du médecin (D1).** Langue enregistrée sur le compte, dictionnaires par
   langue, sens d'écriture droite-à-gauche, test qui refuse une clé manquante dans une langue. Premier écran traduit
   (connexion, menu, réglages) pour valider la mécanique. → **Q1**.
+  Fait : liste unique `app/langues.py` (fr, en, he, ar, ru, es ; hébreu et arabe de droite à gauche), colonne
+  `doctors.langue` (migration `c5d6e7f8a9b0` testée : montée, descente, `alembic check` ; base locale mise à jour après
+  sauvegarde), `PUT /api/auth/reglages` accepte `langue` et/ou `theme` (seuls les réglages envoyés changent), langue de
+  l'écran d'inscription gardée sur le nouveau compte. Interface : dictionnaires `static/langues/<code>.json` (112
+  phrases chacun, mêmes clés partout), `tr("cle", { variables })` avec pluriels selon la langue (`Intl.PluralRules` :
+  « 1 год / 2 года / 5 лет », six formes en arabe), français en secours si un fichier ne se charge pas. Langue avant
+  connexion : celle choisie sur l'appareil, sinon celle du navigateur ; choix 🌐 en bas des écrans de connexion, mot de
+  passe oublié et nouveau mot de passe ; après connexion, celle du compte l'emporte. Réglages → Langue : liste active
+  (noms écrits dans leur langue), dictionnaire chargé AVANT d'enregistrer, puis tout l'écran redessiné (menu compris) ;
+  « Traduction en cours : certains écrans sont encore en français » hors français. Traduits : connexion, inscription
+  (profil, téléphone), mot de passe oublié / nouveau, menu (recherche, liste des patients avec âge et sexe, compte),
+  Réglages complets (apparence, langue, double authentification, mot de passe), bandeaux d'alerte, messages de
+  session ; noms des pays du téléphone donnés par le navigateur dans la langue choisie (`Intl.DisplayNames`).
+  **Droite à gauche** : `dir="rtl"` sur la page ; tout le CSS réécrit en côtés « début / fin » (30 règles : menu,
+  compte, frise, agenda, notes, Jarvis...) : la page se retourne seule (menu à droite, Jarvis en bas à gauche, tiroir
+  du téléphone qui sort par la droite) ; e-mails et numéros restent de gauche à droite. Le ⚙️ « en haut à gauche » est
+  donc en haut à droite en hébreu et en arabe (côté du début de lecture, comme le veut l'usage). 71 tests, 776 ✓
+  (`test_langues.py` : clés identiques dans les 6 langues, aucune clé inutilisée ou calculée, variables `{nom}`
+  conservées, formes du pluriel exigées par langue, pas de texte resté en français, pas de caractère invisible, aucun
+  texte en dur dans les écrans traduits — vérifié : ce contrôle trouvait 100+ textes dans l'ancienne version —, CSS
+  sans gauche / droite). Outil de captures : navigateur en `fr-FR`, clé affichée ou traduction manquante = anomalie,
+  parcours `langue_hebreu` (Réglages → עברית, rechargement : toujours en hébreu et de droite à gauche),
+  `langue_hebreu_menu` (menu collé à droite, tiroir sur téléphone), `connexion_arabe` (choix 🌐 sans être connecté),
+  `retour_francais` (connexion : la langue du compte l'emporte ; retour au français) ; aucune anomalie aux 5
+  affichages ; captures regardées (hébreu grand écran et téléphone, arabe, sombre). Guillemets hébreux „…” remplacés
+  par "…" (usage des écrans en Israël), vu sur les captures.
 - [ ] **11.8 Traduction de toute l'interface (D1)**, écran par écran (accueil, agenda, fiche patient, consultation,
   Jarvis, mon compte), puis messages d'erreur du serveur, PDF et e-mails, et Jarvis qui répond dans la langue du
   médecin. Sous-étapes notées ici au fur et à mesure ; captures dans chaque langue (dont l'hébreu, de droite à gauche).
+  Repéré en 11.7, à traiter : dates et heures encore formatées en `fr-FR` (`fmtDate`, `fmtDay`, agenda, accueil) ;
+  constantes lues au chargement (`SEXES`, `JOURS_COURTS`...) à transformer en fonctions (le dictionnaire n'est pas
+  encore chargé à ce moment) ; « Mon compte » dit « ⚙️ Réglages, en haut à gauche » (faux en hébreu / arabe) ;
+  messages du serveur (connexion refusée, validations) encore en français, et `OTP_REQUIRED` compare le texte exact du
+  serveur : passer à un code d'erreur avant de traduire ; code postal (5 chiffres), RPPS et n° Assurance Maladie sont
+  propres à la France (un médecin en Israël ne peut pas s'inscrire) : à décider avec le propriétaire ; mettre à jour
+  `IDENTIQUES_PERMIS` de `test_langues.py` si un texte est vraiment le même qu'en français.
 
 Bloc C — l'IA multilingue et les documents
 - [ ] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;

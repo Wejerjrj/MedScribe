@@ -70,9 +70,7 @@ def test_settings_page_gathers_appearance_security_and_language():
         assert attendu in reglages, attendu
     apparence = corps_de(source, "function panneauApparence(")
     assert all(t in apparence for t in ('"auto"', '"clair"', '"sombre"', "/auth/reglages"))
-    langue = corps_de(source, "function panneauLangue(")
-    assert "disabled: true" in langue  # active à l'étape 11.7
-    assert 'h("bdi"' in langue  # hébreu et arabe : sinon les virgules de la liste se mélangent
+    assert "optionsLangues()" in corps_de(source, "function panneauLangue(")  # active depuis l'étape 11.7 (test_langues)
     compte = corps_de(source, "async function viewSecurity(")
     assert "passwordPanel(" not in compte and "2fa" not in compte and "Réglages" in compte
 

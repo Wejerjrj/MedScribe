@@ -51,7 +51,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     email = body.email.lower()
     if db.scalar(select(Doctor).where(Doctor.email == email)):
         raise HTTPException(409, "Un compte existe déjà avec cet e-mail.")
-    doctor = Doctor(email=email, password_hash=hash_password(body.password),
+    doctor = Doctor(email=email, password_hash=hash_password(body.password), langue=body.langue,
                     **body.model_dump(include=set(ProfilIn.model_fields)))
     db.add(doctor)
     try:
@@ -327,8 +327,9 @@ def update_profile(body: ProfilIn, db: Session = Depends(get_db), doctor: Doctor
 
 @router.put("/auth/reglages", response_model=DoctorOut)
 def update_reglages(body: ReglagesIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Réglages de l'application (étape 11.6) : retenus sur le compte, donc sur tous les appareils du médecin."""
-    for champ, valeur in body.model_dump().items():
+    """Réglages de l'application (étapes 11.6, 11.7) : retenus sur le compte, donc sur tous les appareils du médecin.
+    Seuls les réglages envoyés changent."""
+    for champ, valeur in body.model_dump(exclude_none=True).items():
         setattr(doctor, champ, valeur)
     audit.log(db, doctor.id, "update_reglages", "auth", doctor.id)
     db.commit()

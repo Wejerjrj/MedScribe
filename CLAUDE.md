@@ -58,9 +58,16 @@ Ce que fait l'application, et où :
   nom, `crypto.EncryptedBytes`, contenu différé), enregistrés uniquement par `fichiers.enregistrer` (vrai PDF,
   taille, nom nettoyé, journal), lus par `GET /api/fichiers/{id}` (même 404 pour un autre médecin ou un patient
   archivé), effacés avec le patient, dans l'export RGPD.
-- **Réglages** (`#/reglages`, `viewReglages`, `PUT /api/auth/reglages`) : thème (`doctors.theme`), langue (11.7),
-  double authentification et mot de passe. Mode sombre : le CSS ne lit QUE `data-theme` (posé par `appliquerTheme`),
-  jamais `prefers-color-scheme` directement (test).
+- **Réglages** (`#/reglages`, `viewReglages`, `PUT /api/auth/reglages`) : thème (`doctors.theme`), langue
+  (`doctors.langue`), double authentification et mot de passe. Mode sombre : le CSS ne lit QUE `data-theme` (posé par
+  `appliquerTheme`), jamais `prefers-color-scheme` directement (test).
+- **Langues** (étape 11.7 ; liste unique dans `app/langues.py` : fr, en, he, ar, ru, es) : textes de l'interface dans
+  `static/langues/<code>.json`, affichés par `tr("cle", { var })` dans `app.js` (pluriels par `Intl.PluralRules` :
+  `{one, few, many, other...}`). **Jamais de texte en dur dans un écran traduit** : ajouter la clé dans les 6 fichiers,
+  écrite en toutes lettres dans `tr("...")` (jamais calculée). `tests/test_langues.py` refuse une clé manquante, en
+  trop, inutilisée, une variable oubliée, un texte resté en français. Hébreu et arabe : `dir="rtl"` sur la page ; le
+  CSS n'utilise que des côtés début / fin (`inset-inline-start`, `margin-inline-end`, `text-align: start`...), jamais
+  left / right (test), sauf dans des règles `[dir="rtl"]`. Messages du serveur, PDF et Jarvis : encore en français (11.8).
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par
@@ -79,7 +86,7 @@ Ce que fait l'application, et où :
 - **Évals** : `evals/jarvis_eval.py` (44 scénarios, 44/44 le 14/10 ; chaque scénario = situation + message +
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
   `evals/run_eval.py` (comptes-rendus). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
-  simulées par `page.route`, faux micro de Chrome).
+  simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français).
 
 ## Nouvelles demandes du propriétaire
 Les écrire d'abord dans `ROADMAP.md` (nouvelle phase, étapes numérotées, en reprenant ses mots), poser une question

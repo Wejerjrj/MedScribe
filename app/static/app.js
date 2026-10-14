@@ -35,6 +35,62 @@ function appliquerTheme(choix) {
 ecranSombre.addEventListener("change", () => appliquerTheme(themeChoisi));
 try { appliquerTheme(localStorage.getItem("ms_theme")); } catch { appliquerTheme("auto"); }
 
+// ---------- Langues (étape 11.7) ----------
+// Les textes de l'interface sont dans static/langues/<code>.json : une clé par phrase, les mêmes clés dans toutes les
+// langues (un test refuse une clé manquante ou en trop). Même liste que app/langues.py. Les noms des langues sont
+// écrits dans leur propre langue, jamais traduits. Hébreu et arabe : de droite à gauche (dir="rtl" : le CSS
+// n'utilise que des côtés « début / fin », la page entière se retourne).
+const LANGUES = [["fr", "Français"], ["en", "English"], ["he", "עברית"], ["ar", "العربية"], ["ru", "Русский"], ["es", "Español"]];
+const DROITE_A_GAUCHE = ["he", "ar"];
+const dictionnaires = {};
+let langue = "fr", textes = {};
+
+// Texte de l'interface dans la langue choisie. « {nom} » est remplacé par vars.nom. Un texte qui dépend d'un nombre
+// a une forme par cas de la langue (« 1 an / 2 ans » ; le russe en a 4, l'arabe 6), choisie d'après vars.n.
+function tr(cle, vars = {}) {
+  let texte = textes[cle];
+  if (texte == null) { console.error("Texte sans traduction : " + cle); return cle; }
+  if (typeof texte === "object") texte = texte[new Intl.PluralRules(langue).select(vars.n)] || texte.other;
+  return texte.replace(/\{(\w+)\}/g, (tout, nom) => (nom in vars ? String(vars[nom]) : tout));
+}
+
+async function lireDictionnaire(code) {
+  if (!dictionnaires[code]) {
+    const r = await fetch(`/static/langues/${code}.json`);
+    if (!r.ok) throw new Error("Langue indisponible : " + code);
+    dictionnaires[code] = await r.json();
+  }
+  return dictionnaires[code];
+}
+
+// Avant la connexion : la langue choisie sur cet appareil, sinon celle du navigateur, sinon le français. Après :
+// celle du compte (Réglages).
+function langueDeLAppareil() {
+  let retenue = null;
+  try { retenue = localStorage.getItem("ms_langue"); } catch { /* stockage refusé : langue du navigateur */ }
+  const souhaits = [retenue, ...(navigator.languages || [navigator.language])].filter(Boolean)
+    .map((l) => l.slice(0, 2).toLowerCase());
+  return souhaits.find((s) => LANGUES.some(([code]) => code === s)) || "fr";
+}
+
+// Le français sert de base : un texte absent d'un dictionnaire (fichier qui ne se charge pas) reste lisible.
+async function appliquerLangue(code) {
+  if (!LANGUES.some(([c]) => c === code)) code = "fr";
+  let base = {}, choisis = {};
+  try { base = await lireDictionnaire("fr"); } catch { /* serveur injoignable : rien ne s'afficherait de toute façon */ }
+  if (code !== "fr") { try { choisis = await lireDictionnaire(code); } catch { code = "fr"; } }
+  textes = { ...base, ...choisis };
+  langue = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = DROITE_A_GAUCHE.includes(code) ? "rtl" : "ltr";
+  document.title = tr("page.titre");
+  try { localStorage.setItem("ms_langue", code); } catch { /* stockage refusé : sans conséquence */ }
+  afficherBandeau();
+}
+
+// Liste des langues (connexion, Réglages) : chaque nom dans sa langue et son sens d'écriture.
+const optionsLangues = () => LANGUES.map(([code, nom]) => h("option", { value: code, lang: code }, nom));
+
 // ---------- Utilitaires ----------
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -74,8 +130,8 @@ async function api(path, { method = "GET", json, form, blob } = {}) {
   else if (form) body = form;
   const r = await fetch("/api" + path, { method, headers, body });
   if (r.status === 401 && token) {
-    logout("Session expirée ou fermée, reconnectez-vous.", false); // jeton déjà invalide : rien à révoquer
-    throw new Error("Session expirée, reconnectez-vous.");
+    logout(tr("session.expiree_fermee"), false); // jeton déjà invalide : rien à révoquer
+    throw new Error(tr("session.expiree"));
   }
   if (!r.ok) {
     let d = "";
@@ -85,9 +141,9 @@ async function api(path, { method = "GET", json, form, blob } = {}) {
       // techniques et en anglais, de la bibliothèque restent remplacés par un message général.
       const nos = Array.isArray(j.detail) ? j.detail.map((e) => e.msg || "").filter((m) => m.startsWith("Value error, ")) : [];
       d = typeof j.detail === "string" ? j.detail
-        : nos.length ? nos.map((m) => m.slice("Value error, ".length)).join(" ") : "Certaines données sont invalides.";
+        : nos.length ? nos.map((m) => m.slice("Value error, ".length)).join(" ") : tr("erreur.donnees_invalides");
     } catch { /* corps vide */ }
-    throw new Error(d || "Erreur " + r.status);
+    throw new Error(d || tr("erreur.code", { code: r.status }));
   }
   if (blob) return r.blob();
   return r.status === 204 ? null : r.json();
@@ -120,19 +176,22 @@ function field(label, input, id) {
 // Téléphone avec le pays (étape 11.5). Le serveur vérifie le numéro pour CE pays et l'enregistre au format
 // international (+33612345678). Un mauvais pays donne un numéro valide mais faux (« 054 123 45 67 » existe en France
 // comme en Israël) : le pays reste donc toujours affiché à côté du numéro. Pas de drapeaux : Windows ne les dessine pas.
+// Noms des pays dans la langue de l'interface, fournis par le navigateur (Intl.DisplayNames, étape 11.7).
 const PAYS_TEL = [
-  ["FR", "France", 33], ["IL", "Israël", 972], ["BE", "Belgique", 32], ["CH", "Suisse", 41], ["LU", "Luxembourg", 352],
-  ["MC", "Monaco", 377], ["GP", "Guadeloupe", 590], ["MQ", "Martinique", 596], ["GF", "Guyane", 594],
-  ["RE", "La Réunion", 262], ["YT", "Mayotte", 262], ["PM", "Saint-Pierre-et-Miquelon", 508],
-  ["NC", "Nouvelle-Calédonie", 687], ["PF", "Polynésie française", 689], ["MA", "Maroc", 212], ["DZ", "Algérie", 213],
-  ["TN", "Tunisie", 216], ["SN", "Sénégal", 221], ["CI", "Côte d'Ivoire", 225], ["DE", "Allemagne", 49],
-  ["ES", "Espagne", 34], ["IT", "Italie", 39], ["PT", "Portugal", 351], ["NL", "Pays-Bas", 31], ["GB", "Royaume-Uni", 44],
-  ["US", "États-Unis", 1], ["CA", "Canada", 1], ["RU", "Russie", 7], ["UA", "Ukraine", 380],
+  ["FR", 33], ["IL", 972], ["BE", 32], ["CH", 41], ["LU", 352], ["MC", 377], ["GP", 590], ["MQ", 596], ["GF", 594],
+  ["RE", 262], ["YT", 262], ["PM", 508], ["NC", 687], ["PF", 689], ["MA", 212], ["DZ", 213], ["TN", 216], ["SN", 221],
+  ["CI", 225], ["DE", 49], ["ES", 34], ["IT", 39], ["PT", 351], ["NL", 31], ["GB", 44], ["US", 1], ["CA", 1], ["RU", 7],
+  ["UA", 380],
 ];
+function nomPays(code) {
+  try { return new Intl.DisplayNames([langue], { type: "region" }).of(code) || code; } catch { return code; }
+}
 function champTelephone(id, infos, brut, props = {}) {
-  const pays = h("select", { class: "tel-pays", "aria-label": "Pays du numéro" },
-    PAYS_TEL.map(([code, nom, indicatif]) => h("option", { value: code }, `${nom} (+${indicatif})`)),
-    h("option", { value: "" }, "Autre pays (écrire +indicatif)"));
+  // <bdi> impossible dans une <option> : l'indicatif est isolé par des marques de sens (sinon « +972 » devient
+  // « 972+ » en hébreu et en arabe).
+  const pays = h("select", { class: "tel-pays", "aria-label": tr("telephone.pays") },
+    PAYS_TEL.map(([code, indicatif]) => h("option", { value: code }, `${nomPays(code)} (⁦+${indicatif}⁩)`)),
+    h("option", { value: "" }, tr("telephone.autre_pays")));
   const connu = infos && PAYS_TEL.some(([code]) => code === infos.pays);
   pays.value = !infos ? "FR" : connu ? infos.pays : "";
   // Pays de la liste : le numéro tel qu'on le compose dans ce pays ; autre pays : sa forme internationale ; ancien
@@ -140,7 +199,7 @@ function champTelephone(id, infos, brut, props = {}) {
   const numero = h("input", { type: "tel", id, autocomplete: "tel", maxLength: 40, ...props,
     value: !infos ? (brut || "") : connu ? infos.national : infos.affiche });
   const alerte = !infos && brut
-    ? h("p", { class: "msg err", role: "note" }, "Numéro enregistré sans indicatif : choisissez son pays et vérifiez-le.")
+    ? h("p", { class: "msg err", role: "note" }, tr("telephone.sans_indicatif"))
     : null;
   return { el: h("div", {}, h("div", { class: "tel" }, pays, numero), alerte), numero,
     valeurs: () => ({ telephone: numero.value.trim() || null, telephone_pays: pays.value || null }) };
@@ -151,14 +210,13 @@ function champsProfil(d) {
   const input = (props, valeur) => h("input", { type: "text", value: valeur || "", ...props });
   const inputs = {
     full_name: input({ autocomplete: "name", required: true, maxLength: 120 }, d.full_name),
-    specialty: input({ required: true, maxLength: 80 }, d.specialty || "Médecine générale"),
+    specialty: input({ required: true, maxLength: 80 }, d.specialty || tr("profil.specialite_defaut")),
     adresse_cabinet: input({ autocomplete: "street-address", required: true, maxLength: 300 }, d.adresse_cabinet),
     code_postal: input({ autocomplete: "postal-code", inputMode: "numeric", required: true, pattern: "[0-9]{5}",
-      maxLength: 5, title: "Code postal : 5 chiffres" }, d.code_postal),
+      maxLength: 5, title: tr("profil.code_postal_aide") }, d.code_postal),
     ville: input({ autocomplete: "address-level2", required: true, maxLength: 100 }, d.ville),
-    rpps: input({ inputMode: "numeric", pattern: "[0-9]{11}", maxLength: 11, title: "Numéro RPPS : 11 chiffres" }, d.rpps),
-    numero_am: input({ pattern: "([0-9]{2}|2[ABab])[0-9]{7}", maxLength: 9,
-      title: "Numéro Assurance Maladie : 9 caractères (ex. 751234567)" }, d.numero_am),
+    rpps: input({ inputMode: "numeric", pattern: "[0-9]{11}", maxLength: 11, title: tr("profil.rpps_aide") }, d.rpps),
+    numero_am: input({ pattern: "([0-9]{2}|2[ABab])[0-9]{7}", maxLength: 9, title: tr("profil.am_aide") }, d.numero_am),
   };
   const tel = champTelephone("pf-tel", d.telephone_infos, d.telephone, { required: true });
   const valeurs = () => {
@@ -167,12 +225,14 @@ function champsProfil(d) {
     return { ...v, ...tel.valeurs() };
   };
   const champs = h("div", {},
-    h("div", { class: "grid2" }, field("Nom et prénom", inputs.full_name, "pf-nom"), field("Spécialité", inputs.specialty, "pf-spec")),
-    field("Adresse du cabinet", inputs.adresse_cabinet, "pf-adresse"),
-    h("div", { class: "grid2" }, field("Code postal", inputs.code_postal, "pf-cp"), field("Ville", inputs.ville, "pf-ville")),
-    h("div", {}, h("label", { for: "pf-tel" }, "Téléphone du cabinet"), tel.el),
-    h("div", { class: "grid2" }, field("N° RPPS (facultatif)", inputs.rpps, "pf-rpps"),
-      field("N° Assurance Maladie (facultatif)", inputs.numero_am, "pf-am")));
+    h("div", { class: "grid2" }, field(tr("profil.nom"), inputs.full_name, "pf-nom"),
+      field(tr("profil.specialite"), inputs.specialty, "pf-spec")),
+    field(tr("profil.adresse"), inputs.adresse_cabinet, "pf-adresse"),
+    h("div", { class: "grid2" }, field(tr("profil.code_postal"), inputs.code_postal, "pf-cp"),
+      field(tr("profil.ville"), inputs.ville, "pf-ville")),
+    h("div", {}, h("label", { for: "pf-tel" }, tr("profil.telephone")), tel.el),
+    h("div", { class: "grid2" }, field(tr("profil.rpps"), inputs.rpps, "pf-rpps"),
+      field(tr("profil.am"), inputs.numero_am, "pf-am")));
   return { champs, valeurs };
 }
 
@@ -193,7 +253,18 @@ function profilPanel() {
 }
 
 // ---------- Connexion ----------
-const OTP_REQUIRED = "Code de double authentification requis.";
+const OTP_REQUIRED = "Code de double authentification requis."; // texte du serveur, comparé tel quel (non traduit)
+
+// Langue des écrans de connexion (étape 11.7), en bas du formulaire : retenue sur cet appareil ; une fois connecté,
+// c'est celle du compte qui s'applique.
+function choixLangueConnexion(redessiner) {
+  const liste = h("select", { id: "f-langue", "aria-label": tr("connexion.langue"), onchange: async () => {
+    await appliquerLangue(liste.value);
+    redessiner();
+  } }, optionsLangues());
+  liste.value = langue;
+  return h("p", { class: "auth-langue" }, h("span", { "aria-hidden": "true" }, "🌐"), liste);
+}
 
 function renderAuth(mode = "login", notice = "") {
   $app.replaceChildren();
@@ -206,7 +277,7 @@ function renderAuth(mode = "login", notice = "") {
     otp: h("input", { type: "text", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 20 }),
   };
   // Champ de double authentification : caché tant que le serveur ne le demande pas (mot de passe correct, 2FA activée).
-  const otpField = field("Code de double authentification (ou code de secours)", inputs.otp, "f-otp");
+  const otpField = field(tr("connexion.code_2fa"), inputs.otp, "f-otp");
   otpField.hidden = true;
   const reg = mode === "register";
   const form = h("form", { class: "auth", onsubmit: async (e) => {
@@ -214,7 +285,7 @@ function renderAuth(mode = "login", notice = "") {
     try {
       if (reg) {
         await api("/auth/register", { method: "POST", json: {
-          ...profil.valeurs(), email: inputs.email.value, password: inputs.password.value } });
+          ...profil.valeurs(), email: inputs.email.value, password: inputs.password.value, langue } });
       }
       const params = new URLSearchParams({ username: inputs.email.value, password: inputs.password.value });
       if (!otpField.hidden && inputs.otp.value.trim()) params.set("otp", inputs.otp.value.trim());
@@ -226,25 +297,26 @@ function renderAuth(mode = "login", notice = "") {
       if (err.message === OTP_REQUIRED) { // message exact renvoyé par le serveur (routers/auth.py : CODE_REQUIS)
         otpField.hidden = false;
         inputs.otp.focus();
-        flash(msg, "Saisissez le code à 6 chiffres affiché par votre application d'authentification.");
+        flash(msg, tr("connexion.code_2fa_demande"));
       } else {
         flash(msg, err.message, "err");
       }
     }
   } },
   h("h1", {}, "MedScribe"),
-  h("p", { class: "lead" }, reg ? "Créez votre espace praticien." : "Connectez-vous à votre espace praticien."),
+  h("p", { class: "lead" }, reg ? tr("connexion.lead_inscription") : tr("connexion.lead")),
   reg && profil.champs,
-  reg && h("p", { class: "who" }, "Ces informations apparaissent en en-tête de vos PDF et dans les documents rédigés par Jarvis."),
-  field("E-mail", inputs.email, "f-email"),
-  field(reg ? "Mot de passe (10 caractères minimum)" : "Mot de passe", inputs.password, "f-pass"),
+  reg && h("p", { class: "who" }, tr("connexion.infos_profil")),
+  field(tr("connexion.email"), inputs.email, "f-email"),
+  field(reg ? tr("connexion.mot_de_passe_nouveau") : tr("commun.mot_de_passe"), inputs.password, "f-pass"),
   otpField,
   msg,
   h("div", { class: "row" },
-    h("button", { class: "btn", type: "submit" }, reg ? "Créer mon compte" : "Se connecter"),
+    h("button", { class: "btn", type: "submit" }, reg ? tr("connexion.creer_compte") : tr("connexion.se_connecter")),
     (reg || config.allow_registration) && h("button", { class: "btn ghost", type: "button", onclick: () => renderAuth(reg ? "login" : "register") },
-      reg ? "J'ai déjà un compte" : "Créer un compte")),
-  !reg && h("p", {}, h("button", { class: "btn ghost small", type: "button", onclick: renderForgot }, "Mot de passe oublié ?")));
+      reg ? tr("connexion.deja_compte") : tr("connexion.vers_inscription"))),
+  !reg && h("p", {}, h("button", { class: "btn ghost small", type: "button", onclick: renderForgot }, tr("connexion.oublie"))),
+  choixLangueConnexion(() => renderAuth(mode, notice)));
   $app.append(form);
 }
 
@@ -259,12 +331,13 @@ function renderForgot() {
       flash(msg, r.detail, "ok");
     } catch (err) { flash(msg, err.message, "err"); }
   } },
-    h("h1", {}, "Mot de passe oublié"),
-    h("p", { class: "lead" }, "Saisissez votre e-mail : vous recevrez un lien pour choisir un nouveau mot de passe."),
-    field("E-mail", email, "f-forgot"), msg,
+    h("h1", {}, tr("oubli.titre")),
+    h("p", { class: "lead" }, tr("oubli.lead")),
+    field(tr("connexion.email"), email, "f-forgot"), msg,
     h("div", { class: "row" },
-      h("button", { class: "btn", type: "submit" }, "Envoyer le lien"),
-      h("button", { class: "btn ghost", type: "button", onclick: () => renderAuth() }, "Retour à la connexion"))));
+      h("button", { class: "btn", type: "submit" }, tr("oubli.envoyer")),
+      h("button", { class: "btn ghost", type: "button", onclick: () => renderAuth() }, tr("oubli.retour"))),
+    choixLangueConnexion(renderForgot)));
 }
 
 // Page ouverte depuis le lien de l'e-mail : #/reinitialiser/<jeton> (après le « # » : jamais envoyé au serveur).
@@ -274,17 +347,18 @@ function renderReset(jeton) {
   const msg = h("p", { class: "msg", role: "alert" });
   $app.replaceChildren(h("form", { class: "auth", onsubmit: async (e) => {
     e.preventDefault();
-    if (nouveau.value !== confirmation.value) { flash(msg, "Les deux mots de passe ne correspondent pas.", "err"); return; }
+    if (nouveau.value !== confirmation.value) { flash(msg, tr("mdp.differents"), "err"); return; }
     try {
       await api("/auth/password/reset", { method: "POST", json: { token: jeton, new_password: nouveau.value } });
       history.replaceState(null, "", location.pathname); // le jeton (déjà consommé) disparaît de la barre d'adresse
-      renderAuth("login", "Mot de passe modifié : connectez-vous avec votre nouveau mot de passe.");
+      renderAuth("login", tr("reinit.fait"));
     } catch (err) { flash(msg, err.message, "err"); }
   } },
-    h("h1", {}, "Nouveau mot de passe"),
-    field("Nouveau mot de passe (10 caractères minimum)", nouveau, "f-reset1"),
-    field("Confirmez le nouveau mot de passe", confirmation, "f-reset2"), msg,
-    h("button", { class: "btn", type: "submit" }, "Enregistrer le nouveau mot de passe")));
+    h("h1", {}, tr("reinit.titre")),
+    field(tr("mdp.nouveau"), nouveau, "f-reset1"),
+    field(tr("mdp.confirmation"), confirmation, "f-reset2"), msg,
+    h("button", { class: "btn", type: "submit" }, tr("reinit.enregistrer")),
+    choixLangueConnexion(() => renderReset(jeton))));
 }
 
 function logout(notice = "", revoke = true) {
@@ -302,25 +376,26 @@ function logout(notice = "", revoke = true) {
 
 // ---------- Coque de l'application ----------
 function renderShell() {
-  const search = h("input", { type: "search", placeholder: "Rechercher un patient", "aria-label": "Rechercher un patient",
+  const search = h("input", { type: "search", placeholder: tr("menu.rechercher"), "aria-label": tr("menu.rechercher"),
     oninput: () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadPatients(search.value), 250); } });
-  
-  // Menu de gauche (étape 8.1) : toujours à gauche ; sur petit écran, il devient un tiroir ouvert par ☰.
+
+  // Menu de gauche (étape 8.1) : toujours à gauche (à droite en hébreu et en arabe) ; sur petit écran, il devient un
+  // tiroir ouvert par ☰.
   const menu = (ouvert) => document.querySelector(".shell").classList.toggle("menu-ouvert", ouvert);
   $app.replaceChildren(h("div", { class: "shell" },
     h("header", { class: "topbar" },
-      h("button", { class: "menu-btn", type: "button", "aria-label": "Ouvrir le menu", onclick: () => menu(true) }, "☰"),
+      h("button", { class: "menu-btn", type: "button", "aria-label": tr("menu.ouvrir"), onclick: () => menu(true) }, "☰"),
       marque(), boutonReglages(), compteMenu()),
-    h("nav", { class: "side", "aria-label": "Menu principal" },
+    h("nav", { class: "side", "aria-label": tr("menu.principal") },
       h("div", { class: "side-head" }, h("div", { class: "row side-marque" }, marque(), boutonReglages()),
-        h("button", { class: "menu-close", type: "button", "aria-label": "Fermer le menu", onclick: () => menu(false) }, "✕")),
+        h("button", { class: "menu-close", type: "button", "aria-label": tr("menu.fermer"), onclick: () => menu(false) }, "✕")),
       search,
       h("div", { class: "side-actions" },
-        h("button", { class: "btn side-new", onclick: () => { location.hash = "#/new"; } }, "+ Nouveau patient"),
+        h("button", { class: "btn side-new", onclick: () => { location.hash = "#/new"; } }, tr("menu.nouveau_patient")),
         // Agenda du mois (étape 9.3) : une petite icône, en évidence quand la page est ouverte (markActive).
-        h("button", { class: "side-agenda", id: "lien-agenda", type: "button", "aria-label": "Agenda du mois",
-          title: "Agenda du mois", onclick: () => { location.hash = "#/agenda"; } }, "📅")),
-      h("div", { class: "side-label", id: "plist-titre" }, "Patients"),
+        h("button", { class: "side-agenda", id: "lien-agenda", type: "button", "aria-label": tr("menu.agenda"),
+          title: tr("menu.agenda"), onclick: () => { location.hash = "#/agenda"; } }, "📅")),
+      h("div", { class: "side-label", id: "plist-titre" }, tr("menu.patients_titre")),
       h("ul", { class: "plist", id: "plist", "aria-labelledby": "plist-titre" })),
     h("div", { class: "voile", onclick: () => menu(false) }),
     // Compte du médecin : discret, en haut à droite (usage courant ; ce n'est pas ce qu'il consulte au quotidien).
@@ -334,24 +409,24 @@ function renderShell() {
 }
 
 // Réglages de l'application (étape 11.6), en haut à gauche à côté de « MedScribe » (menu, et barre ☰ sur téléphone).
-const boutonReglages = () => h("button", { class: "reglages-btn", type: "button", "aria-label": "Réglages",
-  title: "Réglages", onclick: () => { location.hash = "#/reglages"; } }, "⚙️");
+const boutonReglages = () => h("button", { class: "reglages-btn", type: "button", "aria-label": tr("menu.reglages"),
+  title: tr("menu.reglages"), onclick: () => { location.hash = "#/reglages"; } }, "⚙️");
 
 // « MedScribe » ramène à l'accueil, comme sur la plupart des sites.
-const marque = () => h("a", { class: "brand", href: "#/", title: "Retour à l'accueil" },
+const marque = () => h("a", { class: "brand", href: "#/", title: tr("menu.accueil") },
   h("span", { class: "brand-mark", "aria-hidden": "true" }, "M"), "MedScribe");
 
 // Menu du compte (en haut à droite) : nom du médecin, « Mon compte », « Déconnexion ». <details> natif : s'ouvre au
 // clic, se referme quand on clique ailleurs ou qu'on change de page.
 function compteMenu() {
   return h("details", { class: "compte" },
-    h("summary", { "aria-label": "Mon compte" },
+    h("summary", { "aria-label": tr("menu.mon_compte") },
       h("span", { class: "compte-init" }), h("span", { class: "compte-nom" })),
     h("div", { class: "compte-menu" },
       h("p", { class: "compte-id" }, h("strong", { class: "compte-nom" }), h("span", { class: "compte-spec" })),
-      h("button", { type: "button", onclick: () => { location.hash = "#/securite"; } }, "Mon compte"),
-      h("button", { type: "button", onclick: () => { location.hash = "#/reglages"; } }, "Réglages"),
-      h("button", { type: "button", onclick: () => logout() }, "Déconnexion")));
+      h("button", { type: "button", onclick: () => { location.hash = "#/securite"; } }, tr("menu.mon_compte")),
+      h("button", { type: "button", onclick: () => { location.hash = "#/reglages"; } }, tr("menu.reglages")),
+      h("button", { type: "button", onclick: () => logout() }, tr("menu.deconnexion"))));
 }
 
 // Photo du médecin si elle existe, sinon ses initiales (pastille du compte, page « Mon compte »).
@@ -370,7 +445,7 @@ async function chargerPhoto() {
 // Nom et photo du médecin dans le menu du compte (mis à jour quand il modifie son profil ou sa photo).
 function carteMedecin() {
   if (!me) return;
-  document.querySelectorAll(".compte-nom").forEach((el) => { el.textContent = "Dr " + me.full_name; });
+  document.querySelectorAll(".compte-nom").forEach((el) => { el.textContent = tr("medecin.titre", { nom: me.full_name }); });
   document.querySelectorAll(".compte-spec").forEach((el) => { el.textContent = me.specialty || ""; });
   document.querySelectorAll(".compte-init").forEach((el) => { el.replaceChildren(avatarMedecin("petit")); });
 }
@@ -387,7 +462,7 @@ function age(dateNaissance) {
   const n = new Date(dateNaissance + "T00:00:00"), auj = new Date();
   let a = auj.getFullYear() - n.getFullYear();
   if (auj.getMonth() < n.getMonth() || (auj.getMonth() === n.getMonth() && auj.getDate() < n.getDate())) a -= 1;
-  return a + " ans";
+  return tr("age.ans", { n: a });
 }
 
 async function loadPatients(q = "") {
@@ -397,13 +472,15 @@ async function loadPatients(q = "") {
   try {
     const patients = await api("/patients?q=" + encodeURIComponent(q));
     if (seq !== listSeq) return; // une recherche plus récente a été lancée entre-temps
-    document.getElementById("plist-titre").textContent = q ? `Résultats (${patients.length})` : `Patients (${patients.length})`;
+    document.getElementById("plist-titre").textContent = q ? tr("menu.resultats", { n: patients.length })
+      : tr("menu.patients_nombre", { n: patients.length });
     list.replaceChildren(...patients.map((p) => h("li", {},
       h("button", { type: "button", "data-id": p.id, onclick: () => { location.hash = "#/p/" + p.id; } },
         h("span", { class: "avatar", "aria-hidden": "true" }, initiales(p)),
         h("span", { class: "pl-txt" }, h("span", { class: "pl-nom" }, `${p.nom.toUpperCase()} ${p.prenom}`),
-          h("span", { class: "pl-meta" }, [age(p.date_naissance), { F: "Femme", M: "Homme" }[p.sexe]].filter(Boolean).join(" · ")))))));
-    if (!patients.length) list.append(h("li", { class: "who" }, q ? "Aucun résultat." : "Aucun patient pour l'instant."));
+          h("span", { class: "pl-meta" }, [age(p.date_naissance), { F: tr("sexe.femme"), M: tr("sexe.homme") }[p.sexe]]
+            .filter(Boolean).join(" · ")))))));
+    if (!patients.length) list.append(h("li", { class: "who" }, q ? tr("menu.aucun_resultat") : tr("menu.aucun_patient")));
     markActive();
   } catch (e) { if (seq === listSeq) list.replaceChildren(h("li", { class: "msg err" }, e.message)); }
 }
@@ -717,7 +794,7 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
   h("div", { class: "row fenetre-actions" },
     h("button", { class: "btn", type: "submit" }, rdv ? "Enregistrer" : "Ajouter le rendez-vous"),
     h("button", { class: "btn ghost", type: "button", onclick: fermer }, "Fermer"),
-    rdv && h("button", { class: "btn danger", type: "button", style: "margin-left:auto", onclick: async () => {
+    rdv && h("button", { class: "btn danger", type: "button", style: "margin-inline-start:auto", onclick: async () => {
       if (!confirm(`Annuler le rendez-vous de ${rdv.patient} (${heureDe(rdv.debut)}) ?`)) return;
       try { await api("/rdv/" + rdv.id, { method: "DELETE" }); await apres(); } catch (err) { flash(msg, err.message, "err"); }
     } }, "Annuler le rendez-vous"))));
@@ -779,23 +856,23 @@ function passwordPanel() {
   const confirmation = h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 10 });
   const msg = h("p", { class: "msg", role: "alert" });
   return h("section", { class: "panel" },
-    h("h3", {}, "Mot de passe"),
+    h("h3", {}, tr("mdp.titre")),
     h("form", { onsubmit: async (e) => {
       e.preventDefault();
-      if (nouveau.value !== confirmation.value) { flash(msg, "Les deux nouveaux mots de passe ne correspondent pas.", "err"); return; }
+      if (nouveau.value !== confirmation.value) { flash(msg, tr("mdp.differents"), "err"); return; }
       try {
         const t = await api("/auth/password", { method: "POST",
           json: { current_password: actuel.value, new_password: nouveau.value } });
         token = t.access_token; sessionStorage.setItem("ms_token", token); // les autres sessions sont fermées
         actuel.value = nouveau.value = confirmation.value = "";
-        flash(msg, "Mot de passe modifié. Vos autres sessions ont été fermées.", "ok");
+        flash(msg, tr("mdp.change"), "ok");
       } catch (err) { flash(msg, err.message, "err"); }
     } },
-      field("Mot de passe actuel", actuel, "pw-actuel"),
-      h("div", { class: "grid2" }, field("Nouveau mot de passe (10 caractères minimum)", nouveau, "pw-nouveau"),
-        field("Confirmez le nouveau mot de passe", confirmation, "pw-confirm")),
+      field(tr("mdp.actuel"), actuel, "pw-actuel"),
+      h("div", { class: "grid2" }, field(tr("mdp.nouveau"), nouveau, "pw-nouveau"),
+        field(tr("mdp.confirmation"), confirmation, "pw-confirm")),
       msg,
-      h("button", { class: "btn", type: "submit" }, "Changer le mot de passe")));
+      h("button", { class: "btn", type: "submit" }, tr("mdp.changer"))));
 }
 
 // En-tête de « Mon compte » : la photo du médecin en grand, en haut à gauche, et de quoi la changer.
@@ -836,40 +913,52 @@ async function viewSecurity(main) {
     await archivesPanel());
 }
 
-// Réglages de l'application (étape 11.6) : apparence, langue, sécurité. D'autres réglages viendront s'y ajouter.
+// Réglages de l'application (étapes 11.6, 11.7) : apparence, langue, sécurité. D'autres réglages viendront s'y ajouter.
 async function viewReglages(main) {
-  me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème)
-  main.append(enTete("Réglages", "Apparence, langue et sécurité de votre compte."),
+  me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
+  main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
     panneauApparence(), panneauLangue(),
-    h("h2", { class: "titre-section" }, "Sécurité"), panneau2FA(), passwordPanel(),
-    h("p", { class: "who" }, "Profil professionnel, photo et archives : « Mon compte » (menu en haut à droite). "
-      + "Préférences de rédaction de l'IA : bouton ⚙️ du chat de Jarvis."));
+    h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
+    h("p", { class: "who" }, tr("reglages.ailleurs")));
 }
 
 function panneauApparence() {
   const msg = h("p", { class: "msg", role: "status" });
-  const CHOIX = [["auto", "Automatique", "comme l'appareil"], ["clair", "Clair", ""], ["sombre", "Sombre", ""]];
+  const CHOIX = [["auto", tr("apparence.auto"), tr("apparence.auto_precision")], ["clair", tr("apparence.clair"), ""],
+    ["sombre", tr("apparence.sombre"), ""]];
   const marquer = () => boutons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.choix === themeChoisi)));
   const boutons = CHOIX.map(([valeur, libelle, precision]) => h("button", { type: "button", class: "choix-theme",
     "data-choix": valeur, onclick: async () => {
       const avant = themeChoisi;
       appliquerTheme(valeur); marquer(); // appliqué tout de suite, retenu sur le compte ensuite
-      try { await api("/auth/reglages", { method: "PUT", json: { theme: valeur } }); me.theme = valeur; flash(msg, "Apparence enregistrée.", "ok"); }
+      try { await api("/auth/reglages", { method: "PUT", json: { theme: valeur } }); me.theme = valeur; flash(msg, tr("apparence.enregistree"), "ok"); }
       catch (e) { appliquerTheme(avant); marquer(); flash(msg, e.message, "err"); }
     } }, libelle, precision && h("span", { class: "who" }, ` (${precision})`)));
   marquer();
-  return h("section", { class: "panel" }, h("h3", {}, "Apparence"),
-    h("p", { class: "who" }, "Retenue sur votre compte : la même sur tous vos appareils."),
-    h("div", { class: "row choix-groupe", role: "group", "aria-label": "Thème de l'application" }, boutons), msg);
+  return h("section", { class: "panel" }, h("h3", {}, tr("apparence.titre")),
+    h("p", { class: "who" }, tr("apparence.aide")),
+    h("div", { class: "row choix-groupe", role: "group", "aria-label": tr("apparence.groupe") }, boutons), msg);
 }
 
-// Langue (active à l'étape 11.7) : visible dès maintenant pour annoncer les langues prévues.
+// Langue (étape 11.7) : retenue sur le compte. Le dictionnaire est chargé AVANT d'enregistrer (une langue qui ne se
+// charge pas n'est pas enregistrée), puis tout l'écran est redessiné dans la nouvelle langue, menu compris.
 function panneauLangue() {
-  return h("section", { class: "panel" }, h("h3", {}, "Langue"),
-    field("Langue de l'application", h("select", { disabled: true }, h("option", {}, "Français")), "r-langue"),
-    // <bdi> : chaque nom garde son sens d'écriture (hébreu et arabe de droite à gauche) sans mélanger les virgules.
-    h("p", { class: "who" }, "Bientôt : ",
-      ["English", "עברית", "العربية", "Русский", "Español"].flatMap((nom, i) => [i ? ", " : "", h("bdi", {}, nom)]), "."));
+  const msg = h("p", { class: "msg", role: "alert" });
+  const liste = h("select", { onchange: async () => {
+    const choisie = liste.value;
+    try {
+      await lireDictionnaire(choisie);
+      me = await api("/auth/reglages", { method: "PUT", json: { langue: choisie } });
+      await appliquerLangue(me.langue);
+      renderShell();
+    } catch (e) { liste.value = langue; flash(msg, e.message, "err"); }
+  } }, optionsLangues());
+  liste.value = langue;
+  return h("section", { class: "panel" }, h("h3", {}, tr("langue.titre")),
+    field(tr("langue.application"), liste, "r-langue"),
+    h("p", { class: "who" }, tr("langue.aide")),
+    langue !== "fr" && h("p", { class: "who" }, tr("langue.en_cours")),
+    msg);
 }
 
 // Double authentification (étape 6.3b), dans les Réglages depuis l'étape 11.6.
@@ -879,31 +968,30 @@ function panneau2FA() {
 
   const showCodes = (codes) => {
     // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).
-    const texte = "Codes de secours MedScribe (" + me.email + ")\nChaque code ne fonctionne qu'une seule fois.\n\n" +
+    const texte = tr("double_auth.fichier_titre", { email: me.email }) + "\n" + tr("double_auth.fichier_regle") + "\n\n" +
       codes.join("\n") + "\n";
     panel.replaceChildren(
-      h("h3", {}, "✅ Double authentification activée"),
-      h("p", {}, "Conservez ces codes de secours en lieu sûr (papier, gestionnaire de mots de passe). Chacun permet de " +
-        "vous connecter une fois si vous perdez votre téléphone. Ils ne seront plus jamais affichés."),
+      h("h3", {}, tr("double_auth.activee_titre")),
+      h("p", {}, tr("double_auth.codes_conseil")),
       h("ul", { class: "codes" }, codes.map((c) => h("li", {}, c))),
       h("div", { class: "row" },
         h("button", { class: "btn ghost", type: "button",
-          onclick: () => download(new Blob([texte], { type: "text/plain" }), "medscribe-codes-de-secours.txt") },
-          "Télécharger les codes"),
-        h("button", { class: "btn", type: "button", onclick: () => route() }, "J'ai conservé mes codes")));
+          onclick: () => download(new Blob([texte], { type: "text/plain" }), tr("double_auth.fichier_nom")) },
+          tr("double_auth.telecharger")),
+        h("button", { class: "btn", type: "button", onclick: () => route() }, tr("double_auth.conserves"))));
   };
 
   const showSetup = async () => {
     const s = await api("/auth/2fa/setup", { method: "POST" });
     const code = h("input", { type: "text", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 6, required: true });
     panel.replaceChildren(
-      h("h3", {}, "Activer la double authentification"),
+      h("h3", {}, tr("double_auth.activer_titre")),
       h("ol", {},
-        h("li", {}, "Installez une application d'authentification sur votre téléphone (Google Authenticator, Microsoft Authenticator...)."),
-        h("li", {}, "Scannez ce QR code avec l'application :"),
+        h("li", {}, tr("double_auth.etape_installer")),
+        h("li", {}, tr("double_auth.etape_scanner")),
       ),
-      h("img", { class: "qr", src: s.qr_code, alt: "QR code de configuration de la double authentification" }),
-      h("p", { class: "who" }, "Impossible de scanner ? Saisissez cette clé dans l'application : ", h("code", { class: "secret" }, s.secret)),
+      h("img", { class: "qr", src: s.qr_code, alt: tr("double_auth.qr") }),
+      h("p", { class: "who" }, tr("double_auth.cle"), h("code", { class: "secret" }, s.secret)),
       h("form", { onsubmit: async (e) => {
         e.preventDefault();
         try {
@@ -913,32 +1001,30 @@ function panneau2FA() {
         }
         catch (err) { flash(msg, err.message, "err"); }
       } },
-        field("3. Saisissez le code à 6 chiffres affiché par l'application", code, "s-code"),
+        field(tr("double_auth.etape_code"), code, "s-code"),
         msg,
         h("div", { class: "row" },
-          h("button", { class: "btn", type: "submit" }, "Activer"),
-          h("button", { class: "btn ghost", type: "button", onclick: () => route() }, "Annuler"))));
+          h("button", { class: "btn", type: "submit" }, tr("double_auth.activer")),
+          h("button", { class: "btn ghost", type: "button", onclick: () => route() }, tr("commun.annuler")))));
     code.focus();
   };
 
   if (!me.totp_enabled) {
     panel.append(
-      h("h3", {}, "Double authentification : désactivée"),
-      h("p", {}, "Protégez l'accès aux dossiers de vos patients : en plus du mot de passe, un code à 6 chiffres affiché " +
-        "par votre téléphone sera demandé à chaque connexion. Fortement recommandé pour des données de santé."),
+      h("h3", {}, tr("double_auth.etat_desactivee")),
+      h("p", {}, tr("double_auth.desactivee_texte")),
       msg,
       h("button", { class: "btn", type: "button", onclick: async () => {
         try { await showSetup(); } catch (err) { flash(msg, err.message, "err"); }
-      } }, "Activer la double authentification"));
+      } }, tr("double_auth.activer_bouton")));
     return panel;
   }
 
   const password = h("input", { type: "password", autocomplete: "current-password", required: true });
   const code = h("input", { type: "text", autocomplete: "one-time-code", maxLength: 20, required: true });
   panel.append(
-    h("h3", {}, "Double authentification : ✅ activée"),
-    h("p", {}, "Un code est demandé à chaque connexion. Pour la désactiver, confirmez votre mot de passe et un code " +
-      "(ou un code de secours)."),
+    h("h3", {}, tr("double_auth.etat_activee")),
+    h("p", {}, tr("double_auth.activee_texte")),
     h("form", { onsubmit: async (e) => {
       e.preventDefault();
       try {
@@ -946,9 +1032,10 @@ function panneau2FA() {
         route();
       } catch (err) { flash(msg, err.message, "err"); }
     } },
-      h("div", { class: "grid2" }, field("Mot de passe", password, "s-pass"), field("Code ou code de secours", code, "s-otp")),
+      h("div", { class: "grid2" }, field(tr("commun.mot_de_passe"), password, "s-pass"),
+        field(tr("double_auth.code_ou_secours"), code, "s-otp")),
       msg,
-      h("button", { class: "btn danger", type: "submit" }, "Désactiver la double authentification")));
+      h("button", { class: "btn danger", type: "submit" }, tr("double_auth.desactiver"))));
   return panel;
 }
 
@@ -1424,7 +1511,7 @@ function medsField(arr, locked) {
     });
 
     if (!locked) {
-      const errSpan = h("span", { class: "msg err", style: "display:none; font-size: 0.85em; margin-left: 10px;" }, "Médicament introuvable.");
+      const errSpan = h("span", { class: "msg err", style: "display:none; font-size: 0.85em; margin-inline-start: 10px;" }, "Médicament introuvable.");
       
       const inputNom = h("input", { 
         type: "text", 
@@ -2072,7 +2159,7 @@ setInterval(async () => {
   const idleMin = config.idle_minutes || 15;
   if (now - lastActivity > idleMin * 60000) {
     // Écran laissé ouvert dans le cabinet : on ferme la session pour protéger les dossiers.
-    logout(`Session fermée après ${idleMin} minutes d'inactivité, pour protéger les dossiers de vos patients.`);
+    logout(tr("session.inactivite", { n: idleMin }));
     return;
   }
   if (now - lastRefresh > 5 * 60000 && now - lastActivity < 5 * 60000) {
@@ -2083,33 +2170,42 @@ setInterval(async () => {
   }
 }, 30000);
 
-async function boot() {
-  try { config = await (await fetch("/api/config")).json(); } catch { config = {}; }
+// Bandeau d'alertes en haut de page, redessiné par appliquerLangue (il suit la langue de l'interface).
+function afficherBandeau() {
   const alertes = [];
   // Étape 11.1 : un serveur qui ne confirme pas que son code est à jour (lancé avant une mise à jour sans --reload, ou
   // trop ancien pour le savoir) sert cette interface avec une API périmée → écrans cassés. On le dit clairement.
-  if ("demo" in config && config.code_a_jour !== true) {
-    alertes.push("⚠️ Le serveur tourne avec une ancienne version du code : redémarrez-le pour éviter des erreurs. ");
-  }
+  if ("demo" in config && config.code_a_jour !== true) alertes.push(tr("bandeau.ancien_code"));
   // Étape 11.3 : base restée à une ancienne migration → tables ou colonnes manquantes, pages en erreur.
-  if (config.base_a_jour === false) {
-    alertes.push("⚠️ La base de données n'est pas à jour : lancez « alembic upgrade head » puis redémarrez le serveur. ");
-  }
+  if (config.base_a_jour === false) alertes.push(tr("bandeau.base"));
   if (config.demo) {
-    alertes.push("Mode démo : données fictives uniquement" + (config.llm_backend === "stub" ? ", IA simulée. " : ". ")
-      + (config.demo_email ? `Identifiants : ${config.demo_email} / ${config.demo_password}. ` : "") + "Ne saisissez aucune information réelle.");
+    alertes.push(tr("bandeau.demo"));
+    if (config.llm_backend === "stub") alertes.push(tr("bandeau.ia_simulee"));
+    if (config.demo_email) {
+      alertes.push(tr("bandeau.identifiants", { email: config.demo_email, mot_de_passe: config.demo_password }));
+    }
+    alertes.push(tr("bandeau.rien_de_reel"));
   }
-  if (alertes.length) {
-    $banner.hidden = false;
-    $banner.textContent = alertes.join("");
-    // Le menu fixe se place sous le bandeau (sa hauteur change selon la largeur de l'écran).
-    const mesurer = () => document.documentElement.style.setProperty("--bandeau", $banner.offsetHeight + "px");
-    mesurer(); window.addEventListener("resize", mesurer);
-  }
+  $banner.hidden = !alertes.length;
+  $banner.textContent = alertes.join(" ");
+  mesurerBandeau();
+}
+// Le menu fixe se place sous le bandeau (sa hauteur change selon la largeur de l'écran et la langue).
+const mesurerBandeau = () => document.documentElement.style.setProperty("--bandeau", $banner.offsetHeight + "px");
+window.addEventListener("resize", mesurerBandeau);
+
+async function boot() {
+  try { config = await (await fetch("/api/config")).json(); } catch { config = {}; }
+  await appliquerLangue(langueDeLAppareil()); // avant tout texte affiché
   const reset = /^#\/reinitialiser\/([\w-]+)$/.exec(location.hash); // lien « mot de passe oublié » reçu par e-mail
   if (reset) { renderReset(reset[1]); return; }
   if (token) {
-    try { me = await api("/auth/me"); renderShell(); return; } catch { token = null; sessionStorage.removeItem("ms_token"); }
+    try {
+      me = await api("/auth/me");
+      await appliquerLangue(me.langue); // la langue du compte l'emporte sur celle de l'appareil
+      renderShell();
+      return;
+    } catch { token = null; sessionStorage.removeItem("ms_token"); }
   }
   renderAuth();
 }

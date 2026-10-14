@@ -32,6 +32,8 @@ class Doctor(Base):
     prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
     # Réglages (étape 11.6) : « auto » (comme l'appareil) | « clair » | « sombre ».
     theme: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")
+    # Langue de l'application (étape 11.7) : un code de app/langues.py (« fr », « he »...).
+    langue: Mapped[str] = mapped_column(String(5), default="fr", server_default="fr")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")

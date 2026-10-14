@@ -3,6 +3,7 @@
 'length') » dans l'historique des consultations : l'API d'avant 7.1 ne renvoyait pas les compléments).
 Le serveur dit donc si son code Python a changé sur le disque depuis son lancement, et l'interface le signale."""
 
+import json
 import re
 from pathlib import Path
 
@@ -66,19 +67,23 @@ def test_database_created_without_alembic_is_not_a_false_alarm(client):
     assert client.get("/api/config").json()["base_a_jour"] is True
 
 
-def test_interface_warns_when_the_database_is_outdated():
+def bandeau() -> str:
+    """Le bandeau d'alertes (fonction redessinée dans la langue de l'interface depuis l'étape 11.7)."""
     source = (STATIC / "app.js").read_text(encoding="utf-8")
-    debut = source.index("async function boot(")
-    corps = source[debut:source.index("\n}\n", debut)]
-    assert "config.base_a_jour === false" in corps and "alembic upgrade head" in corps
+    debut = source.index("function afficherBandeau(")
+    return source[debut:source.index("\n}\n", debut)]
+
+
+def test_interface_warns_when_the_database_is_outdated():
+    assert 'config.base_a_jour === false) alertes.push(tr("bandeau.base"))' in bandeau()
+    for code in ("fr", "en", "he"):  # la commande reste écrite telle quelle, quelle que soit la langue
+        textes = json.loads((STATIC / "langues" / f"{code}.json").read_text(encoding="utf-8"))
+        assert "alembic upgrade head" in textes["bandeau.base"], code
 
 
 def test_interface_warns_when_the_server_is_outdated():
     """Un serveur trop ancien ne connaît pas `code_a_jour` : l'absence de confirmation déclenche aussi l'alerte."""
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
-    debut = source.index("async function boot(")
-    corps = source[debut:source.index("\n}\n", debut)]
-    assert "config.code_a_jour !== true" in corps
+    assert 'config.code_a_jour !== true) alertes.push(tr("bandeau.ancien_code"))' in bandeau()
 
 
 def test_consultation_screen_survives_missing_lists():

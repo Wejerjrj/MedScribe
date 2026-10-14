@@ -25,6 +25,15 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .auth { max-width: 380px; margin: 8vh auto; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 2rem; }
 .auth h1 { font-size: 1.9rem; color: var(--accent); }
 .auth p.lead { color: var(--muted); margin: 0 0 1.25rem; }
+/* Langue des écrans de connexion (étape 11.7), en bas du formulaire */
+.auth-langue { display: flex; align-items: center; gap: .45rem; margin: 1.1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--line); }
+.auth-langue select { width: auto; font-size: .9rem; padding: .3rem .5rem; }
+
+/* Hébreu et arabe (étape 11.7) : la page entière se retourne, car tout ce fichier n'utilise que des côtés « début /
+   fin » (inline-start / inline-end), jamais gauche / droite — un test le vérifie. Restent de gauche à droite : e-mails,
+   numéros de téléphone, clés et codes de double authentification. */
+[dir="rtl"] input[type=email], [dir="rtl"] input[type=tel] { direction: ltr; text-align: right; }
+[dir="rtl"] .secret, [dir="rtl"] .codes { direction: ltr; }
 
 /* Mise en page (étape 8.1) : menu de gauche fixe et sombre + contenu. Petit écran : le menu devient un tiroir (☰). */
 :root {
@@ -36,7 +45,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-content: start; min-height: 100vh; }
 .topbar { display: none; }
 .side { position: sticky; top: var(--bandeau, 0px); height: calc(100vh - var(--bandeau, 0px)); background: var(--nav-bg); color: var(--nav-ink); padding: 1rem .85rem;
-        display: flex; flex-direction: column; gap: .7rem; border-right: 1px solid var(--nav-line); }
+        display: flex; flex-direction: column; gap: .7rem; border-inline-end: 1px solid var(--nav-line); }
 .side-head { display: flex; justify-content: space-between; align-items: center; padding: .1rem .25rem .3rem; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 700; font-size: 1.15rem; }
 .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
@@ -64,10 +73,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .titre-section { margin: 1.6rem 0 .6rem; font-size: 1.1rem; }
 .side-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--nav-muted); padding: .35rem .35rem 0; }
 .plist { list-style: none; margin: 0 -.35rem; padding: 0 .35rem; overflow-y: auto; flex: 1; }
-.plist button { width: 100%; display: flex; align-items: center; gap: .65rem; text-align: left; background: none; border: 0;
+.plist button { width: 100%; display: flex; align-items: center; gap: .65rem; text-align: start; background: none; border: 0;
                 color: inherit; padding: .45rem .5rem; border-radius: 8px; cursor: pointer; }
 .plist button:hover { background: var(--nav-hover); }
 .plist button[aria-current="true"] { background: var(--nav-active); box-shadow: inset 3px 0 0 var(--accent); }
+[dir="rtl"] .plist button[aria-current="true"] { box-shadow: inset -3px 0 0 var(--accent); }
 .plist .who, .plist .msg { color: var(--nav-muted); padding: .4rem; }
 .avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: .78rem;
           font-weight: 700; text-transform: uppercase; background: rgba(79, 179, 191, .22); color: var(--nav-ink); }
@@ -79,7 +89,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 /* Compte du médecin : en petit, en haut à droite */
 .barre-haut { display: flex; justify-content: flex-end; padding: .9rem clamp(1rem, 3vw, 2.5rem) 0; max-width: 1240px; }
 .compte { position: relative; }
-.compte summary { list-style: none; display: flex; align-items: center; gap: .5rem; cursor: pointer; padding: .3rem .6rem .3rem .3rem;
+.compte summary { list-style: none; display: flex; align-items: center; gap: .5rem; cursor: pointer; padding: .3rem; padding-inline-end: .6rem;
                   border-radius: 99px; border: 1px solid var(--line); background: var(--paper); font-size: .85rem; }
 .compte summary::-webkit-details-marker { display: none; }
 .compte summary:hover, .compte[open] summary { border-color: var(--accent); }
@@ -91,11 +101,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .compte-tete .who { margin: .2rem 0 0; }
 .brand { color: inherit; text-decoration: none; }
 .brand:hover { opacity: .85; }
-.compte-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 300; min-width: 220px; background: var(--paper);
+.compte-menu { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 300; min-width: 220px; background: var(--paper);
                color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .15); padding: .4rem; }
 .compte-id { display: flex; flex-direction: column; margin: 0; padding: .5rem .6rem .6rem; border-bottom: 1px solid var(--line); font-size: .88rem; }
 .compte-id span { color: var(--muted); font-size: .8rem; }
-.compte-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: .5rem .6rem; border-radius: 6px; cursor: pointer; }
+.compte-menu button { display: block; width: 100%; text-align: start; background: none; border: 0; padding: .5rem .6rem; border-radius: 6px; cursor: pointer; }
 .compte-menu button:hover { background: var(--bg); }
 /* Accueil : frise des prochains rendez-vous (étape 9.2) */
 .rdv-panel { max-width: 860px; }
@@ -104,19 +114,19 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .rdv-tete .who { margin: .15rem 0 0; }
 .frise { list-style: none; margin: 0; padding: 0; }
 .frise-item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 1rem; position: relative; }
-.frise-item::before { content: ""; position: absolute; left: 78px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.frise-item::before { content: ""; position: absolute; inset-inline-start: 78px; top: 0; bottom: 0; width: 2px; background: var(--line); }
 .frise-item:first-child::before { top: 1.6rem; } .frise-item:last-child::before { bottom: calc(100% - 1.6rem); }
 .frise-heure { display: flex; flex-direction: column; align-items: flex-end; padding-top: 1.05rem; }
 .frise-heure strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .frise-heure span { font-size: .75rem; color: var(--muted); }
-.frise-carte { position: relative; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: .4rem 0 .4rem 1.1rem;
+.frise-carte { position: relative; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: .4rem 0; margin-inline-start: 1.1rem;
                padding: .7rem .85rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
-.frise-carte::before { content: ""; position: absolute; left: calc(-1.1rem - 6px); top: 1.25rem; width: 10px; height: 10px;
+.frise-carte::before { content: ""; position: absolute; inset-inline-start: calc(-1.1rem - 6px); top: 1.25rem; width: 10px; height: 10px;
                        border-radius: 50%; background: var(--paper); border: 2px solid var(--line); }
 .frise-item.actif .frise-carte { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .frise-item.actif .frise-carte::before { background: var(--accent); border-color: var(--accent); }
 .frise-ouvrir { flex: 1; min-width: 180px; display: flex; align-items: center; gap: .7rem; background: none; border: 0;
-                padding: 0; text-align: left; cursor: pointer; color: inherit; }
+                padding: 0; text-align: start; cursor: pointer; color: inherit; }
 .frise-ouvrir:hover strong { color: var(--accent); }
 .frise-txt { display: flex; flex-direction: column; min-width: 0; }
 .frise-txt span { font-size: .85rem; color: var(--muted); }
@@ -154,7 +164,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .cal-entete { background: var(--bg); text-align: center; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em;
               color: var(--muted); padding: .45rem 0; }
 .jour { position: relative; min-height: 100px; display: flex; flex-direction: column; align-items: stretch; gap: .2rem; padding: .35rem .4rem;
-        background: var(--paper); color: inherit; border: 0; text-align: left; cursor: pointer; min-width: 0; }
+        background: var(--paper); color: inherit; border: 0; text-align: start; cursor: pointer; min-width: 0; }
 .jour:hover { background: var(--bg); }
 .jour.hors-mois { background: var(--bg); color: var(--muted); }
 .jour.hors-mois .puce-rdv { opacity: .7; }
@@ -163,10 +173,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .jour.aujourdhui .jour-num { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .jour.choisi { box-shadow: inset 0 0 0 2px var(--accent); }
 .jour-rdv { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.puce-rdv { font-size: .72rem; line-height: 1.35; background: var(--bg); border-left: 3px solid var(--accent); border-radius: 3px;
+.puce-rdv { font-size: .72rem; line-height: 1.35; background: var(--bg); border-inline-start: 3px solid var(--accent); border-radius: 3px;
             padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jour.hors-mois .puce-rdv, .jour:hover .puce-rdv { background: var(--paper); }
-.puce-plus { font-size: .7rem; color: var(--muted); padding-left: 4px; }
+.puce-plus { font-size: .7rem; color: var(--muted); padding-inline-start: 4px; }
 .jour-point { display: none; }
 .jour-liste { list-style: none; margin: 0; padding: 0; }
 .jour-liste li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .6rem 0;
@@ -174,7 +184,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .j-heure { display: flex; flex-direction: column; align-items: flex-end; }
 .j-heure span { font-size: .75rem; color: var(--muted); }
 .j-patient { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; background: none; border: 0; padding: 0;
-             text-align: left; cursor: pointer; color: inherit; min-width: 0; }
+             text-align: start; cursor: pointer; color: inherit; min-width: 0; }
 .j-patient span:not(.badge) { font-size: .85rem; color: var(--muted); }
 .j-patient:hover strong { color: var(--accent); }
 .jour-detail { max-width: 860px; }
@@ -187,10 +197,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .fenetre-actions { margin-top: .5rem; }
 .suggestions { list-style: none; margin: .25rem 0 0; padding: 0; border-radius: 8px; overflow: hidden; }
 .suggestions:not(:empty) { border: 1px solid var(--line); }
-.suggestions button { width: 100%; text-align: left; background: none; border: 0; padding: .5rem .7rem; cursor: pointer; }
+.suggestions button { width: 100%; text-align: start; background: none; border: 0; padding: .5rem .7rem; cursor: pointer; }
 .suggestions button:hover { background: var(--bg); }
 .suggestions .who { padding: .5rem .7rem; }
-.puce-patient { display: inline-flex; align-items: center; gap: .5rem; margin-top: .6rem; padding: .35rem .5rem .35rem .8rem;
+.puce-patient { display: inline-flex; align-items: center; gap: .5rem; margin-top: .6rem; padding: .35rem .5rem; padding-inline-start: .8rem;
                 border-radius: 99px; background: var(--bg); border: 1px solid var(--accent); font-weight: 600; }
 .puce-patient button { background: none; border: 0; cursor: pointer; color: var(--muted); }
 .main { padding: .5rem clamp(1rem, 3vw, 2.5rem) 6rem; width: 100%; max-width: 1240px; min-width: 0; }
@@ -217,7 +227,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .fiche-droite .panel { margin: 0 0 1rem; }
 .rdv-patient-liste { list-style: none; margin: 0; padding: 0; }
 .rdv-patient-liste li { padding: .45rem 0; border-top: 1px solid var(--line); }
-.note-rdv { background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: .55rem .8rem; margin: 0 0 .5rem; }
+.note-rdv { background: var(--bg); border-inline-start: 3px solid var(--accent); border-radius: 0; border-start-end-radius: 8px; border-end-end-radius: 8px; padding: .55rem .8rem; margin: 0 0 .5rem; }
 .fenetre-liens { margin: -.25rem 0 .5rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
 /* Consentement (étape 11.2) : une phrase discrète sous l'enregistreur, le nom du patient dessous. */
 .consent { margin-top: 1rem; padding-top: .8rem; border-top: 1px dashed var(--line); }
@@ -258,7 +268,7 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .tabs button { background: none; border: 0; padding: .5rem .9rem; cursor: pointer; border-bottom: 3px solid transparent; color: var(--muted); }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 .clist { list-style: none; margin: 0; padding: 0; }
-.clist button { width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: .7rem .2rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.clist button { width: 100%; text-align: start; background: none; border: 0; border-top: 1px solid var(--line); padding: .7rem .2rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .clist button:hover { background: var(--bg); }
 .tag { font-size: .78rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .tag.validated { border-color: var(--ok); color: var(--ok); }
@@ -281,7 +291,7 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .item input:first-child { flex: 1; } .item .posologie { flex: 1; }
 details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .transcript { white-space: pre-wrap; background: var(--bg); border-radius: 6px; padding: .75rem; font-size: .88rem; max-height: 220px; overflow: auto; }
-.complement { white-space: pre-wrap; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 0 6px 6px 0; padding: .5rem .75rem; margin-bottom: .5rem; }
+.complement { white-space: pre-wrap; border-inline-start: 3px solid var(--accent); background: var(--bg); border-radius: 0; border-start-end-radius: 6px; border-end-end-radius: 6px; padding: .5rem .75rem; margin-bottom: .5rem; }
 
 @media (max-width: 1100px) {
   .accueil-grille { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
@@ -296,13 +306,14 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .topbar { display: flex; align-items: center; gap: .5rem; position: sticky; top: var(--bandeau, 0px); z-index: 50; background: var(--nav-bg);
             color: var(--nav-ink); padding: .55rem .8rem; }
-  .side { position: fixed; top: 0; bottom: 0; left: 0; height: auto; width: min(300px, 86vw); z-index: 200; transform: translateX(-100%);
+  .side { position: fixed; top: 0; bottom: 0; inset-inline-start: 0; height: auto; width: min(300px, 86vw); z-index: 200; transform: translateX(-100%);
           transition: transform .2s ease; }
+  [dir="rtl"] .side { transform: translateX(100%); } /* le tiroir sort par la droite */
   .menu-ouvert .side { transform: none; box-shadow: 0 0 30px rgba(0, 0, 0, .35); }
   .menu-close { display: block; }
   .barre-haut { display: none; }
   .compte-tete .avatar.grand { width: 64px; height: 64px; font-size: 1.3rem; }
-  .topbar .compte { margin-left: auto; }
+  .topbar .compte { margin-inline-start: auto; }
   .topbar .compte-nom { display: none; }
   .topbar .compte summary { background: transparent; border-color: var(--nav-line); color: var(--nav-ink); }
   .menu-ouvert .voile { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 150; }
@@ -315,7 +326,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .cal-entete { font-size: .64rem; letter-spacing: 0; }
   .main { padding-top: 1.1rem; }
   .compte-id .compte-nom { display: block; }
-  .barre-actions { padding-right: 84px; } /* place pour le bouton de Jarvis */
+  .barre-actions { padding-inline-end: 84px; } /* place pour le bouton de Jarvis */
 }
 @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
 
@@ -325,7 +336,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .codes { list-style: none; padding: 0; columns: 2; font: 1rem/1.9 ui-monospace, Consolas, monospace; max-width: 22rem; }
 
 /* Réponses de Jarvis mises en forme (richText) */
-.jarvis-list { margin: .25rem 0; padding-left: 1.2rem; }
+.jarvis-list { margin: .25rem 0; padding-inline-start: 1.2rem; }
 .jarvis-gap { height: .5rem; }
 
 /* --- Jarvis (copilote) : mêmes variables de couleur que le reste du site, donc mode sombre inclus --- */
@@ -338,7 +349,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   --chat-user: #4fb3bf; --chat-user-ink: #06222a;
   --alert-bg: #3a1414; --alert-line: #7f1d1d; --alert-ink: #ffb4ab; --danger-solid: #d93025; }
 .jarvis-fab {
-  position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; border-radius: 50%; border: none;
+  position: fixed; bottom: 20px; inset-inline-end: 20px; width: 60px; height: 60px; border-radius: 50%; border: none;
   background: var(--chat-head); color: var(--chat-head-ink); font-size: 28px; cursor: pointer; z-index: 10000;
   box-shadow: 0 4px 15px rgba(15, 23, 42, .4); display: flex; align-items: center; justify-content: center;
   transition: transform .2s ease;
@@ -346,7 +357,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .jarvis-fab:hover { transform: scale(1.08); }
 :root[data-theme="dark"] .jarvis-fab { box-shadow: 0 0 0 2px var(--accent), 0 4px 15px rgba(0, 0, 0, .5); }
 .jarvis-panel {
-  position: fixed; bottom: 90px; right: 20px; width: 390px; max-width: 90vw; height: 500px; max-height: 70vh;
+  position: fixed; bottom: 90px; inset-inline-end: 20px; width: 390px; max-width: 90vw; height: 500px; max-height: 70vh;
   display: flex; flex-direction: column; z-index: 9999; overflow: hidden;
   background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, .2);
@@ -360,9 +371,9 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .jarvis-settings .panel { margin-top: .75rem; }
 .jarvis-msgs { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: var(--chat-bg); }
 .jarvis-bubble { padding: 10px 15px; border-radius: 15px; max-width: 85%; font-size: .95em; line-height: 1.4; box-shadow: 0 1px 2px rgba(0, 0, 0, .05); overflow-wrap: anywhere; }
-.jarvis-bubble.ai { background: var(--paper); color: var(--ink); align-self: flex-start; border: 1px solid var(--line); border-bottom-left-radius: 2px; }
-.jarvis-bubble.user { background: var(--chat-user); color: var(--chat-user-ink); align-self: flex-end; border-bottom-right-radius: 2px; }
-.jarvis-loading { align-self: flex-start; font-size: .85em; color: var(--muted); margin-left: 5px; font-style: italic; }
+.jarvis-bubble.ai { background: var(--paper); color: var(--ink); align-self: flex-start; border: 1px solid var(--line); border-end-start-radius: 2px; }
+.jarvis-bubble.user { background: var(--chat-user); color: var(--chat-user-ink); align-self: flex-end; border-end-end-radius: 2px; }
+.jarvis-loading { align-self: flex-start; font-size: .85em; color: var(--muted); margin-inline-start: 5px; font-style: italic; }
 .jarvis-confirm { padding: 12px 15px; border-radius: 12px; max-width: 85%; align-self: flex-start; background: var(--alert-bg); border: 1px solid var(--alert-line); color: var(--alert-ink); font-size: .95em; line-height: 1.4; }
 .jarvis-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .jarvis-resultats { display: flex; flex-wrap: wrap; gap: 6px; max-width: 85%; align-self: flex-start; }
@@ -388,8 +399,8 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .jarvis-fab { transition: none; } .jarvis-fab:hover { transform: none; } }
 /* Téléphone : le chat occupe tout le bas de l'écran */
 @media (max-width: 600px) {
-  .jarvis-panel { left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: 85vh; max-height: none; border-radius: 12px 12px 0 0; }
-  .jarvis-fab { bottom: 16px; right: 16px; }
+  .jarvis-panel { inset-inline: 0; bottom: 0; width: auto; max-width: none; height: 85vh; max-height: none; border-radius: 12px 12px 0 0; }
+  .jarvis-fab { bottom: 16px; inset-inline-end: 16px; }
   .jarvis-ouvert .jarvis-fab { display: none; } /* le chat plein écran a sa croix ✖ ; sinon le rond cache « Envoyer » */
   .jarvis-input { padding: 10px; }
   .grid3 { grid-template-columns: 1fr 1fr; }

@@ -11,6 +11,7 @@ Usage (Playwright à installer une fois : pip install playwright ; pas besoin de
 Code de sortie 1 s'il y a des anomalies.
 """
 
+import json
 import os
 import socket
 import subprocess
@@ -26,6 +27,8 @@ AFFICHAGES = ((1440, "light"), (1024, "light"), (800, "light"), (390, "light"), 
 PATIENTS = [("Bernard", "Louise", "F"), ("Moreau", "Hugo", "M"), ("Laurent", "Chloé", "F"), ("Garcia", "Nathan", "M"),
             ("Roux", "Emma", "F"), ("Fournier", "Léo", "M"), ("Girard", "Manon", "F")]
 TEXTE_CASSE = ("[object ", "undefined", "NaN")
+# Clés des dictionnaires (étape 11.7) : une clé affichée telle quelle (« menu.reglages ») = traduction introuvable.
+CLES = list(json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8")))
 
 
 def _photo_test() -> str:
@@ -109,6 +112,12 @@ def _parcours(page, url: str):
     def accueil():
         page.click("form.auth button[type=submit]")  # identifiants de démo pré-remplis
         page.wait_for_selector("#plist li button")
+        # Compte resté dans une autre langue (affichage précédent arrêté en plein parcours en hébreu) : sinon tous les
+        # écrans suivants, qui attendent des textes français, échoueraient en cascade.
+        if page.evaluate("document.documentElement.lang") != "fr":
+            page.evaluate("""() => api("/auth/reglages", { method: "PUT", json: { langue: "fr" } })""")
+            page.reload()
+            page.wait_for_selector("#plist li button")
         page.evaluate("""async ([patients, photo]) => {
           const t = sessionStorage.getItem("ms_token"), auth = { Authorization: "Bearer " + t };
           if (!(await (await fetch("/api/auth/me", { headers: auth })).json()).a_photo) {
@@ -244,6 +253,52 @@ def _parcours(page, url: str):
             raise RuntimeError("« Automatique » ne suit pas le réglage de l'appareil")
         if page.locator("text=Double authentification").count() == 0:
             raise RuntimeError("la double authentification n'est pas dans les Réglages")
+
+    def langue_hebreu():
+        """Étape 11.7 : Réglages → עברית : toute la page passe en hébreu, de droite à gauche, et le reste après un
+        rechargement (langue retenue sur le compte)."""
+        page.evaluate("location.hash = '#/reglages'")
+        page.wait_for_selector("#r-langue")
+        page.select_option("#r-langue", "he")
+        page.wait_for_selector("text=שפת האפליקציה")
+        page.reload()
+        page.wait_for_selector("text=שפת האפליקציה")
+        if page.evaluate("[document.documentElement.lang, document.documentElement.dir]") != ["he", "rtl"]:
+            raise RuntimeError("l'hébreu choisi n'est pas resté (ou la page n'est pas de droite à gauche)")
+
+    def langue_hebreu_menu():
+        """Menu à droite en hébreu : à droite de l'écran sur grand écran, tiroir qui sort par la droite sur téléphone."""
+        page.evaluate("location.hash = '#/'")
+        page.wait_for_selector("#plist li button")
+        if page.is_visible(".menu-btn"):
+            page.click(".menu-btn")
+            page.wait_for_timeout(300)
+        boite, largeur = page.locator(".side").bounding_box(), page.evaluate("window.innerWidth")
+        if abs(boite["x"] + boite["width"] - largeur) > 2:
+            raise RuntimeError(f"menu pas collé à droite en hébreu ({boite}, fenêtre de {largeur} px)")
+
+    def connexion_arabe():
+        """Écran de connexion : la langue se choisit en bas du formulaire (ici l'arabe), sans être connecté."""
+        page.evaluate("logout()")
+        page.wait_for_selector("#f-langue")
+        page.select_option("#f-langue", "ar")
+        page.wait_for_selector("button:has-text('تسجيل الدخول')")
+        if page.evaluate("document.documentElement.dir") != "rtl":
+            raise RuntimeError("écran de connexion en arabe pas de droite à gauche")
+
+    def retour_francais():
+        """Connexion : la langue du compte (hébreu) l'emporte sur celle de l'écran ; retour au français dans les Réglages."""
+        page.click("form.auth button[type=submit]")  # identifiants de démo pré-remplis
+        page.wait_for_selector("#plist li button")
+        if page.evaluate("document.documentElement.lang") != "he":
+            raise RuntimeError("après connexion, la langue du compte (hébreu) ne s'applique pas")
+        page.evaluate("location.hash = '#/reglages'")
+        page.wait_for_selector("#r-langue")
+        page.select_option("#r-langue", "fr")
+        page.wait_for_selector("text=Langue de l'application")
+        if page.evaluate("[document.documentElement.lang, document.documentElement.dir]") != ["fr", "ltr"]:
+            raise RuntimeError("retour au français incomplet")
+        return "ignorer"
 
     def menu_compte():
         page.evaluate("location.hash = '#/'")
@@ -652,6 +707,8 @@ def _parcours(page, url: str):
             ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("reglages", reglages),
+            ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
+            ("connexion_arabe", connexion_arabe), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),
             ("agenda_ajout", agenda_ajout), ("agenda_mois_suivant", agenda_mois_suivant),
@@ -669,6 +726,7 @@ def _anomalies(page, erreurs: list[str]) -> list[str]:
     trouve = [f"erreur JavaScript : {e}" for e in erreurs]
     texte = page.evaluate("document.body.innerText")
     trouve += [f"texte cassé : « {t.strip()} »" for t in TEXTE_CASSE if t in texte]
+    trouve += [f"clé de traduction affichée : « {c} »" for c in CLES if c in texte]
     large, fenetre = page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
     if large > fenetre + 1:
         trouve.append(f"débordement horizontal : page de {large} px pour une fenêtre de {fenetre} px")
@@ -688,11 +746,14 @@ def main() -> int:
             with sync_playwright() as p:
                 navigateur = _navigateur(p, _son_de_test(Path(tmp)))
                 for largeur, theme in AFFICHAGES:
+                    # Navigateur en français : l'écran de connexion suit la langue du navigateur (étape 11.7).
                     page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800},
-                                               color_scheme=theme)
+                                               color_scheme=theme, locale="fr-FR")
                     prefixe = f"{largeur}{'_sombre' if theme == 'dark' else ''}"
                     erreurs = []
                     page.on("pageerror", lambda e, erreurs=erreurs: erreurs.append(str(e)))
+                    page.on("console", lambda m, erreurs=erreurs: erreurs.append(m.text)
+                            if m.type == "error" and m.text.startswith("Texte sans traduction") else None)
                     for nom, action in _parcours(page, url):
                         erreurs.clear()
                         try:

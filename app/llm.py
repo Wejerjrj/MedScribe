@@ -31,8 +31,28 @@ def _outil(nom: str, description: str, proprietes: dict) -> dict:
 _PATIENT_ID = {"type": "integer",
                "description": "ID exact du patient, obtenu avec rechercher_patient_par_nom ou donné dans le contexte."}
 
+_TEXTE_DIT = "Uniquement ce que le médecin a dit ; chaîne vide sinon."
+
 # Outils de Jarvis.
 JARVIS_TOOLS = [
+    _outil("creer_patient",
+           "Crée le dossier d'un nouveau patient. N'utilise QUE ce que le médecin a dit : n'invente jamais une date de "
+           "naissance, une allergie, un antécédent ou un traitement, et ne déduis pas le sexe du prénom ; une "
+           "information non donnée = chaîne vide. Si un patient du même nom existe déjà, l'outil ne crée rien : "
+           "demande au médecin s'il s'agit de la même personne, et ne rappelle l'outil avec confirmer_homonyme=true "
+           "qu'après sa confirmation explicite que c'est une autre personne.",
+           {"nom": {"type": "string", "description": "Nom de famille."},
+            "prenom": {"type": "string", "description": "Prénom."},
+            "date_naissance": {"type": "string", "description": "Date de naissance AAAA-MM-JJ, chaîne vide si non dite."},
+            "sexe": {"type": "string", "enum": ["F", "M", ""],
+                     "description": "F ou M seulement si le médecin l'a dit explicitement (« madame », « elle »...) ; "
+                                    "chaîne vide sinon."},
+            "allergies": {"type": "string", "description": _TEXTE_DIT},
+            "antecedents": {"type": "string", "description": _TEXTE_DIT},
+            "traitements_fond": {"type": "string", "description": "Traitements au long cours. " + _TEXTE_DIT},
+            "confirmer_homonyme": {"type": "boolean",
+                                   "description": "true uniquement après confirmation du médecin qu'un homonyme "
+                                                  "existant est une autre personne ; false sinon."}}),
     _outil("rechercher_patient_par_nom",
            "Recherche un patient du médecin par nom ou prénom. Renvoie son ID et ses antécédents et allergies. "
            "À utiliser dès que le médecin désigne un patient par son nom.",
@@ -488,6 +508,40 @@ class _ResultatOutil:
     fin: dict | None = None  # réponse immédiate au médecin (confirmation, document) : la boucle s'arrête
 
 
+def _creer_patient(args: dict, db, doctor_id: int) -> _ResultatOutil:
+    """Nouveau dossier demandé à Jarvis : mêmes contrôles que le formulaire (PatientIn), et un homonyme du cabinet bloque
+    la création tant que le médecin n'a pas confirmé qu'il s'agit d'une autre personne (pas de dossier en double)."""
+    from pydantic import ValidationError
+
+    from app.models import Patient
+    from app.schemas import PatientIn
+
+    champs = {k: (args.get(k) or "").strip() or None
+              for k in ("nom", "prenom", "date_naissance", "sexe", "allergies", "antecedents", "traitements_fond")}
+    try:
+        donnees = PatientIn(**champs)
+    except ValidationError as e:
+        details = "; ".join(f"{'.'.join(map(str, err['loc']))} : {err['msg']}" for err in e.errors())
+        return _ResultatOutil(f"Dossier non créé, données invalides : {details}.", erreur=True)
+    if not args.get("confirmer_homonyme"):
+        memes = [p for p in db.query(Patient).filter(Patient.doctor_id == doctor_id, Patient.archived_at.is_(None),
+                                                     Patient.nom.ilike(donnees.nom))
+                 if p.nom.casefold() == donnees.nom.casefold() and p.prenom.casefold() == donnees.prenom.casefold()]
+        if memes:
+            liste = ", ".join(f"{identite_patient(p)} (ID {p.id})" for p in memes)
+            return _ResultatOutil(f"Aucun dossier créé : un patient du même nom existe déjà ({liste}). Demande au "
+                                  "médecin s'il s'agit de la même personne ; s'il confirme que c'est une autre "
+                                  "personne, rappelle creer_patient avec confirmer_homonyme=true.")
+    p = Patient(doctor_id=doctor_id, **donnees.model_dump())
+    db.add(p)
+    db.flush()
+    audit.log(db, doctor_id, "jarvis_creer_patient", "patient", p.id)
+    db.commit()
+    return _ResultatOutil(f"Dossier créé : {identite_patient(p)} (ID {p.id}). {dossier_medical(p)}".strip(),
+                          action={"action": "creer_patient",
+                                  "payload": {"patient_id": p.id, "nom": p.nom, "prenom": p.prenom}})
+
+
 def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _ResultatOutil:
     """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
     from app.models import Consultation, Patient
@@ -514,6 +568,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         # Le dossier du patient trouvé (relu en base) : indispensable pour la règle des allergies.
         return _ResultatOutil(f"Patient trouvé et confirmé : {identite_patient(p)} (ID: {p.id}). "
                               f"Dossier : {dossier_medical(p) or 'non renseigné'}")
+
+    if nom == "creer_patient":
+        return _creer_patient(args, db, doctor_id)
 
     if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
                    "consulter_historique", "rediger_document"}:
@@ -648,7 +705,9 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
         "6. Pour toute question sur le passé médical d'un patient, utilise consulter_historique et cite les dates "
         "des consultations sur lesquelles tu t'appuies. Ne réponds jamais de mémoire ni par supposition.\n"
         "7. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait.\n"
-        "8. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
+        "8. Pour créer un dossier, utilise creer_patient avec uniquement ce que le médecin a dit (jamais une valeur "
+        "devinée) ; si un homonyme existe, demande avant de créer un doublon.\n"
+        "9. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
         "ni de titre."
     ) + f"\nDate du jour : {datetime.now(FUSEAU).strftime('%d/%m/%Y')}."
     if medecin is not None:

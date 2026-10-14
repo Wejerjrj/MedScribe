@@ -176,6 +176,13 @@ class PatientIn(BaseModel):
     groupe_sanguin: Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] | None = None
     medecin_traitant: str | None = Field(default=None, max_length=200)
 
+    @field_validator("date_naissance")
+    @classmethod
+    def _naissance_plausible(cls, v):
+        if v is not None and not date(1900, 1, 1) <= v <= date.today():
+            raise ValueError("Date de naissance invalide (dans le futur ou avant 1900).")
+        return v
+
     @field_validator("numero_secu", mode="before")
     @classmethod
     def _nir(cls, v):

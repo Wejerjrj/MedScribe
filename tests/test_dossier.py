@@ -173,3 +173,9 @@ def test_patient_list_only_carries_what_the_menu_shows(client, auth):
     assert set(patient) == {"id", "nom", "prenom", "date_naissance", "sexe"}  # ni allergies, ni n° de sécu, ni adresse
     complet = client.get(f"/api/patients/{patient['id']}", headers=auth).json()
     assert complet["allergies"] == DOSSIER["allergies"]  # le dossier complet reste disponible à l'ouverture
+
+
+
+@pytest.mark.parametrize("date_naissance", ["2999-01-01", "1850-06-01"], ids=["futur", "trop_ancienne"])
+def test_birth_date_must_be_plausible(client, auth, date_naissance):
+    assert creer(client, auth, date_naissance=date_naissance).status_code == 422

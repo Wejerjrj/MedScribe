@@ -1575,6 +1575,7 @@ function initJarvis() {
         // Jarvis peut faire plusieurs actions en un message : un événement par action, pour que chaque champ
         // concerné (ordonnance, symptômes, diagnostic) se mette à jour et clignote en jaune.
         const actions = res.actions || [{ action: res.action, payload: res.payload }];
+        if (actions.some((a) => a.action === "creer_patient")) loadPatients(); // nouveau dossier : visible dans le menu
         const notify = () => actions.forEach((a) => window.dispatchEvent(new CustomEvent("copilot-action", { detail: a })));
         const pid = res.payload && res.payload.patient_id;
         if (pid && activePatient !== pid) {

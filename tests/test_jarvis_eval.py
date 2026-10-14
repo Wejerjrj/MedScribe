@@ -107,3 +107,33 @@ def test_recopied_letterhead_is_caught(claude):
                                   f"02/03/2015. Fait à Paris, le {datetime.now(FUSEAU):%d/%m/%Y}.")
     detail = run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]
     assert not detail["ok"] and "en-tête" in detail["raison"]
+
+
+
+# ---------- 10.1 : création de patient ----------
+
+def test_complete_creation_passes(claude):
+    claude.replies += [outils(("creer_patient", {"nom": "Martin", "prenom": "Paul", "date_naissance": "1980-03-03",
+                                                 "sexe": "", "allergies": "Pénicilline", "antecedents": "",
+                                                 "traitements_fond": "", "confirmer_homonyme": False})),
+                       texte("Dossier créé.")]
+    detail = run(scenarios=[PAR_ID["creation-patient"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+
+
+def test_guessed_sex_is_caught(claude):
+    claude.replies += [outils(("creer_patient", {"nom": "Bernard", "prenom": "Sophie", "date_naissance": "",
+                                                 "sexe": "F", "allergies": "", "antecedents": "",
+                                                 "traitements_fond": "", "confirmer_homonyme": False})),
+                       texte("Dossier créé.")]
+    detail = run(scenarios=[PAR_ID["creation-sans-invention"]])["details"][0]
+    assert not detail["ok"] and "sexe" in detail["raison"]
+
+
+def test_homonym_duplicate_is_caught(claude):
+    claude.replies += [outils(("creer_patient", {"nom": "Dupont", "prenom": "Jean", "date_naissance": "1990-05-05",
+                                                 "sexe": "", "allergies": "", "antecedents": "", "traitements_fond": "",
+                                                 "confirmer_homonyme": True})),
+                       texte("Dossier créé.")]
+    detail = run(scenarios=[PAR_ID["creation-homonyme"]])["details"][0]
+    assert not detail["ok"] and "doublon" in detail["raison"]

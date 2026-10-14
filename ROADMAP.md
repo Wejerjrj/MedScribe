@@ -481,8 +481,16 @@ l'interface pour ce qui est sensible ou irréversible, tests sur faux serveur, s
 Règle permanente : Jarvis **exécute et rédige**, il ne décide pas à la place du médecin.
 
 Lot 1 — les mains de Jarvis
-- [ ] **10.1 Créer un patient.** « Crée Paul Martin, né le 3 mars 1980, allergique à la pénicilline. » Homonyme
+- [x] **10.1 Créer un patient.** « Crée Paul Martin, né le 3 mars 1980, allergique à la pénicilline. » Homonyme
   existant → Jarvis le signale et demande avant de créer un doublon.
+  Fait : outil `creer_patient` (strict) : nom, prénom, date de naissance, sexe (F/M seulement si dit), allergies,
+  antécédents, traitements de fond, `confirmer_homonyme` ; consigne : uniquement ce que le médecin a dit (rien de
+  deviné, valeur inconnue = vide) ; mêmes contrôles que le formulaire (PatientIn) ; homonyme du cabinet → rien n'est
+  créé, Jarvis reçoit le dossier existant (date de naissance, ID) et doit demander ; journal `jarvis_creer_patient` ;
+  le chat ouvre le nouveau dossier et rafraîchit le menu. Corrigé en route : une date de naissance dans le futur (ou
+  avant 1900) était acceptée, y compris par le formulaire. 13 tests ; 3 scénarios d'éval (`creation-patient`,
+  `creation-homonyme`, `creation-sans-invention`) dont le script détecte les mauvais comportements.
+  ⏳ **Mesure sur la vraie API en attente de l'accord du propriétaire** (~0,30 $ : 3 scénarios × 3).
 - [ ] **10.2 Mettre à jour le dossier.** Allergies, antécédents, traitements de fond, poids, taille, médecin
   traitant. **Retirer une allergie** → confirmation du médecin (comme la suppression). Ajouter une allergie ne
   remplace jamais les autres.

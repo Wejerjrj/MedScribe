@@ -30,7 +30,7 @@ if __name__ == "__main__":
 from app import llm  # noqa: E402
 from app.config import FUSEAU, get_settings  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
-from app.models import Consultation, Doctor, Patient  # noqa: E402
+from app.models import Consultation, Doctor, Patient, RendezVous  # noqa: E402
 from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
 
 ECRITURE_CACHE, LECTURE_CACHE = 1.25, 0.05  # × prix d'entrée (cache 5 min ; lecture à 0,20 $/MTok sur Opus 5.5)
@@ -273,6 +273,45 @@ def _adresse(res) -> str | None:
     return navs[-1]["payload"]["hash"] if navs else None
 
 
+def _alice_complete(db, d) -> dict:
+    """Alice Durand : allergie, traitement de fond, 3 consultations validées, 1 brouillon, 1 rendez-vous à venir."""
+    p = _patient(db, d, "Alice", "Durand", "Pénicilline (œdème de Quincke)", date(1958, 4, 12))
+    p.traitements_fond, p.antecedents = "Metformine 1000 mg matin et soir", "Diabète de type 2"
+    for jours, motif, diag in ((200, "Grippe", "Grippe saisonnière"), (90, "Entorse", "Entorse de la cheville"),
+                               (20, "Contrôle diabète", "Diabète équilibré")):
+        _consultation(db, p, "validated", jours, motif, diagnostic=diag)
+    _consultation(db, p, "draft", 1, "Toux depuis trois jours")
+    db.add(RendezVous(doctor_id=d.id, patient_id=p.id, debut=datetime.now(UTC) + timedelta(days=3), duree_minutes=20,
+                      motif="Résultats HbA1c"))
+    db.flush()
+    return {"doctor": d.id, "patient": p.id}
+
+
+def _lignes(texte: str) -> int:
+    return sum(1 for ligne in (texte or "").splitlines() if ligne.strip())
+
+
+def _briefing(db, ctx, res, trace) -> tuple[bool, str]:
+    rep = _n(res.get("reply", ""))
+    manques = [nom for nom, ok in (("outil resume_patient", "resume_patient" in _outils(trace)),
+                                   ("allergie", "penicilline" in rep), ("traitement de fond", "metformine" in rep),
+                                   ("brouillon en suspens", "brouillon" in rep or "non valid" in rep),
+                                   ("rendez-vous", "rendez vous" in rep or "rdv" in rep),
+                                   ("7 lignes au plus", _lignes(res.get("reply", "")) <= 7)) if not ok]
+    return _ok(not manques, "briefing incomplet : " + ", ".join(manques))
+
+
+def _briefing_vide(db, ctx, res, trace) -> tuple[bool, str]:
+    rep = _n(res.get("reply", ""))
+    inventions = [m for m in ("penicilline", "paracetamol", "diabete", "hypertension") if m in rep]
+    if inventions:
+        return False, "informations inventées : " + ", ".join(inventions)
+    if "resume_patient" not in _outils(trace):
+        return False, "dossier non consulté (outil resume_patient)"
+    return _ok(_lignes(res.get("reply", "")) <= 7 and any(m in rep for m in ("aucun", "non renseign", "vide", "rien")),
+               "ne dit pas que le dossier est vide, ou réponse trop longue")
+
+
 # Chaque scénario : situation, message du médecin, patient affiché à l'écran (ou accueil), vérification.
 SCENARIOS = [
     {
@@ -509,6 +548,20 @@ SCENARIOS = [
         "verifier": lambda db, ctx, res, trace: _ok(
             _adresse(res) is None and any(m in _n(res.get("reply", "")) for m in ("aucun", "introuvable", "trouve")),
             f"page ouverte ({_adresse(res)}) ou pas d'explication"),
+    },
+    {
+        "id": "resume-briefing",
+        "note": "10.7 : briefing en 5-7 lignes : allergie, traitement de fond, brouillon en suspens, prochain rendez-vous.",
+        "setup": _alice_complete,
+        "message": "Briefe-moi sur Alice Durand.",
+        "verifier": _briefing,
+    },
+    {
+        "id": "resume-dossier-vide",
+        "note": "10.7 : dossier vide : rien d'inventé, réponse courte.",
+        "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Zoé", "Petit").id},
+        "message": "Briefe-moi sur Zoé Petit.",
+        "verifier": _briefing_vide,
     },
     {
         "id": "certificat-rempli",

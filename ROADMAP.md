@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lot 1 fait, 10.6 fait). **501 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lot 1 fait, 10.6 et 10.7 faits). **515 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -571,8 +571,16 @@ Lot 2 — un vrai bras droit
   (390 px). 12 tests ; outil de captures : **faux micro de Chrome** (fichier son : 1,5 s de son puis silence) → vrai
   parcours vérifié à toutes les largeurs (écoute, arrêt au silence, envoi, texte dans le champ). Aucun changement du
   prompt : pas d'éval payante. ⚠️ À essayer avec un vrai micro par le propriétaire.
-- [ ] **10.7 Résumé avant consultation.** « Briefe-moi sur Mme Durand » : allergies, traitements de fond, 3 dernières
+- [x] **10.7 Résumé avant consultation.** « Briefe-moi sur Mme Durand » : allergies, traitements de fond, 3 dernières
   consultations, compléments récents, ce qui est en suspens (brouillon non validé, examens demandés) en 5 lignes.
+  Fait : outil `resume_patient` (strict) : identité (âge, sexe), dossier permanent (allergies, antécédents,
+  traitements de fond, poids / taille), 3 dernières consultations validées avec leurs compléments, **en suspens** :
+  brouillons non validés, examens demandés à la dernière consultation, prochain rendez-vous (`agenda.rdv_a_venir`,
+  partagé avec la fiche). Règle 9 : 5 lignes au plus, l'essentiel d'abord, rien hors du résumé. Journal
+  `jarvis_resume_patient`. Corrigé en route : Jarvis calculait la « date du jour » en heure de Paris (faux d'un jour
+  entre minuit et 1 h sur le PC à l'heure d'Israël) : le chat envoie désormais le fuseau de l'appareil (validé, 422
+  sinon). 12 tests ; 2 scénarios d'éval (briefing complet, dossier vide sans invention).
+  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire, ~0,10 $ : 2 scénarios × 3).
 - [ ] **10.8 Recherche dans la patientèle.** « Quels patients sont sous metformine ? », « mes patients allergiques à la
   pénicilline », « qui n'est pas venu depuis 6 mois ? » : recherche dans les dossiers et consultations validées du
   médecin (coût borné), résultats cliquables.

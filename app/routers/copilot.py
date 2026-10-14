@@ -12,6 +12,7 @@ from app.database import get_db
 from app.llm import dossier_medical, executer_commande_copilot, identite_patient
 from app.models import Consultation, Doctor
 from app.pdf import render_document
+from app.routers.agenda import fuseau_medecin
 from app.routers.patients import get_patient_or_404
 from app.security import RateLimiter, current_doctor
 
@@ -36,10 +37,12 @@ class CopilotRequest(BaseModel):
     message: str = Field(max_length=4000)
     history: list[ChatMessage] = Field(default=[], max_length=40)
     image: str | None = Field(default=None, max_length=7_000_000)  # environ 5 Mo une fois encodée en base64
+    fuseau: str | None = Field(default=None, max_length=64)  # fuseau de l'appareil (date du jour, heures des rendez-vous)
 
 
 @router.post("/chat", dependencies=[Depends(copilot_limiter)])
 def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    fuseau = fuseau_medecin(req.fuseau)  # fuseau inconnu : 422, avant tout appel à Claude
     patient = None
     if req.patient_id:
         patient = get_patient_or_404(db, doctor, req.patient_id)
@@ -61,6 +64,7 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
             preferences=doctor.prompt_personnalise,  # style des réponses et des courriers
             medecin=doctor,  # « Je soussigné(e), Docteur ... » : documents remplis avec son profil
             identite=identite_patient(patient) if patient else "",
+            fuseau=fuseau,
         )
     except Exception:
         # Le détail technique reste dans les logs du serveur, jamais dans la réponse au navigateur.

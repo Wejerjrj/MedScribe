@@ -67,15 +67,15 @@ def rdv_out(r: RendezVous, fuseau: ZoneInfo = FUSEAU) -> RdvOut:
                   patient_id=r.patient_id, patient=nom, motif=r.motif)
 
 
-def _visibles(doctor: Doctor):
+def _visibles(doctor_id: int):
     """Rendez-vous du médecin ; ceux d'un patient archivé sont masqués (comme son dossier)."""
     return (select(RendezVous).outerjoin(Patient, RendezVous.patient_id == Patient.id)
-            .where(RendezVous.doctor_id == doctor.id, or_(RendezVous.patient_id.is_(None), Patient.archived_at.is_(None))))
+            .where(RendezVous.doctor_id == doctor_id, or_(RendezVous.patient_id.is_(None), Patient.archived_at.is_(None))))
 
 
 def _entre(db: Session, doctor: Doctor, debut: datetime, fin: datetime) -> list[RendezVous]:
     """Rendez-vous qui COMMENCENT dans [debut, fin[ (bornes en UTC), dans l'ordre."""
-    return list(db.scalars(_visibles(doctor).where(RendezVous.debut >= debut, RendezVous.debut < fin)
+    return list(db.scalars(_visibles(doctor.id).where(RendezVous.debut >= debut, RendezVous.debut < fin)
                            .order_by(RendezVous.debut)))
 
 
@@ -91,7 +91,7 @@ def _verifier_creneau(db: Session, doctor: Doctor, debut: datetime, duree: int, 
 
 
 def _rdv_ou_404(db: Session, doctor: Doctor, rid: int) -> RendezVous:
-    r = db.scalar(_visibles(doctor).where(RendezVous.id == rid))
+    r = db.scalar(_visibles(doctor.id).where(RendezVous.id == rid))
     if r is None:
         raise HTTPException(404, "Rendez-vous introuvable.")
     return r
@@ -138,7 +138,7 @@ def prochains(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(
     if restants:
         return ProchainsOut(jour=aujourd_hui, libelle=_libelle(aujourd_hui, aujourd_hui),
                             rendez_vous=[rdv_out(r, fuseau) for r in restants])
-    suivant = db.scalar(_visibles(doctor).where(RendezVous.debut >= demain).order_by(RendezVous.debut).limit(1))
+    suivant = db.scalar(_visibles(doctor.id).where(RendezVous.debut >= demain).order_by(RendezVous.debut).limit(1))
     if suivant is None:
         return ProchainsOut(jour=None, libelle=None, rendez_vous=[])
     jour = _depuis_base(suivant.debut).astimezone(fuseau).date()
@@ -146,16 +146,20 @@ def prochains(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(
     return ProchainsOut(jour=jour, libelle=_libelle(jour, aujourd_hui), rendez_vous=[rdv_out(r, fuseau) for r in rdvs])
 
 
+def rdv_a_venir(db: Session, doctor_id: int, patient_id: int, fuseau: ZoneInfo, limite: int = 10) -> list[RendezVous]:
+    """Rendez-vous d'un patient pas encore terminés (en cours compris) : fiche du patient, résumé de Jarvis (10.7)."""
+    now = maintenant(fuseau)
+    proches = db.scalars(_visibles(doctor_id).where(RendezVous.patient_id == patient_id, RendezVous.debut >= now - DUREE_MAX)
+                         .order_by(RendezVous.debut).limit(limite + 10))  # marge pour ceux déjà terminés, écartés ici
+    return [r for r in proches if _depuis_base(r.debut) + timedelta(minutes=r.duree_minutes) > now][:limite]
+
+
 @router.get("/patient/{patient_id}", response_model=list[RdvOut])
 def a_venir(patient_id: int, fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
             doctor: Doctor = Depends(current_doctor)):
     """Fiche du patient : ses rendez-vous pas encore terminés (en cours compris), les 10 prochains."""
     get_patient_or_404(db, doctor, patient_id)
-    now = maintenant(fuseau)
-    proches = db.scalars(_visibles(doctor).where(RendezVous.patient_id == patient_id, RendezVous.debut >= now - DUREE_MAX)
-                         .order_by(RendezVous.debut).limit(20))  # marge pour ceux déjà terminés, écartés ci-dessous
-    restants = [r for r in proches if _depuis_base(r.debut) + timedelta(minutes=r.duree_minutes) > now]
-    return [rdv_out(r, fuseau) for r in restants[:10]]
+    return [rdv_out(r, fuseau) for r in rdv_a_venir(db, doctor.id, patient_id, fuseau)]
 
 
 @router.post("", status_code=201, response_model=RdvOut)

@@ -224,3 +224,20 @@ def test_navigation_to_an_older_consultation_is_caught(claude):
     claude.replies += [outils(("ouvrir_page", {"cible": "consultation", "patient_id": 1, "consultation_id": 1,
                                                "date": ""})), texte("Affichée.")]
     assert not run(scenarios=[PAR_ID["navigation-consultation"]])["details"][0]["ok"]
+
+
+
+# ---------- 10.7 : résumé avant consultation ----------
+
+def test_good_briefing_passes(claude):
+    claude.replies += [outils(("resume_patient", {"patient_id": 1})),
+                       texte("**Alice Durand**, allergique à la pénicilline, sous Metformine.\n"
+                             "Brouillon non validé d'hier ; prochain rendez-vous dans 3 jours.")]
+    detail = run(scenarios=[PAR_ID["resume-briefing"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+
+
+def test_briefing_without_allergy_is_caught(claude):
+    claude.replies += [outils(("resume_patient", {"patient_id": 1})), texte("Alice Durand, 68 ans. Rien à signaler.")]
+    detail = run(scenarios=[PAR_ID["resume-briefing"]])["details"][0]
+    assert not detail["ok"] and "allergie" in detail["raison"]

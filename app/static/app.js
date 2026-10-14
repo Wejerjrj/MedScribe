@@ -1625,7 +1625,8 @@ function initJarvis() {
       patient_id: activePatient || null, // ✨ On envoie le bon ID au bon endroit
       message: text, 
       history: currentHistory,
-      image: currentImageBase64
+      image: currentImageBase64,
+      fuseau: FUSEAU_APPAREIL, // date du jour et heures des rendez-vous dans le fuseau de l'appareil
     };
     currentImageBase64 = null;
 

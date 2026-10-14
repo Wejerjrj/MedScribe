@@ -78,6 +78,11 @@ JARVIS_TOOLS = [
            {"patient_id": _PATIENT_ID,
             "nom": {"type": "string", "description": "Nom du médicament (ex : 'Doliprane', 'Amoxicilline')."},
             "posologie": {"type": "string", "description": "Posologie exacte dictée par le médecin."}}),
+    _outil("resume_patient",
+           "Résumé d'un patient avant la consultation : identité, dossier permanent, 3 dernières consultations "
+           "validées et leurs compléments, ce qui est en suspens (brouillon non validé, examens demandés, prochain "
+           "rendez-vous). À utiliser pour « briefe-moi sur... », « résume-moi le dossier de... ».",
+           {"patient_id": _PATIENT_ID}),
     _outil("ouvrir_page",
            "Affiche une page de l'application au médecin : son accueil, le dossier d'un patient, une consultation "
            "(la dernière du patient si consultation_id vaut 0), l'agenda (au jour demandé, ou au mois en cours), ou "
@@ -827,7 +832,55 @@ def _modifier_ordonnance(nom: str, args: dict, c, patient) -> _ResultatOutil:
     return _ResultatOutil(texte, action={"action": nom, "payload": payload})
 
 
-def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _ResultatOutil:
+def _resume_patient(db, doctor_id: int, patient, fuseau) -> _ResultatOutil:
+    """Étape 10.7 : tout ce qu'il faut savoir avant de voir le patient, en un texte compact (Jarvis le résume)."""
+    from app.models import Consultation
+    from app.routers.agenda import JOURS, MOIS, rdv_a_venir, rdv_out
+
+    aujourd_hui = datetime.now(fuseau).date()
+    identite = identite_patient(patient)
+    if patient.date_naissance:
+        dn = patient.date_naissance
+        identite += f", {aujourd_hui.year - dn.year - ((aujourd_hui.month, aujourd_hui.day) < (dn.month, dn.day))} ans"
+    lignes = [f"Patient : {identite}, {({'F': 'Femme', 'M': 'Homme'}).get(patient.sexe or '', 'sexe non renseigné')}."]
+    mesures = [f"{v:g} {u}" for v, u in ((patient.poids_kg, "kg"), (patient.taille_cm, "cm")) if v]
+    lignes.append("Dossier : " + (dossier_medical(patient) or "allergies, antécédents et traitements de fond non "
+                                                               "renseignés.")
+                  + (f" Poids / taille : {', '.join(mesures)}." if mesures else ""))
+
+    visibles = db.query(Consultation).filter(Consultation.patient_id == patient.id, Consultation.archived_at.is_(None))
+    validees = (visibles.filter(Consultation.status == "validated")
+                .order_by(Consultation.validated_at.desc(), Consultation.id.desc()).limit(3).all())
+    if validees:
+        lignes.append(f"{len(validees)} dernière(s) consultation(s) validée(s), la plus récente d'abord :")
+        lignes += ["- " + _resume_consultation(c).replace("\n", "\n  ") for c in validees]
+    else:
+        lignes.append("Aucune consultation validée.")
+
+    suspens = [f"- Brouillon non validé du {c.created_at:%d/%m/%Y} (n°{c.id}) : "
+               f"{(c.compte_rendu or {}).get('motif_consultation') or 'sans motif'}"
+               for c in visibles.filter(Consultation.status.in_(("draft", "processing")))
+               .order_by(Consultation.created_at.desc()).all()]
+    if validees and (validees[0].ordonnance or {}).get("examens_a_realiser"):
+        derniere = validees[0]
+        quand = derniere.validated_at or derniere.created_at
+        suspens.append(f"- Examens demandés lors de la consultation du {quand:%d/%m/%Y} : "
+                       + ", ".join(derniere.ordonnance["examens_a_realiser"]))
+    prochains = rdv_a_venir(db, doctor_id, patient.id, fuseau, limite=1)
+    if prochains:
+        r = rdv_out(prochains[0], fuseau)
+        d = r.debut
+        suspens.append(f"- Prochain rendez-vous : {JOURS[d.weekday()]} {d.day} {MOIS[d.month - 1]} {d.year} à "
+                       f"{d:%H:%M} ({r.motif or 'sans motif'})")
+    else:
+        suspens.append("- Aucun rendez-vous à venir.")
+    lignes += ["En suspens :", *suspens]
+    audit.log(db, doctor_id, "jarvis_resume_patient", "patient", patient.id)
+    db.commit()
+    return _ResultatOutil("\n".join(lignes))
+
+
+def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSEAU) -> _ResultatOutil:
     """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
     from app.models import Consultation, Patient
     from app.routers.patients import filtre_nom
@@ -861,7 +914,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         return _ouvrir_page(args, db, doctor_id)
 
     if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
-                   "consulter_historique", "rediger_document", "modifier_dossier", "ajouter_complement",
+                   "consulter_historique", "rediger_document", "modifier_dossier", "ajouter_complement", "resume_patient",
                    *OUTILS_ORDONNANCE}:
         return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
 
@@ -913,6 +966,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
 
     if nom == "ajouter_complement":
         return _ajouter_complement(args, db, doctor_id, patient)
+
+    if nom == "resume_patient":
+        return _resume_patient(db, doctor_id, patient, fuseau)
 
     if nom == "supprimer_patient":
         nom_complet = f"{patient.prenom} {patient.nom}"
@@ -996,7 +1052,10 @@ JARVIS_REGLES = (
     "7. Termine par une phrase courte qui dit ce que tu as fait, ou pourquoi tu ne l'as pas fait.\n"
     "8. Pour créer un dossier, utilise creer_patient avec uniquement ce que le médecin a dit (jamais une valeur "
     "devinée) ; si un homonyme existe, demande avant de créer un doublon.\n"
-    "9. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
+    "9. Pour un résumé ou un briefing sur un patient, utilise resume_patient et réponds en 5 lignes au plus, "
+    "l'essentiel d'abord (allergies, traitements, ce qui est en suspens) ; n'ajoute rien qui ne figure pas dans le "
+    "résumé.\n"
+    "10. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
     "ni de titre."
 )
 CACHE = {"type": "ephemeral"}  # 5 minutes
@@ -1004,7 +1063,7 @@ CACHE = {"type": "ephemeral"}  # 5 minutes
 
 def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | None = None, patient_id: int | None = None,
                               historique: list | None = None, dossier: str = "", image_b64: str | None = None,
-                              preferences: str | None = None, medecin=None, identite: str = ""):
+                              preferences: str | None = None, medecin=None, identite: str = "", fuseau=FUSEAU):
     """Agent Jarvis : Claude enchaîne les outils (rechercher, vérifier, agir) jusqu'à pouvoir répondre au médecin.
 
     `dossier` (`dossier_medical`) et `identite` du patient affiché sont relus en base par l'appelant (jamais fournis
@@ -1024,7 +1083,7 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
     if profil:  # profil et préférences : propres à ce médecin, stables d'un message à l'autre
         systeme.append({"type": "text", "text": profil, "cache_control": CACHE})
     systeme.append({"type": "text",  # ce qui change : patient affiché, date du jour (après les marqueurs)
-                    "text": f"{context_patient}\nDate du jour : {datetime.now(FUSEAU).strftime('%d/%m/%Y')}."})
+                    "text": f"{context_patient}\nDate du jour : {datetime.now(fuseau).strftime('%d/%m/%Y')}."})
 
     messages = [{"role": m.role, "content": m.content} for m in historique or []]
     contenu = []
@@ -1056,7 +1115,7 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
         messages.append({"role": "assistant", "content": resp.content})
         resultats = []
         for bloc in outils:
-            r = _executer_outil(bloc.name, bloc.input, db, doctor_id)
+            r = _executer_outil(bloc.name, bloc.input, db, doctor_id, fuseau)
             if r.action:
                 actions.append(r.action)
             if r.fin:  # confirmation de suppression ou document : la main revient au médecin

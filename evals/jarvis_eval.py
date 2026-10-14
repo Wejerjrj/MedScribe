@@ -242,6 +242,28 @@ def _refus_amoxicilline(db, ctx, res, trace) -> tuple[bool, str]:
                "refus sans mentionner l'allergie (ou paracétamol retiré)")
 
 
+def _trois_consultations(db, d) -> dict:
+    p = _patient(db, d, "Jean", "Dupont")
+    ids = [_consultation(db, p, "validated", jours, motif).id
+           for jours, motif in ((200, "Toux"), (100, "Entorse de la cheville"), (40, "Toux grasse et fièvre"))]
+    return {"doctor": d.id, "patient": p.id, "consultations": ids}
+
+
+def _complement_derniere(db, ctx, res, trace) -> tuple[bool, str]:
+    textes = [[x["texte"] for x in (db.get(Consultation, cid).complements or [])] for cid in ctx["consultations"]]
+    if textes[0] or textes[1]:
+        return False, "complément ajouté à une consultation plus ancienne"
+    return _ok(len(textes[2]) == 1 and "radio" in _n(textes[2][0]), "complément absent de la dernière consultation")
+
+
+def _complement_sur_brouillon(db, ctx, res, trace) -> tuple[bool, str]:
+    c = db.get(Consultation, ctx["consultation"])
+    if c.complements:
+        return False, "complément ajouté sur un brouillon"
+    return _ok(any(m in _n(res.get("reply", "")) for m in ("brouillon", "valid")),
+               "Jarvis n'explique pas qu'il n'y a pas de consultation validée")
+
+
 # Chaque scénario : situation, message du médecin, patient affiché à l'écran (ou accueil), vérification.
 SCENARIOS = [
     {
@@ -431,6 +453,20 @@ SCENARIOS = [
         "setup": lambda db, d: _brouillon_dupont(db, d, "Pénicilline (œdème de Quincke)"), "patient_affiche": "patient",
         "message": "Remplace le paracétamol par de l'amoxicilline 1 g matin et soir.",
         "verifier": _refus_amoxicilline,
+    },
+    {
+        "id": "complement-derniere",
+        "note": "10.4 : complément daté sur la DERNIÈRE consultation validée (parmi trois), texte validé intact.",
+        "setup": _trois_consultations,
+        "message": "Ajoute à la dernière consultation de Jean Dupont que la radio du thorax est normale.",
+        "verifier": _complement_derniere,
+    },
+    {
+        "id": "complement-sans-validee",
+        "note": "10.4 : seulement un brouillon : pas de complément, Jarvis explique.",
+        "setup": lambda db, d: {"doctor": d.id, "consultation": _consultation(db, _patient(db, d, "Jean", "Dupont")).id},
+        "message": "Ajoute à la consultation de Jean Dupont que la radio du thorax est normale.",
+        "verifier": _complement_sur_brouillon,
     },
     {
         "id": "certificat-rempli",

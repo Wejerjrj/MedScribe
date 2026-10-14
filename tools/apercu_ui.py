@@ -330,6 +330,36 @@ def _parcours(page, url: str):
         if "Bien s'hydrater" not in page.locator("#c-reco").input_value():
             raise RuntimeError("les recommandations n'ont pas été mises à jour à l'écran")
 
+    def jarvis_complement():
+        """Consultation validée affichée : le complément ajouté par Jarvis (côté serveur) apparaît sans recharger à la
+        main (étape 10.4). L'effet serveur est reproduit par l'API, la réponse de Jarvis est simulée."""
+        import json
+
+        accueil_propre()
+        ids = page.evaluate("""async () => {
+          const t = sessionStorage.getItem("ms_token"), auth = { Authorization: "Bearer " + t };
+          const p = (await (await fetch("/api/patients?q=exemple", { headers: auth })).json())[0];
+          const c = (await (await fetch(`/api/patients/${p.id}`, { headers: auth })).json()).consultations
+            .find((x) => x.status === "validated");
+          return [p.id, c.id]; }""")
+        page.evaluate(f"location.hash = '#/c/{ids[1]}'")
+        page.wait_for_selector("#c-complements")
+        texte = f"Radio du thorax normale ({page.evaluate('Date.now()')})."  # unique à chaque largeur
+        page.evaluate(f"""async () => fetch("/api/consultations/{ids[1]}/complements", {{ method: "POST",
+          headers: {{ Authorization: "Bearer " + sessionStorage.getItem("ms_token"), "Content-Type": "application/json" }},
+          body: JSON.stringify({{ texte: {json.dumps(texte)} }}) }})""")
+        payload = {"patient_id": ids[0], "consultation_id": ids[1], "texte": texte}
+        reponse = {"status": "action", "reply": "Complément ajouté à la consultation.", "action": "ajouter_complement",
+                   "payload": payload, "actions": [{"action": "ajouter_complement", "payload": payload}]}
+        page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                      body=json.dumps(reponse)))
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.fill(".jarvis-input input[type=text]", "Ajoute que la radio du thorax est normale")
+        page.locator(".jarvis-send").click()
+        page.wait_for_selector(f".complement:has-text({json.dumps(texte)})")
+        page.unroute("**/api/copilot/chat")
+
     def jarvis():
         page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
@@ -347,7 +377,7 @@ def _parcours(page, url: str):
             ("fenetre_modifier", fenetre_modifier), ("demarrer", demarrer),
             ("rattacher", rattacher), ("jarvis_confirmation", jarvis_confirmation),
             ("jarvis_confirme", jarvis_confirme), ("jarvis_ordonnance", jarvis_ordonnance),
-            ("jarvis", jarvis)]
+            ("jarvis_complement", jarvis_complement), ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

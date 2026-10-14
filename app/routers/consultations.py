@@ -193,19 +193,27 @@ def validate_consultation(cid: int, db: Session = Depends(get_db), doctor: Docto
     return c
 
 
+def ajouter_complement(c: Consultation, texte: str) -> str | None:
+    """Ajoute un complément daté (bouton du médecin ou Jarvis). Renvoie un message d'erreur, ou None si c'est fait.
+    Le compte-rendu validé n'est jamais réécrit et un complément ne se modifie ni ne se supprime : une erreur se corrige
+    par un nouveau complément (traçabilité du dossier médical)."""
+    if c.status != "validated":
+        return "Seule une consultation validée reçoit des compléments : un brouillon se modifie directement."
+    if len(c.complements or []) >= COMPLEMENTS_MAX:
+        return f"Nombre maximal de compléments atteint ({COMPLEMENTS_MAX})."
+    # Nouvelle liste (et non append) : sinon SQLAlchemy ne voit pas la modification de la colonne JSON.
+    c.complements = [*(c.complements or []), {"date": datetime.now(UTC).isoformat(), "texte": texte}]
+    return None
+
+
 @router.post("/consultations/{cid}/complements", status_code=201, response_model=ConsultationOut)
 def add_complement(cid: int, body: ComplementIn, db: Session = Depends(get_db),
                    doctor: Doctor = Depends(current_doctor)):
-    """Ajout daté à une consultation validée. Le compte-rendu validé n'est jamais réécrit et un complément ne se
-    modifie ni ne se supprime : une erreur se corrige par un nouveau complément (traçabilité du dossier médical)."""
+    """Ajout daté à une consultation validée (voir ajouter_complement)."""
     c = _get_consultation(db, doctor, cid)
-    if c.status != "validated":
-        raise HTTPException(409, "Seule une consultation validée reçoit des compléments : un brouillon se modifie "
-                                 "directement.")
-    if len(c.complements or []) >= COMPLEMENTS_MAX:
-        raise HTTPException(409, f"Nombre maximal de compléments atteint ({COMPLEMENTS_MAX}).")
-    # Nouvelle liste (et non append) : sinon SQLAlchemy ne voit pas la modification de la colonne JSON.
-    c.complements = [*(c.complements or []), {"date": datetime.now(UTC).isoformat(), "texte": body.texte}]
+    erreur = ajouter_complement(c, body.texte)
+    if erreur:
+        raise HTTPException(409, erreur)
     audit.log(db, doctor.id, "complement", "consultation", c.id)
     db.commit()
     return c

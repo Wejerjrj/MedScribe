@@ -78,6 +78,15 @@ JARVIS_TOOLS = [
            {"patient_id": _PATIENT_ID,
             "nom": {"type": "string", "description": "Nom du médicament (ex : 'Doliprane', 'Amoxicilline')."},
             "posologie": {"type": "string", "description": "Posologie exacte dictée par le médecin."}}),
+    _outil("ajouter_complement",
+           "Ajoute un complément daté à une consultation VALIDÉE du patient (information apprise après coup : résultat "
+           "d'examen, appel du patient...). Le compte-rendu validé n'est jamais modifié. Uniquement ce que le médecin "
+           "a dit.",
+           {"patient_id": _PATIENT_ID,
+            "consultation_id": {"type": "integer",
+                                "description": "N° de la consultation (donné par consulter_historique) ; 0 pour la "
+                                               "dernière consultation validée du patient."},
+            "texte": {"type": "string", "description": "Texte du complément."}}),
     _outil("retirer_medicament",
            "Retire un médicament de l'ordonnance du brouillon en cours du patient.",
            {"patient_id": _PATIENT_ID,
@@ -647,6 +656,37 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
                           action={"action": "modifier_dossier", "payload": {"patient_id": patient.id, "champ": champ}})
 
 
+def _ajouter_complement(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
+    """Étape 10.4 : complément daté sur une consultation validée du patient (mêmes règles que le bouton du médecin)."""
+    from app.models import Consultation
+    from app.routers.consultations import ajouter_complement
+
+    texte = (args.get("texte") or "").strip()
+    if not texte or len(texte) > 4000:
+        return _ResultatOutil("Le complément doit contenir entre 1 et 4 000 caractères.", erreur=True)
+    visibles = db.query(Consultation).filter(Consultation.patient_id == patient.id, Consultation.archived_at.is_(None))
+    cid = args.get("consultation_id") or 0
+    if cid:
+        c = visibles.filter(Consultation.id == cid).first()
+        if c is None:
+            return _ResultatOutil(f"Consultation n°{cid} introuvable dans le dossier de ce patient.", erreur=True)
+    else:
+        c = visibles.filter(Consultation.status == "validated").order_by(Consultation.validated_at.desc(),
+                                                                        Consultation.id.desc()).first()
+        if c is None:
+            return _ResultatOutil("Ce patient n'a aucune consultation validée : un brouillon se modifie directement.",
+                                  erreur=True)
+    erreur = ajouter_complement(c, texte)
+    if erreur:
+        return _ResultatOutil(erreur, erreur=True)
+    audit.log(db, doctor_id, "jarvis_complement", "consultation", c.id)
+    db.commit()
+    quand, qui = (c.validated_at or c.created_at).strftime("%d/%m/%Y"), f"{patient.prenom} {patient.nom}"
+    return _ResultatOutil(f"Complément ajouté à la consultation du {quand} (n°{c.id}) {de(qui)}.",
+                          action={"action": "ajouter_complement",
+                                  "payload": {"patient_id": patient.id, "consultation_id": c.id, "texte": texte}})
+
+
 OUTILS_ORDONNANCE = ("retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations")
 EXAMENS_MAX, RECOMMANDATIONS_MAX = 30, 4000  # mêmes bornes que le schéma Ordonnance
 
@@ -755,7 +795,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         return _creer_patient(args, db, doctor_id)
 
     if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
-                   "consulter_historique", "rediger_document", "modifier_dossier", *OUTILS_ORDONNANCE}:
+                   "consulter_historique", "rediger_document", "modifier_dossier", "ajouter_complement",
+                   *OUTILS_ORDONNANCE}:
         return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
 
     # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient au
@@ -803,6 +844,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
     # (route qui vérifie l'appartenance et journalise l'effacement).
     if nom == "modifier_dossier":
         return _modifier_dossier(args, db, doctor_id, patient)
+
+    if nom == "ajouter_complement":
+        return _ajouter_complement(args, db, doctor_id, patient)
 
     if nom == "supprimer_patient":
         nom_complet = f"{patient.prenom} {patient.nom}"

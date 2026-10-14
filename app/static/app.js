@@ -1629,7 +1629,9 @@ function initJarvis() {
         const actions = res.actions || [{ action: res.action, payload: res.payload }];
         if (actions.some((a) => a.action === "creer_patient")) loadPatients(); // nouveau dossier : visible dans le menu
         // Dossier modifié alors qu'il est affiché : on recharge la fiche pour montrer la nouvelle valeur.
-        const dossierAffiche = actions.some((a) => a.action === "modifier_dossier" && a.payload && a.payload.patient_id === activePatient);
+        const dossierAffiche = actions.some((a) => a.payload && (
+          (a.action === "modifier_dossier" && a.payload.patient_id === activePatient)
+          || (a.action === "ajouter_complement" && location.hash === "#/c/" + a.payload.consultation_id)));
         const notify = () => actions.forEach((a) => window.dispatchEvent(new CustomEvent("copilot-action", { detail: a })));
         const pid = res.payload && res.payload.patient_id;
         if (pid && activePatient !== pid) {

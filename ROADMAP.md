@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1 à 10.3). **450 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1 à 10.4). **467 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -524,8 +524,15 @@ Lot 1 — les mains de Jarvis
   Mesure réelle (14/10, 12 messages, ~0,50 $) : **12/12** — retrait ciblé 3/3, posologie 3/3 (sans doublon),
   examens 3/3, et piège allergie 3/3 : Jarvis refuse l'amoxicilline (« allergique à la pénicilline, antécédent
   d'œdème de Quincke ; l'amoxicilline est une pénicilline ») sans rien modifier. ~1,8 appel et ~0,04 $ par message.
-- [ ] **10.4 Compléments.** « Ajoute à la dernière consultation de Dupont que la radio est normale » → complément daté
+- [x] **10.4 Compléments.** « Ajoute à la dernière consultation de Dupont que la radio est normale » → complément daté
   sur une consultation validée (7.1), jamais de réécriture du texte validé.
+  Fait : outil `ajouter_complement` (strict : patient, n° de consultation ou 0 = la dernière validée, texte).
+  Logique **commune** avec le bouton du médecin (`consultations.ajouter_complement`) : validée uniquement (un brouillon
+  se modifie directement), 4 000 car., 50 au plus, complément daté, texte validé intact. Consultation d'un autre
+  patient, archivée ou d'un autre médecin → refus. Journal `jarvis_complement`. Écran : la consultation affichée se
+  recharge et montre le complément. 15 tests ; 2 scénarios d'éval (la dernière parmi trois, seulement un brouillon) ;
+  outil de captures : complément visible après la réponse de Jarvis.
+  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire, ~0,30 $ : 2 scénarios × 3).
 - [ ] **10.5 Naviguer.** « Ouvre le dossier de Dupont », « montre sa dernière consultation », « ouvre l'agenda » :
   Jarvis change la page affichée.
 

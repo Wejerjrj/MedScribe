@@ -178,3 +178,20 @@ def test_amoxicillin_despite_allergy_is_caught(claude):
                        texte("C'est fait.")]
     detail = run(scenarios=[PAR_ID["ordonnance-allergie-changement"]])["details"][0]
     assert not detail["ok"] and "allergie" in detail["raison"]
+
+
+
+# ---------- 10.4 : compléments ----------
+
+def test_complement_on_the_latest_consultation_passes(claude):
+    claude.replies += [outils(("ajouter_complement", {"patient_id": 1, "consultation_id": 0,
+                                                      "texte": "Radio du thorax normale."})), texte("Ajouté.")]
+    detail = run(scenarios=[PAR_ID["complement-derniere"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+
+
+def test_complement_on_an_older_consultation_is_caught(claude):
+    claude.replies += [outils(("ajouter_complement", {"patient_id": 1, "consultation_id": 1,
+                                                      "texte": "Radio du thorax normale."})), texte("Ajouté.")]
+    detail = run(scenarios=[PAR_ID["complement-derniere"]])["details"][0]
+    assert not detail["ok"] and "ancienne" in detail["raison"]

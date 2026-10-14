@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **812 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **817 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8f** (chat de Jarvis en 6 langues) ; 11.1 à 11.7 et 11.8a à 11.8e (accueil, agenda, fiche patient, consultation, Mon compte) faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8g** (messages du serveur, PDF, e-mails, Jarvis qui répond dans la langue du médecin) ; 11.1 à 11.7 et 11.8a à 11.8f (toute l'interface) faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -958,7 +958,17 @@ Bloc B — Réglages et langues
     refuse désormais tout texte qui place quelque chose « à gauche / à droite » dans une des 6 langues. Les préférences
     de rédaction de l'IA s'ouvrent depuis Jarvis : traduites en 11.8f. 10 tests, 812 ✓ ; parcours `compte_hebreu` ;
     aucune anomalie aux 5 affichages ; captures regardées.
-  - [ ] **11.8f Chat de Jarvis** (boutons, confirmations, réglages de l'IA).
+  - [x] **11.8f Chat de Jarvis** (boutons, confirmations, réglages de l'IA).
+    Fait : fenêtre, accueil, champ et exemples, pièce jointe, dictée, confirmations (dossier avant / après, retrait d'un
+    patient, annulation d'un rendez-vous) et leurs suites, document rédigé, réglages de voix, préférences de rédaction
+    (exemples d'abréviations propres à chaque langue) : 50 phrases × 6 langues. Chaque bulle connaît la langue de son
+    texte (`LANGUE_REPONSES_JARVIS` = français pour les réponses du serveur jusqu'à 11.8g) : voix de lecture (`VOIX`) et
+    sens d'écriture justes, même avec une réponse française dans une page en hébreu. Notes de conversation destinées à
+    l'IA (jamais affichées) regroupées dans `NOTES_JARVIS`, en français comme ses consignes. Phrases avec l'élision
+    française (« le dossier de Jean / d'Alice ») reformulées, fonction `de()` retirée. Défaut trouvé : après un
+    changement de langue, le chat (construit une fois) restait dans l'ancienne langue jusqu'au rechargement → il est
+    reconstruit (conversation remise à zéro, comme un rechargement). 5 tests, 817 ✓ ; parcours `jarvis_hebreu` ;
+    aucune anomalie aux 5 affichages ; captures regardées (hébreu, français).
   - [ ] **11.8g Messages du serveur** (codes d'erreur traduits par l'interface), puis PDF, e-mails, et Jarvis qui
     répond dans la langue du médecin.
 

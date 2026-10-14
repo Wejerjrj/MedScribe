@@ -461,8 +461,6 @@ document.addEventListener("click", (e) => {
   document.querySelectorAll("details.compte[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
 });
 
-// « de Jean Dupont » / « d'Alice Durand » (élision devant une voyelle ou un h).
-const de = (nom) => (/^[aeiouyhàâäéèêëîïôöûü]/i.test(nom) ? "d'" : "de ") + nom;
 const initiales = (p) => ((p.prenom || "")[0] || "") + ((p.nom || "")[0] || "");
 function age(dateNaissance) {
   if (!dateNaissance) return "";
@@ -879,25 +877,23 @@ async function archivesPanel() {
 async function preferencesPanel() {
   const { preferences } = await api("/auth/preferences");
   const zone = h("textarea", { rows: 6, maxLength: 2000, value: preferences,
-    placeholder: "Exemples :\n- Style télégraphique, phrases courtes.\n- Abréviations : ATCD, TTT, RAS, HTA.\n" +
-      "- Courriers : vouvoiement, « Bien confraternellement » en formule finale.\n- Toujours préciser la durée des traitements." });
+    placeholder: tr("pref.exemples") });
   const compteur = h("span", { class: "who" });
   const majCompteur = () => { compteur.textContent = `${zone.value.length} / 2000`; };
   zone.addEventListener("input", majCompteur); majCompteur();
   const msg = h("p", { class: "msg", role: "alert" });
   return h("section", { class: "panel" },
-    h("h3", {}, "Préférences de rédaction"),
-    h("p", {}, "Décrivez votre façon d'écrire : les comptes-rendus et les courriers de Jarvis s'y adapteront. " +
-      "Ces préférences portent sur la forme uniquement : l'IA ne peut jamais inventer d'information ni ignorer les règles de sécurité."),
+    h("h3", {}, tr("pref.titre")),
+    h("p", {}, tr("pref.aide")),
     h("form", { onsubmit: async (e) => {
       e.preventDefault();
       try {
         const r = await api("/auth/preferences", { method: "PUT", json: { preferences: zone.value } });
         zone.value = r.preferences; majCompteur();
-        flash(msg, "Préférences enregistrées : elles s'appliqueront aux prochaines consultations.", "ok");
+        flash(msg, tr("pref.enregistrees"), "ok");
       } catch (err) { flash(msg, err.message, "err"); }
-    } }, field("Vos préférences", zone, "pref-texte"), compteur, msg,
-      h("button", { class: "btn", type: "submit" }, "Enregistrer mes préférences")));
+    } }, field(tr("pref.label"), zone, "pref-texte"), compteur, msg,
+      h("button", { class: "btn", type: "submit" }, tr("pref.enregistrer"))));
 }
 
 function passwordPanel() {
@@ -999,6 +995,10 @@ function panneauLangue() {
       await lireDictionnaire(choisie);
       me = await api("/auth/reglages", { method: "PUT", json: { langue: choisie } });
       await appliquerLangue(me.langue);
+      // Le chat de Jarvis (hors de l'écran redessiné) est reconstruit dans la nouvelle langue ; sa conversation repart
+      // de zéro, comme après un rechargement de la page.
+      const jarvis = document.getElementById("jarvis-widget");
+      if (jarvis) { jarvis.remove(); document.body.classList.remove("jarvis-ouvert"); }
       renderShell();
     } catch (e) { liste.value = langue; flash(msg, e.message, "err"); }
   } }, optionsLangues());
@@ -1822,22 +1822,39 @@ function richText(text) {
 }
 
 // Document rédigé par Jarvis : texte modifiable (le médecin reste l'auteur), puis PDF avec l'en-tête du cabinet.
-function documentJarvis({ titre_document: titre = "Document", contenu_redige: contenu = "", patient_id: patientId = null }) {
-  const zone = h("textarea", { class: "jarvis-doc-body", rows: 12, value: contenu, "aria-label": "Texte du document" });
+function documentJarvis({ titre_document: titre = tr("jarvis.doc_defaut"), contenu_redige: contenu = "", patient_id: patientId = null }) {
+  const zone = h("textarea", { class: "jarvis-doc-body", rows: 12, value: contenu, "aria-label": tr("jarvis.doc_texte") });
   const msg = h("p", { class: "msg", role: "status" });
   const telecharger = h("button", { class: "btn small", type: "button", onclick: async () => {
     if (/\[[^\]]*\]/.test(zone.value)
-      && !confirm("Le document contient encore des champs entre [crochets] à compléter. Télécharger quand même ?")) return;
+      && !confirm(tr("jarvis.doc_crochets"))) return;
     try {
       const pdf = await api("/copilot/document/pdf", { method: "POST", blob: true,
         json: { titre, contenu: zone.value, patient_id: patientId } });
       download(pdf, (titre.replace(/[\\/:*?"<>|.]+/g, "").trim().replace(/\s+/g, "_") || "document") + ".pdf");
-      flash(msg, "PDF téléchargé : relisez-le, signez-le.", "ok");
+      flash(msg, tr("jarvis.doc_telecharge"), "ok");
     } catch (e) { flash(msg, e.message, "err"); }
-  } }, "Télécharger en PDF");
-  return h("div", { class: "jarvis-doc" }, h("strong", {}, "📄 " + titre),
-    h("p", { class: "who" }, "Relisez et corrigez si besoin avant de télécharger."), zone, telecharger, msg);
+  } }, tr("jarvis.doc_telecharger"));
+  // Document rédigé par Jarvis (en français jusqu'à l'étape 11.8g) : dans le sens de sa propre langue.
+  return h("div", { class: "jarvis-doc", dir: "auto" }, h("strong", {}, "📄 " + titre),
+    h("p", { class: "who" }, tr("jarvis.doc_relire")), zone, telecharger, msg);
 }
+
+// Notes ajoutées à la conversation POUR L'IA (jamais affichées au médecin) : ce qui s'est passé après une proposition
+// de Jarvis. En français, comme ses consignes côté serveur (étape 11.8g).
+const NOTES_JARVIS = {
+  dossierAnnule: (libelle) => `Modification de « ${libelle} » annulée par le médecin.`,
+  dossierModifie: (libelle, patient) => `« ${libelle} » de ${patient} modifié après confirmation.`,
+  rdvConserve: () => "Annulation refusée par le médecin : rendez-vous conservé.",
+  rdvAnnule: (rdv) => "Rendez-vous annulé après confirmation : " + rdv + ".",
+  suppressionAnnulee: () => "Suppression annulée par le médecin.",
+  dossierRetire: (patient, archive) => "Dossier de " + patient + (archive ? " archivé" : " supprimé") + " après confirmation.",
+};
+
+// Voix de lecture (synthèse vocale du navigateur) : celle de la langue du texte lu.
+const VOIX = { fr: "fr-FR", en: "en-GB", he: "he-IL", ar: "ar-SA", ru: "ru-RU", es: "es-ES" };
+// Langue des réponses écrites par Jarvis (le serveur) : encore le français, jusqu'à l'étape 11.8g.
+const LANGUE_REPONSES_JARVIS = "fr";
 
 // Pages que Jarvis peut afficher : uniquement des adresses de l'application (jamais un lien extérieur).
 const pageAutorisee = (hash) => /^#\/((p|c)\/\d+|agenda(\/\d{4}-\d{2}(\/\d{4}-\d{2}-\d{2})?)?|securite)?$/.test(String(hash));
@@ -1850,8 +1867,7 @@ function initJarvis() {
 
   // Fenêtre de discussion
   const msgBox = h("div", { class: "jarvis-msgs", role: "log", "aria-live": "polite" });
-  const input = h("input", { type: "text", placeholder: "Demandez à Jarvis (ex : prescris du Doliprane à Dupont...)",
-    "aria-label": "Message pour Jarvis" });
+  const input = h("input", { type: "text", placeholder: tr("jarvis.placeholder"), "aria-label": tr("jarvis.message") });
   
   // Gestionnaire d'image
   let currentImageBase64 = null;
@@ -1862,12 +1878,12 @@ function initJarvis() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       currentImageBase64 = ev.target.result.split(",")[1];
-      addMsg("sys", `📎 Document joint : ${file.name}`);
+      addMsg("sys", tr("jarvis.joint", { nom: isoler(file.name) }));
     };
     reader.readAsDataURL(file);
   });
   const attachBtn = h("button", { type: "button", class: "jarvis-attach", onclick: () => fileInput.click(),
-    "aria-label": "Joindre une image (bilan, document)" }, "📎");
+    "aria-label": tr("jarvis.joindre") }, "📎");
 
   // Fonction pour ajouter des bulles de chat
   // Réglages de voix (étape 10.6) : propres à cet appareil (stockage du navigateur), désactivés par défaut.
@@ -1875,19 +1891,21 @@ function initJarvis() {
   const ecrireReglage = (cle, oui) => { try { localStorage.setItem(cle, oui ? "1" : "0"); } catch { /* stockage indisponible */ } };
   const reglagesVoix = { envoiAuto: lireReglage("ms_jarvis_envoi_auto"), lire: lireReglage("ms_jarvis_lire") };
   // Lecture à voix haute avec la synthèse vocale du navigateur (rien n'est envoyé) ; sans le gras ni les puces.
-  const lireAVoixHaute = (texte) => {
+  const lireAVoixHaute = (texte, langueTexte) => {
     if (!reglagesVoix.lire || !window.speechSynthesis) return;
     const phrase = new SpeechSynthesisUtterance(String(texte).replace(/[*#_`>]/g, "").replace(/^\s*[-•]\s+/gm, ""));
-    phrase.lang = "fr-FR";
+    phrase.lang = VOIX[langueTexte] || VOIX.fr;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(phrase);
   };
 
-  const addMsg = (role, text) => {
-    if (role === "ai") lireAVoixHaute(text);
+  // langueTexte : celle du texte affiché (réponse du serveur : LANGUE_REPONSES_JARVIS ; message de l'interface : la
+  // langue choisie). Elle donne la voix de lecture et le sens d'écriture de la bulle (français dans une page en hébreu).
+  const addMsg = (role, text, langueTexte = langue) => {
+    if (role === "ai") lireAVoixHaute(text, langueTexte);
     const isAI = role === "ai" || role === "sys";
-    const msgBubble = h("div", { class: "jarvis-bubble " + (isAI ? "ai" : "user") },
-      role === "ai" ? richText(text) : text); // seul Jarvis met en forme ; le texte du médecin reste brut
+    const msgBubble = h("div", { class: "jarvis-bubble " + (isAI ? "ai" : "user"), lang: role === "user" ? null : langueTexte,
+      dir: "auto" }, role === "ai" ? richText(text) : text); // seul Jarvis met en forme ; le texte du médecin reste brut
     msgBox.append(msgBubble);
     msgBox.scrollTop = msgBox.scrollHeight;
   };
@@ -1896,25 +1914,25 @@ function initJarvis() {
   // change sans le clic du médecin (étape 10.2).
   const confirmerDossier = (res) => {
     const { patient_id: pid, patient, champ, libelle, avant, apres } = res.payload || {};
-    const cancel = h("button", { type: "button", class: "jarvis-btn cancel" }, "Annuler");
-    const confirmBtn = h("button", { type: "button", class: "jarvis-btn danger" }, "Confirmer");
+    const cancel = h("button", { type: "button", class: "jarvis-btn cancel" }, tr("commun.annuler"));
+    const confirmBtn = h("button", { type: "button", class: "jarvis-btn danger" }, tr("jarvis.confirmer"));
     const done = (text) => { cancel.disabled = confirmBtn.disabled = true; addMsg("ai", text); };
     cancel.addEventListener("click", () => {
-      done(`Modification annulée : « ${libelle} » reste inchangé.`);
-      history.push({ role: "assistant", content: `Modification de « ${libelle} » annulée par le médecin.` });
+      done(tr("jarvis.dossier_annule", { libelle: isoler(libelle) }));
+      history.push({ role: "assistant", content: NOTES_JARVIS.dossierAnnule(libelle) });
     });
     confirmBtn.addEventListener("click", async () => {
       cancel.disabled = confirmBtn.disabled = true;
       try {
         await api(`/patients/${pid}/dossier`, { method: "PATCH", json: { champ, valeur: apres } });
-        done(`✅ Dossier ${de(patient)} mis à jour (« ${libelle} »).`);
-        history.push({ role: "assistant", content: `« ${libelle} » de ${patient} modifié après confirmation.` });
+        done(tr("jarvis.dossier_maj", { patient: isoler(patient), libelle: isoler(libelle) }));
+        history.push({ role: "assistant", content: NOTES_JARVIS.dossierModifie(libelle, patient) });
         if (activePatient === pid) route(); else location.hash = "#/p/" + pid;
       } catch (e) { done("❌ " + e.message); }
     });
-    msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" }, "⚠️ " + res.reply,
-      h("dl", { class: "avant-apres" }, h("dt", {}, "Avant"), h("dd", {}, avant || "(vide)"),
-        h("dt", {}, "Après"), h("dd", {}, apres || "(vide)")),
+    msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" }, "⚠️ " + isoler(res.reply),
+      h("dl", { class: "avant-apres" }, h("dt", {}, tr("jarvis.avant")), h("dd", { dir: "auto" }, avant || tr("jarvis.vide")),
+        h("dt", {}, tr("jarvis.apres")), h("dd", { dir: "auto" }, apres || tr("jarvis.vide"))),
       h("div", { class: "jarvis-actions" }, cancel, confirmBtn)));
     msgBox.scrollTop = msgBox.scrollHeight;
   };
@@ -1923,23 +1941,23 @@ function initJarvis() {
   // Annulation d'un rendez-vous proposée par Jarvis (étape 10.10) : faite seulement sur le clic du médecin.
   const confirmerAnnulation = (res) => {
     const { rdv_id: rid, rdv } = res.payload || {};
-    const garder = h("button", { type: "button", class: "jarvis-btn cancel" }, "Garder le rendez-vous");
-    const annuler = h("button", { type: "button", class: "jarvis-btn danger" }, "Annuler le rendez-vous");
+    const garder = h("button", { type: "button", class: "jarvis-btn cancel" }, tr("jarvis.rdv_garder"));
+    const annuler = h("button", { type: "button", class: "jarvis-btn danger" }, tr("rdv.annuler"));
     const done = (text) => { garder.disabled = annuler.disabled = true; addMsg("ai", text); };
     garder.addEventListener("click", () => {
-      done("Le rendez-vous est conservé.");
-      history.push({ role: "assistant", content: "Annulation refusée par le médecin : rendez-vous conservé." });
+      done(tr("jarvis.rdv_conserve"));
+      history.push({ role: "assistant", content: NOTES_JARVIS.rdvConserve() });
     });
     annuler.addEventListener("click", async () => {
       garder.disabled = annuler.disabled = true; // pas de double annulation sur un double-clic
       try {
         await api("/rdv/" + rid, { method: "DELETE" });
-        done("🗓️ Rendez-vous annulé : " + rdv + ".");
-        history.push({ role: "assistant", content: "Rendez-vous annulé après confirmation : " + rdv + "." });
+        done(tr("jarvis.rdv_annule", { rdv: isoler(rdv) }));
+        history.push({ role: "assistant", content: NOTES_JARVIS.rdvAnnule(rdv) });
         route();
       } catch (e) { done("❌ " + e.message); }
     });
-    msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" }, "⚠️ " + res.reply,
+    msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" }, "⚠️ " + isoler(res.reply),
       h("div", { class: "jarvis-actions" }, garder, annuler)));
     msgBox.scrollTop = msgBox.scrollHeight;
   };
@@ -1948,22 +1966,22 @@ function initJarvis() {
     if (res.action === "modifier_dossier") { confirmerDossier(res); return; }
     if (res.action === "annuler_rdv") { confirmerAnnulation(res); return; }
     const { patient_id: pid, patient } = res.payload || {};
-    const cancel = h("button", { type: "button", class: "jarvis-btn cancel" }, "Annuler");
+    const cancel = h("button", { type: "button", class: "jarvis-btn cancel" }, tr("commun.annuler"));
     // Libellé neutre : selon le dossier, il sera archivé (consultations validées) ou supprimé (voir le message).
-    const confirmBtn = h("button", { type: "button", class: "jarvis-btn danger" }, "Confirmer le retrait");
+    const confirmBtn = h("button", { type: "button", class: "jarvis-btn danger" }, tr("jarvis.confirmer_retrait"));
     const done = (text) => { cancel.disabled = confirmBtn.disabled = true; addMsg("ai", text); };
     cancel.addEventListener("click", () => {
-      done("Suppression annulée. Le dossier " + de(patient) + " est conservé.");
-      history.push({ role: "assistant", content: "Suppression annulée par le médecin." });
+      done(tr("jarvis.suppression_annulee", { patient: isoler(patient) }));
+      history.push({ role: "assistant", content: NOTES_JARVIS.suppressionAnnulee() });
     });
     confirmBtn.addEventListener("click", async () => {
       cancel.disabled = confirmBtn.disabled = true; // pas de double suppression sur un double-clic
       try {
         const r = await api("/patients/" + pid, { method: "DELETE" });
         const archive = r && r.resultat === "archive";
-        done(archive ? "🗄️ Le dossier " + de(patient) + " a été archivé (restaurable depuis « Mon compte »)."
-                     : "🗑️ Le dossier " + de(patient) + " a été supprimé.");
-        history.push({ role: "assistant", content: "Dossier de " + patient + (archive ? " archivé" : " supprimé") + " après confirmation." });
+        done(archive ? tr("jarvis.dossier_archive", { patient: isoler(patient) })
+          : tr("jarvis.dossier_supprime", { patient: isoler(patient) }));
+        history.push({ role: "assistant", content: NOTES_JARVIS.dossierRetire(patient, archive) });
         await loadPatients();
         if (activePatient === pid) location.hash = "#/";
       } catch (e) {
@@ -1971,7 +1989,7 @@ function initJarvis() {
       }
     });
     msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" },
-      "⚠️ " + res.reply, h("div", { class: "jarvis-actions" }, cancel, confirmBtn)));
+      "⚠️ " + isoler(res.reply), h("div", { class: "jarvis-actions" }, cancel, confirmBtn)));
     msgBox.scrollTop = msgBox.scrollHeight;
   };
 
@@ -1985,7 +2003,7 @@ function initJarvis() {
     const currentHistory = [...history];
     if (text) history.push({ role: "user", content: text });
     
-    const loading = h("div", { class: "jarvis-loading" }, "Jarvis réfléchit...");
+    const loading = h("div", { class: "jarvis-loading" }, tr("jarvis.reflechit"));
     msgBox.append(loading);
     msgBox.scrollTop = msgBox.scrollHeight;
 
@@ -2005,14 +2023,14 @@ function initJarvis() {
       loading.remove();
       
       if (res.status === "error") {
-        addMsg("ai", "❌ " + res.reply);
+        addMsg("ai", "❌ " + res.reply, LANGUE_REPONSES_JARVIS);
       } else if (res.status === "confirmation") {
         askConfirmation(res);
       } else if (res.status === "action") {
         const actions = res.actions || [{ action: res.action, payload: res.payload }];
         const recherches = actions.filter((a) => a.action === "resultats_patients" && a.payload);
         // Une recherche n'a rien modifié : pas de ✅ si c'est tout ce que Jarvis a fait.
-        addMsg("ai", (recherches.length === actions.length ? "" : "✅ ") + res.reply);
+        addMsg("ai", (recherches.length === actions.length ? "" : "✅ ") + res.reply, LANGUE_REPONSES_JARVIS);
         history.push({ role: "assistant", content: res.reply });
         // Patients trouvés dans la patientèle (étape 10.8) : un bouton par patient pour ouvrir son dossier.
         recherches.forEach((a) => {
@@ -2020,7 +2038,7 @@ function initJarvis() {
             h("button", { type: "button", class: "jarvis-patient", onclick: () => {
               location.hash = "#/p/" + p.id;
               if (window.matchMedia("(max-width: 600px)").matches) toggleChat(); // téléphone : on montre la page
-            } }, "📁 " + p.nom))));
+            } }, "📁 " + isoler(p.nom)))));
           msgBox.scrollTop = msgBox.scrollHeight;
         });
 
@@ -2057,16 +2075,16 @@ function initJarvis() {
         msgBox.scrollTop = msgBox.scrollHeight;
         history.push({ role: "assistant", content: res.reply });
       } else {
-        addMsg("ai", res.reply); // Réponse classique (texte)
+        addMsg("ai", res.reply, LANGUE_REPONSES_JARVIS); // Réponse classique (texte)
         history.push({ role: "assistant", content: res.reply });
       }
     } catch (e) {
       loading.remove();
-      addMsg("ai", "⚠️ Erreur de connexion avec Jarvis.");
+      addMsg("ai", tr("jarvis.erreur_connexion"));
     }
   };
 
-  const btn = h("button", { type: "button", class: "jarvis-send", onclick: send }, "Envoyer");
+  const btn = h("button", { type: "button", class: "jarvis-send", onclick: send }, tr("jarvis.envoyer"));
   input.addEventListener("keypress", (e) => { if (e.key === "Enter") send(); });
 
   // Réglages de l'IA (⚙️, étape 7.6) : les préférences de rédaction s'affichent à la place de la conversation.
@@ -2075,8 +2093,8 @@ function initJarvis() {
   // arrive dans le champ. Par défaut le médecin relit avant d'envoyer (un nom de médicament peut être mal entendu) ;
   // l'envoi automatique et la lecture à voix haute (synthèse du navigateur, rien n'est envoyé) se règlent dans ⚙️.
   const PLACEHOLDER = input.placeholder;
-  const micro = h("button", { type: "button", class: "jarvis-micro", "aria-label": "Parler à Jarvis", "aria-pressed": "false",
-    title: "Parler à Jarvis (l'écoute s'arrête toute seule après un silence)" }, "🎤");
+  const micro = h("button", { type: "button", class: "jarvis-micro", "aria-label": tr("jarvis.parler"), "aria-pressed": "false",
+    title: tr("jarvis.parler_aide") }, "🎤");
   let dictee = null;
   const arreterDictee = () => { if (dictee && dictee.mr.state !== "inactive") dictee.mr.stop(); };
   micro.addEventListener("click", async () => {
@@ -2084,7 +2102,7 @@ function initJarvis() {
     if (window.speechSynthesis) window.speechSynthesis.cancel(); // Jarvis se tait quand le médecin parle
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { addMsg("sys", "🎤 Micro inaccessible : autorisez-le dans le navigateur."); return; }
+    catch { addMsg("sys", "🎤 " + tr("enreg.micro_refuse")); return; }
     const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
     const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
     const morceaux = [];
@@ -2108,7 +2126,7 @@ function initJarvis() {
     }, 100);
     dictee = { mr };
     micro.classList.add("ecoute"); micro.setAttribute("aria-pressed", "true"); micro.textContent = "■";
-    input.placeholder = "Je vous écoute… (cliquez sur ■ pour terminer)";
+    input.placeholder = tr("jarvis.ecoute");
     mr.ondataavailable = (e) => { if (e.data.size) morceaux.push(e.data); };
     mr.onstop = async () => {
       clearInterval(surveillance);
@@ -2119,8 +2137,8 @@ function initJarvis() {
       input.placeholder = PLACEHOLDER;
       const type = mr.mimeType || mime || "audio/webm";
       const blob = new Blob(morceaux, { type });
-      if (!aParle || blob.size < 2000) { addMsg("sys", "🎤 Je n'ai rien entendu."); return; }
-      const attente = h("div", { class: "jarvis-loading" }, "Transcription…");
+      if (!aParle || blob.size < 2000) { addMsg("sys", tr("jarvis.rien_entendu")); return; }
+      const attente = h("div", { class: "jarvis-loading" }, tr("jarvis.transcription"));
       msgBox.append(attente); msgBox.scrollTop = msgBox.scrollHeight;
       try {
         const fd = new FormData();
@@ -2137,8 +2155,8 @@ function initJarvis() {
 
   const inputRow = h("div", { class: "jarvis-input" }, attachBtn, fileInput, micro, input, btn);
   const settings = h("div", { class: "jarvis-settings", hidden: true });
-  const gear = h("button", { type: "button", class: "jarvis-close", "aria-label": "Réglages de l'IA",
-    "aria-expanded": "false", title: "Adapter l'IA à votre façon d'écrire" }, "⚙️");
+  const gear = h("button", { type: "button", class: "jarvis-close", "aria-label": tr("jarvis.reglages"),
+    "aria-expanded": "false", title: tr("jarvis.reglages_aide") }, "⚙️");
   const panneauVoix = () => {
     const option = (cle, prop, libelle) => {
       const c = h("input", { type: "checkbox", id: "voix-" + prop, checked: reglagesVoix[prop] });
@@ -2148,31 +2166,30 @@ function initJarvis() {
       });
       return h("div", { class: "row voix-option" }, c, h("label", { for: c.id }, libelle));
     };
-    return h("section", { class: "panel" }, h("h3", {}, "Voix (🎤)"),
-      option("ms_jarvis_envoi_auto", "envoiAuto", "Envoyer automatiquement après la dictée (sinon, vous relisez le texte puis appuyez sur Entrée)"),
-      option("ms_jarvis_lire", "lire", "Jarvis lit ses réponses à voix haute"),
-      h("p", { class: "who" }, "Réglages propres à cet appareil. La dictée est transcrite sur le serveur du cabinet ; "
-        + "l'enregistrement est supprimé aussitôt."));
+    return h("section", { class: "panel" }, h("h3", {}, tr("jarvis.voix_titre")),
+      option("ms_jarvis_envoi_auto", "envoiAuto", tr("jarvis.voix_envoi")),
+      option("ms_jarvis_lire", "lire", tr("jarvis.voix_lire")),
+      h("p", { class: "who" }, tr("jarvis.voix_aide")));
   };
   const showSettings = async (open) => {
     settings.hidden = !open; msgBox.hidden = inputRow.hidden = open;
     gear.setAttribute("aria-expanded", String(open));
     if (!open) { input.focus(); return; }
-    settings.replaceChildren(h("p", { class: "who" }, "Chargement..."));
+    settings.replaceChildren(h("p", { class: "who" }, tr("jarvis.chargement")));
     try {
       settings.replaceChildren(
-        h("button", { type: "button", class: "btn ghost small", onclick: () => showSettings(false) }, "← Retour au chat"),
+        h("button", { type: "button", class: "btn ghost small", onclick: () => showSettings(false) }, tr("jarvis.retour_chat")),
         panneauVoix(), await preferencesPanel()); // relues à chaque ouverture : toujours l'état enregistré
     } catch (e) { settings.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   };
   gear.addEventListener("click", () => showSettings(settings.hidden));
 
   // Le widget de chat complet (masqué par défaut). Styles : classes .jarvis-* de style.css (mode sombre, mobile).
-  const chatContainer = h("div", { class: "jarvis-panel", role: "dialog", "aria-label": "Jarvis, assistant médical", hidden: true },
+  const chatContainer = h("div", { class: "jarvis-panel", role: "dialog", "aria-label": tr("jarvis.panneau"), hidden: true },
     h("div", { class: "jarvis-head" },
-      h("div", { class: "jarvis-title" }, h("span", { class: "jarvis-dot", "aria-hidden": "true" }), "Jarvis IA"),
+      h("div", { class: "jarvis-title" }, h("span", { class: "jarvis-dot", "aria-hidden": "true" }), tr("jarvis.titre")),
       h("div", { class: "jarvis-tools" }, gear,
-        h("button", { type: "button", class: "jarvis-close", "aria-label": "Fermer Jarvis", onclick: () => toggleChat() }, "✖"))
+        h("button", { type: "button", class: "jarvis-close", "aria-label": tr("jarvis.fermer"), onclick: () => toggleChat() }, "✖"))
     ),
     msgBox,
     settings,
@@ -2180,19 +2197,19 @@ function initJarvis() {
   );
 
   // Le bouton flottant
-  const fab = h("button", { type: "button", class: "jarvis-fab", "aria-label": "Ouvrir Jarvis", onclick: () => toggleChat() }, "🤖");
+  const fab = h("button", { type: "button", class: "jarvis-fab", "aria-label": tr("jarvis.ouvrir"), onclick: () => toggleChat() }, "🤖");
 
   // Logique d'ouverture/fermeture
   const toggleChat = () => {
     isOpen = !isOpen;
     chatContainer.hidden = !isOpen;
     document.body.classList.toggle("jarvis-ouvert", isOpen); // téléphone : le bouton rond ne cache plus « Envoyer »
-    fab.setAttribute("aria-label", isOpen ? "Fermer Jarvis" : "Ouvrir Jarvis");
+    fab.setAttribute("aria-label", isOpen ? tr("jarvis.fermer") : tr("jarvis.ouvrir"));
     if (isOpen) {
         input.focus();
         // Message d'accueil de Jarvis à l'ouverture
         if (history.length === 0) {
-            addMsg("sys", `Bonjour Dr ${me.full_name}. Je suis connecté à toute votre base de données. Que puis-je faire pour vous ?`);
+            addMsg("sys", tr("jarvis.accueil", { medecin: tr("medecin.titre", { nom: me.full_name }) }));
         }
     }
   };

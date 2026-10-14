@@ -32,7 +32,8 @@ CAS_PLURIEL = {"fr": {"one", "other"}, "en": {"one", "other"}, "es": {"one", "ot
 IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre"), ("en", "medecin.titre"),
                      ("en", "commun.minutes"), ("es", "commun.minutes"), ("en", "rdv.patient"), ("en", "rdv.date"),
                      ("es", "agenda.titre"), ("en", "dossier.allergies"), ("en", "dossier.kg"), ("es", "dossier.kg"),
-                     ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc"), ("en", "compte.archives_titre")}
+                     ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc"), ("en", "compte.archives_titre"),
+                     ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre")}
 
 
 def corps_de(signature: str) -> str:
@@ -166,7 +167,8 @@ def test_every_key_used_exists_and_every_key_is_used():
 
 # Écrans traduits : il ne doit plus y rester de texte en dur. Étape 11.7 : connexion, menu, Réglages ; 11.8a : accueil
 # (rendez-vous, tâches) et fenêtre de rendez-vous ; 11.8b : agenda du mois ; 11.8c : fiche patient, formulaire du
-# dossier, enregistreur ; 11.8d : consultation (compte-rendu, ordonnance, compléments) ; 11.8e : « Mon compte ».
+# dossier, enregistreur ; 11.8d : consultation (compte-rendu, ordonnance, compléments) ; 11.8e : « Mon compte » ;
+# 11.8f : chat de Jarvis et préférences de rédaction (les notes pour l'IA, NOTES_JARVIS, restent en français).
 ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function renderReset(", "function choixLangueConnexion(",
                    "function champsProfil(", "function champTelephone(", "function renderShell(", "function compteMenu(",
                    "async function loadPatients(", "function age(", "async function viewReglages(",
@@ -178,17 +180,22 @@ ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function r
                    "function bandeauAllergies(", "async function viewPatient(", "function recorderPane(",
                    "function listField(", "function medsField(", "function complementsField(", "async function viewConsultation(",
                    "function profilPanel(", "async function archivesPanel(", "function enteteCompte(",
-                   "async function viewSecurity("]
+                   "async function viewSecurity(", "async function preferencesPanel(", "function documentJarvis(",
+                   "function initJarvis("]
 
 
 def textes_en_dur(code: str) -> list[str]:
     code = re.sub(r"(?<![\w.$\"])tr\(\"[^\"]*\"", "tr(", code)  # les clés ne sont pas des textes
     code = re.sub(r"console\.\w+\([^)]*\)", "", code)  # messages pour le développeur (console), jamais affichés
+    # Expressions régulières (/[*#_`>]/g contient un accent grave, pris sinon pour le début d'un texte).
+    code = re.sub(r"\.(?:replace|test|exec|match|split)\(/(?:\\.|\[[^\]\n]*\]|[^/\n\\\[])+/[a-z]*", ".regex(", code)
+    code = re.sub(r"/(?:\\.|\[[^\]\n]*\]|[^/\n\\\[])+/[a-z]*\.test\(", "regex.test(", code)
     litteraux = re.findall(r"\"((?:[^\"\\\n]|\\.)*)\"", code) + re.findall(r"`([^`]*)`", code)
     trouves = []
     for texte in litteraux:
         texte = re.sub(r"\$\{[^}]*\}", "", texte)
-        if texte == "MedScribe":  # nom du produit : le même dans toutes les langues
+        # Nom du produit (le même partout), nom de touche du clavier, condition d'écran (CSS) : pas des textes.
+        if texte in ("MedScribe", "Enter") or re.fullmatch(r"\((max|min)-width: \d+px\)", texte):
             continue
         if re.fullmatch(r"(\s*[a-z-]+\s*:\s*[^;:]+;?)+\s*", texte):  # style CSS (« text-align: center; padding: 3rem; »)
             continue
@@ -289,6 +296,27 @@ def test_no_text_places_things_on_the_left_or_right(code):
     fautifs = [cle for cle, valeur in dictionnaire(code).items()
                if any(re.search(cotes[code], t, re.IGNORECASE) for t in formes(valeur))]
     assert not fautifs, f"{code} : {fautifs}"
+
+
+def test_jarvis_speaks_and_writes_each_message_in_its_own_language():
+    """Étape 11.8f : les réponses de Jarvis viennent du serveur, encore en français (11.8g), alors que les messages de
+    l'interface sont dans la langue choisie : chaque bulle porte sa langue (voix de lecture, sens d'écriture)."""
+    assert sorted(re.findall(r"(\w+): \"", re.search(r"const VOIX = \{([^}]*)\}", SOURCE).group(1))) == sorted(LANGUES)
+    assert 'const LANGUE_REPONSES_JARVIS = "fr";' in SOURCE
+    jarvis = corps_de("function initJarvis(")
+    assert jarvis.count("res.reply, LANGUE_REPONSES_JARVIS)") == 3
+    assert "phrase.lang = VOIX[langueTexte] || VOIX.fr;" in jarvis
+    assert 'lang: role === "user" ? null : langueTexte' in jarvis and 'dir: "auto"' in jarvis
+    # Notes pour l'IA (contexte de la conversation, jamais affichées) : rassemblées dans NOTES_JARVIS.
+    for contenu in re.findall(r'history\.push\(\{ role: "assistant", content: ([^}]+) \}\)', jarvis):
+        assert contenu.startswith(("NOTES_JARVIS.", "res.reply")), contenu
+
+
+def test_changing_language_rebuilds_the_jarvis_chat():
+    """Sinon le chat, construit une seule fois, resterait dans l'ancienne langue jusqu'au rechargement de la page."""
+    langue = corps_de("function panneauLangue(")
+    assert langue.index('getElementById("jarvis-widget")') < langue.index("renderShell()")
+    assert 'document.body.classList.remove("jarvis-ouvert")' in langue
 
 
 def test_country_names_follow_the_language():

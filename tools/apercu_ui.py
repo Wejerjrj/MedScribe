@@ -343,6 +343,20 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=הפרופיל המקצועי שלי")
         page.wait_for_selector("text=ארכיון")
 
+    def jarvis_hebreu():
+        """Étape 11.8f : chat de Jarvis en hébreu (titre, accueil, champ, boutons), puis ses réglages."""
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.wait_for_selector(".jarvis-panel >> text=Jarvis AI")
+        page.wait_for_selector(".jarvis-bubble >> text=במה אפשר לעזור")
+        page.locator(".jarvis-panel button", has_text="⚙️").click()
+        page.wait_for_selector("text=העדפות ניסוח")
+
+    def jarvis_hebreu_ferme():
+        """Referme le chat (sinon il couvre l'accueil sur téléphone pour la suite du parcours)."""
+        page.locator(".jarvis-panel button", has_text="✖").click()
+        return "ignorer"
+
     def fenetre_rdv_hebreu():
         """Fenêtre « + תור » en hébreu ; elle reste ouverte pour vérifier que la déconnexion suivante la ferme."""
         page.evaluate("location.hash = '#/'")
@@ -787,6 +801,7 @@ def _parcours(page, url: str):
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
             ("consultation_hebreu", consultation_hebreu), ("compte_hebreu", compte_hebreu),
+            ("jarvis_hebreu", jarvis_hebreu), ("jarvis_hebreu_ferme", jarvis_hebreu_ferme),
             ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
             ("connexion_arabe", connexion_arabe), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),

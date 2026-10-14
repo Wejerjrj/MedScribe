@@ -257,10 +257,46 @@ def _parcours(page, url: str):
             page.locator("#plist button", has_text="LEROY").first.evaluate("b => b.click()")
         page.wait_for_selector(".rdv-patient-liste li:has-text('Première consultation')")
 
+    etat = {}
+
+    def jarvis_confirmation():
+        """Réponse de Jarvis simulée (aucun appel à l'IA) : retrait d'une allergie à confirmer, avant / après."""
+        import json
+
+        accueil_propre()
+        pid = page.evaluate("""async () => {
+          const auth = { Authorization: "Bearer " + sessionStorage.getItem("ms_token") };
+          return (await (await fetch("/api/patients?q=exemple", { headers: auth })).json())[0].id; }""")
+        page.evaluate(f"location.hash = '#/p/{pid}'")
+        page.wait_for_selector(".allergies")
+        reponse = {"status": "confirmation", "action": "modifier_dossier",
+                   "reply": "Confirmez-vous la modification de « Allergies » dans le dossier de Camille Exemple ?",
+                   "payload": {"patient_id": pid, "patient": "Camille Exemple", "champ": "allergies",
+                               "libelle": "Allergies", "avant": "Pénicilline (éruption cutanée)", "apres": None}}
+        page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                      body=json.dumps(reponse)))
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.fill(".jarvis-input input[type=text]", "Retire son allergie à la pénicilline, c'était une erreur")
+        page.locator(".jarvis-send").click()
+        page.wait_for_selector(".jarvis-confirm .avant-apres")
+        page.unroute("**/api/copilot/chat")
+        etat["patient_confirmation"] = pid
+
+    def jarvis_confirme():
+        """Clic sur « Confirmer » : la fiche affichée montre l'allergie retirée (vraie route PATCH)."""
+        pid = etat["patient_confirmation"]
+        page.locator(".jarvis-confirm button", has_text="Confirmer").last.click()
+        page.wait_for_selector("text=Allergies : non renseignées.")
+        page.evaluate(f"""async () => fetch("/api/patients/{pid}/dossier", {{ method: "PATCH",
+          headers: {{ Authorization: "Bearer " + sessionStorage.getItem("ms_token"), "Content-Type": "application/json" }},
+          body: JSON.stringify({{ champ: "allergies", valeur: "Pénicilline (éruption cutanée)" }}) }})""")  # remise en état
+
     def jarvis():
         page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
-        page.locator(".jarvis-fab").evaluate("b => b.click()")
+        if not page.is_visible(".jarvis-panel"):  # déjà ouvert par l'étape précédente : ne pas le refermer
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
         page.wait_for_selector(".jarvis-panel:not([hidden])")
 
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
@@ -271,7 +307,8 @@ def _parcours(page, url: str):
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),
             ("agenda_ajout", agenda_ajout), ("agenda_mois_suivant", agenda_mois_suivant),
             ("fenetre_modifier", fenetre_modifier), ("demarrer", demarrer),
-            ("rattacher", rattacher), ("jarvis", jarvis)]
+            ("rattacher", rattacher), ("jarvis_confirmation", jarvis_confirmation),
+            ("jarvis_confirme", jarvis_confirme), ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

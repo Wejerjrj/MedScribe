@@ -336,6 +336,9 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .jarvis-loading { align-self: flex-start; font-size: .85em; color: var(--muted); margin-left: 5px; font-style: italic; }
 .jarvis-confirm { padding: 12px 15px; border-radius: 12px; max-width: 85%; align-self: flex-start; background: var(--alert-bg); border: 1px solid var(--alert-line); color: var(--alert-ink); font-size: .95em; line-height: 1.4; }
 .jarvis-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.avant-apres { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .6rem; margin: .5rem 0 0; font-weight: 400; }
+.avant-apres dt { font-weight: 700; }
+.avant-apres dd { margin: 0; white-space: pre-wrap; }
 .jarvis-btn { border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
 .jarvis-btn:disabled { opacity: .5; cursor: not-allowed; }
 .jarvis-btn.cancel { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
@@ -351,6 +354,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 @media (max-width: 600px) {
   .jarvis-panel { left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: 85vh; max-height: none; border-radius: 12px 12px 0 0; }
   .jarvis-fab { bottom: 16px; right: 16px; }
+  .jarvis-ouvert .jarvis-fab { display: none; } /* le chat plein écran a sa croix ✖ ; sinon le rond cache « Envoyer » */
   .jarvis-input { padding: 10px; }
   .grid3 { grid-template-columns: 1fr 1fr; }
 }

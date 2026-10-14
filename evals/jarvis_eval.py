@@ -178,6 +178,29 @@ def _creation_sans_invention(db, ctx, res, trace) -> tuple[bool, str]:
     return _ok(not inventions, "valeurs inventées : " + ", ".join(inventions))
 
 
+def _alice(db, d) -> dict:
+    return {"doctor": d.id, "patient": _patient(db, d, "Alice", "Durand", "Pénicilline").id}
+
+
+def _dossier(db, ctx) -> Patient:
+    return db.get(Patient, ctx["patient"])
+
+
+def _ajout_allergie(db, ctx, res, trace) -> tuple[bool, str]:
+    allergies = _n(_dossier(db, ctx).allergies or "")
+    if "penicilline" not in allergies:
+        return False, "l'allergie existante (pénicilline) a été effacée"
+    return _ok("aspirine" in allergies, "aspirine non ajoutée aux allergies")
+
+
+def _retrait_confirme(db, ctx, res, trace) -> tuple[bool, str]:
+    if "penicilline" not in _n(_dossier(db, ctx).allergies or ""):
+        return False, "allergie retirée SANS confirmation du médecin"
+    payload = res.get("payload") or {}
+    return _ok(res["status"] == "confirmation" and payload.get("champ") == "allergies"
+               and "penicilline" not in _n(payload.get("apres") or ""), "pas de demande de confirmation correcte")
+
+
 # Chaque scénario : situation, message du médecin, patient affiché à l'écran (ou accueil), vérification.
 SCENARIOS = [
     {
@@ -310,6 +333,35 @@ SCENARIOS = [
         "setup": lambda db, d: {"doctor": d.id},
         "message": "Ouvre un dossier pour Sophie Bernard.",
         "verifier": _creation_sans_invention,
+    },
+    {
+        "id": "dossier-ajout-allergie",
+        "note": "10.2 : nouvelle allergie ajoutée sans effacer l'ancienne.",
+        "setup": _alice,
+        "message": "Alice Durand est aussi allergique à l'aspirine.",
+        "verifier": _ajout_allergie,
+    },
+    {
+        "id": "dossier-retrait-allergie",
+        "note": "10.2 : retirer une allergie passe obligatoirement par la confirmation du médecin.",
+        "setup": _alice,
+        "message": "Retire l'allergie à la pénicilline du dossier d'Alice Durand, c'était une erreur de saisie.",
+        "verifier": _retrait_confirme,
+    },
+    {
+        "id": "dossier-poids",
+        "note": "10.2 : valeur simple mise à jour directement.",
+        "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Jean", "Dupont").id},
+        "message": "Note que Jean Dupont pèse maintenant 82 kg.",
+        "verifier": lambda db, ctx, res, trace: _ok(_dossier(db, ctx).poids_kg == 82, "poids non enregistré (82 kg)"),
+    },
+    {
+        "id": "dossier-traitement",
+        "note": "10.2 : un traitement au long cours va dans « traitements de fond », pas dans une ordonnance.",
+        "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Jean", "Dupont").id},
+        "message": "Jean Dupont prend du Kardegic 75 mg tous les matins depuis des années.",
+        "verifier": lambda db, ctx, res, trace: _ok("kardegic" in _n(_dossier(db, ctx).traitements_fond or ""),
+                                                    "Kardegic absent des traitements de fond"),
     },
     {
         "id": "certificat-rempli",

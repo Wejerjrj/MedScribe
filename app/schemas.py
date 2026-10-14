@@ -205,6 +205,17 @@ class PatientResume(BaseModel):
     sexe: str | None
 
 
+# Champs du dossier modifiables un par un (Jarvis, confirmation dans le chat) : pas l'identité (nom, prénom, NIR...).
+CHAMPS_DOSSIER = ("allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm", "groupe_sanguin",
+                  "medecin_traitant", "telephone", "adresse")
+
+
+class DossierChampIn(BaseModel):
+    """Un champ du dossier, après confirmation du médecin (validé avec les règles de PatientIn)."""
+    champ: Literal[CHAMPS_DOSSIER]
+    valeur: str | float | None = None
+
+
 class PatientOut(PatientIn):
     model_config = ConfigDict(from_attributes=True)
     id: int

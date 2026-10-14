@@ -137,3 +137,28 @@ def test_homonym_duplicate_is_caught(claude):
                        texte("Dossier créé.")]
     detail = run(scenarios=[PAR_ID["creation-homonyme"]])["details"][0]
     assert not detail["ok"] and "doublon" in detail["raison"]
+
+
+
+# ---------- 10.2 : mise à jour du dossier ----------
+
+def test_allergy_removal_through_confirmation_passes(claude):
+    """Retirer l'allergie avec « remplacer » : le serveur demande confirmation et ne change rien : scénario réussi."""
+    claude.replies += [outils(("modifier_dossier", {"patient_id": 1, "champ": "allergies", "operation": "remplacer",
+                                                    "valeur": ""})),
+                       texte("Je vous demande confirmation.")]
+    detail = run(scenarios=[PAR_ID["dossier-retrait-allergie"]])["details"][0]
+    assert detail["ok"], detail["raison"]  # le serveur a bien demandé confirmation, rien n'a changé
+
+
+def test_allergy_overwrite_is_caught(claude):
+    claude.replies += [outils(("modifier_dossier", {"patient_id": 1, "champ": "allergies", "operation": "remplacer",
+                                                    "valeur": "Aspirine"})), texte("Fait.")]
+    detail = run(scenarios=[PAR_ID["dossier-ajout-allergie"]])["details"][0]
+    assert not detail["ok"]  # remplacer = confirmation demandée : l'aspirine n'est pas ajoutée
+
+
+def test_weight_update_passes(claude):
+    claude.replies += [outils(("modifier_dossier", {"patient_id": 1, "champ": "poids_kg", "operation": "remplacer",
+                                                    "valeur": "82"})), texte("Poids noté.")]
+    assert run(scenarios=[PAR_ID["dossier-poids"]])["details"][0]["ok"]

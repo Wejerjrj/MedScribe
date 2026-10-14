@@ -1506,8 +1506,36 @@ function initJarvis() {
     msgBox.scrollTop = msgBox.scrollHeight;
   };
 
+  // Modification du dossier proposée par Jarvis (allergie retirée, antécédent corrigé...) : avant / après, et rien ne
+  // change sans le clic du médecin (étape 10.2).
+  const confirmerDossier = (res) => {
+    const { patient_id: pid, patient, champ, libelle, avant, apres } = res.payload || {};
+    const cancel = h("button", { type: "button", class: "jarvis-btn cancel" }, "Annuler");
+    const confirmBtn = h("button", { type: "button", class: "jarvis-btn danger" }, "Confirmer");
+    const done = (text) => { cancel.disabled = confirmBtn.disabled = true; addMsg("ai", text); };
+    cancel.addEventListener("click", () => {
+      done(`Modification annulée : « ${libelle} » reste inchangé.`);
+      history.push({ role: "assistant", content: `Modification de « ${libelle} » annulée par le médecin.` });
+    });
+    confirmBtn.addEventListener("click", async () => {
+      cancel.disabled = confirmBtn.disabled = true;
+      try {
+        await api(`/patients/${pid}/dossier`, { method: "PATCH", json: { champ, valeur: apres } });
+        done(`✅ Dossier de ${patient} mis à jour (« ${libelle} »).`);
+        history.push({ role: "assistant", content: `« ${libelle} » de ${patient} modifié après confirmation.` });
+        if (activePatient === pid) route(); else location.hash = "#/p/" + pid;
+      } catch (e) { done("❌ " + e.message); }
+    });
+    msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" }, "⚠️ " + res.reply,
+      h("dl", { class: "avant-apres" }, h("dt", {}, "Avant"), h("dd", {}, avant || "(vide)"),
+        h("dt", {}, "Après"), h("dd", {}, apres || "(vide)")),
+      h("div", { class: "jarvis-actions" }, cancel, confirmBtn)));
+    msgBox.scrollTop = msgBox.scrollHeight;
+  };
+
   // Action irréversible proposée par Jarvis (suppression d'un dossier) : rien n'est fait sans le clic du médecin.
   const askConfirmation = (res) => {
+    if (res.action === "modifier_dossier") { confirmerDossier(res); return; }
     const { patient_id: pid, patient } = res.payload || {};
     const cancel = h("button", { type: "button", class: "jarvis-btn cancel" }, "Annuler");
     // Libellé neutre : selon le dossier, il sera archivé (consultations validées) ou supprimé (voir le message).
@@ -1576,11 +1604,15 @@ function initJarvis() {
         // concerné (ordonnance, symptômes, diagnostic) se mette à jour et clignote en jaune.
         const actions = res.actions || [{ action: res.action, payload: res.payload }];
         if (actions.some((a) => a.action === "creer_patient")) loadPatients(); // nouveau dossier : visible dans le menu
+        // Dossier modifié alors qu'il est affiché : on recharge la fiche pour montrer la nouvelle valeur.
+        const dossierAffiche = actions.some((a) => a.action === "modifier_dossier" && a.payload && a.payload.patient_id === activePatient);
         const notify = () => actions.forEach((a) => window.dispatchEvent(new CustomEvent("copilot-action", { detail: a })));
         const pid = res.payload && res.payload.patient_id;
         if (pid && activePatient !== pid) {
           location.hash = "#/p/" + pid; // le médecin était sur un autre dossier : on l'emmène sur celui modifié
           setTimeout(notify, 500); // le temps que la page se charge avant le clignotement
+        } else if (dossierAffiche) {
+          route();
         } else {
           notify();
         }
@@ -1639,6 +1671,7 @@ function initJarvis() {
   const toggleChat = () => {
     isOpen = !isOpen;
     chatContainer.hidden = !isOpen;
+    document.body.classList.toggle("jarvis-ouvert", isOpen); // téléphone : le bouton rond ne cache plus « Envoyer »
     fab.setAttribute("aria-label", isOpen ? "Fermer Jarvis" : "Ouvrir Jarvis");
     if (isOpen) {
         input.focus();

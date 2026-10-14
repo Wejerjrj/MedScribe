@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda). **390 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1, 10.2). **431 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -494,9 +494,19 @@ Lot 1 — les mains de Jarvis
   existant et demande), sans invention 3/3. Création complète 2/3 : une fois, sexe « M » déduit de « **né** le 3 mars ».
   Consigne précisée (le prénom et l'accord né/née ne suffisent pas : un sexe erroné est pire qu'un champ vide) ;
   re-mesure de `creation-patient` à faire avec l'éval de 10.2.
-- [ ] **10.2 Mettre à jour le dossier.** Allergies, antécédents, traitements de fond, poids, taille, médecin
+- [x] **10.2 Mettre à jour le dossier.** Allergies, antécédents, traitements de fond, poids, taille, médecin
   traitant. **Retirer une allergie** → confirmation du médecin (comme la suppression). Ajouter une allergie ne
   remplace jamais les autres.
+  Fait : outil `modifier_dossier` (strict : patient, champ, « ajouter » / « remplacer », valeur). Allergies,
+  antécédents, traitements de fond : « ajouter » complète (« Pénicilline ; Aspirine »), doublon ignoré ; « remplacer »
+  (retirer, corriger, effacer) n'est **que proposé** : avant / après dans le chat, appliqué au clic « Confirmer » par
+  `PATCH /api/patients/{id}/dossier` (revalidé avec les règles du formulaire, journalisé). Poids (« 82,5 », « 176 cm »),
+  taille, groupe sanguin, médecin traitant, téléphone, adresse : mis à jour directement, contrôlés. Journal
+  `jarvis_modifier_dossier` / `jarvis_propose_modif_dossier`. La fiche affichée se recharge. Corrigé en route : sur
+  téléphone, le bouton rond de Jarvis cachait « Envoyer » quand le chat était ouvert. 22 tests ; 4 scénarios d'éval ;
+  outil de captures : réponse de Jarvis simulée (sans IA) → confirmation avant / après → vrai clic « Confirmer » →
+  fiche mise à jour vérifiée.
+  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire) : 4 scénarios de 10.2 + re-mesure de `creation-patient`.
 - [ ] **10.3 L'ordonnance entière.** Retirer ou modifier un médicament (posologie), ajouter / retirer des examens,
   écrire les recommandations ; sur le brouillon uniquement, avec les mêmes contrôles (base officielle, allergies).
 - [ ] **10.4 Compléments.** « Ajoute à la dernière consultation de Dupont que la radio est normale » → complément daté

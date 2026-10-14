@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import ValidationError
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
@@ -10,6 +11,7 @@ from app.models import Consultation, Doctor, Patient
 from app.schemas import (
     ArchivesOut,
     ConsultationOut,
+    DossierChampIn,
     PatientDetail,
     PatientIn,
     PatientOut,
@@ -119,6 +121,28 @@ def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
         ],
         "rendez_vous": [rdv_out(r).model_dump(mode="json") for r in sorted(p.rendez_vous, key=lambda r: r.debut)],
     }
+
+def valeur_validee(p: Patient, champ: str, valeur):
+    """Valeur d'un champ du dossier contrôlée avec les règles du formulaire (PatientIn) ; lève ValidationError."""
+    actuel = PatientOut.model_validate(p).model_dump(exclude={"id", "created_at"})
+    if isinstance(valeur, str):
+        valeur = valeur.strip() or None
+    return getattr(PatientIn(**{**actuel, champ: valeur}), champ)
+
+
+@router.patch("/{patient_id}/dossier", response_model=PatientOut)
+def modifier_champ(patient_id: int, body: DossierChampIn, db: Session = Depends(get_db),
+                   doctor: Doctor = Depends(current_doctor)):
+    """Un champ du dossier, confirmé par le médecin (ex. allergie retirée sur proposition de Jarvis)."""
+    p = get_patient_or_404(db, doctor, patient_id)
+    try:
+        setattr(p, body.champ, valeur_validee(p, body.champ, body.valeur))
+    except ValidationError as e:
+        raise HTTPException(422, "Valeur invalide : " + "; ".join(err["msg"] for err in e.errors())) from None
+    audit.log(db, doctor.id, "update", "patient", p.id)
+    db.commit()
+    return p
+
 
 @router.put("/{patient_id}", response_model=PatientOut)
 def update_patient(patient_id: int, body: PatientIn, db: Session = Depends(get_db),

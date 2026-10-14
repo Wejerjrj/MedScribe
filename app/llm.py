@@ -59,6 +59,19 @@ JARVIS_TOOLS = [
            "Recherche un patient du médecin par nom ou prénom. Renvoie son ID et ses antécédents et allergies. "
            "À utiliser dès que le médecin désigne un patient par son nom.",
            {"recherche": {"type": "string", "description": "Nom ou prénom du patient (ex : 'Dupont', 'Alice')."}}),
+    _outil("modifier_dossier",
+           "Met à jour le dossier permanent d'un patient. allergies / antecedents / traitements_fond : « ajouter » "
+           "complète le texte sans rien effacer (à utiliser pour toute nouvelle information) ; « remplacer » (pour "
+           "retirer, corriger ou effacer) n'est appliqué qu'après confirmation du médecin dans l'interface : donne "
+           "alors le texte complet souhaité. poids_kg, taille_cm, groupe_sanguin, medecin_traitant, telephone, "
+           "adresse : « remplacer » uniquement. N'enregistre que ce que le médecin a dit.",
+           {"patient_id": _PATIENT_ID,
+            "champ": {"type": "string", "enum": ["allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
+                                                 "groupe_sanguin", "medecin_traitant", "telephone", "adresse"]},
+            "operation": {"type": "string", "enum": ["ajouter", "remplacer"]},
+            "valeur": {"type": "string",
+                       "description": "Texte à ajouter, ou nouvelle valeur complète (poids en kg, taille en cm, groupe "
+                                      "sanguin comme « O+ ») ; chaîne vide pour effacer."}}),
     _outil("ajouter_medicament",
            "Ajoute un médicament à l'ordonnance du brouillon en cours du patient. "
            "Vérifier d'abord ses antécédents et allergies.",
@@ -544,6 +557,65 @@ def _creer_patient(args: dict, db, doctor_id: int) -> _ResultatOutil:
                                   "payload": {"patient_id": p.id, "nom": p.nom, "prenom": p.prenom}})
 
 
+TEXTES_MEDICAUX = {"allergies": "Allergies", "antecedents": "Antécédents", "traitements_fond": "Traitements de fond"}
+LIBELLES_DOSSIER = {**TEXTES_MEDICAUX, "poids_kg": "Poids (kg)", "taille_cm": "Taille (cm)",
+                    "groupe_sanguin": "Groupe sanguin", "medecin_traitant": "Médecin traitant", "telephone": "Téléphone",
+                    "adresse": "Adresse"}
+
+
+def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
+    """Dossier permanent : « ajouter » complète un texte médical sans rien effacer ; le remplacer (donc retirer ou
+    effacer une allergie, un antécédent, un traitement) est seulement PROPOSÉ au médecin, qui confirme dans
+    l'interface (PATCH /api/patients/{id}/dossier). Les autres champs sont mis à jour directement."""
+    from pydantic import ValidationError
+
+    from app.routers.patients import valeur_validee
+    from app.schemas import CHAMPS_DOSSIER
+
+    champ, operation, valeur = args.get("champ"), args.get("operation"), (args.get("valeur") or "").strip()
+    if champ not in CHAMPS_DOSSIER:
+        return _ResultatOutil(f"Champ non modifiable par Jarvis : {champ}.", erreur=True)
+    libelle, nom_complet = LIBELLES_DOSSIER[champ], f"{patient.prenom} {patient.nom}"
+    actuel = getattr(patient, champ)
+
+    if champ in TEXTES_MEDICAUX and operation == "remplacer":
+        apres = valeur or None
+        if apres == actuel:
+            return _ResultatOutil(f"Aucun changement : « {libelle} » contient déjà cette valeur.")
+        audit.log(db, doctor_id, "jarvis_propose_modif_dossier", "patient", patient.id)
+        db.commit()
+        return _ResultatOutil("Confirmation demandée au médecin.", fin={
+            "status": "confirmation", "action": "modifier_dossier",
+            "reply": f"Confirmez-vous la modification de « {libelle} » dans le dossier de {nom_complet} ?",
+            "payload": {"patient_id": patient.id, "patient": nom_complet, "champ": champ, "libelle": libelle,
+                        "avant": actuel, "apres": apres}})
+
+    if champ in TEXTES_MEDICAUX:  # ajouter
+        if not valeur:
+            return _ResultatOutil("Rien à ajouter.", erreur=True)
+        if valeur.casefold() in (actuel or "").casefold():
+            return _ResultatOutil(f"Déjà noté dans « {libelle} » : {actuel}. Rien n'a été modifié.")
+        nouveau = f"{actuel} ; {valeur}" if actuel else valeur
+    elif operation != "remplacer":
+        return _ResultatOutil(f"Pour « {libelle} », utilise l'opération « remplacer ».", erreur=True)
+    elif champ in ("poids_kg", "taille_cm") and valeur:
+        nombre = re.search(r"\d+(?:[.,]\d+)?", valeur)
+        if not nombre:
+            return _ResultatOutil(f"Valeur invalide pour « {libelle} » : {valeur}.", erreur=True)
+        nouveau = float(nombre.group().replace(",", "."))
+    else:
+        nouveau = valeur
+    try:
+        setattr(patient, champ, valeur_validee(patient, champ, nouveau))
+    except ValidationError as e:
+        return _ResultatOutil(f"Valeur invalide pour « {libelle} » : " + "; ".join(err["msg"] for err in e.errors()),
+                              erreur=True)
+    audit.log(db, doctor_id, "jarvis_modifier_dossier", "patient", patient.id)
+    db.commit()
+    return _ResultatOutil(f"Dossier de {nom_complet} mis à jour. {libelle} : {getattr(patient, champ)}.",
+                          action={"action": "modifier_dossier", "payload": {"patient_id": patient.id, "champ": champ}})
+
+
 def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _ResultatOutil:
     """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
     from app.models import Consultation, Patient
@@ -575,7 +647,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         return _creer_patient(args, db, doctor_id)
 
     if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
-                   "consulter_historique", "rediger_document"}:
+                   "consulter_historique", "rediger_document", "modifier_dossier"}:
         return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
 
     # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient au
@@ -621,6 +693,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
     # Effacement définitif d'un dossier médical : jamais sur une simple phrase (malentendu, hallucination).
     # Le front affiche une confirmation explicite ; seul le clic du médecin appelle DELETE /api/patients/{id}
     # (route qui vérifie l'appartenance et journalise l'effacement).
+    if nom == "modifier_dossier":
+        return _modifier_dossier(args, db, doctor_id, patient)
+
     if nom == "supprimer_patient":
         nom_complet = f"{patient.prenom} {patient.nom}"
         audit.log(db, doctor_id, "jarvis_propose_suppression", "patient", patient.id)

@@ -5,12 +5,13 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **608 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **614 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.1** (bug de l'historique des consultations). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.2** (consentement plus discret sous « Démarrer l'enregistrement ») ; 11.1 faite (bug de
+l'historique : serveur resté ouvert avec du code du 13/10). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -751,8 +752,22 @@ change → note ici → un commit → résumé → accord du propriétaire avant
 
 ### Les étapes, dans l'ordre (du plus sûr et rapide au plus lourd ; chaque étape prépare la suivante)
 Bloc A — réparer et consolider
-- [ ] **11.1 Bug de l'historique (D8).** Reproduire (test + parcours de captures qui clique dans l'historique),
+- [x] **11.1 Bug de l'historique (D8).** Reproduire (test + parcours de captures qui clique dans l'historique),
   trouver la cause exacte, la corriger à la source ; écran de consultation robuste aux champs absents.
+  Cause trouvée : le serveur ouvert sur le PC (port 8000) avait été **lancé le 13/10 à 21 h 38 sans `--reload`**
+  (probablement par Claude pour le test réel de 5.8) et n'avait jamais été arrêté : son code Python datait d'avant
+  7.1 (22 h 14) et toutes les étapes suivantes, alors que l'interface, relue sur le disque à chaque page, était à
+  jour. Son API ne renvoyait pas `complements` → `c.complements.length` plantait (vérifié : son schéma en ligne n'a
+  pas ce champ). Reproduit à l'identique dans l'outil de captures (parcours `ancien_serveur` : réponse sans
+  `complements` → « Cannot read properties of undefined (reading 'length') » aux 5 affichages) avant correction.
+  Fait : (1) l'écran de consultation complète les listes absentes (`normaliserConsultation` : compléments, alertes,
+  symptômes, médicaments, examens) au lieu de planter ; (2) `/api/config` renvoie `code_a_jour` (empreinte du code
+  Python sur le disque comparée à celle du lancement ; fichier verrouillé par OneDrive = pas de fausse alerte) et
+  l'interface affiche « ⚠️ Le serveur tourne avec une ancienne version du code : redémarrez-le » si ce n'est pas
+  confirmé (y compris par un serveur trop ancien pour connaître ce champ). En production (Docker) le code ne change
+  pas sous un serveur lancé : le bandeau n'apparaît jamais. L'outil de captures signale aussi désormais le message
+  d'erreur affiché quand un écran ne s'ouvre pas, et vérifie qu'aucun bandeau n'apparaît avec un serveur à jour.
+  6 tests, 614 ✓. ✋ Le propriétaire doit **redémarrer son serveur** pour avoir toutes les étapes depuis le 13/10 au soir.
 - [ ] **11.2 Consentement plus discret (D7, partie écran).** Une phrase juridique provisoire en petit **sous**
   « Démarrer l'enregistrement », champ « Nom complet du patient » dessous ; même règle et même vérification
   serveur (7.8 / 7.9) ; aussi pour « Importer un fichier » et « Coller le texte ». Captures.

@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -17,6 +18,26 @@ from app.routers import agenda, auth, consultations, copilot, medicaments, patie
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("medscribe")
 STATIC = Path(__file__).parent / "static"
+
+
+def empreinte_code(racine: Path = Path(__file__).parent) -> str:
+    """Empreinte du code Python de l'application tel qu'il est sur le disque. L'interface (static/) est relue à chaque
+    requête, le Python seulement au lancement : un serveur lancé sans --reload avant une mise à jour sert une
+    interface à jour avec une API périmée (bug de l'étape 11.1). Seuls les .py comptent (pas __pycache__)."""
+    h = hashlib.sha256()
+    for f in sorted(p for p in racine.rglob("*.py") if "__pycache__" not in p.parts):
+        h.update(f.relative_to(racine).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+EMPREINTE_AU_DEMARRAGE = empreinte_code()
+
+
+def _code_a_jour() -> bool:
+    try:
+        return empreinte_code() == EMPREINTE_AU_DEMARRAGE
+    except OSError:  # fichier verrouillé un instant (OneDrive) : pas de fausse alerte
+        return True
 
 
 def _expirer_analyses_bloquees() -> None:
@@ -101,7 +122,7 @@ def health():
 def public_config():
     s = get_settings()
     cfg = {"demo": s.demo_mode, "allow_registration": s.allow_registration, "llm_backend": s.llm_backend,
-           "idle_minutes": s.session_idle_minutes}
+           "idle_minutes": s.session_idle_minutes, "code_a_jour": _code_a_jour()}
     if s.demo_mode:  # démo publique à données fictives : on affiche les identifiants pour faciliter la visite
         from app.demo import DEMO_EMAIL
 

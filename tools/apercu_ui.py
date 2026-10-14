@@ -159,6 +159,46 @@ def _parcours(page, url: str):
         page.locator(".clist button").first.evaluate("b => b.click()")
         page.wait_for_selector(".paper")
 
+    def ancien_serveur():
+        """Étape 11.1 : serveur lancé avant une mise à jour du code (uvicorn sans --reload resté ouvert). Son API ne
+        renvoie ni les compléments (champ d'après 7.1) ni `code_a_jour` : la consultation validée doit s'ouvrir depuis
+        l'historique sans planter, et un bandeau demande de redémarrer le serveur."""
+        import json
+        import re
+
+        def sans_champ(champ):
+            def gerer(route):
+                reponse = route.fetch()
+                donnees = reponse.json()
+                donnees.pop(champ, None)
+                route.fulfill(response=reponse, body=json.dumps(donnees))
+            return gerer
+
+        consultation_api = re.compile(r".*/api/consultations/\d+$")
+        page.route("**/api/config", sans_champ("code_a_jour"))
+        page.route(consultation_api, sans_champ("complements"))
+        try:
+            page.reload()
+            patient()
+            page.locator(".clist button:has(.tag.validated)").first.evaluate("b => b.click()")
+            try:
+                page.wait_for_selector("#c-complements", timeout=10000)
+            except Exception:
+                erreur = page.locator("#main .msg.err").all_text_contents()
+                raise RuntimeError(f"consultation non affichée, message à l'écran : {erreur}") from None
+            page.wait_for_selector("#banner:has-text('redémarr')", timeout=10000)
+        finally:
+            page.unroute("**/api/config")
+            page.unroute(consultation_api)
+
+    def apres_ancien_serveur():
+        """Retour à un serveur à jour : plus de bandeau d'alerte (sinon il resterait sur toutes les captures suivantes)."""
+        page.reload()
+        page.wait_for_selector("#plist li button")
+        if "redémarr" in (page.text_content("#banner") or ""):
+            raise RuntimeError("bandeau « redémarrez le serveur » affiché alors que le serveur est à jour")
+        return "ignorer"
+
     def menu_compte():
         page.evaluate("location.hash = '#/'")
         page.wait_for_selector("#plist li button")
@@ -535,7 +575,8 @@ def _parcours(page, url: str):
 
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
             ("patient", patient), ("modifier", modifier),
-            ("consultation", consultation), ("retour_accueil", retour_accueil), ("taches", taches),
+            ("consultation", consultation), ("ancien_serveur", ancien_serveur),
+            ("apres_ancien_serveur", apres_ancien_serveur), ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),

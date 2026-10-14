@@ -1375,7 +1375,7 @@ function complementsField(c) {
     if (!confirm("Ajouter ce complément ? Il sera daté d'aujourd'hui et ne pourra plus être modifié ni supprimé.")) return;
     try {
       const r = await api(`/consultations/${c.id}/complements`, { method: "POST", json: { texte: zone.value } });
-      c.complements = r.complements; zone.value = ""; draw(); surligner(list.lastElementChild);
+      c.complements = normaliserConsultation(r).complements; zone.value = ""; draw(); surligner(list.lastElementChild);
       flash(msg, "Complément ajouté.", "ok");
     } catch (e) { flash(msg, e.message, "err"); }
   } }, "Ajouter le complément");
@@ -1386,8 +1386,21 @@ function complementsField(c) {
     list, zone, h("div", { class: "row" }, ajouter), msg);
 }
 
+// Une liste absente de la réponse (serveur d'une version plus ancienne que l'interface : étape 11.1) devient une
+// liste vide au lieu de faire planter l'écran (« Cannot read properties of undefined (reading 'length') »).
+function normaliserConsultation(c) {
+  c.compte_rendu = c.compte_rendu || {};
+  c.ordonnance = c.ordonnance || {};
+  c.warnings = c.warnings || [];
+  c.complements = c.complements || [];
+  c.compte_rendu.symptomes = c.compte_rendu.symptomes || [];
+  c.ordonnance.medicaments = c.ordonnance.medicaments || [];
+  c.ordonnance.examens_a_realiser = c.ordonnance.examens_a_realiser || [];
+  return c;
+}
+
 async function viewConsultation(main, id) {
-  let c = await api("/consultations/" + id);
+  let c = normaliserConsultation(await api("/consultations/" + id));
 
   if (c.status === "processing") {
     main.append(
@@ -1424,7 +1437,7 @@ async function viewConsultation(main, id) {
     ordonnance: { ...od, medicaments: od.medicaments.filter((m) => m.nom.trim()).map((m) => ({ nom: m.nom.trim(), posologie: m.posologie.trim() })),
       examens_a_realiser: od.examens_a_realiser.map((s) => s.trim()).filter(Boolean) },
   });
-  const save = async () => { c = await api("/consultations/" + id, { method: "PATCH", json: clean() }); };
+  const save = async () => { c = normaliserConsultation(await api("/consultations/" + id, { method: "PATCH", json: clean() })); };
 
   const buttons = locked
     ? [["cr", "compte-rendu", "PDF compte-rendu"], ["ordonnance", "ordonnance", "PDF ordonnance"]].map(([kind, file, label]) =>
@@ -1914,10 +1927,19 @@ setInterval(async () => {
 
 async function boot() {
   try { config = await (await fetch("/api/config")).json(); } catch { config = {}; }
+  const alertes = [];
+  // Étape 11.1 : un serveur qui ne confirme pas que son code est à jour (lancé avant une mise à jour sans --reload, ou
+  // trop ancien pour le savoir) sert cette interface avec une API périmée → écrans cassés. On le dit clairement.
+  if ("demo" in config && config.code_a_jour !== true) {
+    alertes.push("⚠️ Le serveur tourne avec une ancienne version du code : redémarrez-le pour éviter des erreurs. ");
+  }
   if (config.demo) {
+    alertes.push("Mode démo : données fictives uniquement" + (config.llm_backend === "stub" ? ", IA simulée. " : ". ")
+      + (config.demo_email ? `Identifiants : ${config.demo_email} / ${config.demo_password}. ` : "") + "Ne saisissez aucune information réelle.");
+  }
+  if (alertes.length) {
     $banner.hidden = false;
-    $banner.textContent = "Mode démo : données fictives uniquement" + (config.llm_backend === "stub" ? ", IA simulée. " : ". ")
-      + (config.demo_email ? `Identifiants : ${config.demo_email} / ${config.demo_password}. ` : "") + "Ne saisissez aucune information réelle.";
+    $banner.textContent = alertes.join("");
     // Le menu fixe se place sous le bandeau (sa hauteur change selon la largeur de l'écran).
     const mesurer = () => document.documentElement.style.setProperty("--bandeau", $banner.offsetHeight + "px");
     mesurer(); window.addEventListener("resize", mesurer);

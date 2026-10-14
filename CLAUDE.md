@@ -122,3 +122,6 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
 - OneDrive peut verrouiller un fichier pendant un test (`OSError: [Errno 22]`) : relancer.
 - Le port 6379 peut être tenu par Docker Desktop sans répondre : les tests ne dépendent d'aucun Redis réel.
 - Avant d'arrêter un processus par son port, vérifier son nom (un `Stop-Process` a déjà tué Docker Desktop).
+- Un serveur `uvicorn` lancé pour un test (sans `--reload`) doit être **arrêté à la fin** : resté ouvert, il garde
+  l'ancien code Python mais sert l'interface à jour → écrans cassés (bug 11.1 : serveur du 13/10 encore actif le 14/10).
+  L'interface l'annonce désormais (bandeau « redémarrez-le », `code_a_jour` dans `/api/config`).

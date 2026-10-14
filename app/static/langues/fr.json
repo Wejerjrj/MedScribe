@@ -451,5 +451,7 @@
   "serveur.consultation_trop_longue": "Consultation trop longue pour être résumée en une fois : découpez-la ou raccourcissez-la.",
   "serveur.aucune_parole": "Aucune parole exploitable détectée dans l'audio.",
   "serveur.whisper_indisponible": "Le modèle de transcription (Whisper) n'a pas pu être chargé.",
-  "serveur.audio_illisible": "Impossible d'extraire la voix de ce fichier audio (format illisible ?)."
+  "serveur.audio_illisible": "Impossible d'extraire la voix de ce fichier audio (format illisible ?).",
+  "email.reinit_sujet": "Réinitialisation de votre mot de passe MedScribe",
+  "email.reinit_texte": "Bonjour {medecin},\n\nUne réinitialisation du mot de passe de votre espace MedScribe a été demandée. Pour choisir un nouveau mot de passe, ouvrez ce lien (valable {minutes} minutes, utilisable une seule fois) :\n\n{lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.\n\nL'équipe MedScribe"
 }

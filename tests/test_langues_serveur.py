@@ -80,13 +80,13 @@ def test_forgot_password_answer_is_translated(client):
 
 def test_every_key_used_by_the_server_exists():
     """Toute clé écrite dans le code Python (ErreurApi, t(), constantes) existe dans les dictionnaires."""
-    cles = {cle for code in CODE_PYTHON.values() for cle in re.findall(r"\"(serveur\.[a-z0-9_]+)\"", code)}
+    cles = {cle for code in CODE_PYTHON.values() for cle in re.findall(r"\"((?:serveur|email)\.[a-z0-9_]+)\"", code)}
     assert cles and not cles - FR.keys(), sorted(cles - FR.keys())
 
 
 def test_every_server_key_is_used():
-    cles = {cle for code in CODE_PYTHON.values() for cle in re.findall(r"\"(serveur\.[a-z0-9_]+)\"", code)}
-    inutiles = {cle for cle in FR if cle.startswith("serveur.")} - cles
+    cles = {cle for code in CODE_PYTHON.values() for cle in re.findall(r"\"((?:serveur|email)\.[a-z0-9_]+)\"", code)}
+    inutiles = {cle for cle in FR if cle.startswith(("serveur.", "email."))} - cles
     assert not inutiles, sorted(inutiles)
 
 

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **846 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **847 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8g-2** (e-mails dans la langue du médecin) ; 11.1 à 11.7, 11.8a à 11.8f (toute l'interface) et 11.8g-1 (messages du serveur) faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8g-3** (PDF dans la langue du médecin, hébreu et arabe de droite à gauche) ; 11.1 à 11.7, 11.8a à 11.8f (toute l'interface), 11.8g-1 (messages du serveur) et 11.8g-2 (e-mails) faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -981,7 +981,11 @@ Bloc B — Réglages et langues
     et toute clé `serveur.*` est utilisée. 29 tests, 846 ✓ ; parcours `connexion_arabe_erreur` (mot de passe faux →
     message du serveur en arabe) ; aucune anomalie aux 5 affichages. Restent en français : les avertissements des
     comptes-rendus enregistrés en base (rédigés par l'IA : 11.9) et les messages des outils de Jarvis (11.8g-4).
-  - [ ] **11.8g-2 E-mails** (lien « mot de passe oublié ») dans la langue du médecin.
+  - [x] **11.8g-2 E-mails** (lien « mot de passe oublié ») dans la langue du médecin.
+    Fait : sujet et texte dans les 6 langues (`email.*`), écrits dans la langue du COMPTE et non celle de l'écran d'où
+    vient la demande (n'importe qui peut taper une adresse, c'est le médecin qui lit) ; en-tête `Content-Language`
+    (hébreu, arabe : affichage de droite à gauche par le logiciel de messagerie). Défaut trouvé par le test : posé
+    avant `set_content()`, l'en-tête était effacé par celui-ci → posé après. 1 test, 847 ✓.
   - [ ] **11.8g-3 PDF** (compte-rendu, ordonnance, consentement, documents) dans la langue du médecin ; hébreu et
     arabe : police et mise en page de droite à gauche.
   - [ ] **11.8g-4 Jarvis répond dans la langue du médecin** (consignes ; éval payante, coût annoncé avant).

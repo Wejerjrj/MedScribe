@@ -277,13 +277,11 @@ def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Ses
         audit.log(db, doctor.id, "password_reset_requested", "auth", doctor.id)
         db.commit()
         lien = f"{s.app_base_url.rstrip('/')}/#/reinitialiser/{jeton}"
-        texte = (f"Bonjour Dr {doctor.full_name},\n\n"
-                 "Une réinitialisation du mot de passe de votre espace MedScribe a été demandée. "
-                 f"Pour choisir un nouveau mot de passe, ouvrez ce lien (valable {s.password_reset_minutes} minutes, "
-                 f"utilisable une seule fois) :\n\n{lien}\n\n"
-                 "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste "
-                 "valable.\n\nL'équipe MedScribe")
-        background.add_task(emails.envoyer, doctor.email, "Réinitialisation de votre mot de passe MedScribe", texte)
+        # Dans la langue du COMPTE (étape 11.8g-2) : n'importe qui peut taper l'adresse, c'est le médecin qui lit.
+        langue = doctor.langue
+        texte = t("email.reinit_texte", langue=langue, medecin=t("medecin.titre", langue=langue, nom=doctor.full_name),
+                  minutes=s.password_reset_minutes, lien=lien)
+        background.add_task(emails.envoyer, doctor.email, t("email.reinit_sujet", langue=langue), texte, langue)
     return {"detail": t(MESSAGE_OUBLI)}
 
 

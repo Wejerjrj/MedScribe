@@ -1,7 +1,9 @@
 """Mot de passe oublié : lien par e-mail, usage unique, expiration, pas d'énumération des comptes."""
 
+import json
 import re
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -18,7 +20,8 @@ NOUVEAU = "nouveau-mot-de-passe"
 def boite(monkeypatch):
     """Faux service d'e-mails : capture les messages au lieu de les envoyer."""
     recus = []
-    monkeypatch.setattr(emails, "envoyer", lambda dest, sujet, texte: recus.append((dest, sujet, texte)) or True)
+    monkeypatch.setattr(emails, "envoyer",
+                        lambda dest, sujet, texte, langue="fr": recus.append((dest, sujet, texte, langue)) or True)
     return recus
 
 
@@ -42,17 +45,31 @@ def test_same_answer_whether_the_account_exists_or_not(client, auth, boite):
     existe, inconnu = demander(client), demander(client, "inconnu@example.com")
     assert existe.status_code == inconnu.status_code == 202
     assert existe.json() == inconnu.json() == {"detail": t(MESSAGE_OUBLI)}
-    assert [dest for dest, _, _ in boite] == ["doc@example.com"]  # un seul e-mail, au vrai compte
+    assert [dest for dest, *_ in boite] == ["doc@example.com"]  # un seul e-mail, au vrai compte
 
 
 def test_full_reset_flow(client, auth, boite):
     demander(client)
-    dest, sujet, texte = boite[0]
+    dest, sujet, texte, langue = boite[0]
     assert "Réinitialisation" in sujet and "http://localhost:8000/#/reinitialiser/" in texte and "30 minutes" in texte
+    assert texte.startswith("Bonjour Dr Test Docteur,") and langue == "fr"
     assert reinitialiser(client, jeton_recu(boite)).status_code == 204
     assert connexion(client, MDP).status_code == 401
     assert connexion(client, NOUVEAU).status_code == 200
     assert client.get("/api/auth/me", headers=auth).status_code == 401  # anciennes sessions fermées
+
+
+def test_email_is_written_in_the_language_of_the_account(client, auth, boite):
+    """Étape 11.8g-2 : la langue du COMPTE, pas celle de l'écran d'où vient la demande (n'importe qui peut taper une
+    adresse ; c'est le médecin qui lit l'e-mail)."""
+    client.put("/api/auth/reglages", json={"langue": "he"}, headers=auth)
+    client.post("/api/auth/password/forgot", json={"email": "doc@example.com"}, headers={"Accept-Language": "fr"})
+    _, sujet, texte, langue = boite[-1]
+    he = json.loads((Path(__file__).parent.parent / "app" / "static" / "langues" / "he.json").read_text(encoding="utf-8"))
+    assert langue == "he" and sujet == he["email.reinit_sujet"]
+    assert texte.startswith("שלום ד״ר Test Docteur,") and "30 דקות" in texte
+    assert re.search(r"/#/reinitialiser/[\w-]+", texte)  # le lien, intact
+    assert reinitialiser(client, jeton_recu(boite)).status_code == 204
 
 
 def test_link_works_only_once(client, auth, boite):
@@ -152,12 +169,12 @@ def test_smtp_sending(monkeypatch):
             envois.append(("login", user))
 
         def send_message(self, msg):
-            envois.append(("envoi", msg["To"], msg["Subject"]))
+            envois.append(("envoi", msg["To"], msg["Subject"], msg["Content-Language"]))
 
     s = get_settings()
     monkeypatch.setattr(s, "smtp_host", "smtp.exemple.fr")
     monkeypatch.setattr(s, "smtp_user", "compte")
     monkeypatch.setattr(emails.smtplib, "SMTP", FauxSMTP)
-    assert emails.envoyer("doc@example.com", "Sujet", "Texte") is True
+    assert emails.envoyer("doc@example.com", "Sujet", "Texte", "ar") is True
     assert envois == [("connexion", "smtp.exemple.fr", 587), ("starttls",), ("login", "compte"),
-                      ("envoi", "doc@example.com", "Sujet")]
+                      ("envoi", "doc@example.com", "Sujet", "ar")]  # langue annoncée au logiciel de messagerie

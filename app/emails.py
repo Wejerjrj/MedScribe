@@ -13,8 +13,9 @@ from app.config import get_settings
 log = logging.getLogger("medscribe.emails")
 
 
-def envoyer(destinataire: str, sujet: str, texte: str) -> bool:
-    """Envoie un e-mail texte. Renvoie False si l'envoi est impossible (non configuré ou erreur), sans lever."""
+def envoyer(destinataire: str, sujet: str, texte: str, langue: str = "fr") -> bool:
+    """Envoie un e-mail texte (`langue` : celle du texte, annoncée au logiciel de messagerie). Renvoie False si l'envoi
+    est impossible (non configuré ou erreur), sans lever."""
     s = get_settings()
     if not s.smtp_host:
         log.warning("Envoi d'e-mail non configuré (SMTP_HOST vide) : message « %s » non envoyé.", sujet)
@@ -22,6 +23,9 @@ def envoyer(destinataire: str, sujet: str, texte: str) -> bool:
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.smtp_from, destinataire, sujet
     msg.set_content(texte)
+    # Après set_content, qui efface les en-têtes « Content-* » (vu par le test). Hébreu, arabe : le logiciel de
+    # messagerie peut afficher le texte de droite à gauche.
+    msg["Content-Language"] = langue
     try:
         with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=10) as smtp:
             if s.smtp_starttls:

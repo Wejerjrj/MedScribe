@@ -457,5 +457,7 @@
   "serveur.consultation_trop_longue": "הביקור ארוך מדי לסיכום בבת אחת: יש לפצל או לקצר אותו.",
   "serveur.aucune_parole": "לא זוהה דיבור שמיש בהקלטה.",
   "serveur.whisper_indisponible": "לא ניתן היה לטעון את מודל התמלול (Whisper).",
-  "serveur.audio_illisible": "לא ניתן היה לחלץ את הקול מקובץ השמע הזה (פורמט לא קריא?)."
+  "serveur.audio_illisible": "לא ניתן היה לחלץ את הקול מקובץ השמע הזה (פורמט לא קריא?).",
+  "email.reinit_sujet": "איפוס הסיסמה שלך ב-MedScribe",
+  "email.reinit_texte": "שלום {medecin},\n\nהתקבלה בקשה לאיפוס הסיסמה של החשבון שלך ב-MedScribe. כדי לבחור סיסמה חדשה, יש לפתוח את הקישור הזה (בתוקף ל-{minutes} דקות, לשימוש חד-פעמי):\n\n{lien}\n\nאם הבקשה לא הגיעה ממך, אפשר להתעלם מההודעה: הסיסמה הנוכחית שלך נשארת בתוקף.\n\nצוות MedScribe"
 }

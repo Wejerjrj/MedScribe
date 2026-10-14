@@ -451,5 +451,7 @@
   "serveur.consultation_trop_longue": "Consultation too long to be summarised in one go: split it or shorten it.",
   "serveur.aucune_parole": "No usable speech detected in the audio.",
   "serveur.whisper_indisponible": "The transcription model (Whisper) could not be loaded.",
-  "serveur.audio_illisible": "Could not extract the voice from this audio file (unreadable format?)."
+  "serveur.audio_illisible": "Could not extract the voice from this audio file (unreadable format?).",
+  "email.reinit_sujet": "Reset your MedScribe password",
+  "email.reinit_texte": "Hello {medecin},\n\nA password reset has been requested for your MedScribe account. To choose a new password, open this link (valid for {minutes} minutes, single use):\n\n{lien}\n\nIf you did not make this request, ignore this message: your current password remains valid.\n\nThe MedScribe team"
 }

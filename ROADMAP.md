@@ -544,7 +544,10 @@ Lot 1 — les mains de Jarvis
   blanche des pages de l'application). Sur téléphone, le chat se referme pour montrer la page. 17 tests ; 4 scénarios
   d'éval (dossier, dernière consultation parmi trois, agenda à une date, patient inconnu) ; outil de captures :
   navigation simulée vers l'agenda au 21/10 et adresse extérieure piégée refusée (vérifié à toutes les largeurs).
-  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire, ~0,15 $ : 4 scénarios × 3).
+  Mesure réelle (14/10, 12 messages, ~0,13 $) : **12/12** — dossier 3/3, dernière consultation parmi trois 3/3
+  (« celle du 04/09/2026 »), agenda au « mercredi 21 octobre 2026 » 3/3, patient inconnu 3/3 (aucune page ouverte,
+  deux recherches puis « aucun patient ne porte ce nom »). ~0,011 $ par message grâce au cache.
+  **Lot 1 terminé : 54/55 sur la vraie API** depuis 10.1 (le seul échec, corrigé et revérifié).
 
 - [x] **10.4 bis** (proposé par Claude, accepté) **Cache de prompt** : le prompt système et les 15 outils de Jarvis sont identiques
   d'un appel à l'autre ; les mettre en cache (fonction de l'API Anthropic) diviserait leur coût d'environ 10 sur les

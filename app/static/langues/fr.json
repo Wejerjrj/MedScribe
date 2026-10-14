@@ -318,5 +318,21 @@
   "consult.supprimer_brouillon": "Supprimer définitivement ce brouillon ?",
   "consult.archiver": "Archiver",
   "consult.controles": "Contrôles de l'IA",
-  "consult.genere_par": "Brouillon généré par IA ({modele}, prompt {version}). Vous restez responsable du contenu."
+  "consult.genere_par": "Brouillon généré par IA ({modele}, prompt {version}). Vous restez responsable du contenu.",
+  "compte.profil_titre": "Mon profil professionnel",
+  "compte.profil_aide": "Repris en en-tête de vos PDF et dans les certificats et courriers rédigés par Jarvis.",
+  "compte.profil_enregistre": "Profil enregistré.",
+  "compte.profil_enregistrer": "Enregistrer mon profil",
+  "compte.archives_titre": "Archives",
+  "compte.archives_aide": "Les dossiers comportant des consultations validées ne sont jamais effacés (conservation du dossier médical) : ils sont archivés ici.",
+  "compte.archives_vide": "Aucun élément archivé.",
+  "compte.restaurer": "Restaurer",
+  "compte.archive_patient": "Patient : {patient} — archivé le {date}",
+  "compte.archive_consultation": "Consultation du {date} — {patient} — {motif}",
+  "compte.photo_lourde": "Photo trop lourde (5 Mo au maximum).",
+  "compte.photo_changer": "Changer la photo",
+  "compte.photo_ajouter": "Ajouter une photo",
+  "compte.photo_supprimer": "Supprimer la photo",
+  "compte.photo_aide": "JPEG, PNG ou WEBP, 5 Mo maximum. Recadrée en carré ; les informations de l'appareil photo (lieu, date) sont supprimées.",
+  "compte.ailleurs": "Mot de passe, double authentification, apparence et langue : ⚙️ Réglages, à côté de « MedScribe ». Les préférences de rédaction de l'IA se règlent depuis le chat de Jarvis (son bouton ⚙️)."
 }

@@ -318,5 +318,21 @@
   "consult.supprimer_brouillon": "¿Eliminar definitivamente este borrador?",
   "consult.archiver": "Archivar",
   "consult.controles": "Controles de la IA",
-  "consult.genere_par": "Borrador generado por IA ({modele}, prompt {version}). Usted sigue siendo responsable del contenido."
+  "consult.genere_par": "Borrador generado por IA ({modele}, prompt {version}). Usted sigue siendo responsable del contenido.",
+  "compte.profil_titre": "Mi perfil profesional",
+  "compte.profil_aide": "Se usa en el encabezado de sus PDF y en los certificados y cartas que redacta Jarvis.",
+  "compte.profil_enregistre": "Perfil guardado.",
+  "compte.profil_enregistrer": "Guardar mi perfil",
+  "compte.archives_titre": "Archivos",
+  "compte.archives_aide": "Los historiales con consultas validadas nunca se borran (conservación del historial médico): se archivan aquí.",
+  "compte.archives_vide": "Ningún elemento archivado.",
+  "compte.restaurer": "Restaurar",
+  "compte.archive_patient": "Paciente: {patient} — archivado el {date}",
+  "compte.archive_consultation": "Consulta del {date} — {patient} — {motif}",
+  "compte.photo_lourde": "Foto demasiado pesada (5 MB como máximo).",
+  "compte.photo_changer": "Cambiar la foto",
+  "compte.photo_ajouter": "Añadir una foto",
+  "compte.photo_supprimer": "Eliminar la foto",
+  "compte.photo_aide": "JPEG, PNG o WEBP, 5 MB como máximo. Se recorta en cuadrado; se eliminan los datos de la cámara (lugar, fecha).",
+  "compte.ailleurs": "Contraseña, verificación en dos pasos, apariencia e idioma: ⚙️ Ajustes, junto a «MedScribe». Las preferencias de redacción de la IA se ajustan desde el chat de Jarvis (su botón ⚙️)."
 }

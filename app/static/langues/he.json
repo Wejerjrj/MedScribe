@@ -324,5 +324,21 @@
   "consult.supprimer_brouillon": "למחוק את הטיוטה לצמיתות?",
   "consult.archiver": "העברה לארכיון",
   "consult.controles": "בדיקות הבינה המלאכותית",
-  "consult.genere_par": "טיוטה שנוצרה על ידי בינה מלאכותית ({modele}, הנחיה {version}). האחריות על התוכן נשארת שלך."
+  "consult.genere_par": "טיוטה שנוצרה על ידי בינה מלאכותית ({modele}, הנחיה {version}). האחריות על התוכן נשארת שלך.",
+  "compte.profil_titre": "הפרופיל המקצועי שלי",
+  "compte.profil_aide": "מופיע בכותרת קובצי ה-PDF ובאישורים ובמכתבים ש-Jarvis מנסח.",
+  "compte.profil_enregistre": "הפרופיל נשמר.",
+  "compte.profil_enregistrer": "שמירת הפרופיל",
+  "compte.archives_titre": "ארכיון",
+  "compte.archives_aide": "תיקים עם ביקורים מאושרים לעולם אינם נמחקים (שמירת התיק הרפואי): הם מועברים לכאן, לארכיון.",
+  "compte.archives_vide": "אין פריטים בארכיון.",
+  "compte.restaurer": "שחזור",
+  "compte.archive_patient": "מטופל: {patient} — הועבר לארכיון בתאריך {date}",
+  "compte.archive_consultation": "ביקור מתאריך {date} — {patient} — {motif}",
+  "compte.photo_lourde": "התמונה גדולה מדי (5 MB לכל היותר).",
+  "compte.photo_changer": "החלפת התמונה",
+  "compte.photo_ajouter": "הוספת תמונה",
+  "compte.photo_supprimer": "מחיקת התמונה",
+  "compte.photo_aide": "JPEG, PNG או WEBP, עד 5 MB. התמונה נחתכת לריבוע; פרטי המצלמה (מיקום, תאריך) נמחקים.",
+  "compte.ailleurs": "סיסמה, אימות דו-שלבי, מראה ושפה: ⚙️ הגדרות, ליד \"MedScribe\". את העדפות הניסוח של הבינה המלאכותית מגדירים בצ׳אט של Jarvis (כפתור ⚙️ שלו)."
 }

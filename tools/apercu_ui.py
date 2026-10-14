@@ -337,6 +337,12 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=בדיקות הבינה המלאכותית")
         page.wait_for_selector("h3.section >> text=מרשם")
 
+    def compte_hebreu():
+        """Étape 11.8e : « Mon compte » en hébreu (photo, profil professionnel, archives)."""
+        page.evaluate("location.hash = '#/securite'")
+        page.wait_for_selector("text=הפרופיל המקצועי שלי")
+        page.wait_for_selector("text=ארכיון")
+
     def fenetre_rdv_hebreu():
         """Fenêtre « + תור » en hébreu ; elle reste ouverte pour vérifier que la déconnexion suivante la ferme."""
         page.evaluate("location.hash = '#/'")
@@ -780,7 +786,7 @@ def _parcours(page, url: str):
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
-            ("consultation_hebreu", consultation_hebreu),
+            ("consultation_hebreu", consultation_hebreu), ("compte_hebreu", compte_hebreu),
             ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
             ("connexion_arabe", connexion_arabe), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),

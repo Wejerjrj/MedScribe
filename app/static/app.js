@@ -245,16 +245,16 @@ function profilPanel() {
   const profil = champsProfil(me);
   const msg = h("p", { class: "msg", role: "alert" });
   return h("section", { class: "panel", id: "profil" },
-    h("h3", {}, "Mon profil professionnel"),
-    h("p", { class: "who" }, "Repris en en-tête de vos PDF et dans les certificats et courriers rédigés par Jarvis."),
+    h("h3", {}, tr("compte.profil_titre")),
+    h("p", { class: "who" }, tr("compte.profil_aide")),
     h("form", { onsubmit: async (e) => {
       e.preventDefault();
       try {
         me = await api("/auth/profil", { method: "PUT", json: profil.valeurs() });
         carteMedecin(); // nom et spécialité du menu du compte
-        flash(msg, "Profil enregistré.", "ok");
+        flash(msg, tr("compte.profil_enregistre"), "ok");
       } catch (err) { flash(msg, err.message, "err"); }
-    } }, profil.champs, msg, h("button", { class: "btn", type: "submit" }, "Enregistrer mon profil")));
+    } }, profil.champs, msg, h("button", { class: "btn", type: "submit" }, tr("compte.profil_enregistrer"))));
 }
 
 // ---------- Connexion ----------
@@ -863,14 +863,15 @@ async function archivesPanel() {
     catch (err) { flash(msg, err.message, "err"); }
   };
   const ligne = (texte, url) => h("li", { class: "row" }, h("span", {}, texte),
-    h("button", { class: "btn ghost small", type: "button", onclick: restaurer(url) }, "Restaurer"));
+    h("button", { class: "btn ghost small", type: "button", onclick: restaurer(url) }, tr("compte.restaurer")));
   return h("section", { class: "panel" },
-    h("h3", {}, "Archives"),
-    h("p", { class: "who" }, "Les dossiers comportant des consultations validées ne sont jamais effacés (conservation du dossier médical) : ils sont archivés ici."),
-    (!a.patients.length && !a.consultations.length) ? h("p", {}, "Aucun élément archivé.") : h("ul", { class: "clist" },
-      a.patients.map((p) => ligne(`Patient : ${p.nom.toUpperCase()} ${p.prenom} — archivé le ${fmtDate(p.archived_at)}`,
-        "/patients/" + p.id + "/restore")),
-      a.consultations.map((c) => ligne(`Consultation du ${fmtDate(c.created_at)} — ${c.patient} — ${c.motif || "sans motif"}`,
+    h("h3", {}, tr("compte.archives_titre")),
+    h("p", { class: "who" }, tr("compte.archives_aide")),
+    (!a.patients.length && !a.consultations.length) ? h("p", {}, tr("compte.archives_vide")) : h("ul", { class: "clist" },
+      a.patients.map((p) => ligne(tr("compte.archive_patient", { patient: isoler(`${p.nom.toUpperCase()} ${p.prenom}`),
+        date: fmtDate(p.archived_at) }), "/patients/" + p.id + "/restore")),
+      a.consultations.map((c) => ligne(tr("compte.archive_consultation", { date: fmtDate(c.created_at),
+        patient: isoler(c.patient), motif: c.motif ? isoler(c.motif) : tr("accueil.sans_motif") }),
         "/consultations/" + c.id + "/restore"))),
     msg);
 }
@@ -932,33 +933,32 @@ function enteteCompte() {
   fichier.addEventListener("change", async () => {
     const f = fichier.files[0];
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) { flash(msg, "Photo trop lourde (5 Mo au maximum).", "err"); return; }
+    if (f.size > 5 * 1024 * 1024) { flash(msg, tr("compte.photo_lourde"), "err"); return; }
     const fd = new FormData(); fd.append("photo", f);
     try { await apres(await api("/auth/photo", { method: "PUT", form: fd })); } catch (e) { flash(msg, e.message, "err"); }
   });
   return h("div", { class: "fiche-tete compte-tete" }, avatarMedecin("grand"),
     h("div", { class: "fiche-id" },
-      h("h1", {}, "Mon compte"),
-      h("p", { class: "who" }, "Dr " + me.full_name + " · " + me.email),
+      h("h1", {}, tr("menu.mon_compte")),
+      h("p", { class: "who" }, tr("medecin.titre", { nom: me.full_name }) + " · " + isoler(me.email)),
       h("div", { class: "row", style: "margin-top:.5rem" },
         h("button", { class: "btn ghost small", type: "button", onclick: () => fichier.click() },
-          me.a_photo ? "Changer la photo" : "Ajouter une photo"),
+          me.a_photo ? tr("compte.photo_changer") : tr("compte.photo_ajouter")),
         me.a_photo && h("button", { class: "btn ghost small", type: "button", onclick: async () => {
           try { await apres(await api("/auth/photo", { method: "DELETE" })); } catch (e) { flash(msg, e.message, "err"); }
-        } }, "Supprimer la photo"),
+        } }, tr("compte.photo_supprimer")),
         fichier),
-      h("p", { class: "who" }, "JPEG, PNG ou WEBP, 5 Mo maximum. Recadrée en carré ; les informations de l'appareil "
-        + "photo (lieu, date) sont supprimées."),
+      h("p", { class: "who" }, tr("compte.photo_aide")),
       msg));
 }
 
-// « Mon compte » : qui je suis (photo, profil professionnel) et mes archives. La sécurité et l'apparence sont dans
-// les Réglages (étape 11.6).
+// « Mon compte » : qui je suis (photo, profil professionnel) et mes archives. La sécurité, l'apparence et la langue
+// sont dans les Réglages (étapes 11.6, 11.7).
 async function viewSecurity(main) {
   me = await api("/auth/me");
   main.append(enteteCompte(), profilPanel(),
-    h("p", { class: "who" }, "Mot de passe, double authentification et apparence : ⚙️ Réglages, en haut à gauche. "
-      + "Les préférences de rédaction de l'IA se règlent depuis le chat de Jarvis (son bouton ⚙️)."),
+    // « À côté de MedScribe » et non « en haut à gauche » : en hébreu et en arabe, l'icône est en haut à droite.
+    h("p", { class: "who" }, tr("compte.ailleurs")),
     await archivesPanel());
 }
 

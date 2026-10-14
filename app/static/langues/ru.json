@@ -330,5 +330,21 @@
   "consult.supprimer_brouillon": "Удалить этот черновик навсегда?",
   "consult.archiver": "В архив",
   "consult.controles": "Проверки ИИ",
-  "consult.genere_par": "Черновик создан ИИ ({modele}, промпт {version}). Ответственность за содержание остаётся за вами."
+  "consult.genere_par": "Черновик создан ИИ ({modele}, промпт {version}). Ответственность за содержание остаётся за вами.",
+  "compte.profil_titre": "Мой профессиональный профиль",
+  "compte.profil_aide": "Используется в шапке ваших PDF, а также в справках и письмах, которые составляет Jarvis.",
+  "compte.profil_enregistre": "Профиль сохранён.",
+  "compte.profil_enregistrer": "Сохранить профиль",
+  "compte.archives_titre": "Архив",
+  "compte.archives_aide": "Карты с подтверждёнными консультациями никогда не удаляются (хранение медицинской документации): они переносятся сюда, в архив.",
+  "compte.archives_vide": "В архиве ничего нет.",
+  "compte.restaurer": "Восстановить",
+  "compte.archive_patient": "Пациент: {patient} — в архиве с {date}",
+  "compte.archive_consultation": "Консультация от {date} — {patient} — {motif}",
+  "compte.photo_lourde": "Фото слишком большое (не более 5 МБ).",
+  "compte.photo_changer": "Сменить фото",
+  "compte.photo_ajouter": "Добавить фото",
+  "compte.photo_supprimer": "Удалить фото",
+  "compte.photo_aide": "JPEG, PNG или WEBP, не более 5 МБ. Обрезается до квадрата; данные камеры (место, дата) удаляются.",
+  "compte.ailleurs": "Пароль, двухфакторная аутентификация, оформление и язык: ⚙️ Настройки, рядом с «MedScribe». Предпочтения ИИ при составлении текстов настраиваются в чате Jarvis (его кнопка ⚙️)."
 }

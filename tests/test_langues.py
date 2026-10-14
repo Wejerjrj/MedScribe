@@ -32,7 +32,7 @@ CAS_PLURIEL = {"fr": {"one", "other"}, "en": {"one", "other"}, "es": {"one", "ot
 IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre"), ("en", "medecin.titre"),
                      ("en", "commun.minutes"), ("es", "commun.minutes"), ("en", "rdv.patient"), ("en", "rdv.date"),
                      ("es", "agenda.titre"), ("en", "dossier.allergies"), ("en", "dossier.kg"), ("es", "dossier.kg"),
-                     ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc")}
+                     ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc"), ("en", "compte.archives_titre")}
 
 
 def corps_de(signature: str) -> str:
@@ -166,7 +166,7 @@ def test_every_key_used_exists_and_every_key_is_used():
 
 # Écrans traduits : il ne doit plus y rester de texte en dur. Étape 11.7 : connexion, menu, Réglages ; 11.8a : accueil
 # (rendez-vous, tâches) et fenêtre de rendez-vous ; 11.8b : agenda du mois ; 11.8c : fiche patient, formulaire du
-# dossier, enregistreur ; 11.8d : consultation (compte-rendu, ordonnance, compléments).
+# dossier, enregistreur ; 11.8d : consultation (compte-rendu, ordonnance, compléments) ; 11.8e : « Mon compte ».
 ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function renderReset(", "function choixLangueConnexion(",
                    "function champsProfil(", "function champTelephone(", "function renderShell(", "function compteMenu(",
                    "async function loadPatients(", "function age(", "async function viewReglages(",
@@ -176,7 +176,9 @@ ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function r
                    "function fenetreRdv(", "async function viewAgenda(",
                    "function formulairePatient(", "function rdvPatient(", "function resumeDossier(",
                    "function bandeauAllergies(", "async function viewPatient(", "function recorderPane(",
-                   "function listField(", "function medsField(", "function complementsField(", "async function viewConsultation("]
+                   "function listField(", "function medsField(", "function complementsField(", "async function viewConsultation(",
+                   "function profilPanel(", "async function archivesPanel(", "function enteteCompte(",
+                   "async function viewSecurity("]
 
 
 def textes_en_dur(code: str) -> list[str]:
@@ -276,6 +278,17 @@ def test_allergies_hidden_in_the_history_are_spotted_in_every_language(anteceden
     motif = re.search(r"const MOT_ALLERGIE = /(.+)/i;", SOURCE).group(1)
     assert re.search(motif, antecedents, re.IGNORECASE)
     assert not re.search(motif, "Diabète de type 2, appendicectomie (2010)", re.IGNORECASE)
+
+
+@pytest.mark.parametrize("code", LANGUES)
+def test_no_text_places_things_on_the_left_or_right(code):
+    """Étape 11.8e : « ⚙️ Réglages, en haut à gauche » était faux en hébreu et en arabe (page retournée : l'icône est
+    en haut à droite). Les textes désignent les choses par leur voisinage (« à côté de MedScribe »), jamais par un côté."""
+    cotes = {"fr": r"(à|en haut à|en bas à) (gauche|droite)", "en": r"(on the|top|bottom) (left|right)",
+             "es": r"a la (izquierda|derecha)", "ru": r"(слева|справа)", "he": r"(משמאל|מימין)", "ar": r"(اليسار|اليمين)"}
+    fautifs = [cle for cle, valeur in dictionnaire(code).items()
+               if any(re.search(cotes[code], t, re.IGNORECASE) for t in formes(valeur))]
+    assert not fautifs, f"{code} : {fautifs}"
 
 
 def test_country_names_follow_the_language():

@@ -342,5 +342,21 @@
   "consult.supprimer_brouillon": "هل تريد حذف هذه المسودة نهائيًا؟",
   "consult.archiver": "أرشفة",
   "consult.controles": "فحوص الذكاء الاصطناعي",
-  "consult.genere_par": "مسودة أنشأها الذكاء الاصطناعي ({modele}، الموجّه {version}). تبقى مسؤولًا عن المحتوى."
+  "consult.genere_par": "مسودة أنشأها الذكاء الاصطناعي ({modele}، الموجّه {version}). تبقى مسؤولًا عن المحتوى.",
+  "compte.profil_titre": "ملفي المهني",
+  "compte.profil_aide": "يُستخدم في ترويسة ملفات PDF وفي الشهادات والرسائل التي يحرّرها Jarvis.",
+  "compte.profil_enregistre": "تم حفظ الملف المهني.",
+  "compte.profil_enregistrer": "حفظ ملفي المهني",
+  "compte.archives_titre": "الأرشيف",
+  "compte.archives_aide": "لا تُحذف أبدًا الملفات التي تتضمن استشارات معتمدة (حفظ الملف الطبي): تُؤرشف هنا.",
+  "compte.archives_vide": "لا توجد عناصر مؤرشفة.",
+  "compte.restaurer": "استعادة",
+  "compte.archive_patient": "مريض: {patient} — أُرشف في {date}",
+  "compte.archive_consultation": "استشارة بتاريخ {date} — {patient} — {motif}",
+  "compte.photo_lourde": "الصورة كبيرة جدًا (5 ميغابايت كحد أقصى).",
+  "compte.photo_changer": "تغيير الصورة",
+  "compte.photo_ajouter": "إضافة صورة",
+  "compte.photo_supprimer": "حذف الصورة",
+  "compte.photo_aide": "JPEG أو PNG أو WEBP، بحد أقصى 5 ميغابايت. تُقص على شكل مربع، وتُحذف معلومات الكاميرا (المكان، التاريخ).",
+  "compte.ailleurs": "كلمة المرور والمصادقة الثنائية والمظهر واللغة: ⚙️ الإعدادات، بجانب «MedScribe». تُضبط تفضيلات الصياغة للذكاء الاصطناعي من محادثة Jarvis (زر ⚙️ الخاص به)."
 }

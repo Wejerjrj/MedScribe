@@ -1,20 +1,31 @@
 import logging
 import os
 import tempfile
-import unicodedata
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
-from app import audit, llm
+from app import audit, consentement, llm
 from app.brouillon import expirer_si_bloquee, remplir_brouillon
 from app.config import get_settings
 from app.database import get_db
-from app.models import Consultation, Doctor, Patient
+from app.models import Consultation, Doctor, Fichier, Patient
 from app.pdf import render_pdf
+from app.routers import agenda
+from app.routers.agenda import fuseau_medecin
 from app.routers.patients import get_patient_or_404
-from app.schemas import ComplementIn, ConsultationOut, ConsultationUpdate, Extraction, SuppressionOut, TextIn
+from app.schemas import (
+    ComplementIn,
+    ConsentementIn,
+    ConsultationOut,
+    ConsultationUpdate,
+    Extraction,
+    FichierOut,
+    SuppressionOut,
+    TextIn,
+)
 from app.security import current_doctor, generate_limiter
 from app.worker import process_audio_task_celery
 
@@ -45,35 +56,23 @@ def _require_editable(c: Consultation) -> None:
         raise HTTPException(409, "Le traitement IA a échoué : supprimez cette consultation et recommencez.")
 
 
-CONSENTEMENT_REFUSE = ("Consentement non valide : le patient doit écrire lui-même son nom complet, identique au "
-                       "dossier (prénom et nom).")
-
-
-def _norm_nom(s: str) -> str:
-    """Même règle que le navigateur (app.js, consentementValide) : espaces et majuscules indifférents, accents exigés."""
-    return " ".join(unicodedata.normalize("NFC", s or "").split()).lower()
-
-
-def _exiger_consentement(patient: Patient, saisie: str) -> None:
-    """Le patient a écrit son nom complet (« prénom nom » ou « nom prénom ») : vérifié AVANT tout envoi à l'IA ou
-    écriture de l'audio sur le disque. Le navigateur fait la même vérification, mais il peut être contourné."""
-    attendus = {_norm_nom(f"{patient.prenom} {patient.nom}"), _norm_nom(f"{patient.nom} {patient.prenom}")}
-    if _norm_nom(saisie) not in attendus:
-        raise HTTPException(422, CONSENTEMENT_REFUSE)
-
-
-def _tracer_creation(db: Session, doctor: Doctor, c: Consultation, action: str) -> None:
-    """Création d'une consultation + preuve du consentement (date, médecin, consultation), sans le nom saisi."""
+def _tracer_creation(db: Session, doctor: Doctor, patient: Patient, c: Consultation, action: str, saisie: str,
+                     moment: datetime, consentement_pdf: Fichier | None = None) -> None:
+    """Création d'une consultation + preuve du consentement : ligne de journal (sans le nom saisi) et PDF de
+    consentement rattaché (étape 11.4) : celui du démarrage de l'enregistrement, sinon créé maintenant (fichier
+    audio importé, texte collé)."""
     audit.log(db, doctor.id, "consentement", "consultation", c.id)
     audit.log(db, doctor.id, action, "consultation", c.id)
+    consentement.lier(consentement_pdf or consentement.recueillir(db, doctor, patient, saisie, moment), c)
 
 
-def _store(db: Session, doctor: Doctor, patient: Patient, ex: Extraction, source: str) -> Consultation:
+def _store(db: Session, doctor: Doctor, patient: Patient, ex: Extraction, source: str, saisie: str,
+           moment: datetime) -> Consultation:
     c = Consultation(patient_id=patient.id, source=source)
     remplir_brouillon(c, ex, llm.dossier_medical(patient))
     db.add(c)
     db.flush()
-    _tracer_creation(db, doctor, c, "create")
+    _tracer_creation(db, doctor, patient, c, "create", saisie, moment)
     db.commit()
     return c
 
@@ -88,19 +87,38 @@ def _llm_call(fn, *args) -> Extraction:
 @router.post("/patients/{patient_id}/consultations/text", status_code=201, response_model=ConsultationOut,
              dependencies=[Depends(generate_limiter)])
 def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db),
-                     doctor: Doctor = Depends(current_doctor)):
+                     doctor: Doctor = Depends(current_doctor), fuseau: ZoneInfo = Depends(fuseau_medecin)):
     patient = get_patient_or_404(db, doctor, patient_id)
-    _exiger_consentement(patient, body.consentement)
+    consentement.exiger(patient, body.consentement)
+    moment = agenda.maintenant(fuseau)  # heure du consentement : avant l'analyse de l'IA
     ex = _llm_call(llm.extract_from_text, body.transcription, doctor.prompt_personnalise)  # style du médecin
-    return _store(db, doctor, patient, ex, "texte")
+    return _store(db, doctor, patient, ex, "texte", body.consentement, moment)
+
+
+@router.post("/patients/{patient_id}/consentements", status_code=201, response_model=FichierOut)
+def recueillir_consentement(patient_id: int, body: ConsentementIn, db: Session = Depends(get_db),
+                            doctor: Doctor = Depends(current_doctor), fuseau: ZoneInfo = Depends(fuseau_medecin)):
+    """Clic « Démarrer l'enregistrement » (étape 11.4) : nom écrit par le patient vérifié, PDF de consentement rangé
+    dans le dossier AVANT que le micro ne s'ouvre. Son id accompagne ensuite l'audio (`consentement_id`)."""
+    f = consentement.recueillir(db, doctor, get_patient_or_404(db, doctor, patient_id), body.consentement,
+                                agenda.maintenant(fuseau))
+    db.commit()
+    return f
+
 
 @router.post("/patients/{patient_id}/consultations/audio", status_code=202, response_model=ConsultationOut,
              dependencies=[Depends(generate_limiter)])
 def create_from_audio(patient_id: int, audio: UploadFile = File(...),
-                      consentement: str = Form(..., max_length=210),
-                      db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+                      consentement_saisi: str = Form(..., max_length=210, alias="consentement"),
+                      consentement_id: int | None = Form(None),
+                      db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor),
+                      fuseau: ZoneInfo = Depends(fuseau_medecin)):
     patient = get_patient_or_404(db, doctor, patient_id)
-    _exiger_consentement(patient, consentement)
+    consentement.exiger(patient, consentement_saisi)
+    # Enregistrement fait dans l'application : son consentement a été recueilli au démarrage (vérifié AVANT d'écrire
+    # l'audio). Fichier importé : le PDF est créé avec la consultation.
+    pdf_consentement = consentement.rattacher(db, doctor, patient, consentement_id) if consentement_id else None
+    moment = agenda.maintenant(fuseau)
     ext = os.path.splitext(audio.filename or "")[1].lower()
     if ext not in ALLOWED_AUDIO:
         raise HTTPException(415, f"Format non supporté. Formats acceptés : {', '.join(sorted(ALLOWED_AUDIO))}.")
@@ -132,7 +150,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
         )
         db.add(c)
         db.flush()
-        _tracer_creation(db, doctor, c, "create_async")
+        _tracer_creation(db, doctor, patient, c, "create_async", consentement_saisi, moment, pdf_consentement)
         db.commit()
         db.refresh(c)
     except BaseException:

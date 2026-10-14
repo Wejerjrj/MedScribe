@@ -5,13 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **641 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **663 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.4** (PDF de consentement créé au démarrage de l'enregistrement, icône 📄 sur la
-consultation) ; 11.1 à 11.3 faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.5** (téléphone avec le pays / indicatif) ; 11.1 à 11.4 faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -803,6 +802,23 @@ Bloc A — réparer et consolider
   médecin, patient, texte juridique versionné, nom écrit) → PDF généré côté serveur ; rattaché à la consultation à
   sa création ; icône 📄 sur la consultation (et dans l'historique) qui l'ouvre ; enregistrement abandonné → le
   consentement reste daté sans consultation (traçabilité). Texte provisoire marqué « à valider par un avocat ».
+  Fait : `app/consentement.py` (règle du nom déplacée depuis le routeur, phrase **unique** `PHRASE` — un test
+  vérifie que celle d'`app.js` est identique —, informations détaillées, `VERSION_TEXTE = "v1-provisoire"`).
+  `POST /api/patients/{id}/consentements` (nom vérifié, heure de l'appareil `?fuseau=`) → PDF (`pdf.render_consentement` :
+  en-tête du cabinet, patient, la phrase, « Informations données au patient » — pourquoi, quelles données, qui y a
+  accès, durée, droits —, « Recueil » : nom tel qu'écrit par le patient, date, heure et fuseau, poste du médecin ;
+  mention « modèle provisoire en attente de validation juridique ») rangé dans les fichiers du dossier (11.3), nommé
+  `consentement_AAAA-MM-JJ_HHMM.pdf` (sans nom de patient). Interface : au clic « Démarrer », le PDF est créé
+  **avant** l'ouverture du micro (échec → pas d'enregistrement) ; son id part avec l'audio (`consentement_id`),
+  vérifié **avant** d'écrire l'audio (même médecin, même patient, catégorie consentement, pas déjà utilisé, moins de
+  12 h ; sinon 422). Fichier importé ou texte collé : le PDF est créé avec la consultation (pas si l'IA échoue).
+  Nouvelle colonne `fichiers.consultation_id` (migration `a3b4c5d6e7f8`, mode batch pour SQLite, testée) ; brouillon
+  supprimé → le consentement reste au dossier, détaché. `ConsultationOut.consentement_id` → bouton « 📄
+  Consentement » à côté du statut, qui ouvre le PDF dans un nouvel onglet (téléchargement si l'onglet est bloqué).
+  Consultations d'avant : pas d'icône (leur consentement est au journal depuis 7.9). 22 tests, 663 ✓ (texte du PDF lu par
+  `pypdf`, ajouté aux dépendances de dev) ; outil de captures : parcours réel (faux micro → Terminer → Générer →
+  « 📄 Consentement » → onglet du PDF) aux 5 affichages ; PDF d'exemple relu. ⚖️ À faire valider par l'avocat : le
+  texte, la valeur du nom écrit comme signature, et l'engagement de confidentialité du prestataire d'IA (contrat).
 - [ ] **11.5 Téléphone avec le pays (D6).** Sélecteur de pays (indicatif) pour le patient et le cabinet, stockage
   international, contrôle de longueur par pays, migration des numéros existants, affichage lisible (+33 6 12 34 56 78).
 

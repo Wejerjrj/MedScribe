@@ -111,6 +111,13 @@ class Consultation(Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     patient: Mapped[Patient] = relationship(back_populates="consultations")
+    # Sans cascade : supprimer un brouillon détache ses fichiers (consultation_id = None) sans les effacer.
+    fichiers: Mapped[list["Fichier"]] = relationship(back_populates="consultation")
+
+    @property
+    def consentement_id(self) -> int | None:
+        """PDF de consentement de cette consultation (étape 11.4) ; None pour les consultations d'avant."""
+        return next((f.id for f in self.fichiers if f.categorie == "consentement"), None)
 
 
 class RendezVous(Base):
@@ -156,6 +163,9 @@ class Fichier(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    # Consultation concernée (PDF de consentement, 11.4). Brouillon supprimé → None : le consentement reste au dossier.
+    consultation_id: Mapped[int | None] = mapped_column(ForeignKey("consultations.id", ondelete="SET NULL"),
+                                                        index=True)
     categorie: Mapped[str] = mapped_column(String(20))  # « consentement » | « document »
     nom: Mapped[str] = mapped_column(EncryptedText)  # « bilan_sanguin_dupont.pdf » : peut être médical
     type_mime: Mapped[str] = mapped_column(String(60))
@@ -165,6 +175,7 @@ class Fichier(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     patient: Mapped[Patient] = relationship(back_populates="fichiers")
+    consultation: Mapped["Consultation | None"] = relationship(back_populates="fichiers")
 
 
 class AuditLog(Base):

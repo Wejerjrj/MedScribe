@@ -265,6 +265,11 @@ class TextIn(BaseModel):
     consentement: str = Field(max_length=210)  # nom complet écrit par le patient (vérifié : routers/consultations.py)
 
 
+class ConsentementIn(BaseModel):
+    """Nom complet écrit par le patient au démarrage de l'enregistrement (étape 11.4)."""
+    consentement: str = Field(max_length=210)
+
+
 class ComplementIn(BaseModel):
     """Information apprise après la consultation (résultat d'examen, appel du patient...), ajoutée sans réécrire le
     compte-rendu validé."""
@@ -290,6 +295,7 @@ class ConsultationOut(BaseModel):
     ordonnance: Ordonnance
     warnings: list[str] = Field(default_factory=list)
     complements: list[Complement] = Field(default_factory=list)
+    consentement_id: int | None = None  # PDF de consentement (étape 11.4) : GET /api/fichiers/{id}
     model: str
     prompt_version: str
 
@@ -365,6 +371,7 @@ class FichierOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     categorie: str  # « consentement » | « document »
+    consultation_id: int | None  # consultation concernée (PDF de consentement)
     nom: str
     taille: int  # octets
     created_at: datetime

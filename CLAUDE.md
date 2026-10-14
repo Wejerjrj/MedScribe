@@ -48,7 +48,8 @@ Ce que fait l'application, et où :
 - **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, NIR...),
   recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export RGPD.
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
-  complet **tapé** et vérifié côté serveur ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
+  complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, phrase unique synchronisée avec `app.js`,
+  PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
 - **Fichiers du dossier** (`app/fichiers.py`, `routers/fichiers.py`, table `fichiers`) : PDF chiffrés (contenu ET
   nom, `crypto.EncryptedBytes`, contenu différé), enregistrés uniquement par `fichiers.enregistrer` (vrai PDF,

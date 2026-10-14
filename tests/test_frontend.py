@@ -72,6 +72,21 @@ def test_consent_is_a_short_sentence_below_the_recorder():
     assert "background" not in regle  # plus de bloc coloré
 
 
+def test_consent_pdf_is_created_before_the_microphone_starts():
+    """Étape 11.4 : au clic « Démarrer », le PDF de consentement est créé par le serveur AVANT d'ouvrir le micro (échec
+    = pas d'enregistrement), son identifiant part avec l'audio, et la consultation affiche une icône pour l'ouvrir."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("function recorderPane(")
+    enregistreur = source[debut:source.index("\n}\n", debut)]
+    assert enregistreur.index("await avantEnregistrement()") < enregistreur.index("getUserMedia")
+    debut = source.index("async function viewPatient(")
+    fiche = source[debut:source.index("\n}\n", debut)]
+    assert "/consentements" in fiche and 'fd.append("consentement_id"' in fiche
+    debut = source.index("async function viewConsultation(")
+    consultation = source[debut:source.index("\n}\n", debut)]
+    assert "c.consentement_id" in consultation and "ouvrirPdf(" in consultation
+
+
 def test_ai_preferences_live_in_jarvis_settings():
     """Étape 7.6 : les préférences de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️), plus dans « Mon compte »."""
     source = (STATIC / "app.js").read_text(encoding="utf-8")

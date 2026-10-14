@@ -76,6 +76,19 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+// PDF à lire (consentement du patient...) : l'onglet s'ouvre tout de suite, pendant le clic (sinon le navigateur le
+// bloque comme fenêtre surgissante), puis reçoit le fichier ; onglet refusé → téléchargement.
+async function ouvrirPdf(chemin, nom) {
+  const onglet = window.open("", "_blank");
+  try {
+    const blob = await api(chemin, { blob: true });
+    if (!onglet) { download(blob, nom); return; }
+    const url = URL.createObjectURL(blob);
+    onglet.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { if (onglet) onglet.close(); throw e; }
+}
+
 function field(label, input, id) {
   input.id = id;
   return h("div", {}, h("label", { for: id }, label), input);
@@ -998,9 +1011,21 @@ async function viewPatient(main, id) {
   };
   consent.addEventListener("input", refresh);
   const setPending = (v) => { pending = v; refresh(); };
+  // Étape 11.4 : au démarrage de l'enregistrement, le serveur range le PDF de consentement dans le dossier AVANT
+  // l'ouverture du micro ; réutilisé si l'on recommence sans changer le nom ; son id part avec l'audio.
+  let consentementPdf = null; // { id, nom }
+  const recueillirConsentement = async () => {
+    if (consentementPdf && consentementPdf.nom === consent.value) return true;
+    try {
+      const f = await api(avecFuseau(`/patients/${id}/consentements`), { method: "POST", json: { consentement: consent.value } });
+      consentementPdf = { id: f.id, nom: consent.value };
+      return true;
+    } catch (e) { flash(msg, e.message, "err"); return false; }
+  };
 
   const panes = {
-    rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext } : null), consentOk),
+    rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext, enregistre: true } : null),
+      consentOk, recueillirConsentement),
     file: h("div", {}, h("input", { type: "file", accept: ".mp3,.wav,.m4a,.webm,.ogg,.mp4,.flac,audio/*", "aria-label": "Fichier audio",
       onchange: (e) => { const f = e.target.files[0]; setPending(f ? { kind: "audio", blob: f, name: f.name } : null); } })),
     text: h("div", {}, h("label", { for: "t-text" }, "Transcription de la consultation"),
@@ -1022,12 +1047,16 @@ async function viewPatient(main, id) {
     try {
       let c;
       if (pending.kind === "text") {
-        c = await api(`/patients/${id}/consultations/text`, { method: "POST",
+        c = await api(avecFuseau(`/patients/${id}/consultations/text`), { method: "POST",
           json: { transcription: pending.text, consentement: consent.value } });
       } else {
         const fd = new FormData(); fd.append("audio", pending.blob, pending.name);
         fd.append("consentement", consent.value); // vérifié et journalisé par le serveur (étape 7.9)
-        c = await api(`/patients/${id}/consultations/audio`, { method: "POST", form: fd });
+        // Enregistré ici : PDF de consentement du démarrage. Fichier importé : le serveur le crée maintenant.
+        if (pending.enregistre && consentementPdf && consentementPdf.nom === consent.value) {
+          fd.append("consentement_id", consentementPdf.id);
+        }
+        c = await api(avecFuseau(`/patients/${id}/consultations/audio`), { method: "POST", form: fd });
         while (c.status === "processing") {
           await new Promise((r) => setTimeout(r, 2500));
           if (!stillHere()) return; 
@@ -1036,7 +1065,11 @@ async function viewPatient(main, id) {
         if (c.status === "error") throw new Error((c.warnings && c.warnings[0]) || "L'IA n'a pas pu traiter ce fichier audio.");
       }
       if (stillHere()) location.hash = "#/c/" + c.id;
-    } catch (err) { if (stillHere()) { flash(msg, err.message, "err"); refresh(); } }
+    } catch (err) {
+      // Le consentement a pu être rattaché à une tentative en erreur : un nouvel essai en recevra un neuf du serveur.
+      consentementPdf = null;
+      if (stillHere()) { flash(msg, err.message, "err"); refresh(); }
+    }
   });
 
   // En-tête de la fiche (étape 8.1) : identité, allergies et toutes les actions au même endroit ; en dessous, deux
@@ -1132,7 +1165,7 @@ function voiceMeter(stream, canvas) {
   return etat;
 }
 
-function recorderPane(onAudio, consentOk) {
+function recorderPane(onAudio, consentOk, avantEnregistrement) {
   const status = h("span", { class: "who", role: "status" }, "Prêt.");
   const ondes = h("canvas", { class: "vu", width: 320, height: 48, hidden: true, "aria-hidden": "true" });
   let vu = null;
@@ -1144,6 +1177,11 @@ function recorderPane(onAudio, consentOk) {
   start.addEventListener("click", async () => {
     // Pas d'enregistrement avant le consentement du patient (étape 7.8).
     if (!consentOk()) { status.textContent = "Le patient doit d'abord écrire son nom complet ci-dessous (consentement)."; return; }
+    // Étape 11.4 : PDF de consentement rangé au dossier avant d'ouvrir le micro ; s'il échoue, pas d'enregistrement.
+    start.disabled = true; status.textContent = "Enregistrement du consentement…";
+    const consentementPret = await avantEnregistrement();
+    start.disabled = false;
+    if (!consentementPret) { status.textContent = "Consentement non enregistré : l'enregistrement n'a pas démarré."; return; }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
@@ -1471,7 +1509,13 @@ async function viewConsultation(main, id) {
       h("article", { class: "paper" },
         h("div", { class: "page-head" },
           h("h1", {}, "Consultation du " + fmtDate(c.created_at)),
-          h("span", { class: "tag " + c.status }, locked ? "Validée le " + fmtDate(c.validated_at) : "Brouillon à relire")),
+          h("div", { class: "row" },
+            // Étape 11.4 : PDF du consentement recueilli au démarrage (absent pour les consultations d'avant).
+            c.consentement_id && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",
+              title: "Consentement du patient (PDF)", "aria-label": "Ouvrir le consentement du patient (PDF)",
+              onclick: () => ouvrirPdf(`/fichiers/${c.consentement_id}`, `consentement_${id}.pdf`)
+                .catch((e) => flash(msg, e.message, "err")) }, "📄 Consentement"),
+            h("span", { class: "tag " + c.status }, locked ? "Validée le " + fmtDate(c.validated_at) : "Brouillon à relire"))),
         h("h3", { class: "section" }, "Compte-rendu"),
         textField("Motif de consultation", cr, "motif_consultation", locked, "c-motif"),
         // Ancien champ (comptes-rendus d'avant l'étape 7.2) : affiché seulement s'il existe ; le dossier patient le remplace.

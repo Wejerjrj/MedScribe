@@ -132,3 +132,24 @@ def render_document(doctor: Doctor, patient: Patient | None, titre: str, contenu
     story += [_p(titre, st["h1"]), Spacer(1, 8), _p(contenu, st["body"])]
     story += _signature(st, "Document rédigé avec l'assistance d'une IA, relu par le praticien avant signature.")
     return _construire(story, titre)
+
+
+def render_consentement(doctor: Doctor, patient: Patient, phrase: str, details: tuple, nom_ecrit: str,
+                        moment: datetime, version: str) -> bytes:
+    """Consentement à l'enregistrement (étape 11.4) : la phrase lue à l'écran, les informations données au patient,
+    puis le recueil (nom écrit par le patient lui-même, date et heure de l'appareil du médecin avec son fuseau)."""
+    st = _styles()
+    fuseau = getattr(moment.tzinfo, "key", None) or str(moment.tzinfo)
+    story = _entete(st, doctor, patient, moment.strftime("%d/%m/%Y"))
+    story += [_p("Consentement à l'enregistrement de la consultation et à son traitement par intelligence "
+                 "artificielle", st["h1"]), Spacer(1, 8), _p(phrase, st["body"])]
+    story.append(_p("Informations données au patient", st["h2"]))
+    story += [_p(f"{titre} : {texte}", st["body"]) for titre, texte in details]
+    story += [_p("Recueil du consentement", st["h2"]),
+              _p(f"Nom complet écrit par le patient lui-même : « {nom_ecrit} »", st["body"]),
+              _p(f"Recueilli le {moment:%d/%m/%Y} à {moment:%H:%M} (heure {fuseau}), sur le poste du "
+                 f"Dr {doctor.full_name}, avant le début de l'enregistrement.", st["body"]),
+              Spacer(1, 16), HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
+              _p(f"Texte {version} : modèle provisoire en attente de validation juridique. Le nom écrit par le "
+                 "patient tient lieu de signature. Document généré par MedScribe.", st["small"])]
+    return _construire(story, "Consentement")

@@ -52,7 +52,8 @@ def _port_libre() -> int:
 
 def _demarrer_demo(dossier: Path) -> tuple[subprocess.Popen, str]:
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{(dossier / 'demo.db').as_posix()}", "DEMO_MODE": "true",
-           "LLM_BACKEND": "stub", "REDIS_URL": "redis://127.0.0.1:1/0"}  # Redis injoignable : limiteur en fail-open
+           "LLM_BACKEND": "stub", "REDIS_URL": "redis://127.0.0.1:1/0",  # Redis injoignable : limiteur en fail-open
+           "AUDIO_TRAITEMENT_LOCAL": "true"}  # sans worker : l'audio enregistré est analysé dans la requête
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=RACINE, env=env, check=True,
                    capture_output=True)
     port = _port_libre()
@@ -569,6 +570,32 @@ def _parcours(page, url: str):
         if page.is_visible(".jarvis-micro.ecoute"):
             raise RuntimeError("le micro écoute encore après la dictée")
 
+    def consentement_pdf():
+        """Étape 11.4 : « Démarrer l'enregistrement » (faux micro) range le PDF de consentement au dossier avant
+        d'enregistrer ; la consultation générée le porte et « 📄 Consentement » l'ouvre dans un nouvel onglet."""
+        def cliquer(bouton):
+            """Vrai clic (l'ouverture d'un onglet l'exige), bouton centré : sinon le bandeau collant le recouvre."""
+            bouton.evaluate("b => b.scrollIntoView({ block: 'center' })")
+            bouton.click()
+
+        page.keyboard.press("Escape")
+        if page.is_visible(".jarvis-panel"):  # ouvert par l'étape précédente : il couvre l'écran sur téléphone
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        patient()
+        page.fill("#consent", "Camille Exemple")
+        cliquer(page.locator("button", has_text="Démarrer l'enregistrement"))
+        page.wait_for_selector("button:has-text('Terminer'):not([disabled])", timeout=10000)
+        page.wait_for_timeout(2500)
+        cliquer(page.locator("button", has_text="Terminer"))
+        page.wait_for_selector("button:has-text('Générer le compte-rendu'):not([disabled])", timeout=10000)
+        cliquer(page.locator("button", has_text="Générer le compte-rendu"))
+        page.wait_for_selector("#c-consentement", timeout=60000)
+        with page.expect_popup() as attente:
+            cliquer(page.locator("#c-consentement"))
+        onglet = attente.value
+        onglet.wait_for_url("blob:**", timeout=10000)
+        onglet.close()
+
     def jarvis_reglages():
         """⚙️ : options de voix (envoi automatique, lecture à voix haute) au-dessus des préférences de rédaction."""
         if not page.is_visible(".jarvis-panel"):
@@ -598,7 +625,7 @@ def _parcours(page, url: str):
             ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis_patientele", jarvis_patientele),
             ("jarvis_tache", jarvis_tache), ("jarvis_annulation", jarvis_annulation),
             ("jarvis_dictee", jarvis_dictee),
-            ("jarvis_reglages", jarvis_reglages), ("jarvis", jarvis)]
+            ("jarvis_reglages", jarvis_reglages), ("consentement_pdf", consentement_pdf), ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

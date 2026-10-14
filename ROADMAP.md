@@ -3,15 +3,16 @@
 On coche au fur et à mesure. Une étape = un commit propre. **Ce fichier est la source de vérité de l'avancement** :
 une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de travail).
 
-## Où on en est (mis à jour le 13/10/2026, en fin de journée)
+## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **608 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **608 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape : à choisir avec le propriétaire** — 5.2 (image Docker plus légère) ou 6.2 (démo en ligne, vidéo, README final) ; et ✋ tester l'application dans le navigateur (jamais vérifiée à l'œil par le propriétaire)
-quand il le décide.
+**Prochaine étape** : le propriétaire va apporter **de nouvelles demandes** (nouvelle session) : les écrire d'abord
+ici en nouvelle phase (11), puis les faire une par une. Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et
+✋ son test dans le navigateur (l'application n'a jamais été vérifiée à l'œil par le propriétaire).
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).

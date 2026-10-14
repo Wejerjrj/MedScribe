@@ -40,6 +40,41 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   refuse dans tous les scénarios (`IDENTIFIANT_INTERNE`). Une action de Jarvis qui porte `patient_id` dans son payload
   emmène le médecin sur ce dossier : ne pas en mettre pour une action qui ne doit pas naviguer (tâche, recherche).
 
+## Carte du projet (à jour le 14/10/2026 : phases 0 à 10 faites sauf 0.2, 5.2 à mesurer, 6.2, 6.3d)
+Ce que fait l'application, et où :
+- **Comptes** (`routers/auth.py`, `security.py`, `totp.py`, `emails.py`) : inscription avec profil professionnel
+  obligatoire (RPPS, adresse du cabinet...), 2FA TOTP, verrouillage, inactivité, mot de passe oublié, photo du
+  médecin (`photos.py`, JPEG ré-encodé), préférences de rédaction de l'IA, journal d'audit consultable.
+- **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, NIR...),
+  recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export RGPD.
+- **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
+  complet **tapé** et vérifié côté serveur ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
+  audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
+- **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
+  (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
+- **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par
+  `/api/copilot/transcrire`, lecture à voix haute). 24 outils dans `JARVIS_TOOLS` : patients (rechercher, créer,
+  dossier, supprimer avec confirmation), brouillon et ordonnance (médicaments, examens, symptômes, diagnostic,
+  recommandations), compléments, historique, résumé avant consultation, recherche dans la patientèle, documents
+  (certificat/courrier → PDF), navigation (`ouvrir_page`), tâches, agenda (annulation avec confirmation). Règles
+  numérotées dans `JARVIS_REGLES` ; ce qui est sensible ou irréversible passe par une **confirmation dans le chat**
+  (`status: "confirmation"`, gérée par `askConfirmation` dans `app.js`).
+- **Front** (`static/app.js`, un seul fichier) : routeur sur `location.hash` (`route()`), menu des patients à gauche,
+  puce du compte en haut à droite, `viewAccueil`, `viewAgenda`, fiche patient, consultation, panneau Jarvis.
+- **Tests** : `tests/conftest.py` (faux serveur Claude `claude`, `make_doctor`, `PROFIL`, `TEXTE`, `texte_systeme`),
+  `tests/test_jarvis.py` (`appel_outil`, `tour_outils`, `tour_texte`, `jarvis_appelle`, `chat`, `journal`) ;
+  `resultat_outil` (`test_jarvis_patients.py`) lit le tool_result renvoyé à Claude (`is_error` absent si succès).
+  Heure figée : monkeypatcher `agenda.maintenant`. Sortie lisible : `pytest -q -p no:logging -o addopts=""`.
+- **Évals** : `evals/jarvis_eval.py` (44 scénarios, 44/44 le 14/10 ; chaque scénario = situation + message +
+  vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
+  `evals/run_eval.py` (comptes-rendus). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
+  simulées par `page.route`, faux micro de Chrome).
+
+## Nouvelles demandes du propriétaire
+Les écrire d'abord dans `ROADMAP.md` (nouvelle phase, étapes numérotées, en reprenant ses mots), poser une question
+seulement si un choix lui revient vraiment (avec une option recommandée), puis les faire **une par une** avec la
+méthode ci-dessous. Il veut un résultat soigné (« parfait ») plutôt que rapide, et des explications en français simple.
+
 ## Invariants à respecter
 - Isolation par médecin : tout accès passe par `get_patient_or_404` / `_get_consultation` (même 404 qu'un id inexistant).
 - Aucune donnée médicale en clair en base, dans les logs ou dans `audit_logs`.
@@ -67,6 +102,9 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
   été fait, chiffres, limites) → **un commit** en français expliquant le pourquoi → résumé au propriétaire →
   proposer l'étape suivante et attendre son accord.
 - Prouver un bug par un test qui échoue avant de le corriger ; un bug connu non corrigé = `xfail(strict=True)`.
+  Pour une fonctionnalité aussi : écrire les tests, **les voir échouer**, puis coder.
+- Un échec d'éval se lit avant d'être corrigé : vérifier si c'est Jarvis ou le vérificateur qui se trompe (faux
+  négatif déjà vu le 14/10), et le dire honnêtement au propriétaire.
 - **Les évaluations appellent la vraie API et coûtent de l'argent : toujours annoncer le coût et demander l'accord**
   avant de les lancer (`--only` pour ne rejouer que quelques cas). Les tests, eux, n'appellent jamais la vraie API
   (faux serveur Claude : fixture `claude` de `tests/conftest.py`).

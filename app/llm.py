@@ -59,6 +59,21 @@ JARVIS_TOOLS = [
            "Recherche un patient du médecin par nom ou prénom. Renvoie son ID et ses antécédents et allergies. "
            "À utiliser dès que le médecin désigne un patient par son nom.",
            {"recherche": {"type": "string", "description": "Nom ou prénom du patient (ex : 'Dupont', 'Alice')."}}),
+    _outil("rechercher_patientele",
+           "Recherche dans TOUTE la patientèle du médecin : « mes patients sous metformine », « allergiques à la "
+           "pénicilline », « qui n'est pas venu depuis 6 mois ». Cherche dans les dossiers permanents et les "
+           "consultations validées (accents et majuscules ignorés) ; renvoie les patients trouvés et où le terme "
+           "figure. Recherche textuelle : un mot court et distinctif marche le mieux (« metformine », « diabète », "
+           "« pénicilline ») ; ne déduis jamais une maladie d'un traitement. Donne un terme, une durée, ou les deux.",
+           {"terme": {"type": "string",
+                      "description": "Mot à chercher (médicament, maladie, allergie...) ; chaîne vide pour ne "
+                                     "chercher que par durée sans visite."},
+            "champ": {"type": "string", "enum": ["tout", "allergies", "antecedents", "traitements", "diagnostics"],
+                      "description": "Où chercher : traitements = traitements de fond + médicaments prescrits ; "
+                                     "diagnostics = diagnostics des consultations validées ; tout = partout."},
+            "sans_visite_depuis_jours": {"type": "integer",
+                                         "description": "Patients dont la dernière consultation validée date de plus "
+                                                        "de N jours (6 mois = 180) ; 0 pour ne pas filtrer."}}),
     _outil("modifier_dossier",
            "Met à jour le dossier permanent d'un patient. allergies / antecedents / traitements_fond : « ajouter » "
            "complète le texte sans rien effacer (à utiliser pour toute nouvelle information) ; « remplacer » (pour "
@@ -161,7 +176,7 @@ JARVIS_TOOLS = [
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.5"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.6"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
@@ -880,6 +895,102 @@ def _resume_patient(db, doctor_id: int, patient, fuseau) -> _ResultatOutil:
     return _ResultatOutil("\n".join(lignes))
 
 
+PATIENTELE_MAX = 30  # patients renvoyés à Claude au plus (coût borné)
+_SOURCES = {"allergies": ("allergies",), "antecedents": ("antecedents",),
+            "traitements": ("traitements_fond", "medicaments"), "diagnostics": ("diagnostic",),
+            "tout": ("allergies", "antecedents", "traitements_fond", "medicaments", "diagnostic")}
+
+
+def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
+    """Étape 10.8 : les données médicales sont chiffrées en base, donc le serveur déchiffre les dossiers DU médecin et
+    cherche dedans. Seuls comptent les dossiers permanents et les consultations VALIDÉES (jamais un brouillon), hors
+    archives. Claude reçoit une liste compacte (où le terme figure), pas les dossiers."""
+    from datetime import UTC, timedelta
+
+    from sqlalchemy import func
+
+    from app.models import Consultation, Patient
+
+    terme = (args.get("terme") or "").strip()
+    sources = _SOURCES.get(args.get("champ") or "tout", _SOURCES["tout"])
+    jours = args.get("sans_visite_depuis_jours") or 0
+    if not isinstance(jours, int) or jours < 0:
+        return _ResultatOutil("sans_visite_depuis_jours doit être un nombre de jours positif (0 = pas de filtre).",
+                              erreur=True)
+    if not _norm(terme) and not jours:
+        return _ResultatOutil("Donne un terme à chercher, une durée sans visite, ou les deux.", erreur=True)
+
+    patients = db.query(Patient).filter(Patient.doctor_id == doctor_id, Patient.archived_at.is_(None)).all()
+    ids = [p.id for p in patients]
+    validees = (Consultation.patient_id.in_(ids), Consultation.status == "validated", Consultation.archived_at.is_(None))
+    derniere = dict(db.query(Consultation.patient_id, func.max(Consultation.created_at))
+                    .filter(*validees).group_by(Consultation.patient_id).all()) if ids else {}
+
+    def date_locale(d) -> str:
+        return (d if d.tzinfo else d.replace(tzinfo=UTC)).astimezone(fuseau).strftime("%d/%m/%Y")
+
+    if jours:
+        limite = datetime.now(UTC) - timedelta(days=jours)
+        # Jamais vu en consultation validée : pas « perdu de vue » (nouveau dossier, ou suivi ailleurs).
+        patients = [p for p in patients if p.id in derniere
+                    and (derniere[p.id] if derniere[p.id].tzinfo else derniere[p.id].replace(tzinfo=UTC)) < limite]
+
+    trouves: dict[int, list[str]] = {}
+    if _norm(terme):
+        cherche = f" {_norm(terme)} "
+
+        def contient(texte) -> bool:
+            return bool(texte) and cherche.strip() in f" {_norm(texte)} "
+
+        for p in patients:
+            for champ, libelle in (("allergies", "allergies"), ("antecedents", "antécédents"),
+                                   ("traitements_fond", "traitements de fond")):
+                valeur = getattr(p, champ)
+                if champ in sources and contient(valeur):
+                    trouves.setdefault(p.id, []).append(f"{libelle} : {_extrait(valeur)}")
+        if {"medicaments", "diagnostic"} & set(sources) and patients:
+            dans = [p.id for p in patients]
+            for c in (db.query(Consultation).filter(*validees, Consultation.patient_id.in_(dans))
+                      .order_by(Consultation.created_at.desc())):
+                quand = date_locale(c.created_at)
+                if "medicaments" in sources:
+                    for m in (c.ordonnance or {}).get("medicaments") or []:
+                        if contient(m.get("nom")):
+                            trouves.setdefault(c.patient_id, []).append(
+                                f"ordonnance du {quand} : {_extrait(m['nom'] + ' ' + (m.get('posologie') or ''))}")
+                diagnostic = (c.compte_rendu or {}).get("diagnostic_presume")
+                if "diagnostic" in sources and contient(diagnostic):
+                    trouves.setdefault(c.patient_id, []).append(f"diagnostic du {quand} : {_extrait(diagnostic)}")
+        patients = [p for p in patients if p.id in trouves]
+
+    if jours and not _norm(terme):  # « qui n'est pas venu » : les plus anciens d'abord
+        patients.sort(key=lambda p: derniere[p.id])
+    else:
+        patients.sort(key=lambda p: (_norm(p.nom), _norm(p.prenom)))
+    audit.log(db, doctor_id, "jarvis_recherche_patientele", "patient")
+    db.commit()
+
+    criteres = " et ".join(filter(None, [f"« {terme} » ({args.get('champ') or 'tout'})" if _norm(terme) else "",
+                                         f"pas de consultation validée depuis {jours} jours" if jours else ""]))
+    if not patients:
+        return _ResultatOutil(f"Aucun patient trouvé pour : {criteres}.")
+    retenus = patients[:PATIENTELE_MAX]
+    lignes = [f"{len(patients)} patient{'s' if len(patients) > 1 else ''} trouvé{'s' if len(patients) > 1 else ''} "
+              f"pour : {criteres}" + (f" ; voici les {len(retenus)} premiers (liste tronquée, dis-le au médecin)."
+                                      if len(retenus) < len(patients) else ".")]
+    for p in retenus:
+        vu = f"dernière consultation le {date_locale(derniere[p.id])}" if p.id in derniere else "aucune consultation validée"
+        details = trouves.get(p.id, [])[:3]
+        lignes.append(f"- {p.prenom} {p.nom.upper()} (ID {p.id}), {vu}" + (" : " + " ; ".join(details) if details else ""))
+    return _ResultatOutil("\n".join(lignes), action={"action": "resultats_patients", "payload": {
+        "total": len(patients), "patients": [{"id": p.id, "nom": f"{p.prenom} {p.nom.upper()}"} for p in retenus]}})
+
+
+def _extrait(texte: str, n: int = 120) -> str:
+    texte = " ".join(texte.split())
+    return texte if len(texte) <= n else texte[:n - 1] + "…"
+
+
 def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSEAU) -> _ResultatOutil:
     """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
     from app.models import Consultation, Patient
@@ -909,6 +1020,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
 
     if nom == "creer_patient":
         return _creer_patient(args, db, doctor_id)
+
+    if nom == "rechercher_patientele":
+        return _rechercher_patientele(args, db, doctor_id, fuseau)
 
     if nom == "ouvrir_page":
         return _ouvrir_page(args, db, doctor_id)
@@ -1055,7 +1169,9 @@ JARVIS_REGLES = (
     "9. Pour un résumé ou un briefing sur un patient, utilise resume_patient et réponds en 5 lignes au plus, "
     "l'essentiel d'abord (allergies, traitements, ce qui est en suspens) ; n'ajoute rien qui ne figure pas dans le "
     "résumé.\n"
-    "10. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
+    "10. Pour une question sur plusieurs patients (« mes patients sous... », « qui n'est pas venu depuis... »), "
+    "utilise rechercher_patientele ; ne cite que les patients renvoyés et dis si la liste est tronquée.\n"
+    "11. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
     "ni de titre."
 )
 CACHE = {"type": "ephemeral"}  # 5 minutes

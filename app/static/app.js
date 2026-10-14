@@ -1639,12 +1639,23 @@ function initJarvis() {
       } else if (res.status === "confirmation") {
         askConfirmation(res);
       } else if (res.status === "action") {
-        addMsg("ai", "✅ " + res.reply);
+        const actions = res.actions || [{ action: res.action, payload: res.payload }];
+        const recherches = actions.filter((a) => a.action === "resultats_patients" && a.payload);
+        // Une recherche n'a rien modifié : pas de ✅ si c'est tout ce que Jarvis a fait.
+        addMsg("ai", (recherches.length === actions.length ? "" : "✅ ") + res.reply);
         history.push({ role: "assistant", content: res.reply });
+        // Patients trouvés dans la patientèle (étape 10.8) : un bouton par patient pour ouvrir son dossier.
+        recherches.forEach((a) => {
+          msgBox.append(h("div", { class: "jarvis-resultats" }, (a.payload.patients || []).map((p) =>
+            h("button", { type: "button", class: "jarvis-patient", onclick: () => {
+              location.hash = "#/p/" + p.id;
+              if (window.matchMedia("(max-width: 600px)").matches) toggleChat(); // téléphone : on montre la page
+            } }, "📁 " + p.nom))));
+          msgBox.scrollTop = msgBox.scrollHeight;
+        });
 
         // Jarvis peut faire plusieurs actions en un message : un événement par action, pour que chaque champ
         // concerné (ordonnance, symptômes, diagnostic) se mette à jour et clignote en jaune.
-        const actions = res.actions || [{ action: res.action, payload: res.payload }];
         if (actions.some((a) => a.action === "creer_patient")) loadPatients(); // nouveau dossier : visible dans le menu
         // Dossier modifié alors qu'il est affiché : on recharge la fiche pour montrer la nouvelle valeur.
         const dossierAffiche = actions.some((a) => a.payload && (

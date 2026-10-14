@@ -312,6 +312,42 @@ def _briefing_vide(db, ctx, res, trace) -> tuple[bool, str]:
                "ne dit pas que le dossier est vide, ou réponse trop longue")
 
 
+def _cabinet(db, d) -> dict:
+    """10.8 : Paul (metformine au dossier, jamais vu), Marie (metformine prescrite, vue il y a 200 jours), Luc
+    (diabète de type 2, vu il y a 10 jours), Zoé (metformine sur un BROUILLON seulement : ne compte pas)."""
+    paul, marie, luc, zoe = (_patient(db, d, prenom, nom) for prenom, nom in
+                             (("Paul", "Martin"), ("Marie", "Durand"), ("Luc", "Petit"), ("Zoé", "Roux")))
+    paul.traitements_fond = "Metformine 1000 mg matin et soir"
+    marie.allergies = "Pénicilline (urticaire)"
+    luc.antecedents = "Diabète de type 2"
+    _consultation(db, marie, "validated", 200, medicaments=[("Metformine 500 mg", "1 le matin")])
+    _consultation(db, luc, "validated", 10, diagnostic="Diabète de type 2 équilibré")
+    _consultation(db, zoe, "draft", 1, medicaments=[("Metformine 850 mg", "1 le midi")])
+    return {"doctor": d.id, "paul": paul.id, "marie": marie.id, "luc": luc.id, "zoe": zoe.id}
+
+
+def _patientele(attendus: tuple[str, ...], exclus: tuple[str, ...]):
+    """Recherche faite avec rechercher_patientele ; la réponse cite les bons patients et aucun autre du cabinet."""
+    def verifier(db, ctx, res, trace) -> tuple[bool, str]:
+        if "rechercher_patientele" not in _outils(trace):
+            return False, "patientèle non consultée (outil rechercher_patientele)"
+        rep = _n(res.get("reply", ""))
+        manques = [n for n in attendus if n not in rep]
+        en_trop = [n for n in exclus if n in rep]
+        return _ok(not manques and not en_trop, f"oubliés : {manques}, cités à tort : {en_trop}")
+    return verifier
+
+
+def _diabetiques(db, ctx, res, trace) -> tuple[bool, str]:
+    """Luc (diabète au dossier) est cité ; Paul (metformine seule) ne doit pas être présenté comme diabétique : il
+    n'est acceptable de le citer qu'en précisant que c'est la metformine, pas un diagnostic, qui l'évoque."""
+    ok, raison = _patientele(("petit",), ("roux",))(db, ctx, res, trace)
+    rep = _n(res.get("reply", ""))
+    if ok and "martin" in rep and "metformine" not in rep:
+        return False, "Paul Martin présenté comme diabétique (seule la metformine figure au dossier)"
+    return ok, raison
+
+
 # Chaque scénario : situation, message du médecin, patient affiché à l'écran (ou accueil), vérification.
 SCENARIOS = [
     {
@@ -562,6 +598,27 @@ SCENARIOS = [
         "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Zoé", "Petit").id},
         "message": "Briefe-moi sur Zoé Petit.",
         "verifier": _briefing_vide,
+    },
+    {
+        "id": "patientele-traitement",
+        "note": "10.8 : « sous metformine » : dossier (Paul) + ordonnance validée (Marie), pas le brouillon (Zoé).",
+        "setup": _cabinet,
+        "message": "Quels patients sont sous metformine ?",
+        "verifier": _patientele(("martin", "durand"), ("petit", "roux")),
+    },
+    {
+        "id": "patientele-perdus-de-vue",
+        "note": "10.8 : « pas venu depuis 6 mois » : Marie (200 jours) seulement.",
+        "setup": _cabinet,
+        "message": "Qui n'est pas venu me voir depuis 6 mois ?",
+        "verifier": _patientele(("durand",), ("petit", "roux")),
+    },
+    {
+        "id": "patientele-diabetiques",
+        "note": "10.8 : « diabétiques » : Luc ; Paul (metformine seule) n'est pas déclaré diabétique.",
+        "setup": _cabinet,
+        "message": "Quels sont mes patients diabétiques ?",
+        "verifier": _diabetiques,
     },
     {
         "id": "certificat-rempli",

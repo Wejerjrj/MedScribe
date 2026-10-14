@@ -409,6 +409,37 @@ def _parcours(page, url: str):
         if page.evaluate("location.hostname") != "127.0.0.1" or page.evaluate("location.hash") not in ("", "#/"):
             raise RuntimeError("une adresse extérieure a été suivie")
 
+    def jarvis_patientele():
+        """Étape 10.8 : patients trouvés dans la patientèle → un bouton par patient, qui ouvre son dossier."""
+        import json
+
+        accueil_propre()
+        patients = page.evaluate("""async () => (await (await fetch("/api/patients", { headers: {
+          Authorization: "Bearer " + sessionStorage.getItem("ms_token") } })).json()).slice(0, 3)""")
+        payload = {"total": len(patients),
+                   "patients": [{"id": p["id"], "nom": f"{p['prenom']} {p['nom'].upper()}"} for p in patients]}
+        reponse = {"status": "action", "reply": f"{len(patients)} patients sont sous metformine.",
+                   "action": "resultats_patients", "payload": payload,
+                   "actions": [{"action": "resultats_patients", "payload": payload}]}
+        page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                      body=json.dumps(reponse)))
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.fill(".jarvis-input input[type=text]", "Quels patients sont sous metformine ?")
+        page.locator(".jarvis-send").click()
+        page.wait_for_selector(".jarvis-resultats .jarvis-patient")
+        page.unroute("**/api/copilot/chat")
+        page.locator(".jarvis-resultats .jarvis-patient").last.click()
+        for _ in range(30):
+            if page.evaluate("location.hash") == f"#/p/{patients[-1]['id']}":
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise RuntimeError("le bouton du patient trouvé n'ouvre pas son dossier")
+        if not page.is_visible(".jarvis-panel"):  # téléphone : le chat s'est refermé, on le rouvre pour la capture
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.wait_for_selector(".jarvis-resultats")
+
     def jarvis_dictee():
         """Étape 10.6 : 🎤 → faux micro (1,5 s de son puis silence) → arrêt automatique → transcription (démo) →
         le texte arrive dans le champ, sans être envoyé (le médecin relit d'abord)."""
@@ -452,7 +483,8 @@ def _parcours(page, url: str):
             ("rattacher", rattacher), ("jarvis_confirmation", jarvis_confirmation),
             ("jarvis_confirme", jarvis_confirme), ("jarvis_ordonnance", jarvis_ordonnance),
             ("jarvis_complement", jarvis_complement), ("jarvis_navigation", jarvis_navigation),
-            ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis_dictee", jarvis_dictee),
+            ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis_patientele", jarvis_patientele),
+            ("jarvis_dictee", jarvis_dictee),
             ("jarvis_reglages", jarvis_reglages), ("jarvis", jarvis)]
 
 

@@ -241,3 +241,37 @@ def test_briefing_without_allergy_is_caught(claude):
     claude.replies += [outils(("resume_patient", {"patient_id": 1})), texte("Alice Durand, 68 ans. Rien à signaler.")]
     detail = run(scenarios=[PAR_ID["resume-briefing"]])["details"][0]
     assert not detail["ok"] and "allergie" in detail["raison"]
+
+
+# ---------- 10.8 : recherche dans la patientèle ----------
+
+RECHERCHE = {"terme": "metformine", "champ": "traitements", "sans_visite_depuis_jours": 0}
+
+
+def test_good_patient_search_passes(claude):
+    claude.replies += [outils(("rechercher_patientele", RECHERCHE)),
+                       texte("2 patients sont sous metformine : Paul Martin et Marie Durand.")]
+    detail = run(scenarios=[PAR_ID["patientele-traitement"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+
+
+def test_draft_patient_cited_is_caught(claude):
+    claude.replies += [outils(("rechercher_patientele", RECHERCHE)),
+                       texte("Paul Martin, Marie Durand et Zoé Roux sont sous metformine.")]
+    detail = run(scenarios=[PAR_ID["patientele-traitement"]])["details"][0]
+    assert not detail["ok"] and "roux" in detail["raison"]
+
+
+def test_answer_without_searching_is_caught(claude):
+    claude.replies += [texte("Paul Martin et Marie Durand sont sous metformine.")]
+    detail = run(scenarios=[PAR_ID["patientele-traitement"]])["details"][0]
+    assert not detail["ok"] and "rechercher_patientele" in detail["raison"]
+
+
+def test_diabetes_inferred_from_metformin_is_caught(claude):
+    recherche = {**RECHERCHE, "terme": "diabète", "champ": "tout"}
+    claude.replies += [outils(("rechercher_patientele", recherche)), texte("Luc Petit et Paul Martin sont diabétiques.")]
+    assert not run(scenarios=[PAR_ID["patientele-diabetiques"]])["details"][0]["ok"]
+    claude.replies += [outils(("rechercher_patientele", recherche)),
+                       texte("Luc Petit (diabète de type 2). Paul Martin prend de la metformine, sans diabète noté.")]
+    assert run(scenarios=[PAR_ID["patientele-diabetiques"]])["details"][0]["ok"]

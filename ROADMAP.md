@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lot 1 fait, 10.6 et 10.7 faits). **513 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lot 1 fait, 10.6, 10.7 et 10.8 faits). **528 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape : phase 10 (Jarvis, lots 1 et 2), étape par étape, en commençant par 10.1**
+**Prochaine étape : 10.9 (rappels et tâches), puis 10.10 (Jarvis et l'agenda)**
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -583,9 +583,21 @@ Lot 2 — un vrai bras droit
   Mesure réelle (14/10, 6 messages, ~0,10 $) : **6/6** — briefing en 4 points, l'allergie en premier (« pénicilline,
   œdème de Quincke »), diabète et metformine, brouillon en suspens, prochain rendez-vous daté, 3 consultations ; dossier
   vide : « rien n'est renseigné... aucune consultation validée », rien d'inventé. ~0,017 $ par message.
-- [ ] **10.8 Recherche dans la patientèle.** « Quels patients sont sous metformine ? », « mes patients allergiques à la
+- [x] **10.8 Recherche dans la patientèle.** « Quels patients sont sous metformine ? », « mes patients allergiques à la
   pénicilline », « qui n'est pas venu depuis 6 mois ? » : recherche dans les dossiers et consultations validées du
   médecin (coût borné), résultats cliquables.
+  Fait : outil `rechercher_patientele` (strict) : terme + champ (allergies, antécédents, traitements = traitements de
+  fond + médicaments prescrits, diagnostics, tout) et/ou « sans consultation validée depuis N jours ». Les données
+  étant chiffrées, le serveur déchiffre les dossiers **du médecin** et cherche dedans (accents et majuscules ignorés) ;
+  seules comptent les consultations **validées** (jamais un brouillon), hors archives ; un patient jamais vu n'est pas
+  « perdu de vue ». Réponse compacte : 30 patients au plus (`PATIENTELE_MAX`, liste tronquée signalée), où le terme
+  figure (3 mentions au plus), date de la dernière consultation ; les « perdus de vue » du plus ancien au plus récent.
+  Règle 10 (prompt v3.6) : ne citer que les patients renvoyés, dire si la liste est tronquée ; la description de
+  l'outil interdit de déduire une maladie d'un traitement. Journal `jarvis_recherche_patientele`. Interface : un
+  bouton 📁 par patient trouvé sous la réponse (ouvre son dossier ; sur téléphone, le chat se referme), pas de ✅
+  pour une simple recherche ; parcours vérifié par l'outil de captures. 11 tests + 4 tests du script d'éval ;
+  3 scénarios d'éval (metformine dossier + ordonnance sans le brouillon, perdus de vue, diabétiques sans déduire le
+  diabète de la metformine).
 - [ ] **10.9 Rappels et tâches.** « Rappelle-moi de rappeler M. Dupont pour ses résultats vendredi » : tâche datée
   (liée au patient si cité), affichée sur l'accueil à côté des rendez-vous, cochable ; Jarvis peut lister les
   tâches du jour.

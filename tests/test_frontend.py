@@ -1,11 +1,14 @@
 """L'interface (app/static/app.js) doit au moins être du JavaScript valide : une erreur de syntaxe = page blanche."""
 
+import json
 import re
 from pathlib import Path
 
 import esprima
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
+# Textes français de l'interface (dictionnaire, étape 11.7).
+FR_TEXTES = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
 
 
 def test_app_js_is_valid_javascript():
@@ -64,12 +67,14 @@ def test_consent_is_a_short_sentence_below_the_recorder():
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     debut = source.index("async function viewPatient(")
     corps = source[debut:source.index("\n}\n", debut)]
-    panneau = corps[corps.index('"Nouvelle consultation"'):corps.index('"Historique des consultations"')]
+    panneau = corps[corps.index('tr("patient.nouvelle_consultation")'):corps.index('tr("patient.historique")')]
     assert panneau.index("panes.text") < panneau.index("consentBloc") < panneau.index("go)")
     assert "Je consens" in source and "PHRASE_CONSENTEMENT" in corps
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
-    assert "ci-dessous" in enregistreur and "ci-dessus" not in enregistreur
+    # Textes dans les dictionnaires depuis l'étape 11.8c : le message renvoie au nom écrit SOUS l'enregistreur.
+    assert 'tr("enreg.consent_avant")' in enregistreur
+    assert "ci-dessous" in FR_TEXTES["enreg.consent_avant"] and "ci-dessus" not in FR_TEXTES["enreg.consent_avant"]
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     regle = re.search(r"\.consent\s*\{([^}]*)\}", css).group(1)
     assert "background" not in regle  # plus de bloc coloré
@@ -105,7 +110,8 @@ def test_phone_fields_ask_for_the_country():
     assert source.count('type: "tel"') == 1 and 'type: "tel"' in champ  # aucun numéro saisi sans son pays
     debut = source.index("async function viewPatient(")
     fiche = source[debut:source.index("\n}\n", debut)]
-    assert "telephone_infos" in fiche and "pays à vérifier" in fiche
+    assert "telephone_infos" in fiche and 'tr("patient.tel_a_verifier"' in fiche
+    assert "pays à vérifier" in FR_TEXTES["patient.tel_a_verifier"]
 
 
 def test_ai_preferences_live_in_jarvis_settings():

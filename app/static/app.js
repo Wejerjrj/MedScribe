@@ -88,6 +88,11 @@ async function appliquerLangue(code) {
   afficherBandeau();
 }
 
+// Texte saisi (nom, adresse, téléphone, motif...) affiché dans une page en hébreu ou en arabe : isolé (U+2068 … U+2069,
+// comme <bdi>) pour garder son propre sens d'écriture. Sans cela « 1 rue de l'Exemple » s'affichait « rue de l'Exemple
+// 1 » et « +972 54-412-3456 » « 54-412-3456 972+ » (vu sur les captures, étape 11.8c). Invisible en français.
+const isoler = (texte) => "\u2068" + texte + "\u2069";
+
 // Liste des langues (connexion, Réglages) : chaque nom dans sa langue et son sens d'écriture.
 const optionsLangues = () => LANGUES.map(([code, nom]) => h("option", { value: code, lang: code }, nom));
 
@@ -110,8 +115,8 @@ function h(tag, props, ...kids) {
   return el;
 }
 const fmtDate = (iso) => (iso ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z")
-  .toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "");
-const fmtDay = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString("fr-FR") : "");
+  .toLocaleString(formatLocal(), { dateStyle: "short", timeStyle: "short" }) : "");
+const fmtDay = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(formatLocal()) : "");
 
 function flash(el, text, kind = "") { el.className = "msg " + kind; el.textContent = text; }
 
@@ -190,7 +195,7 @@ function champTelephone(id, infos, brut, props = {}) {
   // <bdi> impossible dans une <option> : l'indicatif est isolé par des marques de sens (sinon « +972 » devient
   // « 972+ » en hébreu et en arabe).
   const pays = h("select", { class: "tel-pays", "aria-label": tr("telephone.pays") },
-    PAYS_TEL.map(([code, indicatif]) => h("option", { value: code }, `${nomPays(code)} (⁦+${indicatif}⁩)`)),
+    PAYS_TEL.map(([code, indicatif]) => h("option", { value: code }, `${nomPays(code)} (\u2066+${indicatif}\u2069)`)),
     h("option", { value: "" }, tr("telephone.autre_pays")));
   const connu = infos && PAYS_TEL.some(([code]) => code === infos.pays);
   pays.value = !infos ? "FR" : connu ? infos.pays : "";
@@ -592,9 +597,9 @@ function panneauTaches(taches) {
     h("input", { type: "checkbox", checked: t.faite,
       "aria-label": t.faite ? tr("taches.remettre", { texte: t.texte }) : tr("taches.cocher", { texte: t.texte }),
       onchange: (e) => agir("/taches/" + t.id, { method: "PATCH", json: { faite: e.target.checked } }) }),
-    h("div", { class: "tache-txt" }, h("span", {}, t.texte),
+    h("div", { class: "tache-txt" }, h("span", {}, isoler(t.texte)),
       h("span", { class: "who" }, t.en_retard ? tr("taches.en_retard") + " · " + libelleJour(t.echeance) : libelleJour(t.echeance),
-        t.patient && [" · ", h("a", { href: "#/p/" + t.patient_id }, t.patient)])),
+        t.patient && [" · ", h("a", { href: "#/p/" + t.patient_id }, isoler(t.patient))])),
     h("button", { type: "button", class: "tache-suppr", title: tr("commun.supprimer"),
       "aria-label": tr("taches.supprimer", { texte: t.texte }),
       onclick: () => agir("/taches/" + t.id, { method: "DELETE" }) }, "✕"));
@@ -632,12 +637,13 @@ async function viewAccueil(main) {
         h("button", { class: "frise-ouvrir", type: "button", title: r.patient_id ? tr("commun.ouvrir_dossier") : tr("commun.modifier"),
           onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
           h("span", { class: "avatar moyen", "aria-hidden": "true" }, (nom[0][0] || "") + ((nom[1] || "")[0] || "")),
-          h("span", { class: "frise-txt" }, h("strong", {}, r.patient), h("span", {}, r.motif || tr("accueil.sans_motif")))),
+          h("span", { class: "frise-txt" }, h("strong", {}, isoler(r.patient)),
+            h("span", {}, r.motif ? isoler(r.motif) : tr("accueil.sans_motif")))),
         h("span", { class: "frise-badges" }, badges),
         r.patient_id != null && (enCours(r) || r === suivant) && h("button", { class: "btn small", type: "button",
           title: tr("accueil.demarrer_aide"),
           onclick: () => { location.hash = `#/p/${r.patient_id}/consultation`; } }, tr("accueil.demarrer")),
-        h("button", { class: "btn ghost small", type: "button", "aria-label": tr("rdv.modifier_de", { patient: r.patient }),
+        h("button", { class: "btn ghost small", type: "button", "aria-label": tr("rdv.modifier_de", { patient: isoler(r.patient) }),
           onclick: () => fenetreRdv(r) }, tr("commun.modifier"))));
   };
 
@@ -725,7 +731,7 @@ async function viewAgenda(main) {
     h("span", { class: "j-heure" }, h("strong", {}, heureDe(r.debut)), h("span", {}, tr("commun.minutes", { n: r.duree_minutes }))),
     h("button", { class: "j-patient", type: "button", title: r.patient_id ? tr("commun.ouvrir_dossier") : tr("commun.modifier"),
       onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
-      h("strong", {}, r.patient), h("span", {}, r.motif || tr("accueil.sans_motif")),
+      h("strong", {}, isoler(r.patient)), h("span", {}, r.motif ? isoler(r.motif) : tr("accueil.sans_motif")),
       r.patient_id == null ? h("span", { class: "badge" }, tr("rdv.nouveau_patient")) : null),
     h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(r) }, tr("commun.modifier")));
 
@@ -838,7 +844,7 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
     h("button", { class: "btn", type: "submit" }, rdv ? tr("commun.enregistrer") : tr("rdv.ajouter")),
     h("button", { class: "btn ghost", type: "button", onclick: fermer }, tr("commun.fermer")),
     rdv && h("button", { class: "btn danger", type: "button", style: "margin-inline-start:auto", onclick: async () => {
-      if (!confirm(tr("rdv.annuler_confirmation", { patient: rdv.patient, heure: heureDe(rdv.debut) }))) return;
+      if (!confirm(tr("rdv.annuler_confirmation", { patient: isoler(rdv.patient), heure: heureDe(rdv.debut) }))) return;
       try { await api("/rdv/" + rdv.id, { method: "DELETE" }); await apres(); } catch (err) { flash(msg, err.message, "err"); }
     } }, tr("rdv.annuler")))));
   document.body.append(dialog);
@@ -1085,7 +1091,8 @@ function panneau2FA() {
 // ---------- Dossier patient (étape 7.2) ----------
 // Le dossier est PERMANENT (identité, allergies, antécédents, traitements de fond, mesures) ; la consultation ne
 // garde que le jour même. Un seul formulaire pour la création et la modification.
-const SEXES = [["", "—"], ["F", "Femme"], ["M", "Homme"]];
+// Fonction (pas une liste fixe) : les libellés suivent la langue choisie après le chargement de la page.
+const sexes = () => [["", "—"], ["F", tr("sexe.femme")], ["M", tr("sexe.homme")]];
 const GROUPES = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 function choix(options, valeur) {
@@ -1103,14 +1110,14 @@ function formulairePatient(main, patient) {
     nom: texte({ required: true, maxLength: 100 }, p.nom),
     prenom: texte({ required: true, maxLength: 100 }, p.prenom),
     date_naissance: h("input", { type: "date", value: p.date_naissance || "" }),
-    sexe: choix(SEXES, p.sexe),
+    sexe: choix(sexes(), p.sexe),
     numero_secu: texte({ maxLength: 21, inputMode: "numeric", placeholder: "1 85 05 78 006 084 91",
-      title: "15 caractères (clé comprise), espaces acceptés" }, p.numero_secu),
+      title: tr("dossier.nir_aide") }, p.numero_secu),
     medecin_traitant: texte({ maxLength: 200 }, p.medecin_traitant),
     adresse: texte({ maxLength: 300 }, p.adresse),
-    allergies: zone("Pénicilline (urticaire en 2019)... Laissez vide si elles ne sont pas connues.", p.allergies),
-    antecedents: zone("Diabète de type 2, appendicectomie (2010)...", p.antecedents),
-    traitements_fond: zone("Metformine 1000 mg matin et soir...", p.traitements_fond),
+    allergies: zone(tr("dossier.allergies_exemple"), p.allergies),
+    antecedents: zone(tr("dossier.antecedents_exemple"), p.antecedents),
+    traitements_fond: zone(tr("dossier.traitements_exemple"), p.traitements_fond),
     poids_kg: nombre({ min: 0.5, max: 500, step: 0.1 }, p.poids_kg),
     taille_cm: nombre({ min: 20, max: 260, step: 1 }, p.taille_cm),
     groupe_sanguin: choix(GROUPES.map((g) => [g, g || "—"]), p.groupe_sanguin),
@@ -1123,9 +1130,9 @@ function formulairePatient(main, patient) {
   const msg = h("p", { class: "msg", role: "alert" });
   const retour = patient ? "#/p/" + patient.id : "#/";
   main.append(
-    patient && h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } }, "← Retour au dossier"),
-    enTete(patient ? `Modifier le dossier de ${p.prenom} ${p.nom.toUpperCase()}` : "Nouveau patient",
-      "Identité et informations médicales permanentes (allergies, antécédents, traitements de fond)."),
+    patient && h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } }, tr("dossier.retour")),
+    enTete(patient ? tr("dossier.titre_modifier", { patient: isoler(`${p.prenom} ${p.nom.toUpperCase()}`) }) : tr("dossier.titre_nouveau"),
+      tr("dossier.sous_titre")),
     h("form", { class: "panel", onsubmit: async (e) => {
       e.preventDefault();
       try {
@@ -1140,70 +1147,74 @@ function formulairePatient(main, patient) {
         await loadPatients(); location.hash = "#/p/" + r.id;
       } catch (err) { flash(msg, err.message, "err"); }
     } },
-    !patient && rdvARattacher && h("p", { class: "note-rdv", role: "note" },
-      `Le rendez-vous du ${jourLisible(rdvARattacher.debut)} à ${heureDe(rdvARattacher.debut)} (${rdvARattacher.patient}) `
-      + "sera rattaché à ce dossier."),
-    h("h3", {}, "Identité"),
-    h("div", { class: "grid2" }, field("Nom", f.nom, "p-nom"), field("Prénom", f.prenom, "p-prenom")),
-    h("div", { class: "grid2" }, field("Date de naissance", f.date_naissance, "p-dn"), field("Sexe", f.sexe, "p-sexe")),
-    field("N° de sécurité sociale", f.numero_secu, "p-nir"),
-    h("div", { class: "grid2" }, h("div", {}, h("label", { for: "p-tel" }, "Téléphone"), tel.el),
-      field("Médecin traitant", f.medecin_traitant, "p-mt")),
-    field("Adresse", f.adresse, "p-adresse"),
-    h("h3", { style: "margin-top:1.25rem" }, "Dossier médical"),
-    field("Allergies", f.allergies, "p-allergies"),
-    field("Antécédents", f.antecedents, "p-antecedents"),
-    field("Traitements de fond", f.traitements_fond, "p-ttt"),
-    h("div", { class: "grid3" }, field("Poids (kg)", f.poids_kg, "p-poids"), field("Taille (cm)", f.taille_cm, "p-taille"),
-      field("Groupe sanguin", f.groupe_sanguin, "p-groupe")),
+    !patient && rdvARattacher && h("p", { class: "note-rdv", role: "note" }, tr("dossier.rdv_rattache",
+      { jour: jourLisible(rdvARattacher.debut), heure: heureDe(rdvARattacher.debut), patient: isoler(rdvARattacher.patient) })),
+    h("h3", {}, tr("dossier.identite")),
+    h("div", { class: "grid2" }, field(tr("dossier.nom"), f.nom, "p-nom"), field(tr("dossier.prenom"), f.prenom, "p-prenom")),
+    h("div", { class: "grid2" }, field(tr("dossier.naissance"), f.date_naissance, "p-dn"),
+      field(tr("dossier.sexe"), f.sexe, "p-sexe")),
+    field(tr("dossier.nir"), f.numero_secu, "p-nir"),
+    h("div", { class: "grid2" }, h("div", {}, h("label", { for: "p-tel" }, tr("dossier.telephone")), tel.el),
+      field(tr("dossier.medecin_traitant"), f.medecin_traitant, "p-mt")),
+    field(tr("dossier.adresse"), f.adresse, "p-adresse"),
+    h("h3", { style: "margin-top:1.25rem" }, tr("dossier.medical")),
+    field(tr("dossier.allergies"), f.allergies, "p-allergies"),
+    field(tr("dossier.antecedents"), f.antecedents, "p-antecedents"),
+    field(tr("dossier.traitements"), f.traitements_fond, "p-ttt"),
+    h("div", { class: "grid3" }, field(tr("dossier.poids"), f.poids_kg, "p-poids"),
+      field(tr("dossier.taille"), f.taille_cm, "p-taille"), field(tr("dossier.groupe"), f.groupe_sanguin, "p-groupe")),
     msg,
-    h("button", { class: "btn", type: "submit" }, patient ? "Enregistrer le dossier" : "Créer le patient")));
+    h("button", { class: "btn", type: "submit" }, patient ? tr("dossier.enregistrer") : tr("dossier.creer"))));
 }
 
 function viewNewPatient(main) { formulairePatient(main, null); }
 
 function viewEditPatient(main, patient) { formulairePatient(main, patient); }
 
+// « lundi 19 octobre » (dans une phrase : sans majuscule).
 const jourLisible = (iso) => new Date(jourDe(iso) + "T00:00:00")
-  .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  .toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long" });
 
 // Fiche du patient : ses prochains rendez-vous (étape 9.4) et de quoi en ajouter un, patient déjà choisi.
 function rdvPatient(p, rdvs) {
   const nom = `${p.prenom} ${p.nom.toUpperCase()}`;
   return h("section", { class: "panel rdv-patient" },
-    h("div", { class: "rdv-tete" }, h("h3", {}, "Rendez-vous"),
+    h("div", { class: "rdv-tete" }, h("h3", {}, tr("patient.rdv_titre")),
       h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(null, { patient: { id: p.id, nom } }) },
-        "+ Rendez-vous")),
+        tr("accueil.ajouter_rdv"))),
     rdvs.length
       ? h("ul", { class: "rdv-patient-liste" }, rdvs.slice(0, 3).map((r) => h("li", {},
           h("button", { class: "j-patient", type: "button", onclick: () => fenetreRdv(r) },
-            h("strong", {}, jourLisible(r.debut).replace(/^./, (c) => c.toUpperCase()) + " à " + heureDe(r.debut)),
-            h("span", {}, r.motif || "Sans motif")))),
-          rdvs.length > 3 ? h("li", { class: "who" }, `+ ${rdvs.length - 3} autre${rdvs.length > 4 ? "s" : ""} (voir l'agenda)`) : null)
-      : h("p", { class: "who" }, "Aucun rendez-vous à venir."));
+            h("strong", {}, tr("patient.rdv_quand", { jour: majuscule(jourLisible(r.debut)), heure: heureDe(r.debut) })),
+            h("span", {}, r.motif ? isoler(r.motif) : tr("accueil.sans_motif"))))),
+          rdvs.length > 3 ? h("li", { class: "who" }, tr("patient.rdv_autres", { n: rdvs.length - 3 })) : null)
+      : h("p", { class: "who" }, tr("accueil.aucun_rdv")));
 }
 
 // Résumé du dossier permanent affiché sur la fiche du patient.
 function resumeDossier(p) {
   const imc = p.poids_kg && p.taille_cm ? (p.poids_kg / (p.taille_cm / 100) ** 2).toFixed(1) : null;
   const lignes = [
-    ["Antécédents", p.antecedents], ["Traitements de fond", p.traitements_fond],
-    ["Poids / taille", [p.poids_kg && p.poids_kg + " kg", p.taille_cm && p.taille_cm + " cm", imc && "IMC " + imc]
-      .filter(Boolean).join(" · ")],
-    ["Groupe sanguin", p.groupe_sanguin], ["Médecin traitant", p.medecin_traitant], ["N° sécurité sociale", p.numero_secu],
+    [tr("dossier.antecedents"), p.antecedents], [tr("dossier.traitements"), p.traitements_fond],
+    [tr("dossier.poids_taille"), [p.poids_kg && tr("dossier.kg", { n: p.poids_kg }),
+      p.taille_cm && tr("dossier.cm", { n: p.taille_cm }), imc && tr("dossier.imc", { n: imc })].filter(Boolean).join(" · ")],
+    [tr("dossier.groupe"), p.groupe_sanguin], [tr("dossier.medecin_traitant"), p.medecin_traitant],
+    [tr("dossier.nir"), p.numero_secu],
   ].filter(([, v]) => v);
-  return h("section", { class: "panel dossier-panel" }, h("h3", {}, "Dossier médical"),
-    lignes.length ? h("dl", { class: "dossier" }, lignes.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))
-      : h("p", { class: "who" }, "Dossier médical non renseigné : « Modifier le dossier » pour le compléter."));
+  return h("section", { class: "panel dossier-panel" }, h("h3", {}, tr("dossier.medical")),
+    lignes.length ? h("dl", { class: "dossier" }, lignes.map(([k, v]) => [h("dt", {}, k), h("dd", {}, isoler(v))]))
+      : h("p", { class: "who" }, tr("dossier.vide")));
 }
 
 // Bandeau des allergies (lu en premier par le médecin). Les anciens dossiers avaient les allergies mêlées aux
-// antécédents : on invite à les ranger (tri automatique refusé : une erreur sur une allergie est grave).
+// antécédents : on invite à les ranger (tri automatique refusé : une erreur sur une allergie est grave). Le mot est
+// cherché dans les 6 langues (le dossier est écrit dans la langue du médecin) : allergie, alergia, аллергия, אלרגיה,
+// حساسية.
+const MOT_ALLERGIE = /allerg|alerg|аллерг|אלרג|حساسي/i;
 function bandeauAllergies(p) {
-  if (p.allergies) return h("div", { class: "allergies", role: "note" }, `⚠️ Allergies : ${p.allergies}`);
-  if (/allerg/i.test(p.antecedents || "")) return h("div", { class: "note", role: "note" },
-    "Des allergies semblent notées dans les antécédents : rangez-les dans le champ « Allergies » (Modifier le dossier).");
-  return h("div", { class: "who" }, "Allergies : non renseignées.");
+  if (p.allergies) return h("div", { class: "allergies", role: "note" }, tr("patient.allergies", { allergies: isoler(p.allergies) }));
+  if (MOT_ALLERGIE.test(p.antecedents || "")) return h("div", { class: "note", role: "note" }, tr("patient.allergies_a_ranger"));
+  return h("div", { class: "who" }, tr("patient.allergies_inconnues"));
 }
 
 // Consentement (étape 7.8) : le patient écrit lui-même son nom complet, tel qu'il figure au dossier (« prénom nom »
@@ -1224,25 +1235,25 @@ async function viewPatient(main, id) {
   const msg = h("p", { class: "msg", role: "status" });
   const attendu = `${p.prenom} ${p.nom.toUpperCase()}`;
   const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210,
-    placeholder: "Prénom Nom", "aria-describedby": "consent-texte" });
+    placeholder: tr("patient.consent_exemple"), "aria-describedby": "consent-texte" });
   const consentEtat = h("p", { class: "who", role: "status" });
   // Sous « Démarrer l'enregistrement » (étape 11.2) : une phrase, et le patient écrit son nom dessous. Commun aux trois
   // façons de créer la consultation (enregistrement, fichier audio, texte).
   const consentBloc = h("div", { class: "consent" },
-    h("p", { class: "consent-texte", id: "consent-texte" }, PHRASE_CONSENTEMENT(me.full_name)),
-    h("label", { for: "consent" }, "Nom complet du patient"), consent, consentEtat);
+    h("p", { class: "consent-texte", id: "consent-texte", lang: "fr", dir: "ltr" }, PHRASE_CONSENTEMENT(me.full_name)),
+    h("label", { for: "consent" }, tr("patient.consent_nom")), consent, consentEtat);
   const consentOk = () => consentementValide(consent.value, p);
-  const MANQUE = "Le patient doit écrire son nom complet";
+  const MANQUE = tr("patient.consent_manque"); // comparé au message affiché : le même texte, dans toutes les langues
   let pending = null;
-  const go = h("button", { class: "btn", type: "button", disabled: true }, "Générer le compte-rendu");
+  const go = h("button", { class: "btn", type: "button", disabled: true }, tr("patient.generer"));
   const refresh = () => {
     const ok = consentOk();
     go.disabled = !(ok && pending);
     consentEtat.textContent = !consent.value.trim() ? ""
-      : ok ? "✓ Consentement recueilli." : `Pas encore identique au dossier (« ${attendu} »).`;
+      : ok ? tr("patient.consent_ok") : tr("patient.consent_pas_identique", { attendu: isoler(attendu) });
     // Consultation prête mais pas de consentement : on dit pourquoi le bouton reste grisé.
-    if (pending && !ok) flash(msg, `${MANQUE} (identique au dossier) pour générer le compte-rendu.`);
-    else if (msg.textContent.startsWith(MANQUE)) flash(msg, "");
+    if (pending && !ok) flash(msg, MANQUE);
+    else if (msg.textContent === MANQUE) flash(msg, "");
   };
   consent.addEventListener("input", refresh);
   const setPending = (v) => { pending = v; refresh(); };
@@ -1261,12 +1272,12 @@ async function viewPatient(main, id) {
   const panes = {
     rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext, enregistre: true } : null),
       consentOk, recueillirConsentement),
-    file: h("div", {}, h("input", { type: "file", accept: ".mp3,.wav,.m4a,.webm,.ogg,.mp4,.flac,audio/*", "aria-label": "Fichier audio",
+    file: h("div", {}, h("input", { type: "file", accept: ".mp3,.wav,.m4a,.webm,.ogg,.mp4,.flac,audio/*", "aria-label": tr("patient.onglet_fichier"),
       onchange: (e) => { const f = e.target.files[0]; setPending(f ? { kind: "audio", blob: f, name: f.name } : null); } })),
-    text: h("div", {}, h("label", { for: "t-text" }, "Transcription de la consultation"),
+    text: h("div", {}, h("label", { for: "t-text" }, tr("patient.transcription")),
       h("textarea", { id: "t-text", rows: 6, oninput: (e) => setPending(e.target.value.trim().length >= 10 ? { kind: "text", text: e.target.value } : null) })),
   };
-  const labels = { rec: "Enregistrer", file: "Fichier audio", text: "Texte" };
+  const labels = { rec: tr("patient.onglet_enregistrer"), file: tr("patient.onglet_fichier"), text: tr("patient.onglet_texte") };
   const tabs = h("div", { class: "tabs", role: "tablist" });
   const show = (key) => {
     setPending(null);
@@ -1278,7 +1289,7 @@ async function viewPatient(main, id) {
 
   const stillHere = () => location.hash === "#/p/" + id;
   go.addEventListener("click", async () => {
-    go.disabled = true; flash(msg, "L'IA analyse la consultation (environ 1 à 3 minutes)...");
+    go.disabled = true; flash(msg, tr("patient.analyse"));
     try {
       let c;
       if (pending.kind === "text") {
@@ -1297,7 +1308,7 @@ async function viewPatient(main, id) {
           if (!stillHere()) return; 
           c = await api(`/consultations/${c.id}`);
         }
-        if (c.status === "error") throw new Error((c.warnings && c.warnings[0]) || "L'IA n'a pas pu traiter ce fichier audio.");
+        if (c.status === "error") throw new Error((c.warnings && c.warnings[0]) || tr("patient.audio_echec"));
       }
       if (stillHere()) location.hash = "#/c/" + c.id;
     } catch (err) {
@@ -1309,45 +1320,47 @@ async function viewPatient(main, id) {
 
   // En-tête de la fiche (étape 8.1) : identité, allergies et toutes les actions au même endroit ; en dessous, deux
   // colonnes : la consultation (ce qu'on fait maintenant) à gauche, le dossier permanent à droite.
-  const sexe = { F: "Femme", M: "Homme" }[p.sexe];
+  const sexe = { F: tr("sexe.femme"), M: tr("sexe.homme") }[p.sexe];
   // Téléphone lisible (+33 6 12 34 56 78) ; ancien numéro sans indicatif (avant 11.5) : tel quel, signalé.
-  const telephone = p.telephone && (p.telephone_infos ? p.telephone_infos.affiche : `${p.telephone} (pays à vérifier)`);
-  const identite = [p.date_naissance && `${age(p.date_naissance)} (né(e) le ${fmtDay(p.date_naissance)})`, sexe,
-    telephone, p.adresse].filter(Boolean).join(" · ");
-  const STATUTS = { validated: "Validée", processing: "Analyse IA...", error: "Erreur", draft: "Brouillon" };
+  const telephone = p.telephone && (p.telephone_infos ? isoler(p.telephone_infos.affiche)
+    : tr("patient.tel_a_verifier", { numero: isoler(p.telephone) }));
+  const identite = [p.date_naissance && tr("patient.age_naissance", { age: age(p.date_naissance), date: fmtDay(p.date_naissance) }),
+    sexe, telephone, p.adresse && isoler(p.adresse)].filter(Boolean).join(" · ");
+  const STATUTS = { validated: tr("statut.valide"), processing: tr("statut.analyse"), error: tr("statut.erreur"),
+    draft: tr("statut.brouillon") };
 
   main.append(
     h("div", { class: "fiche-tete" },
       h("span", { class: "avatar grand", "aria-hidden": "true" }, initiales(p)),
       h("div", { class: "fiche-id" },
         h("h1", {}, `${p.prenom} ${p.nom.toUpperCase()}`),
-        h("p", { class: "who" }, identite || "Identité à compléter : « Modifier le dossier ».")),
+        h("p", { class: "who" }, identite || tr("patient.identite_vide"))),
       h("div", { class: "row fiche-actions" },
-        h("button", { class: "btn small", onclick: () => { location.hash = "#/edit/" + id; } }, "Modifier le dossier"),
+        h("button", { class: "btn small", onclick: () => { location.hash = "#/edit/" + id; } }, tr("patient.modifier_dossier")),
         h("button", { class: "btn ghost small", onclick: async () => {
           try { download(new Blob([JSON.stringify(await api(`/patients/${id}/export`), null, 2)], { type: "application/json" }), `patient_${id}.json`); }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, "Exporter"),
+        } }, tr("patient.exporter")),
         h("button", { class: "btn danger small", onclick: async () => {
-          if (!confirm("Retirer ce patient de votre liste ? S'il a des consultations validées, son dossier est archivé " +
-            "(conservation légale, restaurable depuis « Mon compte ») ; sinon il est supprimé définitivement.")) return;
+          if (!confirm(tr("patient.supprimer_confirmation"))) return;
           try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, "Supprimer"))),
+        } }, tr("commun.supprimer")))),
     bandeauAllergies(p),
     h("div", { class: "fiche" },
       h("div", {},
-        h("section", { class: "panel" }, h("h3", {}, "Nouvelle consultation"),
+        h("section", { class: "panel" }, h("h3", {}, tr("patient.nouvelle_consultation")),
           tabs, panes.rec, panes.file, panes.text, consentBloc,
           h("div", { class: "row", style: "margin-top:.6rem" }, go), msg),
-        h("section", { class: "panel" }, h("h3", {}, "Historique des consultations"),
+        h("section", { class: "panel" }, h("h3", {}, tr("patient.historique")),
           p.consultations.length
             ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {},
                 h("button", { onclick: () => { location.hash = "#/c/" + c.id; } },
                   h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(c.created_at)),
-                    h("span", {}, c.motif || (c.status === "processing" ? "Génération en cours..." : "Sans motif"))),
+                    h("span", {}, c.motif ? isoler(c.motif)
+                      : c.status === "processing" ? tr("patient.generation") : tr("accueil.sans_motif"))),
                   h("span", { class: "tag " + c.status }, STATUTS[c.status] || c.status)))))
-            : h("p", { class: "who" }, "Aucune consultation. Enregistrez la première ci-dessus."))),
+            : h("p", { class: "who" }, tr("patient.aucune_consultation")))),
       h("div", { class: "fiche-droite" }, rdvPatient(p, rdvs), resumeDossier(p))));
   main.releaseMic = panes.rec.reset;
   show("rec");
@@ -1403,22 +1416,22 @@ function voiceMeter(stream, canvas) {
 }
 
 function recorderPane(onAudio, consentOk, avantEnregistrement) {
-  const status = h("span", { class: "who", role: "status" }, "Prêt.");
+  const status = h("span", { class: "who", role: "status" }, tr("enreg.pret"));
   const ondes = h("canvas", { class: "vu", width: 320, height: 48, hidden: true, "aria-hidden": "true" });
   let vu = null;
   const arreterOndes = () => { if (vu) vu.arreter(); vu = null; ondes.hidden = true; };
   const preview = h("audio", { controls: true, hidden: true });
   let mr = null, chunks = [], stream = null, t0 = 0, timer = null;
-  const start = h("button", { class: "btn", type: "button" }, "Démarrer l'enregistrement");
-  const stop = h("button", { class: "btn ghost", type: "button", disabled: true }, "Terminer");
+  const start = h("button", { class: "btn", type: "button" }, tr("enreg.demarrer"));
+  const stop = h("button", { class: "btn ghost", type: "button", disabled: true }, tr("enreg.terminer"));
   start.addEventListener("click", async () => {
     // Pas d'enregistrement avant le consentement du patient (étape 7.8).
-    if (!consentOk()) { status.textContent = "Le patient doit d'abord écrire son nom complet ci-dessous (consentement)."; return; }
+    if (!consentOk()) { status.textContent = tr("enreg.consent_avant"); return; }
     // Étape 11.4 : PDF de consentement rangé au dossier avant d'ouvrir le micro ; s'il échoue, pas d'enregistrement.
-    start.disabled = true; status.textContent = "Enregistrement du consentement…";
+    start.disabled = true; status.textContent = tr("enreg.consent_en_cours");
     const consentementPret = await avantEnregistrement();
     start.disabled = false;
-    if (!consentementPret) { status.textContent = "Consentement non enregistré : l'enregistrement n'a pas démarré."; return; }
+    if (!consentementPret) { status.textContent = tr("enreg.consent_echec"); return; }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
@@ -1434,13 +1447,13 @@ function recorderPane(onAudio, consentOk, avantEnregistrement) {
         const duree = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
         if (blob.size < 2000) { // quelques octets : le micro n'a rien transmis
           onAudio(null);
-          status.textContent = "Aucun son capté : vérifiez le micro choisi dans les réglages du navigateur, puis recommencez.";
+          status.textContent = tr("enreg.aucun_son");
           return;
         }
         preview.src = URL.createObjectURL(blob); preview.hidden = false;
         onAudio(blob, type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm");
         // (Le lecteur de Chrome affiche 0:00 tant qu'on ne l'a pas lu : la vraie durée est indiquée ici.)
-        status.textContent = `Enregistrement terminé (${duree}). Cliquez sur « Générer le compte-rendu ».`;
+        status.textContent = tr("enreg.termine", { duree });
       };
       // Données transmises toutes les secondes plutôt qu'en un seul bloc à la fin : plus robuste.
       mr.start(1000); recordingNow = true; t0 = Date.now(); start.disabled = true; stop.disabled = false;
@@ -1449,11 +1462,11 @@ function recorderPane(onAudio, consentOk, avantEnregistrement) {
       timer = setInterval(() => {
         const s = Math.floor((Date.now() - t0) / 1000);
         let alerte = "";
-        if (vu && Date.now() - vu.dernierSon > 4000) alerte = " — 🔇 Je ne vous entends pas : vérifiez que le micro n'est pas coupé.";
-        else if (vu && vu.niveau > VU_FORT) alerte = " — 📢 Très fort : éloignez un peu le micro.";
-        status.textContent = `Enregistrement… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${alerte}`;
+        if (vu && Date.now() - vu.dernierSon > 4000) alerte = " — " + tr("enreg.silence");
+        else if (vu && vu.niveau > VU_FORT) alerte = " — " + tr("enreg.trop_fort");
+        status.textContent = tr("enreg.en_cours", { duree: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` }) + alerte;
       }, 500);
-    } catch { status.textContent = "Micro inaccessible : autorisez-le dans le navigateur."; }
+    } catch { status.textContent = tr("enreg.micro_refuse"); }
   });
   stop.addEventListener("click", () => mr && mr.state !== "inactive" && mr.stop());
   // Arrête tout (enregistrement, micro, minuteur, aperçu) et remet le panneau à zéro.
@@ -1463,7 +1476,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement) {
     if (stream) stream.getTracks().forEach((t) => t.stop());
     mr = null; stream = null; chunks = [];
     if (preview.src) { URL.revokeObjectURL(preview.src); preview.removeAttribute("src"); }
-    preview.hidden = true; start.disabled = false; stop.disabled = true; status.textContent = "Prêt.";
+    preview.hidden = true; start.disabled = false; stop.disabled = true; status.textContent = tr("enreg.pret");
   };
   const root = h("div", {}, h("div", { class: "row" }, start, stop, status), ondes,
     h("div", { style: "margin-top:.6rem" }, preview));

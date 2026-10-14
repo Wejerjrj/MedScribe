@@ -31,7 +31,8 @@ CAS_PLURIEL = {"fr": {"one", "other"}, "en": {"one", "other"}, "es": {"one", "ot
 # Textes identiques au français parce que c'est juste dans cette langue (pas un oubli de traduction).
 IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre"), ("en", "medecin.titre"),
                      ("en", "commun.minutes"), ("es", "commun.minutes"), ("en", "rdv.patient"), ("en", "rdv.date"),
-                     ("es", "agenda.titre")}
+                     ("es", "agenda.titre"), ("en", "dossier.allergies"), ("en", "dossier.kg"), ("es", "dossier.kg"),
+                     ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc")}
 
 
 def corps_de(signature: str) -> str:
@@ -132,7 +133,7 @@ def test_texts_are_filled_and_keep_their_variables(code):
         # Une forme particulière peut écrire le nombre en toutes lettres (« שנתיים », « سنتان ») ; la forme générale non.
         assert all(variables(t) <= attendues for t in formes(valeur)), f"{code} {cle} : variable inconnue"
         assert variables(generale(valeur)) == attendues, f"{code} {cle} : variable manquante"
-        assert not re.search(r"[‎‏‪-‮⁦-⁩]", "".join(formes(valeur))), \
+        assert not re.search(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "".join(formes(valeur))), \
             f"{code} {cle} : caractère de sens invisible (le placer dans app.js, avec un commentaire)"
 
 
@@ -164,14 +165,17 @@ def test_every_key_used_exists_and_every_key_is_used():
 # ---------- Interface ----------
 
 # Écrans traduits : il ne doit plus y rester de texte en dur. Étape 11.7 : connexion, menu, Réglages ; 11.8a : accueil
-# (rendez-vous, tâches) et fenêtre de rendez-vous ; 11.8b : agenda du mois.
+# (rendez-vous, tâches) et fenêtre de rendez-vous ; 11.8b : agenda du mois ; 11.8c : fiche patient, formulaire du
+# dossier, enregistreur.
 ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function renderReset(", "function choixLangueConnexion(",
                    "function champsProfil(", "function champTelephone(", "function renderShell(", "function compteMenu(",
                    "async function loadPatients(", "function age(", "async function viewReglages(",
                    "function panneauApparence(", "function panneauLangue(", "function panneau2FA(", "function passwordPanel(",
                    "function afficherBandeau(",
                    "function libelleJour(", "function dansCombien(", "function panneauTaches(", "async function viewAccueil(",
-                   "function fenetreRdv(", "async function viewAgenda("]
+                   "function fenetreRdv(", "async function viewAgenda(",
+                   "function formulairePatient(", "function rdvPatient(", "function resumeDossier(",
+                   "function bandeauAllergies(", "async function viewPatient(", "function recorderPane("]
 
 
 def textes_en_dur(code: str) -> list[str]:
@@ -259,6 +263,16 @@ def test_calendar_week_starts_on_sunday_in_hebrew():
     assert 'class: "puce-rdv", dir: "auto"' in agenda  # nom latin dans une page en hébreu : coupé à la fin, pas au début
 
 
+@pytest.mark.parametrize("antecedents", ["Allergie à la pénicilline", "Penicillin allergy", "אלרגיה לפניצילין",
+                                         "حساسية من البنسلين", "Аллергия на пенициллин", "Alergia a la penicilina"])
+def test_allergies_hidden_in_the_history_are_spotted_in_every_language(antecedents):
+    """Étape 11.8c : le dossier est écrit dans la langue du médecin ; « allerg » seul ne voyait rien en hébreu, en
+    arabe ni en russe, et l'invitation à ranger les allergies dans leur champ n'apparaissait pas."""
+    motif = re.search(r"const MOT_ALLERGIE = /(.+)/i;", SOURCE).group(1)
+    assert re.search(motif, antecedents, re.IGNORECASE)
+    assert not re.search(motif, "Diabète de type 2, appendicectomie (2010)", re.IGNORECASE)
+
+
 def test_country_names_follow_the_language():
     assert "new Intl.DisplayNames([langue], { type: \"region\" })" in corps_de("function nomPays(")
     assert "nomPays(code)" in corps_de("function champTelephone(")
@@ -292,6 +306,30 @@ def test_rtl_mirrors_what_logical_sides_cannot():
     assert '[dir="rtl"] .plist button[aria-current="true"]' in CSS
     # E-mails et numéros de téléphone restent de gauche à droite.
     assert re.search(r'\[dir="rtl"\] input\[type=email\], \[dir="rtl"\] input\[type=tel\] \{ direction: ltr;', CSS)
+
+
+def test_typed_text_keeps_its_own_direction():
+    """Étape 11.8c : un texte saisi en lettres latines dans une page en hébreu ou en arabe garde son sens d'écriture
+    (vu sur les captures : « +972 54-412-3456 » affiché « 54-412-3456 972+ », « 1 rue... » devenu « rue... 1 »)."""
+    assert 'const isoler = (texte) => "\\u2068" + texte + "\\u2069";' in SOURCE
+    fiche = corps_de("async function viewPatient(")
+    assert "isoler(p.telephone_infos.affiche)" in fiche and "isoler(p.adresse)" in fiche and "isoler(c.motif)" in fiche
+    assert 'h("dd", {}, isoler(v))' in corps_de("function resumeDossier(")
+    assert "isoler(p.allergies)" in corps_de("function bandeauAllergies(")
+    for signature in ("async function viewAccueil(", "async function viewAgenda("):
+        assert "isoler(r.patient)" in corps_de(signature) and "isoler(r.motif)" in corps_de(signature), signature
+    assert "isoler(t.texte)" in corps_de("function panneauTaches(")
+    assert 'lang: "fr", dir: "ltr" }, PHRASE_CONSENTEMENT(' in fiche  # phrase juridique en français
+    assert "input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }" in CSS
+
+
+def test_no_invisible_direction_character_written_as_is_in_the_code():
+    """Un caractère de sens écrit tel quel est invisible à la relecture (trouvé deux fois en 11.8c, glissé par l'outil
+    d'édition) : dans le code, toujours sous la forme lisible « \\u2068 »."""
+    invisibles = [chr(c) for c in (0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))]
+    for nom, texte in (("app.js", SOURCE), ("style.css", CSS)):
+        lignes = [i + 1 for i, ligne in enumerate(texte.split("\n")) if any(c in ligne for c in invisibles)]
+        assert not lignes, f"{nom}, lignes {lignes}"
 
 
 def test_inline_styles_use_only_start_and_end_sides():

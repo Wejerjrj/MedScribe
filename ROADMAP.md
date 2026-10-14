@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **784 tests** (sans aucun service externe, ~6 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **798 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8c** (fiche patient et formulaire du dossier en 6 langues) ; 11.1 à 11.7, 11.8a (accueil) et 11.8b (agenda) faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8d** (écran de consultation en 6 langues) ; 11.1 à 11.7 et 11.8a à 11.8c (accueil, agenda, fiche patient) faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -921,7 +921,25 @@ Bloc B — Réglages et langues
     du soir passaient au lendemain et l'outil échouait dès 20 h 20 (`modifier_rdv` aux 5 affichages, vu ce soir) ; entre
     22 h 10 et 0 h 10, il refuse de démarrer avec une explication au lieu de 30 erreurs. 2 tests, 784 ✓ ; aucune anomalie
     aux 5 affichages ; captures regardées (hébreu grand écran et téléphone, français).
-  - [ ] **11.8c Fiche patient et formulaire du dossier.**
+  - [x] **11.8c Fiche patient et formulaire du dossier.**
+    Fait : fiche entière (identité, allergies, actions, « Nouvelle consultation » avec onglets et enregistreur,
+    historique, statuts, rendez-vous du patient, dossier médical avec IMC), formulaire de création / modification
+    (76 phrases × 6 langues). Dates `fmtDate` / `fmtDay` dans la langue choisie (toutes les pages). Repérés en route :
+    (1) l'invitation à ranger des allergies notées dans les antécédents ne cherchait que « allerg » : rien en hébreu,
+    en arabe ni en russe → `MOT_ALLERGIE` (allerg, alerg, аллерг, אלרג, حساسي ; test avec une vraie phrase par langue) ;
+    (2) le message « consentement manquant » était reconnu par son début en français → comparaison exacte ;
+    (3) **sens d'écriture des textes saisis**, vu sur les captures en hébreu : « +972 54-412-3456 » affiché
+    « 54-412-3456 972+ », « 1 rue de l'Exemple » devenu « rue de l'Exemple 1 », point final de la phrase française au
+    début → `isoler()` (caractères d'isolement standard, invisibles en français) sur noms, adresses, téléphones, motifs,
+    allergies, tâches (fiche, dossier, accueil, agenda, fenêtre) ; champs de texte `unicode-bidi: plaintext` (chaque
+    ligne prend le sens de ce qui est tapé) ; (4) l'outil d'édition de Claude avait écrit deux caractères de sens
+    invisibles tels quels dans `app.js` (dont un depuis 11.7) → remplacés par `\u2068`, et un test l'interdit désormais.
+    ⚖️ **À décider par le propriétaire** : la phrase de consentement reste en français (texte juridique, identique au
+    PDF du serveur, à valider par l'avocat) ; c'est le PATIENT qui la lit, elle devrait donc être dans SA langue (liée à
+    la langue du patient de 11.11) : traductions juridiques à faire valider. Le n° de sécurité sociale (15 caractères)
+    est français, comme le code postal et le RPPS (voir plus haut). 16 tests, 798 ✓ ; outil de captures : parcours
+    `patient_hebreu` et `dossier_hebreu` ; aucune anomalie aux 5 affichages ; captures regardées (hébreu grand écran et
+    téléphone, français).
   - [ ] **11.8d Consultation** (enregistrement, consentement, compte-rendu, ordonnance, compléments).
   - [ ] **11.8e « Mon compte »** (photo, profil, archives).
   - [ ] **11.8f Chat de Jarvis** (boutons, confirmations, réglages de l'IA).

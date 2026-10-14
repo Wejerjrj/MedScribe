@@ -301,6 +301,19 @@ def _parcours(page, url: str):
         if any("a" <= c.lower() <= "z" for c in titre):
             raise RuntimeError(f"mois pas écrit en hébreu : {titre!r}")
 
+    def patient_hebreu():
+        """Étape 11.8c : fiche patient en hébreu (identité, consultation, historique, dossier médical)."""
+        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.wait_for_selector("text=ביקור חדש")
+        page.wait_for_selector("text=היסטוריית ביקורים")
+        if page.locator("text=Démarrer l'enregistrement").count():
+            raise RuntimeError("enregistreur resté en français sur la fiche en hébreu")
+
+    def dossier_hebreu():
+        """Formulaire du dossier en hébreu (« עריכת התיק »)."""
+        page.locator(".fiche-actions .btn", has_text="עריכת התיק").click()
+        page.wait_for_selector("text=פרטים אישיים")
+
     def fenetre_rdv_hebreu():
         """Fenêtre « + תור » en hébreu ; elle reste ouverte pour vérifier que la déconnexion suivante la ferme."""
         page.evaluate("location.hash = '#/'")
@@ -743,6 +756,7 @@ def _parcours(page, url: str):
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("reglages", reglages),
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
+            ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
             ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
             ("connexion_arabe", connexion_arabe), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),

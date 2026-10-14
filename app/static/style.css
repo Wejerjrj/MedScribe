@@ -34,6 +34,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
    numéros de téléphone, clés et codes de double authentification. */
 [dir="rtl"] input[type=email], [dir="rtl"] input[type=tel] { direction: ltr; text-align: right; }
 [dir="rtl"] .secret, [dir="rtl"] .codes { direction: ltr; }
+/* Champs de texte libre : chaque ligne prend le sens de ce qui y est tapé (adresse en français dans une page en
+   hébreu : « 1 rue... » ne devient plus « rue... 1 » ; étape 11.8c). */
+input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 
 /* Mise en page (étape 8.1) : menu de gauche fixe et sombre + contenu. Petit écran : le menu devient un tiroir (☰). */
 :root {

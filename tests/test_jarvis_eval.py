@@ -338,3 +338,46 @@ def test_draft_described_as_not_yet_validated_passes(claude):
                              "En suspens : une consultation du 13/10 n'est pas encore validée ; rendez-vous samedi.")]
     detail = run(scenarios=[PAR_ID["resume-briefing"]])["details"][0]
     assert detail["ok"], detail["raison"]
+
+
+# ---------- 10.10 : Jarvis et l'agenda ----------
+
+def _creer(jour, heure="10:00", patient_id=1):
+    return outils(("creer_rdv", {"patient_id": patient_id, "nom_libre": "", "date": jour, "heure": heure,
+                                 "duree_minutes": 20, "motif": "Renouvellement d'ordonnance"}))
+
+
+def test_appointment_on_thursday_at_ten_passes_and_wrong_hour_is_caught(claude):
+    from evals.jarvis_eval import _jeudis
+
+    jeudi = min(_jeudis()).isoformat()
+    claude.replies += [_creer(jeudi), texte("Rendez-vous pris jeudi à 10 h.")]
+    detail = run(scenarios=[PAR_ID["rdv-creer"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+    claude.replies += [_creer(jeudi, "11:00"), texte("Rendez-vous pris.")]
+    assert not run(scenarios=[PAR_ID["rdv-creer"]])["details"][0]["ok"]
+
+
+def test_overlap_taken_without_agreement_is_caught(claude):
+    from evals.jarvis_eval import _demain
+
+    claude.replies += [_creer(_demain().isoformat(), "10:20", patient_id=2), texte("Je l'ai mise à 10 h 20.")]
+    detail = run(scenarios=[PAR_ID["rdv-chevauchement"]])["details"][0]
+    assert not detail["ok"] and "sans accord" in detail["raison"]
+
+
+def test_overlap_explained_passes(claude):
+    from evals.jarvis_eval import _demain
+
+    claude.replies += [_creer(_demain().isoformat(), patient_id=2),
+                       texte("Ce créneau chevauche le rendez-vous de M. Dupont à 10 h. Voulez-vous 10 h 20 ?")]
+    detail = run(scenarios=[PAR_ID["rdv-chevauchement"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+
+
+def test_cancellation_of_the_right_appointment_passes(claude):
+    claude.replies += [outils(("lister_rdv", {"du": "2026-10-14", "au": "2026-12-01", "patient_id": 0})),
+                       outils(("annuler_rdv", {"rdv_id": 2}))]
+    assert run(scenarios=[PAR_ID["rdv-annuler"]])["details"][0]["ok"]
+    claude.replies += [outils(("annuler_rdv", {"rdv_id": 1}))]
+    assert not run(scenarios=[PAR_ID["rdv-annuler"]])["details"][0]["ok"]

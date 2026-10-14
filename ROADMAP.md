@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lots 1 et 2 faits). **563 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **595 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape : 10.10 (Jarvis et l'agenda)**
+**Prochaine étape : à choisir avec le propriétaire** — 5.2 (image Docker plus légère) ou 6.2 (démo en ligne, vidéo, README final) ; et ✋ tester l'application dans le navigateur (jamais vérifiée à l'œil par le propriétaire)
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -626,8 +626,19 @@ Lot 2 — un vrai bras droit
   aujourd'hui sans patient, tâches du jour avec « en retard » et sans la tâche faite ni celle de la semaine suivante,
   bon rappel coché (« il vous reste : commander des gants »). **Aucun identifiant interne** dans les 24 réponses
   (défaut de 10.8 : 3/3 sur la patientèle). ~0,013 $ par message.
-- [ ] **10.10** (proposé, après la phase 9) **Jarvis et l'agenda** : « Donne un rendez-vous à Dupont jeudi à 10 h »,
+- [x] **10.10** (proposé, après la phase 9) **Jarvis et l'agenda** : « Donne un rendez-vous à Dupont jeudi à 10 h »,
   « qu'est-ce que j'ai demain ? », « décale Mme Durand à 15 h » (avec les mêmes règles que 9.1).
+  Fait : outils `creer_rdv` (patient du cabinet OU personne sans dossier, date, heure du médecin, durée, motif),
+  `lister_rdv` (période de 62 jours au plus, filtre patient facultatif), `modifier_rdv` (ce qui n'est pas changé
+  reste tel quel), `annuler_rdv` (**confirmation du médecin** dans le chat : « Garder » / « Annuler le rendez-vous »,
+  vraie route DELETE). Contrôles **partagés avec l'agenda** (`RdvIn` + `agenda._appliquer`) : chevauchement refusé
+  avec le même message, patient d'un autre médecin ou archivé refusé ; heures dans le fuseau de l'appareil.
+  Règle 11 (prompt v3.8) : retrouver le rendez-vous avec `lister_rdv` avant de le déplacer ou l'annuler (demander
+  si plusieurs), créneau refusé → proposer un autre horaire sans le prendre. Journal `jarvis_creer_rdv`,
+  `jarvis_modifier_rdv`, `jarvis_lister_rdv`, `jarvis_propose_annulation`. L'accueil, l'agenda ou la fiche affichés
+  se mettent à jour. 27 tests + 4 tests du script d'éval ; 5 scénarios d'éval (jeudi 10 h, programme de demain,
+  décaler, chevauchement sans prise de créneau, annulation du bon rendez-vous) ; parcours d'annulation vérifié par
+  l'outil de captures.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

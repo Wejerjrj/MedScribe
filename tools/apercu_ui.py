@@ -472,6 +472,35 @@ def _parcours(page, url: str):
         page.locator(".tache", has_text=texte).wait_for()
         page.unroute("**/api/copilot/chat")
 
+    def jarvis_annulation():
+        """Étape 10.10 : annulation d'un rendez-vous proposée par Jarvis → confirmée par le clic du médecin (vraie
+        route DELETE) ; le rendez-vous disparaît."""
+        import json
+
+        accueil_propre()
+        rid = page.evaluate("""async () => {
+          const debut = new Date(Date.now() + 20 * 86400000); debut.setHours(7, 0, 0, 0);
+          return (await (await fetch("/api/rdv", { method: "POST", headers: {
+            Authorization: "Bearer " + sessionStorage.getItem("ms_token"), "Content-Type": "application/json" },
+            body: JSON.stringify({ debut: debut.toISOString(), nom_libre: "M. Annulé", motif: "Test" }) })).json()).id; }""")
+        quand = "lundi 3 novembre 2026 à 07:00 (20 min) — M. Annulé — Test"
+        reponse = {"status": "confirmation", "action": "annuler_rdv",
+                   "reply": f"Voulez-vous vraiment annuler le rendez-vous du {quand} ?",
+                   "payload": {"rdv_id": rid, "rdv": quand}}
+        page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                      body=json.dumps(reponse)))
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.fill(".jarvis-input input[type=text]", "Annule le rendez-vous de M. Annulé")
+        page.locator(".jarvis-send").click()
+        page.locator(".jarvis-confirm button", has_text="Annuler le rendez-vous").last.click()
+        page.locator(".jarvis-bubble", has_text="Rendez-vous annulé").last.wait_for()
+        page.unroute("**/api/copilot/chat")
+        statut = page.evaluate(f"""async () => (await fetch("/api/rdv/{rid}", {{ method: "DELETE", headers: {{
+          Authorization: "Bearer " + sessionStorage.getItem("ms_token") }} }})).status""")
+        if statut != 404:
+            raise RuntimeError("le rendez-vous n'a pas été annulé")
+
     def jarvis_dictee():
         """Étape 10.6 : 🎤 → faux micro (1,5 s de son puis silence) → arrêt automatique → transcription (démo) →
         le texte arrive dans le champ, sans être envoyé (le médecin relit d'abord)."""
@@ -516,7 +545,7 @@ def _parcours(page, url: str):
             ("jarvis_confirme", jarvis_confirme), ("jarvis_ordonnance", jarvis_ordonnance),
             ("jarvis_complement", jarvis_complement), ("jarvis_navigation", jarvis_navigation),
             ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis_patientele", jarvis_patientele),
-            ("jarvis_tache", jarvis_tache),
+            ("jarvis_tache", jarvis_tache), ("jarvis_annulation", jarvis_annulation),
             ("jarvis_dictee", jarvis_dictee),
             ("jarvis_reglages", jarvis_reglages), ("jarvis", jarvis)]
 

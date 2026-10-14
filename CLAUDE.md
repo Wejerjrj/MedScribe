@@ -32,7 +32,7 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   fuseau (Paris par défaut). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par
   `agenda.maintenant(fuseau)` (agenda, tâches `app/routers/taches.py`, date du jour de Jarvis) : une seule horloge,
   fixée dans les tests.
-- Réponses de Jarvis : jamais d'identifiant interne (« ID 3 », « n°12 ») écrit au médecin (règle 11) ; l'éval le
+- Réponses de Jarvis : jamais d'identifiant interne (« ID 3 », « n°12 ») écrit au médecin (règle 12) ; l'éval le
   refuse dans tous les scénarios (`IDENTIFIANT_INTERNE`). Une action de Jarvis qui porte `patient_id` dans son payload
   emmène le médecin sur ce dossier : ne pas en mettre pour une action qui ne doit pas naviguer (tâche, recherche).
 

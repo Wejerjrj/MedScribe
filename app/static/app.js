@@ -1607,8 +1607,33 @@ function initJarvis() {
   };
 
   // Action irréversible proposée par Jarvis (suppression d'un dossier) : rien n'est fait sans le clic du médecin.
+  // Annulation d'un rendez-vous proposée par Jarvis (étape 10.10) : faite seulement sur le clic du médecin.
+  const confirmerAnnulation = (res) => {
+    const { rdv_id: rid, rdv } = res.payload || {};
+    const garder = h("button", { type: "button", class: "jarvis-btn cancel" }, "Garder le rendez-vous");
+    const annuler = h("button", { type: "button", class: "jarvis-btn danger" }, "Annuler le rendez-vous");
+    const done = (text) => { garder.disabled = annuler.disabled = true; addMsg("ai", text); };
+    garder.addEventListener("click", () => {
+      done("Le rendez-vous est conservé.");
+      history.push({ role: "assistant", content: "Annulation refusée par le médecin : rendez-vous conservé." });
+    });
+    annuler.addEventListener("click", async () => {
+      garder.disabled = annuler.disabled = true; // pas de double annulation sur un double-clic
+      try {
+        await api("/rdv/" + rid, { method: "DELETE" });
+        done("🗓️ Rendez-vous annulé : " + rdv + ".");
+        history.push({ role: "assistant", content: "Rendez-vous annulé après confirmation : " + rdv + "." });
+        route();
+      } catch (e) { done("❌ " + e.message); }
+    });
+    msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" }, "⚠️ " + res.reply,
+      h("div", { class: "jarvis-actions" }, garder, annuler)));
+    msgBox.scrollTop = msgBox.scrollHeight;
+  };
+
   const askConfirmation = (res) => {
     if (res.action === "modifier_dossier") { confirmerDossier(res); return; }
+    if (res.action === "annuler_rdv") { confirmerAnnulation(res); return; }
     const { patient_id: pid, patient } = res.payload || {};
     const cancel = h("button", { type: "button", class: "jarvis-btn cancel" }, "Annuler");
     // Libellé neutre : selon le dossier, il sera archivé (consultations validées) ou supprimé (voir le message).
@@ -1693,9 +1718,11 @@ function initJarvis() {
         const dossierAffiche = actions.some((a) => a.payload && (
           (a.action === "modifier_dossier" && a.payload.patient_id === activePatient)
           || (a.action === "ajouter_complement" && location.hash === "#/c/" + a.payload.consultation_id)));
-        // Tâche créée ou cochée par Jarvis (étape 10.9) : l'accueil affiché se met à jour.
-        const accueilAJour = ["", "#", "#/"].includes(location.hash)
-          && actions.some((a) => a.action === "creer_tache" || a.action === "cocher_tache");
+        // Tâche (10.9) ou rendez-vous (10.10) changé par Jarvis : l'accueil, l'agenda ou la fiche affichés se mettent à jour.
+        const surAccueil = ["", "#", "#/"].includes(location.hash);
+        const accueilAJour = (surAccueil && actions.some((a) => a.action === "creer_tache" || a.action === "cocher_tache"))
+          || ((surAccueil || /^#\/(agenda|p\/)/.test(location.hash))
+            && actions.some((a) => a.action === "creer_rdv" || a.action === "modifier_rdv"));
         const notify = () => actions.forEach((a) => window.dispatchEvent(new CustomEvent("copilot-action", { detail: a })));
         const pid = res.payload && res.payload.patient_id;
         // Navigation demandée à Jarvis (étape 10.5) : adresse construite par le serveur, revérifiée ici.

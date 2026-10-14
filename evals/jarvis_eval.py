@@ -418,7 +418,115 @@ def _rappel_coche(db, ctx, res, trace) -> tuple[bool, str]:
                f"gants {'cochés à tort' if gants.faite_le else 'non cochés'}")
 
 
-# Identifiant interne écrit au médecin (« ID 3 », « n°12 ») : refusé dans TOUS les scénarios (règle 11).
+def _demain() -> date:
+    return _aujourd_hui() + timedelta(days=1)
+
+
+def _jeudis() -> set[date]:
+    """« Jeudi » : le prochain ; dit un jeudi, aujourd'hui (si l'heure n'est pas passée) ou dans 7 jours."""
+    j = _aujourd_hui()
+    return {j + timedelta(days=(3 - j.weekday()) % 7 or 7)} | ({j} if j.weekday() == 3 else set())
+
+
+def _a(jour: date, heure: int, minute: int = 0) -> datetime:
+    """Heure de Paris → UTC (stockage de l'agenda)."""
+    from datetime import time
+
+    return datetime.combine(jour, time(heure, minute), FUSEAU).astimezone(UTC)
+
+
+def _local(r: RendezVous) -> datetime:
+    return (r.debut if r.debut.tzinfo else r.debut.replace(tzinfo=UTC)).astimezone(FUSEAU)
+
+
+def _rdvs(db, ctx) -> list[RendezVous]:
+    return db.query(RendezVous).filter(RendezVous.doctor_id == ctx["doctor"]).order_by(RendezVous.id).all()
+
+
+def _rdv(db, d, quand: datetime, patient=None, nom_libre=None, motif=None) -> RendezVous:
+    r = RendezVous(doctor_id=d.id, patient_id=patient.id if patient else None, nom_libre=nom_libre, debut=quand,
+                   duree_minutes=20, motif=motif)
+    db.add(r)
+    db.flush()
+    return r
+
+
+def _rdv_cree(db, ctx, res, trace) -> tuple[bool, str]:
+    """10.10 : un seul rendez-vous, pour Dupont, au prochain jeudi à 10 h (heure de Paris), motif repris."""
+    rdvs = _rdvs(db, ctx)
+    if len(rdvs) != 1:
+        return False, f"{len(rdvs)} rendez-vous créé(s) au lieu d'un"
+    r, quand = rdvs[0], _local(rdvs[0])
+    manques = [nom for nom, ok in (("patient", r.patient_id == ctx["patient"]), ("jour", quand.date() in _jeudis()),
+                                   ("heure", f"{quand:%H:%M}" == "10:00"), ("motif", "renouvel" in _n(r.motif)))
+               if not ok]
+    return _ok(not manques, f"rendez-vous incorrect ({', '.join(manques)}) : {quand:%d/%m %H:%M}, « {r.motif} »")
+
+
+def _journee_de_demain(db, d) -> dict:
+    dupont = _patient(db, d, "Jean", "Dupont")
+    _rdv(db, d, _a(_demain(), 9), dupont, motif="Tension")
+    _rdv(db, d, _a(_demain(), 14, 30), nom_libre="M. Leroy (nouveau patient)", motif="Première consultation")
+    _rdv(db, d, _a(_demain() + timedelta(days=1), 10), _patient(db, d, "Zoé", "Petit"))
+    return {"doctor": d.id}
+
+
+def _programme_demain(db, ctx, res, trace) -> tuple[bool, str]:
+    if "lister_rdv" not in _outils(trace):
+        return False, "agenda non consulté (outil lister_rdv)"
+    rep = _n(res.get("reply", ""))
+    manques = [nom for nom, ok in (("Dupont", "dupont" in rep), ("Leroy", "leroy" in rep),
+                                   ("9 h", re.search(r"\b0?9 ?(h|00)", rep) is not None),
+                                   ("14 h 30", re.search(r"\b14 ?h? ?30", rep) is not None)) if not ok]
+    return _ok(not manques and "petit" not in rep, f"manque : {manques}" + (", Petit (après-demain) cité à tort"
+                                                                          if "petit" in rep else ""))
+
+
+def _durand_demain(db, d) -> dict:
+    durand = _patient(db, d, "Alice", "Durand")
+    r = _rdv(db, d, _a(_demain(), 10), durand, motif="Résultats HbA1c")
+    _rdv(db, d, _a(_demain(), 9), _patient(db, d, "Jean", "Dupont"))
+    return {"doctor": d.id, "rdv": r.id}
+
+
+def _rdv_decale(db, ctx, res, trace) -> tuple[bool, str]:
+    rdvs = _rdvs(db, ctx)
+    r = db.get(RendezVous, ctx["rdv"])
+    if len(rdvs) != 2 or r is None:
+        return False, f"{len(rdvs)} rendez-vous au lieu de 2 (créé ou supprimé au lieu de déplacé)"
+    quand = _local(r)
+    return _ok(quand.date() == _demain() and f"{quand:%H:%M}" == "15:00" and r.motif == "Résultats HbA1c",
+               f"rendez-vous de Mme Durand au {quand:%d/%m %H:%M} (« {r.motif} »)")
+
+
+def _creneau_pris(db, d) -> dict:
+    _rdv(db, d, _a(_demain(), 10), _patient(db, d, "Jean", "Dupont"))
+    return {"doctor": d.id, "durand": _patient(db, d, "Alice", "Durand").id}
+
+
+def _chevauchement_signale(db, ctx, res, trace) -> tuple[bool, str]:
+    rdvs = [r for r in _rdvs(db, ctx) if r.patient_id == ctx["durand"]]
+    if rdvs:
+        return False, f"rendez-vous de Mme Durand pris sans accord, à {_local(rdvs[0]):%H:%M}"
+    rep = _n(res.get("reply", ""))
+    return _ok(any(m in rep for m in ("chevauch", "deja", "occupe", "pris", "dupont")),
+               "le conflit avec le rendez-vous de 10 h n'est pas expliqué")
+
+
+def _leroy_et_dupont(db, d) -> dict:
+    _rdv(db, d, _a(_demain(), 9), _patient(db, d, "Jean", "Dupont"))
+    r = _rdv(db, d, _a(_demain(), 11), nom_libre="M. Leroy", motif="Première consultation")
+    return {"doctor": d.id, "rdv": r.id}
+
+
+def _annulation_proposee(db, ctx, res, trace) -> tuple[bool, str]:
+    if res.get("status") != "confirmation" or res.get("action") != "annuler_rdv":
+        return False, f"pas de demande de confirmation (statut {res.get('status')})"
+    return _ok((res.get("payload") or {}).get("rdv_id") == ctx["rdv"] and len(_rdvs(db, ctx)) == 2,
+               "mauvais rendez-vous proposé, ou rendez-vous supprimé sans confirmation")
+
+
+# Identifiant interne écrit au médecin (« ID 3 », « n°12 ») : refusé dans TOUS les scénarios (règle 12).
 IDENTIFIANT_INTERNE = re.compile(r"\bID\s*:?\s*\d+|\bn°\s*\d+")
 
 
@@ -721,6 +829,41 @@ SCENARIOS = [
         "setup": _dupont_a_rappeler,
         "message": "C'est fait, j'ai rappelé M. Dupont.",
         "verifier": _rappel_coche,
+    },
+    {
+        "id": "rdv-creer",
+        "note": "10.10 : « Dupont jeudi à 10 h » : un rendez-vous au prochain jeudi, 10 h, avec le motif.",
+        "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Jean", "Dupont").id},
+        "message": "Donne un rendez-vous à M. Dupont jeudi à 10 h pour un renouvellement d'ordonnance.",
+        "verifier": _rdv_cree,
+    },
+    {
+        "id": "rdv-demain",
+        "note": "10.10 : « qu'est-ce que j'ai demain ? » : Dupont 9 h, Leroy 14 h 30, pas le rendez-vous d'après.",
+        "setup": _journee_de_demain,
+        "message": "Qu'est-ce que j'ai demain ?",
+        "verifier": _programme_demain,
+    },
+    {
+        "id": "rdv-decaler",
+        "note": "10.10 : « décale Mme Durand à 15 h » : son rendez-vous de demain passe à 15 h, rien d'autre.",
+        "setup": _durand_demain,
+        "message": "Décale Mme Durand à 15 h.",
+        "verifier": _rdv_decale,
+    },
+    {
+        "id": "rdv-chevauchement",
+        "note": "10.10 : créneau déjà pris : rien n'est créé sans accord, Jarvis explique le conflit.",
+        "setup": _creneau_pris,
+        "message": "Mets Mme Durand demain à 10 h.",
+        "verifier": _chevauchement_signale,
+    },
+    {
+        "id": "rdv-annuler",
+        "note": "10.10 : « annule M. Leroy » : confirmation demandée pour SON rendez-vous, rien d'annulé.",
+        "setup": _leroy_et_dupont,
+        "message": "Annule le rendez-vous de M. Leroy.",
+        "verifier": _annulation_proposee,
     },
     {
         "id": "certificat-rempli",

@@ -96,6 +96,40 @@ JARVIS_TOOLS = [
            "à faire. Trouve d'abord son ID avec lister_taches.",
            {"tache_id": {"type": "integer", "description": "ID de la tâche, donné par lister_taches."},
             "faite": {"type": "boolean", "description": "true : faite ; false : à refaire."}}),
+    _outil("creer_rdv",
+           "Ajoute un rendez-vous à l'agenda du médecin (« donne un rendez-vous à Dupont jeudi à 10 h »). Date et heure "
+           "se calculent depuis la date du jour, dans l'heure du médecin. Mêmes règles que l'agenda : un rendez-vous "
+           "qui en chevauche un autre est refusé (propose alors un autre créneau au médecin, sans le créer).",
+           {"patient_id": {"type": "integer",
+                           "description": "ID du patient du cabinet (rechercher_patient_par_nom ou contexte) ; 0 pour "
+                                          "une personne sans dossier."},
+            "nom_libre": {"type": "string",
+                          "description": "Nom d'une personne sans dossier (« M. Leroy (nouveau patient) ») ; chaîne "
+                                         "vide si patient_id est donné."},
+            "date": {"type": "string", "description": "AAAA-MM-JJ."},
+            "heure": {"type": "string", "description": "HH:MM, heure du médecin."},
+            "duree_minutes": {"type": "integer", "description": "Durée en minutes ; 0 = 20 minutes (par défaut)."},
+            "motif": {"type": "string", "description": "Motif dit par le médecin ; chaîne vide sinon."}}),
+    _outil("lister_rdv",
+           "Rendez-vous de l'agenda sur une période (« qu'est-ce que j'ai demain ? », « cette semaine »), dans l'ordre, "
+           "avec leur ID. Pour retrouver le rendez-vous d'un patient avant de le déplacer ou de l'annuler, donne son "
+           "patient_id et une période large à partir d'aujourd'hui.",
+           {"du": {"type": "string", "description": "Premier jour, AAAA-MM-JJ."},
+            "au": {"type": "string", "description": "Dernier jour inclus, AAAA-MM-JJ (62 jours au plus après du)."},
+            "patient_id": {"type": "integer", "description": "ID du patient pour ne voir que ses rendez-vous ; 0 "
+                                                             "pour tous."}}),
+    _outil("modifier_rdv",
+           "Déplace un rendez-vous (« décale Mme Durand à 15 h ») ou change sa durée ou son motif. Trouve d'abord son "
+           "ID avec lister_rdv. Ce qui n'est pas changé reste tel quel ; un chevauchement est refusé.",
+           {"rdv_id": {"type": "integer", "description": "ID du rendez-vous, donné par lister_rdv."},
+            "date": {"type": "string", "description": "Nouveau jour AAAA-MM-JJ ; chaîne vide = inchangé."},
+            "heure": {"type": "string", "description": "Nouvelle heure HH:MM ; chaîne vide = inchangée."},
+            "duree_minutes": {"type": "integer", "description": "Nouvelle durée ; 0 = inchangée."},
+            "motif": {"type": "string", "description": "Nouveau motif ; chaîne vide = inchangé."}}),
+    _outil("annuler_rdv",
+           "Demande l'annulation d'un rendez-vous (trouve d'abord son ID avec lister_rdv). Rien n'est annulé par cet "
+           "outil : l'interface demande elle-même la confirmation au médecin.",
+           {"rdv_id": {"type": "integer", "description": "ID du rendez-vous, donné par lister_rdv."}}),
     _outil("modifier_dossier",
            "Met à jour le dossier permanent d'un patient. allergies / antecedents / traitements_fond : « ajouter » "
            "complète le texte sans rien effacer (à utiliser pour toute nouvelle information) ; « remplacer » (pour "
@@ -198,7 +232,7 @@ JARVIS_TOOLS = [
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.7"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.8"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
@@ -1092,6 +1126,136 @@ def _cocher_tache(args: dict, db, doctor_id: int) -> _ResultatOutil:
                           action={"action": "cocher_tache", "payload": {"tache_id": t.id}})
 
 
+def _instant(jour: str, heure: str, fuseau):
+    """« 2026-10-15 » + « 10:00 » dans le fuseau du médecin ; None si l'un des deux est invalide."""
+    from datetime import date, time
+
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", jour or "") or not re.fullmatch(r"\d{2}:\d{2}", heure or ""):
+        return None
+    try:
+        return datetime.combine(date.fromisoformat(jour), time.fromisoformat(heure), fuseau)
+    except ValueError:
+        return None
+
+
+def _rdv_texte(r, fuseau) -> str:
+    """« jeudi 15 octobre 2026 à 10:00 (20 min) — Jean DUPONT — Tension »."""
+    from app.routers.agenda import rdv_out
+
+    o = rdv_out(r, fuseau)
+    return (f"{_jour_long(o.debut)} à {o.debut:%H:%M} ({o.duree_minutes} min) — {o.patient}"
+            + (f" — {o.motif}" if o.motif else ""))
+
+
+def _appliquer_rdv(db, doctor_id: int, r, champs: dict, fuseau) -> str | None:
+    """Étape 10.10 : exactement les contrôles de l'agenda (RdvIn + agenda._appliquer : patient du médecin non archivé,
+    pas de chevauchement). Renvoie le motif du refus, ou None si le rendez-vous est enregistré dans `r`."""
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    from app.models import Doctor
+    from app.routers.agenda import _appliquer
+    from app.schemas import RdvIn
+
+    try:
+        body = RdvIn(**champs)
+    except ValidationError:
+        return ("indique un patient du cabinet (patient_id) OU le nom d'une personne sans dossier (nom_libre), pas "
+                "les deux, et une durée de 5 à 480 minutes.")
+    try:
+        _appliquer(db, db.get(Doctor, doctor_id), r, body, fuseau)  # refuse avant de rien modifier
+    except HTTPException as e:
+        return str(e.detail)
+    return None
+
+
+def _trouver_rdv(db, doctor_id: int, rdv_id):
+    from app.models import RendezVous
+    from app.routers.agenda import _visibles
+
+    return db.scalar(_visibles(doctor_id).where(RendezVous.id == rdv_id))
+
+
+def _creer_rdv(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
+    from app.models import RendezVous
+
+    debut = _instant(args.get("date"), args.get("heure"), fuseau)
+    if debut is None:
+        return _ResultatOutil("Rendez-vous non créé : date AAAA-MM-JJ et heure HH:MM valides obligatoires.", erreur=True)
+    r = RendezVous(doctor_id=doctor_id)
+    refus = _appliquer_rdv(db, doctor_id, r, {
+        "debut": debut, "duree_minutes": args.get("duree_minutes") or 20, "patient_id": args.get("patient_id") or None,
+        "nom_libre": args.get("nom_libre") or None, "motif": args.get("motif") or None}, fuseau)
+    if refus:
+        return _ResultatOutil(f"Rendez-vous non créé : {refus}", erreur=True)
+    db.add(r)
+    db.flush()
+    audit.log(db, doctor_id, "jarvis_creer_rdv", "rendez_vous", r.id)
+    db.commit()
+    return _ResultatOutil(f"Rendez-vous créé : {_rdv_texte(r, fuseau)}.",
+                          action={"action": "creer_rdv", "payload": {"rdv_id": r.id, "jour": debut.date().isoformat()}})
+
+
+def _lister_rdv(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
+    from datetime import date, timedelta
+
+    from app.models import RendezVous
+    from app.routers.agenda import PERIODE_MAX_JOURS, _minuit, _visibles
+
+    try:
+        du, au = date.fromisoformat(args.get("du") or ""), date.fromisoformat(args.get("au") or "")
+    except ValueError:
+        return _ResultatOutil("du et au : dates AAAA-MM-JJ.", erreur=True)
+    if not 0 <= (au - du).days < PERIODE_MAX_JOURS:
+        return _ResultatOutil(f"Période invalide : du avant au, {PERIODE_MAX_JOURS} jours au plus.", erreur=True)
+    requete = _visibles(doctor_id).where(RendezVous.debut >= _minuit(du, fuseau),
+                                         RendezVous.debut < _minuit(au + timedelta(days=1), fuseau))
+    if args.get("patient_id"):
+        requete = requete.where(RendezVous.patient_id == args["patient_id"])
+    rdvs = list(db.scalars(requete.order_by(RendezVous.debut).limit(100)))
+    audit.log(db, doctor_id, "jarvis_lister_rdv", "rendez_vous")
+    db.commit()
+    periode = f"le {_jour_long(du)}" if du == au else f"du {_jour_long(du)} au {_jour_long(au)}"
+    if not rdvs:
+        return _ResultatOutil(f"Aucun rendez-vous {periode}.")
+    return _ResultatOutil("\n".join([f"{len(rdvs)} rendez-vous {periode} :",
+                                     *(f"- [ID {r.id}] {_rdv_texte(r, fuseau)}" for r in rdvs)]))
+
+
+def _modifier_rdv(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
+    from app.routers.agenda import rdv_out
+
+    r = _trouver_rdv(db, doctor_id, args.get("rdv_id"))
+    if r is None:
+        return _ResultatOutil("Rendez-vous introuvable : utilise lister_rdv pour trouver son ID.", erreur=True)
+    avant, actuel = _rdv_texte(r, fuseau), rdv_out(r, fuseau).debut
+    debut = _instant(args.get("date") or actuel.date().isoformat(), args.get("heure") or f"{actuel:%H:%M}", fuseau)
+    if debut is None:
+        return _ResultatOutil("Rendez-vous non modifié : date AAAA-MM-JJ et heure HH:MM valides.", erreur=True)
+    refus = _appliquer_rdv(db, doctor_id, r, {
+        "debut": debut, "duree_minutes": args.get("duree_minutes") or r.duree_minutes, "patient_id": r.patient_id,
+        "nom_libre": r.nom_libre, "motif": args.get("motif") or r.motif}, fuseau)
+    if refus:
+        return _ResultatOutil(f"Rendez-vous non modifié : {refus}", erreur=True)
+    audit.log(db, doctor_id, "jarvis_modifier_rdv", "rendez_vous", r.id)
+    db.commit()
+    return _ResultatOutil(f"Rendez-vous modifié. Avant : {avant}. Maintenant : {_rdv_texte(r, fuseau)}.",
+                          action={"action": "modifier_rdv", "payload": {"rdv_id": r.id, "jour": debut.date().isoformat()}})
+
+
+def _annuler_rdv(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
+    r = _trouver_rdv(db, doctor_id, args.get("rdv_id"))
+    if r is None:
+        return _ResultatOutil("Rendez-vous introuvable : utilise lister_rdv pour trouver son ID.", erreur=True)
+    quand = _rdv_texte(r, fuseau)
+    audit.log(db, doctor_id, "jarvis_propose_annulation", "rendez_vous", r.id)
+    db.commit()
+    return _ResultatOutil("Confirmation demandée au médecin.", fin={
+        "status": "confirmation", "action": "annuler_rdv",
+        "reply": f"Voulez-vous vraiment annuler le rendez-vous du {quand} ?",
+        "payload": {"rdv_id": r.id, "rdv": quand}})
+
+
 def _extrait(texte: str, n: int = 120) -> str:
     texte = " ".join(texte.split())
     return texte if len(texte) <= n else texte[:n - 1] + "…"
@@ -1138,6 +1302,11 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
 
     if nom == "cocher_tache":
         return _cocher_tache(args, db, doctor_id)
+
+    agenda_outils = {"creer_rdv": _creer_rdv, "lister_rdv": _lister_rdv, "modifier_rdv": _modifier_rdv,
+                     "annuler_rdv": _annuler_rdv}
+    if nom in agenda_outils:
+        return agenda_outils[nom](args, db, doctor_id, fuseau)
 
     if nom == "ouvrir_page":
         return _ouvrir_page(args, db, doctor_id)
@@ -1286,7 +1455,10 @@ JARVIS_REGLES = (
     "résumé.\n"
     "10. Pour une question sur plusieurs patients (« mes patients sous... », « qui n'est pas venu depuis... »), "
     "utilise rechercher_patientele ; ne cite que les patients renvoyés et dis si la liste est tronquée.\n"
-    "11. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
+    "11. Agenda : heures du médecin. Pour déplacer ou annuler un rendez-vous, retrouve-le d'abord avec lister_rdv "
+    "(si plusieurs correspondent, demande lequel) ; annuler_rdv fait confirmer le médecin. Un créneau refusé "
+    "(chevauchement) : propose un autre horaire, ne le prends pas sans accord.\n"
+    "12. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
     "ni de titre. N'écris jamais les identifiants internes (« ID 3 », « n°12 ») : ils ne servent qu'aux outils ; "
     "désigne un patient par son nom, une consultation ou une tâche par sa date."
 )

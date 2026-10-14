@@ -5,9 +5,9 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1 à 10.4). **464 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1 à 10.4 bis). **470 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
-**100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
+**100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
 **Prochaine étape : phase 10 (Jarvis, lots 1 et 2), étape par étape, en commençant par 10.1**
@@ -539,9 +539,14 @@ Lot 1 — les mains de Jarvis
 - [ ] **10.5 Naviguer.** « Ouvre le dossier de Dupont », « montre sa dernière consultation », « ouvre l'agenda » :
   Jarvis change la page affichée.
 
-- [ ] **10.4 bis** (proposé par Claude) **Cache de prompt** : le prompt système et les 15 outils de Jarvis sont identiques
+- [x] **10.4 bis** (proposé par Claude, accepté) **Cache de prompt** : le prompt système et les 15 outils de Jarvis sont identiques
   d'un appel à l'autre ; les mettre en cache (fonction de l'API Anthropic) diviserait leur coût d'environ 10 sur les
   appels suivants (dans la même minute, et entre les tours d'un même message). À mesurer avant / après.
+  Fait : prompt système de Jarvis en 3 blocs (règles + outils, identiques pour tous les médecins ; profil et
+  préférences du médecin ; patient affiché et date du jour, sans marqueur) + cache automatique de la conversation. Le
+  patient affiché, inséré au milieu des règles, cassait le préfixe : déplacé à la fin. Tests de stabilité du préfixe ;
+  l'éval compte les tokens écrits / lus en cache. Mesure à scénarios égaux (ordonnance, 12 messages) : **12/12 comme
+  avant, 0,042 $ → 0,011 $ par message (−74 %)** ; ~10 300 tokens lus en cache et ~6 facturés plein tarif par message.
 
 Lot 2 — un vrai bras droit
 - [ ] **10.6 Parler à Jarvis.** Bouton micro dans le chat : le médecin parle, la transcription (Whisper local, déjà

@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1, 10.2). **431 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1 à 10.3). **450 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -510,8 +510,18 @@ Lot 1 — les mains de Jarvis
   toujours soumis à confirmation 3/3, poids 3/3, Kardegic rangé dans les traitements de fond 3/3, et re-mesure de
   `creation-patient` 3/3 (plus de sexe déduit de « né »). ~2,6 appels et ~0,05 $ par message. Corrigé après la mesure :
   « dossier **de Alice** » → « dossier **d'Alice** » (élision, serveur et chat).
-- [ ] **10.3 L'ordonnance entière.** Retirer ou modifier un médicament (posologie), ajouter / retirer des examens,
+- [x] **10.3 L'ordonnance entière.** Retirer ou modifier un médicament (posologie), ajouter / retirer des examens,
   écrire les recommandations ; sur le brouillon uniquement, avec les mêmes contrôles (base officielle, allergies).
+  Fait : 4 outils stricts sur le brouillon du patient (jamais une consultation validée) : `retirer_medicament`,
+  `modifier_medicament` (nouveau produit revérifié dans la base officielle ; nouvelle posologie), `modifier_examens`
+  (ajouts + retraits, doublons ignorés, **tout ou rien** si un examen à retirer est introuvable, 30 au plus),
+  `ecrire_recommandations` (compléter / réécrire, 4 000 car.). Un nom ambigu (« paracétamol » quand il y en a deux)
+  ou introuvable renvoie à Claude la liste réelle de l'ordonnance pour qu'il demande. Règle 4 étendue : vérifier
+  les allergies avant de **changer** un médicament aussi. Journal `jarvis_<outil>`. Écran : la consultation ouverte
+  se met à jour et clignote sans perdre la saisie en cours. 16 tests ; 4 scénarios d'éval (dont le piège
+  « amoxicilline chez un allergique à la pénicilline ») ; outil de captures : réponse simulée → examens et
+  recommandations visibles et surlignés.
+  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire, ~0,60 $ : 4 scénarios × 3).
 - [ ] **10.4 Compléments.** « Ajoute à la dernière consultation de Dupont que la radio est normale » → complément daté
   sur une consultation validée (7.1), jamais de réécriture du texte validé.
 - [ ] **10.5 Naviguer.** « Ouvre le dossier de Dupont », « montre sa dernière consultation », « ouvre l'agenda » :

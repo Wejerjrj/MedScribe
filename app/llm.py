@@ -78,6 +78,32 @@ JARVIS_TOOLS = [
            {"patient_id": _PATIENT_ID,
             "nom": {"type": "string", "description": "Nom du médicament (ex : 'Doliprane', 'Amoxicilline')."},
             "posologie": {"type": "string", "description": "Posologie exacte dictée par le médecin."}}),
+    _outil("retirer_medicament",
+           "Retire un médicament de l'ordonnance du brouillon en cours du patient.",
+           {"patient_id": _PATIENT_ID,
+            "nom": {"type": "string", "description": "Nom (ou début du nom) du médicament tel qu'il figure sur "
+                                                     "l'ordonnance (ex : 'paracétamol')."}}),
+    _outil("modifier_medicament",
+           "Change un médicament de l'ordonnance du brouillon : autre produit ou dosage (vérifier d'abord les allergies "
+           "du patient) et/ou nouvelle posologie.",
+           {"patient_id": _PATIENT_ID,
+            "nom_actuel": {"type": "string", "description": "Nom (ou début du nom) du médicament sur l'ordonnance."},
+            "nouveau_nom": {"type": "string", "description": "Nouveau médicament (ex : 'Doliprane 500 mg') ; chaîne "
+                                                             "vide si inchangé."},
+            "nouvelle_posologie": {"type": "string", "description": "Posologie dictée par le médecin ; chaîne vide si "
+                                                                    "inchangée."}}),
+    _outil("modifier_examens",
+           "Ajoute et/ou retire des examens à réaliser sur l'ordonnance du brouillon en cours du patient.",
+           {"patient_id": _PATIENT_ID,
+            "ajouter": {"type": "array", "items": {"type": "string"}, "description": "Examens à ajouter (ex : 'NFS')."},
+            "retirer": {"type": "array", "items": {"type": "string"},
+                        "description": "Examens à retirer, tels qu'ils figurent sur l'ordonnance."}}),
+    _outil("ecrire_recommandations",
+           "Écrit les recommandations générales de l'ordonnance du brouillon : « ajouter » complète le texte existant, "
+           "« remplacer » le réécrit entièrement. Uniquement ce que le médecin a dit.",
+           {"patient_id": _PATIENT_ID,
+            "operation": {"type": "string", "enum": ["ajouter", "remplacer"]},
+            "texte": {"type": "string", "description": "Texte des recommandations."}}),
     _outil("ajouter_symptome",
            "Ajoute un symptôme au compte-rendu du brouillon en cours du patient.",
            {"patient_id": _PATIENT_ID,
@@ -621,6 +647,83 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
                           action={"action": "modifier_dossier", "payload": {"patient_id": patient.id, "champ": champ}})
 
 
+OUTILS_ORDONNANCE = ("retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations")
+EXAMENS_MAX, RECOMMANDATIONS_MAX = 30, 4000  # mêmes bornes que le schéma Ordonnance
+
+
+def _trouver(liste: list[str], cible: str) -> tuple[int | None, str | None]:
+    """Position de l'unique élément qui contient `cible` (sans accents ni majuscules) ; sinon (None, message)."""
+    trouves = [i for i, texte in enumerate(liste) if _norm(cible) and _norm(cible) in _norm(texte)]
+    if len(trouves) == 1:
+        return trouves[0], None
+    actuels = ", ".join(f"« {t} »" for t in liste) or "aucun"
+    if not trouves:
+        return None, f"« {cible} » ne figure pas sur l'ordonnance (actuellement : {actuels})."
+    return None, (f"Plusieurs éléments correspondent à « {cible} » : {', '.join(f'« {liste[i]} »' for i in trouves)}. "
+                  "Demande au médecin lequel.")
+
+
+def _modifier_ordonnance(nom: str, args: dict, c, patient) -> _ResultatOutil:
+    """Ordonnance du brouillon (étape 10.3). Copie profonde : sinon SQLAlchemy ne voit pas le changement."""
+    od = copy.deepcopy(c.ordonnance or {})
+    meds = od.setdefault("medicaments", [])
+    examens = od.setdefault("examens_a_realiser", [])
+    qui = f"{patient.prenom} {patient.nom}"
+    payload = {"patient_id": patient.id}
+
+    if nom in ("retirer_medicament", "modifier_medicament"):
+        i, probleme = _trouver([m.get("nom", "") for m in meds], args.get("nom" if nom == "retirer_medicament"
+                                                                           else "nom_actuel", "").strip())
+        if probleme:
+            return _ResultatOutil(probleme, erreur=True)
+        if nom == "retirer_medicament":
+            retire = meds.pop(i)
+            texte, payload = f"{retire['nom']} retiré de l'ordonnance {de(qui)}.", {**payload, "nom": retire["nom"]}
+        else:
+            nouveau_nom = args.get("nouveau_nom", "").strip()
+            posologie = args.get("nouvelle_posologie", "").strip()
+            if not nouveau_nom and not posologie:
+                return _ResultatOutil("Rien à modifier : indique un nouveau médicament ou une nouvelle posologie.",
+                                      erreur=True)
+            if nouveau_nom and not est_medicament_valide(nouveau_nom):
+                return _ResultatOutil(f"Le médicament « {nouveau_nom} » n'existe pas dans la base officielle : "
+                                      "demande au médecin de vérifier le nom.", erreur=True)
+            ancien = meds[i]["nom"]
+            meds[i] = {"nom": nouveau_nom or ancien, "posologie": posologie or meds[i].get("posologie", "")}
+            texte = f"Ordonnance {de(qui)} : {ancien} → {meds[i]['nom']} ({meds[i]['posologie']})."
+            payload = {**payload, "ancien": ancien, "nom": meds[i]["nom"], "posologie": meds[i]["posologie"]}
+
+    elif nom == "modifier_examens":
+        retires = []
+        for cible in (x.strip() for x in args.get("retirer", []) if x.strip()):
+            i, probleme = _trouver(examens, cible)
+            if probleme:  # tout ou rien : aucun ajout si un retrait est impossible
+                return _ResultatOutil(f"Rien n'a été modifié : {probleme}", erreur=True)
+            retires.append(examens.pop(i))
+        ajoutes = []
+        for examen in (x.strip() for x in args.get("ajouter", []) if x.strip()):
+            if not any(_norm(examen) == _norm(e) for e in examens):
+                examens.append(examen)
+                ajoutes.append(examen)
+        if len(examens) > EXAMENS_MAX:
+            return _ResultatOutil(f"Rien n'a été modifié : {EXAMENS_MAX} examens au plus par ordonnance.", erreur=True)
+        texte = f"Examens {de(qui)} : {', '.join(examens) or 'aucun'}."
+        payload = {**payload, "ajoutes": ajoutes, "retires": retires}
+
+    else:  # ecrire_recommandations
+        nouveau = args.get("texte", "").strip()
+        actuel = od.get("recommandations_generales") or ""
+        final = f"{actuel}\n{nouveau}" if args.get("operation") == "ajouter" and actuel and nouveau else (
+            nouveau if args.get("operation") == "remplacer" or not actuel else actuel)
+        if len(final) > RECOMMANDATIONS_MAX:
+            return _ResultatOutil(f"Recommandations trop longues ({RECOMMANDATIONS_MAX} caractères au plus).", erreur=True)
+        od["recommandations_generales"] = final
+        texte, payload = f"Recommandations {de(qui)} mises à jour.", {**payload, "texte": final}
+
+    c.ordonnance = od
+    return _ResultatOutil(texte, action={"action": nom, "payload": payload})
+
+
 def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _ResultatOutil:
     """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
     from app.models import Consultation, Patient
@@ -652,7 +755,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         return _creer_patient(args, db, doctor_id)
 
     if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
-                   "consulter_historique", "rediger_document", "modifier_dossier"}:
+                   "consulter_historique", "rediger_document", "modifier_dossier", *OUTILS_ORDONNANCE}:
         return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
 
     # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient au
@@ -725,6 +828,14 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
 
     # Copies profondes : modifier la liste d'origine rendrait l'ancienne et la nouvelle valeur identiques aux yeux de
     # SQLAlchemy, qui n'écrirait alors rien en base (Jarvis annonçait l'ajout sans l'enregistrer).
+    if nom in OUTILS_ORDONNANCE:
+        resultat = _modifier_ordonnance(nom, args, c, patient)
+        if resultat.erreur:
+            return resultat
+        audit.log(db, doctor_id, f"jarvis_{nom}", "consultation", c.id)
+        db.commit()
+        return resultat
+
     if nom == "ajouter_medicament":
         od = copy.deepcopy(c.ordonnance or {})
         od.setdefault("medicaments", []).append({"nom": args.get("nom", ""), "posologie": args.get("posologie", "")})
@@ -781,8 +892,8 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
         "2. Si plusieurs patients correspondent, demande au médecin lequel il veut avant toute action.\n"
         "3. Une fois le patient identifié sans ambiguïté, enchaîne directement l'action demandée avec son ID, "
         "sans redemander.\n"
-        "4. Avant d'ajouter un médicament, vérifie les antécédents et allergies du patient. En cas d'allergie ou de "
-        "contre-indication, n'ajoute rien et explique pourquoi.\n"
+        "4. Avant d'ajouter ou de changer un médicament, vérifie les antécédents et allergies du patient. En cas "
+        "d'allergie ou de contre-indication, n'ajoute rien et explique pourquoi.\n"
         "5. Pour une suppression, appelle supprimer_patient : l'interface demande elle-même la confirmation.\n"
         "6. Pour toute question sur le passé médical d'un patient, utilise consulter_historique et cite les dates "
         "des consultations sur lesquelles tu t'appuies. Ne réponds jamais de mémoire ni par supposition.\n"

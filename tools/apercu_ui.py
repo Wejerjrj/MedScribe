@@ -292,6 +292,44 @@ def _parcours(page, url: str):
           headers: {{ Authorization: "Bearer " + sessionStorage.getItem("ms_token"), "Content-Type": "application/json" }},
           body: JSON.stringify({{ champ: "allergies", valeur: "Pénicilline (éruption cutanée)" }}) }})""")  # remise en état
 
+    def jarvis_ordonnance():
+        """Brouillon ouvert + réponse de Jarvis simulée (examens ajoutés, recommandations écrites) : les champs de
+        l'ordonnance se mettent à jour et clignotent, sans recharger la page (étape 10.3)."""
+        import json
+
+        accueil_propre()
+        ids = page.evaluate("""async () => {
+          const t = sessionStorage.getItem("ms_token"), auth = { Authorization: "Bearer " + t };
+          const p = (await (await fetch("/api/patients?q=fictif", { headers: auth })).json())[0];
+          const c = await (await fetch(`/api/patients/${p.id}/consultations/text`, { method: "POST",
+            headers: { ...auth, "Content-Type": "application/json" },
+            body: JSON.stringify({ transcription: "Toux depuis deux jours, pas de fièvre. Repos conseillé.",
+                                   consentement: "Lucas Fictif" }) })).json();
+          return [p.id, c.id]; }""")
+        page.evaluate(f"location.hash = '#/c/{ids[1]}'")
+        page.wait_for_selector("#c-exam")
+        actions = [{"action": "modifier_examens",
+                    "payload": {"patient_id": ids[0], "ajoutes": ["NFS", "CRP"], "retires": []}},
+                   {"action": "ecrire_recommandations",
+                    "payload": {"patient_id": ids[0], "texte": "Repos 3 jours.\nBien s'hydrater."}}]
+        reponse = {"status": "action", "reply": "J'ai ajouté NFS et CRP et écrit les recommandations.",
+                   "action": actions[-1]["action"], "payload": actions[-1]["payload"], "actions": actions}
+        page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                      body=json.dumps(reponse)))
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.fill(".jarvis-input input[type=text]", "Demande une NFS et une CRP, et conseille repos et hydratation")
+        page.locator(".jarvis-send").click()
+        for _ in range(50):  # les champs sont remplis par propriété (pas d'attribut value) : on lit les valeurs
+            if page.evaluate("[...document.querySelectorAll('input')].some((i) => i.value === 'CRP')"):
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise RuntimeError("les examens ajoutés par Jarvis ne sont pas apparus à l'écran")
+        page.unroute("**/api/copilot/chat")
+        if "Bien s'hydrater" not in page.locator("#c-reco").input_value():
+            raise RuntimeError("les recommandations n'ont pas été mises à jour à l'écran")
+
     def jarvis():
         page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
@@ -308,7 +346,8 @@ def _parcours(page, url: str):
             ("agenda_ajout", agenda_ajout), ("agenda_mois_suivant", agenda_mois_suivant),
             ("fenetre_modifier", fenetre_modifier), ("demarrer", demarrer),
             ("rattacher", rattacher), ("jarvis_confirmation", jarvis_confirmation),
-            ("jarvis_confirme", jarvis_confirme), ("jarvis", jarvis)]
+            ("jarvis_confirme", jarvis_confirme), ("jarvis_ordonnance", jarvis_ordonnance),
+            ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

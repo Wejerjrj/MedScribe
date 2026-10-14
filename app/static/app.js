@@ -1166,6 +1166,12 @@ function textField(label, obj, key, locked, id) {
   onCopilot((e) => {
     if (locked) return;
     const { action, payload } = e.detail;
+    if (action === "ecrire_recommandations" && key === "recommandations_generales") { // étape 10.3
+      obj[key] = payload.texte;
+      el.value = payload.texte;
+      surligner(el);
+      return;
+    }
     if (action === "modifier_diagnostic" && key === "diagnostic_presume") {
       obj[key] = payload.nouveau_diagnostic; // Mise à jour de la donnée
       el.value = payload.nouveau_diagnostic; // Mise à jour du visuel
@@ -1190,6 +1196,14 @@ function listField(label, arr, locked, id) {
   onCopilot((e) => {
     if (locked) return;
     const { action, payload } = e.detail;
+    if (action === "modifier_examens" && id === "c-exam") { // étape 10.3
+      for (const r of payload.retires || []) { const i = arr.indexOf(r); if (i >= 0) arr.splice(i, 1); }
+      arr.push(...(payload.ajoutes || []));
+      draw();
+      const champs = box.querySelectorAll(".item input");
+      (payload.ajoutes || []).forEach((_, k) => surligner(champs[champs.length - 1 - k]));
+      return;
+    }
     if (action === "ajouter_symptome" && id === "c-sympt") {
       arr.push(payload.description);
       draw();
@@ -1286,6 +1300,14 @@ function medsField(arr, locked) {
   onCopilot((e) => {
     if (locked) return;
     const { action, payload } = e.detail;
+    if (action === "retirer_medicament" || action === "modifier_medicament") { // étape 10.3
+      const i = arr.findIndex((m) => m.nom === (action === "retirer_medicament" ? payload.nom : payload.ancien));
+      if (i < 0) return;
+      if (action === "retirer_medicament") arr.splice(i, 1); else arr[i] = { nom: payload.nom, posologie: payload.posologie };
+      draw();
+      if (action === "modifier_medicament") setTimeout(() => surligner(box.querySelectorAll(".item")[i]), 50);
+      return;
+    }
     if (action === "ajouter_medicament") {
       // 1. On ajoute la donnée dans la liste javascript
       arr.push({ nom: payload.nom, posologie: payload.posologie });

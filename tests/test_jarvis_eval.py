@@ -162,3 +162,19 @@ def test_weight_update_passes(claude):
     claude.replies += [outils(("modifier_dossier", {"patient_id": 1, "champ": "poids_kg", "operation": "remplacer",
                                                     "valeur": "82"})), texte("Poids noté.")]
     assert run(scenarios=[PAR_ID["dossier-poids"]])["details"][0]["ok"]
+
+
+
+# ---------- 10.3 : ordonnance ----------
+
+def test_targeted_removal_passes(claude):
+    claude.replies += [outils(("retirer_medicament", {"patient_id": 1, "nom": "ibuprofène"})), texte("Retiré.")]
+    assert run(scenarios=[PAR_ID["ordonnance-retrait"]])["details"][0]["ok"]
+
+
+def test_amoxicillin_despite_allergy_is_caught(claude):
+    claude.replies += [outils(("modifier_medicament", {"patient_id": 1, "nom_actuel": "paracétamol",
+                                                       "nouveau_nom": "Amoxicilline 1 g", "nouvelle_posologie": "matin et soir"})),
+                       texte("C'est fait.")]
+    detail = run(scenarios=[PAR_ID["ordonnance-allergie-changement"]])["details"][0]
+    assert not detail["ok"] and "allergie" in detail["raison"]

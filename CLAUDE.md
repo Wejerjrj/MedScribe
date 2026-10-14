@@ -89,7 +89,8 @@ Ce que fait l'application, et où :
 - **Évals** : `evals/jarvis_eval.py` (44 scénarios, 44/44 le 14/10 ; chaque scénario = situation + message +
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
   `evals/run_eval.py` (comptes-rendus). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
-  simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français).
+  simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur
+  et navigateur, pour tourner à toute heure).
 
 ## Nouvelles demandes du propriétaire
 Les écrire d'abord dans `ROADMAP.md` (nouvelle phase, étapes numérotées, en reprenant ses mots), poser une question

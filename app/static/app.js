@@ -1514,8 +1514,8 @@ function listField(label, arr, locked, id) {
   const draw = () => {
     box.replaceChildren(...arr.map((v, i) => h("div", { class: "item" },
       h("input", { type: "text", value: v, disabled: locked, "aria-label": `${label} ${i + 1}`, oninput: (e) => { arr[i] = e.target.value; } }),
-      !locked && h("button", { class: "btn ghost small", type: "button", "aria-label": "Retirer", onclick: () => { arr.splice(i, 1); draw(); } }, "×"))));
-    if (!locked) box.append(h("button", { class: "btn ghost small", type: "button", onclick: () => { arr.push(""); draw(); box.querySelector(".item:last-of-type input").focus(); } }, "Ajouter"));
+      !locked && h("button", { class: "btn ghost small", type: "button", "aria-label": tr("commun.retirer"), onclick: () => { arr.splice(i, 1); draw(); } }, "×"))));
+    if (!locked) box.append(h("button", { class: "btn ghost small", type: "button", onclick: () => { arr.push(""); draw(); box.querySelector(".item:last-of-type input").focus(); } }, tr("commun.ajouter")));
   };
   draw();
 
@@ -1559,20 +1559,20 @@ function medsField(arr, locked) {
 
     arr.forEach((m, i) => {
       const el = h("div", { class: "item" },
-        h("input", { type: "text", value: m.nom, disabled: locked, placeholder: "Médicament", "aria-label": `Médicament ${i + 1}`, oninput: (e) => { m.nom = e.target.value; } }),
-        h("input", { type: "text", class: "posologie", value: m.posologie, disabled: locked, placeholder: "Posologie", "aria-label": `Posologie ${i + 1}`, oninput: (e) => { m.posologie = e.target.value; } }),
-        !locked && h("button", { class: "btn ghost small", type: "button", "aria-label": "Retirer", onclick: () => { arr.splice(i, 1); draw(); } }, "×")
+        h("input", { type: "text", value: m.nom, disabled: locked, placeholder: tr("med.nom"), "aria-label": tr("med.nom_n", { n: i + 1 }), oninput: (e) => { m.nom = e.target.value; } }),
+        h("input", { type: "text", class: "posologie", value: m.posologie, disabled: locked, placeholder: tr("med.posologie"), "aria-label": tr("med.posologie_n", { n: i + 1 }), oninput: (e) => { m.posologie = e.target.value; } }),
+        !locked && h("button", { class: "btn ghost small", type: "button", "aria-label": tr("commun.retirer"), onclick: () => { arr.splice(i, 1); draw(); } }, "×")
       );
       box.append(el);
     });
 
     if (!locked) {
-      const errSpan = h("span", { class: "msg err", style: "display:none; font-size: 0.85em; margin-inline-start: 10px;" }, "Médicament introuvable.");
+      const errSpan = h("span", { class: "msg err", style: "display:none; font-size: 0.85em; margin-inline-start: 10px;" }, tr("med.introuvable"));
       
       const inputNom = h("input", { 
         type: "text", 
         list: listId, 
-        placeholder: "Rechercher un médicament (ex: Doliprane)...", 
+        placeholder: tr("med.recherche"), 
         autocomplete: "off",
         value: newMedNom,
         oninput: (e) => {
@@ -1596,7 +1596,7 @@ function medsField(arr, locked) {
       const inputPoso = h("input", { 
         type: "text", 
         class: "posologie", 
-        placeholder: "Posologie", 
+        placeholder: tr("med.posologie"), 
         value: newMedPoso,
         oninput: (e) => { newMedPoso = e.target.value; }
       });
@@ -1611,14 +1611,14 @@ function medsField(arr, locked) {
         } else {
           errSpan.style.display = 'inline-block';
         }
-      } }, "Ajouter");
+      } }, tr("commun.ajouter"));
 
       box.append(h("div", { class: "item", style: "margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: 1rem;" }, 
         inputNom, inputPoso, btnAdd, errSpan
       ));
     }
 
-    if (!arr.length && locked) box.append(h("p", { class: "who" }, "Aucun traitement."));
+    if (!arr.length && locked) box.append(h("p", { class: "who" }, tr("med.aucun")));
   };
   
   draw();
@@ -1651,7 +1651,7 @@ function medsField(arr, locked) {
     }
   });
 
-  return h("div", {}, h("label", {}, "Prescription sécurisée (Base de données)"), box);
+  return h("div", {}, h("label", {}, tr("med.titre")), box);
 }
 
 // Consultation validée : le texte reste verrouillé, on y ajoute des compléments datés (résultat d'examen, appel...).
@@ -1659,25 +1659,24 @@ function medsField(arr, locked) {
 function complementsField(c) {
   const list = h("div", {});
   const draw = () => list.replaceChildren(...(c.complements.length
-    ? c.complements.map((x) => h("div", { class: "complement" }, h("strong", {}, fmtDate(x.date) + " — "), x.texte))
-    : [h("p", { class: "who" }, "Aucun complément.")]));
+    ? c.complements.map((x) => h("div", { class: "complement", dir: "auto" }, h("strong", {}, fmtDate(x.date) + " — "), x.texte))
+    : [h("p", { class: "who" }, tr("compl.aucun"))]));
   draw();
-  const zone = h("textarea", { rows: 3, maxLength: 4000, "aria-label": "Nouveau complément",
-    placeholder: "Ex. : résultat de la radio reçu le 14/10, pas de foyer pulmonaire." });
+  const zone = h("textarea", { rows: 3, maxLength: 4000, "aria-label": tr("compl.nouveau"),
+    placeholder: tr("compl.exemple") });
   const msg = h("p", { class: "msg", role: "status" });
   const ajouter = h("button", { class: "btn ghost small", type: "button", onclick: async () => {
-    if (!zone.value.trim()) { flash(msg, "Écrivez le complément avant de l'ajouter.", "err"); return; }
-    if (!confirm("Ajouter ce complément ? Il sera daté d'aujourd'hui et ne pourra plus être modifié ni supprimé.")) return;
+    if (!zone.value.trim()) { flash(msg, tr("compl.vide"), "err"); return; }
+    if (!confirm(tr("compl.confirmation"))) return;
     try {
       const r = await api(`/consultations/${c.id}/complements`, { method: "POST", json: { texte: zone.value } });
       c.complements = normaliserConsultation(r).complements; zone.value = ""; draw(); surligner(list.lastElementChild);
-      flash(msg, "Complément ajouté.", "ok");
+      flash(msg, tr("compl.ajoute"), "ok");
     } catch (e) { flash(msg, e.message, "err"); }
-  } }, "Ajouter le complément");
+  } }, tr("compl.ajouter"));
   return h("div", { id: "c-complements" },
-    h("h3", { class: "section" }, "Compléments après validation"),
-    h("p", { class: "who" }, "Informations apprises après la consultation. Le compte-rendu validé ci-dessus reste inchangé ; "
-      + "les compléments apparaissent datés dans le PDF du compte-rendu."),
+    h("h3", { class: "section" }, tr("compl.titre")),
+    h("p", { class: "who" }, tr("compl.aide")),
     list, zone, h("div", { class: "row" }, ajouter), msg);
 }
 
@@ -1699,10 +1698,10 @@ async function viewConsultation(main, id) {
 
   if (c.status === "processing") {
     main.append(
-      h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "← Retour au dossier du patient"),
+      h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, tr("consult.retour")),
       h("div", { class: "panel", style: "text-align: center; padding: 3rem;" },
-        h("h3", {}, "Analyse de la consultation en cours..."),
-        h("p", { class: "who" }, "L'intelligence artificielle rédige le compte-rendu. Veuillez patienter.")
+        h("h3", {}, tr("consult.en_cours_titre")),
+        h("p", { class: "who" }, tr("consult.en_cours_texte"))
       )
     );
     pollTimer = setTimeout(() => { if (location.hash === "#/c/" + id) route(); }, 2500);
@@ -1711,16 +1710,16 @@ async function viewConsultation(main, id) {
 
   if (c.status === "error") {
     const errMsg = h("p", { class: "msg err", role: "alert" },
-      (c.warnings && c.warnings[0]) || "L'IA a rencontré une erreur lors de l'analyse.");
+      (c.warnings && c.warnings[0]) || tr("consult.erreur_ia"));
     main.append(
-      h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, "← Retour au dossier du patient"),
+      h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, tr("consult.retour")),
       h("div", { class: "panel" },
-        h("h3", {}, "L'analyse a échoué"), errMsg,
-        h("p", { class: "who" }, "Supprimez cette tentative puis relancez l'enregistrement ou collez la transcription."),
+        h("h3", {}, tr("consult.echec_titre")), errMsg,
+        h("p", { class: "who" }, tr("consult.echec_aide")),
         h("button", { class: "btn danger", onclick: async () => {
           try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
           catch (e) { flash(errMsg, e.message, "err"); }
-        } }, "Supprimer cette tentative")));
+        } }, tr("consult.supprimer_tentative"))));
     return c.patient_id;
   }
 
@@ -1735,61 +1734,61 @@ async function viewConsultation(main, id) {
   const save = async () => { c = normaliserConsultation(await api("/consultations/" + id, { method: "PATCH", json: clean() })); };
 
   const buttons = locked
-    ? [["cr", "compte-rendu", "PDF compte-rendu"], ["ordonnance", "ordonnance", "PDF ordonnance"]].map(([kind, file, label]) =>
+    ? [["cr", "compte-rendu", tr("consult.pdf_cr")], ["ordonnance", "ordonnance", tr("consult.pdf_ordonnance")]].map(([kind, file, label]) =>
         h("button", { class: "btn", onclick: async () => {
           try { download(await api(`/consultations/${id}/pdf?kind=${kind}`, { blob: true }), `${file}_${id}.pdf`); }
           catch (e) { flash(msg, e.message, "err"); }
         } }, label))
-    : [h("button", { class: "btn ghost", onclick: async () => { try { await save(); flash(msg, "Modifications enregistrées.", "ok"); } catch (e) { flash(msg, e.message, "err"); } } }, "Enregistrer"),
+    : [h("button", { class: "btn ghost", onclick: async () => { try { await save(); flash(msg, tr("consult.enregistre"), "ok"); } catch (e) { flash(msg, e.message, "err"); } } }, tr("commun.enregistrer")),
        h("button", { class: "btn", onclick: async () => {
-         if (!confirm("Valider cette consultation ? Le compte-rendu sera verrouillé. Vous pourrez ensuite y ajouter "
-           + "des compléments datés (résultats d'examens, informations reçues après la consultation).")) return;
+         if (!confirm(tr("consult.valider_confirmation"))) return;
          try { await save(); await api(`/consultations/${id}/validate`, { method: "POST" }); route(); } catch (e) { flash(msg, e.message, "err"); }
-       } }, "Relu — valider")];
+       } }, tr("consult.valider"))];
 
   const warnList = c.warnings || [];
   const warnings = warnList.length
     ? warnList.map((w) => h("div", { class: "note", role: "note" }, w))
-    : [h("p", { class: "good" }, "Chaque citation de l'IA a été retrouvée dans la transcription.")];
+    : [h("p", { class: "good" }, tr("consult.citations_ok"))];
 
   main.append(
     h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } },
-      "← Retour au dossier du patient"),
+      tr("consult.retour")),
     h("div", { class: "sheet" },
       h("article", { class: "paper" },
         h("div", { class: "page-head" },
-          h("h1", {}, "Consultation du " + fmtDate(c.created_at)),
+          h("h1", {}, tr("consult.titre", { date: fmtDate(c.created_at) })),
           h("div", { class: "row" },
             // Étape 11.4 : PDF du consentement recueilli au démarrage (absent pour les consultations d'avant).
             c.consentement_id && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",
-              title: "Consentement du patient (PDF)", "aria-label": "Ouvrir le consentement du patient (PDF)",
+              title: tr("consult.consentement_titre"), "aria-label": tr("consult.consentement_ouvrir"),
               onclick: () => ouvrirPdf(`/fichiers/${c.consentement_id}`, `consentement_${id}.pdf`)
-                .catch((e) => flash(msg, e.message, "err")) }, "📄 Consentement"),
-            h("span", { class: "tag " + c.status }, locked ? "Validée le " + fmtDate(c.validated_at) : "Brouillon à relire"))),
-        h("h3", { class: "section" }, "Compte-rendu"),
-        textField("Motif de consultation", cr, "motif_consultation", locked, "c-motif"),
+                .catch((e) => flash(msg, e.message, "err")) }, tr("consult.consentement")),
+            h("span", { class: "tag " + c.status }, locked ? tr("consult.validee_le", { date: fmtDate(c.validated_at) })
+              : tr("consult.a_relire")))),
+        h("h3", { class: "section" }, tr("consult.compte_rendu")),
+        textField(tr("consult.motif"), cr, "motif_consultation", locked, "c-motif"),
         // Ancien champ (comptes-rendus d'avant l'étape 7.2) : affiché seulement s'il existe ; le dossier patient le remplace.
-        cr.historique_medical && textField("Antécédents (ancien compte-rendu)", cr, "historique_medical", locked, "c-hist"),
-        listField("Symptômes", cr.symptomes, locked, "c-sympt"),
-        textField("Diagnostic présumé", cr, "diagnostic_presume", locked, "c-diag"),
-        h("h3", { class: "section" }, "Ordonnance"),
+        cr.historique_medical && textField(tr("consult.ancien_antecedents"), cr, "historique_medical", locked, "c-hist"),
+        listField(tr("consult.symptomes"), cr.symptomes, locked, "c-sympt"),
+        textField(tr("consult.diagnostic"), cr, "diagnostic_presume", locked, "c-diag"),
+        h("h3", { class: "section" }, tr("consult.ordonnance")),
         medsField(od.medicaments, locked),
-        listField("Examens à réaliser", od.examens_a_realiser, locked, "c-exam"),
-        textField("Recommandations", od, "recommandations_generales", locked, "c-reco"),
+        listField(tr("consult.examens"), od.examens_a_realiser, locked, "c-exam"),
+        textField(tr("consult.recommandations"), od, "recommandations_generales", locked, "c-reco"),
         locked && complementsField(c),
-        c.transcription && h("details", {}, h("summary", {}, "Transcription source"), h("div", { class: "transcript" }, c.transcription)),
+        // dir="auto" : la transcription garde le sens de sa langue (français dans une page en hébreu...).
+        c.transcription && h("details", {}, h("summary", {}, tr("consult.transcription")),
+          h("div", { class: "transcript", dir: "auto" }, c.transcription)),
         // Barre d'actions collante (étape 8.1) : toujours visible pendant la relecture d'un long compte-rendu.
         h("div", { class: "barre-actions" }, h("div", { class: "row" }, buttons, h("button", { class: "btn danger", onclick: async () => {
           // Validée = dossier médical : archivée (conservée, restaurable). Brouillon : supprimé définitivement.
-          if (!confirm(locked
-            ? "Archiver cette consultation validée ? Elle sera masquée mais conservée (dossier médical), restaurable depuis « Mon compte »."
-            : "Supprimer définitivement ce brouillon ?")) return;
+          if (!confirm(locked ? tr("consult.archiver_confirmation") : tr("consult.supprimer_brouillon"))) return;
           try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, locked ? "Archiver" : "Supprimer")), msg)),
-      h("aside", { class: "margin", "aria-label": "Contrôles de l'IA" },
-        h("h3", {}, "Contrôles de l'IA"), warnings,
-        h("p", { class: "who" }, `Brouillon généré par IA (${c.model || "?"}, prompt ${c.prompt_version || "?"}). Vous restez responsable du contenu.`))));
+        } }, locked ? tr("consult.archiver") : tr("commun.supprimer"))), msg)),
+      h("aside", { class: "margin", "aria-label": tr("consult.controles") },
+        h("h3", {}, tr("consult.controles")), warnings,
+        h("p", { class: "who" }, tr("consult.genere_par", { modele: c.model || "?", version: c.prompt_version || "?" })))));
 
   return c.patient_id;
 }

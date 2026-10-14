@@ -166,7 +166,7 @@ def test_every_key_used_exists_and_every_key_is_used():
 
 # Écrans traduits : il ne doit plus y rester de texte en dur. Étape 11.7 : connexion, menu, Réglages ; 11.8a : accueil
 # (rendez-vous, tâches) et fenêtre de rendez-vous ; 11.8b : agenda du mois ; 11.8c : fiche patient, formulaire du
-# dossier, enregistreur.
+# dossier, enregistreur ; 11.8d : consultation (compte-rendu, ordonnance, compléments).
 ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function renderReset(", "function choixLangueConnexion(",
                    "function champsProfil(", "function champTelephone(", "function renderShell(", "function compteMenu(",
                    "async function loadPatients(", "function age(", "async function viewReglages(",
@@ -175,17 +175,22 @@ ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function r
                    "function libelleJour(", "function dansCombien(", "function panneauTaches(", "async function viewAccueil(",
                    "function fenetreRdv(", "async function viewAgenda(",
                    "function formulairePatient(", "function rdvPatient(", "function resumeDossier(",
-                   "function bandeauAllergies(", "async function viewPatient(", "function recorderPane("]
+                   "function bandeauAllergies(", "async function viewPatient(", "function recorderPane(",
+                   "function listField(", "function medsField(", "function complementsField(", "async function viewConsultation("]
 
 
 def textes_en_dur(code: str) -> list[str]:
     code = re.sub(r"(?<![\w.$\"])tr\(\"[^\"]*\"", "tr(", code)  # les clés ne sont pas des textes
+    code = re.sub(r"console\.\w+\([^)]*\)", "", code)  # messages pour le développeur (console), jamais affichés
     litteraux = re.findall(r"\"((?:[^\"\\\n]|\\.)*)\"", code) + re.findall(r"`([^`]*)`", code)
     trouves = []
     for texte in litteraux:
         texte = re.sub(r"\$\{[^}]*\}", "", texte)
         if texte == "MedScribe":  # nom du produit : le même dans toutes les langues
             continue
+        if re.fullmatch(r"(\s*[a-z-]+\s*:\s*[^;:]+;?)+\s*", texte):  # style CSS (« text-align: center; padding: 3rem; »)
+            continue
+        texte = texte.replace("×", "")  # signe « retirer », pas une lettre accentuée
         # Accent, mot qui commence par une majuscule (« Réglages », « Mon compte ») ou ponctuation de phrase. Les classes
         # CSS, types et motifs de saisie (« [0-9]{11} », « 2[ABab] ») n'en ont pas.
         if re.search(r"[À-ÿ]", texte) or re.search(r"(?<![A-Za-z])[A-Z][a-z]{2,}", texte) or re.search(r"[a-z][.:!?] ", texte):

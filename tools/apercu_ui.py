@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -27,9 +28,24 @@ AFFICHAGES = ((1440, "light"), (1024, "light"), (800, "light"), (390, "light"), 
 PATIENTS = [("Bernard", "Louise", "F"), ("Moreau", "Hugo", "M"), ("Laurent", "Chloé", "F"), ("Garcia", "Nathan", "M"),
             ("Roux", "Emma", "F"), ("Fournier", "Léo", "M"), ("Girard", "Manon", "F")]
 TEXTE_CASSE = ("[object ", "undefined", "NaN")
-# Les rendez-vous de démonstration vont de 10 min avant à 1 h 50 après l'heure actuelle, et l'accueil ne montre que
-# ceux du jour : de 22 h 10 à 0 h 10, une partie tombe sur un autre jour et les parcours de l'accueil échouent.
-HEURE_LIMITE, HEURE_REPRISE = (22, 10), (0, 10)
+# Horloge de la démo : 10 h du matin, quelle que soit l'heure réelle (étape 11.8d). Les rendez-vous de démonstration
+# sont placés autour de « maintenant » et l'accueil ne montre que ceux du jour : le soir, une partie tombait sur le
+# lendemain et les parcours échouaient. Le serveur jetable (horloge de l'agenda, `agenda.maintenant`) et le navigateur
+# (horloge de Playwright) reçoivent le même décalage ; l'heure continue d'avancer normalement.
+HEURE_DEMO = 10
+# Lance le serveur de démo avec l'horloge de l'agenda décalée (le code de l'application n'est pas modifié).
+LANCEUR = """
+import sys
+from datetime import datetime, timedelta
+
+import uvicorn
+
+from app.routers import agenda
+
+decalage = timedelta(seconds=float(sys.argv[2]))
+agenda.maintenant = lambda fuseau: datetime.now(fuseau) + decalage
+uvicorn.run("app.main:app", port=int(sys.argv[1]), log_level="warning")
+"""
 # Clés des dictionnaires (étape 11.7) : une clé affichée telle quelle (« menu.reglages ») = traduction introuvable.
 CLES = list(json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8")))
 
@@ -56,14 +72,14 @@ def _port_libre() -> int:
         return s.getsockname()[1]
 
 
-def _demarrer_demo(dossier: Path) -> tuple[subprocess.Popen, str]:
+def _demarrer_demo(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen, str]:
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{(dossier / 'demo.db').as_posix()}", "DEMO_MODE": "true",
            "LLM_BACKEND": "stub", "REDIS_URL": "redis://127.0.0.1:1/0",  # Redis injoignable : limiteur en fail-open
            "AUDIO_TRAITEMENT_LOCAL": "true"}  # sans worker : l'audio enregistré est analysé dans la requête
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=RACINE, env=env, check=True,
                    capture_output=True)
     port = _port_libre()
-    serveur = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)], cwd=RACINE,
+    serveur = subprocess.Popen([sys.executable, "-c", LANCEUR, str(port), str(decalage.total_seconds())], cwd=RACINE,
                                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}/"
     for _ in range(60):
@@ -140,8 +156,7 @@ def _parcours(page, url: str):
             const d = new Date(Date.now() + min * 60000); d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
             return d.toISOString();
           };
-          // Resserrés sur 1 h 30 : ils restent dans la journée jusqu'à 22 h 10 (voir HEURE_LIMITE) ; plus étalés, ceux
-          // du soir passaient au lendemain et quittaient l'accueil (parcours en échec dès 20 h 20).
+          // Resserrés sur 1 h 30, autour de l'heure de la démo (HEURE_DEMO) : tous dans la journée.
           const rdvs = [[-10, { patient_id: id("Exemple") }, "Contrôle tension artérielle"],
             [30, { nom_libre: "M. Leroy (nouveau patient)" }, "Première consultation"],
             [60, { patient_id: id("Bernard") }, "Résultats de prise de sang"],
@@ -313,6 +328,14 @@ def _parcours(page, url: str):
         """Formulaire du dossier en hébreu (« עריכת התיק »)."""
         page.locator(".fiche-actions .btn", has_text="עריכת התיק").click()
         page.wait_for_selector("text=פרטים אישיים")
+
+    def consultation_hebreu():
+        """Étape 11.8d : écran de consultation en hébreu (compte-rendu, ordonnance, contrôles de l'IA)."""
+        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.wait_for_selector("text=היסטוריית ביקורים")
+        page.locator(".clist button").first.click()
+        page.wait_for_selector("text=בדיקות הבינה המלאכותית")
+        page.wait_for_selector("h3.section >> text=מרשם")
 
     def fenetre_rdv_hebreu():
         """Fenêtre « + תור » en hébreu ; elle reste ouverte pour vérifier que la déconnexion suivante la ferme."""
@@ -757,6 +780,7 @@ def _parcours(page, url: str):
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
+            ("consultation_hebreu", consultation_hebreu),
             ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
             ("connexion_arabe", connexion_arabe), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),
@@ -788,15 +812,12 @@ def main() -> int:
 
     sortie = Path(sys.argv[1] if len(sys.argv) > 1 else RACINE / "apercu_ui")
     sortie.mkdir(parents=True, exist_ok=True)
-    maintenant = time.localtime()
-    if not HEURE_REPRISE <= (maintenant.tm_hour, maintenant.tm_min) < HEURE_LIMITE:
-        print("Entre 22 h 10 et 0 h 10, les rendez-vous de démonstration débordent sur un autre jour et les parcours "
-              "de l'accueil échoueraient : relancez l'aperçu après 0 h 10.")
-        return 2
+    reel = datetime.now()
+    decalage = reel.replace(hour=HEURE_DEMO, minute=0, second=0, microsecond=0) - reel
     problemes = []
     # ignore_cleanup_errors : sous Windows, la base reste verrouillée un instant après l'arrêt du serveur.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        serveur, url = _demarrer_demo(Path(tmp))
+        serveur, url = _demarrer_demo(Path(tmp), decalage)
         try:
             with sync_playwright() as p:
                 navigateur = _navigateur(p, _son_de_test(Path(tmp)))
@@ -804,6 +825,7 @@ def main() -> int:
                     # Navigateur en français : l'écran de connexion suit la langue du navigateur (étape 11.7).
                     page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800},
                                                color_scheme=theme, locale="fr-FR")
+                    page.clock.install(time=datetime.now() + decalage)  # même heure que le serveur de démo
                     prefixe = f"{largeur}{'_sombre' if theme == 'dark' else ''}"
                     erreurs = []
                     page.on("pageerror", lambda e, erreurs=erreurs: erreurs.append(str(e)))

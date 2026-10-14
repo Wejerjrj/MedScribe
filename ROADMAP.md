@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **798 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **802 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8d** (écran de consultation en 6 langues) ; 11.1 à 11.7 et 11.8a à 11.8c (accueil, agenda, fiche patient) faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8e** (« Mon compte » en 6 langues) ; 11.1 à 11.7 et 11.8a à 11.8d (accueil, agenda, fiche patient, consultation) faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -940,7 +940,17 @@ Bloc B — Réglages et langues
     est français, comme le code postal et le RPPS (voir plus haut). 16 tests, 798 ✓ ; outil de captures : parcours
     `patient_hebreu` et `dossier_hebreu` ; aucune anomalie aux 5 affichages ; captures regardées (hébreu grand écran et
     téléphone, français).
-  - [ ] **11.8d Consultation** (enregistrement, consentement, compte-rendu, ordonnance, compléments).
+  - [x] **11.8d Consultation** (enregistrement, consentement, compte-rendu, ordonnance, compléments).
+    Fait : écran de consultation entier (analyse en cours, échec, titre et date, statut, bouton du consentement,
+    compte-rendu, symptômes, diagnostic, ordonnance avec recherche de médicaments, examens, recommandations, compléments
+    datés, transcription, barre d'actions et confirmations, contrôles de l'IA) : 52 phrases × 6 langues ; transcription
+    et compléments dans le sens de leur propre langue (`dir="auto"`). Le contenu rédigé par l'IA et ses avertissements
+    restent en français (11.9 et 11.8g). Détecteur de texte en dur affiné (signe « × », styles CSS, messages de la
+    console) sans l'affaiblir : il trouve toujours les 60 textes de l'ancien écran. **Outil de captures indépendant de
+    l'heure** : le serveur de démo jetable (horloge de l'agenda) et le navigateur (horloge de Playwright) vivent à 10 h
+    du matin, l'heure avançant normalement ; la garde « pas entre 22 h 10 et 0 h 10 » de 11.8b est retirée (elle
+    bloquait ce soir). Code de l'application inchangé. 4 tests, 802 ✓ ; parcours `consultation_hebreu` ; aucune
+    anomalie aux 5 affichages (lancé à 22 h 23) ; captures regardées.
   - [ ] **11.8e « Mon compte »** (photo, profil, archives).
   - [ ] **11.8f Chat de Jarvis** (boutons, confirmations, réglages de l'IA).
   - [ ] **11.8g Messages du serveur** (codes d'erreur traduits par l'interface), puis PDF, e-mails, et Jarvis qui

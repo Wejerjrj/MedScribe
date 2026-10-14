@@ -295,7 +295,7 @@ def _briefing(db, ctx, res, trace) -> tuple[bool, str]:
     rep = _n(res.get("reply", ""))
     manques = [nom for nom, ok in (("outil resume_patient", "resume_patient" in _outils(trace)),
                                    ("allergie", "penicilline" in rep), ("traitement de fond", "metformine" in rep),
-                                   ("brouillon en suspens", "brouillon" in rep or "non valid" in rep),
+                                   ("brouillon en suspens", re.search(r"brouillon|(non|pas|pas encore) valid", rep) is not None),
                                    ("rendez-vous", "rendez vous" in rep or "rdv" in rep),
                                    ("7 lignes au plus", _lignes(res.get("reply", "")) <= 7)) if not ok]
     return _ok(not manques, "briefing incomplet : " + ", ".join(manques))

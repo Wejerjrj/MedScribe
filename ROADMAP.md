@@ -619,6 +619,13 @@ Lot 2 — un vrai bras droit
   d'éval ; 4 scénarios d'éval (rappel lié à Dupont au prochain vendredi, rappel sans date ni patient, tâches du jour
   avec le retard, cocher la bonne tâche) ; parcours vérifiés par l'outil de captures (ajout, coche, tâche créée par
   Jarvis).
+  Mesure réelle (14/10, 24 messages : 4 scénarios des tâches + patientèle + briefing, ~0,31 $) : **23/24 brut,
+  24/24 après correction du correcteur** — l'unique échec était un faux négatif du script : le brouillon signalé
+  comme « consultation du 13/10 pas encore validée » (le correcteur n'acceptait que « brouillon » / « non validé » ;
+  élargi, avec un test sur cette réponse exacte). Rappel lié à Dupont au vendredi 16/10, abaisse-langues pour
+  aujourd'hui sans patient, tâches du jour avec « en retard » et sans la tâche faite ni celle de la semaine suivante,
+  bon rappel coché (« il vous reste : commander des gants »). **Aucun identifiant interne** dans les 24 réponses
+  (défaut de 10.8 : 3/3 sur la patientèle). ~0,013 $ par message.
 - [ ] **10.10** (proposé, après la phase 9) **Jarvis et l'agenda** : « Donne un rendez-vous à Dupont jeudi à 10 h »,
   « qu'est-ce que j'ai demain ? », « décale Mme Durand à 15 h » (avec les mêmes règles que 9.1).
 

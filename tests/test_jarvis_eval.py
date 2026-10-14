@@ -329,3 +329,12 @@ def test_checking_the_right_task_passes(claude):
     assert run(scenarios=[PAR_ID["tache-cocher"]])["details"][0]["ok"]
     claude.replies += [outils(("cocher_tache", {"tache_id": 2, "faite": True})), texte("Coché.")]
     assert not run(scenarios=[PAR_ID["tache-cocher"]])["details"][0]["ok"]
+
+
+def test_draft_described_as_not_yet_validated_passes(claude):
+    """Mesure réelle du 14/10 : le brouillon décrit sans le mot « brouillon » est bien signalé."""
+    claude.replies += [outils(("resume_patient", {"patient_id": 1})),
+                       texte("**Alice Durand** : allergie à la pénicilline, metformine.\n"
+                             "En suspens : une consultation du 13/10 n'est pas encore validée ; rendez-vous samedi.")]
+    detail = run(scenarios=[PAR_ID["resume-briefing"]])["details"][0]
+    assert detail["ok"], detail["raison"]

@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1 à 10.4). **467 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1 à 10.4). **464 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -532,9 +532,16 @@ Lot 1 — les mains de Jarvis
   patient, archivée ou d'un autre médecin → refus. Journal `jarvis_complement`. Écran : la consultation affichée se
   recharge et montre le complément. 15 tests ; 2 scénarios d'éval (la dernière parmi trois, seulement un brouillon) ;
   outil de captures : complément visible après la réponse de Jarvis.
-  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire, ~0,30 $ : 2 scénarios × 3).
+  Mesure réelle (14/10, 6 messages, ~0,46 $) : **6/6** — la dernière consultation parmi trois 3/3 (« n°3, du
+  04/09/2026 ; le compte-rendu d'origine n'a pas été modifié »), seulement un brouillon 3/3 (rien ajouté, explication
+  et solutions proposées). ⚠️ Coût en hausse : ~17 000 tokens d'entrée par message (les définitions d'outils
+  grossissent à chaque étape) → voir la proposition « cache de prompt » ci-dessous.
 - [ ] **10.5 Naviguer.** « Ouvre le dossier de Dupont », « montre sa dernière consultation », « ouvre l'agenda » :
   Jarvis change la page affichée.
+
+- [ ] **10.4 bis** (proposé par Claude) **Cache de prompt** : le prompt système et les 15 outils de Jarvis sont identiques
+  d'un appel à l'autre ; les mettre en cache (fonction de l'API Anthropic) diviserait leur coût d'environ 10 sur les
+  appels suivants (dans la même minute, et entre les tours d'un même message). À mesurer avant / après.
 
 Lot 2 — un vrai bras droit
 - [ ] **10.6 Parler à Jarvis.** Bouton micro dans le chat : le médecin parle, la transcription (Whisper local, déjà

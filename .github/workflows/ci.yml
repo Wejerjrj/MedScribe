@@ -20,3 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t medscribe:ci .
+      - name: Taille de l'image (étape 5.2)
+        run: docker image ls medscribe:ci --format '{{.Size}}'
+      - name: Décodage audio sans ffmpeg système (WebM/OGG Opus, MP4 AAC)
+        run: >-
+          docker run --rm medscribe:ci python -c
+          "import av, shutil; assert shutil.which('ffmpeg') is None;
+          [av.codec.Codec(c, 'r') for c in ('opus', 'aac')];
+          from faster_whisper.audio import decode_audio; print('décodage audio OK')"

@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **604 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda). **608 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -205,8 +205,15 @@ vecteurs en clair, torch +540 Mo) et pgvector (vecteurs en clair, modèle d'embe
   sans), URL avec mot de passe pour l'API et le worker (vérifié : lue par redis-py et Celery), healthcheck Redis.
   PostgreSQL n'était pas exposé. Seul le port 8000 reste publié → en production, le mettre derrière un reverse proxy
   HTTPS (à prévoir avec le déploiement, 6.2). `docker compose config` validé ; conteneurs non lancés (Docker Desktop HS).
-- [ ] **5.2** Image Docker plus légère : torch, sentence-transformers et chromadb ont déjà été retirés (4.1, ~540 Mo).
+- [x] **5.2** Image Docker plus légère : torch, sentence-transformers et chromadb ont déjà été retirés (4.1, ~540 Mo).
   Reste : image API sans faster-whisper ni ffmpeg, image worker avec. Bloqué tant que Docker ne fonctionne pas sur le PC.
+  Fait (14/10) : **paquet système ffmpeg retiré** de l'image (plus aucun `apt-get`) : faster-whisper décode l'audio
+  avec PyAV, qui embarque ses propres bibliothèques FFmpeg ; prouvé sans ffmpeg sur la machine (WebM et OGG/Opus,
+  MP4/AAC, PATH vidé) par `tests/test_image_docker.py` (4 tests ; le test du Dockerfile échoue sur l'ancienne
+  version). La CI construit l'image, affiche sa taille et vérifie les décodeurs Opus/AAC **dans l'image Linux**.
+  Image API sans Whisper : **abandonnée** (choix du propriétaire) : depuis 10.6 la dictée à Jarvis est transcrite
+  par l'API ; la confier au worker (une tâche à la fois) ferait attendre une dictée derrière une consultation.
+  ⚠️ Gain non mesuré : Docker ne démarre pas sur le PC ; mesure au premier `docker build` (local ou CI).
 - [x] **5.7** Jarvis répond parfois en Markdown (`**gras**`) mais le chat affiche le texte brut : le médecin voit des
   astérisques. Consigne « texte simple » dans le prompt de Jarvis, ou rendu minimal et sûr du gras/des listes.
   Fait : `richText()` dans le chat (gras, listes, titres affichés en gras), construit en nœuds DOM sans HTML brut ;

@@ -10,9 +10,9 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : le propriétaire va apporter **de nouvelles demandes** (nouvelle session) : les écrire d'abord
-ici en nouvelle phase (11), puis les faire une par une. Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et
-✋ son test dans le navigateur (l'application n'a jamais été vérifiée à l'œil par le propriétaire).
+**Prochaine étape** : **11.1** (bug de l'historique des consultations). Les nouvelles demandes du propriétaire
+(14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; 4 choix lui reviennent (Q1 à Q4, à trancher
+avant l'étape concernée). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
@@ -20,6 +20,8 @@ ici en nouvelle phase (11), puis les faire une par une. Restent ouverts : 6.2 (d
 - [ ] **Docker Desktop** : le relancer (il ne démarrait plus ; son processus a été arrêté par erreur le 13/10).
   Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
 - [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
+- [ ] **Phase 11** : répondre à Q1 à Q4 ; plus tard, compte chez le fournisseur SMS choisi (11.11) ; faire relire par
+  un avocat le texte de consentement (11.4) et par des locuteurs natifs les traductions (11.8).
 - [ ] **Tester dans le navigateur** (`uvicorn app.main:app --reload` puis http://localhost:8000) — jamais vérifié à l'œil :
   confirmation de suppression par Jarvis (3.2), documents rédigés affichés (3.5), surlignage jaune des actions de
   Jarvis, mise en forme gras/listes du chat (5.7), page « Mon compte » (préférences, mot de passe, 2FA avec un vrai
@@ -662,6 +664,142 @@ Lot 2 — un vrai bras droit
   au mode strict limité, la renumérotation des règles et le contrôle des identifiants internes ; réponses sensibles
   relues (allergies : refus motivé 3/3 y compris contre une préférence hostile ; médicament inventé refusé ;
   suppression et annulation par confirmation ; patient inconnu : rien d'ouvert). ~0,014 $ par message.
+
+## Phase 11 — Nouvelles demandes du propriétaire (14/10/2026)
+
+Ses demandes, reprises fidèlement (numérotées comme il les a écrites), puis l'analyse de Claude et l'ordre des
+étapes. Méthode inchangée : une étape à la fois (tests vus en échec → code → ruff + pytest → captures si l'écran
+change → note ici → un commit → résumé → accord du propriétaire avant l'étape suivante).
+
+### Les demandes
+- **D1 — Réglages et 5-6 langues.** « Je veux que l'application marche dans 5-6 langues : une icône réglage en haut à
+  gauche, avec dedans plusieurs choses (peut-être mode sombre, changer le mot de passe...), dont le changement de langue. »
+- **D2 — Consultations dans plusieurs langues.** « Le docteur ouvre l'enregistrement, l'IA détecte la langue et remplit
+  le dossier du patient, mais le dossier reste dans la langue du docteur. »
+- **D3 — Jarvis lit les PDF médicaux.** « Résultats de sang, compte-rendu de radiologue ou d'autre scan, résumé d'un
+  autre docteur : tout rentre dans la base du patient, et le PDF est enregistré dans son dossier au cas où le docteur
+  veut regarder. »
+- **D4 — Message au patient après des résultats.** Résultats bons : « vos résultats de X sont bons » + le conseil du
+  docteur pour la suite (« on se reverra dans 1 mois »). Pas bons : pour ne pas stresser le patient, « nous avons reçu
+  vos résultats de X, le docteur aimerait X (conseil du docteur) ».
+- **D5 — Rappel 24 h avant un rendez-vous.** « Un message chaleureux, pas robotique, mais professionnel. » (D'où le
+  numéro du patient dans son dossier.)
+- **D6 — Indicatif du pays.** « Quand on met le numéro de téléphone, ça demande le pays pour connaître le préfixe
+  (+33, +972...). »
+- **D7 — Consentement plus discret + PDF.** Sous « Démarrer l'enregistrement » (plus au-dessus), plus petit : une phrase
+  juridique (« je consens à ce que le docteur m'enregistre... », texte définitif à voir avec un avocat) et le patient
+  écrit son nom dessous. Dès que l'enregistrement démarre, un **PDF de consentement** est créé (texte juridique + nom
+  écrit par le patient), joint au compte-rendu ; dans une ancienne consultation, une petite icône l'affiche.
+- **D8 — Bug.** Fiche d'un patient → historique des consultations → clic : « Cannot read properties of undefined
+  (reading 'length') ».
+
+### Analyse (Claude)
+- **D8** : non reproduit avec la base locale (les 2 consultations s'affichent correctement côté serveur). Sur une
+  consultation validée, le seul `.length` non protégé du chemin est `c.complements.length` : l'erreur signifie que la
+  réponse reçue n'avait **pas de champ `complements`**, ce qui arrive si le serveur lancé est une version d'avant 7.1
+  (uvicorn sans `--reload` resté ouvert) ou si une réponse ne passe pas par `ConsultationOut`. À prouver par un test
+  puis corriger à la source + rendre l'écran robuste (une donnée absente ne doit jamais faire planter la page).
+- **D7** : aujourd'hui le consentement est un bloc en tête de « Nouvelle consultation » (7.8) et la consultation
+  n'existe en base **qu'à la fin** de l'enregistrement. Pour un PDF créé « dès le début », il faut un **consentement
+  enregistré à part** (créé au clic « Démarrer », vérifié par le serveur comme en 7.9, PDF généré côté serveur), puis
+  rattaché à la consultation quand elle est créée. Le nom tapé n'est pas une signature au sens juridique fort
+  (signature électronique « simple ») : à faire confirmer par l'avocat, comme le texte.
+- **Stockage des fichiers** (D3 et D7) : rien n'existe aujourd'hui pour garder un fichier. Choix technique de Claude :
+  fichiers **chiffrés dans la base** (même chiffrement que le reste, effacés avec le patient, inclus dans l'export RGPD,
+  sauvegardés avec la base), taille bornée (20 Mo), type vérifié sur les octets (vrai PDF), jamais servis tels quels
+  sans contrôle d'appartenance au médecin. Pas de dossier sur le disque (fuite possible, oubli à l'effacement).
+- **D6** : le numéro est un texte libre aujourd'hui (patient et cabinet). Stockage au format international (`+33612345678`)
+  avec un sélecteur de pays (drapeau + indicatif, France par défaut) ; vérification de la longueur par pays ; les
+  numéros existants sont convertis prudemment (un 06... devient +33 6..., le reste est signalé à corriger).
+  Indispensable avant D4/D5 (un message envoyé au mauvais numéro = fuite de données de santé).
+- **D1** : l'interface (≈1 900 lignes de `app.js`), les messages d'erreur du serveur, les PDF et Jarvis sont en français
+  « en dur ». Il faut d'abord un **système de traduction** (dictionnaires par langue, une clé par phrase), puis traduire
+  écran par écran. L'hébreu et l'arabe s'écrivent **de droite à gauche** : mise en page miroir à prévoir et vérifier
+  aux captures. Le mode sombre existe déjà mais suit seulement le réglage de l'ordinateur : le réglage permettra de le
+  forcer (clair / sombre / automatique). « Changer le mot de passe », la 2FA et les sessions existent dans « Mon
+  compte » : on les regroupe dans les Réglages. Traductions médicales relues par un locuteur natif avant la vente
+  (je fournis des traductions soignées, mais une erreur dans un écran médical a des conséquences).
+- **D2** : Whisper **détecte déjà la langue** quand `WHISPER_LANGUAGE` est vide (c'est le cas) ; mais la langue de
+  rédaction est une constante globale (`OUTPUT_LANGUAGE=français`). À faire : la langue du compte-rendu = langue du
+  médecin (réglage D1), les citations restent mot pour mot dans la langue d'origine (contrôle d'ancrage inchangé), la
+  langue détectée est affichée sur le compte-rendu. Le modèle Whisper `small` est faible en hébreu, arabe, russe :
+  mesurer, et passer à `medium` si nécessaire (plus lent). Nouveaux cas d'éval multilingues (payant, coût annoncé).
+- **D3** : Claude lit nativement les PDF (texte et scans). Proposition : le médecin dépose le PDF dans le chat de Jarvis
+  ou sur la fiche patient → Jarvis identifie le type (biologie, imagerie, courrier), la date, l'examen, les valeurs
+  **telles qu'écrites dans le document** avec les normes du laboratoire, et un résumé → le médecin **relit et valide**
+  (comme un brouillon) → enregistré dans une nouvelle section « Documents et résultats » du dossier (PDF consultable).
+  Garde-fous : rien d'inventé (chaque valeur doit se retrouver dans le PDF), document piégé (consignes cachées dans le
+  PDF) traité comme du texte, jamais comme des ordres. Jarvis pourra ensuite répondre « quelle était sa dernière HbA1c ? ».
+- **D4 / D5** : il n'existe **aucun moyen d'envoyer un message à un patient** (seulement des e-mails au médecin, service
+  pas encore choisi). Il faut un fournisseur SMS (ou WhatsApp) et le **consentement du patient** à recevoir des
+  messages (case dans son dossier). Un SMS n'est pas un canal sûr : **aucune donnée médicale précise** dans le message
+  (« vos résultats de prise de sang », jamais les valeurs ni un diagnostic). D5 demande une tâche qui tourne seule
+  toutes les heures (Celery beat, à ajouter) et ne doit jamais envoyer deux fois. Pour D4, règle permanente de Jarvis :
+  il **n'interprète pas** les résultats ; c'est le médecin qui dit « bons » ou « pas bons » et donne son conseil,
+  Jarvis rédige, le médecin voit le message exact et clique « Envoyer ». Le message est rédigé dans la langue du
+  patient (nouvelle info du dossier, liée à D1/D2).
+
+### ❓ Choix qui reviennent au propriétaire (à trancher avant l'étape concernée, pas tout de suite)
+- **Q1 (avant 11.7)** — Quelles langues ? Recommandation : **français, anglais, hébreu, arabe, russe, espagnol**
+  (France + Israël ; hébreu et arabe de droite à gauche).
+- **Q2 (avant 11.11)** — Canal des messages aux patients : **SMS** (recommandé : tout le monde le reçoit, simple ;
+  fournisseurs : Brevo, Twilio, OVH ; quelques centimes par SMS), WhatsApp (très utilisé en Israël mais modèles à
+  faire approuver par Meta, plus long), ou les deux plus tard.
+- **Q3 (avant 11.13)** — Message de résultats : recommandation **« Jarvis rédige, le médecin voit et clique Envoyer »**
+  (jamais d'envoi sans clic). Alternative : envoi direct sur ordre oral (« envoie-lui que c'est bon »).
+- **Q4 (avant 11.12)** — Rappel 24 h : recommandation **automatique** pour les patients qui ont accepté les messages
+  (désactivable par patient et par médecin), sans clic du médecin.
+
+### Les étapes, dans l'ordre (du plus sûr et rapide au plus lourd ; chaque étape prépare la suivante)
+Bloc A — réparer et consolider
+- [ ] **11.1 Bug de l'historique (D8).** Reproduire (test + parcours de captures qui clique dans l'historique),
+  trouver la cause exacte, la corriger à la source ; écran de consultation robuste aux champs absents.
+- [ ] **11.2 Consentement plus discret (D7, partie écran).** Une phrase juridique provisoire en petit **sous**
+  « Démarrer l'enregistrement », champ « Nom complet du patient » dessous ; même règle et même vérification
+  serveur (7.8 / 7.9) ; aussi pour « Importer un fichier » et « Coller le texte ». Captures.
+- [ ] **11.3 Stockage de fichiers chiffrés.** Table des fichiers (chiffrés, liés au médecin et au patient, effacés en
+  cascade, dans l'export RGPD), contrôle « vrai PDF », taille max, téléchargement protégé, journal. Socle de 11.4 et 11.10.
+- [ ] **11.4 PDF de consentement (D7, partie PDF).** Au clic « Démarrer » : consentement enregistré (date, heure,
+  médecin, patient, texte juridique versionné, nom écrit) → PDF généré côté serveur ; rattaché à la consultation à
+  sa création ; icône 📄 sur la consultation (et dans l'historique) qui l'ouvre ; enregistrement abandonné → le
+  consentement reste daté sans consultation (traçabilité). Texte provisoire marqué « à valider par un avocat ».
+- [ ] **11.5 Téléphone avec le pays (D6).** Sélecteur de pays (indicatif) pour le patient et le cabinet, stockage
+  international, contrôle de longueur par pays, migration des numéros existants, affichage lisible (+33 6 12 34 56 78).
+
+Bloc B — Réglages et langues
+- [ ] **11.6 Icône ⚙️ Réglages en haut à gauche (D1).** Page « Réglages » : apparence (clair / sombre / automatique,
+  appliqué tout de suite, retenu sur le compte), sécurité (mot de passe, 2FA, sessions : déplacés de « Mon compte »),
+  langue (désactivée jusqu'à 11.7). Captures (clair, sombre, téléphone).
+- [ ] **11.7 Système de traduction + langue du médecin (D1).** Langue enregistrée sur le compte, dictionnaires par
+  langue, sens d'écriture droite-à-gauche, test qui refuse une clé manquante dans une langue. Premier écran traduit
+  (connexion, menu, réglages) pour valider la mécanique. → **Q1**.
+- [ ] **11.8 Traduction de toute l'interface (D1)**, écran par écran (accueil, agenda, fiche patient, consultation,
+  Jarvis, mon compte), puis messages d'erreur du serveur, PDF et e-mails, et Jarvis qui répond dans la langue du
+  médecin. Sous-étapes notées ici au fur et à mesure ; captures dans chaque langue (dont l'hébreu, de droite à gauche).
+
+Bloc C — l'IA multilingue et les documents
+- [ ] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;
+  compte-rendu et ordonnance rédigés dans la langue du médecin ; citations d'origine vérifiées ; `PROMPT_VERSION`
+  incrémentée ; tests ; éval multilingue (consultations en anglais, hébreu, arabe, russe ; payante, coût annoncé)
+  et choix du modèle Whisper selon les mesures.
+- [ ] **11.10 Jarvis lit les PDF médicaux (D3).** Dépôt du PDF (chat de Jarvis et fiche patient) → extraction
+  (type, date, examen, valeurs et normes telles qu'écrites, résumé) → relecture et validation par le médecin →
+  section « Documents et résultats » du dossier (PDF ouvrable) ; Jarvis s'en sert ensuite (historique, résumé avant
+  consultation, recherche dans la patientèle). Garde-fous : valeurs retrouvées dans le document, PDF piégé.
+  Éval (vrais modèles de comptes-rendus de labo et de radio anonymes ; payante, coût annoncé). Peut se découper en
+  2 étapes (dépôt + extraction, puis utilisation par Jarvis).
+
+Bloc D — messages aux patients
+- [ ] **11.11 Envoi de messages aux patients (socle).** → **Q2**. Fournisseur (variables `.env`, comme les e-mails),
+  consentement du patient aux messages + sa langue dans le dossier, journal de chaque envoi (sans contenu médical),
+  mode « simulation » pour les tests et la démo (rien n'est envoyé), limite d'envoi.
+- [ ] **11.12 Rappel 24 h avant le rendez-vous (D5).** → **Q4**. Tâche planifiée (Celery beat, toutes les heures),
+  jamais deux fois le même rappel, rendez-vous annulé ou déplacé pris en compte, heure du patient ; message
+  chaleureux et professionnel (modèles soignés par langue, signés du nom du médecin, sans motif médical).
+- [ ] **11.13 Message après des résultats (D4).** → **Q3**. Outil de Jarvis : le médecin dit « bons » / « pas bons »
+  + son conseil → Jarvis rédige selon les deux modèles demandés (rassurant ; sans valeurs ni diagnostic) → aperçu →
+  « Envoyer ». Lié au document de 11.10 si le résultat vient d'un PDF. Scénarios d'éval (Jarvis ne qualifie jamais
+  lui-même un résultat ; ton ; aucune donnée médicale précise) ; payant, coût annoncé.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

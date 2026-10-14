@@ -440,6 +440,38 @@ def _parcours(page, url: str):
             page.locator(".jarvis-fab").evaluate("b => b.click()")
         page.wait_for_selector(".jarvis-resultats")
 
+    def taches():
+        """Étape 10.9 : ajouter une tâche depuis l'accueil, puis la cocher (elle reste barrée jusqu'au lendemain)."""
+        accueil_propre()
+        texte = f"Rappeler M. Dupont pour ses résultats ({page.evaluate('Date.now()')})"  # unique à chaque largeur
+        page.fill("#tache-texte", texte)
+        page.locator(".tache-ajout button[type=submit]").click()
+        ligne = page.locator(".tache", has_text=texte)
+        ligne.wait_for()
+        ligne.locator("input[type=checkbox]").check()
+        page.locator(".tache.faite", has_text=texte).wait_for()
+
+    def jarvis_tache():
+        """Tâche créée par Jarvis alors que l'accueil est affiché : elle y apparaît sans recharger la page."""
+        import json
+
+        accueil_propre()
+        texte = f"Commander des abaisse-langues ({page.evaluate('Date.now()')})"
+        tid = page.evaluate(f"""async () => (await (await fetch("/api/taches", {{ method: "POST",
+          headers: {{ Authorization: "Bearer " + sessionStorage.getItem("ms_token"), "Content-Type": "application/json" }},
+          body: JSON.stringify({{ texte: {json.dumps(texte)}, echeance: new Date().toLocaleDateString("sv-SE") }})
+        }})).json()).id""")
+        reponse = {"status": "action", "reply": "C'est noté pour aujourd'hui.", "action": "creer_tache",
+                   "payload": {"tache_id": tid}, "actions": [{"action": "creer_tache", "payload": {"tache_id": tid}}]}
+        page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                      body=json.dumps(reponse)))
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.fill(".jarvis-input input[type=text]", "Rappelle-moi de commander des abaisse-langues")
+        page.locator(".jarvis-send").click()
+        page.locator(".tache", has_text=texte).wait_for()
+        page.unroute("**/api/copilot/chat")
+
     def jarvis_dictee():
         """Étape 10.6 : 🎤 → faux micro (1,5 s de son puis silence) → arrêt automatique → transcription (démo) →
         le texte arrive dans le champ, sans être envoyé (le médecin relit d'abord)."""
@@ -474,7 +506,7 @@ def _parcours(page, url: str):
 
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
             ("patient", patient), ("modifier", modifier),
-            ("consultation", consultation), ("retour_accueil", retour_accueil),
+            ("consultation", consultation), ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),
@@ -484,6 +516,7 @@ def _parcours(page, url: str):
             ("jarvis_confirme", jarvis_confirme), ("jarvis_ordonnance", jarvis_ordonnance),
             ("jarvis_complement", jarvis_complement), ("jarvis_navigation", jarvis_navigation),
             ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis_patientele", jarvis_patientele),
+            ("jarvis_tache", jarvis_tache),
             ("jarvis_dictee", jarvis_dictee),
             ("jarvis_reglages", jarvis_reglages), ("jarvis", jarvis)]
 

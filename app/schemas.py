@@ -344,6 +344,33 @@ class ProchainsOut(BaseModel):
     rendez_vous: list[RdvOut]
 
 
+# ---------- Tâches (étape 10.9) ----------
+class TacheIn(BaseModel):
+    texte: str = Field(min_length=1, max_length=300)
+    echeance: date
+    patient_id: int | None = None
+
+    @field_validator("texte", mode="before")
+    @classmethod
+    def _sans_blancs(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+
+class TacheFaiteIn(BaseModel):
+    faite: bool
+
+
+class TacheOut(BaseModel):
+    id: int
+    texte: str
+    echeance: date
+    patient_id: int | None
+    patient: str | None  # « Jean DUPONT »
+    faite: bool
+    en_retard: bool  # à faire, échéance passée
+    libelle: str  # « Aujourd'hui », « Demain », « Vendredi 16 octobre »
+
+
 class AuditOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     action: str

@@ -29,7 +29,12 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - Front : `app/static/app.js`, JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte.
 - Agenda (`app/routers/agenda.py`) : rendez-vous stockés en **UTC** ; le navigateur envoie son fuseau (`?fuseau=`,
   le PC de dev est à l'heure d'Israël !) et des heures exactes (`toISOString`) ; « aujourd'hui » se calcule dans ce
-  fuseau (Paris par défaut). Ne jamais comparer des heures sans fuseau.
+  fuseau (Paris par défaut). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par
+  `agenda.maintenant(fuseau)` (agenda, tâches `app/routers/taches.py`, date du jour de Jarvis) : une seule horloge,
+  fixée dans les tests.
+- Réponses de Jarvis : jamais d'identifiant interne (« ID 3 », « n°12 ») écrit au médecin (règle 11) ; l'éval le
+  refuse dans tous les scénarios (`IDENTIFIANT_INTERNE`). Une action de Jarvis qui porte `patient_id` dans son payload
+  emmène le médecin sur ce dossier : ne pas en mettre pour une action qui ne doit pas naviguer (tâche, recherche).
 
 ## Invariants à respecter
 - Isolation par médecin : tout accès passe par `get_patient_or_404` / `_get_consultation` (même 404 qu'un id inexistant).

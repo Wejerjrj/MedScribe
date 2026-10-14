@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lot 1 fait, 10.6, 10.7 et 10.8 faits). **528 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lots 1 et 2 faits). **563 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape : 10.9 (rappels et tâches), puis 10.10 (Jarvis et l'agenda)**
+**Prochaine étape : 10.10 (Jarvis et l'agenda)**
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -603,9 +603,22 @@ Lot 2 — un vrai bras droit
   perdus de vue : Marie seule, avec la date ; diabétiques : Luc seul, Paul jamais déclaré diabétique, Jarvis prévient
   qu'un patient sous antidiabétique sans diagnostic écrit n'apparaît pas et propose de chercher par médicament.
   ~0,016 $ par message. Détail à surveiller : 1 fois sur 9, l'ID interne (« ID 3 ») est apparu dans la réponse.
-- [ ] **10.9 Rappels et tâches.** « Rappelle-moi de rappeler M. Dupont pour ses résultats vendredi » : tâche datée
+- [x] **10.9 Rappels et tâches.** « Rappelle-moi de rappeler M. Dupont pour ses résultats vendredi » : tâche datée
   (liée au patient si cité), affichée sur l'accueil à côté des rendez-vous, cochable ; Jarvis peut lister les
   tâches du jour.
+  Fait : table `taches` (texte chiffré, échéance, patient facultatif, `faite_le`) + migration `e1f2a3b4c5d6`
+  (montée / descente / `alembic check` vérifiés). API `/api/taches` (lister, créer, cocher / décocher, supprimer) dans
+  le fuseau de l'appareil : en retard, « Aujourd'hui », « Demain » ; une tâche cochée reste barrée jusqu'au lendemain
+  (clic par erreur rattrapable) ; tâches d'un patient archivé masquées, supprimées avec son dossier, incluses dans son
+  export ; journal `tache_create/update/delete`. Accueil : bloc « Tâches » à droite des rendez-vous (dessous sur écran
+  étroit), case à cocher, ✕, ajout rapide (texte + date). Jarvis : `creer_tache`, `lister_taches`, `cocher_tache`
+  (stricts ; l'accueil affiché se met à jour) ; le résumé d'un patient (10.7) montre ses tâches à faire ; la date du
+  jour donnée à Jarvis porte le jour de la semaine (« vendredi » se calcule sans erreur) et vient de la même horloge
+  que l'agenda. **Défaut de 10.8 corrigé** : règle 11 (prompt v3.7) : jamais d'identifiant interne (« ID 3 »,
+  « n°12 ») écrit au médecin, et l'éval le refuse désormais dans **tous** les scénarios. 30 tests + 5 tests du script
+  d'éval ; 4 scénarios d'éval (rappel lié à Dupont au prochain vendredi, rappel sans date ni patient, tâches du jour
+  avec le retard, cocher la bonne tâche) ; parcours vérifiés par l'outil de captures (ajout, coche, tâche créée par
+  Jarvis).
 - [ ] **10.10** (proposé, après la phase 9) **Jarvis et l'agenda** : « Donne un rendez-vous à Dupont jeudi à 10 h »,
   « qu'est-ce que j'ai demain ? », « décale Mme Durand à 15 h » (avec les mêmes règles que 9.1).
 

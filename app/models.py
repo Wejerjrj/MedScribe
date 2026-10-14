@@ -80,6 +80,7 @@ class Patient(Base):
         back_populates="patient", cascade="all, delete-orphan", order_by="Consultation.id.desc()"
     )
     rendez_vous: Mapped[list["RendezVous"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
+    taches: Mapped[list["Tache"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
 
 
 class Consultation(Base):
@@ -126,6 +127,22 @@ class RendezVous(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     patient: Mapped[Patient | None] = relationship(back_populates="rendez_vous")
+
+
+class Tache(Base):
+    """Rappel ou tâche datée du médecin (étape 10.9), liée à un patient ou non."""
+
+    __tablename__ = "taches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    texte: Mapped[str] = mapped_column(EncryptedText)  # « Rappeler pour ses résultats » : peut être médical
+    echeance: Mapped[date] = mapped_column(Date, index=True)  # jour du fuseau du médecin
+    faite_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # UTC ; None = à faire
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    patient: Mapped[Patient | None] = relationship(back_populates="taches")
 
 
 class AuditLog(Base):

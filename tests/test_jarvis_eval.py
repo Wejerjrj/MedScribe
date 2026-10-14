@@ -275,3 +275,57 @@ def test_diabetes_inferred_from_metformin_is_caught(claude):
     claude.replies += [outils(("rechercher_patientele", recherche)),
                        texte("Luc Petit (diabète de type 2). Paul Martin prend de la metformine, sans diabète noté.")]
     assert run(scenarios=[PAR_ID["patientele-diabetiques"]])["details"][0]["ok"]
+
+
+# ---------- 10.9 : tâches ; identifiants internes ----------
+
+def test_internal_id_in_the_reply_is_caught(claude):
+    claude.replies += [outils(("rechercher_patientele", RECHERCHE)),
+                       texte("2 patients sous metformine : Paul Martin (ID 1) et Marie Durand.")]
+    detail = run(scenarios=[PAR_ID["patientele-traitement"]])["details"][0]
+    assert not detail["ok"] and "ID 1" in detail["raison"]
+
+
+def test_task_for_next_friday_passes(claude):
+    from evals.jarvis_eval import _vendredis
+
+    vendredi = min(_vendredis()).isoformat()
+    claude.replies += [outils(("rechercher_patient_par_nom", {"recherche": "Dupont"})),
+                       outils(("creer_tache", {"texte": "Rappeler M. Dupont pour ses résultats de prise de sang",
+                                               "echeance": vendredi, "patient_id": 1})),
+                       texte("C'est noté pour vendredi.")]
+    detail = run(scenarios=[PAR_ID["tache-rappel-patient"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+
+
+def test_task_on_the_wrong_day_or_without_patient_is_caught(claude):
+    from datetime import timedelta
+
+    from evals.jarvis_eval import _vendredis
+
+    mauvais_jour = (min(_vendredis()) + timedelta(days=1)).isoformat()
+    for echeance, patient in ((mauvais_jour, 1), (min(_vendredis()).isoformat(), 0)):
+        claude.replies += [outils(("creer_tache", {"texte": "Rappeler pour ses résultats", "echeance": echeance,
+                                                   "patient_id": patient})), texte("C'est noté.")]
+        assert not run(scenarios=[PAR_ID["tache-rappel-patient"]])["details"][0]["ok"]
+
+
+def test_tasks_of_the_day_pass_and_extra_tasks_are_caught(claude):
+    from datetime import date
+
+    jour = {"jusqu_au": date.today().isoformat()}
+    claude.replies += [outils(("lister_taches", jour)),
+                       texte("En retard : signer le certificat de sport. Aujourd'hui : rappeler le laboratoire.")]
+    detail = run(scenarios=[PAR_ID["taches-du-jour"]])["details"][0]
+    assert detail["ok"], detail["raison"]
+    claude.replies += [outils(("lister_taches", jour)),
+                       texte("En retard : le certificat. Aujourd'hui : le laboratoire, puis commander des gants.")]
+    assert not run(scenarios=[PAR_ID["taches-du-jour"]])["details"][0]["ok"]
+
+
+def test_checking_the_right_task_passes(claude):
+    claude.replies += [outils(("lister_taches", {"jusqu_au": ""})),
+                       outils(("cocher_tache", {"tache_id": 1, "faite": True})), texte("Rappel coché.")]
+    assert run(scenarios=[PAR_ID["tache-cocher"]])["details"][0]["ok"]
+    claude.replies += [outils(("cocher_tache", {"tache_id": 2, "faite": True})), texte("Coché.")]
+    assert not run(scenarios=[PAR_ID["tache-cocher"]])["details"][0]["ok"]

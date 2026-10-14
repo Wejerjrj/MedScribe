@@ -118,6 +118,24 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .badge.suivant { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .vide { text-align: center; padding: 1.5rem 1rem; }
 .vide p { margin: .2rem 0; }
+/* Accueil : rendez-vous et tâches côte à côte (étape 10.9), l'un sous l'autre sur écran étroit */
+.accueil-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 1rem; align-items: start; max-width: 1220px; }
+.accueil-grille > .panel { margin: 0; }
+.accueil-grille .rdv-panel { max-width: none; }
+.taches { list-style: none; margin: 0 0 .75rem; padding: 0; }
+.tache { display: flex; align-items: flex-start; gap: .6rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.tache input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: .15rem 0 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+.tache-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.tache-txt .who { font-size: .8rem; margin: .1rem 0 0; }
+.tache.retard .tache-txt .who { color: var(--danger); font-weight: 600; }
+.tache.faite .tache-txt > span:first-child { text-decoration: line-through; color: var(--muted); }
+.tache-suppr { background: none; border: 0; color: var(--muted); cursor: pointer; padding: .1rem .3rem; border-radius: 6px; }
+.tache-suppr:hover, .tache-suppr:focus-visible { color: var(--danger); background: var(--bg); }
+.tache-ajout { display: flex; gap: .4rem; flex-wrap: wrap; }
+.tache-ajout input[type=text] { flex: 1 1 100%; min-width: 0; }
+.tache-ajout input[type=date] { flex: 1 1 0; width: auto; min-width: 0; }
+.tache-ajout button { flex: none; }
+.taches-panel .msg:empty { display: none; }
 
 /* Agenda : calendrier du mois (étape 9.3) */
 .cal-tete { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
@@ -254,6 +272,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .complement { white-space: pre-wrap; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 0 6px 6px 0; padding: .5rem .75rem; margin-bottom: .5rem; }
 
 @media (max-width: 1100px) {
+  .accueil-grille { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
   .fiche { grid-template-columns: minmax(0, 1fr); }
   .fiche-droite { position: static; }
 }

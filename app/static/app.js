@@ -406,9 +406,40 @@ function dansCombien(ms) {
   return `Dans ${hres} h${reste ? " " + String(reste).padStart(2, "0") : ""}`;
 }
 
+// Tâches et rappels (étape 10.9), à côté des rendez-vous : cochées, elles restent barrées jusqu'au lendemain.
+function panneauTaches(taches) {
+  const msg = h("p", { class: "msg", role: "alert" });
+  const agir = async (url, options) => {
+    try { await api(avecFuseau(url), options); route(); } catch (e) { flash(msg, e.message, "err"); }
+  };
+  const texte = h("input", { type: "text", id: "tache-texte", maxLength: 300, required: true,
+    placeholder: "Ex. : rappeler M. Dupont", "aria-label": "Nouvelle tâche" });
+  const echeance = h("input", { type: "date", id: "tache-date", required: true, value: new Date().toLocaleDateString("sv-SE"),
+    "aria-label": "Échéance" });
+  const ligne = (t) => h("li", { class: "tache" + (t.faite ? " faite" : "") + (t.en_retard ? " retard" : "") },
+    h("input", { type: "checkbox", checked: t.faite, "aria-label": (t.faite ? "Remettre à faire : " : "Fait : ") + t.texte,
+      onchange: (e) => agir("/taches/" + t.id, { method: "PATCH", json: { faite: e.target.checked } }) }),
+    h("div", { class: "tache-txt" }, h("span", {}, t.texte),
+      h("span", { class: "who" }, t.en_retard ? "En retard · " + t.libelle : t.libelle,
+        t.patient && [" · ", h("a", { href: "#/p/" + t.patient_id }, t.patient)])),
+    h("button", { type: "button", class: "tache-suppr", title: "Supprimer", "aria-label": "Supprimer la tâche : " + t.texte,
+      onclick: () => agir("/taches/" + t.id, { method: "DELETE" }) }, "✕"));
+  const restantes = taches.filter((t) => !t.faite).length;
+  return h("section", { class: "panel taches-panel" },
+    h("div", { class: "rdv-tete" }, h("div", {}, h("h3", {}, "Tâches"),
+      h("p", { class: "who" }, restantes ? `${restantes} à faire` : "Rien à faire"))),
+    taches.length ? h("ul", { class: "taches" }, taches.map(ligne))
+      : h("p", { class: "who" }, "Ajoutez vos rappels ici, ou demandez à Jarvis\u00a0: «\u00a0Rappelle-moi de rappeler M. Dupont vendredi\u00a0»."),
+    h("form", { class: "tache-ajout", onsubmit: (e) => {
+      e.preventDefault();
+      agir("/taches", { method: "POST", json: { texte: texte.value.trim(), echeance: echeance.value } });
+    } }, texte, echeance, h("button", { class: "btn small", type: "submit" }, "Ajouter")),
+    msg);
+}
+
 async function viewAccueil(main) {
   const jour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const p = await api(avecFuseau("/rdv/prochains"));
+  const [p, taches] = await Promise.all([api(avecFuseau("/rdv/prochains")), api(avecFuseau("/taches"))]);
   const maintenant = Date.now();
   const enCours = (r) => new Date(r.debut).getTime() <= maintenant && maintenant < new Date(r.fin).getTime();
   const suivant = p.rendez_vous.find((r) => new Date(r.debut).getTime() > maintenant);
@@ -437,7 +468,7 @@ async function viewAccueil(main) {
 
   const ajouter = h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: p.jour }) }, "+ Rendez-vous");
   main.append(enTete(`Bonjour Dr ${me.full_name}`, jour.charAt(0).toUpperCase() + jour.slice(1)),
-    h("section", { class: "panel rdv-panel" },
+    h("div", { class: "accueil-grille" }, h("section", { class: "panel rdv-panel" },
       h("div", { class: "rdv-tete" },
         h("div", {}, h("h3", {}, "Prochains rendez-vous"),
           p.libelle && h("p", { class: "who" }, `${p.libelle} · ${p.rendez_vous.length} rendez-vous`)),
@@ -446,7 +477,8 @@ async function viewAccueil(main) {
         ? h("ol", { class: "frise" }, p.rendez_vous.map(carte))
         : h("div", { class: "vide" }, h("p", {}, "Aucun rendez-vous à venir."),
             h("p", { class: "who" }, "Ajoutez vos rendez-vous : ils s'afficheront ici, de l'heure actuelle jusqu'au soir, "
-              + "puis ceux du lendemain."))));
+              + "puis ceux du lendemain."))),
+      panneauTaches(taches)));
   // Les « En cours » / « Dans 25 min » restent justes : rafraîchissement chaque minute (sauf fenêtre ouverte).
   const rafraichir = () => {
     if (!["", "#", "#/"].includes(location.hash)) return;
@@ -1661,6 +1693,9 @@ function initJarvis() {
         const dossierAffiche = actions.some((a) => a.payload && (
           (a.action === "modifier_dossier" && a.payload.patient_id === activePatient)
           || (a.action === "ajouter_complement" && location.hash === "#/c/" + a.payload.consultation_id)));
+        // Tâche créée ou cochée par Jarvis (étape 10.9) : l'accueil affiché se met à jour.
+        const accueilAJour = ["", "#", "#/"].includes(location.hash)
+          && actions.some((a) => a.action === "creer_tache" || a.action === "cocher_tache");
         const notify = () => actions.forEach((a) => window.dispatchEvent(new CustomEvent("copilot-action", { detail: a })));
         const pid = res.payload && res.payload.patient_id;
         // Navigation demandée à Jarvis (étape 10.5) : adresse construite par le serveur, revérifiée ici.
@@ -1671,7 +1706,7 @@ function initJarvis() {
         } else if (pid && activePatient !== pid) {
           location.hash = "#/p/" + pid; // le médecin était sur un autre dossier : on l'emmène sur celui modifié
           setTimeout(notify, 500); // le temps que la page se charge avant le clignotement
-        } else if (dossierAffiche) {
+        } else if (dossierAffiche || accueilAJour) {
           route();
         } else {
           notify();

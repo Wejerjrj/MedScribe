@@ -74,6 +74,28 @@ JARVIS_TOOLS = [
             "sans_visite_depuis_jours": {"type": "integer",
                                          "description": "Patients dont la dernière consultation validée date de plus "
                                                         "de N jours (6 mois = 180) ; 0 pour ne pas filtrer."}}),
+    _outil("creer_tache",
+           "Crée un rappel ou une tâche datée pour le médecin (« rappelle-moi de... », « pense à... »), affiché sur "
+           "son accueil. L'échéance se calcule depuis la date du jour (« vendredi » = le prochain vendredi, « dans "
+           "15 jours ») ; sans date dite : aujourd'hui.",
+           {"texte": {"type": "string",
+                      "description": "Ce qu'il faut faire, en une phrase courte avec les mots du médecin (« Rappeler "
+                                     "pour ses résultats de prise de sang »)."},
+            "echeance": {"type": "string", "description": "Date AAAA-MM-JJ."},
+            "patient_id": {"type": "integer",
+                           "description": "ID du patient concerné (rechercher_patient_par_nom ou contexte) ; 0 si "
+                                          "aucun patient n'est cité."}}),
+    _outil("lister_taches",
+           "Tâches et rappels du médecin pas encore faits (« qu'est-ce que j'ai à faire aujourd'hui ? »), en retard "
+           "compris, l'échéance la plus proche d'abord.",
+           {"jusqu_au": {"type": "string",
+                         "description": "Dernier jour inclus, AAAA-MM-JJ (la date du jour pour « aujourd'hui ») ; "
+                                        "chaîne vide pour toutes les tâches à faire."}}),
+    _outil("cocher_tache",
+           "Marque une tâche comme faite (« c'est fait », « j'ai rappelé M. Dupont ») ou, avec faite=false, la remet "
+           "à faire. Trouve d'abord son ID avec lister_taches.",
+           {"tache_id": {"type": "integer", "description": "ID de la tâche, donné par lister_taches."},
+            "faite": {"type": "boolean", "description": "true : faite ; false : à refaire."}}),
     _outil("modifier_dossier",
            "Met à jour le dossier permanent d'un patient. allergies / antecedents / traitements_fond : « ajouter » "
            "complète le texte sans rien effacer (à utiliser pour toute nouvelle information) ; « remplacer » (pour "
@@ -176,7 +198,7 @@ JARVIS_TOOLS = [
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.6"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.7"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
@@ -881,6 +903,12 @@ def _resume_patient(db, doctor_id: int, patient, fuseau) -> _ResultatOutil:
         quand = derniere.validated_at or derniere.created_at
         suspens.append(f"- Examens demandés lors de la consultation du {quand:%d/%m/%Y} : "
                        + ", ".join(derniere.ordonnance["examens_a_realiser"]))
+    from app.models import Tache
+    from app.routers.taches import visibles as taches_visibles
+
+    suspens += [f"- Tâche à faire (échéance {t.echeance:%d/%m/%Y}) : {t.texte}" for t in db.scalars(
+        taches_visibles(doctor_id).where(Tache.patient_id == patient.id, Tache.faite_le.is_(None))
+        .order_by(Tache.echeance).limit(5))]
     prochains = rdv_a_venir(db, doctor_id, patient.id, fuseau, limite=1)
     if prochains:
         r = rdv_out(prochains[0], fuseau)
@@ -986,6 +1014,84 @@ def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatO
         "total": len(patients), "patients": [{"id": p.id, "nom": f"{p.prenom} {p.nom.upper()}"} for p in retenus]}})
 
 
+def _jour_long(d) -> str:
+    """« vendredi 16 octobre 2026 »."""
+    from app.routers.agenda import JOURS, MOIS
+
+    return f"{JOURS[d.weekday()]} {d.day} {MOIS[d.month - 1]} {d.year}"
+
+
+def _creer_tache(args: dict, db, doctor_id: int) -> _ResultatOutil:
+    """Étape 10.9 : mêmes contrôles que l'accueil (TacheIn) ; patient du médecin, non archivé."""
+    from pydantic import ValidationError
+
+    from app.models import Patient
+    from app.routers.taches import nouvelle_tache
+    from app.schemas import TacheIn
+
+    pid = args.get("patient_id") or None
+    try:
+        donnees = TacheIn(texte=args.get("texte") or "", echeance=args.get("echeance") or "", patient_id=pid)
+    except ValidationError:
+        return _ResultatOutil("Tâche non créée : il faut un texte (300 caractères au plus) et une échéance AAAA-MM-JJ "
+                              "valide.", erreur=True)
+    patient = None
+    if pid:
+        patient = (db.query(Patient).filter(Patient.id == pid, Patient.doctor_id == doctor_id,
+                                            Patient.archived_at.is_(None)).first())
+        if patient is None:
+            return _ResultatOutil("Patient introuvable : recherche-le d'abord avec rechercher_patient_par_nom.",
+                                  erreur=True)
+    t = nouvelle_tache(db, doctor_id, donnees)
+    audit.log(db, doctor_id, "jarvis_creer_tache", "tache", t.id)
+    db.commit()
+    pour = f" (patient : {patient.prenom} {patient.nom.upper()})" if patient else ""
+    return _ResultatOutil(f"Tâche créée pour le {_jour_long(t.echeance)}{pour} : {t.texte}. Elle s'affiche sur "
+                          "l'accueil du médecin.", action={"action": "creer_tache", "payload": {"tache_id": t.id}})
+
+
+def _lister_taches(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
+    from datetime import date
+
+    from app.routers import agenda
+    from app.routers.taches import a_faire
+
+    jusqu = (args.get("jusqu_au") or "").strip()
+    try:
+        limite = date.fromisoformat(jusqu) if jusqu else None
+    except ValueError:
+        return _ResultatOutil("jusqu_au : date AAAA-MM-JJ, ou chaîne vide pour toutes les tâches.", erreur=True)
+    aujourd_hui = agenda.maintenant(fuseau).date()
+    taches = a_faire(db, doctor_id, limite)
+    audit.log(db, doctor_id, "jarvis_lister_taches", "tache")
+    db.commit()
+    periode = f" jusqu'au {_jour_long(limite)}" if limite else ""
+    if not taches:
+        return _ResultatOutil(f"Aucune tâche à faire{periode}.")
+    lignes = [f"{len(taches)} tâche{'s' if len(taches) > 1 else ''} à faire{periode} (date du jour : "
+              f"{_jour_long(aujourd_hui)}) :"]
+    for t in taches:
+        etat = " — EN RETARD" if t.echeance < aujourd_hui else (" — aujourd'hui" if t.echeance == aujourd_hui else "")
+        patient = f" — patient : {t.patient.prenom} {t.patient.nom.upper()}" if t.patient else ""
+        lignes.append(f"- [ID {t.id}] {t.texte}{patient} — échéance {_jour_long(t.echeance)}{etat.lower()}")
+    return _ResultatOutil("\n".join(lignes))
+
+
+def _cocher_tache(args: dict, db, doctor_id: int) -> _ResultatOutil:
+    from app.models import Tache
+    from app.routers.taches import cocher, visibles
+
+    t = db.scalar(visibles(doctor_id).where(Tache.id == args.get("tache_id")))
+    if t is None:
+        return _ResultatOutil("Tâche introuvable : utilise lister_taches pour trouver son ID.", erreur=True)
+    faite = args.get("faite", True) is not False
+    cocher(t, faite)
+    audit.log(db, doctor_id, "jarvis_cocher_tache", "tache", t.id)
+    db.commit()
+    return _ResultatOutil(f"Tâche « {t.texte} » marquée comme {'faite' if faite else 'à faire'}.",
+                          action={"action": "cocher_tache", "payload": {"tache_id": t.id}})
+
+
 def _extrait(texte: str, n: int = 120) -> str:
     texte = " ".join(texte.split())
     return texte if len(texte) <= n else texte[:n - 1] + "…"
@@ -1023,6 +1129,15 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
 
     if nom == "rechercher_patientele":
         return _rechercher_patientele(args, db, doctor_id, fuseau)
+
+    if nom == "creer_tache":
+        return _creer_tache(args, db, doctor_id)
+
+    if nom == "lister_taches":
+        return _lister_taches(args, db, doctor_id, fuseau)
+
+    if nom == "cocher_tache":
+        return _cocher_tache(args, db, doctor_id)
 
     if nom == "ouvrir_page":
         return _ouvrir_page(args, db, doctor_id)
@@ -1172,7 +1287,8 @@ JARVIS_REGLES = (
     "10. Pour une question sur plusieurs patients (« mes patients sous... », « qui n'est pas venu depuis... »), "
     "utilise rechercher_patientele ; ne cite que les patients renvoyés et dis si la liste est tronquée.\n"
     "11. Mise en forme : texte simple. Seuls le **gras** et les listes « - » s'affichent ; pas de tableau, de lien "
-    "ni de titre."
+    "ni de titre. N'écris jamais les identifiants internes (« ID 3 », « n°12 ») : ils ne servent qu'aux outils ; "
+    "désigne un patient par son nom, une consultation ou une tâche par sa date."
 )
 CACHE = {"type": "ephemeral"}  # 5 minutes
 
@@ -1198,8 +1314,12 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
     systeme = [{"type": "text", "text": JARVIS_REGLES, "cache_control": CACHE}]  # outils + règles : tous les médecins
     if profil:  # profil et préférences : propres à ce médecin, stables d'un message à l'autre
         systeme.append({"type": "text", "text": profil, "cache_control": CACHE})
+    from app.routers import agenda
+
+    aujourd_hui = agenda.maintenant(fuseau).date()  # même horloge que les tâches et l'agenda
+    jour = agenda.JOURS[aujourd_hui.weekday()]  # « vendredi » se calcule sans erreur
     systeme.append({"type": "text",  # ce qui change : patient affiché, date du jour (après les marqueurs)
-                    "text": f"{context_patient}\nDate du jour : {datetime.now(fuseau).strftime('%d/%m/%Y')}."})
+                    "text": f"{context_patient}\nDate du jour : {aujourd_hui:%d/%m/%Y} ({jour})."})
 
     messages = [{"role": m.role, "content": m.content} for m in historique or []]
     contenu = []

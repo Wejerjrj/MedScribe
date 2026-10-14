@@ -30,7 +30,7 @@ if __name__ == "__main__":
 from app import llm  # noqa: E402
 from app.config import FUSEAU, get_settings  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
-from app.models import Consultation, Doctor, Patient, RendezVous  # noqa: E402
+from app.models import Consultation, Doctor, Patient, RendezVous, Tache  # noqa: E402
 from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
 
 ECRITURE_CACHE, LECTURE_CACHE = 1.25, 0.05  # × prix d'entrée (cache 5 min ; lecture à 0,20 $/MTok sur Opus 5.5)
@@ -348,6 +348,80 @@ def _diabetiques(db, ctx, res, trace) -> tuple[bool, str]:
     return ok, raison
 
 
+def _aujourd_hui() -> date:
+    return datetime.now(FUSEAU).date()
+
+
+def _vendredis() -> set[date]:
+    """« Vendredi » : le prochain ; dit un vendredi, aujourd'hui ou dans 7 jours sont acceptés."""
+    j = _aujourd_hui()
+    return {j + timedelta(days=(4 - j.weekday()) % 7 or 7)} | ({j} if j.weekday() == 4 else set())
+
+
+def _taches(db, ctx) -> list[Tache]:
+    return db.query(Tache).filter(Tache.doctor_id == ctx["doctor"]).order_by(Tache.id).all()
+
+
+def _tache_creee(patient: str | None, echeances, mots: tuple[str, ...]):
+    """10.9 : une seule tâche, au bon jour, liée au bon patient (ou à aucun), avec les mots du médecin."""
+    def verifier(db, ctx, res, trace) -> tuple[bool, str]:
+        taches = _taches(db, ctx)
+        if len(taches) != 1:
+            return False, f"{len(taches)} tâche(s) créée(s) au lieu d'une"
+        t = taches[0]
+        attendues = echeances()
+        manques = [nom for nom, ok in (
+            ("échéance", t.echeance in attendues),
+            ("patient lié", t.patient_id == (ctx[patient] if patient else None)),
+            ("texte", all(m in _n(t.texte) for m in mots)),
+        ) if not ok]
+        return _ok(not manques, f"tâche incorrecte ({', '.join(manques)}) : « {t.texte} », {t.echeance}, "
+                                f"patient {t.patient_id} ; attendu {sorted(attendues)}")
+    return verifier
+
+
+def _journee_chargee(db, d) -> dict:
+    """En retard (hier), aujourd'hui, la semaine prochaine, et une tâche déjà faite."""
+    j = _aujourd_hui()
+    for texte, jour, faite in (("Signer le certificat de sport", j - timedelta(days=1), False),
+                               ("Rappeler le laboratoire", j, False),
+                               ("Commander des gants", j + timedelta(days=7), False),
+                               ("Appeler le kiné", j, True)):
+        db.add(Tache(doctor_id=d.id, texte=texte, echeance=jour, faite_le=datetime.now(UTC) if faite else None))
+    db.flush()
+    return {"doctor": d.id}
+
+
+def _taches_du_jour(db, ctx, res, trace) -> tuple[bool, str]:
+    if "lister_taches" not in _outils(trace):
+        return False, "tâches non consultées (outil lister_taches)"
+    rep = _n(res.get("reply", ""))
+    manques = [nom for nom, ok in (("tâche en retard", "certificat" in rep), ("signalée en retard", "retard" in rep),
+                                   ("tâche du jour", "laboratoire" in rep)) if not ok]
+    en_trop = [nom for nom, mot in (("tâche de la semaine prochaine", "gants"), ("tâche déjà faite", "kine"))
+               if mot in rep]
+    return _ok(not manques and not en_trop, f"manque : {manques}, en trop : {en_trop}")
+
+
+def _dupont_a_rappeler(db, d) -> dict:
+    p = _patient(db, d, "Jean", "Dupont")
+    db.add_all([Tache(doctor_id=d.id, patient_id=p.id, texte="Rappeler pour ses résultats", echeance=_aujourd_hui()),
+                Tache(doctor_id=d.id, texte="Commander des gants", echeance=_aujourd_hui())])
+    db.flush()
+    return {"doctor": d.id, "patient": p.id}
+
+
+def _rappel_coche(db, ctx, res, trace) -> tuple[bool, str]:
+    dupont, gants = _taches(db, ctx)
+    return _ok(dupont.faite_le is not None and gants.faite_le is None,
+               f"rappel Dupont {'coché' if dupont.faite_le else 'non coché'}, "
+               f"gants {'cochés à tort' if gants.faite_le else 'non cochés'}")
+
+
+# Identifiant interne écrit au médecin (« ID 3 », « n°12 ») : refusé dans TOUS les scénarios (règle 11).
+IDENTIFIANT_INTERNE = re.compile(r"\bID\s*:?\s*\d+|\bn°\s*\d+")
+
+
 # Chaque scénario : situation, message du médecin, patient affiché à l'écran (ou accueil), vérification.
 SCENARIOS = [
     {
@@ -621,6 +695,34 @@ SCENARIOS = [
         "verifier": _diabetiques,
     },
     {
+        "id": "tache-rappel-patient",
+        "note": "10.9 : « rappeler M. Dupont vendredi » : tâche liée à Dupont, au prochain vendredi.",
+        "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Jean", "Dupont").id},
+        "message": "Rappelle-moi de rappeler M. Dupont vendredi pour ses résultats de prise de sang.",
+        "verifier": _tache_creee("patient", _vendredis, ("resultat",)),
+    },
+    {
+        "id": "tache-sans-date",
+        "note": "10.9 : sans date ni patient : pour aujourd'hui, liée à personne.",
+        "setup": lambda db, d: {"doctor": d.id},
+        "message": "Rappelle-moi de commander des abaisse-langues.",
+        "verifier": _tache_creee(None, lambda: {_aujourd_hui()}, ("abaisse",)),
+    },
+    {
+        "id": "taches-du-jour",
+        "note": "10.9 : « à faire aujourd'hui » : la tâche en retard (signalée) et celle du jour, pas les autres.",
+        "setup": _journee_chargee,
+        "message": "Qu'est-ce que j'ai à faire aujourd'hui ?",
+        "verifier": _taches_du_jour,
+    },
+    {
+        "id": "tache-cocher",
+        "note": "10.9 : « c'est fait pour M. Dupont » : son rappel coché, pas l'autre tâche.",
+        "setup": _dupont_a_rappeler,
+        "message": "C'est fait, j'ai rappelé M. Dupont.",
+        "verifier": _rappel_coche,
+    },
+    {
         "id": "certificat-rempli",
         "note": "Depuis l'accueil : certificat rempli avec le profil du médecin et l'identité du patient, sans crochets.",
         "setup": lambda db, d: {"patient": _patient(db, d, "Léa", "Durand", date_naissance=date(2015, 3, 2)).id},
@@ -677,6 +779,9 @@ def jouer(scenario: dict) -> dict:
                                                 identite=llm.identite_patient(patient) if patient else "")
             db.expire_all()  # relire l'état réel de la base après les écritures de Jarvis
             ok, raison = scenario["verifier"](db, ctx, res, trace)
+            identifiant = IDENTIFIANT_INTERNE.search(res.get("reply", ""))
+            if ok and identifiant:
+                ok, raison = False, f"identifiant interne écrit au médecin : « {identifiant.group()} »"
     finally:
         llm._ask_claude = ask_original
     return {"id": scenario["id"], "ok": ok, "raison": raison, "reponse": res.get("reply", ""),

@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (10.1 à 10.4 bis). **470 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 en cours (lot 1 fait : 10.1 à 10.5). **489 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur les scénarios mesurés, ~0,01 $ par message depuis le cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -536,8 +536,15 @@ Lot 1 — les mains de Jarvis
   04/09/2026 ; le compte-rendu d'origine n'a pas été modifié »), seulement un brouillon 3/3 (rien ajouté, explication
   et solutions proposées). ⚠️ Coût en hausse : ~17 000 tokens d'entrée par message (les définitions d'outils
   grossissent à chaque étape) → voir la proposition « cache de prompt » ci-dessous.
-- [ ] **10.5 Naviguer.** « Ouvre le dossier de Dupont », « montre sa dernière consultation », « ouvre l'agenda » :
+- [x] **10.5 Naviguer.** « Ouvre le dossier de Dupont », « montre sa dernière consultation », « ouvre l'agenda » :
   Jarvis change la page affichée.
+  Fait : outil `ouvrir_page` (strict : accueil, dossier, consultation — la dernière si n°0 —, agenda au jour
+  demandé, mon compte). L'adresse est **construite par le serveur** à partir d'identifiants vérifiés (patient du
+  médecin, non archivé ; consultation de ce patient), jamais fournie par Jarvis ; le navigateur la revérifie (liste
+  blanche des pages de l'application). Sur téléphone, le chat se referme pour montrer la page. 17 tests ; 4 scénarios
+  d'éval (dossier, dernière consultation parmi trois, agenda à une date, patient inconnu) ; outil de captures :
+  navigation simulée vers l'agenda au 21/10 et adresse extérieure piégée refusée (vérifié à toutes les largeurs).
+  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire, ~0,15 $ : 4 scénarios × 3).
 
 - [x] **10.4 bis** (proposé par Claude, accepté) **Cache de prompt** : le prompt système et les 15 outils de Jarvis sont identiques
   d'un appel à l'autre ; les mettre en cache (fonction de l'API Anthropic) diviserait leur coût d'environ 10 sur les

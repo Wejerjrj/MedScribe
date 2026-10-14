@@ -82,3 +82,10 @@ def test_brand_leads_back_home():
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     debut = source.index("const marque = ")
     assert 'h("a", { class: "brand", href: "#/"' in source[debut:source.index("\n\n", debut)]
+
+
+
+def test_jarvis_navigation_only_opens_app_pages():
+    """Étape 10.5 : une adresse reçue de Jarvis est revérifiée (liste blanche), même construite par le serveur."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "const pageAutorisee = " in source and "pageAutorisee(a.payload.hash)" in source

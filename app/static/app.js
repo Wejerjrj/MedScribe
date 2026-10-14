@@ -1494,6 +1494,9 @@ function documentJarvis({ titre_document: titre = "Document", contenu_redige: co
     h("p", { class: "who" }, "Relisez et corrigez si besoin avant de télécharger."), zone, telecharger, msg);
 }
 
+// Pages que Jarvis peut afficher : uniquement des adresses de l'application (jamais un lien extérieur).
+const pageAutorisee = (hash) => /^#\/((p|c)\/\d+|agenda(\/\d{4}-\d{2}(\/\d{4}-\d{2}-\d{2})?)?|securite)?$/.test(String(hash));
+
 function initJarvis() {
   if (document.getElementById("jarvis-widget")) return; // Évite les doublons
 
@@ -1634,7 +1637,12 @@ function initJarvis() {
           || (a.action === "ajouter_complement" && location.hash === "#/c/" + a.payload.consultation_id)));
         const notify = () => actions.forEach((a) => window.dispatchEvent(new CustomEvent("copilot-action", { detail: a })));
         const pid = res.payload && res.payload.patient_id;
-        if (pid && activePatient !== pid) {
+        // Navigation demandée à Jarvis (étape 10.5) : adresse construite par le serveur, revérifiée ici.
+        const nav = actions.filter((a) => a.action === "ouvrir_page" && a.payload && pageAutorisee(a.payload.hash)).pop();
+        if (nav) {
+          if (location.hash === nav.payload.hash) route(); else location.hash = nav.payload.hash;
+          if (window.matchMedia("(max-width: 600px)").matches) toggleChat(); // téléphone : on montre la page
+        } else if (pid && activePatient !== pid) {
           location.hash = "#/p/" + pid; // le médecin était sur un autre dossier : on l'emmène sur celui modifié
           setTimeout(notify, 500); // le temps que la page se charge avant le clignotement
         } else if (dossierAffiche) {

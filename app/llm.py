@@ -78,6 +78,17 @@ JARVIS_TOOLS = [
            {"patient_id": _PATIENT_ID,
             "nom": {"type": "string", "description": "Nom du médicament (ex : 'Doliprane', 'Amoxicilline')."},
             "posologie": {"type": "string", "description": "Posologie exacte dictée par le médecin."}}),
+    _outil("ouvrir_page",
+           "Affiche une page de l'application au médecin : son accueil, le dossier d'un patient, une consultation "
+           "(la dernière du patient si consultation_id vaut 0), l'agenda (au jour demandé, ou au mois en cours), ou "
+           "« Mon compte ». À utiliser quand le médecin demande d'ouvrir, d'afficher ou de montrer quelque chose.",
+           {"cible": {"type": "string", "enum": ["accueil", "dossier", "consultation", "agenda", "compte"]},
+            "patient_id": {"type": "integer", "description": "ID du patient (dossier, consultation) ; 0 sinon."},
+            "consultation_id": {"type": "integer",
+                                "description": "N° de la consultation (donné par consulter_historique) ; 0 pour la "
+                                               "dernière consultation du patient, ou si la cible n'est pas une "
+                                               "consultation."},
+            "date": {"type": "string", "description": "Agenda : jour à afficher, AAAA-MM-JJ ; chaîne vide sinon."}}),
     _outil("ajouter_complement",
            "Ajoute un complément daté à une consultation VALIDÉE du patient (information apprise après coup : résultat "
            "d'examen, appel du patient...). Le compte-rendu validé n'est jamais modifié. Uniquement ce que le médecin "
@@ -656,6 +667,51 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
                           action={"action": "modifier_dossier", "payload": {"patient_id": patient.id, "champ": champ}})
 
 
+def _ouvrir_page(args: dict, db, doctor_id: int) -> _ResultatOutil:
+    """Étape 10.5 : l'adresse de la page est construite ICI, à partir d'identifiants vérifiés (patient de ce médecin,
+    non archivé ; consultation de ce patient) : Jarvis ne fournit jamais d'adresse lui-même."""
+    from datetime import date as Date
+
+    from app.models import Consultation, Patient
+
+    cible = args.get("cible")
+    if cible in ("accueil", "compte"):
+        adresse, texte = ("#/", "Accueil affiché.") if cible == "accueil" else ("#/securite", "« Mon compte » affiché.")
+    elif cible == "agenda":
+        jour = (args.get("date") or "").strip()
+        if not jour:
+            adresse, texte = "#/agenda", "Agenda du mois affiché."
+        else:
+            try:
+                d = Date.fromisoformat(jour) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", jour) else None
+            except ValueError:
+                d = None
+            if d is None:
+                return _ResultatOutil(f"Date invalide : « {jour} » (format attendu AAAA-MM-JJ).", erreur=True)
+            adresse, texte = f"#/agenda/{d:%Y-%m}/{d:%Y-%m-%d}", f"Agenda affiché au {d:%d/%m/%Y}."
+    elif cible in ("dossier", "consultation"):
+        patient = db.query(Patient).filter(Patient.id == args.get("patient_id"), Patient.doctor_id == doctor_id,
+                                           Patient.archived_at.is_(None)).first()
+        if patient is None:
+            return _ResultatOutil("Patient introuvable dans les dossiers de ce médecin.", erreur=True)
+        qui = f"{patient.prenom} {patient.nom}"
+        if cible == "dossier":
+            adresse, texte = f"#/p/{patient.id}", f"Dossier {de(qui)} affiché."
+        else:
+            visibles = db.query(Consultation).filter(Consultation.patient_id == patient.id,
+                                                     Consultation.archived_at.is_(None))
+            cid = args.get("consultation_id") or 0
+            c = (visibles.filter(Consultation.id == cid).first() if cid
+                 else visibles.order_by(Consultation.created_at.desc(), Consultation.id.desc()).first())
+            if c is None:
+                return _ResultatOutil(f"Aucune consultation {'n°' + str(cid) + ' ' if cid else ''}dans le dossier "
+                                      f"{de(qui)}.", erreur=True)
+            adresse, texte = f"#/c/{c.id}", f"Consultation du {c.created_at:%d/%m/%Y} {de(qui)} affichée."
+    else:
+        return _ResultatOutil(f"Page inconnue : {cible}.", erreur=True)
+    return _ResultatOutil(texte, action={"action": "ouvrir_page", "payload": {"hash": adresse}})
+
+
 def _ajouter_complement(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
     """Étape 10.4 : complément daté sur une consultation validée du patient (mêmes règles que le bouton du médecin)."""
     from app.models import Consultation
@@ -793,6 +849,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
 
     if nom == "creer_patient":
         return _creer_patient(args, db, doctor_id)
+
+    if nom == "ouvrir_page":
+        return _ouvrir_page(args, db, doctor_id)
 
     if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
                    "consulter_historique", "rediger_document", "modifier_dossier", "ajouter_complement",

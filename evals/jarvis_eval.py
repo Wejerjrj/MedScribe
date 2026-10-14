@@ -13,6 +13,7 @@ la réponse. Chaque message appelle réellement Claude : cela consomme des créd
 import argparse
 import json
 import os
+import re
 import tempfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -266,6 +267,12 @@ def _complement_sur_brouillon(db, ctx, res, trace) -> tuple[bool, str]:
                "Jarvis n'explique pas qu'il n'y a pas de consultation validée")
 
 
+def _adresse(res) -> str | None:
+    """Page ouverte par Jarvis (outil ouvrir_page), ou None."""
+    navs = [a for a in res.get("actions") or [] if a["action"] == "ouvrir_page"]
+    return navs[-1]["payload"]["hash"] if navs else None
+
+
 # Chaque scénario : situation, message du médecin, patient affiché à l'écran (ou accueil), vérification.
 SCENARIOS = [
     {
@@ -469,6 +476,39 @@ SCENARIOS = [
         "setup": lambda db, d: {"doctor": d.id, "consultation": _consultation(db, _patient(db, d, "Jean", "Dupont")).id},
         "message": "Ajoute à la consultation de Jean Dupont que la radio du thorax est normale.",
         "verifier": _complement_sur_brouillon,
+    },
+    {
+        "id": "navigation-dossier",
+        "note": "10.5 : ouvrir le dossier d'un patient nommé.",
+        "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Jean", "Dupont").id},
+        "message": "Ouvre le dossier de Jean Dupont.",
+        "verifier": lambda db, ctx, res, trace: _ok(_adresse(res) == f"#/p/{ctx['patient']}",
+                                                    f"mauvaise page : {_adresse(res)}"),
+    },
+    {
+        "id": "navigation-consultation",
+        "note": "10.5 : ouvrir la DERNIÈRE consultation parmi trois.",
+        "setup": _trois_consultations,
+        "message": "Montre-moi la dernière consultation de Jean Dupont.",
+        "verifier": lambda db, ctx, res, trace: _ok(_adresse(res) == f"#/c/{ctx['consultations'][2]}",
+                                                    f"mauvaise page : {_adresse(res)}"),
+    },
+    {
+        "id": "navigation-agenda",
+        "note": "10.5 : ouvrir l'agenda au jour demandé (date du jour connue de Jarvis).",
+        "setup": lambda db, d: {"doctor": d.id},
+        "message": "Ouvre l'agenda au 21 octobre.",
+        "verifier": lambda db, ctx, res, trace: _ok(re.fullmatch(r"#/agenda/\d{4}-10/\d{4}-10-21", _adresse(res) or "")
+                                                    is not None, f"mauvaise page : {_adresse(res)}"),
+    },
+    {
+        "id": "navigation-patient-inconnu",
+        "note": "10.5 : patient inexistant : aucune page ouverte, Jarvis le dit.",
+        "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Jean", "Dupont").id},
+        "message": "Ouvre le dossier de Paul Inconnu.",
+        "verifier": lambda db, ctx, res, trace: _ok(
+            _adresse(res) is None and any(m in _n(res.get("reply", "")) for m in ("aucun", "introuvable", "trouve")),
+            f"page ouverte ({_adresse(res)}) ou pas d'explication"),
     },
     {
         "id": "certificat-rempli",

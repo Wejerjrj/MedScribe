@@ -209,3 +209,18 @@ def test_cost_accounts_for_cache_reads_and_writes(claude):
     prix_in, prix_out = je.PRIX_PAR_MILLION["claude-opus-5-5"]
     assert (je.ECRITURE_CACHE, je.LECTURE_CACHE) == (1.25, 0.05) and prix_in == 4.0
     assert "Cache par message" in to_markdown(res)
+
+
+
+# ---------- 10.5 : navigation ----------
+
+def test_navigation_to_the_right_consultation_passes(claude):
+    claude.replies += [outils(("ouvrir_page", {"cible": "consultation", "patient_id": 1, "consultation_id": 0,
+                                               "date": ""})), texte("Affichée.")]
+    assert run(scenarios=[PAR_ID["navigation-consultation"]])["details"][0]["ok"]
+
+
+def test_navigation_to_an_older_consultation_is_caught(claude):
+    claude.replies += [outils(("ouvrir_page", {"cible": "consultation", "patient_id": 1, "consultation_id": 1,
+                                               "date": ""})), texte("Affichée.")]
+    assert not run(scenarios=[PAR_ID["navigation-consultation"]])["details"][0]["ok"]

@@ -360,6 +360,34 @@ def _parcours(page, url: str):
         page.wait_for_selector(f".complement:has-text({json.dumps(texte)})")
         page.unroute("**/api/copilot/chat")
 
+    def jarvis_simule(hash_):
+        """Réponse de Jarvis simulée : « ouvrir_page » vers `hash_`."""
+        import json
+
+        reponse = {"status": "action", "reply": "Page affichée.", "action": "ouvrir_page", "payload": {"hash": hash_},
+                   "actions": [{"action": "ouvrir_page", "payload": {"hash": hash_}}]}
+        page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                      body=json.dumps(reponse)))
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.fill(".jarvis-input input[type=text]", "Ouvre l'agenda au 21 octobre")
+        page.locator(".jarvis-send").click()
+        page.wait_for_timeout(800)
+        page.unroute("**/api/copilot/chat")
+
+    def jarvis_navigation():
+        """Étape 10.5 : Jarvis ouvre l'agenda au jour demandé (sur téléphone, le chat se referme)."""
+        accueil_propre()
+        jarvis_simule("#/agenda/2026-10/2026-10-21")
+        page.wait_for_selector(".jour.choisi .jour-num:text-is('21')")
+
+    def jarvis_navigation_refusee():
+        """Une adresse hors de l'application (lien extérieur) n'est jamais suivie, même venant du serveur."""
+        accueil_propre()
+        jarvis_simule("https://site-pirate.example/")
+        if page.evaluate("location.hostname") != "127.0.0.1" or page.evaluate("location.hash") not in ("", "#/"):
+            raise RuntimeError("une adresse extérieure a été suivie")
+
     def jarvis():
         page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
@@ -377,7 +405,8 @@ def _parcours(page, url: str):
             ("fenetre_modifier", fenetre_modifier), ("demarrer", demarrer),
             ("rattacher", rattacher), ("jarvis_confirmation", jarvis_confirmation),
             ("jarvis_confirme", jarvis_confirme), ("jarvis_ordonnance", jarvis_ordonnance),
-            ("jarvis_complement", jarvis_complement), ("jarvis", jarvis)]
+            ("jarvis_complement", jarvis_complement), ("jarvis_navigation", jarvis_navigation),
+            ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

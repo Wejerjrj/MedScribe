@@ -50,6 +50,10 @@ Ce que fait l'application, et où :
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
   complet **tapé** et vérifié côté serveur ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
+- **Fichiers du dossier** (`app/fichiers.py`, `routers/fichiers.py`, table `fichiers`) : PDF chiffrés (contenu ET
+  nom, `crypto.EncryptedBytes`, contenu différé), enregistrés uniquement par `fichiers.enregistrer` (vrai PDF,
+  taille, nom nettoyé, journal), lus par `GET /api/fichiers/{id}` (même 404 pour un autre médecin ou un patient
+  archivé), effacés avec le patient, dans l'export RGPD.
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par
@@ -125,3 +129,5 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
 - Un serveur `uvicorn` lancé pour un test (sans `--reload`) doit être **arrêté à la fin** : resté ouvert, il garde
   l'ancien code Python mais sert l'interface à jour → écrans cassés (bug 11.1 : serveur du 13/10 encore actif le 14/10).
   L'interface l'annonce désormais (bandeau « redémarrez-le », `code_a_jour` dans `/api/config`).
+- Après une nouvelle migration, **mettre à jour la base locale** (`alembic upgrade head`) : elle était restée avant
+  la table des tâches (10.9) jusqu'au 14/10. L'interface le signale aussi (`base_a_jour` dans `/api/config`).

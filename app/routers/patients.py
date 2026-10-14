@@ -1,3 +1,4 @@
+import base64
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,6 +13,7 @@ from app.schemas import (
     ArchivesOut,
     ConsultationOut,
     DossierChampIn,
+    FichierOut,
     PatientDetail,
     PatientIn,
     PatientOut,
@@ -124,6 +126,9 @@ def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
         "rendez_vous": [rdv_out(r).model_dump(mode="json") for r in sorted(p.rendez_vous, key=lambda r: r.debut)],
         "taches": [tache_out(t, maintenant(FUSEAU).date()).model_dump(mode="json")
                    for t in sorted(p.taches, key=lambda t: (t.echeance, t.id))],
+        # PDF de consentement et documents reçus (étape 11.3), avec leur contenu : le dossier doit être complet.
+        "fichiers": [{**FichierOut.model_validate(f).model_dump(mode="json"), "type_mime": f.type_mime,
+                      "contenu_base64": base64.b64encode(f.contenu).decode()} for f in p.fichiers],
     }
 
 def valeur_validee(p: Patient, champ: str, valeur):

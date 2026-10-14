@@ -360,6 +360,16 @@ class TacheFaiteIn(BaseModel):
     faite: bool
 
 
+class FichierOut(BaseModel):
+    """Fichier du dossier patient, sans son contenu (téléchargé à part : GET /api/fichiers/{id})."""
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    categorie: str  # « consentement » | « document »
+    nom: str
+    taille: int  # octets
+    created_at: datetime
+
+
 class TacheOut(BaseModel):
     id: int
     texte: str

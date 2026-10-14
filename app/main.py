@@ -4,16 +4,18 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy import Engine, inspect, text
 
 from app.brouillon import expirer_si_bloquee
 from app.config import get_settings
 from app.database import SessionLocal, engine
 from app.models import Consultation
-from app.routers import agenda, auth, consultations, copilot, medicaments, patients, taches
+from app.routers import agenda, auth, consultations, copilot, fichiers, medicaments, patients, taches
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("medscribe")
@@ -37,6 +39,27 @@ def _code_a_jour() -> bool:
     try:
         return empreinte_code() == EMPREINTE_AU_DEMARRAGE
     except OSError:  # fichier verrouillé un instant (OneDrive) : pas de fausse alerte
+        return True
+
+
+MIGRATIONS = Path(__file__).parent.parent / "migrations"
+
+
+def derniere_migration() -> str:
+    return ScriptDirectory(str(MIGRATIONS)).get_current_head()
+
+
+def base_a_jour(moteur: Engine = engine) -> bool:
+    """La base est-elle à la dernière migration ? (Étape 11.3 : la base locale était restée avant la table des tâches,
+    l'accueil aurait planté.) Une base sans table `alembic_version` a été créée d'un coup avec toutes les tables
+    (tests) : à jour. En cas de doute (dossier des migrations absent...), pas de fausse alerte."""
+    try:
+        with moteur.connect() as conn:
+            if not inspect(conn).has_table("alembic_version"):
+                return True
+            return MigrationContext.configure(conn).get_current_revision() == derniere_migration()
+    except Exception:
+        log.exception("Version de la base impossible à vérifier.")
         return True
 
 
@@ -74,6 +97,7 @@ app.include_router(medicaments.router)
 app.include_router(copilot.router)
 app.include_router(agenda.router)
 app.include_router(taches.router)
+app.include_router(fichiers.router)
 
 CSP = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
 # La documentation interactive (/docs, /redoc) charge ses scripts depuis un CDN : CSP assouplie sur ces seules pages.
@@ -122,7 +146,7 @@ def health():
 def public_config():
     s = get_settings()
     cfg = {"demo": s.demo_mode, "allow_registration": s.allow_registration, "llm_backend": s.llm_backend,
-           "idle_minutes": s.session_idle_minutes, "code_a_jour": _code_a_jour()}
+           "idle_minutes": s.session_idle_minutes, "code_a_jour": _code_a_jour(), "base_a_jour": base_a_jour()}
     if s.demo_mode:  # démo publique à données fictives : on affiche les identifiants pour faciliter la visite
         from app.demo import DEMO_EMAIL
 

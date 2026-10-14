@@ -1940,6 +1940,10 @@ async function boot() {
   if ("demo" in config && config.code_a_jour !== true) {
     alertes.push("⚠️ Le serveur tourne avec une ancienne version du code : redémarrez-le pour éviter des erreurs. ");
   }
+  // Étape 11.3 : base restée à une ancienne migration → tables ou colonnes manquantes, pages en erreur.
+  if (config.base_a_jour === false) {
+    alertes.push("⚠️ La base de données n'est pas à jour : lancez « alembic upgrade head » puis redémarrez le serveur. ");
+  }
   if (config.demo) {
     alertes.push("Mode démo : données fictives uniquement" + (config.llm_backend === "stub" ? ", IA simulée. " : ". ")
       + (config.demo_email ? `Identifiants : ${config.demo_email} / ${config.demo_password}. ` : "") + "Ne saisissez aucune information réelle.");

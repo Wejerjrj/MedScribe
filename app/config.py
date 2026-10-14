@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     whisper_initial_prompt: str = ""
 
     max_audio_mb: int = 25
+    # Fichiers du dossier patient (PDF de consentement, comptes-rendus et résultats reçus), chiffrés en base.
+    max_fichier_mb: int = 20
     # Dossier des fichiers audio en attente d'analyse, partagé entre l'API et le worker (volume Docker).
     # Vide = dossier temporaire du système (suffisant quand API et worker tournent sur la même machine).
     audio_tmp_dir: str | None = None

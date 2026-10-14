@@ -5,13 +5,13 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **615 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **641 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.3** (stockage de fichiers chiffrés, socle du PDF de consentement et des PDF médicaux) ;
-11.1 et 11.2 faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.4** (PDF de consentement créé au démarrage de l'enregistrement, icône 📄 sur la
+consultation) ; 11.1 à 11.3 faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -784,6 +784,21 @@ Bloc A — réparer et consolider
   sombre). 615 ✓. Le vieux serveur de 11.1 a été arrêté par Claude à la demande du propriétaire.
 - [ ] **11.3 Stockage de fichiers chiffrés.** Table des fichiers (chiffrés, liés au médecin et au patient, effacés en
   cascade, dans l'export RGPD), contrôle « vrai PDF », taille max, téléchargement protégé, journal. Socle de 11.4 et 11.10.
+  Fait : table `fichiers` (médecin, patient, catégorie « consentement » / « document », nom et contenu **chiffrés**
+  — nouveau type `EncryptedBytes` —, taille, date ; contenu en chargement différé : lister un dossier ne déchiffre
+  aucun PDF), migration `f2a3b4c5d6e7` testée (montée / descente / `alembic check`). `app/fichiers.py` : seul point
+  d'entrée (`enregistrer`) : vrai PDF (en-tête `%PDF-`, fin `%%EOF` : image renommée, page web, envoi coupé refusés),
+  `MAX_FICHIER_MB` = 20, nom nettoyé (sans dossier ni caractère de contrôle, 200 car., `.pdf`), journal
+  `fichier_ajout`. Routes `GET /api/patients/{id}/fichiers` (liste sans contenu) et `GET /api/fichiers/{id}` (PDF,
+  nom encodé dans l'en-tête, `no-store`, journal `fichier_lecture`) : autre médecin, patient archivé ou fichier
+  inexistant → même 404. Effacés avec le patient, inclus dans l'export RGPD (en base64). Pas encore d'écran ni
+  d'envoi par le médecin : ils arrivent avec 11.4 (consentement) et 11.10 (documents).
+  🔴 **Défaut caché trouvé en route** : la base locale du propriétaire était restée **avant la migration des tâches
+  (10.9)** → l'accueil aurait planté au premier lancement. Sauvegarde puis `alembic upgrade head` (base à jour). Pour
+  que cela ne se reproduise pas : `/api/config` renvoie `base_a_jour` (version Alembic de la base comparée à la
+  dernière migration ; base créée sans Alembic ou vérification impossible = pas de fausse alerte) et l'interface
+  affiche « ⚠️ La base de données n'est pas à jour : lancez « alembic upgrade head » » (vérifié : la vraie base
+  locale était signalée avant la mise à jour, plus après). 26 tests, 641 ✓.
 - [ ] **11.4 PDF de consentement (D7, partie PDF).** Au clic « Démarrer » : consentement enregistré (date, heure,
   médecin, patient, texte juridique versionné, nom écrit) → PDF généré côté serveur ; rattaché à la consultation à
   sa création ; icône 📄 sur la consultation (et dans l'historique) qui l'ouvre ; enregistrement abandonné → le

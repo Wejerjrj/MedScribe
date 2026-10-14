@@ -8,7 +8,7 @@ Pour une rotation de clé, remplacer Fernet par MultiFernet.
 import json
 
 from cryptography.fernet import Fernet
-from sqlalchemy.types import Text, TypeDecorator
+from sqlalchemy.types import LargeBinary, Text, TypeDecorator
 
 from app.config import get_settings
 
@@ -31,6 +31,19 @@ class EncryptedText(TypeDecorator):
 
     def process_result_value(self, value, dialect):
         return None if value is None else _f().decrypt(value.encode()).decode()
+
+
+class EncryptedBytes(TypeDecorator):
+    """Fichier (PDF...) chiffré tel quel : le jeton Fernet (≈ +33 %) est stocké en binaire."""
+
+    impl = LargeBinary
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else _f().encrypt(bytes(value))
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else _f().decrypt(bytes(value))
 
 
 class EncryptedJSON(TypeDecorator):

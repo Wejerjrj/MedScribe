@@ -45,6 +45,34 @@ def test_unreadable_file_is_not_a_false_alarm(client, monkeypatch):
     assert client.get("/api/config").json()["code_a_jour"] is True
 
 
+def test_database_behind_the_migrations_is_reported(tmp_path):
+    """Étape 11.3 : la base locale était restée avant la migration des tâches (10.9) → accueil cassé. Une base gérée
+    par Alembic qui n'est pas à la dernière migration est signalée."""
+    from sqlalchemy import create_engine, text
+
+    moteur = create_engine(f"sqlite:///{tmp_path / 'base.db'}")
+    with moteur.begin() as conn:
+        conn.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)"))
+        conn.execute(text("INSERT INTO alembic_version VALUES ('d0e1f2a3b4c5')"))
+    assert main.base_a_jour(moteur) is False
+    with moteur.begin() as conn:
+        conn.execute(text("UPDATE alembic_version SET version_num = :v"), {"v": main.derniere_migration()})
+    assert main.base_a_jour(moteur) is True
+    moteur.dispose()
+
+
+def test_database_created_without_alembic_is_not_a_false_alarm(client):
+    """Base des tests (create_all) : pas de table alembic_version, elle a déjà toutes les tables."""
+    assert client.get("/api/config").json()["base_a_jour"] is True
+
+
+def test_interface_warns_when_the_database_is_outdated():
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("async function boot(")
+    corps = source[debut:source.index("\n}\n", debut)]
+    assert "config.base_a_jour === false" in corps and "alembic upgrade head" in corps
+
+
 def test_interface_warns_when_the_server_is_outdated():
     """Un serveur trop ancien ne connaît pas `code_a_jour` : l'absence de confirmation déclenche aussi l'alerte."""
     source = (STATIC / "app.js").read_text(encoding="utf-8")

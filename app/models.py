@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.crypto import EncryptedJSON, EncryptedText
+from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText
 from app.database import Base
 
 
@@ -81,6 +81,8 @@ class Patient(Base):
     )
     rendez_vous: Mapped[list["RendezVous"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
     taches: Mapped[list["Tache"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
+    fichiers: Mapped[list["Fichier"]] = relationship(back_populates="patient", cascade="all, delete-orphan",
+                                                     order_by="Fichier.id.desc()")
 
 
 class Consultation(Base):
@@ -143,6 +145,26 @@ class Tache(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     patient: Mapped[Patient | None] = relationship(back_populates="taches")
+
+
+class Fichier(Base):
+    """Fichier du dossier patient (étape 11.3) : PDF de consentement (11.4), documents médicaux reçus (11.10).
+    Contenu et nom chiffrés ; contrôlés et enregistrés uniquement par app/fichiers.py ; effacés avec le patient."""
+
+    __tablename__ = "fichiers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    categorie: Mapped[str] = mapped_column(String(20))  # « consentement » | « document »
+    nom: Mapped[str] = mapped_column(EncryptedText)  # « bilan_sanguin_dupont.pdf » : peut être médical
+    type_mime: Mapped[str] = mapped_column(String(60))
+    taille: Mapped[int]  # octets du fichier d'origine
+    # Différée : lister les fichiers d'un dossier ne charge ni ne déchiffre des Mo de PDF.
+    contenu: Mapped[bytes] = mapped_column(EncryptedBytes, deferred=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    patient: Mapped[Patient] = relationship(back_populates="fichiers")
 
 
 class AuditLog(Base):

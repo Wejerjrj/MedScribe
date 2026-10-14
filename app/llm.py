@@ -15,7 +15,7 @@ from functools import lru_cache
 import anthropic
 from pydantic import BaseModel
 
-from app import audit
+from app import audit, telephones
 from app.config import FUSEAU, get_settings
 from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
@@ -136,7 +136,9 @@ JARVIS_TOOLS = [
            "complète le texte sans rien effacer (à utiliser pour toute nouvelle information) ; « remplacer » (pour "
            "retirer, corriger ou effacer) n'est appliqué qu'après confirmation du médecin dans l'interface : donne "
            "alors le texte complet souhaité. poids_kg, taille_cm, groupe_sanguin, medecin_traitant, telephone, "
-           "adresse : « remplacer » uniquement. N'enregistre que ce que le médecin a dit.",
+           "adresse : « remplacer » uniquement. telephone : toujours avec l'indicatif du pays (« +33 6 12 34 56 78 », "
+           "« +972 54 412 3456 ») ; si le pays n'est pas certain, demande-le au médecin. N'enregistre que ce que le "
+           "médecin a dit.",
            {"patient_id": _PATIENT_ID,
             "champ": {"type": "string", "enum": ["allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
                                                  "groupe_sanguin", "medecin_traitant", "telephone", "adresse"]},
@@ -343,7 +345,7 @@ def bloc_medecin(medecin) -> str:
         f"N° Assurance Maladie : {champ(m.numero_am)}\n"
         f"Adresse du cabinet : {adresse}\n"
         f"Ville du cabinet : {champ(m.ville)}\n"
-        f"Téléphone du cabinet : {champ(m.telephone)}\n"
+        f"Téléphone du cabinet : {champ(telephones.affiche(m.telephone))}\n"
         "</informations_medecin>\n"
         "Dans les documents que tu rédiges (certificats, courriers, arrêts de travail), utilise ces informations et "
         "celles du patient telles quelles : « Je soussigné(e), Docteur ... », « Fait à <ville>, le <date du jour> ». "
@@ -772,6 +774,11 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
         if not nombre:
             return _ResultatOutil(f"Valeur invalide pour « {libelle} » : {valeur}.", erreur=True)
         nouveau = float(nombre.group().replace(",", "."))
+    elif champ == "telephone" and valeur and not valeur.startswith(("+", "00")):
+        # Étape 11.5 : sans indicatif, le pays serait deviné (« 054-412-3456 » est aussi un numéro français valide).
+        return _ResultatOutil("Numéro sans indicatif du pays : rien n'a été modifié. Écris-le avec l'indicatif "
+                              "(+33 pour la France, +972 pour Israël...) ; si le médecin ne l'a pas précisé, "
+                              "demande-lui le pays, ne le devine jamais.", erreur=True)
     else:
         nouveau = valeur
     try:

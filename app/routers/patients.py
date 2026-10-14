@@ -133,7 +133,10 @@ def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
 
 def valeur_validee(p: Patient, champ: str, valeur):
     """Valeur d'un champ du dossier contrôlée avec les règles du formulaire (PatientIn) ; lève ValidationError."""
-    actuel = PatientOut.model_validate(p).model_dump(exclude={"id", "created_at"})
+    actuel = PatientOut.model_validate(p).model_dump(exclude={"id", "created_at", "telephone_infos"})
+    if champ != "telephone":
+        # Un ancien numéro sans indicatif (avant 11.5) ne doit pas bloquer, par exemple, une allergie confirmée.
+        actuel["telephone"] = None
     if isinstance(valeur, str):
         valeur = valeur.strip() or None
     return getattr(PatientIn(**{**actuel, champ: valeur}), champ)

@@ -393,3 +393,8 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 
 /* Bandeau des antécédents et allergies sur la fiche patient */
 .allergies { background: var(--alert-bg); color: var(--alert-ink); border: 1px solid var(--alert-line); padding: .6rem .9rem; border-radius: 8px; font-size: .92em; margin-bottom: 1.25rem; font-weight: 700; }
+
+/* Téléphone avec le pays (étape 11.5) : la liste des pays à gauche du numéro, toujours visible. */
+.tel { display: flex; gap: .4rem; }
+.tel .tel-pays { flex: 0 1 auto; width: auto; max-width: 55%; }
+.tel input { flex: 1 1 8rem; min-width: 0; }

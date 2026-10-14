@@ -23,7 +23,7 @@ def seed_demo(db: Session) -> None:
         adresse_cabinet="1 place de la Démonstration",
         code_postal="75001",
         ville="Paris",
-        telephone="01 00 00 00 00",
+        telephone="+33100000000",
     )
     db.add(doc)
     db.flush()
@@ -31,7 +31,7 @@ def seed_demo(db: Session) -> None:
         doctor_id=doc.id,
         nom="Exemple",
         prenom="Camille",
-        telephone="06 00 00 00 00",
+        telephone="+33600000000",
         adresse="1 rue de l'Exemple, 75000 Paris",
         sexe="F",
         allergies="Pénicilline (éruption cutanée)",

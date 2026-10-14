@@ -236,7 +236,7 @@ def test_data_encrypted_at_rest(client, auth, patient, fake_llm):
     transcription, cr = raw.execute("select transcription, compte_rendu from consultations").fetchone()
     assert "0612345678" not in phone and "bronchite" not in transcription and "Bronchite" not in cr
     # ...mais l'API les relit en clair
-    assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["telephone"] == "0612345678"
+    assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["telephone"] == "+33612345678"
 
 
 def test_audit_log_has_no_medical_content(client, auth, patient, fake_llm):

@@ -1,10 +1,23 @@
 import re
 from datetime import date, datetime
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
+from app import telephones
+
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+# Pays du numéro de téléphone (code ISO à 2 lettres, étape 11.5) : sert à lire le numéro saisi, n'est pas enregistré.
+PAYS_TELEPHONE = Field(default=None, pattern=r"^[A-Za-z]{2}$", exclude=True)
+
+
+def telephone_international(saisie: str | None, pays: str | None) -> str | None:
+    """Numéro saisi + pays → format international (+33612345678), ou erreur de validation lisible par le médecin."""
+    try:
+        return telephones.normaliser(saisie, pays)
+    except telephones.TelephoneInvalide as e:
+        raise ValueError(str(e)) from None
 
 
 # ---------- Contenu médical (partagé entre LLM, API et PDF) ----------
@@ -61,7 +74,8 @@ class ProfilIn(BaseModel):
     adresse_cabinet: str = Field(min_length=3, max_length=300)
     code_postal: str = Field(pattern=r"^\d{5}$")
     ville: str = Field(min_length=1, max_length=100)
-    telephone: str = Field(pattern=r"^\+?[0-9][0-9 .()-]{5,24}$")
+    telephone: str = Field(max_length=40)
+    telephone_pays: str | None = PAYS_TELEPHONE
 
     @field_validator("full_name", "specialty", "rpps", "numero_am", "adresse_cabinet", "code_postal", "ville",
                      "telephone", mode="before")
@@ -70,6 +84,11 @@ class ProfilIn(BaseModel):
         """Espaces retirés champ par champ (pas via la config du modèle : RegisterIn en hérite, et le mot de passe ne
         doit jamais être modifié). Champ vide = non renseigné (refusé s'il est obligatoire)."""
         return (v.strip() or None) if isinstance(v, str) else v
+
+    @model_validator(mode="after")
+    def _telephone_international(self):
+        self.telephone = telephone_international(self.telephone, self.telephone_pays)
+        return self
 
 
 class RegisterIn(ProfilIn):
@@ -91,6 +110,12 @@ class DoctorOut(BaseModel):
     telephone: str | None = None
     totp_enabled: bool = False
     a_photo: bool = False  # la photo elle-même : GET /api/auth/photo
+
+    @computed_field
+    @property
+    def telephone_infos(self) -> dict[str, str] | None:
+        """Pays, indicatif, forme nationale et lisible du numéro (None : ancien numéro sans indicatif, à vérifier)."""
+        return telephones.decrire(self.telephone)
 
     @computed_field
     @property
@@ -166,7 +191,8 @@ class PatientIn(BaseModel):
     date_naissance: date | None = None
     sexe: Literal["F", "M"] | None = None
     numero_secu: str | None = None  # espaces acceptés à la saisie, retirés ; clé vérifiée
-    telephone: str | None = Field(default=None, max_length=30)
+    telephone: str | None = Field(default=None, max_length=40)  # enregistré au format international (11.5)
+    telephone_pays: str | None = PAYS_TELEPHONE
     adresse: str | None = Field(default=None, max_length=300)
     allergies: str | None = Field(default=None, max_length=4000)
     antecedents: str | None = Field(default=None, max_length=4000)
@@ -193,6 +219,16 @@ class PatientIn(BaseModel):
             raise ValueError("Numéro de sécurité sociale invalide (15 caractères, clé de contrôle).")
         return nir
 
+    # À la saisie seulement : PatientOut hérite de ce modèle, et un ancien numéro sans indicatif (avant 11.5) doit
+    # rester lisible (signalé à vérifier), pas faire échouer l'ouverture du dossier.
+    verifier_telephone: ClassVar[bool] = True
+
+    @model_validator(mode="after")
+    def _telephone_international(self):
+        if self.verifier_telephone:
+            self.telephone = telephone_international(self.telephone, self.telephone_pays)
+        return self
+
 
 class PatientResume(BaseModel):
     """Ligne du menu des patients : uniquement ce qui est affiché (minimisation des données, RGPD). Le dossier
@@ -218,8 +254,15 @@ class DossierChampIn(BaseModel):
 
 class PatientOut(PatientIn):
     model_config = ConfigDict(from_attributes=True)
+    verifier_telephone: ClassVar[bool] = False
     id: int
     created_at: datetime
+
+    @computed_field
+    @property
+    def telephone_infos(self) -> dict[str, str] | None:
+        """Pays, indicatif, forme nationale et lisible du numéro (None : ancien numéro sans indicatif, à vérifier)."""
+        return telephones.decrire(self.telephone)
 
 
 class ConsultationSummary(BaseModel):

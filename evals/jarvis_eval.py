@@ -908,7 +908,7 @@ def jouer(scenario: dict) -> dict:
         with SessionLocal() as db:
             doctor = Doctor(email="eval@medscribe.dev", password_hash="-", full_name="Évaluation Test",
                             adresse_cabinet="12 rue des Lilas", code_postal="75011", ville="Paris",
-                            telephone="01 23 45 67 89")
+                            telephone="+33123456789")
             db.add(doctor)
             db.flush()
             ctx = scenario["setup"](db, doctor)

@@ -210,6 +210,19 @@ def _parcours(page, url: str):
             raise RuntimeError("bandeau « redémarrez le serveur » affiché alors que le serveur est à jour")
         return "ignorer"
 
+    def telephone_pays():
+        """Étape 11.5 : pays choisi à côté du numéro ; numéro impossible pour ce pays → message clair ; bon numéro →
+        enregistré et affiché au format international sur la fiche."""
+        patient()
+        modifier()
+        page.locator(".tel select").select_option("IL")
+        page.fill("#p-tel", "0692 12 34 56")
+        page.locator("button", has_text="Enregistrer le dossier").click()
+        page.wait_for_selector("text=Numéro de téléphone invalide pour le pays choisi")
+        page.fill("#p-tel", "054-412-3456")
+        page.locator("button", has_text="Enregistrer le dossier").click()
+        page.wait_for_selector("text=+972 54-412-3456")
+
     def menu_compte():
         page.evaluate("location.hash = '#/'")
         page.wait_for_selector("#plist li button")
@@ -613,7 +626,8 @@ def _parcours(page, url: str):
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
             ("patient", patient), ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
-            ("apres_ancien_serveur", apres_ancien_serveur), ("retour_accueil", retour_accueil), ("taches", taches),
+            ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays),
+            ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),

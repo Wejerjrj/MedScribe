@@ -87,6 +87,23 @@ def test_consent_pdf_is_created_before_the_microphone_starts():
     assert "c.consentement_id" in consultation and "ouvrirPdf(" in consultation
 
 
+def test_phone_fields_ask_for_the_country():
+    """Étape 11.5 : le pays (indicatif) est choisi à côté du numéro, pour le patient comme pour le cabinet, et part
+    avec le numéro ; la fiche affiche la forme lisible et signale un ancien numéro sans indicatif."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    for fonction in ("function champsProfil(", "function formulairePatient("):
+        debut = source.index(fonction)
+        corps = source[debut:source.index("\n}\n", debut)]
+        assert "champTelephone(" in corps and "tel.valeurs()" in corps, fonction
+    debut = source.index("function champTelephone(")
+    champ = source[debut:source.index("\n}\n", debut)]
+    assert "telephone_pays" in champ and '["IL", "Israël", 972]' in source and '["FR", "France", 33]' in source
+    assert source.count('type: "tel"') == 1 and 'type: "tel"' in champ  # aucun numéro saisi sans son pays
+    debut = source.index("async function viewPatient(")
+    fiche = source[debut:source.index("\n}\n", debut)]
+    assert "telephone_infos" in fiche and "pays à vérifier" in fiche
+
+
 def test_ai_preferences_live_in_jarvis_settings():
     """Étape 7.6 : les préférences de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️), plus dans « Mon compte »."""
     source = (STATIC / "app.js").read_text(encoding="utf-8")

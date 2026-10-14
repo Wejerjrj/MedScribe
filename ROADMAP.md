@@ -5,12 +5,13 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **663 tests** (sans aucun service externe, ~2 à 5 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **693 tests** (sans aucun service externe, ~2 à 5 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.5** (téléphone avec le pays / indicatif) ; 11.1 à 11.4 faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.6** (icône ⚙️ Réglages en haut à gauche : apparence, sécurité, langue) ; 11.1 à 11.5
+faites (bloc A terminé). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -821,6 +822,25 @@ Bloc A — réparer et consolider
   texte, la valeur du nom écrit comme signature, et l'engagement de confidentialité du prestataire d'IA (contrat).
 - [ ] **11.5 Téléphone avec le pays (D6).** Sélecteur de pays (indicatif) pour le patient et le cabinet, stockage
   international, contrôle de longueur par pays, migration des numéros existants, affichage lisible (+33 6 12 34 56 78).
+  Fait : `app/telephones.py` avec `phonenumbers` 9.0.41 (portage de la bibliothèque de référence de Google : plan de
+  numérotation de chaque pays). Règle **stricte** : un numéro n'est accepté que s'il existe pour le pays choisi
+  (« 0692 12 34 56 » avec la France = refusé, c'est La Réunion), indicatif écrit (+972, 0033) prioritaire, pays par
+  défaut France ; enregistré en E.164 (`+972544123456`). Limite connue : la bibliothèque refuse quelques tranches
+  qu'elle croit non attribuées (ex. 050-1xx en Israël) ; si un vrai numéro est refusé, la mettre à jour.
+  **Changement par rapport au plan** : les anciens numéros sans indicatif ne sont **pas convertis** : « 05 41 23 45
+  67 » est un fixe français valide ET un portable israélien (054-123-4567) ; deviner = risquer un SMS de santé au
+  mauvais destinataire. Ils restent tels quels, affichés « (pays à vérifier) » et signalés dans le formulaire. Schémas :
+  `telephone_pays` (code ISO, jamais enregistré) à côté de `telephone` pour le patient, l'inscription et le profil ;
+  vérification à la saisie seulement (`PatientOut` hérite de `PatientIn` : un ancien numéro ne fait pas échouer
+  l'ouverture du dossier ni une allergie confirmée) ; `telephone_infos` (pays, indicatif, forme nationale et lisible)
+  dans les réponses. Jarvis : un numéro sans indicatif est refusé (« demande le pays au médecin, ne le devine
+  jamais » ; description de `modifier_dossier` précisée), profil du médecin et en-tête des PDF en forme lisible
+  (+33 1 23 45 67 89). Interface : liste de 29 pays (France, Israël, Belgique, Suisse, DOM-TOM, Maghreb...) +
+  « Autre pays (écrire +indicatif) » à gauche du numéro (sans drapeaux : Windows ne les dessine pas), fiche en forme
+  lisible ; les messages de validation de l'application s'affichent enfin tels quels (avant : « Certaines données
+  sont invalides »). Démo et éval en E.164. 30 tests, 693 ✓ ; outil de captures : parcours `telephone_pays` (Israël, numéro
+  réunionnais refusé avec le message, bon numéro → « +972 54-412-3456 » sur la fiche) ; captures regardées.
+  Pas d'éval payante : la protection contre un pays deviné est dans le code, pas dans le prompt.
 
 Bloc B — Réglages et langues
 - [ ] **11.6 Icône ⚙️ Réglages en haut à gauche (D1).** Page « Réglages » : apparence (clair / sombre / automatique,

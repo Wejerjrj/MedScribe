@@ -12,6 +12,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 
+from app import telephones
 from app.config import FUSEAU
 from app.models import Consultation, Doctor, Patient
 
@@ -56,7 +57,7 @@ def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> lis
                     doctor.numero_am and f"N° AM {doctor.numero_am}"]
     adresse = (f"{doctor.adresse_cabinet}, {doctor.code_postal} {doctor.ville}"
                if doctor.adresse_cabinet and doctor.code_postal and doctor.ville else None)
-    cabinet = [adresse, doctor.telephone and f"Tél. {doctor.telephone}"]
+    cabinet = [adresse, doctor.telephone and f"Tél. {telephones.affiche(doctor.telephone)}"]
     story = [
         _p(f"Dr {doctor.full_name}", st["h1"]),
         _p(" — ".join(filter(None, identifiants)), st["small"]),

@@ -63,7 +63,14 @@ async function api(path, { method = "GET", json, form, blob } = {}) {
   }
   if (!r.ok) {
     let d = "";
-    try { const j = await r.json(); d = typeof j.detail === "string" ? j.detail : "Certaines données sont invalides."; } catch { /* corps vide */ }
+    try {
+      const j = await r.json();
+      // Nos propres messages de validation (« Value error, Numéro de téléphone invalide... ») sont affichés ; ceux,
+      // techniques et en anglais, de la bibliothèque restent remplacés par un message général.
+      const nos = Array.isArray(j.detail) ? j.detail.map((e) => e.msg || "").filter((m) => m.startsWith("Value error, ")) : [];
+      d = typeof j.detail === "string" ? j.detail
+        : nos.length ? nos.map((m) => m.slice("Value error, ".length)).join(" ") : "Certaines données sont invalides.";
+    } catch { /* corps vide */ }
     throw new Error(d || "Erreur " + r.status);
   }
   if (blob) return r.blob();
@@ -94,13 +101,41 @@ function field(label, input, id) {
   return h("div", {}, h("label", { for: id }, label), input);
 }
 
+// Téléphone avec le pays (étape 11.5). Le serveur vérifie le numéro pour CE pays et l'enregistre au format
+// international (+33612345678). Un mauvais pays donne un numéro valide mais faux (« 054 123 45 67 » existe en France
+// comme en Israël) : le pays reste donc toujours affiché à côté du numéro. Pas de drapeaux : Windows ne les dessine pas.
+const PAYS_TEL = [
+  ["FR", "France", 33], ["IL", "Israël", 972], ["BE", "Belgique", 32], ["CH", "Suisse", 41], ["LU", "Luxembourg", 352],
+  ["MC", "Monaco", 377], ["GP", "Guadeloupe", 590], ["MQ", "Martinique", 596], ["GF", "Guyane", 594],
+  ["RE", "La Réunion", 262], ["YT", "Mayotte", 262], ["PM", "Saint-Pierre-et-Miquelon", 508],
+  ["NC", "Nouvelle-Calédonie", 687], ["PF", "Polynésie française", 689], ["MA", "Maroc", 212], ["DZ", "Algérie", 213],
+  ["TN", "Tunisie", 216], ["SN", "Sénégal", 221], ["CI", "Côte d'Ivoire", 225], ["DE", "Allemagne", 49],
+  ["ES", "Espagne", 34], ["IT", "Italie", 39], ["PT", "Portugal", 351], ["NL", "Pays-Bas", 31], ["GB", "Royaume-Uni", 44],
+  ["US", "États-Unis", 1], ["CA", "Canada", 1], ["RU", "Russie", 7], ["UA", "Ukraine", 380],
+];
+function champTelephone(id, infos, brut, props = {}) {
+  const pays = h("select", { class: "tel-pays", "aria-label": "Pays du numéro" },
+    PAYS_TEL.map(([code, nom, indicatif]) => h("option", { value: code }, `${nom} (+${indicatif})`)),
+    h("option", { value: "" }, "Autre pays (écrire +indicatif)"));
+  const connu = infos && PAYS_TEL.some(([code]) => code === infos.pays);
+  pays.value = !infos ? "FR" : connu ? infos.pays : "";
+  // Pays de la liste : le numéro tel qu'on le compose dans ce pays ; autre pays : sa forme internationale ; ancien
+  // numéro sans indicatif (avant 11.5) : tel quel, avec un avertissement.
+  const numero = h("input", { type: "tel", id, autocomplete: "tel", maxLength: 40, ...props,
+    value: !infos ? (brut || "") : connu ? infos.national : infos.affiche });
+  const alerte = !infos && brut
+    ? h("p", { class: "msg err", role: "note" }, "Numéro enregistré sans indicatif : choisissez son pays et vérifiez-le.")
+    : null;
+  return { el: h("div", {}, h("div", { class: "tel" }, pays, numero), alerte), numero,
+    valeurs: () => ({ telephone: numero.value.trim() || null, telephone_pays: pays.value || null }) };
+}
+
 // Informations professionnelles du médecin (en-tête des PDF, documents de Jarvis) : inscription et « Mon compte ».
 function champsProfil(d) {
   const input = (props, valeur) => h("input", { type: "text", value: valeur || "", ...props });
   const inputs = {
     full_name: input({ autocomplete: "name", required: true, maxLength: 120 }, d.full_name),
     specialty: input({ required: true, maxLength: 80 }, d.specialty || "Médecine générale"),
-    telephone: input({ type: "tel", autocomplete: "tel", required: true, maxLength: 30 }, d.telephone),
     adresse_cabinet: input({ autocomplete: "street-address", required: true, maxLength: 300 }, d.adresse_cabinet),
     code_postal: input({ autocomplete: "postal-code", inputMode: "numeric", required: true, pattern: "[0-9]{5}",
       maxLength: 5, title: "Code postal : 5 chiffres" }, d.code_postal),
@@ -109,16 +144,17 @@ function champsProfil(d) {
     numero_am: input({ pattern: "([0-9]{2}|2[ABab])[0-9]{7}", maxLength: 9,
       title: "Numéro Assurance Maladie : 9 caractères (ex. 751234567)" }, d.numero_am),
   };
+  const tel = champTelephone("pf-tel", d.telephone_infos, d.telephone, { required: true });
   const valeurs = () => {
     const v = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value.trim() || null]));
     if (v.numero_am) v.numero_am = v.numero_am.toUpperCase(); // 2A / 2B (Corse)
-    return v;
+    return { ...v, ...tel.valeurs() };
   };
   const champs = h("div", {},
     h("div", { class: "grid2" }, field("Nom et prénom", inputs.full_name, "pf-nom"), field("Spécialité", inputs.specialty, "pf-spec")),
     field("Adresse du cabinet", inputs.adresse_cabinet, "pf-adresse"),
     h("div", { class: "grid2" }, field("Code postal", inputs.code_postal, "pf-cp"), field("Ville", inputs.ville, "pf-ville")),
-    field("Téléphone du cabinet", inputs.telephone, "pf-tel"),
+    h("div", {}, h("label", { for: "pf-tel" }, "Téléphone du cabinet"), tel.el),
     h("div", { class: "grid2" }, field("N° RPPS (facultatif)", inputs.rpps, "pf-rpps"),
       field("N° Assurance Maladie (facultatif)", inputs.numero_am, "pf-am")));
   return { champs, valeurs };
@@ -872,7 +908,6 @@ function formulairePatient(main, patient) {
     sexe: choix(SEXES, p.sexe),
     numero_secu: texte({ maxLength: 21, inputMode: "numeric", placeholder: "1 85 05 78 006 084 91",
       title: "15 caractères (clé comprise), espaces acceptés" }, p.numero_secu),
-    telephone: h("input", { type: "tel", maxLength: 30, value: p.telephone || "" }),
     medecin_traitant: texte({ maxLength: 200 }, p.medecin_traitant),
     adresse: texte({ maxLength: 300 }, p.adresse),
     allergies: zone("Pénicilline (urticaire en 2019)... Laissez vide si elles ne sont pas connues.", p.allergies),
@@ -882,10 +917,11 @@ function formulairePatient(main, patient) {
     taille_cm: nombre({ min: 20, max: 260, step: 1 }, p.taille_cm),
     groupe_sanguin: choix(GROUPES.map((g) => [g, g || "—"]), p.groupe_sanguin),
   };
-  const valeurs = () => Object.fromEntries(Object.entries(f).map(([k, el]) => {
+  const tel = champTelephone("p-tel", p.telephone_infos, p.telephone);
+  const valeurs = () => ({ ...Object.fromEntries(Object.entries(f).map(([k, el]) => {
     const v = el.value.trim();
     return [k, !v ? null : el.type === "number" ? Number(v) : v];
-  }));
+  })), ...tel.valeurs() });
   const msg = h("p", { class: "msg", role: "alert" });
   const retour = patient ? "#/p/" + patient.id : "#/";
   main.append(
@@ -913,7 +949,8 @@ function formulairePatient(main, patient) {
     h("div", { class: "grid2" }, field("Nom", f.nom, "p-nom"), field("Prénom", f.prenom, "p-prenom")),
     h("div", { class: "grid2" }, field("Date de naissance", f.date_naissance, "p-dn"), field("Sexe", f.sexe, "p-sexe")),
     field("N° de sécurité sociale", f.numero_secu, "p-nir"),
-    h("div", { class: "grid2" }, field("Téléphone", f.telephone, "p-tel"), field("Médecin traitant", f.medecin_traitant, "p-mt")),
+    h("div", { class: "grid2" }, h("div", {}, h("label", { for: "p-tel" }, "Téléphone"), tel.el),
+      field("Médecin traitant", f.medecin_traitant, "p-mt")),
     field("Adresse", f.adresse, "p-adresse"),
     h("h3", { style: "margin-top:1.25rem" }, "Dossier médical"),
     field("Allergies", f.allergies, "p-allergies"),
@@ -1075,8 +1112,10 @@ async function viewPatient(main, id) {
   // En-tête de la fiche (étape 8.1) : identité, allergies et toutes les actions au même endroit ; en dessous, deux
   // colonnes : la consultation (ce qu'on fait maintenant) à gauche, le dossier permanent à droite.
   const sexe = { F: "Femme", M: "Homme" }[p.sexe];
+  // Téléphone lisible (+33 6 12 34 56 78) ; ancien numéro sans indicatif (avant 11.5) : tel quel, signalé.
+  const telephone = p.telephone && (p.telephone_infos ? p.telephone_infos.affiche : `${p.telephone} (pays à vérifier)`);
   const identite = [p.date_naissance && `${age(p.date_naissance)} (né(e) le ${fmtDay(p.date_naissance)})`, sexe,
-    p.telephone, p.adresse].filter(Boolean).join(" · ");
+    telephone, p.adresse].filter(Boolean).join(" · ");
   const STATUTS = { validated: "Validée", processing: "Analyse IA...", error: "Erreur", draft: "Brouillon" };
 
   main.append(

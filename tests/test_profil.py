@@ -34,7 +34,7 @@ def test_registration_stores_the_professional_profile(client):
     r = client.post("/api/auth/login", data={"username": "nouveau@example.com", "password": "motdepasse-solide"})
     me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
     assert me["adresse_cabinet"] == "12 rue des Lilas" and me["code_postal"] == "75011" and me["ville"] == "Paris"
-    assert me["telephone"] == "01 23 45 67 89" and me["numero_am"] == "751234567" and me["profil_complet"]
+    assert me["telephone"] == "+33123456789" and me["numero_am"] == "751234567" and me["profil_complet"]
 
 
 @pytest.mark.parametrize("champ", ["adresse_cabinet", "code_postal", "ville", "telephone"])
@@ -104,7 +104,7 @@ def test_jarvis_receives_the_doctor_profile_and_todays_date(client, auth, claude
     chat(client, auth, "Rédige un certificat de non contre-indication au sport")
     systeme = texte_systeme(claude.last)
     for attendu in ("Claire Martin", "Pédiatrie", "10101010101", "751234567", "12 rue des Lilas", "75011 Paris",
-                    "01 23 45 67 89", datetime.now(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y")):
+                    "+33 1 23 45 67 89", datetime.now(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y")):
         assert attendu in systeme
     assert "crochets" in systeme  # consigne : ne plus laisser de [champ à compléter] connu
 
@@ -151,6 +151,6 @@ def test_pdf_header_shows_the_practice_details(client, auth, patient, fake_llm, 
     monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(text) or original(text, style))
     assert client.get(f"/api/consultations/{cid}/pdf?kind=ordonnance", headers=auth).status_code == 200
     tout = "\n".join(textes)
-    for attendu in ("Dr Claire Martin", "12 rue des Lilas, 75011 Paris", "Tél. 01 23 45 67 89", "RPPS 10101010101",
+    for attendu in ("Dr Claire Martin", "12 rue des Lilas, 75011 Paris", "Tél. +33 1 23 45 67 89", "RPPS 10101010101",
                     "N° AM 751234567", f"Fait à Paris, le {datetime.fromisoformat(validee).strftime('%d/%m/%Y')}"):
         assert attendu in tout

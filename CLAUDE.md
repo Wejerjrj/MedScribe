@@ -51,6 +51,9 @@ Ce que fait l'application, et où :
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, phrase unique synchronisée avec `app.js`,
   PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
+- **Téléphones** (`app/telephones.py`, `phonenumbers`) : pays choisi + numéro → E.164, refusé s'il n'existe pas
+  pour ce pays ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
+  jamais enregistré ; Jarvis doit écrire l'indicatif (+33, +972...).
 - **Fichiers du dossier** (`app/fichiers.py`, `routers/fichiers.py`, table `fichiers`) : PDF chiffrés (contenu ET
   nom, `crypto.EncryptedBytes`, contenu différé), enregistrés uniquement par `fichiers.enregistrer` (vrai PDF,
   taille, nom nettoyé, journal), lus par `GET /api/fichiers/{id}` (même 404 pour un autre médecin ou un patient

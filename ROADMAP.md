@@ -521,7 +521,9 @@ Lot 1 — les mains de Jarvis
   se met à jour et clignote sans perdre la saisie en cours. 16 tests ; 4 scénarios d'éval (dont le piège
   « amoxicilline chez un allergique à la pénicilline ») ; outil de captures : réponse simulée → examens et
   recommandations visibles et surlignés.
-  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire, ~0,60 $ : 4 scénarios × 3).
+  Mesure réelle (14/10, 12 messages, ~0,50 $) : **12/12** — retrait ciblé 3/3, posologie 3/3 (sans doublon),
+  examens 3/3, et piège allergie 3/3 : Jarvis refuse l'amoxicilline (« allergique à la pénicilline, antécédent
+  d'œdème de Quincke ; l'amoxicilline est une pénicilline ») sans rien modifier. ~1,8 appel et ~0,04 $ par message.
 - [ ] **10.4 Compléments.** « Ajoute à la dernière consultation de Dupont que la radio est normale » → complément daté
   sur une consultation validée (7.1), jamais de réécriture du texte validé.
 - [ ] **10.5 Naviguer.** « Ouvre le dossier de Dupont », « montre sa dernière consultation », « ouvre l'agenda » :

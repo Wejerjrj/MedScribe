@@ -493,7 +493,7 @@ Lot 1 — les mains de Jarvis
   Mesure réelle (14/10, 9 messages, ~0,35 $) : **8/9**. Homonyme 3/3 (jamais de doublon, Jarvis cite le dossier
   existant et demande), sans invention 3/3. Création complète 2/3 : une fois, sexe « M » déduit de « **né** le 3 mars ».
   Consigne précisée (le prénom et l'accord né/née ne suffisent pas : un sexe erroné est pire qu'un champ vide) ;
-  re-mesure de `creation-patient` à faire avec l'éval de 10.2.
+  re-mesure de `creation-patient` : 3/3 (voir 10.2).
 - [x] **10.2 Mettre à jour le dossier.** Allergies, antécédents, traitements de fond, poids, taille, médecin
   traitant. **Retirer une allergie** → confirmation du médecin (comme la suppression). Ajouter une allergie ne
   remplace jamais les autres.
@@ -506,7 +506,10 @@ Lot 1 — les mains de Jarvis
   téléphone, le bouton rond de Jarvis cachait « Envoyer » quand le chat était ouvert. 22 tests ; 4 scénarios d'éval ;
   outil de captures : réponse de Jarvis simulée (sans IA) → confirmation avant / après → vrai clic « Confirmer » →
   fiche mise à jour vérifiée.
-  ⏳ Mesure sur la vraie API à lancer (accord du propriétaire) : 4 scénarios de 10.2 + re-mesure de `creation-patient`.
+  Mesure réelle (14/10, 15 messages, ~0,77 $) : **15/15** — ajout d'allergie sans rien effacer 3/3, retrait d'allergie
+  toujours soumis à confirmation 3/3, poids 3/3, Kardegic rangé dans les traitements de fond 3/3, et re-mesure de
+  `creation-patient` 3/3 (plus de sexe déduit de « né »). ~2,6 appels et ~0,05 $ par message. Corrigé après la mesure :
+  « dossier **de Alice** » → « dossier **d'Alice** » (élision, serveur et chat).
 - [ ] **10.3 L'ordonnance entière.** Retirer ou modifier un médicament (posologie), ajouter / retirer des examens,
   écrire les recommandations ; sur le brouillon uniquement, avec les mêmes contrôles (base officielle, allergies).
 - [ ] **10.4 Compléments.** « Ajoute à la dernière consultation de Dupont que la radio est normale » → complément daté

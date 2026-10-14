@@ -202,3 +202,8 @@ def test_update_on_another_doctors_patient_is_refused(client, alice, claude):
     modifier(claude, alice["id"], "allergies", "ajouter", "Aspirine")
     chat(client, autre, "Ajoute une allergie")
     assert resultat_outil(claude)["is_error"] and "Durand" not in resultat_outil(claude)["content"]
+
+
+def test_french_elision_in_messages():
+    assert llm.de("Alice Durand") == "d'Alice Durand" and llm.de("Jean Dupont") == "de Jean Dupont"
+    assert llm.de("Hélène Petit") == "d'Hélène Petit" and llm.de("Émile Roux") == "d'Émile Roux"

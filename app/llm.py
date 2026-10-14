@@ -153,6 +153,11 @@ def dossier_medical(p) -> str:
     return " ".join(f"{nom} : {(valeur or '').strip().rstrip('.') or absent}." for nom, valeur, absent in champs)
 
 
+def de(nom: str) -> str:
+    """« de Jean Dupont » / « d'Alice Durand » (élision devant une voyelle ou un h)."""
+    return ("d'" if re.match(r"[aeiouyhàâäéèêëîïôöûü]", nom, re.IGNORECASE) else "de ") + nom
+
+
 def identite_patient(p) -> str:
     """« Léa Durand, né(e) le 02/03/2015 » : ce qu'un certificat ou un courrier doit mentionner."""
     naissance = (f"né(e) le {p.date_naissance.strftime('%d/%m/%Y')}" if p.date_naissance
@@ -586,7 +591,7 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
         db.commit()
         return _ResultatOutil("Confirmation demandée au médecin.", fin={
             "status": "confirmation", "action": "modifier_dossier",
-            "reply": f"Confirmez-vous la modification de « {libelle} » dans le dossier de {nom_complet} ?",
+            "reply": f"Confirmez-vous la modification de « {libelle} » dans le dossier {de(nom_complet)} ?",
             "payload": {"patient_id": patient.id, "patient": nom_complet, "champ": champ, "libelle": libelle,
                         "avant": actuel, "apres": apres}})
 
@@ -612,7 +617,7 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
                               erreur=True)
     audit.log(db, doctor_id, "jarvis_modifier_dossier", "patient", patient.id)
     db.commit()
-    return _ResultatOutil(f"Dossier de {nom_complet} mis à jour. {libelle} : {getattr(patient, champ)}.",
+    return _ResultatOutil(f"Dossier {de(nom_complet)} mis à jour. {libelle} : {getattr(patient, champ)}.",
                           action={"action": "modifier_dossier", "payload": {"patient_id": patient.id, "champ": champ}})
 
 
@@ -702,7 +707,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None) -> _Resulta
         db.commit()
         return _ResultatOutil("Confirmation demandée au médecin.", fin={
             "status": "confirmation", "action": nom,
-            "reply": f"Voulez-vous vraiment retirer le dossier de {nom_complet} de votre liste ? Ses consultations "
+            "reply": f"Voulez-vous vraiment retirer le dossier {de(nom_complet)} de votre liste ? Ses consultations "
                      "validées seront archivées (conservation légale du dossier médical, restaurable depuis « Mon "
                      "compte ») ; s'il n'en a aucune, le dossier sera supprimé définitivement.",
             "payload": {"patient_id": patient.id, "patient": nom_complet}})

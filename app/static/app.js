@@ -308,6 +308,8 @@ document.addEventListener("click", (e) => {
   document.querySelectorAll("details.compte[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
 });
 
+// « de Jean Dupont » / « d'Alice Durand » (élision devant une voyelle ou un h).
+const de = (nom) => (/^[aeiouyhàâäéèêëîïôöûü]/i.test(nom) ? "d'" : "de ") + nom;
 const initiales = (p) => ((p.prenom || "")[0] || "") + ((p.nom || "")[0] || "");
 function age(dateNaissance) {
   if (!dateNaissance) return "";
@@ -1521,7 +1523,7 @@ function initJarvis() {
       cancel.disabled = confirmBtn.disabled = true;
       try {
         await api(`/patients/${pid}/dossier`, { method: "PATCH", json: { champ, valeur: apres } });
-        done(`✅ Dossier de ${patient} mis à jour (« ${libelle} »).`);
+        done(`✅ Dossier ${de(patient)} mis à jour (« ${libelle} »).`);
         history.push({ role: "assistant", content: `« ${libelle} » de ${patient} modifié après confirmation.` });
         if (activePatient === pid) route(); else location.hash = "#/p/" + pid;
       } catch (e) { done("❌ " + e.message); }
@@ -1542,7 +1544,7 @@ function initJarvis() {
     const confirmBtn = h("button", { type: "button", class: "jarvis-btn danger" }, "Confirmer le retrait");
     const done = (text) => { cancel.disabled = confirmBtn.disabled = true; addMsg("ai", text); };
     cancel.addEventListener("click", () => {
-      done("Suppression annulée. Le dossier de " + patient + " est conservé.");
+      done("Suppression annulée. Le dossier " + de(patient) + " est conservé.");
       history.push({ role: "assistant", content: "Suppression annulée par le médecin." });
     });
     confirmBtn.addEventListener("click", async () => {
@@ -1550,8 +1552,8 @@ function initJarvis() {
       try {
         const r = await api("/patients/" + pid, { method: "DELETE" });
         const archive = r && r.resultat === "archive";
-        done(archive ? "🗄️ Le dossier de " + patient + " a été archivé (restaurable depuis « Mon compte »)."
-                     : "🗑️ Le dossier de " + patient + " a été supprimé.");
+        done(archive ? "🗄️ Le dossier " + de(patient) + " a été archivé (restaurable depuis « Mon compte »)."
+                     : "🗑️ Le dossier " + de(patient) + " a été supprimé.");
         history.push({ role: "assistant", content: "Dossier de " + patient + (archive ? " archivé" : " supprimé") + " après confirmation." });
         await loadPatients();
         if (activePatient === pid) location.hash = "#/";

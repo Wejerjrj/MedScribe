@@ -223,6 +223,40 @@ def _parcours(page, url: str):
             page.wait_for_timeout(100)
         raise RuntimeError("le mois affiché n'a pas changé")
 
+    def fenetre_modifier():
+        accueil_propre()
+        page.locator(".frise-item", has_text="Louise BERNARD").locator("button", has_text="Modifier").click()
+        page.wait_for_selector("dialog[open] .fenetre-liens")
+
+    def demarrer():
+        """« Démarrer » sur le rendez-vous en cours : fiche du patient, curseur dans le consentement."""
+        accueil_propre()
+        page.locator(".frise-item button", has_text="Démarrer").first.click()
+        page.wait_for_selector("text=Nouvelle consultation")
+        for _ in range(30):
+            if page.evaluate("document.activeElement && document.activeElement.id") == "consent":
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise RuntimeError("le champ de consentement n'a pas le focus")
+        if page.evaluate("location.hash").endswith("/consultation"):
+            raise RuntimeError("l'adresse aurait dû redevenir celle de la fiche")
+
+    def rattacher():
+        """« Nouveau patient » → « Créer son dossier » : le rendez-vous suit le dossier créé."""
+        accueil_propre()
+        carte = page.locator(".frise-item", has_text="Nouveau patient")
+        if carte.count():  # sinon, déjà rattaché à une largeur précédente
+            carte.first.locator("button", has_text="Modifier").click()
+            page.locator("dialog button", has_text="Créer son dossier").click()
+            page.wait_for_selector(".note-rdv")
+            page.fill("#p-nom", "Leroy")
+            page.fill("#p-prenom", "Marc")
+            page.locator("form button[type=submit]", has_text="Créer le patient").click()
+        else:
+            page.locator("#plist button", has_text="LEROY").first.evaluate("b => b.click()")
+        page.wait_for_selector(".rdv-patient-liste li:has-text('Première consultation')")
+
     def jarvis():
         page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
@@ -235,7 +269,9 @@ def _parcours(page, url: str):
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),
-            ("agenda_ajout", agenda_ajout), ("agenda_mois_suivant", agenda_mois_suivant), ("jarvis", jarvis)]
+            ("agenda_ajout", agenda_ajout), ("agenda_mois_suivant", agenda_mois_suivant),
+            ("fenetre_modifier", fenetre_modifier), ("demarrer", demarrer),
+            ("rattacher", rattacher), ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

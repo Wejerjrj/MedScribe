@@ -257,3 +257,46 @@ def test_overlap_message_uses_the_doctors_time_zone(client, auth, patient):
 def test_unknown_time_zone_is_refused(client, auth, fuseau):
     r = client.get("/api/rdv/prochains", params={"fuseau": fuseau}, headers=auth)
     assert r.status_code == 422
+
+
+# ---------- Étape 9.4 : rendez-vous ↔ dossier ----------
+
+def a_venir(client, auth, patient_id, **params):
+    return client.get(f"/api/rdv/patient/{patient_id}", params=params, headers=auth)
+
+
+def test_patient_upcoming_appointments(client, auth, patient, maintenant):
+    autre = client.post("/api/patients", json={"nom": "Martin", "prenom": "Paul"}, headers=auth).json()
+    rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"], motif="Passé")
+    rdv(client, auth, "2026-10-20T11:50", patient_id=patient["id"], motif="En cours")
+    rdv(client, auth, "2026-10-27T10:00", patient_id=patient["id"], motif="Dans une semaine")
+    rdv(client, auth, "2026-10-21T10:00", patient_id=autre["id"], motif="Un autre patient")
+    maintenant("2026-10-20T12:00")
+    r = a_venir(client, auth, patient["id"])
+    assert r.status_code == 200 and [x["motif"] for x in r.json()] == ["En cours", "Dans une semaine"]
+
+
+def test_patient_upcoming_appointments_in_the_doctors_time_zone(client, auth, patient):
+    rdv(client, auth, "2099-10-20T07:00:00Z", patient_id=patient["id"])
+    assert a_venir(client, auth, patient["id"], fuseau="Asia/Jerusalem").json()[0]["debut"] == "2099-10-20T10:00:00+03:00"
+
+
+def test_patient_upcoming_appointments_are_private(client, auth, patient):
+    rdv(client, auth, "2099-10-20T09:00", patient_id=patient["id"])
+    autre = make_doctor(client, "autre@example.com")
+    assert a_venir(client, autre, patient["id"]).status_code == 404
+    assert a_venir(client, auth, 9999).status_code == 404
+
+
+def test_new_patient_appointment_can_be_attached_to_their_record(client, auth, patient, maintenant):
+    """« M. Leroy (nouveau patient) » : une fois son dossier créé, le rendez-vous lui est rattaché."""
+    cree = rdv(client, auth, "2026-10-20T09:00", nom_libre="M. Leroy (nouveau patient)", motif="Première consultation").json()
+    leroy = client.post("/api/patients", json={"nom": "Leroy", "prenom": "Marc"}, headers=auth).json()
+    r = client.put(f"/api/rdv/{cree['id']}", headers=auth, json={"debut": cree["debut"], "duree_minutes": 20,
+                                                                    "patient_id": leroy["id"], "motif": cree["motif"]})
+    assert r.status_code == 200 and r.json()["patient"] == "Marc LEROY" and r.json()["debut"] == cree["debut"]
+    maintenant("2026-10-20T08:00")
+    assert [x["id"] for x in a_venir(client, auth, leroy["id"]).json()] == [cree["id"]]  # visible depuis son dossier
+    from app.database import engine
+
+    assert sqlite3.connect(engine.url.database).execute("select nom_libre from rendez_vous").fetchone()[0] is None

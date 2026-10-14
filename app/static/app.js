@@ -6,6 +6,7 @@ const $app = document.getElementById("app");
 const $banner = document.getElementById("banner");
 let token = sessionStorage.getItem("ms_token");
 let me = null, config = {}, activePatient = null, searchTimer = null;
+let rdvARattacher = null; // rendez-vous « nouveau patient » à rattacher au dossier en cours de création (9.4)
 let photoMedecin = null; // photo du médecin connecté (« data:image/jpeg... »), chargée une fois par session
 let recordingNow = false; // un enregistrement compte comme une activité : pas de déconnexion en pleine consultation
 
@@ -354,6 +355,7 @@ async function route() {
   copilotListeners = [];
   
   const [, kind, id] = location.hash.split("/");
+  if (kind !== "new") rdvARattacher = null;
   const shell = document.querySelector(".shell");
   if (shell) shell.classList.remove("menu-ouvert"); // petit écran : le tiroir se ferme quand on change de page
   document.querySelectorAll("details.compte").forEach((d) => { d.open = false; });
@@ -424,6 +426,9 @@ async function viewAccueil(main) {
           h("span", { class: "avatar moyen", "aria-hidden": "true" }, (nom[0][0] || "") + ((nom[1] || "")[0] || "")),
           h("span", { class: "frise-txt" }, h("strong", {}, r.patient), h("span", {}, r.motif || "Sans motif"))),
         h("span", { class: "frise-badges" }, badges),
+        r.patient_id != null && (enCours(r) || r === suivant) && h("button", { class: "btn small", type: "button",
+          title: "Ouvrir le dossier sur « Nouvelle consultation »",
+          onclick: () => { location.hash = `#/p/${r.patient_id}/consultation`; } }, "Démarrer"),
         h("button", { class: "btn ghost small", type: "button", "aria-label": "Modifier le rendez-vous de " + r.patient,
           onclick: () => fenetreRdv(r) }, "Modifier")));
   };
@@ -588,6 +593,14 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
     catch (err) { flash(msg, err.message, "err"); }
   } },
   h("h2", { id: "rdv-titre" }, rdv ? "Modifier le rendez-vous" : "Nouveau rendez-vous"),
+  rdv && h("div", { class: "row fenetre-liens" }, rdv.patient_id != null
+    ? [h("button", { class: "btn ghost small", type: "button", onclick: () => { location.hash = "#/p/" + rdv.patient_id; } },
+        "Ouvrir le dossier"),
+       h("button", { class: "btn small", type: "button",
+         onclick: () => { location.hash = `#/p/${rdv.patient_id}/consultation`; } }, "Démarrer la consultation")]
+    : [h("button", { class: "btn small", type: "button", onclick: () => { rdvARattacher = rdv; location.hash = "#/new"; } },
+        "Créer son dossier"),
+       h("span", { class: "who" }, "ou décochez « Nouveau patient » pour choisir un dossier existant.")]),
   h("div", { class: "row" }, sansDossier, h("label", { for: "rdv-nouveau", style: "margin:0" }, "Nouveau patient (pas encore de dossier)")),
   field("Patient", recherche, "rdv-patient"), suggestions, puce,
   field("Nom de la personne", nomLibre, "rdv-nom"),
@@ -837,9 +850,18 @@ function formulairePatient(main, patient) {
       try {
         const r = await api(patient ? "/patients/" + patient.id : "/patients",
           { method: patient ? "PUT" : "POST", json: valeurs() });
+        if (!patient && rdvARattacher) { // le rendez-vous de ce « nouveau patient » suit son dossier
+          const rv = rdvARattacher;
+          await api(avecFuseau("/rdv/" + rv.id), { method: "PUT",
+            json: { debut: rv.debut, duree_minutes: rv.duree_minutes, motif: rv.motif, patient_id: r.id } });
+          rdvARattacher = null;
+        }
         await loadPatients(); location.hash = "#/p/" + r.id;
       } catch (err) { flash(msg, err.message, "err"); }
     } },
+    !patient && rdvARattacher && h("p", { class: "note-rdv", role: "note" },
+      `Le rendez-vous du ${jourLisible(rdvARattacher.debut)} à ${heureDe(rdvARattacher.debut)} (${rdvARattacher.patient}) `
+      + "sera rattaché à ce dossier."),
     h("h3", {}, "Identité"),
     h("div", { class: "grid2" }, field("Nom", f.nom, "p-nom"), field("Prénom", f.prenom, "p-prenom")),
     h("div", { class: "grid2" }, field("Date de naissance", f.date_naissance, "p-dn"), field("Sexe", f.sexe, "p-sexe")),
@@ -859,6 +881,25 @@ function formulairePatient(main, patient) {
 function viewNewPatient(main) { formulairePatient(main, null); }
 
 function viewEditPatient(main, patient) { formulairePatient(main, patient); }
+
+const jourLisible = (iso) => new Date(jourDe(iso) + "T00:00:00")
+  .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+
+// Fiche du patient : ses prochains rendez-vous (étape 9.4) et de quoi en ajouter un, patient déjà choisi.
+function rdvPatient(p, rdvs) {
+  const nom = `${p.prenom} ${p.nom.toUpperCase()}`;
+  return h("section", { class: "panel rdv-patient" },
+    h("div", { class: "rdv-tete" }, h("h3", {}, "Rendez-vous"),
+      h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(null, { patient: { id: p.id, nom } }) },
+        "+ Rendez-vous")),
+    rdvs.length
+      ? h("ul", { class: "rdv-patient-liste" }, rdvs.slice(0, 3).map((r) => h("li", {},
+          h("button", { class: "j-patient", type: "button", onclick: () => fenetreRdv(r) },
+            h("strong", {}, jourLisible(r.debut).replace(/^./, (c) => c.toUpperCase()) + " à " + heureDe(r.debut)),
+            h("span", {}, r.motif || "Sans motif")))),
+          rdvs.length > 3 ? h("li", { class: "who" }, `+ ${rdvs.length - 3} autre${rdvs.length > 4 ? "s" : ""} (voir l'agenda)`) : null)
+      : h("p", { class: "who" }, "Aucun rendez-vous à venir."));
+}
 
 // Résumé du dossier permanent affiché sur la fiche du patient.
 function resumeDossier(p) {
@@ -892,7 +933,7 @@ function consentementValide(saisie, p) {
 }
 
 async function viewPatient(main, id) {
-  const p = await api("/patients/" + id);
+  const [p, rdvs] = await Promise.all([api("/patients/" + id), api(avecFuseau(`/rdv/patient/${id}`))]);
   const msg = h("p", { class: "msg", role: "status" });
   const attendu = `${p.prenom} ${p.nom.toUpperCase()}`;
   const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210 });
@@ -996,9 +1037,15 @@ async function viewPatient(main, id) {
                     h("span", {}, c.motif || (c.status === "processing" ? "Génération en cours..." : "Sans motif"))),
                   h("span", { class: "tag " + c.status }, STATUTS[c.status] || c.status)))))
             : h("p", { class: "who" }, "Aucune consultation. Enregistrez la première ci-dessus."))),
-      resumeDossier(p)));
+      h("div", { class: "fiche-droite" }, rdvPatient(p, rdvs), resumeDossier(p))));
   main.releaseMic = panes.rec.reset;
   show("rec");
+  // « Démarrer la consultation » (depuis un rendez-vous) : on arrive sur le consentement, prêt à commencer. L'adresse
+  // redevient celle de la fiche (le reste de la page compare l'adresse à « #/p/<id> »).
+  if (location.hash === `#/p/${id}/consultation`) {
+    history.replaceState(null, "", `#/p/${id}`);
+    setTimeout(() => { consent.closest(".panel").scrollIntoView({ block: "start" }); consent.focus(); }, 0);
+  }
   return id;
 }
 

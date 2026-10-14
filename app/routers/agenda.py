@@ -146,6 +146,18 @@ def prochains(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(
     return ProchainsOut(jour=jour, libelle=_libelle(jour, aujourd_hui), rendez_vous=[rdv_out(r, fuseau) for r in rdvs])
 
 
+@router.get("/patient/{patient_id}", response_model=list[RdvOut])
+def a_venir(patient_id: int, fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
+            doctor: Doctor = Depends(current_doctor)):
+    """Fiche du patient : ses rendez-vous pas encore terminés (en cours compris), les 10 prochains."""
+    get_patient_or_404(db, doctor, patient_id)
+    now = maintenant(fuseau)
+    proches = db.scalars(_visibles(doctor).where(RendezVous.patient_id == patient_id, RendezVous.debut >= now - DUREE_MAX)
+                         .order_by(RendezVous.debut).limit(20))  # marge pour ceux déjà terminés, écartés ci-dessous
+    restants = [r for r in proches if _depuis_base(r.debut) + timedelta(minutes=r.duree_minutes) > now]
+    return [rdv_out(r, fuseau) for r in restants[:10]]
+
+
 @router.post("", status_code=201, response_model=RdvOut)
 def creer(body: RdvIn, fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
           doctor: Doctor = Depends(current_doctor)):

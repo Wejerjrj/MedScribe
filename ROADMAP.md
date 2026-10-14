@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 13/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 en cours (9.1 à 9.3). **386 tests** (sans aucun service externe, ~1 à 2 min),
+Phases 0 à 4 terminées, phase 5 presque, phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda). **390 tests** (sans aucun service externe, ~1 à 2 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **100 %** sur 12 scénarios (~0,03 $/message), et 3/3 sur le nouveau scénario « certificat » (7.3). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape : phase 9 (agenda des rendez-vous), étape par étape, puis phase 10 (Jarvis, lots 1 et 2)**
+**Prochaine étape : phase 10 (Jarvis, lots 1 et 2), étape par étape, en commençant par 10.1**
 quand il le décide.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
@@ -461,9 +461,17 @@ chaque création / modification / annulation journalisée (sans contenu).
   jour » prérempli) ; adresse `#/agenda/AAAA-MM/AAAA-MM-JJ` (un rechargement garde la vue) ; téléphone : grille
   compacte avec le nombre de rendez-vous par jour. Même fuseau que l'accueil. Outil de captures : agenda, ajout réel
   d'un rendez-vous depuis un jour du calendrier, mois suivant (vérifié aussi : la CSP bloque l'évaluation de code).
-- [ ] **9.4 Rendez-vous ↔ dossier.** Sur la fiche du patient : son prochain rendez-vous et « + Rendez-vous » ;
+- [x] **9.4 Rendez-vous ↔ dossier.** Sur la fiche du patient : son prochain rendez-vous et « + Rendez-vous » ;
   depuis un rendez-vous : « Ouvrir le dossier / Démarrer la consultation » ; rattacher un « nouveau patient » à
   son dossier une fois créé.
+  Fait : `GET /api/rdv/patient/{id}` (rendez-vous pas encore terminés, en cours compris, fuseau du médecin) ; fiche
+  patient : bloc « Rendez-vous » (3 prochains, « + Rendez-vous » patient déjà choisi) au-dessus du dossier médical ;
+  « Démarrer » sur le rendez-vous en cours ou le suivant de l'accueil, et « Ouvrir le dossier » / « Démarrer la
+  consultation » dans la fenêtre → fiche ouverte sur « Nouvelle consultation », curseur dans le consentement (l'adresse
+  redevient celle de la fiche) ; « Nouveau patient » → « Créer son dossier » : le rendez-vous est rattaché au dossier
+  créé (ou décocher « Nouveau patient » pour choisir un dossier existant). 4 tests serveur ; outil de captures :
+  parcours « Démarrer » (focus et adresse vérifiés) et « Créer son dossier » (rendez-vous visible sur la fiche). 390 ✓.
+  **Phase 9 terminée.** ⚠️ À voir par le propriétaire sur son écran.
 
 ## Phase 10 — Jarvis, bras droit du médecin (lots 1 et 2, demande du propriétaire, 14/10/2026)
 

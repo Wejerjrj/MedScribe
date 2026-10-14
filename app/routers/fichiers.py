@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.database import get_db
+from app.i18n import ErreurApi
 from app.models import Doctor, Fichier
 from app.routers.patients import get_patient_or_404
 from app.schemas import FichierOut
@@ -28,11 +29,11 @@ def lister(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depe
 def telecharger(fichier_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     f = db.get(Fichier, fichier_id)
     if f is None or f.doctor_id != doctor.id:
-        raise HTTPException(404, "Fichier introuvable.")
+        raise ErreurApi(404, "serveur.fichier_introuvable")
     try:
         get_patient_or_404(db, doctor, f.patient_id)  # patient archivé : ses fichiers sont masqués avec lui
     except HTTPException:
-        raise HTTPException(404, "Fichier introuvable.") from None
+        raise ErreurApi(404, "serveur.fichier_introuvable") from None
     audit.log(db, doctor.id, "fichier_lecture", "fichier", f.id)
     db.commit()
     # Nom encodé (RFC 5987) : accents et guillemets ne peuvent pas casser l'en-tête.

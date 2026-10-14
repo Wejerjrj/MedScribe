@@ -8,12 +8,13 @@ lendemain : un clic par erreur se rattrape. Celles d'un patient archivé sont ma
 from datetime import UTC, date
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import audit
 from app.database import get_db
+from app.i18n import ErreurApi
 from app.models import Doctor, Patient, Tache
 from app.routers import agenda
 from app.routers.agenda import _libelle, _minuit, fuseau_medecin
@@ -62,7 +63,7 @@ def cocher(t: Tache, faite: bool) -> None:
 def _tache_ou_404(db: Session, doctor: Doctor, tid: int) -> Tache:
     t = db.scalar(visibles(doctor.id).where(Tache.id == tid))
     if t is None:
-        raise HTTPException(404, "Tâche introuvable.")
+        raise ErreurApi(404, "serveur.tache_introuvable")
     return t
 
 

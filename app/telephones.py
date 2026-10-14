@@ -9,6 +9,8 @@ numéro est une fuite de données de santé). Les anciens numéros sans indicati
 
 import phonenumbers
 
+from app.i18n import t
+
 PAYS_DEFAUT = "FR"  # marché principal : un numéro sans indicatif ni pays choisi est français
 
 
@@ -23,13 +25,13 @@ def normaliser(saisie: str | None, pays: str | None) -> str | None:
         return None
     region = (pays or PAYS_DEFAUT).strip().upper()
     if region not in phonenumbers.SUPPORTED_REGIONS:
-        raise TelephoneInvalide("Pays du numéro de téléphone inconnu.")
+        raise TelephoneInvalide(t("serveur.tel_pays_inconnu"))
     try:
         numero = phonenumbers.parse(saisie, region)
     except phonenumbers.NumberParseException:
-        raise TelephoneInvalide("Numéro de téléphone illisible.") from None
+        raise TelephoneInvalide(t("serveur.tel_illisible")) from None
     if not phonenumbers.is_valid_number(numero):
-        raise TelephoneInvalide("Numéro de téléphone invalide pour le pays choisi : vérifiez le pays et le numéro.")
+        raise TelephoneInvalide(t("serveur.tel_invalide"))
     return phonenumbers.format_number(numero, phonenumbers.PhoneNumberFormat.E164)
 
 

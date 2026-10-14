@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, llm
 from app.database import get_db
+from app.i18n import ErreurApi
 from app.llm import dossier_medical, executer_commande_copilot, identite_patient
 from app.models import Consultation, Doctor
 from app.pdf import render_document
@@ -49,7 +50,7 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
     elif req.consultation_id:
         c = db.get(Consultation, req.consultation_id)
         if c is None or c.patient.doctor_id != doctor.id or c.archived_at or c.patient.archived_at:
-            raise HTTPException(404, "Consultation introuvable.")
+            raise ErreurApi(404, "serveur.consultation_introuvable")
         patient = c.patient
 
     try:
@@ -70,7 +71,7 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
         # Le détail technique reste dans les logs du serveur, jamais dans la réponse au navigateur.
         log.exception("Erreur inattendue de Jarvis.")
         db.rollback()
-        raise HTTPException(500, "Jarvis a rencontré une erreur inattendue. Réessayez.") from None
+        raise ErreurApi(500, "serveur.jarvis_erreur") from None
 
 
 DICTEE_MAX_OCTETS = 5 * 1024 * 1024  # environ 5 minutes de parole en webm : une dictée à Jarvis dure quelques secondes
@@ -83,12 +84,12 @@ def transcrire_dictee(audio: UploadFile = File(...), doctor: Doctor = Depends(cu
     l'envoie à Jarvis. L'audio est supprimé dès la transcription faite (ou échouée) : rien n'est conservé."""
     ext = os.path.splitext(audio.filename or "")[1].lower()
     if ext not in FORMATS_DICTEE:
-        raise HTTPException(415, "Format audio non pris en charge.")
+        raise ErreurApi(415, "serveur.dictee_format")
     contenu = audio.file.read(DICTEE_MAX_OCTETS + 1)
     if len(contenu) > DICTEE_MAX_OCTETS:
-        raise HTTPException(413, "Dictée trop longue.")
+        raise ErreurApi(413, "serveur.dictee_longue")
     if not contenu:
-        raise HTTPException(400, "Enregistrement vide.")
+        raise ErreurApi(400, "serveur.dictee_vide")
     fichier = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
     try:
         fichier.write(contenu)
@@ -101,7 +102,7 @@ def transcrire_dictee(audio: UploadFile = File(...), doctor: Doctor = Depends(cu
         if os.path.exists(fichier.name):
             os.remove(fichier.name)
     if not texte.strip():
-        raise HTTPException(422, "Je n'ai rien entendu : parlez plus près du micro et réessayez.")
+        raise ErreurApi(422, "serveur.dictee_rien")
     return {"texte": texte.strip()}
 
 

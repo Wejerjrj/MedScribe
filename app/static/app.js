@@ -128,7 +128,8 @@ function surligner(el) {
 }
 
 async function api(path, { method = "GET", json, form, blob } = {}) {
-  const headers = token ? { Authorization: "Bearer " + token } : {};
+  // Accept-Language : le serveur répond dans la langue affichée (messages d'erreur, étape 11.8g).
+  const headers = { "Accept-Language": langue, ...(token ? { Authorization: "Bearer " + token } : {}) };
   let body;
   if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
   if (form instanceof URLSearchParams) { headers["Content-Type"] = "application/x-www-form-urlencoded"; body = form.toString(); }
@@ -139,16 +140,17 @@ async function api(path, { method = "GET", json, form, blob } = {}) {
     throw new Error(tr("session.expiree"));
   }
   if (!r.ok) {
-    let d = "";
+    let d = "", code = null;
     try {
       const j = await r.json();
+      code = j.code || null; // code stable de l'erreur (clé du dictionnaire), le même dans toutes les langues
       // Nos propres messages de validation (« Value error, Numéro de téléphone invalide... ») sont affichés ; ceux,
       // techniques et en anglais, de la bibliothèque restent remplacés par un message général.
       const nos = Array.isArray(j.detail) ? j.detail.map((e) => e.msg || "").filter((m) => m.startsWith("Value error, ")) : [];
       d = typeof j.detail === "string" ? j.detail
         : nos.length ? nos.map((m) => m.slice("Value error, ".length)).join(" ") : tr("erreur.donnees_invalides");
     } catch { /* corps vide */ }
-    throw new Error(d || tr("erreur.code", { code: r.status }));
+    throw Object.assign(new Error(d || tr("erreur.code", { code: r.status })), { code });
   }
   if (blob) return r.blob();
   return r.status === 204 ? null : r.json();
@@ -258,7 +260,6 @@ function profilPanel() {
 }
 
 // ---------- Connexion ----------
-const OTP_REQUIRED = "Code de double authentification requis."; // texte du serveur, comparé tel quel (non traduit)
 
 // Langue des écrans de connexion (étape 11.7), en bas du formulaire : retenue sur cet appareil ; une fois connecté,
 // c'est celle du compte qui s'applique.
@@ -299,7 +300,7 @@ function renderAuth(mode = "login", notice = "") {
       lastActivity = lastRefresh = Date.now();
       await boot();
     } catch (err) {
-      if (err.message === OTP_REQUIRED) { // message exact renvoyé par le serveur (routers/auth.py : CODE_REQUIS)
+      if (err.code === "serveur.code_requis") { // code stable du serveur (routers/auth.py : CODE_REQUIS), toutes langues
         otpField.hidden = false;
         inputs.otp.focus();
         flash(msg, tr("connexion.code_2fa_demande"));
@@ -2254,7 +2255,8 @@ function afficherBandeau() {
     alertes.push(tr("bandeau.demo"));
     if (config.llm_backend === "stub") alertes.push(tr("bandeau.ia_simulee"));
     if (config.demo_email) {
-      alertes.push(tr("bandeau.identifiants", { email: config.demo_email, mot_de_passe: config.demo_password }));
+      alertes.push(tr("bandeau.identifiants",
+        { email: isoler(config.demo_email), mot_de_passe: isoler(config.demo_password) }));
     }
     alertes.push(tr("bandeau.rien_de_reel"));
   }

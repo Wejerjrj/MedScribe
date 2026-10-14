@@ -160,7 +160,8 @@ def test_every_key_used_exists_and_every_key_is_used():
     utilisees = set(re.findall(r"(?<![\w.$\"])tr\(\"([^\"]+)\"", SOURCE))
     assert len(appels) == len(re.findall(r"(?<![\w.$\"])tr\(\"", SOURCE)) + 1  # + la définition de tr()
     assert not utilisees - FR.keys(), "clé utilisée dans app.js mais absente des dictionnaires"
-    assert not FR.keys() - utilisees, "clé des dictionnaires utilisée nulle part"
+    # Les messages du serveur (« serveur.* ») sont utilisés par le code Python : test_langues_serveur.py.
+    assert not {cle for cle in FR if not cle.startswith("serveur.")} - utilisees, "clé des dictionnaires utilisée nulle part"
 
 
 # ---------- Interface ----------

@@ -9,13 +9,14 @@ heure reçue sans fuseau. Deux rendez-vous du même médecin ne peuvent pas se c
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import audit
 from app.config import FUSEAU
 from app.database import get_db
+from app.i18n import ErreurApi
 from app.models import Doctor, Patient, RendezVous
 from app.routers.patients import get_patient_or_404
 from app.schemas import ProchainsOut, RdvIn, RdvOut
@@ -42,7 +43,7 @@ def fuseau_medecin(fuseau: str | None = Query(None, max_length=64)) -> ZoneInfo:
     try:
         return ZoneInfo(fuseau)
     except (ZoneInfoNotFoundError, ValueError):
-        raise HTTPException(422, "Fuseau horaire inconnu.") from None
+        raise ErreurApi(422, "serveur.fuseau_inconnu") from None
 
 
 def _depuis_saisie(dt: datetime) -> datetime:
@@ -86,14 +87,14 @@ def _verifier_creneau(db: Session, doctor: Doctor, debut: datetime, duree: int, 
         autre_debut = _depuis_base(autre.debut)
         if autre.id != ignorer and autre_debut < fin and autre_debut + timedelta(minutes=autre.duree_minutes) > debut:
             sortie = rdv_out(autre, fuseau)
-            raise HTTPException(409, f"Ce créneau chevauche le rendez-vous de {sortie.debut:%H:%M} "
-                                     f"({sortie.patient}, {autre.duree_minutes} min).")
+            raise ErreurApi(409, "serveur.chevauchement", heure=f"{sortie.debut:%H:%M}", patient=sortie.patient,
+                            duree=autre.duree_minutes)
 
 
 def _rdv_ou_404(db: Session, doctor: Doctor, rid: int) -> RendezVous:
     r = db.scalar(_visibles(doctor.id).where(RendezVous.id == rid))
     if r is None:
-        raise HTTPException(404, "Rendez-vous introuvable.")
+        raise ErreurApi(404, "serveur.rdv_introuvable")
     return r
 
 
@@ -111,7 +112,7 @@ def lister(debut: date = Query(...), fin: date = Query(...), fuseau: ZoneInfo = 
            db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Rendez-vous des jours `debut` à `fin` inclus (jours du fuseau du médecin)."""
     if not 0 <= (fin - debut).days < PERIODE_MAX_JOURS:
-        raise HTTPException(422, f"Période invalide (du premier au dernier jour, {PERIODE_MAX_JOURS} jours au plus).")
+        raise ErreurApi(422, "serveur.periode_invalide", max=PERIODE_MAX_JOURS)
     rdvs = _entre(db, doctor, _minuit(debut, fuseau), _minuit(fin + timedelta(days=1), fuseau))
     return [rdv_out(r, fuseau) for r in rdvs]
 

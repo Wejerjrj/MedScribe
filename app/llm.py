@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from app import audit, telephones
 from app.config import FUSEAU, get_settings
+from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
 from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
 
@@ -416,7 +417,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 def _client() -> anthropic.Anthropic:
     key = get_settings().anthropic_api_key
     if not key:
-        raise LLMError("Clé ANTHROPIC_API_KEY manquante dans l'environnement.", status=500)
+        raise LLMError(traduire("serveur.ia_cle_manquante"), status=500)
     return anthropic.Anthropic(api_key=key)
 
 
@@ -427,16 +428,16 @@ def _ask_claude(**kwargs):
             model=get_settings().anthropic_model, betas=[FALLBACK_BETA], fallbacks="default", **kwargs
         )
     except anthropic.RateLimitError as e:
-        raise LLMError("Le service d'IA est surchargé, réessayez dans un instant.", status=503) from e
+        raise LLMError(traduire("serveur.ia_surchargee"), status=503) from e
     except anthropic.APIStatusError as e:
         log.error("Erreur API Anthropic %s (request-id %s)", e.status_code, e.request_id)
         if e.status_code >= 500:
-            raise LLMError("Le service d'IA est surchargé, réessayez dans un instant.", status=503) from e
-        raise LLMError("Le modèle IA (Claude) a rejeté la requête.", status=502) from e
+            raise LLMError(traduire("serveur.ia_surchargee"), status=503) from e
+        raise LLMError(traduire("serveur.ia_rejet"), status=502) from e
     except anthropic.APIConnectionError as e:
-        raise LLMError("Le modèle IA (Claude) est injoignable.", status=502) from e
+        raise LLMError(traduire("serveur.ia_injoignable"), status=502) from e
     if resp.stop_reason == "refusal":
-        raise LLMError("L'IA a refusé de traiter cette demande.", status=422)
+        raise LLMError(traduire("serveur.ia_refus"), status=422)
     return resp
 
 
@@ -559,7 +560,7 @@ def _parse(raw: str, transcription: str) -> Extraction:
         llm_ex = LLMExtraction.model_validate(data)
     except (ValueError, TypeError, AttributeError) as e:
         log.warning("Sortie IA invalide : %s", type(e).__name__)
-        raise LLMError("L'IA n'a pas pu structurer cette consultation correctement.") from e
+        raise LLMError(traduire("serveur.ia_structure")) from e
     return Extraction(
         transcription=transcription,
         compte_rendu=llm_ex.compte_rendu,
@@ -582,8 +583,7 @@ def _generate_json_claude(transcription: str, preferences: str | None = None) ->
         messages=[{"role": "user", "content": f"Transcription:\n{transcription}"}],
     )
     if resp.stop_reason == "max_tokens":
-        raise LLMError("Consultation trop longue pour être résumée en une fois : découpez-la ou raccourcissez-la.",
-                       status=422)
+        raise LLMError(traduire("serveur.consultation_trop_longue"), status=422)
     usage = {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}  # réflexion incluse
     return _text(resp), resp.model, usage
 
@@ -605,7 +605,7 @@ def extract_from_audio(path: str, preferences: str | None = None) -> Extraction:
         return _stub("[Mode démo] Le patient se plaint de maux de tête depuis deux jours.")
     text = transcrire(path)
     if len(text) < 10:
-        raise LLMError("Aucune parole exploitable détectée dans l'audio.", status=422)
+        raise LLMError(traduire("serveur.aucune_parole"), status=422)
     return extract_from_text(text, preferences)
 
 
@@ -619,10 +619,7 @@ def transcrire(path: str) -> str:
         model = _get_whisper()
     except Exception as e:
         log.exception("Chargement de Whisper impossible.")
-        raise LLMError(
-            "Le modèle de transcription (Whisper) n'a pas pu être chargé.",
-            status=503,
-        ) from e
+        raise LLMError(traduire("serveur.whisper_indisponible"), status=503) from e
 
     language = settings.whisper_language.strip() or None
     prompt = settings.whisper_initial_prompt.strip() or (HEBREW_MEDICAL_HINT if language == "he" else None)
@@ -640,7 +637,7 @@ def transcrire(path: str) -> str:
         log.info("Langue de l'audio : %s", info.language)
     except Exception as e:
         log.exception("La transcription locale a échoué.")
-        raise LLMError("Impossible d'extraire la voix de ce fichier audio (format illisible ?).", status=422) from e
+        raise LLMError(traduire("serveur.audio_illisible"), status=422) from e
 
     log.info("Transcription terminée : %d caractères extraits.", len(text))
     return text

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **817 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **846 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8g** (messages du serveur, PDF, e-mails, Jarvis qui répond dans la langue du médecin) ; 11.1 à 11.7 et 11.8a à 11.8f (toute l'interface) faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8g-2** (e-mails dans la langue du médecin) ; 11.1 à 11.7, 11.8a à 11.8f (toute l'interface) et 11.8g-1 (messages du serveur) faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -969,8 +969,22 @@ Bloc B — Réglages et langues
     changement de langue, le chat (construit une fois) restait dans l'ancienne langue jusqu'au rechargement → il est
     reconstruit (conversation remise à zéro, comme un rechargement). 5 tests, 817 ✓ ; parcours `jarvis_hebreu` ;
     aucune anomalie aux 5 affichages ; captures regardées (hébreu, français).
-  - [ ] **11.8g Messages du serveur** (codes d'erreur traduits par l'interface), puis PDF, e-mails, et Jarvis qui
-    répond dans la langue du médecin.
+  - [x] **11.8g-1 Messages d'erreur du serveur.** Choix : le serveur traduit lui-même, avec les MÊMES dictionnaires
+    que l'interface (une seule source, qui servira aussi aux PDF et aux e-mails). `app/i18n.py` : `t(cle, **variables)`,
+    langue de la requête = en-tête `Accept-Language` envoyé par l'interface (`api()`) avec la langue affichée (marche
+    avant la connexion), français sans en-tête (tests existants inchangés, tâches de fond) ; `ErreurApi(status, cle)` :
+    réponse `{"detail": texte traduit, "code": clé}`. 67 messages (connexion, double authentification, photo, dossier,
+    consultation, IA, dictée, fichiers, agenda, téléphone, validations) × 6 langues ; erreurs déjà construites ailleurs
+    (IA, photo, téléphone, PDF, compléments) traduites à la source. L'interface reconnaît « code de double
+    authentification requis » par son code et non plus par le texte français (sinon la connexion avec 2FA était
+    cassée hors français). Tests : aucun `HTTPException("texte")` ni `detail="texte"` en dur, toute clé utilisée existe
+    et toute clé `serveur.*` est utilisée. 29 tests, 846 ✓ ; parcours `connexion_arabe_erreur` (mot de passe faux →
+    message du serveur en arabe) ; aucune anomalie aux 5 affichages. Restent en français : les avertissements des
+    comptes-rendus enregistrés en base (rédigés par l'IA : 11.9) et les messages des outils de Jarvis (11.8g-4).
+  - [ ] **11.8g-2 E-mails** (lien « mot de passe oublié ») dans la langue du médecin.
+  - [ ] **11.8g-3 PDF** (compte-rendu, ordonnance, consentement, documents) dans la langue du médecin ; hébreu et
+    arabe : police et mise en page de droite à gauche.
+  - [ ] **11.8g-4 Jarvis répond dans la langue du médecin** (consignes ; éval payante, coût annoncé avant).
 
 Bloc C — l'IA multilingue et les documents
 - [ ] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;

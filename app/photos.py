@@ -9,6 +9,8 @@ from io import BytesIO
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from app.i18n import t
+
 PHOTO_MAX_OCTETS = 5 * 1024 * 1024
 PHOTO_COTE = 256  # pixels : assez pour l'affichage (pastille, page « Mon compte »), ~15 Ko en base
 FORMATS = {"JPEG", "PNG", "WEBP"}
@@ -27,13 +29,13 @@ def normaliser(contenu: bytes) -> bytes:
             img = Image.open(BytesIO(contenu))  # lecture de l'en-tête seulement : rien n'est encore décodé
         with img:
             if img.format not in FORMATS:
-                raise PhotoInvalide("Format non pris en charge : JPEG, PNG ou WEBP.")
+                raise PhotoInvalide(t("serveur.photo_format"))
             if img.width * img.height > PIXELS_MAX:
-                raise PhotoInvalide("Image trop grande.")
+                raise PhotoInvalide(t("serveur.photo_trop_grande"))
             img = ImageOps.exif_transpose(img)  # photo de téléphone : remise à l'endroit avant d'oublier l'EXIF
             carre = ImageOps.fit(img.convert("RGB"), (PHOTO_COTE, PHOTO_COTE))
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
-        raise PhotoInvalide("Fichier illisible : envoyez une photo JPEG, PNG ou WEBP.") from e
+        raise PhotoInvalide(t("serveur.photo_illisible")) from e
     sortie = BytesIO()
     carre.save(sortie, "JPEG", quality=85)
     return sortie.getvalue()

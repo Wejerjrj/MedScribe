@@ -5,12 +5,13 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import redis
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
+from app.i18n import ErreurApi
 from app.models import Doctor
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -47,8 +48,8 @@ def revoquer_sessions(doctor: Doctor) -> None:
 
 
 def current_doctor(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Doctor:
-    unauthorized = HTTPException(status.HTTP_401_UNAUTHORIZED, "Session invalide ou expirée.",
-                                 headers={"WWW-Authenticate": "Bearer"})
+    unauthorized = ErreurApi(status.HTTP_401_UNAUTHORIZED, "serveur.session_invalide",
+                             headers={"WWW-Authenticate": "Bearer"})
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=["HS256"],
                              options={"require": ["exp", "sub", "ver"]})
@@ -89,10 +90,7 @@ class RateLimiter:
                 redis_client.expire(key, self.per_seconds)
                 
             if current > self.max_calls:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS, 
-                    detail="Trop de requêtes, réessayez plus tard."
-                )
+                raise ErreurApi(status.HTTP_429_TOO_MANY_REQUESTS, "serveur.trop_requetes")
         except redis.RedisError:
             # Si Redis tombe en panne, on laisse passer la requête (Fail-Open)
             # pour ne pas bloquer les médecins à cause d'un souci d'infrastructure.

@@ -5,6 +5,7 @@ from typing import ClassVar, Literal
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
 from app import telephones
+from app.i18n import t
 from app.langues import LANGUE_DEFAUT, LANGUES
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
@@ -101,7 +102,7 @@ class ReglagesIn(BaseModel):
     @model_validator(mode="after")
     def _au_moins_un(self):
         if self.theme is None and self.langue is None:
-            raise ValueError("Aucun réglage à enregistrer.")
+            raise ValueError(t("serveur.aucun_reglage"))
         return self
 
 
@@ -223,7 +224,7 @@ class PatientIn(BaseModel):
     @classmethod
     def _naissance_plausible(cls, v):
         if v is not None and not date(1900, 1, 1) <= v <= date.today():
-            raise ValueError("Date de naissance invalide (dans le futur ou avant 1900).")
+            raise ValueError(t("serveur.naissance_invalide"))
         return v
 
     @field_validator("numero_secu", mode="before")
@@ -233,7 +234,7 @@ class PatientIn(BaseModel):
             return None
         nir = re.sub(r"\s+", "", str(v)).upper()
         if not nir_valide(nir):
-            raise ValueError("Numéro de sécurité sociale invalide (15 caractères, clé de contrôle).")
+            raise ValueError(t("serveur.nir_invalide"))
         return nir
 
     # À la saisie seulement : PatientOut hérite de ce modèle, et un ancien numéro sans indicatif (avant 11.5) doit
@@ -389,7 +390,7 @@ class RdvIn(BaseModel):
     @model_validator(mode="after")
     def _une_seule_personne(self):
         if (self.patient_id is None) == (self.nom_libre is None):
-            raise ValueError("Indiquez un patient du cabinet ou le nom d'une personne sans dossier (pas les deux).")
+            raise ValueError(t("serveur.rdv_patient_ou_nom"))
         return self
 
 

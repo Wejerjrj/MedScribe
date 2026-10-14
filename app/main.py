@@ -14,6 +14,7 @@ from sqlalchemy import Engine, inspect, text
 from app.brouillon import expirer_si_bloquee
 from app.config import get_settings
 from app.database import SessionLocal, engine
+from app.i18n import ErreurApi, langue_courante, langue_demandee
 from app.models import Consultation
 from app.routers import agenda, auth, consultations, copilot, fichiers, medicaments, patients, taches
 
@@ -112,7 +113,12 @@ DOCS_PATHS = {"/docs", "/redoc"}
 @app.middleware("http")
 async def security_and_logging(request: Request, call_next):
     start = time.perf_counter()
-    response = await call_next(request)
+    # Langue des messages renvoyés (étape 11.8g) : celle que l'interface affiche (en-tête Accept-Language).
+    jeton_langue = langue_courante.set(langue_demandee(request.headers.get("accept-language")))
+    try:
+        response = await call_next(request)
+    finally:
+        langue_courante.reset(jeton_langue)
     path = request.url.path
     response.headers.update({
         "Content-Security-Policy": DOCS_CSP if path in DOCS_PATHS else CSP,
@@ -130,6 +136,13 @@ async def security_and_logging(request: Request, call_next):
         log.info("%s %s -> %s (%.0f ms)", request.method, path, response.status_code,
                  (time.perf_counter() - start) * 1000)
     return response
+
+
+@app.exception_handler(ErreurApi)
+async def erreur_api(request: Request, exc: ErreurApi):
+    """Message traduit (`detail`) + code stable (`code`, la clé du dictionnaire) : l'interface reconnaît une erreur
+    précise (ex. code de double authentification requis) quelle que soit la langue."""
+    return JSONResponse({"detail": exc.detail, "code": exc.code}, status_code=exc.status_code, headers=exc.headers)
 
 
 @app.get("/api/health", tags=["ops"])

@@ -376,6 +376,17 @@ def _parcours(page, url: str):
         if page.evaluate("document.documentElement.dir") != "rtl":
             raise RuntimeError("écran de connexion en arabe pas de droite à gauche")
 
+    def connexion_arabe_erreur():
+        """Étape 11.8g-1 : message d'erreur du SERVEUR dans la langue de l'écran (mot de passe faux, en arabe)."""
+        page.fill("#f-pass", "mauvais-mot-de-passe")
+        page.click("form.auth button[type=submit]")
+        page.wait_for_selector("text=البريد الإلكتروني أو كلمة المرور غير صحيحة")
+
+    def retour_francais_preparer():
+        """Remet le mot de passe de démo (le parcours suivant se connecte avec)."""
+        page.fill("#f-pass", page.evaluate("config.demo_password"))
+        return "ignorer"
+
     def retour_francais():
         """Connexion : la langue du compte (hébreu) l'emporte sur celle de l'écran ; retour au français dans les Réglages."""
         page.click("form.auth button[type=submit]")  # identifiants de démo pré-remplis
@@ -803,7 +814,8 @@ def _parcours(page, url: str):
             ("consultation_hebreu", consultation_hebreu), ("compte_hebreu", compte_hebreu),
             ("jarvis_hebreu", jarvis_hebreu), ("jarvis_hebreu_ferme", jarvis_hebreu_ferme),
             ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
-            ("connexion_arabe", connexion_arabe), ("retour_francais", retour_francais),
+            ("connexion_arabe", connexion_arabe), ("connexion_arabe_erreur", connexion_arabe_erreur),
+            ("retour_francais_preparer", retour_francais_preparer), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),
             ("agenda_ajout", agenda_ajout), ("agenda_mois_suivant", agenda_mois_suivant),

@@ -7,6 +7,7 @@ import pyotp
 import pytest
 
 from app import totp
+from app.i18n import t
 from app.routers.auth import CODE_INVALIDE, CODE_REQUIS
 
 MDP = "motdepasse-solide"
@@ -60,11 +61,12 @@ def test_enable_requires_a_valid_first_code(client, auth, secret):
 
 def test_login_requires_the_code_once_enabled(client, auth, secret, codes_secours):
     r = connexion(client)
-    assert r.status_code == 401 and r.json()["detail"] == CODE_REQUIS
+    # Code stable reconnu par l'interface (étape 11.8g), message traduit (français par défaut).
+    assert r.status_code == 401 and r.json()["code"] == CODE_REQUIS and r.json()["detail"] == t(CODE_REQUIS)
     suivant = code(secret, 30)
     assert connexion(client, suivant).status_code == 200
     rejeu = connexion(client, suivant)  # code intercepté puis rejoué
-    assert rejeu.status_code == 401 and rejeu.json()["detail"] == CODE_INVALIDE
+    assert rejeu.status_code == 401 and rejeu.json()["code"] == CODE_INVALIDE
 
 
 def test_wrong_codes_lock_the_account(client, auth, secret, codes_secours):

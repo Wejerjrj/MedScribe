@@ -70,7 +70,9 @@ Ce que fait l'application, et où :
   left / right (test), sauf dans des règles `[dir="rtl"]`. Dates : `formatLocal()` et `libelleJour()` (jamais
   `"fr-FR"` en dur). Texte saisi (nom, adresse, motif...) placé dans une phrase ou une liste : `isoler(texte)`
   (sinon mal ordonné en hébreu / arabe) ; caractères de sens toujours écrits `\u2068`, jamais tels quels (test).
-  Messages du serveur, PDF et Jarvis : encore en français (11.8g).
+  **Serveur** (`app/i18n.py`) : mêmes dictionnaires ; langue = en-tête `Accept-Language` (envoyé par `api()`) ;
+  message pour le médecin = `ErreurApi(status, "serveur.cle")` (réponse `detail` + `code`) ou `t("cle")`, jamais
+  `HTTPException("texte")` (test). PDF, e-mails et réponses de Jarvis : encore en français (11.8g-2 à 4).
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par

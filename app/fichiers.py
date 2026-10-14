@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.config import get_settings
+from app.i18n import t
 from app.models import Fichier, Patient
 
 CATEGORIES = ("consentement", "document")
@@ -30,13 +31,13 @@ def verifier_pdf(contenu: bytes) -> None:
     """Un vrai PDF, entier : l'en-tête « %PDF- » au début (la norme le tolère dans les 1 024 premiers octets) et la
     marque de fin « %%EOF » (absente d'un envoi coupé). Un fichier renommé en .pdf (image, page web) est refusé."""
     if not contenu:
-        raise FichierInvalide("Le fichier est vide.")
+        raise FichierInvalide(t("serveur.fichier_vide"))
     if len(contenu) > taille_max():
-        raise FichierInvalide(f"Fichier trop volumineux ({get_settings().max_fichier_mb} Mo au plus).")
+        raise FichierInvalide(t("serveur.fichier_trop_gros", max=get_settings().max_fichier_mb))
     if b"%PDF-" not in contenu[:1024]:
-        raise FichierInvalide("Ce fichier n'est pas un PDF.")
+        raise FichierInvalide(t("serveur.fichier_pas_pdf"))
     if b"%%EOF" not in contenu[-2048:]:
-        raise FichierInvalide("PDF incomplet ou endommagé : renvoyez le fichier.")
+        raise FichierInvalide(t("serveur.pdf_abime"))
 
 
 def nom_propre(nom: str) -> str:

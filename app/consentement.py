@@ -11,10 +11,10 @@ Ce qu'il affirme doit rester vrai dans le code : audio effacé après la transcr
 import unicodedata
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app import fichiers
+from app.i18n import ErreurApi
 from app.models import Consultation, Doctor, Fichier, Patient
 from app.pdf import render_consentement
 
@@ -41,10 +41,8 @@ DETAILS = (
 )
 VALIDITE = timedelta(hours=12)  # un consentement recueilli au démarrage sert à la consultation qui suit, pas au-delà
 
-REFUSE = ("Consentement non valide : le patient doit écrire lui-même son nom complet, identique au dossier "
-          "(prénom et nom).")
-INUTILISABLE = ("Consentement introuvable, déjà utilisé ou trop ancien : faites réécrire son nom au patient puis "
-                "recommencez.")
+REFUSE = "serveur.consentement_refuse"  # clés des messages (textes dans static/langues/*.json)
+INUTILISABLE = "serveur.consentement_inutilisable"
 
 
 def phrase(medecin: str) -> str:
@@ -61,7 +59,7 @@ def exiger(patient: Patient, saisie: str) -> None:
     écriture de l'audio sur le disque."""
     attendus = {_norm_nom(f"{patient.prenom} {patient.nom}"), _norm_nom(f"{patient.nom} {patient.prenom}")}
     if _norm_nom(saisie) not in attendus:
-        raise HTTPException(422, REFUSE)
+        raise ErreurApi(422, REFUSE)
 
 
 def recueillir(db: Session, doctor: Doctor, patient: Patient, saisie: str, moment: datetime) -> Fichier:
@@ -80,10 +78,10 @@ def rattacher(db: Session, doctor: Doctor, patient: Patient, consentement_id: in
     f = db.get(Fichier, consentement_id)
     if f is None or f.doctor_id != doctor.id or f.patient_id != patient.id or f.categorie != "consentement" \
             or f.consultation_id is not None:
-        raise HTTPException(422, INUTILISABLE)
+        raise ErreurApi(422, INUTILISABLE)
     cree = f.created_at if f.created_at.tzinfo else f.created_at.replace(tzinfo=UTC)  # SQLite oublie le fuseau
     if datetime.now(UTC) - cree > VALIDITE:
-        raise HTTPException(422, INUTILISABLE)
+        raise ErreurApi(422, INUTILISABLE)
     return f
 
 

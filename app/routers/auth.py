@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app import audit, emails, photos, totp
 from app.config import get_settings
 from app.database import get_db
+from app.i18n import ErreurApi, t
 from app.models import AuditLog, Doctor
 from app.schemas import (
     AuditOut,
@@ -47,10 +48,10 @@ _DUMMY_HASH = hash_password("dummy-password-for-timing")
 @router.post("/auth/register", status_code=201, response_model=DoctorOut, dependencies=[Depends(login_limiter)])
 def register(body: RegisterIn, db: Session = Depends(get_db)):
     if not get_settings().allow_registration:
-        raise HTTPException(403, "Les inscriptions sont fermées.")
+        raise ErreurApi(403, "serveur.inscriptions_fermees")
     email = body.email.lower()
     if db.scalar(select(Doctor).where(Doctor.email == email)):
-        raise HTTPException(409, "Un compte existe déjà avec cet e-mail.")
+        raise ErreurApi(409, "serveur.compte_existe")
     doctor = Doctor(email=email, password_hash=hash_password(body.password), langue=body.langue,
                     **body.model_dump(include=set(ProfilIn.model_fields)))
     db.add(doctor)
@@ -60,16 +61,17 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
         db.commit()
     except IntegrityError:  # deux inscriptions simultanées avec le même e-mail : la contrainte UNIQUE tranche
         db.rollback()
-        raise HTTPException(409, "Un compte existe déjà avec cet e-mail.") from None
+        raise ErreurApi(409, "serveur.compte_existe") from None
     return doctor
 
 
 # Même message dans tous les cas d'échec : un attaquant ne doit pas pouvoir deviner quels e-mails ont un compte,
 # ni lesquels sont verrouillés.
-ECHEC_CONNEXION = "E-mail ou mot de passe incorrect, ou compte temporairement verrouillé après trop d'essais."
+# Clés des messages de connexion (textes dans static/langues/*.json) ; CODE_REQUIS est reconnu par l'interface.
+ECHEC_CONNEXION = "serveur.echec_connexion"
 # Le front affiche le champ « code » quand il reçoit exactement ce message (mot de passe correct, 2FA activée).
-CODE_REQUIS = "Code de double authentification requis."
-CODE_INVALIDE = "Code de double authentification invalide."
+CODE_REQUIS = "serveur.code_requis"
+CODE_INVALIDE = "serveur.code_invalide"
 
 
 def _verrouille(doctor: Doctor, maintenant: datetime) -> bool:
@@ -79,7 +81,7 @@ def _verrouille(doctor: Doctor, maintenant: datetime) -> bool:
     return maintenant < fin
 
 
-def _echec(db: Session, doctor: Doctor | None, maintenant: datetime, message: str):
+def _echec(db: Session, doctor: Doctor | None, maintenant: datetime, cle: str):
     """Mot de passe ou code faux : compte pour le verrouillage du compte, et laisse une trace dans le journal."""
     s = get_settings()
     if doctor is not None:
@@ -91,7 +93,7 @@ def _echec(db: Session, doctor: Doctor | None, maintenant: datetime, message: st
     # Le médecin voit dans son journal les tentatives échouées sur son compte.
     audit.log(db, doctor.id if doctor else None, "login_failed", "auth")
     db.commit()
-    raise HTTPException(401, message)
+    raise ErreurApi(401, cle)
 
 
 def _second_facteur_valide(db: Session, doctor: Doctor, code: str) -> bool:
@@ -120,14 +122,14 @@ def login(form: OAuth2PasswordRequestForm = Depends(), otp: str | None = Form(de
         # Pendant le verrouillage, même le bon mot de passe est refusé (sinon l'attaquant n'aurait qu'à continuer).
         audit.log(db, doctor.id, "login_refused_locked", "auth", doctor.id)
         db.commit()
-        raise HTTPException(401, ECHEC_CONNEXION)
+        raise ErreurApi(401, ECHEC_CONNEXION)
 
     if not doctor or not ok:
         _echec(db, doctor, maintenant, ECHEC_CONNEXION)
 
     if doctor.totp_enabled:
         if not otp:
-            raise HTTPException(401, CODE_REQUIS)  # pas un échec : le front demande maintenant le code
+            raise ErreurApi(401, CODE_REQUIS)  # pas un échec : le front demande maintenant le code
         if not _second_facteur_valide(db, doctor, otp):
             _echec(db, doctor, maintenant, CODE_INVALIDE)  # 6 chiffres devinés au hasard : bloqué par le verrouillage
 
@@ -143,7 +145,7 @@ def login(form: OAuth2PasswordRequestForm = Depends(), otp: str | None = Form(de
 def setup_2fa(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Étape 1 : nouveau secret (pas encore actif) et QR code à scanner avec l'application d'authentification."""
     if doctor.totp_enabled:
-        raise HTTPException(409, "La double authentification est déjà activée.")
+        raise ErreurApi(409, "serveur.double_auth_deja")
     doctor.totp_secret = totp.nouveau_secret()
     audit.log(db, doctor.id, "2fa_setup", "auth", doctor.id)
     db.commit()
@@ -155,12 +157,12 @@ def setup_2fa(db: Session = Depends(get_db), doctor: Doctor = Depends(current_do
 def enable_2fa(body: TotpCodeIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Étape 2 : un premier code prouve que le téléphone est bien configuré ; renvoie les codes de secours (une fois)."""
     if doctor.totp_enabled:
-        raise HTTPException(409, "La double authentification est déjà activée.")
+        raise ErreurApi(409, "serveur.double_auth_deja")
     if not doctor.totp_secret:
-        raise HTTPException(400, "Commencez par scanner le QR code.")
+        raise ErreurApi(400, "serveur.scanner_qr")
     pas = totp.verifier_code(doctor.totp_secret, body.code, None)
     if pas is None:
-        raise HTTPException(400, "Code incorrect : vérifiez l'heure de votre téléphone et réessayez.")
+        raise ErreurApi(400, "serveur.code_incorrect")
     codes = totp.nouveaux_codes_de_secours()
     doctor.totp_enabled, doctor.totp_last_step = True, pas
     doctor.totp_recovery_codes = [totp.empreinte(c) for c in codes]
@@ -174,11 +176,11 @@ def enable_2fa(body: TotpCodeIn, db: Session = Depends(get_db), doctor: Doctor =
 def disable_2fa(body: TotpDisableIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Exige le mot de passe ET un code : un vol de session ne suffit pas à retirer la protection."""
     if not doctor.totp_enabled:
-        raise HTTPException(409, "La double authentification n'est pas activée.")
+        raise ErreurApi(409, "serveur.double_auth_inactive")
     if not verify_password(body.password, doctor.password_hash) or not _second_facteur_valide(db, doctor, body.code):
         audit.log(db, doctor.id, "2fa_disable_failed", "auth", doctor.id)
         db.commit()
-        raise HTTPException(400, "Mot de passe ou code incorrect.")
+        raise ErreurApi(400, "serveur.mdp_ou_code")
     doctor.totp_enabled, doctor.totp_secret = False, None
     doctor.totp_last_step, doctor.totp_recovery_codes = None, None
     audit.log(db, doctor.id, "2fa_disabled", "auth", doctor.id)
@@ -191,7 +193,7 @@ def set_photo(photo: UploadFile = File(...), db: Session = Depends(get_db), doct
     """Photo de profil : recadrée et ré-encodée (app/photos.py) ; le fichier envoyé n'est jamais conservé."""
     contenu = photo.file.read(photos.PHOTO_MAX_OCTETS + 1)
     if len(contenu) > photos.PHOTO_MAX_OCTETS:
-        raise HTTPException(413, "Photo trop lourde (5 Mo au maximum).")
+        raise ErreurApi(413, "compte.photo_lourde")
     try:
         doctor.photo = photos.normaliser(contenu)
     except photos.PhotoInvalide as e:
@@ -204,7 +206,7 @@ def set_photo(photo: UploadFile = File(...), db: Session = Depends(get_db), doct
 @router.get("/auth/photo", response_model=PhotoOut)
 def get_photo(doctor: Doctor = Depends(current_doctor)):
     if doctor.photo is None:
-        raise HTTPException(404, "Aucune photo.")
+        raise ErreurApi(404, "serveur.aucune_photo")
     return PhotoOut(photo="data:image/jpeg;base64," + base64.b64encode(doctor.photo).decode())
 
 
@@ -231,7 +233,7 @@ def change_password(body: PasswordChangeIn, db: Session = Depends(get_db), docto
     if not verify_password(body.current_password, doctor.password_hash):
         audit.log(db, doctor.id, "password_change_failed", "auth", doctor.id)
         db.commit()
-        raise HTTPException(400, "Mot de passe actuel incorrect.")
+        raise ErreurApi(400, "serveur.mdp_actuel")
     doctor.password_hash = hash_password(body.new_password)
     revoquer_sessions(doctor)
     audit.log(db, doctor.id, "password_changed", "auth", doctor.id)
@@ -254,7 +256,7 @@ def set_preferences(body: PreferencesIO, db: Session = Depends(get_db), doctor: 
 
 
 # ---------- Mot de passe oublié ----------
-MESSAGE_OUBLI = "Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d'être envoyé."
+MESSAGE_OUBLI = "serveur.oubli"  # réponse identique que le compte existe ou non
 
 
 def _empreinte_jeton(jeton: str) -> str:
@@ -282,7 +284,7 @@ def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Ses
                  "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste "
                  "valable.\n\nL'équipe MedScribe")
         background.add_task(emails.envoyer, doctor.email, "Réinitialisation de votre mot de passe MedScribe", texte)
-    return {"detail": MESSAGE_OUBLI}
+    return {"detail": t(MESSAGE_OUBLI)}
 
 
 @router.post("/auth/password/reset", status_code=204, dependencies=[Depends(login_limiter)])
@@ -294,7 +296,7 @@ def reset_password(body: PasswordResetIn, db: Session = Depends(get_db)):
     if expire is not None and expire.tzinfo is None:
         expire = expire.replace(tzinfo=UTC)  # SQLite rend des dates naïves
     if doctor is None or expire is None or datetime.now(UTC) > expire:
-        raise HTTPException(400, "Lien invalide ou expiré : demandez un nouveau lien.")
+        raise ErreurApi(400, "serveur.lien_invalide")
     doctor.password_hash = hash_password(body.new_password)
     doctor.reset_token_hash = doctor.reset_token_expires = None  # usage unique
     doctor.failed_logins, doctor.locked_until = 0, None

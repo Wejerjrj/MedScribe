@@ -1,13 +1,14 @@
 import base64
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import ValidationError
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app import audit
 from app.database import get_db
+from app.i18n import ErreurApi
 from app.models import Consultation, Doctor, Patient
 from app.schemas import (
     ArchivesOut,
@@ -48,7 +49,7 @@ def get_patient_or_404(db: Session, doctor: Doctor, patient_id: int, archive: bo
     Un patient archivé est invisible partout, sauf pour la restauration (`archive=True`)."""
     p = db.get(Patient, patient_id)
     if p is None or p.doctor_id != doctor.id or (p.archived_at is not None) != archive:
-        raise HTTPException(404, "Patient introuvable.")
+        raise ErreurApi(404, "serveur.patient_introuvable")
     return p
 
 
@@ -150,7 +151,7 @@ def modifier_champ(patient_id: int, body: DossierChampIn, db: Session = Depends(
     try:
         setattr(p, body.champ, valeur_validee(p, body.champ, body.valeur))
     except ValidationError as e:
-        raise HTTPException(422, "Valeur invalide : " + "; ".join(err["msg"] for err in e.errors())) from None
+        raise ErreurApi(422, "serveur.valeur_invalide", details="; ".join(err["msg"] for err in e.errors())) from None
     audit.log(db, doctor.id, "update", "patient", p.id)
     db.commit()
     return p

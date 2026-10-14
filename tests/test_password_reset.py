@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 
 from app import emails
+from app.i18n import t
 from app.routers.auth import MESSAGE_OUBLI
 from tests.conftest import make_doctor
 
@@ -40,7 +41,7 @@ def connexion(client, mdp):
 def test_same_answer_whether_the_account_exists_or_not(client, auth, boite):
     existe, inconnu = demander(client), demander(client, "inconnu@example.com")
     assert existe.status_code == inconnu.status_code == 202
-    assert existe.json() == inconnu.json() == {"detail": MESSAGE_OUBLI}
+    assert existe.json() == inconnu.json() == {"detail": t(MESSAGE_OUBLI)}
     assert [dest for dest, _, _ in boite] == ["doc@example.com"]  # un seul e-mail, au vrai compte
 
 

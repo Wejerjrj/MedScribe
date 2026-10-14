@@ -11,6 +11,7 @@ from app import audit, consentement, llm
 from app.brouillon import expirer_si_bloquee, remplir_brouillon
 from app.config import get_settings
 from app.database import get_db
+from app.i18n import ErreurApi, t
 from app.models import Consultation, Doctor, Fichier, Patient
 from app.pdf import render_pdf
 from app.routers import agenda
@@ -42,18 +43,18 @@ def _get_consultation(db: Session, doctor: Doctor, cid: int, archive: bool = Fal
     c = db.get(Consultation, cid)
     if c is None or c.patient.doctor_id != doctor.id or c.patient.archived_at is not None \
             or (c.archived_at is not None) != archive:
-        raise HTTPException(404, "Consultation introuvable.")
+        raise ErreurApi(404, "serveur.consultation_introuvable")
     return c
 
 
 def _require_editable(c: Consultation) -> None:
     """Seul un brouillon prêt peut être modifié ou validé."""
     if c.status == "validated":
-        raise HTTPException(409, "Consultation validée : elle n'est plus modifiable.")
+        raise ErreurApi(409, "serveur.consultation_validee")
     if c.status == "processing":
-        raise HTTPException(409, "L'IA est encore en train de traiter cette consultation.")
+        raise ErreurApi(409, "serveur.ia_en_cours")
     if c.status == "error":
-        raise HTTPException(409, "Le traitement IA a échoué : supprimez cette consultation et recommencez.")
+        raise ErreurApi(409, "serveur.ia_echec")
 
 
 def _tracer_creation(db: Session, doctor: Doctor, patient: Patient, c: Consultation, action: str, saisie: str,
@@ -121,7 +122,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     moment = agenda.maintenant(fuseau)
     ext = os.path.splitext(audio.filename or "")[1].lower()
     if ext not in ALLOWED_AUDIO:
-        raise HTTPException(415, f"Format non supporté. Formats acceptés : {', '.join(sorted(ALLOWED_AUDIO))}.")
+        raise ErreurApi(415, "serveur.format_audio", formats=", ".join(sorted(ALLOWED_AUDIO)))
 
     settings = get_settings()
     max_mb = settings.max_audio_mb
@@ -135,11 +136,11 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
         while chunk := audio.file.read(1024 * 1024):
             size += len(chunk)
             if size > limit:
-                raise HTTPException(413, f"Fichier trop volumineux (maximum {max_mb} Mo).")
+                raise ErreurApi(413, "serveur.audio_trop_gros", max=max_mb)
             tmp.write(chunk)
         tmp.close()
         if size == 0:
-            raise HTTPException(400, "Le fichier audio est vide.")
+            raise ErreurApi(400, "serveur.audio_vide")
 
         # Brouillon « en cours » : le front l'interroge jusqu'à ce que l'IA ait terminé.
         c = Consultation(
@@ -171,7 +172,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
         c.status = "error"
         c.warnings = ["Le service d'analyse audio est indisponible : supprimez cette consultation et réessayez."]
         db.commit()
-        raise HTTPException(503, "Le service d'analyse audio est momentanément indisponible. Réessayez.") from None
+        raise ErreurApi(503, "serveur.audio_indisponible") from None
     return c
 
 
@@ -203,7 +204,7 @@ def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depend
 def validate_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     c = _get_consultation(db, doctor, cid)
     if c.status == "validated":
-        raise HTTPException(409, "Consultation déjà validée.")
+        raise ErreurApi(409, "serveur.deja_validee")
     _require_editable(c)
     c.status, c.validated_at = "validated", datetime.now(UTC)
     audit.log(db, doctor.id, "validate", "consultation", c.id)
@@ -216,9 +217,9 @@ def ajouter_complement(c: Consultation, texte: str) -> str | None:
     Le compte-rendu validé n'est jamais réécrit et un complément ne se modifie ni ne se supprime : une erreur se corrige
     par un nouveau complément (traçabilité du dossier médical)."""
     if c.status != "validated":
-        return "Seule une consultation validée reçoit des compléments : un brouillon se modifie directement."
+        return t("serveur.complement_brouillon")
     if len(c.complements or []) >= COMPLEMENTS_MAX:
-        return f"Nombre maximal de compléments atteint ({COMPLEMENTS_MAX})."
+        return t("serveur.complements_max", max=COMPLEMENTS_MAX)
     # Nouvelle liste (et non append) : sinon SQLAlchemy ne voit pas la modification de la colonne JSON.
     c.complements = [*(c.complements or []), {"date": datetime.now(UTC).isoformat(), "texte": texte}]
     return None
@@ -242,7 +243,7 @@ def consultation_pdf(cid: int, kind: str = Query("cr", pattern="^(cr|ordonnance)
                      db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     c = _get_consultation(db, doctor, cid)
     if c.status != "validated":
-        raise HTTPException(409, "Validez la consultation avant d'exporter un PDF.")
+        raise ErreurApi(409, "serveur.pdf_non_valide")
     audit.log(db, doctor.id, f"pdf_{kind}", "consultation", c.id)
     db.commit()
     pdf = render_pdf(kind, doctor, c.patient, c)

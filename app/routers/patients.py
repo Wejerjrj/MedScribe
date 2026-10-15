@@ -16,6 +16,7 @@ from app.schemas import (
     DocumentOut,
     DossierChampIn,
     FichierOut,
+    MessageOut,
     PatientDetail,
     PatientIn,
     PatientOut,
@@ -60,8 +61,17 @@ def create_patient(body: PatientIn, db: Session = Depends(get_db), doctor: Docto
     db.add(p)
     db.flush()
     audit.log(db, doctor.id, "create", "patient", p.id)
+    _dater_accord_sms(db, doctor, p, False)
     db.commit()
     return p
+
+
+def _dater_accord_sms(db: Session, doctor: Doctor, p: Patient, avant: bool) -> None:
+    """Accord du patient aux SMS (étape 11.11) : daté quand il est donné, effacé quand il est retiré ; journalisé."""
+    if p.sms_accepte == avant:
+        return
+    p.sms_accepte_le = datetime.now(UTC) if p.sms_accepte else None
+    audit.log(db, doctor.id, "sms_accord" if p.sms_accepte else "sms_accord_retire", "patient", p.id)
 
 
 @router.get("", response_model=list[PatientResume])
@@ -129,6 +139,8 @@ def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
         "taches": [tache_out(t, maintenant(FUSEAU).date()).model_dump(mode="json")
                    for t in sorted(p.taches, key=lambda t: (t.echeance, t.id))],
         # PDF de consentement et documents reçus (étape 11.3), avec leur contenu : le dossier doit être complet.
+        # SMS envoyés ou simulés (étape 11.11).
+        "messages": [MessageOut.model_validate(m).model_dump(mode="json") for m in p.messages],
         # Document reçu : aussi ce qui en a été relu et validé (étape 11.10).
         "fichiers": [{**FichierOut.model_validate(f).model_dump(mode="json"), "type_mime": f.type_mime,
                       **(DocumentOut.model_validate(f).model_dump(
@@ -167,12 +179,14 @@ def update_patient(patient_id: int, body: PatientIn, db: Session = Depends(get_d
                    doctor: Doctor = Depends(current_doctor)):
     """Met à jour les informations d'un patient existant (incluant les antécédents)."""
     p = get_patient_or_404(db, doctor, patient_id)
-    
+    accord_avant = p.sms_accepte
+
     # Met à jour dynamiquement tous les champs envoyés par le frontend
     for key, value in body.model_dump(exclude_unset=True).items():
         setattr(p, key, value)
-        
+
     audit.log(db, doctor.id, "update", "patient", p.id)
+    _dater_accord_sms(db, doctor, p, accord_avant)
     db.commit()
     db.refresh(p)
     return p
@@ -196,6 +210,12 @@ def delete_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
     audit.log(db, doctor.id, "delete", "patient", patient_id)
     db.commit()
     return SuppressionOut(resultat="supprime")
+
+
+@router.get("/{patient_id}/messages", response_model=list[MessageOut])
+def list_messages(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """SMS envoyés (ou simulés) au patient, du plus récent au plus ancien (étape 11.11)."""
+    return get_patient_or_404(db, doctor, patient_id).messages
 
 
 @router.post("/{patient_id}/restore", response_model=PatientOut)

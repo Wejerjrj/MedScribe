@@ -282,6 +282,18 @@ def _parcours(page, url: str):
         page.locator("button", has_text="Enregistrer le dossier").click()
         page.wait_for_selector("text=+972 54-412-3456")
 
+    def sms_accord():
+        """Étape 11.11 : « Le patient accepte de recevoir des SMS » + langue de ses messages dans le dossier → la fiche
+        affiche l'accord daté et la section « Messages envoyés » (mode simulation : rien ne part)."""
+        patient()
+        modifier()
+        if not page.is_checked("#p-sms"):
+            page.check("#p-sms")
+        page.select_option("#p-langue-messages", "he")
+        page.locator("button", has_text="Enregistrer le dossier").click()
+        page.wait_for_selector("text=Acceptés depuis le")
+        page.wait_for_selector("text=Mode simulation : aucun SMS")
+
     def documents():
         """Étape 11.10 : « Ajouter un PDF » sur la fiche → lecture (IA simulée) → fenêtre de relecture : alerte,
         valeurs telles qu'écrites, PDF ouvrable, « Valider et ranger au dossier »."""
@@ -941,7 +953,8 @@ def _parcours(page, url: str):
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
             ("patient", patient), ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
-            ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("documents", documents),
+            ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("sms_accord", sms_accord),
+            ("documents", documents),
             ("document_valide", document_valide), ("document_ferme", document_ferme),
             ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),

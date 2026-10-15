@@ -51,6 +51,10 @@ Ce que fait l'application, et où :
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, phrase unique synchronisée avec `app.js`,
   PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
+- **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
+  daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
+  chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se
+  branche dans `_transmettre`.
 - **Téléphones** (`app/telephones.py`, `phonenumbers`) : pays choisi + numéro → E.164, refusé s'il n'existe pas
   pour ce pays ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
   jamais enregistré ; Jarvis doit écrire l'indicatif (+33, +972...).

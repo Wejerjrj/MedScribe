@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     app_base_url: str = "http://localhost:8000"  # adresse publique, pour les liens envoyés par e-mail
     password_reset_minutes: int = 30
 
+    # SMS aux patients (étape 11.11, app/sms.py). « simulation » : rien n'est envoyé (seul mode tant qu'aucun
+    # fournisseur n'est branché ; Brevo recommandé, le même compte que les e-mails).
+    sms_backend: Literal["simulation"] = "simulation"
+    sms_expediteur: str = Field(default="MedScribe", min_length=1, max_length=11)  # nom affiché (norme : 11 car.)
+    sms_max_par_jour: int = Field(default=200, ge=1)  # par médecin, sur 24 heures glissantes
+
     # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
     llm_backend: Literal["anthropic", "stub"] = "anthropic"
 

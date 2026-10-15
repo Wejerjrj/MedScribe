@@ -290,6 +290,12 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .clist { list-style: none; margin: 0; padding: 0; }
 .clist button { width: 100%; text-align: start; background: none; border: 0; border-top: 1px solid var(--line); padding: .7rem .2rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .clist button:hover { background: var(--bg); }
+/* Case à cocher et sa phrase côte à côte, même sur téléphone (accord du patient aux SMS, étape 11.11) */
+.case-a-cocher { display: flex; align-items: flex-start; gap: .55rem; }
+.case-a-cocher input { flex: none; width: auto; margin: .2rem 0 0; }
+.case-a-cocher label { margin: 0; }
+.clist.messages li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
+                     border-top: 1px solid var(--line); padding: .7rem .2rem; }
 .tag { font-size: .78rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .tag.validated { border-color: var(--ok); color: var(--ok); }
 .tag.error { border-color: var(--danger); color: var(--danger); }

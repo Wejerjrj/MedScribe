@@ -34,7 +34,8 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
                      ("es", "agenda.titre"), ("en", "dossier.allergies"), ("en", "dossier.kg"), ("es", "dossier.kg"),
                      ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc"), ("en", "compte.archives_titre"),
                      ("en", "date.longue"), ("ar", "date.longue"),
-                     ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre"), ("en", "docs.champ_type")}
+                     ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre"), ("en", "docs.champ_type"),
+                     ("he", "dossier.sms"), ("ru", "dossier.sms"), ("es", "dossier.sms")}
 
 
 def corps_de(signature: str) -> str:

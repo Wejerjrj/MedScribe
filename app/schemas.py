@@ -220,6 +220,9 @@ class PatientIn(BaseModel):
     taille_cm: float | None = Field(default=None, ge=20, le=260)
     groupe_sanguin: Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] | None = None
     medecin_traitant: str | None = Field(default=None, max_length=200)
+    # Messages au patient (étape 11.11) : accord recueilli auprès de lui ; langue de ses messages (vide = la mienne).
+    sms_accepte: bool = False
+    langue_messages: Literal[LANGUES] | None = None
 
     @field_validator("date_naissance")
     @classmethod
@@ -276,6 +279,7 @@ class PatientOut(PatientIn):
     verifier_telephone: ClassVar[bool] = False
     id: int
     created_at: datetime
+    sms_accepte_le: datetime | None = None  # date de l'accord du patient (étape 11.11)
 
     @computed_field
     @property
@@ -502,6 +506,23 @@ class DocumentOut(BaseModel):
     @classmethod
     def _aucune_alerte(cls, v):
         return [] if v is None else v
+
+
+class MessageOut(BaseModel):
+    """SMS envoyé (ou simulé) à un patient (étape 11.11)."""
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    type: str  # « rappel_rdv » | « resultats »
+    statut: str  # « simule » | « envoye » | « echec »
+    segments: int
+    texte: str
+    destinataire: str
+    created_at: datetime
+
+    @field_validator("destinataire")
+    @classmethod
+    def _lisible(cls, v: str) -> str:
+        return telephones.affiche(v)
 
 
 class TacheOut(BaseModel):

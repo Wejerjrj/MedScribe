@@ -76,6 +76,11 @@ class Patient(Base):
     taille_cm: Mapped[float | None] = mapped_column(EncryptedJSON)
     groupe_sanguin: Mapped[str | None] = mapped_column(EncryptedText)
     medecin_traitant: Mapped[str | None] = mapped_column(EncryptedText)
+    # Messages au patient (étape 11.11) : accord recueilli auprès de lui et coché par le médecin (jamais par Jarvis),
+    # daté ; langue de ses messages (vide = celle du médecin).
+    sms_accepte: Mapped[bool] = mapped_column(default=False, server_default=false())
+    sms_accepte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    langue_messages: Mapped[str | None] = mapped_column(String(5))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Conservation du dossier médical : un patient avec des consultations validées est archivé, jamais effacé.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -87,6 +92,8 @@ class Patient(Base):
     taches: Mapped[list["Tache"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
     fichiers: Mapped[list["Fichier"]] = relationship(back_populates="patient", cascade="all, delete-orphan",
                                                      order_by="Fichier.id.desc()")
+    messages: Mapped[list["Message"]] = relationship(back_populates="patient", cascade="all, delete-orphan",
+                                                     order_by="Message.id.desc()")
 
 
 class Consultation(Base):
@@ -190,6 +197,26 @@ class Fichier(Base):
 
     patient: Mapped[Patient] = relationship(back_populates="fichiers")
     consultation: Mapped["Consultation | None"] = relationship(back_populates="fichiers")
+
+
+class Message(Base):
+    """SMS envoyé (ou simulé) à un patient (étape 11.11), créé uniquement par app/sms.py. Texte et numéro chiffrés ;
+    effacés avec le patient."""
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    type: Mapped[str] = mapped_column(String(20))  # « rappel_rdv » (11.12) | « resultats » (11.13)
+    destinataire: Mapped[str] = mapped_column(EncryptedText)  # numéro au moment de l'envoi (+33612345678)
+    texte: Mapped[str] = mapped_column(EncryptedText)
+    segments: Mapped[int]  # SMS facturés
+    statut: Mapped[str] = mapped_column(String(10))  # « simule » (rien n'est parti) | « envoye » | « echec »
+    reference: Mapped[str | None] = mapped_column(String(100))  # identifiant chez le fournisseur
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    patient: Mapped[Patient] = relationship(back_populates="messages")
 
 
 class AuditLog(Base):

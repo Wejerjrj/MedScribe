@@ -117,6 +117,8 @@ function h(tag, props, ...kids) {
 const fmtDate = (iso) => (iso ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z")
   .toLocaleString(formatLocal(), { dateStyle: "short", timeStyle: "short" }) : "");
 const fmtDay = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(formatLocal()) : "");
+const fmtJourInstant = (iso) => (iso ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z")
+  .toLocaleDateString(formatLocal()) : "");
 
 function flash(el, text, kind = "") { el.className = "msg " + kind; el.textContent = text; }
 
@@ -1128,10 +1130,14 @@ function formulairePatient(main, patient) {
     groupe_sanguin: choix(GROUPES.map((g) => [g, g || "—"]), p.groupe_sanguin),
   };
   const tel = champTelephone("p-tel", p.telephone_infos, p.telephone);
+  // Messages au patient (étape 11.11) : accord recueilli auprès de lui ; langue de ses messages (vide = la mienne).
+  const sms = h("input", { type: "checkbox", id: "p-sms", checked: Boolean(p.sms_accepte) });
+  const langueMessages = choix([["", tr("dossier.langue_messages_moi", { langue: nomLangue(langue) })],
+    ...LANGUES.map(([code]) => [code, nomLangue(code)])], p.langue_messages || "");
   const valeurs = () => ({ ...Object.fromEntries(Object.entries(f).map(([k, el]) => {
     const v = el.value.trim();
     return [k, !v ? null : el.type === "number" ? Number(v) : v];
-  })), ...tel.valeurs() });
+  })), ...tel.valeurs(), sms_accepte: sms.checked, langue_messages: langueMessages.value || null });
   const msg = h("p", { class: "msg", role: "alert" });
   const retour = patient ? "#/p/" + patient.id : "#/";
   // « Retour » seulement pour un dossier existant. Jamais « patient && h(...) » ici : append() écrirait « null ».
@@ -1163,6 +1169,10 @@ function formulairePatient(main, patient) {
     h("div", { class: "grid2" }, h("div", {}, h("label", { for: "p-tel" }, tr("dossier.telephone")), tel.el),
       field(tr("dossier.medecin_traitant"), f.medecin_traitant, "p-mt")),
     field(tr("dossier.adresse"), f.adresse, "p-adresse"),
+    h("h3", { style: "margin-top:1.25rem" }, tr("dossier.messages_titre")),
+    h("div", { class: "case-a-cocher" }, sms, h("label", { for: "p-sms" }, tr("dossier.sms_accepte"))),
+    h("p", { class: "who" }, tr("dossier.sms_aide")),
+    field(tr("dossier.langue_messages"), langueMessages, "p-langue-messages"),
     h("h3", { style: "margin-top:1.25rem" }, tr("dossier.medical")),
     field(tr("dossier.allergies"), f.allergies, "p-allergies"),
     field(tr("dossier.antecedents"), f.antecedents, "p-antecedents"),
@@ -1206,6 +1216,8 @@ function resumeDossier(p) {
       p.taille_cm && tr("dossier.cm", { n: p.taille_cm }), imc && tr("dossier.imc", { n: imc })].filter(Boolean).join(" · ")],
     [tr("dossier.groupe"), p.groupe_sanguin], [tr("dossier.medecin_traitant"), p.medecin_traitant],
     [tr("dossier.nir"), p.numero_secu],
+    [tr("dossier.sms"), p.sms_accepte ? tr("dossier.sms_oui", { date: fmtJourInstant(p.sms_accepte_le),
+      langue: nomLangue(p.langue_messages || langue) }) : tr("dossier.sms_non")],
   ].filter(([, v]) => v);
   return h("section", { class: "panel dossier-panel" }, h("h3", {}, tr("dossier.medical")),
     lignes.length ? h("dl", { class: "dossier" }, lignes.map(([k, v]) => [h("dt", {}, k), h("dd", {}, isoler(v))]))
@@ -1268,6 +1280,23 @@ function documentsPatient(p, docs) {
   return h("section", { class: "panel" },
     h("div", { class: "rdv-tete" }, h("h3", {}, tr("docs.titre")), ajouter),
     fichier, liste, vide, msg);
+}
+
+// Messages envoyés au patient (étape 11.11) : rappels (11.12), résultats (11.13). En simulation, rien n'est parti.
+function messagesPatient(messages) {
+  const TYPES = { rappel_rdv: tr("messages.type_rappel"), resultats: tr("messages.type_resultats") };
+  const STATUTS = { simule: tr("messages.statut_simule"), envoye: tr("messages.statut_envoye"),
+    echec: tr("messages.statut_echec") };
+  const CLASSES = { envoye: "validated", echec: "error" };
+  return h("section", { class: "panel" }, h("h3", {}, tr("messages.titre")),
+    config.sms_simulation ? h("p", { class: "who" }, tr("messages.simulation")) : null,
+    messages.length
+      ? h("ul", { class: "clist messages" }, messages.map((m) => h("li", {},
+          h("div", { class: "c-ligne" },
+            h("span", { class: "c-date" }, [fmtDate(m.created_at), TYPES[m.type] || m.type, isoler(m.destinataire)].join(" · ")),
+            h("span", { dir: "auto" }, m.texte)),
+          h("span", { class: "tag " + (CLASSES[m.statut] || "") }, STATUTS[m.statut] || m.statut))))
+      : h("p", { class: "who" }, tr("messages.aucun")));
 }
 
 // Fenêtre d'un document : relecture (formulaire, alertes du dépôt, PDF à côté) tant qu'il n'est pas validé, lecture
@@ -1393,8 +1422,8 @@ const PHRASE_CONSENTEMENT = (medecin) => `Je consens à ce que le Dr ${medecin} 
   + "après la transcription ; le texte reste protégé par le secret médical.";
 
 async function viewPatient(main, id) {
-  const [p, rdvs, docs] = await Promise.all([api("/patients/" + id), api(avecFuseau(`/rdv/patient/${id}`)),
-    api(`/patients/${id}/documents`)]);
+  const [p, rdvs, docs, messages] = await Promise.all([api("/patients/" + id), api(avecFuseau(`/rdv/patient/${id}`)),
+    api(`/patients/${id}/documents`), api(`/patients/${id}/messages`)]);
   const msg = h("p", { class: "msg", role: "status" });
   const attendu = `${p.prenom} ${p.nom.toUpperCase()}`;
   const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210,
@@ -1524,7 +1553,7 @@ async function viewPatient(main, id) {
                       : c.status === "processing" ? tr("patient.generation") : tr("accueil.sans_motif"))),
                   h("span", { class: "tag " + c.status }, STATUTS[c.status] || c.status)))))
             : h("p", { class: "who" }, tr("patient.aucune_consultation"))),
-        documentsPatient(p, docs)),
+        documentsPatient(p, docs), messagesPatient(messages)),
       h("div", { class: "fiche-droite" }, rdvPatient(p, rdvs), resumeDossier(p))));
   main.releaseMic = panes.rec.reset;
   show("rec");

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1131 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1161 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.11** (socle d'envoi de messages aux patients, en mode simulation tant qu'aucun fournisseur SMS n'est choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.12** (rappel automatique 24 h avant le rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -20,7 +20,8 @@ envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouve
 - [ ] **Docker Desktop** : le relancer (il ne démarrait plus ; son processus a été arrêté par erreur le 13/10).
   Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
 - [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
-- [ ] **Phase 11** : plus tard, ouvrir un compte chez le fournisseur SMS choisi (11.11) ; faire relire par
+- [ ] **Phase 11** : choisir le fournisseur SMS (Brevo recommandé : le même compte que les e-mails ; sinon
+  Twilio) puis ouvrir un compte : d'ici là, tout fonctionne en simulation (rien n'est envoyé) ; faire relire par
   un avocat le texte de consentement (11.4) et par des locuteurs natifs les traductions (11.8).
 - [ ] **Tester dans le navigateur** (`uvicorn app.main:app --reload` puis http://localhost:8000) — jamais vérifié à l'œil :
   confirmation de suppression par Jarvis (3.2), documents rédigés affichés (3.5), surlignage jaune des actions de
@@ -1138,9 +1139,27 @@ Bloc C — l'IA multilingue et les documents
     la recherche dans la patientèle est textuelle (« glycémie » oui, « glycémie > 1,26 » non).
 
 Bloc D — messages aux patients
-- [ ] **11.11 Envoi de messages aux patients (socle).** → **Q2**. Fournisseur (variables `.env`, comme les e-mails),
+- [x] **11.11 Envoi de messages aux patients (socle).** → **Q2**. Fournisseur (variables `.env`, comme les e-mails),
   consentement du patient aux messages + sa langue dans le dossier, journal de chaque envoi (sans contenu médical),
   mode « simulation » pour les tests et la démo (rien n'est envoyé), limite d'envoi.
+  Fait (15/10) : le propriétaire n'a pas encore choisi de fournisseur → **mode simulation seulement** (`SMS_BACKEND`
+  n'accepte que `simulation` : une configuration demandant un vrai fournisseur est refusée au démarrage ; Brevo
+  recommandé, à brancher dans `sms._transmettre`). Dossier : « Le patient accepte de recevoir des SMS » (décoché par
+  défaut, coché par le médecin après accord du patient, jamais par Jarvis), accord **daté** (`sms_accepte_le`,
+  effacé s'il est retiré ; journal `sms_accord` / `sms_accord_retire`), langue de ses messages (vide = celle du
+  médecin). `app/sms.py`, **seul point d'envoi** : refuse sans accord, sans numéro ou avec un ancien numéro sans
+  indicatif (jamais deviné), vers un **fixe** (`phonenumbers`), texte vide ou de plus de 6 SMS, au-delà de
+  `SMS_MAX_PAR_JOUR` (200 par médecin sur 24 h glissantes) ; compte les SMS facturés comme les opérateurs (alphabet
+  de base 160 puis 153 caractères ; hébreu, arabe, russe, « ê », emoji : 70 puis 67 ; « { } [ ] € » comptent
+  double). Table `messages` (texte et numéro chiffrés, statut `simule` / `envoye` / `echec`, effacée avec le patient,
+  dans l'export RGPD), journal `sms_simule` sans contenu. Fiche : ligne « SMS : acceptés depuis le … (langue) »,
+  section « Messages envoyés » avec « Mode simulation : aucun SMS n'est réellement envoyé » (`/api/config` :
+  `sms_simulation`). Expéditeur `SMS_EXPEDITEUR` (11 caractères au plus). Migration `f8a9b0c1d2e3` (montée,
+  descente, `alembic check`, base locale à jour). 27 tests (`test_sms.py`), chaque garde-fou cassé exprès → test
+  rouge. Pas d'IA, pas d'éval payante. Aucun envoi déclenché à cette étape : les rappels (11.12) et les messages de
+  résultats (11.13) s'en serviront.
+  Limites : le texte n'est pas encore relu par un juriste (accord du patient, mentions STOP / opposition à prévoir
+  avec le fournisseur) ; un vrai envoi n'a jamais été testé (pas de compte).
 - [ ] **11.12 Rappel 24 h avant le rendez-vous (D5).** → **Q4**. Tâche planifiée (Celery beat, toutes les heures),
   jamais deux fois le même rappel, rendez-vous annulé ou déplacé pris en compte, heure du patient ; message
   chaleureux et professionnel (modèles soignés par langue, signés du nom du médecin, sans motif médical).

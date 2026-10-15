@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MedScribe — présentation</title>
+<!--
+  PDF de présentation et de vente (étape 12.3). Source : ce fichier ; PDF : python -m tools.presentation
+  (captures prises dans le cabinet de démo, données fictives). À tenir à jour à chaque étape qui change ce que voit ou
+  fait le médecin, et à n'y écrire que ce qui est vrai : ce qui n'existe pas encore va dans « En préparation » (test).
+-->
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: #17303a; font-size: 10.5pt; line-height: 1.45; }
+  .page { width: 210mm; height: 297mm; padding: 16mm 17mm 14mm; position: relative; overflow: hidden;
+          page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  h1 { font-size: 30pt; line-height: 1.1; margin: 0 0 6mm; letter-spacing: -0.5px; }
+  h2 { font-size: 20pt; margin: 0 0 2mm; color: #1f6f78; letter-spacing: -0.3px; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; color: #17303a; }
+  .chapeau { font-size: 12pt; color: #3c5963; margin: 0 0 6mm; }
+  .numero { display: inline-block; font-size: 9pt; font-weight: 700; color: #b8741a; letter-spacing: 1.5px;
+            text-transform: uppercase; margin-bottom: 1mm; }
+  ul { margin: 1mm 0 0; padding-left: 5mm; }
+  li { margin: .9mm 0; }
+  .capture { width: 100%; max-height: 88mm; object-fit: cover; object-position: top left; border-radius: 3mm;
+             border: 1px solid #cfdde0; box-shadow: 0 2mm 6mm rgba(20, 50, 60, .15); display: block; }
+  .deux .capture { max-height: 100mm; object-fit: contain; object-position: top; background: #fff; }
+  .conversation { width: 105mm; max-height: 82mm; margin: 4mm auto 0; object-fit: contain; object-position: top; }
+  .legende { font-size: 8.5pt; color: #6b8189; margin: 1.5mm 0 0; text-align: center; }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
+  .carte { background: #f2f7f8; border-radius: 3mm; padding: 4mm 5mm; }
+  .carte h3 { margin-top: 0; }
+  .chiffre { font-size: 22pt; font-weight: 700; color: #1f6f78; line-height: 1; }
+  .pied { position: absolute; bottom: 8mm; left: 17mm; right: 17mm; font-size: 8pt; color: #8aa0a7;
+          display: flex; justify-content: space-between; }
+  /* Couverture */
+  .couverture { background: linear-gradient(160deg, #123b45 0%, #1f6f78 55%, #2c8a8f 100%); color: #fff; }
+  .couverture h1 { color: #fff; font-size: 38pt; margin-top: 26mm; }
+  .couverture .chapeau { color: #d5ecee; font-size: 14pt; max-width: 150mm; }
+  .logo { display: flex; align-items: center; gap: 3mm; font-size: 16pt; font-weight: 700; }
+  .logo span { display: inline-flex; width: 11mm; height: 11mm; border-radius: 2.5mm; background: #fff; color: #1f6f78;
+               align-items: center; justify-content: center; font-size: 15pt; }
+  .couverture .capture { position: absolute; left: 17mm; bottom: 18mm; width: 176mm; max-height: 112mm; border: 0;
+                         box-shadow: 0 4mm 12mm rgba(0, 0, 0, .35); }
+  .promesses { display: flex; gap: 4mm; margin-top: 8mm; }
+  .promesses div { background: rgba(255, 255, 255, .12); border-radius: 3mm; padding: 3mm 4mm; flex: 1; font-size: 10pt; }
+  .promesses strong { display: block; font-size: 11.5pt; margin-bottom: .5mm; }
+  /* Étapes de la consultation */
+  .etapes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 4mm 0 6mm; }
+  .etapes div { background: #f2f7f8; border-radius: 3mm; padding: 3mm; font-size: 9.5pt; }
+  .etapes b { display: block; color: #1f6f78; font-size: 15pt; }
+  .calcul { border-left: 1.2mm solid #b8741a; background: #fdf6ec; padding: 3mm 5mm; border-radius: 0 3mm 3mm 0;
+            margin: 5mm 0; }
+  .tarif { text-align: center; background: #f2f7f8; border-radius: 4mm; padding: 8mm; margin: 6mm 0; }
+  .tarif .prix { font-size: 40pt; font-weight: 800; color: #1f6f78; line-height: 1.1; }
+  .bientot { background: #fdf6ec; border-radius: 3mm; padding: 4mm 5mm; }
+  .bientot h3 { color: #b8741a; margin-top: 0; }
+  .contact { border: 1px dashed #9db5bb; border-radius: 3mm; padding: 4mm 5mm; }
+</style>
+</head>
+<body>
+
+<section class="page couverture" id="couverture">
+  <div class="logo"><span>M</span>MedScribe</div>
+  <h1>Vos consultations s'écrivent toutes seules.</h1>
+  <p class="chapeau">MedScribe écoute la consultation, rédige le compte-rendu et l'ordonnance, et met à votre service
+    Jarvis, un assistant qui gère votre cabinet avec vous. Vous relisez, vous validez : le temps gagné est pour vos
+    patients.</p>
+  <div class="promesses">
+    <div><strong>Fini la saisie</strong>La consultation est transcrite et résumée pour vous.</div>
+    <div><strong>Jarvis, de A à Z</strong>Dossiers, ordonnances, agenda, courriers, résultats.</div>
+    <div><strong>Sécurité</strong>Données chiffrées, double authentification, traçabilité.</div>
+  </div>
+  <img class="capture" src="captures/accueil.png" alt="">
+</section>
+
+<section class="page" id="ecoute">
+  <span class="numero">1 · L'écoute de la consultation</span>
+  <h2>Le temps d'écrire, c'est du temps perdu.</h2>
+  <p class="chapeau">Vous parlez avec votre patient. MedScribe s'occupe du reste.</p>
+  <div class="etapes">
+    <div><b>1</b>Le patient écrit son nom pour accepter l'enregistrement : un PDF de consentement est rangé dans son
+      dossier.</div>
+    <div><b>2</b>Vous cliquez sur « Démarrer l'enregistrement » et vous menez la consultation, dans n'importe quelle
+      langue.</div>
+    <div><b>3</b>L'IA rédige le compte-rendu et l'ordonnance, dans votre langue, avec les citations qui le prouvent.</div>
+    <div><b>4</b>Vous relisez, corrigez si besoin et validez. Le PDF est prêt, à l'en-tête de votre cabinet.</div>
+  </div>
+  <div class="deux">
+    <div>
+      <h3>Ce que l'IA vérifie pour vous</h3>
+      <ul>
+        <li>Chaque élément du compte-rendu s'appuie sur une phrase réellement dite (citation affichée).</li>
+        <li>Un symptôme nié par le patient n'est jamais noté comme présent.</li>
+        <li>Les médicaments sont vérifiés dans la base officielle ; un nom inconnu est signalé.</li>
+        <li>L'ordonnance est comparée aux allergies et aux traitements du patient : une alerte s'affiche en cas de
+          danger.</li>
+        <li>Rien n'est validé sans vous : l'IA prépare, le médecin décide.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Testé avant d'être proposé</h3>
+      <p>Sur des consultations de test (synthétiques), y compris en hébreu, en russe et en arabe :
+        <strong>24 comptes-rendus sur 24 corrects</strong>, aucun médicament inventé, aucun symptôme nié noté.</p>
+      <div class="calcul"><strong>Exemple de calcul.</strong> Si MedScribe vous fait gagner 5 minutes de saisie par
+        consultation, sur 20 consultations par jour, c'est <strong>1 h 40 de gagnée chaque jour</strong> : du temps
+        pour d'autres patients, ou pour vous.</div>
+    </div>
+  </div>
+  <img class="capture" src="captures/consultation.png" alt="">
+  <p class="legende">Une consultation validée : compte-rendu, ordonnance et contrôles de l'IA (données fictives).</p>
+  <div class="pied"><span>MedScribe</span><span>2</span></div>
+</section>
+
+<section class="page" id="jarvis">
+  <span class="numero">2 · Jarvis</span>
+  <h2>Un assistant qui gère votre cabinet avec vous.</h2>
+  <p class="chapeau">Vous lui parlez ou vous lui écrivez, comme à une secrétaire médicale qui connaît tous vos
+    dossiers.</p>
+  <div class="deux">
+    <div>
+      <h3>Patients et dossiers</h3>
+      <ul>
+        <li>Retrouve un patient, crée un dossier (sans jamais inventer une information).</li>
+        <li>Met à jour allergies, antécédents, traitements, poids, téléphone… après votre confirmation.</li>
+        <li>Résume un dossier avant la consultation : l'essentiel en 5 lignes.</li>
+        <li>Répond aux questions sur le passé : « combien de bronchites cette année ? », avec les dates.</li>
+        <li>Cherche dans toute votre patientèle : « mes patients sous metformine », « qui n'est pas venu depuis 6
+          mois ».</li>
+      </ul>
+      <h3>Consultations et ordonnances</h3>
+      <ul>
+        <li>Ajoute, retire ou modifie un médicament, les examens, les recommandations, le diagnostic.</li>
+        <li>Refuse un médicament contre-indiqué par une allergie, et explique pourquoi.</li>
+        <li>Ajoute un complément daté à une consultation validée.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Agenda, tâches, documents</h3>
+      <ul>
+        <li>Prend, déplace et annule les rendez-vous (l'annulation vous est toujours confirmée).</li>
+        <li>Note vos rappels : « rappelle-moi d'appeler M. Dupont vendredi ».</li>
+        <li>Rédige certificats et courriers, prêts à imprimer en PDF.</li>
+        <li>Lit les comptes-rendus reçus en PDF (bilans, radios, courriers) une fois validés par vous, et en cite les
+          valeurs telles qu'écrites.</li>
+        <li>Prépare le SMS qui prévient un patient de ses résultats ; vous l'envoyez d'un clic.</li>
+        <li>Ouvre la bonne page pour vous, et comprend la dictée vocale.</li>
+      </ul>
+      <h3>Des garde-fous</h3>
+      <ul>
+        <li>Ce qui est sensible ou irréversible passe par votre confirmation.</li>
+        <li>Il ne dit jamais lui-même qu'un résultat est « bon » ou « inquiétant » : il cite, vous jugez.</li>
+        <li>Un texte piégé caché dans un document n'est jamais exécuté.</li>
+        <li>Testé sur 60 situations de cabinet : <strong>60 sur 60</strong>.</li>
+      </ul>
+    </div>
+  </div>
+  <img class="capture conversation" src="captures/jarvis.png" alt="">
+  <p class="legende">Jarvis prépare un résumé avant la consultation (illustration, données fictives).</p>
+  <div class="pied"><span>MedScribe</span><span>3</span></div>
+</section>
+
+<section class="page" id="cabinet">
+  <span class="numero">3 · Tout le cabinet au même endroit</span>
+  <h2>Moins de logiciels, moins de clics.</h2>
+  <div class="deux">
+    <div class="carte"><h3>Agenda et tâches</h3>Les rendez-vous du jour sur l'accueil, l'agenda du mois, et vos tâches
+      datées. La veille de chaque rendez-vous, le patient qui l'a accepté reçoit un rappel par SMS, automatiquement.</div>
+    <div class="carte"><h3>Documents reçus</h3>Déposez un bilan, une radio ou un courrier en PDF : l'IA en extrait les
+      valeurs et les normes telles qu'écrites, signale ce qui ne colle pas (autre patient, valeur introuvable,
+      document piégé), et vous validez avant que rien n'entre au dossier.</div>
+    <div class="carte"><h3>Messages aux patients</h3>« Vos résultats de prise de sang sont bons » ou « nous avons bien
+      reçu vos résultats, le docteur aimerait vous revoir » : des messages rassurants, sans chiffre ni diagnostic,
+      dans la langue du patient, envoyés seulement sur votre clic.</div>
+    <div class="carte"><h3>Six langues</h3>Hébreu, arabe, français, anglais, russe, espagnol : l'application, les PDF
+      et Jarvis parlent votre langue ; le patient peut parler la sienne pendant la consultation.</div>
+  </div>
+  <img class="capture" src="captures/document.png" alt="" style="margin-top:7mm;max-height:110mm;object-fit:contain">
+  <p class="legende">Un bilan reçu en PDF, lu par l'IA puis validé par le médecin (données fictives).</p>
+  <div class="pied"><span>MedScribe</span><span>4</span></div>
+</section>
+
+<section class="page" id="securite">
+  <span class="numero">4 · Sécurité</span>
+  <h2>Le secret médical, d'abord.</h2>
+  <p class="chapeau">Ce qui est en place aujourd'hui, concrètement.</p>
+  <div class="deux">
+    <div>
+      <ul>
+        <li><strong>Données chiffrées</strong> dans la base : dossiers, consultations, documents et messages.</li>
+        <li><strong>L'audio est effacé</strong> dès la transcription terminée.</li>
+        <li><strong>Double authentification</strong> (code sur votre téléphone), verrouillage après plusieurs mots de
+          passe faux, déconnexion après 15 minutes d'inactivité.</li>
+        <li><strong>Chaque médecin ne voit que ses patients</strong>, même pour Jarvis.</li>
+        <li><strong>Journal des actions</strong> : qui a ouvert ou modifié quoi, et quand (sans contenu médical).</li>
+        <li><strong>Consentement du patient</strong> recueilli et rangé en PDF avant chaque enregistrement.</li>
+        <li>Une consultation validée ne se réécrit pas en silence ; un dossier avec des consultations validées est
+          archivé, jamais effacé.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="carte"><h3>En toute transparence</h3>La rédaction des comptes-rendus et Jarvis utilisent Claude
+        (Anthropic), un modèle d'IA reconnu, par une connexion chiffrée. La conformité juridique (loi israélienne sur
+        la protection de la vie privée, loi sur les droits du patient) <strong>sera vérifiée par un avocat</strong> avant
+        le lancement auprès de vrais patients.</div>
+    </div>
+  </div>
+  <div class="bientot" id="bientot" style="margin-top:7mm">
+    <h3>En préparation</h3>
+    <ul>
+      <li>Version israélienne complète : base officielle des médicaments du ministère de la Santé, carte d'identité
+        (ת״ז) et caisse maladie (קופת חולים) du patient, consentement et documents en hébreu.</li>
+      <li>Votre signature apposée comme un tampon sur vos ordonnances, comptes-rendus et courriers.</li>
+      <li>Un mode Manuel quand le patient refuse l'enregistrement ou en cas de problème technique.</li>
+      <li>La correction d'une consultation validée, avec l'historique des modifications.</li>
+      <li>Un résumé médical en PDF à remettre au patient.</li>
+      <li>Un espace d'archives avec Zikaron, un assistant dédié à la recherche dans vos archives.</li>
+      <li>L'envoi réel des SMS (rappels et résultats) : choix de l'opérateur en cours ; tout est prêt côté
+        application.</li>
+      <li>Un nouveau design.</li>
+    </ul>
+  </div>
+  <div class="pied"><span>MedScribe</span><span>5</span></div>
+</section>
+
+<section class="page" id="tarif">
+  <span class="numero">5 · Tarif</span>
+  <h2>Simple et sans surprise.</h2>
+  <div class="tarif">
+    <div class="prix">349 ₪</div>
+    <div>par mois et par médecin</div>
+    <p style="margin:4mm 0 0"><strong>Un mois d'essai gratuit.</strong></p>
+  </div>
+  <h3>Tout est inclus</h3>
+  <ul>
+    <li>Enregistrement et rédaction des comptes-rendus et ordonnances, sans limite de consultations.</li>
+    <li>Jarvis, l'agenda, les tâches, les documents reçus, les rappels et messages par SMS.</li>
+    <li>Les mises à jour et les nouvelles fonctions.</li>
+  </ul>
+  <h3 style="margin-top:10mm">Essayer MedScribe</h3>
+  <div class="contact">
+    <p style="margin:0">[Votre nom]<br>[Téléphone] · [E-mail]<br>[Site internet]</p>
+  </div>
+  <p class="legende" style="text-align:left;margin-top:8mm">Document de présentation, version du 16/10/2026. Les
+    captures montrent des données fictives.</p>
+  <div class="pied"><span>MedScribe</span><span>6</span></div>
+</section>
+
+</body>
+</html>

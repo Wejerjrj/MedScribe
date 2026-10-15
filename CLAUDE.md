@@ -156,8 +156,10 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
   avant de les lancer (`--only` pour ne rejouer que quelques cas). Les tests, eux, n'appellent jamais la vraie API
   (faux serveur Claude : fixture `claude` de `tests/conftest.py`).
 - Toute modification du prompt d'extraction → incrémenter `PROMPT_VERSION` puis re-mesurer.
-- **PDF de vente** (`docs/presentation/`, étape 12.3) : à chaque étape qui change ce que voit ou fait le médecin,
-  le mettre à jour (le propriétaire l'envoie aux médecins). N'y écrire que ce qui est vrai.
+- **PDF de vente** (`docs/presentation/presentation_fr.html` → `python -m tools.presentation`, étape 12.3) : à
+  chaque étape qui change ce que voit ou fait le médecin, le mettre à jour (le propriétaire l'envoie aux
+  médecins). N'y écrire que ce qui est vrai ; une fonction terminée passe de « En préparation » à sa section
+  (et de la liste `pas_encore` de `tests/test_presentation.py`), puis reconstruire le PDF.
 - Nouvelle colonne → migration Alembic écrite à la main, testée en montée/descente + `alembic check` sur une base
   jetable, puis appliquée à la base locale (`alembic upgrade head`).
 - Front : `tests/test_frontend.py` vérifie la syntaxe d'`app.js` ; **après toute modification de l'interface, lancer

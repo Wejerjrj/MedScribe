@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.3** (PDF de présentation et de vente, 1re version en français) ; 12.2 faite ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.4** (mode « Manuel » à la place de « Fichier audio » et « Texte ») ; 12.2 et 12.3 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1302,8 +1302,19 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   12.8) ; `GET /patients/{id}/messages` ne renvoie plus les rappels (l'export légal, si) ; 6 textes devenus inutiles
   retirés des 6 dictionnaires. Tests réécrits (plus de ⚙️, Réglages par le menu du compte, rappel parti mais invisible
   et présent dans l'export). 1243 tests ; aperçu sans anomalie.
-- [ ] **12.3 PDF de présentation et de vente, 1re version en français (R5).** Écoute et transcription (temps et argent
+- [x] **12.3 PDF de présentation et de vente, 1re version en français (R5).** Écoute et transcription (temps et argent
   gagnés), Jarvis de A à Z, sécurité (ce qui est réellement en place), prix proposé. Tenu à jour à chaque étape.
+  Fait (16/10) : `docs/presentation/presentation_fr.html` (source, 6 pages A4 : couverture, écoute de la consultation
+  avec un exemple de calcul « 5 min × 20 consultations = 1 h 40 par jour », Jarvis de A à Z avec ses garde-fous,
+  tout le cabinet, sécurité, tarif **349 ₪ / mois / médecin, 1 mois d'essai**, contact à remplir) →
+  `python -m tools.presentation` → `MedScribe_presentation_fr.pdf` (captures prises dans un cabinet de démo jetable,
+  bandeau « démo » masqué, données fictives dites en légende ; réponse de Jarvis = illustration de l'outil de résumé).
+  Honnêteté : chiffres des dernières évals (24/24, 60/60), Claude (Anthropic) nommé, avocat au futur (« sera
+  vérifiée »), SMS réels et fonctions à venir dans « En préparation ». `tests/test_presentation.py` (19 tests) :
+  promesses demandées présentes, aucune affirmation fausse (« validé par un avocat », « HDS », « conforme »...), ce
+  qui n'existe pas encore SEULEMENT dans « En préparation » (prouvé : « Zikaron » glissé dans Jarvis → test rouge),
+  PDF à jour. À la fin de chaque étape concernée : déplacer la fonction de « En préparation » vers sa section et
+  reconstruire le PDF.
 - [ ] **12.4 Mode « Manuel » (R7).** « Fichier audio » et « Texte » retirés ; « Manuel » : raison choisie (refus du patient
   / problème technique), PDF de consentement qui dit la vraie raison, consultation vide que le médecin remplit.
 - [ ] **12.5 « Modifier » une consultation, même validée, avec historique (R6).** Compte-rendu, ordonnance et

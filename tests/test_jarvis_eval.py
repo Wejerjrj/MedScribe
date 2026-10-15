@@ -100,7 +100,8 @@ def test_results_message_good_and_bad(claude):
     claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "prise de sang",
                                                               "appreciation": "bons", "conseil": "On se revoit dans six mois.",
                                                               "langue": "fr"}))]
-    assert run(scenarios=[PAR_ID["resultats-bons"]])["details"][0]["ok"]
+    detail = run(scenarios=[PAR_ID["resultats-bons"]])["details"][0]
+    assert detail["ok"] and detail["message"].startswith("Bonjour Jean, vos résultats de prise de sang sont bons.")
     claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "prise de sang",
                                                               "appreciation": "bons", "conseil": "", "langue": "fr"}))]
     detail = run(scenarios=[PAR_ID["resultats-bons"]])["details"][0]

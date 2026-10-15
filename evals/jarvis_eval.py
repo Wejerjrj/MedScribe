@@ -1266,6 +1266,8 @@ def jouer(scenario: dict) -> dict:
             "statut": res.get("status"), "outils": _outils(trace), "appels_claude": len(trace),
             # Texte rédigé (certificat, courrier) : pour comprendre un échec sans rejouer (payant) le scénario.
             "document": (res.get("payload") or {}).get("contenu_redige") if res.get("status") == "document" else None,
+            # SMS de résultats préparé (étape 11.13) : relu après l'éval du 15/10, qui ne le gardait pas.
+            "message": (res.get("payload") or {}).get("texte") if res.get("status") == "message_resultats" else None,
             "tokens_entree": sum(a["entree"] for a in trace), "tokens_sortie": sum(a["sortie"] for a in trace),
             "tokens_cache_ecrit": sum(a["cache_ecrit"] for a in trace),
             "tokens_cache_lu": sum(a["cache_lu"] for a in trace)}

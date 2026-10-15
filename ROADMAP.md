@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.9** (consultation dans n'importe quelle langue, compte-rendu dans la langue du médecin) ; 11.1 à 11.8 faites (application entière en 6 langues : interface, serveur, e-mails, PDF, Jarvis). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.10** (Jarvis lit les PDF médicaux : bilans, radios, courriers) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1023,7 +1023,7 @@ Bloc B — Réglages et langues
     du médecin) ; ~0,023 $ par message (documents longs), ≈ 0,21 $.
 
 Bloc C — l'IA multilingue et les documents
-- [ ] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;
+- [x] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;
   compte-rendu et ordonnance rédigés dans la langue du médecin ; citations d'origine vérifiées ; `PROMPT_VERSION`
   incrémentée ; tests ; éval multilingue (consultations en anglais, hébreu, arabe, russe ; payante, coût annoncé)
   et choix du modèle Whisper selon les mesures.
@@ -1045,7 +1045,12 @@ Bloc C — l'IA multilingue et les documents
   Limites : la base officielle des médicaments est française (un médicament israélien est signalé « introuvable dans
   la base officielle ») ; le modèle Whisper `small` n'a pas pu être mesuré en hébreu / arabe / russe (aucun
   enregistrement réel disponible) : à faire avec de vrais enregistrements (propriétaire).
-  ⏳ **Éval payante en attente de l'accord du propriétaire** : 12 cas × 2 passages × ~0,018 $ ≈ 0,45 $.
+  **Éval payante du 15/10 (v3.11, accord du propriétaire)** : **24/24** (12 cas × 2), rappels 100 %, 0 médicament
+  inventé, 0 symptôme nié listé, ~0,0186 $ par consultation (≈ 0,45 $). Lus : hébreu → français (amoxicilline sans
+  fausse alerte : la citation la prouve), russe → français (ibuprofène + radiographie), arabe → français (fièvre niée
+  absente des symptômes), français → hébreu (compte-rendu entièrement en hébreu, « לא צוין ») ; langue parlée juste
+  à chaque fois. Médecin réglé en hébreu : « פרצטמול (Paracetamol) » signalé « introuvable dans la base officielle »
+  (base française) : une base israélienne des médicaments sera nécessaire pour ce marché.
 - [ ] **11.10 Jarvis lit les PDF médicaux (D3).** Dépôt du PDF (chat de Jarvis et fiche patient) → extraction
   (type, date, examen, valeurs et normes telles qu'écrites, résumé) → relecture et validation par le médecin →
   section « Documents et résultats » du dossier (PDF ouvrable) ; Jarvis s'en sert ensuite (historique, résumé avant

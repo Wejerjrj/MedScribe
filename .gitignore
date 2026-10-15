@@ -18,3 +18,4 @@ evals/jarvis_results.json
 .vscode/
 *.log
 apercu_ui/
+evals/document_results.json

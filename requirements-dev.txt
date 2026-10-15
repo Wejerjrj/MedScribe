@@ -4,5 +4,4 @@ pytest-cov==7.1.0
 httpx==0.28.1
 ruff==0.16.9
 esprima==4.0.1
-pypdf==6.20.1  # lecture du texte des PDF générés (tests du PDF de consentement)
 playwright==1.63.0  # tools/apercu_ui.py (captures de l'interface) ; utilise Chrome/Edge déjà installé

@@ -1,0 +1,149 @@
+"""Documents médicaux reçus (étape 11.10) : bilans de biologie, comptes-rendus d'imagerie, courriers, en PDF.
+
+Dépôt (`routers/documents.py`) → lecture locale du texte (pypdf) → lecture par l'IA (`llm.analyser_document`) →
+contrôles (`verifier`) → relecture, correction et validation par le médecin. Garde-fous :
+- rien n'entre dans le dossier sans la validation du médecin : l'IA ne fait que proposer ;
+- chaque valeur (avec sa ligne recopiée), ses normes et la conclusion doivent se retrouver dans le texte du PDF ;
+- le nom écrit sur le document est comparé au dossier ici : l'IA ne reçoit jamais l'identité du patient ;
+- PDF piégé : un texte adressé à l'IA est ignoré par elle et signalé au médecin ; un PDF protégé par mot de passe,
+  illisible ou trop long n'est pas envoyé ;
+- un échec de lecture ne fait jamais perdre le PDF : il est rangé, à remplir à la main.
+"""
+
+import logging
+import unicodedata
+from dataclasses import dataclass, field
+from io import BytesIO
+
+from pypdf import PdfReader, PdfWriter
+
+from app import llm
+from app.i18n import langue_courante, t
+from app.schemas import RESULTATS_MAX, AnalyseDocument  # noqa: F401 (RESULTATS_MAX : limite exposée aux tests)
+
+log = logging.getLogger("medscribe.documents")
+
+PAGES_MAX = 20  # au-delà, pas de lecture par l'IA (coût) : un bilan ou un courrier fait rarement plus de 5 pages
+TEXTE_MIN = 20  # caractères lisibles : en dessous, document scanné (image seule), valeurs non vérifiables
+TIRETS = {chr(c) for c in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212, 0xFE58, 0xFE63, 0xFF0D)}
+CIVILITES = {"m", "mme", "mlle", "mr", "mrs", "ms", "dr", "monsieur", "madame", "mademoiselle", "ne", "nee"}
+
+
+class PdfProtege(Exception):
+    """Mot de passe exigé pour l'ouvrir : ni l'ordinateur ni l'IA ne peuvent le lire."""
+
+
+class PdfIllisible(Exception):
+    """Structure du PDF illisible (fichier abîmé ou fabriqué)."""
+
+
+@dataclass
+class Lecture:
+    analyse: AnalyseDocument
+    alertes: list[str] = field(default_factory=list)
+    model: str | None = None
+    prompt_version: str | None = None
+
+
+def lire_pdf(contenu: bytes) -> tuple[str, int, bytes]:
+    """(texte, nombre de pages, PDF à envoyer à l'IA). Beaucoup de laboratoires verrouillent leurs PDF contre la
+    modification seulement (mot de passe « propriétaire », ouverture libre) : l'IA en reçoit une copie déverrouillée,
+    l'original est conservé tel quel. Texte non extrait au-delà de PAGES_MAX (le document ne sera pas lu)."""
+    try:
+        lecteur = PdfReader(BytesIO(contenu))
+        pour_ia = contenu
+        if lecteur.is_encrypted:
+            if not lecteur.decrypt(""):
+                raise PdfProtege
+            copie = BytesIO()
+            PdfWriter(clone_from=lecteur).write(copie)
+            pour_ia = copie.getvalue()
+        pages = len(lecteur.pages)
+        if pages == 0:
+            raise PdfIllisible
+        if pages > PAGES_MAX:
+            return "", pages, pour_ia
+        texte = "\n".join(page.extract_text() or "" for page in lecteur.pages)
+    except (PdfProtege, PdfIllisible):
+        raise
+    except Exception as e:  # pypdf lève des erreurs très variées sur un fichier abîmé ou fabriqué
+        log.warning("PDF illisible : %s", type(e).__name__)
+        raise PdfIllisible from e
+    return texte, pages, pour_ia
+
+
+def compact(s: str) -> str:
+    """Forme de comparaison : sans espaces ni marques invisibles, minuscules, virgule = point, tous les tirets
+    identiques. « 13,5 » = « 13.5 », « 13,0 – 17,0 » = « (13,0-17,0) » ; les chiffres, eux, doivent être les mêmes."""
+    s = unicodedata.normalize("NFKC", s or "").casefold().replace(",", ".")
+    return "".join("-" if c in TIRETS else c for c in s if not c.isspace() and unicodedata.category(c) != "Cf")
+
+
+def _mots(s: str) -> set[str]:
+    return set(llm._norm(s).split())  # sans accents ni ponctuation : « HÉLÈNE » = « Hélène »
+
+
+def meme_patient(ecrit: str, patient) -> bool:
+    """Le nom écrit sur le document est-il celui du patient ? Ordre, majuscules, accents, civilité et initiale du
+    prénom tolérés (« M. DUPONT J. ») ; un autre prénom (« DUPONT Jeanne ») ou un autre nom ne l'est pas."""
+    mots = _mots(ecrit) - CIVILITES
+    nom, prenom = _mots(patient.nom), _mots(patient.prenom)
+    if not nom or not nom <= mots:
+        return False
+    reste = mots - nom
+    return (not reste or not prenom or bool(prenom & reste)
+            or any(len(m) == 1 and any(p.startswith(m) for p in prenom) for m in reste))
+
+
+def verifier(a: AnalyseDocument, texte: str, patient, consignes_cachees: bool) -> list[str]:
+    """Alertes affichées au médecin pendant la relecture (langue de la requête : voir `analyser`)."""
+    alertes = [t("serveur.document_consignes")] if consignes_cachees else []
+    lisible = len(compact(texte)) >= TEXTE_MIN
+    if a.patient_nom.strip():
+        if not meme_patient(a.patient_nom, patient):
+            alertes.append(t("serveur.document_autre_patient", nom=a.patient_nom.strip()))
+    elif not (lisible and _mots(patient.nom) and _mots(patient.nom) <= _mots(texte)):
+        alertes.append(t("serveur.document_sans_nom"))
+    if not lisible:
+        alertes.append(t("serveur.document_scanne"))
+        return alertes
+    doc = compact(texte)
+    for r in a.resultats:
+        valeur, ligne = compact(r.valeur), compact(r.ligne)
+        if not valeur or valeur not in doc:
+            alertes.append(t("serveur.document_valeur_introuvable", nom=r.nom, valeur=r.valeur))
+        elif not ligne or ligne not in doc or valeur not in ligne or compact(r.nom) not in ligne:
+            # La valeur existe dans le document, mais peut-être pour un autre examen (ou une antériorité).
+            alertes.append(t("serveur.document_ligne_introuvable", nom=r.nom, valeur=r.valeur))
+        elif r.normes.strip() and compact(r.normes) not in doc:
+            alertes.append(t("serveur.document_normes_introuvables", nom=r.nom, normes=r.normes))
+    if a.conclusion.strip() and compact(a.conclusion) not in doc:
+        alertes.append(t("serveur.document_conclusion_introuvable"))
+    return alertes
+
+
+def analyser(contenu: bytes, patient, langue: str) -> Lecture:
+    """Lecture d'un PDF déjà contrôlé (`fichiers.verifier_pdf`). Ne lève jamais : un échec donne une analyse vide et
+    une alerte, le PDF est rangé quand même. Alertes et résumé dans la langue du médecin (`langue`)."""
+    jeton = langue_courante.set(langue)
+    try:
+        return _analyser(contenu, patient, langue)
+    finally:
+        langue_courante.reset(jeton)
+
+
+def _analyser(contenu: bytes, patient, langue: str) -> Lecture:
+    try:
+        texte, pages, pour_ia = lire_pdf(contenu)
+    except PdfProtege:
+        return Lecture(AnalyseDocument(), [t("serveur.document_protege")])
+    except PdfIllisible:
+        return Lecture(AnalyseDocument(), [t("serveur.document_illisible")])
+    if pages > PAGES_MAX:
+        return Lecture(AnalyseDocument(), [t("serveur.document_trop_long", pages=pages, max=PAGES_MAX)])
+    try:
+        lu = llm.analyser_document(pour_ia, langue)
+    except llm.LLMError as e:
+        return Lecture(AnalyseDocument(), [t("serveur.document_analyse_impossible", raison=str(e))])
+    return Lecture(lu.analyse, verifier(lu.analyse, texte, patient, lu.consignes_cachees), lu.model[:60],
+                   llm.DOCUMENT_PROMPT_VERSION)

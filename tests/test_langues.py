@@ -34,7 +34,7 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
                      ("es", "agenda.titre"), ("en", "dossier.allergies"), ("en", "dossier.kg"), ("es", "dossier.kg"),
                      ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc"), ("en", "compte.archives_titre"),
                      ("en", "date.longue"), ("ar", "date.longue"),
-                     ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre")}
+                     ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre"), ("en", "docs.champ_type")}
 
 
 def corps_de(signature: str) -> str:
@@ -295,8 +295,8 @@ def test_allergies_hidden_in_the_history_are_spotted_in_every_language(anteceden
 def test_no_text_places_things_on_the_left_or_right(code):
     """Étape 11.8e : « ⚙️ Réglages, en haut à gauche » était faux en hébreu et en arabe (page retournée : l'icône est
     en haut à droite). Les textes désignent les choses par leur voisinage (« à côté de MedScribe »), jamais par un côté."""
-    cotes = {"fr": r"(à|en haut à|en bas à) (gauche|droite)", "en": r"(on the|top|bottom) (left|right)",
-             "es": r"a la (izquierda|derecha)", "ru": r"(слева|справа)", "he": r"(משמאל|מימין)", "ar": r"(اليسار|اليمين)"}
+    cotes = {"fr": r"\b(à|en haut à|en bas à) (gauche|droite)\b", "en": r"\b(on the|top|bottom) (left|right)\b",
+             "es": r"\ba la (izquierda|derecha)\b", "ru": r"(слева|справа)", "he": r"(משמאל|מימין)", "ar": r"(اليسار|اليمين)"}
     fautifs = [cle for cle, valeur in dictionnaire(code).items()
                if any(re.search(cotes[code], t, re.IGNORECASE) for t in formes(valeur))]
     assert not fautifs, f"{code} : {fautifs}"

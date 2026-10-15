@@ -180,6 +180,13 @@ class Fichier(Base):
     # Différée : lister les fichiers d'un dossier ne charge ni ne déchiffre des Mo de PDF.
     contenu: Mapped[bytes] = mapped_column(EncryptedBytes, deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Document médical reçu (étape 11.10, app/documents.py) ; tout est vide pour un PDF de consentement.
+    statut: Mapped[str | None] = mapped_column(String(10))  # « a_relire » | « valide » (alors non modifiable)
+    valide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    analyse: Mapped[dict | None] = mapped_column(EncryptedJSON)  # schemas.AnalyseDocument : valeurs, conclusion...
+    alertes: Mapped[list | None] = mapped_column(EncryptedJSON)  # contrôles du dépôt (peuvent citer un nom)
+    model: Mapped[str | None] = mapped_column(String(60))  # modèle qui a lu le document ; vide si non lu
+    prompt_version: Mapped[str | None] = mapped_column(String(10))
 
     patient: Mapped[Patient] = relationship(back_populates="fichiers")
     consultation: Mapped["Consultation | None"] = relationship(back_populates="fichiers")

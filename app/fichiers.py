@@ -59,7 +59,8 @@ def enregistrer(db: Session, doctor_id: int, patient: Patient, contenu: bytes, n
         raise ValueError(f"Catégorie de fichier inconnue : {categorie}")
     verifier_pdf(contenu)
     f = Fichier(doctor_id=doctor_id, patient_id=patient.id, categorie=categorie, nom=nom_propre(nom),
-                type_mime=TYPE_PDF, taille=len(contenu), contenu=contenu)
+                type_mime=TYPE_PDF, taille=len(contenu), contenu=contenu,
+                statut="a_relire" if categorie == "document" else None)  # document reçu : à relire (étape 11.10)
     db.add(f)
     db.flush()
     audit.log(db, doctor_id, "fichier_ajout", "fichier", f.id)

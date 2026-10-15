@@ -440,6 +440,64 @@ class FichierOut(BaseModel):
     created_at: datetime
 
 
+# ---------- Documents médicaux reçus (étape 11.10) ----------
+TYPES_DOCUMENT = ("biologie", "imagerie", "courrier", "autre")
+RESULTATS_MAX = 200  # valeurs par document (un bilan complet en compte rarement plus de 60)
+
+
+class ResultatDocument(BaseModel):
+    """Une valeur mesurée, recopiée telle qu'écrite dans le document (même langue, même virgule)."""
+    nom: str = Field(max_length=200)  # « Hémoglobine »
+    valeur: str = Field(max_length=100)  # « 13,5 »
+    unite: str = Field("", max_length=50)  # « g/dL »
+    normes: str = Field("", max_length=100)  # « 13,0 - 17,0 » ; vide si le document n'en donne pas
+    ligne: str = Field("", max_length=500)  # la ligne du document, recopiée : preuve vérifiée par documents.verifier
+
+
+class AnalyseDocument(BaseModel):
+    """Contenu d'un document reçu : proposé par l'IA, corrigé puis validé par le médecin. Valeurs, normes et
+    conclusion telles qu'écrites ; titre et résumé dans la langue du médecin."""
+    type_document: Literal[TYPES_DOCUMENT] = "autre"
+    titre: str = Field("", max_length=200)  # « Bilan sanguin », « Radiographie du thorax »
+    date_document: date | None = None  # examen, prélèvement ou courrier
+    emetteur: str = Field("", max_length=200)  # laboratoire, hôpital, médecin
+    patient_nom: str = Field("", max_length=200)  # nom écrit sur le document (comparé au dossier)
+    resultats: list[ResultatDocument] = Field(default_factory=list, max_length=RESULTATS_MAX)
+    conclusion: str = Field("", max_length=4000)  # conclusion du document, mot pour mot
+    resume: str = Field("", max_length=2000)
+    langue_document: str | None = Field(None, pattern=r"^[a-z]{2,3}$")
+
+    @field_validator("date_document", mode="before")
+    @classmethod
+    def _date_vide(cls, v):
+        """Champ date vidé dans le formulaire : « » = pas de date."""
+        return None if v == "" else v
+
+
+class DocumentOut(BaseModel):
+    """Document reçu, sans le PDF (ouvert à part : GET /api/fichiers/{id})."""
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    patient_id: int
+    nom: str  # nom du fichier
+    taille: int
+    created_at: datetime
+    statut: str  # « a_relire » | « valide »
+    valide_le: datetime | None
+    analyse: AnalyseDocument
+    alertes: list[str] = Field(default_factory=list)  # contrôles faits au dépôt, dans la langue du médecin
+
+    @field_validator("analyse", mode="before")
+    @classmethod
+    def _analyse_vide(cls, v):
+        return {} if v is None else v
+
+    @field_validator("alertes", mode="before")
+    @classmethod
+    def _aucune_alerte(cls, v):
+        return [] if v is None else v
+
+
 class TacheOut(BaseModel):
     id: int
     texte: str

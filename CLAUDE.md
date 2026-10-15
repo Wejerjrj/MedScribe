@@ -58,6 +58,11 @@ Ce que fait l'application, et où :
   nom, `crypto.EncryptedBytes`, contenu différé), enregistrés uniquement par `fichiers.enregistrer` (vrai PDF,
   taille, nom nettoyé, journal), lus par `GET /api/fichiers/{id}` (même 404 pour un autre médecin ou un patient
   archivé), effacés avec le patient, dans l'export RGPD.
+- **Documents reçus** (étape 11.10, `app/documents.py`, `routers/documents.py`) : PDF déposés sur la fiche (bilans,
+  radios, courriers), lus par Claude (`llm.analyser_document`, `DOCUMENT_PROMPT_VERSION`), contrôlés par
+  `documents.verifier` (valeur + ligne recopiée + normes + conclusion retrouvées dans le texte `pypdf`, nom du
+  patient comparé au dossier, scanné, texte adressé à l'IA) → « à relire » → validé par le médecin (alors figé).
+  L'IA ne reçoit jamais l'identité du patient. Rien n'entre au dossier sans validation ; un échec garde le PDF.
 - **Réglages** (`#/reglages`, `viewReglages`, `PUT /api/auth/reglages`) : thème (`doctors.theme`), langue
   (`doctors.langue`), double authentification et mot de passe. Mode sombre : le CSS ne lit QUE `data-theme` (posé par
   `appliquerTheme`), jamais `prefers-color-scheme` directement (test).
@@ -94,7 +99,7 @@ Ce que fait l'application, et où :
   Heure figée : monkeypatcher `agenda.maintenant`. Sortie lisible : `pytest -q -p no:logging -o addopts=""`.
 - **Évals** : `evals/jarvis_eval.py` (49 scénarios dont 5 multilingues, 48/49 le 15/10 puis documents 9/9 en v3.10 ; chaque scénario = situation + message +
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
-  `evals/run_eval.py` (comptes-rendus). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
+  `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, PDF synthétiques, vérificateur testé par `tests/test_document_eval.py`). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur
   et navigateur, pour tourner à toute heure).
 
@@ -121,6 +126,7 @@ alembic upgrade head && uvicorn app.main:app --reload
 docker compose up --build          # api + worker + postgres + redis
 python -m evals.run_eval --repeat 3                     # comptes-rendus (vraie API, payant)
 python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (vraie API, payant)
+python -m evals.document_eval --repeat 2                 # documents reçus (vraie API, payant)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.
 

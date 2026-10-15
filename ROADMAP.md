@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **917 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1103 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.10** (Jarvis lit les PDF médicaux : bilans, radios, courriers) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : éval payante de **11.10a** (en attente de l'accord du propriétaire), puis **11.10b** (Jarvis se sert des documents validés) ; 11.10a codée (dépôt des PDF reçus, lecture par l'IA, relecture et validation) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1055,8 +1055,46 @@ Bloc C — l'IA multilingue et les documents
   (type, date, examen, valeurs et normes telles qu'écrites, résumé) → relecture et validation par le médecin →
   section « Documents et résultats » du dossier (PDF ouvrable) ; Jarvis s'en sert ensuite (historique, résumé avant
   consultation, recherche dans la patientèle). Garde-fous : valeurs retrouvées dans le document, PDF piégé.
-  Éval (vrais modèles de comptes-rendus de labo et de radio anonymes ; payante, coût annoncé). Peut se découper en
-  2 étapes (dépôt + extraction, puis utilisation par Jarvis).
+  Éval (vrais modèles de comptes-rendus de labo et de radio anonymes ; payante, coût annoncé). Découpée en 2 étapes :
+  - [ ] **11.10a Dépôt, lecture par l'IA, relecture et validation (15/10).** Fiche patient → « Documents et
+    résultats » → « Ajouter un PDF » → `POST /api/patients/{id}/documents` (limiteur des routes d'IA) : vrai PDF
+    contrôlé (`fichiers.verifier_pdf`), lu AVANT d'écrire en base, rangé chiffré « à relire ». `app/documents.py` :
+    texte local par `pypdf` (passé en dépendance de production), Claude lit le PDF lui-même (texte + image des pages,
+    sortie structurée, aucun outil ; `llm.analyser_document`, consignes `d1.0` : valeurs, unités, normes et
+    conclusion **telles qu'écrites**, jamais les antériorités, ni calcul ni interprétation ; titre et résumé dans la
+    langue du médecin). **Contrôles** (`documents.verifier`, alertes dans la langue du médecin) : chaque valeur doit
+    être dans le PDF, sa ligne recopiée aussi et contenir l'examen et la valeur (sinon « peut-être un autre examen ou
+    une antériorité »), normes et conclusion retrouvées (virgule/point, espaces, tirets tolérés) ; **nom du patient**
+    lu sur le document comparé au dossier (ordre, accents, civilité, initiale tolérés ; homonyme au prénom différent
+    signalé ; l'IA ne reçoit jamais l'identité du patient) ; document scanné → « rien n'a pu être vérifié » ;
+    **PDF piégé** (texte adressé à l'IA, même blanc et minuscule) → l'IA ne lui obéit pas et le signale, alerte en
+    tête ; PDF protégé par mot de passe, illisible ou de plus de 20 pages → pas envoyé ; verrou « propriétaire »
+    seul (fréquent chez les laboratoires) → copie déverrouillée pour l'IA, original conservé ; échec de l'IA → PDF
+    gardé, à remplir à la main. Fenêtre de relecture (alertes, PDF ouvrable, résultats ligne par ligne, lisible sur
+    téléphone et en hébreu) → « Valider et ranger au dossier » (plus modifiable ni supprimable ; un document validé
+    fait archiver le patient au lieu de l'effacer, comme une consultation validée) ; supprimer avant validation
+    seulement. Colonnes `statut`, `valide_le`, `analyse` et `alertes` (chiffrées), `model`, `prompt_version` sur
+    `fichiers` (migration `e7f8a9b0c1d2`, montée / descente / `alembic check` sur base jetable, base locale à jour).
+    Export RGPD avec l'analyse. Journal : `document_analyse`, `document_modif`, `document_validation`,
+    `document_suppression`. Textes dans les 6 langues. 49 tests (`test_documents_recus.py`), dont chaque garde-fou
+    cassé exprès → test rouge (un trou trouvé ainsi et comblé : la ligne recopiée d'un AUTRE examen). Aperçu :
+    parcours dépôt → relecture → validation → lecture (+ hébreu) ; « null » affiché dans la fenêtre d'un document
+    sans conclusion (élément absent passé à `append()` du navigateur) trouvé sur les captures et corrigé, l'outil le
+    détecte désormais. Éval `evals/document_eval.py` : 8 PDF synthétiques (bilan avec antériorités, radio, courrier,
+    bilan scanné, PDF piégé, autre patient, médecin en hébreu, laboratoire anglophone), vérificateur testé
+    (`test_document_eval.py`, 17 tests). Dépôt depuis le chat de Jarvis : déplacé en 11.10b (Jarvis pourra lire le
+    nom sur le document pour proposer le bon dossier).
+    🔴 **Défaut ancien trouvé en route** : dans `test_langues.py` (étape 11.8e), les motifs « à gauche / à droite »
+    du français, de l'anglais et de l'espagnol contenaient de vrais caractères « retour arrière » au lieu de `\b`
+    (écrits par un outil) : ce test ne vérifiait rien pour ces 3 langues. Corrigé (aucun texte fautif trouvé) ; le
+    nouveau `tests/test_sources.py` refuse tout caractère de contrôle dans le code.
+    ⏳ **Éval payante en attente de l'accord du propriétaire** : 8 cas × 2 passages.
+    Limites : la vérification compare au texte du PDF, pas à ce que l'œil voit (un texte caché qui imite une valeur
+    passerait le contrôle : l'IA voit aussi l'image, et le médecin compare) ; un PDF « moderne » mal construit peut
+    être illisible pour `pypdf` mais lisible ailleurs (alors rempli à la main) ; documents d'hôpitaux réels jamais
+    testés (à faire avec de vrais modèles anonymisés).
+  - [ ] **11.10b Jarvis se sert des documents validés** (historique, résumé avant consultation, recherche dans la
+    patientèle) et dépôt depuis son chat.
 
 Bloc D — messages aux patients
 - [ ] **11.11 Envoi de messages aux patients (socle).** → **Q2**. Fournisseur (variables `.env`, comme les e-mails),

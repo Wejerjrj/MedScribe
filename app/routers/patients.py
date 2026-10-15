@@ -13,6 +13,7 @@ from app.models import Consultation, Doctor, Patient
 from app.schemas import (
     ArchivesOut,
     ConsultationOut,
+    DocumentOut,
     DossierChampIn,
     FichierOut,
     PatientDetail,
@@ -128,7 +129,11 @@ def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
         "taches": [tache_out(t, maintenant(FUSEAU).date()).model_dump(mode="json")
                    for t in sorted(p.taches, key=lambda t: (t.echeance, t.id))],
         # PDF de consentement et documents reçus (étape 11.3), avec leur contenu : le dossier doit être complet.
+        # Document reçu : aussi ce qui en a été relu et validé (étape 11.10).
         "fichiers": [{**FichierOut.model_validate(f).model_dump(mode="json"), "type_mime": f.type_mime,
+                      **(DocumentOut.model_validate(f).model_dump(
+                          mode="json", include={"statut", "valide_le", "analyse", "alertes"})
+                         if f.categorie == "document" else {}),
                       "contenu_base64": base64.b64encode(f.contenu).decode()} for f in p.fichiers],
     }
 
@@ -177,12 +182,12 @@ def update_patient(patient_id: int, body: PatientIn, db: Session = Depends(get_d
 def delete_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Retire un patient de la liste du médecin.
 
-    Conservation du dossier médical (20 ans en principe en France) : s'il a des consultations VALIDÉES, il est archivé
-    (masqué, restaurable). Sinon rien n'est à conserver et il est effacé (RGPD art. 17). Règle à faire valider par un
-    juriste (ROADMAP 6.5).
+    Conservation du dossier médical (20 ans en principe en France) : s'il a des consultations ou des documents reçus
+    VALIDÉS (étape 11.10), il est archivé (masqué, restaurable). Sinon rien n'est à conserver et il est effacé (RGPD
+    art. 17). Règle à faire valider par un juriste (ROADMAP 6.5).
     """
     p = get_patient_or_404(db, doctor, patient_id)
-    if any(c.status == "validated" for c in p.consultations):
+    if any(c.status == "validated" for c in p.consultations) or any(f.statut == "valide" for f in p.fichiers):
         p.archived_at = datetime.now(UTC)
         audit.log(db, doctor.id, "archive", "patient", patient_id)
         db.commit()

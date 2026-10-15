@@ -13,6 +13,7 @@ Code de sortie 1 s'il y a des anomalies.
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -48,6 +49,35 @@ uvicorn.run("app.main:app", port=int(sys.argv[1]), log_level="warning")
 """
 # Clés des dictionnaires (étape 11.7) : une clé affichée telle quelle (« menu.reglages ») = traduction introuvable.
 CLES = list(json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8")))
+FR = json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8"))
+# Document reçu (étape 11.10) : le mode démo n'appelle pas l'IA ; la réponse du dépôt est complétée comme le ferait une
+# vraie lecture (valeurs telles qu'écrites, une alerte), pour voir la fenêtre de relecture remplie.
+LIGNES_BILAN = ["LABORATOIRE DU PARC - Biologie médicale", "Patient : EXEMPLE Camille", "Prélèvement du 12/10/2026",
+                "Hémoglobine 12,9 g/dL (12,0 - 16,0)", "Leucocytes 6,4 G/L (4,0 - 10,0)",
+                "Glycémie à jeun 1,18 g/L (0,70 - 1,10)", "Cholestérol LDL 1,62 g/L (< 1,60)"]
+ANALYSE_DEMO = {
+    "type_document": "biologie", "titre": "Bilan sanguin", "date_document": "2026-10-12",
+    "emetteur": "Laboratoire du Parc", "patient_nom": "EXEMPLE Camille", "conclusion": "",
+    "resume": "Bilan sanguin du 12 octobre 2026 : numération, glycémie à jeun et cholestérol LDL.",
+    "langue_document": "fr",
+    "resultats": [{"nom": n, "valeur": v, "unite": u, "normes": r, "ligne": f"{n} {v} {u} ({r})"} for n, v, u, r in (
+        ("Hémoglobine", "12,9", "g/dL", "12,0 - 16,0"), ("Leucocytes", "6,4", "G/L", "4,0 - 10,0"),
+        ("Glycémie à jeun", "1,18", "g/L", "0,70 - 1,10"), ("Cholestérol LDL", "1,62", "g/L", "< 1,60"))],
+}
+ALERTES_DEMO = [FR["serveur.document_ligne_introuvable"].format(nom="Cholestérol LDL", valeur="1,62")]
+
+
+def _pdf_demo() -> bytes:
+    from io import BytesIO
+
+    from reportlab.pdfgen import canvas
+
+    tampon = BytesIO()
+    page = canvas.Canvas(tampon)
+    for i, ligne in enumerate(LIGNES_BILAN):
+        page.drawString(60, 760 - 18 * i, ligne)
+    page.save()
+    return tampon.getvalue()
 
 
 def _photo_test() -> str:
@@ -252,6 +282,47 @@ def _parcours(page, url: str):
         page.locator("button", has_text="Enregistrer le dossier").click()
         page.wait_for_selector("text=+972 54-412-3456")
 
+    def documents():
+        """Étape 11.10 : « Ajouter un PDF » sur la fiche → lecture (IA simulée) → fenêtre de relecture : alerte,
+        valeurs telles qu'écrites, PDF ouvrable, « Valider et ranger au dossier »."""
+        import re
+
+        def lu_par_ia(route):
+            if route.request.method != "POST":
+                return route.fallback()
+            reponse = route.fetch()
+            route.fulfill(response=reponse, body=json.dumps({**reponse.json(), "analyse": ANALYSE_DEMO,
+                                                             "alertes": ALERTES_DEMO}))
+
+        depot = re.compile(r".*/api/patients/\d+/documents$")
+        page.route(depot, lu_par_ia)
+        try:
+            patient()
+            page.wait_for_selector("text=Documents et résultats")
+            page.locator("input[type=file][accept='application/pdf,.pdf']").set_input_files(
+                files=[{"name": "bilan_sanguin.pdf", "mimeType": "application/pdf", "buffer": _pdf_demo()}])
+            page.wait_for_selector("dialog.large >> text=Relire le document", timeout=15000)
+            page.wait_for_selector("dialog.large >> text=Cholestérol LDL : la valeur")
+        finally:
+            page.unroute(depot)
+
+    def document_valide():
+        """Validation (confirmation acceptée) → « Validé » dans la liste → fenêtre en lecture seule."""
+        page.once("dialog", lambda boite: boite.accept())
+        page.locator("dialog.large button", has_text="Valider et ranger au dossier").click()
+        page.wait_for_selector("dialog.large", state="detached")
+        valide = page.locator(".clist button:has-text('Bilan sanguin'):has(.tag.validated)").first
+        valide.wait_for()
+        valide.click()
+        page.wait_for_selector("dialog.large >> text=Validé le")
+        if page.locator("dialog.large td", has_text="1,62 g/L").count() != 1:
+            raise RuntimeError("valeur validée absente du tableau des résultats")
+
+    def document_ferme():
+        page.keyboard.press("Escape")
+        page.wait_for_selector("dialog.large", state="detached")
+        return "ignorer"
+
     def reglages():
         """Étape 11.6 : ⚙️ en haut à gauche → Réglages ; « Sombre » s'applique tout de suite, reste après un rechargement
         (retenu sur le compte), puis « Automatique » revient au réglage de l'appareil (clair ou sombre selon la capture)."""
@@ -354,6 +425,19 @@ def _parcours(page, url: str):
             page.wait_for_selector("text=השפה שדוברה בביקור: ערבית")
         finally:
             page.unroute(consultation_api)
+
+    def document_hebreu():
+        """Étape 11.10 : documents de la fiche en hébreu ; le bilan validé (écrit en français) s'affiche de droite à
+        gauche sans que ses valeurs soient mélangées."""
+        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.wait_for_selector("text=מסמכים ותוצאות")
+        page.locator(".clist button:has-text('Bilan sanguin'):has(.tag.validated)").first.click()
+        page.wait_for_selector("dialog.large >> text=אושר ב-")
+
+    def document_hebreu_ferme():
+        page.keyboard.press("Escape")
+        page.wait_for_selector("dialog.large", state="detached")
+        return "ignorer"
 
     def compte_hebreu():
         """Étape 11.8e : « Mon compte » en hébreu (photo, profil professionnel, archives)."""
@@ -822,7 +906,8 @@ def _parcours(page, url: str):
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
             ("patient", patient), ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
-            ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays),
+            ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("documents", documents),
+            ("document_valide", document_valide), ("document_ferme", document_ferme),
             ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("reglages", reglages),
@@ -830,6 +915,8 @@ def _parcours(page, url: str):
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
             ("consultation_hebreu", consultation_hebreu), ("consultation_langue_parlee", consultation_langue_parlee),
+            ("document_hebreu", document_hebreu),
+            ("document_hebreu_ferme", document_hebreu_ferme),
             ("compte_hebreu", compte_hebreu),
             ("jarvis_hebreu", jarvis_hebreu), ("jarvis_hebreu_ferme", jarvis_hebreu_ferme),
             ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
@@ -852,6 +939,8 @@ def _anomalies(page, erreurs: list[str]) -> list[str]:
     trouve = [f"erreur JavaScript : {e}" for e in erreurs]
     texte = page.evaluate("document.body.innerText")
     trouve += [f"texte cassé : « {t.strip()} »" for t in TEXTE_CASSE if t in texte]
+    # « null » seul : élément absent passé à append() du navigateur (étape 11.10), et non à h().
+    trouve += ["texte cassé : « null »"] if re.search(r"\bnull\b", texte) else []
     trouve += [f"clé de traduction affichée : « {c} »" for c in CLES if c in texte]
     large, fenetre = page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
     if large > fenetre + 1:

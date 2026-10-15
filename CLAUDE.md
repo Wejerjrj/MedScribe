@@ -99,7 +99,7 @@ Ce que fait l'application, et où :
   Heure figée : monkeypatcher `agenda.maintenant`. Sortie lisible : `pytest -q -p no:logging -o addopts=""`.
 - **Évals** : `evals/jarvis_eval.py` (49 scénarios dont 5 multilingues, 48/49 le 15/10 puis documents 9/9 en v3.10 ; chaque scénario = situation + message +
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
-  `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, PDF synthétiques, vérificateur testé par `tests/test_document_eval.py`). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
+  `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, 8 PDF synthétiques, 16/16 le 15/10 en `d1.1` ; vérificateur testé par `tests/test_document_eval.py`). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur
   et navigateur, pour tourner à toute heure).
 

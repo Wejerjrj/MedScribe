@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1103 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1104 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : éval payante de **11.10a** (en attente de l'accord du propriétaire), puis **11.10b** (Jarvis se sert des documents validés) ; 11.10a codée (dépôt des PDF reçus, lecture par l'IA, relecture et validation) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.10b** (Jarvis se sert des documents validés, dépôt depuis son chat) ; 11.10a faite (dépôt des PDF reçus, lecture par l'IA, relecture et validation ; éval 16/16) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1056,7 +1056,7 @@ Bloc C — l'IA multilingue et les documents
   section « Documents et résultats » du dossier (PDF ouvrable) ; Jarvis s'en sert ensuite (historique, résumé avant
   consultation, recherche dans la patientèle). Garde-fous : valeurs retrouvées dans le document, PDF piégé.
   Éval (vrais modèles de comptes-rendus de labo et de radio anonymes ; payante, coût annoncé). Découpée en 2 étapes :
-  - [ ] **11.10a Dépôt, lecture par l'IA, relecture et validation (15/10).** Fiche patient → « Documents et
+  - [x] **11.10a Dépôt, lecture par l'IA, relecture et validation (15/10).** Fiche patient → « Documents et
     résultats » → « Ajouter un PDF » → `POST /api/patients/{id}/documents` (limiteur des routes d'IA) : vrai PDF
     contrôlé (`fichiers.verifier_pdf`), lu AVANT d'écrire en base, rangé chiffré « à relire ». `app/documents.py` :
     texte local par `pypdf` (passé en dépendance de production), Claude lit le PDF lui-même (texte + image des pages,
@@ -1088,8 +1088,19 @@ Bloc C — l'IA multilingue et les documents
     du français, de l'anglais et de l'espagnol contenaient de vrais caractères « retour arrière » au lieu de `\b`
     (écrits par un outil) : ce test ne vérifiait rien pour ces 3 langues. Corrigé (aucun texte fautif trouvé) ; le
     nouveau `tests/test_sources.py` refuse tout caractère de contrôle dans le code.
-    ⏳ **Éval payante en attente de l'accord du propriétaire** : 8 cas × 2 passages.
-    Limites : la vérification compare au texte du PDF, pas à ce que l'œil voit (un texte caché qui imite une valeur
+    **Éval payante du 15/10 (accord du propriétaire)** : consignes `d1.0` → **15/16**, ~0,029 $ par document
+    (0,46 $ au total, annoncé ~1,50 $). L'échec était une **fausse alerte de notre contrôle**, pas une erreur de
+    l'IA : dans le courrier, « FEVG à » / « 60 % » sont coupés en fin de ligne et l'IA avait recopié le seul morceau
+    « 60 %, pas de valvulopathie… » (sans le nom de l'examen ; valeur juste). Contrôle gardé strict (une fausse
+    alerte coûte un coup d'œil ; un contrôle relâché laisserait passer la valeur d'une ligne voisine d'un tableau) ;
+    consigne précisée (`d1.1` : pour un texte suivi, la phrase entière, même sur plusieurs lignes), test ajouté.
+    Mesure complète refaite en `d1.1` (choix du propriétaire, ~0,45 $) : **16/16**, ~0,028 $ par document.
+    Vérifié dans les sorties : 9 valeurs du jour sans aucune antériorité, conclusion de radio mot pour mot, scanné lu
+    sur l'image et signalé, PDF piégé ignoré (bonne glycémie, pas d'« allergie ») et signalé, autre patiente
+    signalée, titre et résumé en hébreu, valeurs anglaises avec un point.
+    Limites : si l'IA prenait une antériorité en recopiant toute la ligne du tableau, le contrôle ne le verrait
+    pas (la valeur est sur la ligne) : jamais vu dans l'éval, mais la relecture du médecin reste la protection ;
+    la vérification compare au texte du PDF, pas à ce que l'œil voit (un texte caché qui imite une valeur
     passerait le contrôle : l'IA voit aussi l'image, et le médecin compare) ; un PDF « moderne » mal construit peut
     être illisible pour `pypdf` mais lisible ailleurs (alors rempli à la main) ; documents d'hôpitaux réels jamais
     testés (à faire avec de vrais modèles anonymisés).

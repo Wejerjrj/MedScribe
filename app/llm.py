@@ -693,7 +693,7 @@ def transcrire(path: str) -> str:
 
 # ---------- Documents médicaux reçus (étape 11.10) ----------
 
-DOCUMENT_PROMPT_VERSION = "d1.0"  # à incrémenter à chaque modification de consignes_document, puis re-mesurer
+DOCUMENT_PROMPT_VERSION = "d1.1"  # à incrémenter à chaque modification de consignes_document, puis re-mesurer
 
 
 class LLMResultat(BaseModel):
@@ -742,8 +742,9 @@ COPY, NEVER INTERPRET OR CALCULATE
 - "resultats": one entry per measured value printed in the document (laboratory results, measurements). "nom",
   "valeur", "unite" and "normes" are copied EXACTLY as written in the document: same language, same decimal
   separator, same abbreviations. "normes" is the reference range as written, "" if there is none.
-- "ligne": the whole line of the document that contains this result (for a table, the row read from left to right),
-  copied character for character. It is checked against the document.
+- "ligne": copied character for character from the document, which it is checked against. For a table, the whole
+  row read from left to right. For running text (letter, report), the whole sentence that contains the result,
+  including the name of the test, even when the sentence runs over several lines.
 - Many laboratory reports also print earlier results ("antériorités", previous values) next to the current ones:
   "valeur" is ONLY the current result, never a previous one.
 - Never compute, convert, round or complete a value, and never add a result that is not printed. If you cannot read

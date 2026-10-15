@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : ✋ **test du propriétaire** dans la démo complète (double-clic sur « Lancer la démo.bat », http://localhost:8001), puis ses remarques deviennent les étapes 12.2 et suivantes ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : réponses du propriétaire aux questions sur ses 11 remarques (R1 à R11, phase 12), puis découpage en étapes ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1250,6 +1250,40 @@ Bloc D — messages aux patients
   chaque écran répond pour chaque patient, PDF lisibles et conformes, dates). Visite réelle dans Edge (connexion,
   accueil, fiches, consultation, agenda, Jarvis) : aucune erreur. Limite : l'agenda suit le fuseau de l'appareil
   (Israël chez le propriétaire) : les rendez-vous de ce cabinet parisien y paraissent une heure plus tard.
+
+### Remarques du propriétaire après 1 h de test dans la démo (15/10/2026, ses mots)
+- **R1 — Israël.** « J'ai décidé de vendre mon application en Israël, donc la liste de médocs etc. devra changer. »
+- **R2 — Bouton ⚙️ en haut à gauche.** « Il ne sert à rien car quand j'appuie sur le nom du docteur ça me propose Mon
+  compte ou Réglages ou Déconnexion. Donc enlève ce bouton avec l'icône en haut à gauche. »
+- **R3 — Signature.** « Le médecin s'inscrit avec sa signature dessinée sur une photo et la photo se colle sur chaque PDF
+  que le médecin signe, comme un tampon. »
+- **R4 — Archives.** « Si je peux désarchiver quelque chose, je peux choisir quoi désarchiver ? On dirait que ça
+  désarchive tout. Il faut une vraie structure d'archives qui permet de tout faire dans ces archives : le médecin
+  rentre dans la rubrique Archives et a accès à ce qu'il veut. Un autre agent que Jarvis, avec un autre nom, pourrait
+  l'aider à chercher (par exemple les consultations du jeudi 11 ou les consultations de Pierre Parriet). Jarvis n'y
+  aura pas accès. » Section déplacée : un bloc « Archives » dans les Réglages qui fait entrer dans les archives, avec
+  une couleur marron clair « ambiance archives » (pas le site principal).
+- **R5 — PDF de présentation et de vente** à envoyer à un médecin intéressé : tout ce que le site propose, en mettant
+  en avant 1) l'écoute et la transcription des consultations (le médecin ne perd plus de temps à écrire = gain
+  d'argent), 2) Jarvis qui l'aide à tout gérer de A à Z (expliquer tout ce qu'il fait), 3) la sécurité (avocat...).
+  « Tu commences à l'écrire et au fur et à mesure tu le modifies pour qu'il soit toujours compatible au projet. »
+- **R6 — Modifier une consultation.** « Après une consultation créée, on ne peut pas modifier ce qu'il s'est passé (au
+  cas où l'IA a mal entendu) : je veux une option Modifier pour que le médecin corrige ce qu'il pense être une
+  erreur. »
+- **R7 — Enregistrer / Manuel.** Garder « Enregistrer » (le cœur du projet), enlever entièrement « Fichier audio » et
+  « Texte », et mettre à la place « Manuel » (problème de réseau, ou patient qui refuse d'être enregistré) : comme un
+  enregistrement de 0 seconde, compte-rendu vide que le médecin remplit (« Modifier ») en écrivant la discussion ; le
+  PDF de consentement indique que le patient n'a pas accepté d'être enregistré.
+- **R8 — Rappels en arrière-plan.** « Tout le bloc du message de rappel : je veux que tout se passe en arrière-plan, le
+  site ne doit rien voir. Il faut juste qu'en backend le message s'envoie dès qu'on arrive 24 h avant le rendez-vous. »
+- **R9 — SMS seulement dans le pays du médecin.** « Je veux que le SMS s'envoie que dans le pays où le médecin gère son
+  site. »
+- **R10 — Exporter.** Le bouton « Exporter » télécharge un JSON : « à quoi ça sert ? Si ça sert à rien, enlève-le ;
+  mais j'ai bien aimé l'idée de pouvoir donner au patient une sorte de PDF avec tout son dossier médical (pas toutes
+  les consultations, mais au moins les choses les plus importantes). »
+- **R11 — Design.** « Je trouve que le design du site devient ennuyant quand on reste longtemps ; je ne sais pas ce
+  qu'il faudrait faire pour que le site soit plus attirant. »
+⏳ Questions posées au propriétaire avant de découper en étapes (15/10/2026).
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

@@ -33,6 +33,7 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
                      ("en", "commun.minutes"), ("es", "commun.minutes"), ("en", "rdv.patient"), ("en", "rdv.date"),
                      ("es", "agenda.titre"), ("en", "dossier.allergies"), ("en", "dossier.kg"), ("es", "dossier.kg"),
                      ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc"), ("en", "compte.archives_titre"),
+                     ("en", "date.longue"), ("ar", "date.longue"),
                      ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre")}
 
 
@@ -302,12 +303,11 @@ def test_no_text_places_things_on_the_left_or_right(code):
 
 
 def test_jarvis_speaks_and_writes_each_message_in_its_own_language():
-    """Étape 11.8f : les réponses de Jarvis viennent du serveur, encore en français (11.8g), alors que les messages de
-    l'interface sont dans la langue choisie : chaque bulle porte sa langue (voix de lecture, sens d'écriture)."""
+    """Étape 11.8f : chaque bulle porte sa langue (voix de lecture) et garde le sens d'écriture de son texte."""
     assert sorted(re.findall(r"(\w+): \"", re.search(r"const VOIX = \{([^}]*)\}", SOURCE).group(1))) == sorted(LANGUES)
-    assert 'const LANGUE_REPONSES_JARVIS = "fr";' in SOURCE
+    # Étape 11.8g-4 : Jarvis répond dans la langue du médecin (celle de l'interface) : plus de réponse « en français ».
+    assert "LANGUE_REPONSES_JARVIS" not in SOURCE
     jarvis = corps_de("function initJarvis(")
-    assert jarvis.count("res.reply, LANGUE_REPONSES_JARVIS)") == 3
     assert "phrase.lang = VOIX[langueTexte] || VOIX.fr;" in jarvis
     assert 'lang: role === "user" ? null : langueTexte' in jarvis and 'dir: "auto"' in jarvis
     # Notes pour l'IA (contexte de la conversation, jamais affichées) : rassemblées dans NOTES_JARVIS.

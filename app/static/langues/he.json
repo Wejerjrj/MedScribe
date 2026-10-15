@@ -483,5 +483,16 @@
   "pdf.fait_a": "{ville}, {date}",
   "pdf.le": "{date}",
   "pdf.mention_ia": "מסמך שנכתב בעזרת בינה מלאכותית, נבדק ואושר על ידי הרופא. אינו מחליף מרשם רשמי חתום.",
-  "pdf.mention_document": "מסמך שנכתב בעזרת בינה מלאכותית ונבדק על ידי הרופא לפני החתימה."
+  "pdf.mention_document": "מסמך שנכתב בעזרת בינה מלאכותית ונבדק על ידי הרופא לפני החתימה.",
+  "date.jours": "שני,שלישי,רביעי,חמישי,שישי,שבת,ראשון",
+  "date.mois": "ינואר,פברואר,מרץ,אפריל,מאי,יוני,יולי,אוגוסט,ספטמבר,אוקטובר,נובמבר,דצמבר",
+  "date.longue": "יום {jour}, {numero} ב{mois} {annee}",
+  "serveur.jarvis_rdv": "{date} בשעה {heure} ({duree} דק׳) — {patient}",
+  "serveur.jarvis_confirmer_annulation": "לבטל את התור של {rdv}?",
+  "serveur.jarvis_confirmer_modif": "לאשר את השינוי ב\"{libelle}\" (תיק: {patient})?",
+  "serveur.jarvis_confirmer_retrait": "להסיר את התיק הזה מהרשימה: {patient}? ביקורים מאושרים יועברו לארכיון (שמירה על פי חוק של התיק הרפואי, אפשר לשחזר מ\"החשבון שלי\"); אם אין כאלה, התיק יימחק לצמיתות.",
+  "serveur.jarvis_document": "ניסחתי את המסמך: {titre}",
+  "serveur.jarvis_format_image": "⚠️ פורמט התמונה אינו נתמך (JPEG, PNG, GIF או WEBP).",
+  "serveur.jarvis_pas_compris": "לא הבנתי את הבקשה.",
+  "serveur.jarvis_trop_long": "לא הצלחתי לסיים את הבקשה בבת אחת: אפשר לפצל אותה?"
 }

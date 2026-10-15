@@ -501,5 +501,16 @@
   "pdf.fait_a": "حُرّر في {ville}، بتاريخ {date}",
   "pdf.le": "بتاريخ {date}",
   "pdf.mention_ia": "مستند حُرّر بمساعدة الذكاء الاصطناعي، وراجعه الطبيب واعتمده. لا يحل محل وصفة رسمية موقّعة.",
-  "pdf.mention_document": "مستند حُرّر بمساعدة الذكاء الاصطناعي، وراجعه الطبيب قبل التوقيع."
+  "pdf.mention_document": "مستند حُرّر بمساعدة الذكاء الاصطناعي، وراجعه الطبيب قبل التوقيع.",
+  "date.jours": "الاثنين,الثلاثاء,الأربعاء,الخميس,الجمعة,السبت,الأحد",
+  "date.mois": "يناير,فبراير,مارس,أبريل,مايو,يونيو,يوليو,أغسطس,سبتمبر,أكتوبر,نوفمبر,ديسمبر",
+  "date.longue": "{jour} {numero} {mois} {annee}",
+  "serveur.jarvis_rdv": "{date} الساعة {heure} ({duree} د) — {patient}",
+  "serveur.jarvis_confirmer_annulation": "هل تريد حقًا إلغاء موعد {rdv}؟",
+  "serveur.jarvis_confirmer_modif": "هل تؤكد تعديل «{libelle}» (الملف: {patient})؟",
+  "serveur.jarvis_confirmer_retrait": "هل تريد حقًا إزالة هذا الملف من قائمتك: {patient}؟ ستُؤرشف الاستشارات المعتمدة (حفظ قانوني للملف الطبي، يمكن استعادته من «حسابي»)؛ وإن لم توجد، يُحذف الملف نهائيًا.",
+  "serveur.jarvis_document": "حرّرت المستند: {titre}",
+  "serveur.jarvis_format_image": "⚠️ صيغة الصورة غير مدعومة (JPEG أو PNG أو GIF أو WEBP).",
+  "serveur.jarvis_pas_compris": "لم أفهم الطلب.",
+  "serveur.jarvis_trop_long": "لم أتمكن من إنهاء هذا الطلب دفعة واحدة: هل يمكنك تقسيمه؟"
 }

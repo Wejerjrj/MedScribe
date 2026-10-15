@@ -1852,10 +1852,9 @@ const NOTES_JARVIS = {
   dossierRetire: (patient, archive) => "Dossier de " + patient + (archive ? " archivé" : " supprimé") + " après confirmation.",
 };
 
-// Voix de lecture (synthèse vocale du navigateur) : celle de la langue du texte lu.
+// Voix de lecture (synthèse vocale du navigateur) : celle de la langue du texte lu. Depuis l'étape 11.8g-4, Jarvis
+// répond dans la langue du médecin, celle de l'interface.
 const VOIX = { fr: "fr-FR", en: "en-GB", he: "he-IL", ar: "ar-SA", ru: "ru-RU", es: "es-ES" };
-// Langue des réponses écrites par Jarvis (le serveur) : encore le français, jusqu'à l'étape 11.8g.
-const LANGUE_REPONSES_JARVIS = "fr";
 
 // Pages que Jarvis peut afficher : uniquement des adresses de l'application (jamais un lien extérieur).
 const pageAutorisee = (hash) => /^#\/((p|c)\/\d+|agenda(\/\d{4}-\d{2}(\/\d{4}-\d{2}-\d{2})?)?|securite)?$/.test(String(hash));
@@ -1900,8 +1899,8 @@ function initJarvis() {
     window.speechSynthesis.speak(phrase);
   };
 
-  // langueTexte : celle du texte affiché (réponse du serveur : LANGUE_REPONSES_JARVIS ; message de l'interface : la
-  // langue choisie). Elle donne la voix de lecture et le sens d'écriture de la bulle (français dans une page en hébreu).
+  // langueTexte : celle du texte affiché (réponses de Jarvis et messages de l'interface : la langue choisie). Elle donne
+  // la voix de lecture ; dir="auto" garde le sens d'écriture d'un texte dans une autre langue (citation, nom...).
   const addMsg = (role, text, langueTexte = langue) => {
     if (role === "ai") lireAVoixHaute(text, langueTexte);
     const isAI = role === "ai" || role === "sys";
@@ -2024,14 +2023,14 @@ function initJarvis() {
       loading.remove();
       
       if (res.status === "error") {
-        addMsg("ai", "❌ " + res.reply, LANGUE_REPONSES_JARVIS);
+        addMsg("ai", "❌ " + res.reply);
       } else if (res.status === "confirmation") {
         askConfirmation(res);
       } else if (res.status === "action") {
         const actions = res.actions || [{ action: res.action, payload: res.payload }];
         const recherches = actions.filter((a) => a.action === "resultats_patients" && a.payload);
         // Une recherche n'a rien modifié : pas de ✅ si c'est tout ce que Jarvis a fait.
-        addMsg("ai", (recherches.length === actions.length ? "" : "✅ ") + res.reply, LANGUE_REPONSES_JARVIS);
+        addMsg("ai", (recherches.length === actions.length ? "" : "✅ ") + res.reply);
         history.push({ role: "assistant", content: res.reply });
         // Patients trouvés dans la patientèle (étape 10.8) : un bouton par patient pour ouvrir son dossier.
         recherches.forEach((a) => {
@@ -2076,7 +2075,7 @@ function initJarvis() {
         msgBox.scrollTop = msgBox.scrollHeight;
         history.push({ role: "assistant", content: res.reply });
       } else {
-        addMsg("ai", res.reply, LANGUE_REPONSES_JARVIS); // Réponse classique (texte)
+        addMsg("ai", res.reply); // Réponse classique (texte), dans la langue du médecin
         history.push({ role: "assistant", content: res.reply });
       }
     } catch (e) {

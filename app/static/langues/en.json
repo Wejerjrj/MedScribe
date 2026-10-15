@@ -477,5 +477,16 @@
   "pdf.fait_a": "{ville}, {date}",
   "pdf.le": "{date}",
   "pdf.mention_ia": "Document written with the help of an AI, reviewed and validated by the practitioner. Does not replace an official signed prescription.",
-  "pdf.mention_document": "Document written with the help of an AI, reviewed by the practitioner before signing."
+  "pdf.mention_document": "Document written with the help of an AI, reviewed by the practitioner before signing.",
+  "date.jours": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
+  "date.mois": "January,February,March,April,May,June,July,August,September,October,November,December",
+  "date.longue": "{jour} {numero} {mois} {annee}",
+  "serveur.jarvis_rdv": "{date} at {heure} ({duree} min) — {patient}",
+  "serveur.jarvis_confirmer_annulation": "Do you really want to cancel the appointment on {rdv}?",
+  "serveur.jarvis_confirmer_modif": "Do you confirm the change to “{libelle}” (record: {patient})?",
+  "serveur.jarvis_confirmer_retrait": "Do you really want to remove this record from your list: {patient}? Validated consultations will be archived (legal retention of the medical record, can be restored from “My account”); if there are none, the record will be permanently deleted.",
+  "serveur.jarvis_document": "I have written the document: {titre}",
+  "serveur.jarvis_format_image": "⚠️ Image format not supported (JPEG, PNG, GIF or WEBP).",
+  "serveur.jarvis_pas_compris": "I did not understand the request.",
+  "serveur.jarvis_trop_long": "I could not finish this request in one go: could you split it up?"
 }

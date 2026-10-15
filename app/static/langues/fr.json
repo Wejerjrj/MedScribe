@@ -477,5 +477,16 @@
   "pdf.fait_a": "Fait à {ville}, le {date}",
   "pdf.le": "Le {date}",
   "pdf.mention_ia": "Document rédigé avec l'assistance d'une IA, relu et validé par le praticien. Ne remplace pas une ordonnance officielle signée.",
-  "pdf.mention_document": "Document rédigé avec l'assistance d'une IA, relu par le praticien avant signature."
+  "pdf.mention_document": "Document rédigé avec l'assistance d'une IA, relu par le praticien avant signature.",
+  "date.jours": "lundi,mardi,mercredi,jeudi,vendredi,samedi,dimanche",
+  "date.mois": "janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre",
+  "date.longue": "{jour} {numero} {mois} {annee}",
+  "serveur.jarvis_rdv": "{date} à {heure} ({duree} min) — {patient}",
+  "serveur.jarvis_confirmer_annulation": "Voulez-vous vraiment annuler le rendez-vous du {rdv} ?",
+  "serveur.jarvis_confirmer_modif": "Confirmez-vous la modification de « {libelle} » (dossier : {patient}) ?",
+  "serveur.jarvis_confirmer_retrait": "Voulez-vous vraiment retirer ce dossier de votre liste : {patient} ? Ses consultations validées seront archivées (conservation légale du dossier médical, restaurable depuis « Mon compte ») ; s'il n'en a aucune, le dossier sera supprimé définitivement.",
+  "serveur.jarvis_document": "J'ai rédigé le document : {titre}",
+  "serveur.jarvis_format_image": "⚠️ Format d'image non pris en charge (JPEG, PNG, GIF ou WEBP).",
+  "serveur.jarvis_pas_compris": "Je n'ai pas compris la commande.",
+  "serveur.jarvis_trop_long": "Je n'ai pas pu terminer cette demande en une fois : pouvez-vous la découper ?"
 }

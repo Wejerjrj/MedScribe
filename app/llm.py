@@ -17,7 +17,9 @@ from pydantic import BaseModel
 
 from app import audit, telephones
 from app.config import FUSEAU, get_settings
+from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
+from app.langues import LANGUE_DEFAUT, NOMS_POUR_JARVIS
 from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
 
@@ -270,7 +272,7 @@ def _arguments_invalides(nom: str, args) -> str | None:
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.8"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.9"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
@@ -729,6 +731,11 @@ TEXTES_MEDICAUX = {"allergies": "Allergies", "antecedents": "Antécédents", "tr
 LIBELLES_DOSSIER = {**TEXTES_MEDICAUX, "poids_kg": "Poids (kg)", "taille_cm": "Taille (cm)",
                     "groupe_sanguin": "Groupe sanguin", "medecin_traitant": "Médecin traitant", "telephone": "Téléphone",
                     "adresse": "Adresse"}
+# Les mêmes champs, pour l'affichage au médecin dans sa langue (clés des dictionnaires de l'interface, étape 11.8g-4).
+LIBELLES_AFFICHES = {"allergies": "dossier.allergies", "antecedents": "dossier.antecedents",
+                     "traitements_fond": "dossier.traitements", "poids_kg": "dossier.poids", "taille_cm": "dossier.taille",
+                     "groupe_sanguin": "dossier.groupe", "medecin_traitant": "dossier.medecin_traitant",
+                     "telephone": "dossier.telephone", "adresse": "dossier.adresse"}
 
 
 def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
@@ -752,10 +759,11 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
             return _ResultatOutil(f"Aucun changement : « {libelle} » contient déjà cette valeur.")
         audit.log(db, doctor_id, "jarvis_propose_modif_dossier", "patient", patient.id)
         db.commit()
+        libelle_affiche = traduire(LIBELLES_AFFICHES[champ])  # dans la langue du médecin (11.8g-4)
         return _ResultatOutil("Confirmation demandée au médecin.", fin={
             "status": "confirmation", "action": "modifier_dossier",
-            "reply": f"Confirmez-vous la modification de « {libelle} » dans le dossier {de(nom_complet)} ?",
-            "payload": {"patient_id": patient.id, "patient": nom_complet, "champ": champ, "libelle": libelle,
+            "reply": traduire("serveur.jarvis_confirmer_modif", libelle=libelle_affiche, patient=nom_complet),
+            "payload": {"patient_id": patient.id, "patient": nom_complet, "champ": champ, "libelle": libelle_affiche,
                         "avant": actuel, "apres": apres}})
 
     if champ in TEXTES_MEDICAUX:  # ajouter
@@ -1186,6 +1194,23 @@ def _rdv_texte(r, fuseau) -> str:
             + (f" — {o.motif}" if o.motif else ""))
 
 
+def _date_longue(d) -> str:
+    """« jeudi 15 octobre 2026 » dans la langue de la requête (jours et mois dans les dictionnaires, étape 11.8g-4)."""
+    jours, mois = traduire("date.jours").split(","), traduire("date.mois").split(",")
+    return traduire("date.longue", jour=jours[d.weekday()], numero=d.day, mois=mois[d.month - 1], annee=d.year)
+
+
+def _rdv_affiche(r, fuseau) -> str:
+    """Le rendez-vous tel que le médecin le lit (confirmation d'annulation) : dans sa langue. _rdv_texte, en français,
+    reste ce que lit Claude."""
+    from app.routers.agenda import rdv_out
+
+    o = rdv_out(r, fuseau)
+    texte = traduire("serveur.jarvis_rdv", date=_date_longue(o.debut), heure=f"{o.debut:%H:%M}", duree=o.duree_minutes,
+                     patient=o.patient)
+    return f"{texte} — {o.motif}" if o.motif else texte
+
+
 def _appliquer_rdv(db, doctor_id: int, r, champs: dict, fuseau) -> str | None:
     """Étape 10.10 : exactement les contrôles de l'agenda (RdvIn + agenda._appliquer : patient du médecin non archivé,
     pas de chevauchement). Renvoie le motif du refus, ou None si le rendez-vous est enregistré dans `r`."""
@@ -1286,12 +1311,12 @@ def _annuler_rdv(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
     r = _trouver_rdv(db, doctor_id, args.get("rdv_id"))
     if r is None:
         return _ResultatOutil("Rendez-vous introuvable : utilise lister_rdv pour trouver son ID.", erreur=True)
-    quand = _rdv_texte(r, fuseau)
+    quand = _rdv_affiche(r, fuseau)  # affiché au médecin : dans sa langue
     audit.log(db, doctor_id, "jarvis_propose_annulation", "rendez_vous", r.id)
     db.commit()
     return _ResultatOutil("Confirmation demandée au médecin.", fin={
         "status": "confirmation", "action": "annuler_rdv",
-        "reply": f"Voulez-vous vraiment annuler le rendez-vous du {quand} ?",
+        "reply": traduire("serveur.jarvis_confirmer_annulation", rdv=quand),
         "payload": {"rdv_id": r.id, "rdv": quand}})
 
 
@@ -1373,7 +1398,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
         db.commit()
         titre = args.get("titre_document", "Document")
         return _ResultatOutil("Document transmis au médecin.", fin={
-            "status": "document", "reply": f"J'ai rédigé le document : {titre}", "action": nom,
+            "status": "document", "reply": traduire("serveur.jarvis_document", titre=titre), "action": nom,
             "payload": {**args, "patient_id": patient.id if patient else None}})
 
     if patient is None:
@@ -1416,9 +1441,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
         db.commit()
         return _ResultatOutil("Confirmation demandée au médecin.", fin={
             "status": "confirmation", "action": nom,
-            "reply": f"Voulez-vous vraiment retirer le dossier {de(nom_complet)} de votre liste ? Ses consultations "
-                     "validées seront archivées (conservation légale du dossier médical, restaurable depuis « Mon "
-                     "compte ») ; s'il n'en a aucune, le dossier sera supprimé définitivement.",
+            "reply": traduire("serveur.jarvis_confirmer_retrait", patient=nom_complet),
             "payload": {"patient_id": patient.id, "patient": nom_complet}})
 
     if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", "")):
@@ -1477,7 +1500,10 @@ def _reponse_jarvis(reply: str, actions: list[dict], erreur: bool = False) -> di
 # Règles de Jarvis : FIXES (aucune donnée de patient, de médecin ni de date) pour être mises en cache avec les
 # outils, à l'identique pour tous les médecins (10.4 bis).
 JARVIS_REGLES = (
-    "Tu es Jarvis, l'assistant médical du médecin, connecté à ses dossiers patients. Réponds en français.\n"
+    "Tu es Jarvis, l'assistant médical du médecin, connecté à ses dossiers patients. Réponds toujours dans la "
+    "LANGUE DU MÉDECIN indiquée plus bas, même si ses dossiers ou les résultats des outils sont dans une autre langue ; "
+    "rédige aussi les documents dans cette langue, sauf s'il en demande une autre. Les noms de médicaments, les "
+    "citations et les noms propres restent tels qu'ils sont écrits.\n"
     "RÈGLES :\n"
     "1. Quand le médecin désigne un patient par son nom, utilise rechercher_patient_par_nom pour obtenir son ID "
     "et ses antécédents.\n"
@@ -1507,9 +1533,28 @@ JARVIS_REGLES = (
 CACHE = {"type": "ephemeral"}  # 5 minutes
 
 
+def bloc_langue(langue: str) -> str:
+    """Langue des réponses (étape 11.8g-4) : propre au médecin, donc hors des règles communes mises en cache pour tous."""
+    return f"LANGUE DU MÉDECIN : {NOMS_POUR_JARVIS.get(langue, NOMS_POUR_JARVIS[LANGUE_DEFAUT])}."
+
+
 def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | None = None, patient_id: int | None = None,
                               historique: list | None = None, dossier: str = "", image_b64: str | None = None,
                               preferences: str | None = None, medecin=None, identite: str = "", fuseau=FUSEAU):
+    """Jarvis, dans la langue du médecin connecté : ses réponses (consigne) et les textes que le serveur lui affiche
+    directement (confirmations, erreurs)."""
+    langue = getattr(medecin, "langue", None) or LANGUE_DEFAUT
+    jeton = langue_courante.set(langue)
+    try:
+        return _executer_commande_copilot(message_medecin, db, doctor_id, patient_id, historique, dossier, image_b64,
+                                          preferences, medecin, identite, fuseau, langue)
+    finally:
+        langue_courante.reset(jeton)
+
+
+def _executer_commande_copilot(message_medecin: str, db, doctor_id: int | None, patient_id: int | None,
+                               historique: list | None, dossier: str, image_b64: str | None, preferences: str | None,
+                               medecin, identite: str, fuseau, langue: str):
     """Agent Jarvis : Claude enchaîne les outils (rechercher, vérifier, agir) jusqu'à pouvoir répondre au médecin.
 
     `dossier` (`dossier_medical`) et `identite` du patient affiché sont relus en base par l'appelant (jamais fournis
@@ -1524,10 +1569,11 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
 
     # Cache de prompt (10.4 bis), du plus stable au plus variable. Le cache de l'API est une correspondance de préfixe
     # (outils → système → messages) : un octet qui change avant un marqueur l'annule.
-    profil = ((bloc_medecin(medecin) if medecin is not None else "") + bloc_preferences(preferences)).strip()
-    systeme = [{"type": "text", "text": JARVIS_REGLES, "cache_control": CACHE}]  # outils + règles : tous les médecins
-    if profil:  # profil et préférences : propres à ce médecin, stables d'un message à l'autre
-        systeme.append({"type": "text", "text": profil, "cache_control": CACHE})
+    profil = (bloc_langue(langue) + (bloc_medecin(medecin) if medecin is not None else "")
+              + bloc_preferences(preferences)).strip()
+    systeme = [{"type": "text", "text": JARVIS_REGLES, "cache_control": CACHE},  # outils + règles : tous les médecins
+               # langue, profil et préférences : propres à ce médecin, stables d'un message à l'autre
+               {"type": "text", "text": profil, "cache_control": CACHE}]
     from app.routers import agenda
 
     aujourd_hui = agenda.maintenant(fuseau).date()  # même horloge que les tâches et l'agenda
@@ -1540,8 +1586,7 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
     if image_b64:  # bilan sanguin, document médical...
         media_type = _type_image(image_b64)
         if media_type is None:
-            return {"status": "error", "reply": "⚠️ Format d'image non pris en charge (JPEG, PNG, GIF ou WEBP).",
-                    "action": None}
+            return {"status": "error", "reply": traduire("serveur.jarvis_format_image"), "action": None}
         contenu.append({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}})
         contenu.append({"type": "text", "text": "Analyse attentivement ce bilan sanguin ou document médical."})
     contenu.append({"type": "text", "text": message_medecin})
@@ -1558,7 +1603,7 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
 
         outils = [b for b in resp.content if b.type == "tool_use"]
         if resp.stop_reason != "tool_use" or not outils:
-            return _reponse_jarvis(_text(resp) or "Je n'ai pas compris la commande.", actions)
+            return _reponse_jarvis(_text(resp) or traduire("serveur.jarvis_pas_compris"), actions)
 
         # Le tour de Claude est renvoyé tel quel (blocs de réflexion compris), puis TOUS les résultats d'outils
         # dans un seul message : l'API exige un résultat pour chaque appel.
@@ -1574,7 +1619,7 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
                               **({"is_error": True} if r.erreur else {})})
         messages.append({"role": "user", "content": resultats})
 
-    return _reponse_jarvis("Je n'ai pas pu terminer cette demande en une fois : pouvez-vous la découper ?", actions)
+    return _reponse_jarvis(traduire("serveur.jarvis_trop_long"), actions)
 
 
 def audit_pharmacologique(ordonnance_json: dict, dossier: str) -> str | None:

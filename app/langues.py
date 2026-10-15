@@ -5,3 +5,7 @@ restent identiques. Hébreu et arabe s'écrivent de droite à gauche (mise en pa
 LANGUES = ("fr", "en", "he", "ar", "ru", "es")
 LANGUE_DEFAUT = "fr"
 DROITE_A_GAUCHE = ("he", "ar")
+# Nom de chaque langue tel que l'écrit la consigne de Jarvis (étape 11.8g-4) : en français, comme ses règles, avec le
+# nom d'origine pour lever toute ambiguïté.
+NOMS_POUR_JARVIS = {"fr": "français", "en": "anglais (English)", "he": "hébreu (עברית)", "ar": "arabe (العربية)",
+                    "ru": "russe (Русский)", "es": "espagnol (Español)"}

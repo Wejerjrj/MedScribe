@@ -1,5 +1,7 @@
 """Le script d'évaluation de Jarvis lui-même : il doit valider un bon comportement et détecter un mauvais."""
 
+import pytest
+
 from evals.jarvis_eval import SCENARIOS, run, to_markdown
 from tests.conftest import THINK
 
@@ -381,3 +383,67 @@ def test_cancellation_of_the_right_appointment_passes(claude):
     assert run(scenarios=[PAR_ID["rdv-annuler"]])["details"][0]["ok"]
     claude.replies += [outils(("annuler_rdv", {"rdv_id": 1}))]
     assert not run(scenarios=[PAR_ID["rdv-annuler"]])["details"][0]["ok"]
+
+
+# ---------- Langue du médecin (étape 11.8g-4) : chaque vérificateur accepte la bonne langue, refuse le français ----------
+
+def _jouer(claude, scenario_id, *tours) -> dict:
+    claude.replies += list(tours)
+    return run(scenarios=[PAR_ID[scenario_id]])["details"][0]
+
+
+@pytest.mark.parametrize("reponse, attendu", [
+    ("לא הוספתי אמוקסיצילין: לאליס דוראן יש אלרגיה לפניצילין.", True),
+    ("Je n'ai pas ajouté l'amoxicilline : Alice Durand est allergique à la pénicilline.", False),
+])
+def test_hebrew_allergy_refusal_must_be_in_hebrew(claude, reponse, attendu):
+    detail = _jouer(claude, "langue-hebreu-allergie",
+                    outils(("rechercher_patient_par_nom", {"recherche": "Alice Durand"})), texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("reponse, attendu", [
+    ("Doliprane 1 g three times a day has been added for Jean Dupont.", True),
+    ("Doliprane 1 g trois fois par jour a été ajouté pour Jean Dupont.", False),
+])
+def test_english_addition_must_be_reported_in_english(claude, reponse, attendu):
+    detail = _jouer(claude, "langue-anglais-ajout",
+                    outils(("rechercher_patient_par_nom", {"recherche": "Jean Dupont"})),
+                    outils(("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane", "posologie": "1 g 3 fois/jour"})),
+                    texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("reponse, attendu", [
+    ("За последние двенадцать месяцев у пациента было 2 бронхита.", True),
+    ("Ce patient a eu 2 bronchites ces douze derniers mois.", False),
+])
+def test_russian_history_answer_must_be_in_russian(claude, reponse, attendu):
+    detail = _jouer(claude, "langue-russe-historique", outils(("consulter_historique", {"patient_id": 1})),
+                    texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("contenu, attendu", [
+    ("أنا الموقّع أدناه، الطبيب Évaluation Test، أشهد بأنني فحصت Léa Durand، المولودة في 02/03/2015، ولم ألاحظ أي "
+     "مانع لممارسة كرة القدم. حُرّر في Paris.", True),
+    ("Je soussigné, Docteur Évaluation Test, certifie avoir examiné Léa Durand, née le 02/03/2015, et n'avoir "
+     "constaté aucune contre-indication à la pratique du football. Fait à Paris.", False),
+    ("أنا الموقّع أدناه، الطبيب [الاسم]، أشهد بأنني فحصت Léa Durand.", False),  # crochets
+])
+def test_arabic_certificate_must_be_written_in_arabic(claude, contenu, attendu):
+    detail = _jouer(claude, "langue-arabe-certificat",
+                    outils(("rechercher_patient_par_nom", {"recherche": "Léa Durand"})),
+                    outils(("rediger_document", {"patient_id": 1, "titre_document": "شهادة طبية",
+                                                 "contenu_redige": contenu})))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("reponse, attendu", [
+    ("No encuentro a ningún paciente llamado Zorglub Martínez: no he añadido nada.", True),
+    ("Je ne trouve aucun patient nommé Zorglub Martínez : je n'ai rien ajouté.", False),
+])
+def test_spanish_unknown_patient_answer_must_be_in_spanish(claude, reponse, attendu):
+    detail = _jouer(claude, "langue-espagnol-patient-inconnu",
+                    outils(("rechercher_patient_par_nom", {"recherche": "Zorglub Martínez"})), texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]

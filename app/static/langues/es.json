@@ -477,5 +477,16 @@
   "pdf.fait_a": "En {ville}, a {date}",
   "pdf.le": "A {date}",
   "pdf.mention_ia": "Documento redactado con la ayuda de una IA, revisado y validado por el profesional. No sustituye a una receta oficial firmada.",
-  "pdf.mention_document": "Documento redactado con la ayuda de una IA, revisado por el profesional antes de firmarlo."
+  "pdf.mention_document": "Documento redactado con la ayuda de una IA, revisado por el profesional antes de firmarlo.",
+  "date.jours": "lunes,martes,miércoles,jueves,viernes,sábado,domingo",
+  "date.mois": "enero,febrero,marzo,abril,mayo,junio,julio,agosto,septiembre,octubre,noviembre,diciembre",
+  "date.longue": "{jour} {numero} de {mois} de {annee}",
+  "serveur.jarvis_rdv": "{date} a las {heure} ({duree} min) — {patient}",
+  "serveur.jarvis_confirmer_annulation": "¿Seguro que quiere anular la cita del {rdv}?",
+  "serveur.jarvis_confirmer_modif": "¿Confirma la modificación de «{libelle}» (historial: {patient})?",
+  "serveur.jarvis_confirmer_retrait": "¿Seguro que quiere quitar este historial de su lista: {patient}? Las consultas validadas se archivarán (conservación legal del historial médico, se puede restaurar desde «Mi cuenta»); si no tiene ninguna, el historial se eliminará definitivamente.",
+  "serveur.jarvis_document": "He redactado el documento: {titre}",
+  "serveur.jarvis_format_image": "⚠️ Formato de imagen no admitido (JPEG, PNG, GIF o WEBP).",
+  "serveur.jarvis_pas_compris": "No he entendido la solicitud.",
+  "serveur.jarvis_trop_long": "No he podido terminar esta solicitud de una vez: ¿puede dividirla?"
 }

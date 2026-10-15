@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **860 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **890 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -1002,6 +1002,18 @@ Bloc B — Réglages et langues
     Le PDF de consentement reste entièrement en français (texte juridique, voir 11.8c). PDF d'exemple regardés (hébreu,
     arabe, russe, français ; rendu par PyMuPDF installé hors du projet). 13 tests, 860 ✓.
   - [ ] **11.8g-4 Jarvis répond dans la langue du médecin** (consignes ; éval payante, coût annoncé avant).
+    Fait (code et tests gratuits) : « Réponds en français » retiré des règles communes ; « LANGUE DU MÉDECIN : … » dans
+    le bloc propre au médecin (déjà en cache) : les règles restent identiques pour tous les médecins (cache partagé,
+    vérifié par test). Consigne : réponses ET documents dans la langue du médecin (sauf demande contraire), noms de
+    médicaments, citations et noms propres tels qu'écrits ; Jarvis répond dans la langue du COMPTE, même si on lui
+    écrit dans une autre (prévisible). `PROMPT_VERSION` v3.9. Textes affichés par le serveur dans le chat
+    (confirmations de retrait, de modification du dossier — champ traduit —, d'annulation — date écrite en toutes
+    lettres dans la langue : jours et mois ajoutés aux dictionnaires —, erreurs) dans la langue du médecin ; la langue
+    ne s'applique qu'à Jarvis (testé). Interface : plus de réponses « en français » forcées (voix de lecture). Phrases à
+    élision française reformulées. Éval : 5 scénarios multilingues (hébreu : refus d'allergie ; anglais : ajout ;
+    russe : historique ; arabe : certificat ; espagnol : patient inconnu), vérificateur de langue testé dans les deux
+    sens (bonne langue acceptée, français refusé). 30 tests, 890 ✓ ; captures sans anomalie.
+    ⏳ **Éval payante en attente de l'accord du propriétaire** : 49 scénarios × ~0,014 $ ≈ 0,70 $.
 
 Bloc C — l'IA multilingue et les documents
 - [ ] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;

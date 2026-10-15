@@ -21,6 +21,8 @@ cryptography==50.0.2
 reportlab==4.5.1
 pillow==12.3.0  # photo du médecin (app/photos.py) ; déjà requise par reportlab
 phonenumbers==9.0.41  # numéros de téléphone par pays (app/telephones.py)
+python-bidi==0.6.11  # PDF en hébreu et en arabe : ordre d'affichage de droite à gauche (app/pdf.py)
+arabic-reshaper==3.0.1  # PDF en arabe : lettres reliées entre elles (app/pdf.py)
 psycopg[binary]==3.3.6
 
 # Tâches asynchrones (File d'attente & Limiteur de débit)

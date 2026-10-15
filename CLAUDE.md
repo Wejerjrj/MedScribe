@@ -72,7 +72,10 @@ Ce que fait l'application, et où :
   (sinon mal ordonné en hébreu / arabe) ; caractères de sens toujours écrits `\u2068`, jamais tels quels (test).
   **Serveur** (`app/i18n.py`) : mêmes dictionnaires ; langue = en-tête `Accept-Language` (envoyé par `api()`) ;
   message pour le médecin = `ErreurApi(status, "serveur.cle")` (réponse `detail` + `code`) ou `t("cle")`, jamais
-  `HTTPException("texte")` (test). PDF, e-mails et réponses de Jarvis : encore en français (11.8g-2 à 4).
+  `HTTPException("texte")` (test). E-mails : langue du compte. **PDF** (`app/pdf.py`) : langue du médecin, police
+  DejaVu fournie (`app/polices`), sens par paragraphe, lignes de droite à gauche découpées avant la remise en
+  ordre (`python-bidi`, `arabic-reshaper`), données insérées dans une phrase toujours via `_iso()` ; le PDF de
+  consentement reste en français. Réponses de Jarvis : encore en français (11.8g-4).
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par

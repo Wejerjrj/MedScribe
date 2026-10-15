@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **847 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **860 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8g-3** (PDF dans la langue du médecin, hébreu et arabe de droite à gauche) ; 11.1 à 11.7, 11.8a à 11.8f (toute l'interface), 11.8g-1 (messages du serveur) et 11.8g-2 (e-mails) faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.8g-4** (Jarvis répond dans la langue du médecin ; éval payante, coût annoncé avant) ; 11.1 à 11.7, 11.8a à 11.8f (toute l'interface) et 11.8g-1 à 3 (messages du serveur, e-mails, PDF) faites. Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -986,8 +986,21 @@ Bloc B — Réglages et langues
     vient la demande (n'importe qui peut taper une adresse, c'est le médecin qui lit) ; en-tête `Content-Language`
     (hébreu, arabe : affichage de droite à gauche par le logiciel de messagerie). Défaut trouvé par le test : posé
     avant `set_content()`, l'en-tête était effacé par celui-ci → posé après. 1 test, 847 ✓.
-  - [ ] **11.8g-3 PDF** (compte-rendu, ordonnance, consentement, documents) dans la langue du médecin ; hébreu et
+  - [x] **11.8g-3 PDF** (compte-rendu, ordonnance, consentement, documents) dans la langue du médecin ; hébreu et
     arabe : police et mise en page de droite à gauche.
+    Fait : titres et mentions des PDF (compte-rendu, ordonnance, documents de Jarvis) dans la langue du médecin (24
+    textes `pdf.*` × 6 langues ; français identique à avant), dates au format de la langue (points en russe). Police
+    **DejaVu Sans fournie avec l'application** (`app/polices/`, licence libre jointe) : latin, cyrillique, hébreu, arabe ;
+    avant, sous Windows, repli sur Helvetica sans hébreu ni arabe. Droite à gauche : ReportLab ne le fait qu'avec
+    `rlbidi`, absent de PyPI (dépôt privé de ReportLab) : écarté. À la place, `python-bidi` 0.6.11 (LGPL) et
+    `arabic-reshaper` 3.0.1 (MIT), figés dans requirements.txt : chaque paragraphe prend le sens de sa première lettre
+    (comme `dir="auto"` ; un compte-rendu rédigé en français reste à gauche dans un PDF en hébreu) ; pour un paragraphe
+    de droite à gauche, lignes découpées dans l'ordre de lecture (sinon la fin du texte sortait en premier), remises dans
+    l'ordre d'affichage, alignées à droite ; arabe relié (les signes de voyelles sont retirés : usage de l'imprimé).
+    Données insérées (téléphone, adresse, nom, dates) isolées comme à l'écran (`_iso`) : sans cela « +33 1 23 45 67
+    89 » sortait « 89 67 45 23 1 33+ » (vérifié, et le test échoue sans isolement) ; marques retirées avant l'écriture.
+    Le PDF de consentement reste entièrement en français (texte juridique, voir 11.8c). PDF d'exemple regardés (hébreu,
+    arabe, russe, français ; rendu par PyMuPDF installé hors du projet). 13 tests, 860 ✓.
   - [ ] **11.8g-4 Jarvis répond dans la langue du médecin** (consignes ; éval payante, coût annoncé avant).
 
 Bloc C — l'IA multilingue et les documents

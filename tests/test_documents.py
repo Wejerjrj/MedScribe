@@ -19,10 +19,10 @@ def lea(client, auth) -> dict:
 
 @pytest.fixture
 def textes(monkeypatch) -> list[str]:
-    """Textes écrits dans le PDF."""
+    """Textes écrits dans le PDF (sans les marques d'isolement, retirées avant l'écriture : étape 11.8g-3)."""
     vus = []
     original = pdf._p
-    monkeypatch.setattr(pdf, "_p", lambda text, style: vus.append(text) or original(text, style))
+    monkeypatch.setattr(pdf, "_p", lambda text, style: vus.append(pdf._sans_marques(text)) or original(text, style))
     return vus
 
 

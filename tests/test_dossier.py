@@ -150,7 +150,7 @@ def test_legacy_validated_report_keeps_its_history_section(client, auth, patient
         "Asthme dans l'enfance"
     textes = []
     original = pdf._p
-    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(text) or original(text, style))
+    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(pdf._sans_marques(text)) or original(text, style))
     client.get(f"/api/consultations/{cid}/pdf?kind=cr", headers=auth)
     assert "Asthme dans l'enfance" in textes
 
@@ -160,7 +160,7 @@ def test_new_report_pdf_has_no_history_section(client, auth, patient, fake_llm, 
     client.post(f"/api/consultations/{cid}/validate", headers=auth)
     textes = []
     original = pdf._p
-    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(text) or original(text, style))
+    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(pdf._sans_marques(text)) or original(text, style))
     client.get(f"/api/consultations/{cid}/pdf?kind=cr", headers=auth)
     assert "Antécédents" not in textes
 

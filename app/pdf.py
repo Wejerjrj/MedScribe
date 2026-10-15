@@ -1,10 +1,24 @@
+"""PDF du cabinet : compte-rendu, ordonnance, documents de Jarvis, consentement.
+
+Étape 11.8g-3 : titres et mentions dans la langue du médecin (mêmes dictionnaires que l'interface, `app.i18n`).
+Hébreu et arabe : ReportLab écrit de gauche à droite ; chaque paragraphe prend donc le sens de sa première lettre
+(comme dir="auto" dans le navigateur : un compte-rendu rédigé en français reste de gauche à droite dans un PDF en
+hébreu). Pour un paragraphe de droite à gauche, les lignes sont découpées ICI dans l'ordre de lecture, puis chaque ligne
+est remise dans l'ordre d'affichage (python-bidi) et alignée à droite ; l'arabe est d'abord « relié » (arabic-reshaper).
+Découper après avoir retourné le texte mettrait la fin du paragraphe sur la première ligne.
+"""
+
+import unicodedata
 from datetime import datetime
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import arabic_reshaper
+from bidi import get_display
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
@@ -14,15 +28,38 @@ from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 
 from app import telephones
 from app.config import FUSEAU
+from app.i18n import t
+from app.langues import DROITE_A_GAUCHE
 from app.models import Consultation, Doctor, Patient
 
 INK = colors.HexColor("#12263A")
-_FONT_DIRS = ("/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu", "/Library/Fonts", "C:/Windows/Fonts")
+# DejaVu Sans, fournie avec l'application (app/polices, licence libre) : latin, cyrillique, hébreu, arabe — le même rendu
+# partout. Avant 11.8g-3, la police du système (absente sous Windows : repli sur Helvetica, sans hébreu ni arabe).
+_FONT_DIRS = (str(Path(__file__).parent / "polices"), "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu",
+              "/Library/Fonts", "C:/Windows/Fonts")
+MARGE = 2.2 * cm
+LARGEUR_TEXTE = A4[0] - 2 * MARGE
+# Format des dates : celui de chaque langue (le russe utilise des points).
+FORMAT_DATE = {"ru": "%d.%m.%Y"}
+# Donnée insérée dans une phrase (téléphone, adresse, nom, date...) : isolée (U+2068 … U+2069) pour garder son propre
+# sens. Sans cela, dans une ligne en hébreu, « +33 1 23 45 67 89 » sortait « 89 67 45 23 1 33+ » et « 1 rue de
+# l'Exemple » « rue de l'Exemple 1 » (vérifié avec python-bidi). Retirés avant l'écriture : la police n'a pas de dessin
+# pour eux. Écrits avec chr() : un caractère invisible dans le code serait illisible à la relecture.
+_ISOLEMENT = (chr(0x2068), chr(0x2069))
+_MARQUES_DE_SENS = {chr(c) for c in (0x200E, 0x200F, 0x2066, 0x2067, 0x2068, 0x2069)}
+
+
+def _iso(valeur) -> str:
+    return _ISOLEMENT[0] + str(valeur) + _ISOLEMENT[1]
+
+
+def _sans_marques(texte: str) -> str:
+    return "".join(c for c in texte if c not in _MARQUES_DE_SENS)
 
 
 @lru_cache
 def _fonts() -> tuple[str, str]:
-    """(normal, gras). DejaVu Sans gère accents, cyrillique, grec... ; repli sur Helvetica (latin uniquement)."""
+    """(normal, gras). DejaVu Sans ; repli sur Helvetica (latin uniquement) si elle est introuvable."""
     for d in _FONT_DIRS:
         reg, bold = Path(d) / "DejaVuSans.ttf", Path(d) / "DejaVuSans-Bold.ttf"
         if reg.is_file() and bold.is_file():
@@ -35,90 +72,153 @@ def _fonts() -> tuple[str, str]:
     return "Helvetica", "Helvetica-Bold"
 
 
+def _date(d: datetime, langue: str) -> str:
+    return d.strftime(FORMAT_DATE.get(langue, "%d/%m/%Y"))
+
+
+def _de_droite_a_gauche(texte: str, defaut: bool) -> bool:
+    """Sens d'un paragraphe : celui de sa première lettre (hébreu, arabe : droite à gauche) ; sans lettre, celui du
+    document. Comme la règle Unicode, les données isolées (_iso) ne comptent pas : « Médecine générale — מס׳ RPPS… »
+    dans un PDF en hébreu reste une ligne de droite à gauche."""
+    profondeur = 0
+    for c in texte:
+        sens = unicodedata.bidirectional(c)
+        if sens in ("LRI", "RLI", "FSI"):
+            profondeur += 1
+        elif sens == "PDI":
+            profondeur = max(profondeur - 1, 0)
+        elif profondeur == 0 and sens in ("R", "AL"):
+            return True
+        elif profondeur == 0 and sens == "L":
+            return False
+    return defaut
+
+
+def _lignes_rtl(texte: str, style) -> list[str]:
+    """Lignes d'un paragraphe de droite à gauche, découpées dans l'ordre de lecture à la largeur de la page, puis
+    remises dans l'ordre d'affichage."""
+    largeur = LARGEUR_TEXTE * 0.98  # petite marge : ReportLab ne doit jamais recouper une ligne
+
+    # arabic_reshaper retire les signes de voyelles arabes (« أيضًا » → « أيضا ») : usage courant de l'arabe imprimé,
+    # rares dans un texte médical ; ReportLab ne saurait pas les placer au-dessus de leur lettre.
+    def mesure(s: str) -> float:
+        return pdfmetrics.stringWidth(arabic_reshaper.reshape(s), style.fontName, style.fontSize)
+
+    lignes = []
+    for morceau in texte.split("\n"):
+        ligne = ""
+        for mot in morceau.split(" "):
+            essai = f"{ligne} {mot}" if ligne else mot
+            if ligne and mesure(essai) > largeur:
+                lignes.append(ligne)
+                ligne = mot
+            else:
+                ligne = essai
+        lignes.append(ligne)
+    return [_sans_marques(get_display(arabic_reshaper.reshape(ligne), base_dir="R")) for ligne in lignes]
+
+
 def _p(text: str, style) -> Paragraph:
-    return Paragraph(escape(text or "").replace("\n", "<br/>"), style)
+    text = text or ""
+    if not _de_droite_a_gauche(text, getattr(style, "rtl", False)):
+        return Paragraph(escape(_sans_marques(text)).replace("\n", "<br/>"),
+                         ParagraphStyle("ltr", parent=style, alignment=TA_LEFT))
+    lignes = _lignes_rtl(text, style)
+    return Paragraph("<br/>".join(escape(ligne) for ligne in lignes),
+                     ParagraphStyle("rtl", parent=style, alignment=TA_RIGHT))
 
 
-def _styles() -> dict:
+def _styles(langue: str = "fr") -> dict:
     regular, bold = _fonts()
     body = ParagraphStyle("body", parent=getSampleStyleSheet()["Normal"], fontName=regular, fontSize=10.5, leading=15,
                           textColor=INK)
-    return {
+    st = {
         "body": body,
         "small": ParagraphStyle("small", parent=body, fontSize=8.5, leading=11, textColor=colors.HexColor("#5B6B7A")),
         "h1": ParagraphStyle("h1", parent=body, fontName=bold, fontSize=15, leading=19),
         "h2": ParagraphStyle("h2", parent=body, fontName=bold, fontSize=11.5, spaceBefore=12, spaceAfter=3),
     }
+    for style in st.values():
+        style.rtl = langue in DROITE_A_GAUCHE  # sens par défaut d'un paragraphe sans lettre (date seule...)
+    st["langue"] = langue
+    return st
 
 
 def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> list:
     """En-tête du cabinet (profil du médecin, étape 7.4) puis patient et date. Champs absents (anciens comptes) omis."""
-    identifiants = [doctor.specialty, doctor.rpps and f"RPPS {doctor.rpps}",
-                    doctor.numero_am and f"N° AM {doctor.numero_am}"]
-    adresse = (f"{doctor.adresse_cabinet}, {doctor.code_postal} {doctor.ville}"
+    langue = st["langue"]
+    identifiants = [doctor.specialty and _iso(doctor.specialty),
+                    doctor.rpps and t("pdf.rpps", langue, numero=_iso(doctor.rpps)),
+                    doctor.numero_am and t("pdf.am", langue, numero=_iso(doctor.numero_am))]
+    adresse = (_iso(f"{doctor.adresse_cabinet}, {doctor.code_postal} {doctor.ville}")
                if doctor.adresse_cabinet and doctor.code_postal and doctor.ville else None)
-    cabinet = [adresse, doctor.telephone and f"Tél. {telephones.affiche(doctor.telephone)}"]
+    cabinet = [adresse, doctor.telephone and t("pdf.tel", langue, numero=_iso(telephones.affiche(doctor.telephone)))]
     story = [
-        _p(f"Dr {doctor.full_name}", st["h1"]),
+        _p(t("medecin.titre", langue, nom=_iso(doctor.full_name)), st["h1"]),
         _p(" — ".join(filter(None, identifiants)), st["small"]),
         *([_p(" — ".join(filter(None, cabinet)), st["small"])] if any(cabinet) else []),
         HRFlowable(width="100%", thickness=1, color=INK, spaceBefore=6, spaceAfter=10),
     ]
     if patient is not None:
-        naissance = patient.date_naissance.strftime("%d/%m/%Y") if patient.date_naissance else "non renseignée"
-        story.append(_p(f"Patient : {patient.nom.upper()} {patient.prenom}   |   Né(e) le : {naissance}   |   Le {when}",
-                        st["body"]))
+        naissance = (_date(patient.date_naissance, langue) if patient.date_naissance
+                     else t("pdf.naissance_inconnue", langue))
+        story.append(_p(t("pdf.patient", langue, patient=_iso(f"{patient.nom.upper()} {patient.prenom}"),
+                          naissance=_iso(naissance), date=_iso(when)), st["body"]))
     return [*story, Spacer(1, 14)]
 
 
 def _signature(st: dict, mention: str) -> list:
-    return [Spacer(1, 20), _p("Signature et cachet du praticien :", st["body"]), Spacer(1, 50),
+    langue = st["langue"]
+    return [Spacer(1, 20), _p(t("pdf.signature", langue), st["body"]), Spacer(1, 50),
             HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
-            _p(f"{mention} Généré le {datetime.now(FUSEAU).strftime('%d/%m/%Y')}.", st["small"])]
+            _p(mention + " " + t("pdf.genere_le", langue, date=_iso(_date(datetime.now(FUSEAU), langue))),
+               st["small"])]
 
 
 def _construire(story: list, titre: str) -> bytes:
     buf = BytesIO()
-    SimpleDocTemplate(buf, pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm,
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=MARGE, rightMargin=MARGE,
                       topMargin=2 * cm, bottomMargin=2 * cm, title=titre).build(story)
     return buf.getvalue()
 
 
 def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> bytes:
-    """kind = 'cr' (compte-rendu, dossier) ou 'ordonnance' (remis au patient)."""
-    st = _styles()
+    """kind = 'cr' (compte-rendu, dossier) ou 'ordonnance' (remis au patient). Langue : celle du médecin."""
+    langue = doctor.langue or "fr"
+    st = _styles(langue)
     body, h1, h2 = st["body"], st["h1"], st["h2"]
-    when = (c.validated_at or c.created_at).strftime("%d/%m/%Y")
+    when = _date(c.validated_at or c.created_at, langue)
     story = _entete(st, doctor, patient, when)
 
     cr, od = c.compte_rendu, c.ordonnance
     if kind == "cr":
-        story.append(_p("Compte-rendu de consultation", h1))
-        story += [_p("Motif", h2), _p(cr["motif_consultation"], body)]
+        story.append(_p(t("pdf.cr_titre", langue), h1))
+        story += [_p(t("pdf.motif", langue), h2), _p(cr["motif_consultation"], body)]
         if cr.get("historique_medical"):  # compte-rendu d'avant l'étape 7.2 : imprimé tel qu'il a été validé
-            story += [_p("Antécédents", h2), _p(cr["historique_medical"], body)]
-        story.append(_p("Symptômes", h2))
-        story += [_p(f"• {s}", body) for s in cr["symptomes"]] or [_p("Non spécifié", body)]
-        story += [_p("Diagnostic présumé", h2), _p(cr["diagnostic_presume"], body)]
+            story += [_p(t("pdf.antecedents", langue), h2), _p(cr["historique_medical"], body)]
+        story.append(_p(t("pdf.symptomes", langue), h2))
+        story += [_p(f"• {s}", body) for s in cr["symptomes"]] or [_p(t("pdf.non_specifie", langue), body)]
+        story += [_p(t("pdf.diagnostic", langue), h2), _p(cr["diagnostic_presume"], body)]
         # Ajouts datés après validation : à la suite, sans toucher au texte validé (pas sur l'ordonnance, déjà remise).
         if c.complements:
-            story.append(_p("Compléments ajoutés après validation", h2))
-            story += [_p(f"Le {datetime.fromisoformat(x['date']).strftime('%d/%m/%Y')} : {x['texte']}", body)
-                      for x in c.complements]
+            story.append(_p(t("pdf.complements", langue), h2))
+            story += [_p(t("pdf.complement", langue, date=_iso(_date(datetime.fromisoformat(x["date"]), langue)),
+                           texte=_iso(x["texte"])), body) for x in c.complements]
     else:
-        story.append(_p("Ordonnance", h1))
-        story.append(_p("Médicaments", h2))
+        story.append(_p(t("pdf.ordonnance", langue), h1))
+        story.append(_p(t("pdf.medicaments", langue), h2))
         lignes = [_p(f"• {m['nom']} — {m['posologie']}", body) for m in od["medicaments"]]
-        story += lignes or [_p("Aucun traitement.", body)]
+        story += lignes or [_p(t("pdf.aucun_traitement", langue), body)]
         if od["examens_a_realiser"]:
-            story.append(_p("Examens à réaliser", h2))
+            story.append(_p(t("pdf.examens", langue), h2))
             story += [_p(f"• {e}", body) for e in od["examens_a_realiser"]]
         if od["recommandations_generales"]:
-            story += [_p("Recommandations", h2), _p(od["recommandations_generales"], body)]
+            story += [_p(t("pdf.recommandations", langue), h2), _p(od["recommandations_generales"], body)]
 
-    story += [Spacer(1, 30), _p(f"Fait à {doctor.ville}, le {when}" if doctor.ville else f"Le {when}", body)]
-    story += _signature(st, "Document rédigé avec l'assistance d'une IA, relu et validé par le praticien. "
-                            "Ne remplace pas une ordonnance officielle signée.")
+    fait = (t("pdf.fait_a", langue, ville=_iso(doctor.ville), date=_iso(when)) if doctor.ville
+            else t("pdf.le", langue, date=_iso(when)))
+    story += [Spacer(1, 30), _p(fait, body)]
+    story += _signature(st, t("pdf.mention_ia", langue))
     return _construire(story, f"{kind} {patient.nom}")
 
 
@@ -128,18 +228,22 @@ def render_document(doctor: Doctor, patient: Patient | None, titre: str, contenu
     Le texte contient déjà « Je soussigné(e)... » et « Fait à ..., le ... » (consigne de Jarvis) : le PDF ajoute
     seulement l'en-tête du cabinet, le patient et la zone de signature.
     """
-    st = _styles()
-    story = _entete(st, doctor, patient, datetime.now(FUSEAU).strftime("%d/%m/%Y"))
+    langue = doctor.langue or "fr"
+    st = _styles(langue)
+    story = _entete(st, doctor, patient, _date(datetime.now(FUSEAU), langue))
     story += [_p(titre, st["h1"]), Spacer(1, 8), _p(contenu, st["body"])]
-    story += _signature(st, "Document rédigé avec l'assistance d'une IA, relu par le praticien avant signature.")
+    story += _signature(st, t("pdf.mention_document", langue))
     return _construire(story, titre)
 
 
 def render_consentement(doctor: Doctor, patient: Patient, phrase: str, details: tuple, nom_ecrit: str,
                         moment: datetime, version: str) -> bytes:
     """Consentement à l'enregistrement (étape 11.4) : la phrase lue à l'écran, les informations données au patient,
-    puis le recueil (nom écrit par le patient lui-même, date et heure de l'appareil du médecin avec son fuseau)."""
-    st = _styles()
+    puis le recueil (nom écrit par le patient lui-même, date et heure de l'appareil du médecin avec son fuseau).
+
+    Entièrement en FRANÇAIS, quelle que soit la langue du médecin : texte juridique provisoire, identique à la phrase
+    affichée, à faire valider par l'avocat ; c'est le patient qui le lit (sa langue : à décider, ROADMAP 11.8c)."""
+    st = _styles("fr")
     fuseau = getattr(moment.tzinfo, "key", None) or str(moment.tzinfo)
     story = _entete(st, doctor, patient, moment.strftime("%d/%m/%Y"))
     story += [_p("Consentement à l'enregistrement de la consultation et à son traitement par intelligence "

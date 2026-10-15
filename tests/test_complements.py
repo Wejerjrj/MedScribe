@@ -99,7 +99,7 @@ def test_complement_is_traced_and_encrypted(client, auth, validee):
 def test_complements_appear_in_the_report_pdf_only(client, auth, validee, monkeypatch):
     textes = []
     original = pdf._p
-    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(text) or original(text, style))
+    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(pdf._sans_marques(text)) or original(text, style))
     completer(client, auth, validee)
 
     assert client.get(f"/api/consultations/{validee}/pdf?kind=cr", headers=auth).status_code == 200
@@ -113,7 +113,7 @@ def test_complements_appear_in_the_report_pdf_only(client, auth, validee, monkey
 def test_report_pdf_without_complement_has_no_complement_section(client, auth, validee, monkeypatch):
     textes = []
     original = pdf._p
-    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(text) or original(text, style))
+    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(pdf._sans_marques(text)) or original(text, style))
     client.get(f"/api/consultations/{validee}/pdf?kind=cr", headers=auth)
     assert "Compléments ajoutés après validation" not in textes
 

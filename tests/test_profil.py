@@ -148,7 +148,7 @@ def test_pdf_header_shows_the_practice_details(client, auth, patient, fake_llm, 
     validee = client.post(f"/api/consultations/{cid}/validate", headers=auth).json()["validated_at"]
     textes = []
     original = pdf._p
-    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(text) or original(text, style))
+    monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(pdf._sans_marques(text)) or original(text, style))
     assert client.get(f"/api/consultations/{cid}/pdf?kind=ordonnance", headers=auth).status_code == 200
     tout = "\n".join(textes)
     for attendu in ("Dr Claire Martin", "12 rue des Lilas, 75011 Paris", "Tél. +33 1 23 45 67 89", "RPPS 10101010101",

@@ -7,10 +7,10 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **890 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
-**44/44** sur l'éval complète (14/10, prompt v3.8), ~0,014 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
+**48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.8g-4** (Jarvis répond dans la langue du médecin ; éval payante, coût annoncé avant) ; 11.1 à 11.7, 11.8a à 11.8f (toute l'interface) et 11.8g-1 à 3 (messages du serveur, e-mails, PDF) faites. Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.9** (consultation dans n'importe quelle langue, compte-rendu dans la langue du médecin) ; 11.1 à 11.8 faites (application entière en 6 langues : interface, serveur, e-mails, PDF, Jarvis). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -887,7 +887,7 @@ Bloc B — Réglages et langues
   `retour_francais` (connexion : la langue du compte l'emporte ; retour au français) ; aucune anomalie aux 5
   affichages ; captures regardées (hébreu grand écran et téléphone, arabe, sombre). Guillemets hébreux „…” remplacés
   par "…" (usage des écrans en Israël), vu sur les captures.
-- [ ] **11.8 Traduction de toute l'interface (D1)**, écran par écran (accueil, agenda, fiche patient, consultation,
+- [x] **11.8 Traduction de toute l'interface (D1)**, écran par écran (accueil, agenda, fiche patient, consultation,
   Jarvis, mon compte), puis messages d'erreur du serveur, PDF et e-mails, et Jarvis qui répond dans la langue du
   médecin. Sous-étapes notées ici au fur et à mesure ; captures dans chaque langue (dont l'hébreu, de droite à gauche).
   Repéré en 11.7, à traiter : dates et heures encore formatées en `fr-FR` (`fmtDate`, `fmtDay`, agenda, accueil) ;
@@ -1001,7 +1001,7 @@ Bloc B — Réglages et langues
     89 » sortait « 89 67 45 23 1 33+ » (vérifié, et le test échoue sans isolement) ; marques retirées avant l'écriture.
     Le PDF de consentement reste entièrement en français (texte juridique, voir 11.8c). PDF d'exemple regardés (hébreu,
     arabe, russe, français ; rendu par PyMuPDF installé hors du projet). 13 tests, 860 ✓.
-  - [ ] **11.8g-4 Jarvis répond dans la langue du médecin** (consignes ; éval payante, coût annoncé avant).
+  - [x] **11.8g-4 Jarvis répond dans la langue du médecin** (consignes ; éval payante, coût annoncé avant).
     Fait (code et tests gratuits) : « Réponds en français » retiré des règles communes ; « LANGUE DU MÉDECIN : … » dans
     le bloc propre au médecin (déjà en cache) : les règles restent identiques pour tous les médecins (cache partagé,
     vérifié par test). Consigne : réponses ET documents dans la langue du médecin (sauf demande contraire), noms de
@@ -1018,7 +1018,9 @@ Bloc B — Réglages et langues
     `certificat-rempli` (français) : certificat juste (médecin, patient, dates, ville, sans crochets) mais commençant
     par son TITRE en majuscules, que le PDF imprime déjà (doublon) ; la description de l'outil ne disait pas que le PDF
     ajoute le titre → précisé (« le texte commence directement par « Je soussigné(e)... » »), `PROMPT_VERSION` v3.10,
-    test. ⏳ À confirmer par un court passage payant des scénarios de documents (accord du propriétaire).
+    test. Confirmé (15/10, v3.10, accord du propriétaire) : les 3 scénarios de documents 3 fois chacun, **9/9**
+    (certificats français sans titre recopié, certificats en arabe avec les noms tels qu'écrits, courriers au style
+    du médecin) ; ~0,023 $ par message (documents longs), ≈ 0,21 $.
 
 Bloc C — l'IA multilingue et les documents
 - [ ] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;

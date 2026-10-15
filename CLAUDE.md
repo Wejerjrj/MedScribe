@@ -75,7 +75,8 @@ Ce que fait l'application, et où :
   `HTTPException("texte")` (test). E-mails : langue du compte. **PDF** (`app/pdf.py`) : langue du médecin, police
   DejaVu fournie (`app/polices`), sens par paragraphe, lignes de droite à gauche découpées avant la remise en
   ordre (`python-bidi`, `arabic-reshaper`), données insérées dans une phrase toujours via `_iso()` ; le PDF de
-  consentement reste en français. Réponses de Jarvis : encore en français (11.8g-4).
+  consentement reste en français. **Jarvis** : langue du médecin dans le bloc qui lui est propre (`bloc_langue`),
+  jamais dans `JARVIS_REGLES` (communes à tous, cache partagé) ; textes affichés par le serveur via `traduire()`.
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par
@@ -91,7 +92,7 @@ Ce que fait l'application, et où :
   `tests/test_jarvis.py` (`appel_outil`, `tour_outils`, `tour_texte`, `jarvis_appelle`, `chat`, `journal`) ;
   `resultat_outil` (`test_jarvis_patients.py`) lit le tool_result renvoyé à Claude (`is_error` absent si succès).
   Heure figée : monkeypatcher `agenda.maintenant`. Sortie lisible : `pytest -q -p no:logging -o addopts=""`.
-- **Évals** : `evals/jarvis_eval.py` (44 scénarios, 44/44 le 14/10 ; chaque scénario = situation + message +
+- **Évals** : `evals/jarvis_eval.py` (49 scénarios dont 5 multilingues, 48/49 le 15/10 puis documents 9/9 en v3.10 ; chaque scénario = situation + message +
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
   `evals/run_eval.py` (comptes-rendus). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur

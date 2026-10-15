@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : réponses du propriétaire aux questions sur ses 11 remarques (R1 à R11, phase 12), puis découpage en étapes ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.2** (bouton ⚙️ et rappels retirés de l'écran) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1283,7 +1283,46 @@ Bloc D — messages aux patients
   les consultations, mais au moins les choses les plus importantes). »
 - **R11 — Design.** « Je trouve que le design du site devient ennuyant quand on reste longtemps ; je ne sais pas ce
   qu'il faudrait faire pour que le site soit plus attirant. »
-⏳ Questions posées au propriétaire avant de découper en étapes (15/10/2026).
+**Choix du propriétaire (15/10/2026)** : 1A (Israël pays principal, la France reste : chaque médecin choisit son
+pays à l'inscription) · 2A (signature dessinée à l'écran OU photo, à l'inscription avec « plus tard », sur ordonnances,
+comptes-rendus, certificats, courriers ; à vérifier par l'avocat pour les ordonnances en Israël) · 3A (archives = ce
+qui a quitté l'activité ; tout consultable sans désarchiver ; désarchiver au choix) · agent des archives : **Zikaron**
+(זיכרון) · 4A (« Modifier » même après validation, avec historique de chaque version) · 5A (Manuel : le médecin choisit
+la raison, refus du patient ou problème technique ; le PDF dit la vraie raison) · 6 OK (rappels invisibles et toujours
+actifs, fuseau tiré du pays, SMS seulement vers les numéros du pays du médecin, case d'accord SMS gardée) · 7A
+(« Résumé médical (PDF) » dans la langue du patient ; export complet déplacé dans les archives) · 8A (PDF de vente
+en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) · 9 OK (3 styles à regarder, il choisit).
+
+**Étapes, dans l'ordre (une par une, accord du propriétaire entre chaque) :**
+- [ ] **12.2 Interface allégée (R2, R8).** Bouton ⚙️ en haut à gauche retiré (les Réglages restent dans le menu du nom
+  du médecin) ; panneau « Rappels » retiré des Réglages et rappels retirés de « Messages envoyés » (toujours actifs,
+  gardés côté serveur comme preuve).
+- [ ] **12.3 PDF de présentation et de vente, 1re version en français (R5).** Écoute et transcription (temps et argent
+  gagnés), Jarvis de A à Z, sécurité (ce qui est réellement en place), prix proposé. Tenu à jour à chaque étape.
+- [ ] **12.4 Mode « Manuel » (R7).** « Fichier audio » et « Texte » retirés ; « Manuel » : raison choisie (refus du patient
+  / problème technique), PDF de consentement qui dit la vraie raison, consultation vide que le médecin remplit.
+- [ ] **12.5 « Modifier » une consultation, même validée, avec historique (R6).** Compte-rendu, ordonnance et
+  transcription corrigeables ; chaque ancienne version gardée et visible (date, heure).
+- [ ] **12.6 « Résumé médical (PDF) » pour le patient (R10).** Remplace « Exporter » (JSON) : identité, allergies,
+  antécédents, traitements, groupe sanguin, poids / taille, 5 dernières consultations, derniers résultats validés ;
+  dans la langue du patient.
+- [ ] **12.7 Signature du médecin (R3).** Dessinée à l'écran ou photo (fond nettoyé), demandée à l'inscription
+  (« plus tard » possible), modifiable dans « Mon compte », chiffrée, apposée comme un tampon sur ses PDF.
+- [ ] **12.8 Pays du médecin : Israël ou France (R1, R9).** Choisi à l'inscription (Israël par défaut) : fuseau,
+  langue par défaut (hébreu), pays des téléphones, SMS seulement vers les numéros de ce pays.
+- [ ] **12.9 Israël : patients et médecin.** Carte d'identité (ת״ז, chiffre de contrôle vérifié), caisse maladie
+  (קופת חולים), numéro de licence du médecin.
+- [ ] **12.10 Israël : médicaments.** Base officielle du ministère de la Santé israélien (vérification des ordonnances,
+  autocomplétion, alertes de l'IA) ; éval payante (coût annoncé).
+- [ ] **12.11 Israël : consentement, PDF et mentions légales en hébreu** (textes PROVISOIRES à faire relire par un
+  avocat israélien).
+- [ ] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.
+- [ ] **12.13 Espace « Archives » (R4).** Bloc « Archives » dans les Réglages → espace marron clair : patients partis et
+  consultations archivées entièrement consultables, désarchiver au choix (un patient ou une consultation), export
+  complet pour les demandes légales.
+- [ ] **12.14 Zikaron, l'agent des archives (R4).** Recherche dans les archives (« les consultations du jeudi 11 »,
+  « celles de Pierre Parriet ») ; Jarvis n'y a pas accès ; éval payante (coût annoncé).
+- [ ] **12.15 PDF de vente final** en hébreu (et anglais), avec les captures du nouveau design.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

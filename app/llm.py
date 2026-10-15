@@ -1819,6 +1819,8 @@ def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | No
     """Jarvis, dans la langue du médecin connecté : ses réponses (consigne) et les textes que le serveur lui affiche
     directement (confirmations, erreurs)."""
     langue = getattr(medecin, "langue", None) or LANGUE_DEFAUT
+    if get_settings().llm_backend == "stub":  # démo à IA simulée (étape 12.1) : un message clair, pas une erreur
+        return _reponse_jarvis(traduire("serveur.jarvis_demo", langue), [])
     jeton = langue_courante.set(langue)
     try:
         return _executer_commande_copilot(message_medecin, db, doctor_id, patient_id, historique, dossier, image_b64,

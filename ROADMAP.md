@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1227 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1243 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **6.2** (démo en ligne, vidéo, README final). **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : ✋ **test du propriétaire** dans la démo complète (double-clic sur « Lancer la démo.bat », http://localhost:8001), puis ses remarques deviennent les étapes 12.2 et suivantes ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1217,6 +1217,39 @@ Bloc D — messages aux patients
   Limites : textes en 5 langues à faire relire ; en hébreu et en arabe, la formule « à revoir » dit « nous
   aimerions… » (évite d'accorder le verbe au genre du médecin) ; le médecin peut modifier l'aperçu librement (il
   reste responsable de ce qu'il envoie) ; aucun vrai envoi testé.
+
+## Phase 12 — Tester l'application comme un vrai médecin (demande du propriétaire, 15/10/2026)
+
+> « Je veux que tu me crées un compte avec plein de patients et de choses, comme si c'est un docteur qui utilise
+> l'application depuis longtemps ; comme ça je pourrai découvrir tous les problèmes et décider quoi améliorer. Je veux
+> une IA simulée, car pour l'instant je veux juger le design et toutes les fonctionnalités. »
+
+- [x] **12.1 Démo complète d'un cabinet en activité depuis 18 mois.** Base séparée `demo.db` (la vraie base n'est
+  jamais touchée), lancée en un double-clic (`Lancer la démo.bat`, port 8001), remise à zéro en un double-clic ; IA
+  simulée (gratuit), audio traité sans Redis ni worker. Un médecin, une quinzaine de patients variés (âges, maladies
+  chroniques, allergies, SMS acceptés ou non, en français, hébreu, arabe, espagnol, russe ; numéro fixe ; ancien
+  numéro sans indicatif ; patient archivé), des dizaines de consultations validées sur 18 mois (avec consentement
+  PDF, compléments), des brouillons, l'agenda de la semaine, des tâches (dont en retard), des documents reçus
+  (validés avec leur PDF, un à relire), des SMS déjà partis (rappels, résultats), des préférences de rédaction.
+  Jarvis simulé : un message clair au lieu d'une erreur. Ensuite : le propriétaire teste et note ses remarques, qui
+  deviennent les étapes suivantes de cette phase.
+  Fait (15/10) : `app/demo_cabinet.py` (`remplir`, une seule fois) : Dr Hélène Vasseur (préférences de rédaction),
+  17 patients actifs + 1 archivée (enfants, personnes âgées, diabète, HTA, BPCO, FA, asthme, hypothyroïdie,
+  insuffisance cardiaque, goutte... ; SMS acceptés en français, hébreu, arabe, espagnol, russe, refusés ; numéro fixe ;
+  ancien numéro sans indicatif ; numéro israélien), 49 consultations validées sur 18 mois (transcription, ordonnance,
+  examens, compléments datés, **PDF de consentement** pour chacune ; une consultation parlée en hébreu), 2 brouillons,
+  ~30 rendez-vous (semaine passée, aujourd'hui, semaine prochaine, dont 2 nouveaux patients sans dossier ; jamais un
+  dimanche sauf aujourd'hui, jamais deux en même temps, quel que soit le jour du lancement : test samedi, dimanche,
+  lundi), 7 tâches (dont une en retard, deux faites), 4 documents reçus avec leur vrai PDF (bilan diabète, radio du
+  thorax, courrier du cardiologue validés ; bilan thyroïdien à relire avec une alerte), un message de résultats lié
+  au bilan, les rappels de la veille déjà partis (simulés) et ceux des prochaines 24 h. `tools/demo.py` +
+  « Lancer la démo.bat » / « Remettre la démo à zéro.bat » : base `demo.db`, port 8001, IA simulée (clé API vidée
+  même si le `.env` en a une), audio sans Redis ni worker, navigateur ouvert tout seul (`--sans-navigateur` pour les
+  vérifications). Jarvis en IA simulée : « Mode démo : Jarvis est simulé… » au lieu de « clé API manquante ». La
+  petite démo de `app/demo.py` reste celle de l'aperçu et de la démo publique. 13 tests (`test_demo_cabinet.py` :
+  chaque écran répond pour chaque patient, PDF lisibles et conformes, dates). Visite réelle dans Edge (connexion,
+  accueil, fiches, consultation, agenda, Jarvis) : aucune erreur. Limite : l'agenda suit le fuseau de l'appareil
+  (Israël chez le propriétaire) : les rendez-vous de ce cabinet parisien y paraissent une heure plus tard.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

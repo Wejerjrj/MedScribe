@@ -613,5 +613,6 @@
   "jarvis.resultats_envoye": "Message envoyé à {patient}.",
   "jarvis.resultats_simule": "Message enregistré pour {patient} (simulation : rien n'est parti).",
   "jarvis.resultats_annule": "Message non envoyé.",
-  "resultats.langue_patient": "Message en {langue}, la langue du patient : écrivez l'examen et votre conseil dans cette langue (ou demandez à Jarvis de le rédiger)."
+  "resultats.langue_patient": "Message en {langue}, la langue du patient : écrivez l'examen et votre conseil dans cette langue (ou demandez à Jarvis de le rédiger).",
+  "serveur.jarvis_demo": "Mode démo : Jarvis est simulé, il ne lit pas votre message. Avec la vraie IA, il agit sur vos dossiers : patients, ordonnances, agenda, tâches, documents, messages aux patients…"
 }

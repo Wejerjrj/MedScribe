@@ -139,6 +139,7 @@ docker compose up --build          # api + worker + postgres + redis
 python -m evals.run_eval --repeat 3                     # comptes-rendus (vraie API, payant)
 python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (vraie API, payant)
 python -m evals.document_eval --repeat 2                 # documents reçus (vraie API, payant)
+python -m tools.demo [--reset]                           # démo complète d'un cabinet (demo.db, IA simulée, :8001)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.
 

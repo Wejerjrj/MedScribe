@@ -2,6 +2,7 @@ import logging
 import os
 
 from celery import Celery
+from celery.schedules import crontab
 
 from app import audit, llm
 from app.brouillon import remplir_brouillon
@@ -19,6 +20,18 @@ celery_app = Celery("medscribe_worker", broker=get_settings().redis_url)
 celery_app.conf.worker_concurrency = 1
 # Mode local (AUDIO_TRAITEMENT_LOCAL) : la tâche s'exécute immédiatement dans le processus de l'API, sans Redis.
 celery_app.conf.task_always_eager = get_settings().audio_traitement_local
+# Rappels SMS 24 h avant les rendez-vous (étape 11.12) : toutes les heures, à h 05 (service « beat » de docker-compose).
+celery_app.conf.beat_schedule = {"rappels-24h": {"task": "envoyer_rappels", "schedule": crontab(minute=5)}}
+celery_app.conf.timezone = "UTC"
+
+
+@celery_app.task(name="envoyer_rappels")
+def envoyer_rappels_celery() -> dict:
+    from app import rappels
+
+    with SessionLocal() as db:
+        return rappels.envoyer_rappels(db)
+
 
 @celery_app.task(name="process_audio_task")
 def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):

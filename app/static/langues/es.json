@@ -575,5 +575,15 @@
   "serveur.sms_numero_fixe": "El número del historial es fijo: no puede recibir SMS.",
   "serveur.sms_vide": "El mensaje está vacío.",
   "serveur.sms_trop_long": "Mensaje demasiado largo ({max} SMS como máximo): acórtelo.",
-  "serveur.sms_limite": "Se ha alcanzado el límite de {max} SMS en 24 horas: vuelva a intentarlo más tarde."
+  "serveur.sms_limite": "Se ha alcanzado el límite de {max} SMS en 24 horas: vuelva a intentarlo más tarde.",
+  "rappels.titre": "Recordatorios de citas",
+  "rappels.actifs": "Enviar un SMS de recordatorio el día antes de cada cita",
+  "rappels.aide": "Solo a los pacientes que han aceptado los SMS (casilla en su historial). El mensaje indica la fecha, la hora y la dirección de la consulta, nunca el motivo de la cita.",
+  "rappels.fuseau": "Zona horaria de la consulta (hora que figura en los recordatorios)",
+  "rappels.enregistre": "Ajuste guardado.",
+  "sms.rappel": "Hola {prenom}, le recordamos su cita {quand} a las {heure} con {medecin}{lieu}.{contact} Saludos cordiales.",
+  "sms.rappel_contact": "Si tiene un imprevisto, avise a la consulta al {telephone}.",
+  "sms.demain": "mañana, {date}",
+  "sms.aujourdhui": "hoy",
+  "sms.date": "{jour} {numero} de {mois}"
 }

@@ -99,10 +99,21 @@ class ReglagesIn(BaseModel):
     médecin. Un réglage à la fois suffit ; les autres ne changent pas."""
     theme: Literal["auto", "clair", "sombre"] | None = None
     langue: Literal[LANGUES] | None = None
+    rappels_actifs: bool | None = None  # rappels SMS 24 h avant les rendez-vous (étape 11.12)
+    fuseau: str | None = Field(default=None, max_length=64)  # fuseau du cabinet (« Europe/Paris », « Asia/Jerusalem »)
+
+    @field_validator("fuseau")
+    @classmethod
+    def _fuseau_connu(cls, v):
+        from zoneinfo import available_timezones
+
+        if v is not None and v not in available_timezones():
+            raise ValueError(t("serveur.fuseau_inconnu"))
+        return v
 
     @model_validator(mode="after")
     def _au_moins_un(self):
-        if self.theme is None and self.langue is None:
+        if all(v is None for v in (self.theme, self.langue, self.rappels_actifs, self.fuseau)):
             raise ValueError(t("serveur.aucun_reglage"))
         return self
 
@@ -129,6 +140,8 @@ class DoctorOut(BaseModel):
     a_photo: bool = False  # la photo elle-même : GET /api/auth/photo
     theme: str = "auto"  # Réglages (étape 11.6)
     langue: str = LANGUE_DEFAUT  # Réglages (étape 11.7)
+    rappels_actifs: bool = True  # Réglages (étape 11.12)
+    fuseau: str = "Europe/Paris"
 
     @computed_field
     @property

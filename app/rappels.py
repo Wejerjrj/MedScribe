@@ -1,0 +1,94 @@
+"""Rappel par SMS 24 h avant le rendez-vous (étape 11.12, demande D5 du propriétaire).
+
+Lancé toutes les heures par Celery beat (`app.worker`, tâche « envoyer_rappels ») ; à la main : `python -m app.rappels`.
+Chaque passage rappelle les rendez-vous qui commencent dans les prochaines 24 heures, sauf ceux des 2 prochaines
+heures (trop tard pour être utile). Un rendez-vous n'est rappelé qu'une fois pour un horaire donné (`rappel_pour`) :
+déplacé, il reçoit un nouveau rappel ; annulé (supprimé), aucun. Les contrôles d'envoi (accord du patient, portable,
+limite) sont ceux de `sms.envoyer_sms` : un rappel refusé n'est pas marqué, il sera retenté à l'heure suivante (accord
+donné entre-temps, limite levée).
+
+Texte : chaleureux et professionnel, dans la langue du patient (sinon celle du médecin), signé du médecin, à l'heure du
+CABINET (`doctors.fuseau`), avec l'adresse et le téléphone du cabinet, et AUCUNE information médicale (jamais le motif).
+"""
+
+import logging
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+
+from app import sms, telephones
+from app.i18n import t
+from app.langues import LANGUE_DEFAUT
+from app.models import Doctor, Patient, RendezVous
+
+log = logging.getLogger("medscribe.rappels")
+
+AVANT_MAX = timedelta(hours=24)  # le rappel part dès que le rendez-vous entre dans les 24 heures
+AVANT_MIN = timedelta(hours=2)  # en deçà, trop tard : pas de rappel
+
+
+def _utc(d: datetime) -> datetime:
+    return d if d.tzinfo else d.replace(tzinfo=UTC)  # SQLite rend des dates sans fuseau (stockées en UTC)
+
+
+def _date(d, langue: str) -> str:
+    """« vendredi 16 octobre » dans la langue du message."""
+    jours, mois = t("date.jours", langue).split(","), t("date.mois", langue).split(",")
+    return t("sms.date", langue, jour=jours[d.weekday()], numero=d.day, mois=mois[d.month - 1])
+
+
+def texte_rappel(rdv: RendezVous, doctor: Doctor, patient: Patient, maintenant: datetime) -> str:
+    langue = patient.langue_messages or doctor.langue or LANGUE_DEFAUT
+    fuseau = ZoneInfo(doctor.fuseau or "Europe/Paris")
+    debut, aujourd_hui = _utc(rdv.debut).astimezone(fuseau), maintenant.astimezone(fuseau).date()
+    quand = t("sms.aujourdhui", langue) if debut.date() == aujourd_hui else t("sms.demain", langue,
+                                                                                date=_date(debut, langue))
+    ville = " ".join(x for x in (doctor.code_postal, doctor.ville) if x)
+    adresse = ", ".join(x for x in (doctor.adresse_cabinet, ville) if x)
+    lieu = (("، " if langue == "ar" else ", ") + adresse) if adresse else ""
+    contact = " " + t("sms.rappel_contact", langue, telephone=telephones.affiche(doctor.telephone)) \
+        if doctor.telephone else ""
+    return t("sms.rappel", langue, prenom=patient.prenom, quand=quand, heure=f"{debut:%H:%M}",
+             medecin=t("medecin.titre", langue, nom=doctor.full_name), lieu=lieu, contact=contact)
+
+
+def envoyer_rappels(db, maintenant: datetime | None = None) -> dict:
+    """Un passage : rappels envoyés (ou simulés) et rappels refusés (sans accord, fixe, limite...)."""
+    if maintenant is None:
+        from app.routers import agenda
+
+        maintenant = agenda.maintenant(UTC)  # remplacée dans les tests et la démo
+    maintenant = _utc(maintenant)
+    candidats = db.scalars(
+        select(RendezVous).join(Patient, RendezVous.patient_id == Patient.id).join(Doctor, RendezVous.doctor_id == Doctor.id)
+        .where(Patient.archived_at.is_(None), Patient.doctor_id == RendezVous.doctor_id, Doctor.rappels_actifs,
+               RendezVous.debut > maintenant + AVANT_MIN, RendezVous.debut <= maintenant + AVANT_MAX)
+        .order_by(RendezVous.debut).with_for_update(skip_locked=True)).all()  # deux passages simultanés : pas de doublon
+    bilan = {"envoyes": 0, "ignores": 0}
+    for rdv in candidats:
+        if rdv.rappel_pour is not None and _utc(rdv.rappel_pour) == _utc(rdv.debut):
+            continue  # déjà rappelé pour cet horaire
+        doctor, patient = db.get(Doctor, rdv.doctor_id), rdv.patient
+        try:
+            sms.envoyer_sms(db, doctor, patient, texte_rappel(rdv, doctor, patient, maintenant), "rappel_rdv")
+        except sms.EnvoiRefuse:
+            bilan["ignores"] += 1
+            continue
+        rdv.rappel_pour = rdv.debut
+        bilan["envoyes"] += 1
+        db.commit()  # rappel par rappel : un incident au milieu ne fait pas renvoyer ceux déjà partis
+    db.commit()
+    log.info("Rappels de rendez-vous : %(envoyes)d envoyé(s), %(ignores)d ignoré(s)", bilan)
+    return bilan
+
+
+def main() -> None:
+    from app.database import SessionLocal
+
+    with SessionLocal() as db:
+        print(envoyer_rappels(db))
+
+
+if __name__ == "__main__":
+    main()

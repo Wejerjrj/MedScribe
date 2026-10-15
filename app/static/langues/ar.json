@@ -599,5 +599,15 @@
   "serveur.sms_numero_fixe": "الرقم في الملف رقم أرضي: لا يمكنه تلقي رسائل SMS.",
   "serveur.sms_vide": "الرسالة فارغة.",
   "serveur.sms_trop_long": "الرسالة طويلة جدًا ({max} رسائل SMS كحد أقصى): اختصرها.",
-  "serveur.sms_limite": "تم بلوغ الحد الأقصى وهو {max} رسالة SMS خلال 24 ساعة: أعد المحاولة لاحقًا."
+  "serveur.sms_limite": "تم بلوغ الحد الأقصى وهو {max} رسالة SMS خلال 24 ساعة: أعد المحاولة لاحقًا.",
+  "rappels.titre": "تذكيرات المواعيد",
+  "rappels.actifs": "إرسال رسالة SMS للتذكير قبل يوم من كل موعد",
+  "rappels.aide": "فقط للمرضى الذين وافقوا على رسائل SMS (خانة في ملفهم). تتضمن الرسالة التاريخ والساعة وعنوان العيادة، وليس سبب الموعد أبدًا.",
+  "rappels.fuseau": "المنطقة الزمنية للعيادة (الساعة المكتوبة في التذكيرات)",
+  "rappels.enregistre": "تم حفظ الإعداد.",
+  "sms.rappel": "مرحبًا {prenom}، نذكّرك بموعدك {quand} الساعة {heure} مع {medecin}{lieu}.{contact} يومًا سعيدًا!",
+  "sms.rappel_contact": "لأي تغيير، يُرجى إبلاغ العيادة على {telephone}.",
+  "sms.demain": "غدًا، {date}",
+  "sms.aujourdhui": "اليوم",
+  "sms.date": "{jour} {numero} {mois}"
 }

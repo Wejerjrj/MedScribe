@@ -575,5 +575,15 @@
   "serveur.sms_numero_fixe": "The number in the record is a landline: it cannot receive text messages.",
   "serveur.sms_vide": "The message is empty.",
   "serveur.sms_trop_long": "Message too long ({max} text messages at most): shorten it.",
-  "serveur.sms_limite": "Limit of {max} text messages in 24 hours reached: try again later."
+  "serveur.sms_limite": "Limit of {max} text messages in 24 hours reached: try again later.",
+  "rappels.titre": "Appointment reminders",
+  "rappels.actifs": "Send a reminder text message the day before each appointment",
+  "rappels.aide": "Only to patients who agreed to text messages (checkbox in their record). The message gives the date, time and practice address, never the reason for the appointment.",
+  "rappels.fuseau": "Practice time zone (time written in reminders)",
+  "rappels.enregistre": "Setting saved.",
+  "sms.rappel": "Hello {prenom}, a quick reminder: you have an appointment {quand} at {heure} with {medecin}{lieu}.{contact} Have a nice day!",
+  "sms.rappel_contact": "If anything comes up, please let the practice know on {telephone}.",
+  "sms.demain": "tomorrow, {date}",
+  "sms.aujourdhui": "today",
+  "sms.date": "{jour} {numero} {mois}"
 }

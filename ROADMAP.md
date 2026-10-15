@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1161 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1194 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.12** (rappel automatique 24 h avant le rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.13** (message au patient après des résultats, D4 ; éval payante) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1160,9 +1160,29 @@ Bloc D — messages aux patients
   résultats (11.13) s'en serviront.
   Limites : le texte n'est pas encore relu par un juriste (accord du patient, mentions STOP / opposition à prévoir
   avec le fournisseur) ; un vrai envoi n'a jamais été testé (pas de compte).
-- [ ] **11.12 Rappel 24 h avant le rendez-vous (D5).** → **Q4**. Tâche planifiée (Celery beat, toutes les heures),
+- [x] **11.12 Rappel 24 h avant le rendez-vous (D5).** → **Q4**. Tâche planifiée (Celery beat, toutes les heures),
   jamais deux fois le même rappel, rendez-vous annulé ou déplacé pris en compte, heure du patient ; message
   chaleureux et professionnel (modèles soignés par langue, signés du nom du médecin, sans motif médical).
+  Fait (15/10) : `app/rappels.py`, lancé toutes les heures à h 05 par **Celery beat** (nouveau service `beat` de
+  docker-compose ; à la main : `python -m app.rappels`). Rappelle les rendez-vous qui commencent dans les 24 heures,
+  sauf ceux des 2 prochaines (trop tard pour servir), **une fois par horaire** (`rendez_vous.rappel_pour` : déplacé →
+  nouveau rappel avec la nouvelle heure ; annulé → rien) ; verrou `FOR UPDATE SKIP LOCKED` contre deux passages
+  simultanés ; patient sans dossier, archivé ou d'un médecin qui a coupé les rappels : rien. Contrôles d'envoi de
+  `sms.envoyer_sms` (accord, portable, limite) : un rappel refusé n'est pas marqué et sera retenté à l'heure suivante
+  (accord donné entre-temps, limite levée). Texte (6 langues, dans celle du patient sinon celle du médecin) :
+  « Bonjour Jean, petit rappel : vous avez rendez-vous demain, vendredi 16 octobre à 09:30 avec le Dr Sarah Cohen,
+  12 rue des Lilas, 75011 Paris. En cas d'imprévu, merci de prévenir le cabinet au +33 1 23 45 67 89. Bonne
+  journée ! » : **heure du cabinet**, jamais le motif ; adresse ou téléphone absents du profil : simplement omis.
+  Coût mesuré : 2 SMS en français, anglais, espagnol (formulations choisies sans caractères qui feraient passer le
+  message en Unicode, 2 fois plus cher), 3 en hébreu, arabe, russe. **Réglages** : « Rappels de rendez-vous »
+  (activés par défaut, choix du propriétaire) et **fuseau horaire du cabinet** (nouveau : `doctors.fuseau`, Paris
+  par défaut ; l'agenda suit toujours l'appareil). Migration `a9b0c1d2e3f4` (montée, descente, `alembic check`,
+  base locale à jour). 30 tests (`test_rappels.py`), chaque garde-fou cassé exprès → test rouge. Aperçu : rendez-vous
+  demain pour une patiente qui accepte les SMS en hébreu → passage des rappels → le rappel en hébreu apparaît dans
+  « Messages envoyés », à l'heure du cabinet. Pas d'IA, pas d'éval payante.
+  Limites : textes en 5 langues à faire relire par des locuteurs natifs ; « STOP » / désinscription non ajouté
+  (rappels de service, à confirmer avec le juriste et le fournisseur) ; jamais testé avec Celery beat réel (Docker
+  arrêté) ni avec un vrai envoi.
 - [ ] **11.13 Message après des résultats (D4).** → **Q3**. Outil de Jarvis : le médecin dit « bons » / « pas bons »
   + son conseil → Jarvis rédige selon les deux modèles demandés (rassurant ; sans valeurs ni diagnostic) → aperçu →
   « Envoyer ». Lié au document de 11.10 si le résultat vient d'un PDF. Scénarios d'éval (Jarvis ne qualifie jamais

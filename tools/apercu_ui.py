@@ -47,6 +47,21 @@ decalage = timedelta(seconds=float(sys.argv[2]))
 agenda.maintenant = lambda fuseau: datetime.now(fuseau) + decalage
 uvicorn.run("app.main:app", port=int(sys.argv[1]), log_level="warning")
 """
+# Passage des rappels SMS (étape 11.12) dans la base de la démo, avec la même horloge que le serveur de démo.
+RAPPELS = """
+import sys
+from datetime import datetime, timedelta
+
+from app.routers import agenda
+
+decalage = timedelta(seconds=float(sys.argv[1]))
+agenda.maintenant = lambda fuseau: datetime.now(fuseau) + decalage
+
+from app import rappels
+
+rappels.main()
+"""
+DEMO = {}  # environnement et décalage d'horloge du serveur de démo (remplis par main)
 # Clés des dictionnaires (étape 11.7) : une clé affichée telle quelle (« menu.reglages ») = traduction introuvable.
 CLES = list(json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8")))
 FR = json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8"))
@@ -108,6 +123,7 @@ def _demarrer_demo(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen
            "AUDIO_TRAITEMENT_LOCAL": "true"}  # sans worker : l'audio enregistré est analysé dans la requête
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=RACINE, env=env, check=True,
                    capture_output=True)
+    DEMO.update(env=env, decalage=decalage)
     port = _port_libre()
     serveur = subprocess.Popen([sys.executable, "-c", LANCEUR, str(port), str(decalage.total_seconds())], cwd=RACINE,
                                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -293,6 +309,25 @@ def _parcours(page, url: str):
         page.locator("button", has_text="Enregistrer le dossier").click()
         page.wait_for_selector("text=Acceptés depuis le")
         page.wait_for_selector("text=Mode simulation : aucun SMS")
+
+    def rappel_sms():
+        """Étape 11.12 : rendez-vous demain pour Camille Exemple (SMS acceptés en hébreu à l'étape précédente) → passage
+        des rappels (comme Celery beat chaque heure) → le rappel, en hébreu, apparaît dans « Messages envoyés »."""
+        page.evaluate("""async () => {
+          const t = sessionStorage.getItem("ms_token");
+          const liste = await (await fetch("/api/patients", { headers: { Authorization: "Bearer " + t } })).json();
+          const id = liste.find((x) => x.nom === "Exemple").id;
+          const demain = new Date(Date.now() + 22 * 3600000); demain.setMinutes(0, 0, 0);
+          await fetch("/api/rdv", { method: "POST", headers: { Authorization: "Bearer " + t,
+            "Content-Type": "application/json" }, body: JSON.stringify({ debut: demain.toISOString(),
+            duree_minutes: 20, motif: "Contrôle", patient_id: id }) });  // déjà créé (autre largeur) : refusé, sans gêne
+        }""")
+        subprocess.run([sys.executable, "-c", RAPPELS, str(DEMO["decalage"].total_seconds())], cwd=RACINE,
+                       env=DEMO["env"], check=True, capture_output=True)
+        page.reload()
+        page.wait_for_selector(".messages >> text=Rappel de rendez-vous")
+        page.wait_for_selector(".messages >> text=שלום Camille")
+        page.locator(".messages").scroll_into_view_if_needed()
 
     def documents():
         """Étape 11.10 : « Ajouter un PDF » sur la fiche → lecture (IA simulée) → fenêtre de relecture : alerte,
@@ -954,6 +989,7 @@ def _parcours(page, url: str):
             ("patient", patient), ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
             ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("sms_accord", sms_accord),
+            ("rappel_sms", rappel_sms),
             ("documents", documents),
             ("document_valide", document_valide), ("document_ferme", document_ferme),
             ("retour_accueil", retour_accueil), ("taches", taches),

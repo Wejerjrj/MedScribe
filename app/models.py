@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, String, false
+from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText
@@ -34,6 +34,10 @@ class Doctor(Base):
     theme: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")
     # Langue de l'application (étape 11.7) : un code de app/langues.py (« fr », « he »...).
     langue: Mapped[str] = mapped_column(String(5), default="fr", server_default="fr")
+    # Rappels SMS 24 h avant les rendez-vous (étape 11.12) : activés par défaut (choix du propriétaire), à l'heure du
+    # cabinet (nom IANA : l'agenda, lui, suit l'appareil du médecin).
+    rappels_actifs: Mapped[bool] = mapped_column(default=True, server_default=true())
+    fuseau: Mapped[str] = mapped_column(String(64), default="Europe/Paris", server_default="Europe/Paris")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
@@ -148,6 +152,8 @@ class RendezVous(Base):
     duree_minutes: Mapped[int] = mapped_column(default=20)
     motif: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Horaire pour lequel le rappel SMS est parti (étape 11.12) : différent de `debut` = rendez-vous déplacé depuis.
+    rappel_pour: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     patient: Mapped[Patient | None] = relationship(back_populates="rendez_vous")
 

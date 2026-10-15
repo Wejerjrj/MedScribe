@@ -581,5 +581,15 @@
   "serveur.sms_numero_fixe": "המספר בתיק הוא קווי: הוא לא יכול לקבל SMS.",
   "serveur.sms_vide": "ההודעה ריקה.",
   "serveur.sms_trop_long": "ההודעה ארוכה מדי (לכל היותר {max} הודעות SMS): יש לקצר אותה.",
-  "serveur.sms_limite": "הגעתם למגבלה של {max} הודעות SMS ב-24 שעות: יש לנסות שוב מאוחר יותר."
+  "serveur.sms_limite": "הגעתם למגבלה של {max} הודעות SMS ב-24 שעות: יש לנסות שוב מאוחר יותר.",
+  "rappels.titre": "תזכורות לתורים",
+  "rappels.actifs": "לשלוח SMS תזכורת יום לפני כל תור",
+  "rappels.aide": "רק למטופלים שהסכימו לקבל SMS (תיבת סימון בתיק שלהם). ההודעה כוללת תאריך, שעה וכתובת המרפאה, אף פעם לא את סיבת התור.",
+  "rappels.fuseau": "אזור הזמן של המרפאה (השעה שנכתבת בתזכורות)",
+  "rappels.enregistre": "ההגדרה נשמרה.",
+  "sms.rappel": "שלום {prenom}, תזכורת קטנה: נקבע לך תור {quand} בשעה {heure} אצל {medecin}{lieu}.{contact} יום טוב!",
+  "sms.rappel_contact": "אם משהו משתנה, נא להודיע למרפאה בטלפון {telephone}.",
+  "sms.demain": "מחר, {date}",
+  "sms.aujourdhui": "היום",
+  "sms.date": "יום {jour}, {numero} ב{mois}"
 }

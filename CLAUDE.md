@@ -54,7 +54,8 @@ Ce que fait l'application, et où :
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se
-  branche dans `_transmettre`.
+  branche dans `_transmettre`. **Rappels 24 h** (11.12, `app/rappels.py`) : Celery beat toutes les heures (service
+  `beat`), une fois par horaire (`rendez_vous.rappel_pour`), heure du cabinet (`doctors.fuseau`), jamais le motif.
 - **Téléphones** (`app/telephones.py`, `phonenumbers`) : pays choisi + numéro → E.164, refusé s'il n'existe pas
   pour ce pays ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
   jamais enregistré ; Jarvis doit écrire l'indicatif (+33, +972...).

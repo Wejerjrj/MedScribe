@@ -969,7 +969,7 @@ async function viewSecurity(main) {
 async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
   main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
-    panneauApparence(), panneauLangue(),
+    panneauApparence(), panneauLangue(), panneauRappels(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
     h("p", { class: "who" }, tr("reglages.ailleurs")));
 }
@@ -1014,6 +1014,30 @@ function panneauLangue() {
     field(tr("langue.application"), liste, "r-langue"),
     h("p", { class: "who" }, tr("langue.aide")),
     langue !== "fr" && h("p", { class: "who" }, tr("langue.en_cours")),
+    msg);
+}
+
+// Rappels SMS 24 h avant les rendez-vous (étape 11.12), activés par défaut, et fuseau horaire du cabinet (l'heure
+// écrite dans les rappels). Liste des fuseaux fournie par le navigateur ; celui de l'appareil est proposé en premier.
+function panneauRappels() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const enregistrer = async (corps) => {
+    try { me = await api("/auth/reglages", { method: "PUT", json: corps }); flash(msg, tr("rappels.enregistre"), "ok"); }
+    catch (e) { flash(msg, e.message, "err"); }
+  };
+  const actifs = h("input", { type: "checkbox", id: "r-rappels", checked: me.rappels_actifs !== false,
+    onchange: () => enregistrer({ rappels_actifs: actifs.checked }) });
+  let fuseaux = [];
+  try { fuseaux = Intl.supportedValuesOf("timeZone"); } catch { /* navigateur ancien : seulement les deux ci-dessous */ }
+  const liste = [...new Set([me.fuseau || "Europe/Paris", FUSEAU_APPAREIL, ...fuseaux])].filter(Boolean);
+  const fuseau = h("select", { onchange: () => enregistrer({ fuseau: fuseau.value }) },
+    liste.map((z) => h("option", { value: z }, z.replaceAll("_", " "))));
+  fuseau.value = me.fuseau || "Europe/Paris";
+  return h("section", { class: "panel" }, h("h3", {}, tr("rappels.titre")),
+    h("div", { class: "case-a-cocher" }, actifs, h("label", { for: "r-rappels" }, tr("rappels.actifs"))),
+    h("p", { class: "who" }, tr("rappels.aide")),
+    field(tr("rappels.fuseau"), fuseau, "r-fuseau"),
+    config.sms_simulation ? h("p", { class: "who" }, tr("messages.simulation")) : null,
     msg);
 }
 

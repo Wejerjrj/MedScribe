@@ -350,7 +350,7 @@
   "jarvis.placeholder": "Demandez à Jarvis (ex : prescris du Doliprane à Dupont...)",
   "jarvis.message": "Message pour Jarvis",
   "jarvis.joint": "📎 Document joint : {nom}",
-  "jarvis.joindre": "Joindre une image (bilan, document)",
+  "jarvis.joindre": "Joindre une image ou un PDF (bilan, radio, courrier)",
   "jarvis.confirmer": "Confirmer",
   "jarvis.dossier_annule": "Modification annulée : « {libelle} » reste inchangé.",
   "jarvis.dossier_maj": "✅ Dossier mis à jour : {patient} (« {libelle} »).",
@@ -548,5 +548,10 @@
   "serveur.document_illisible": "Ce PDF n'a pas pu être lu automatiquement (fichier abîmé ?). Remplissez les informations vous-même.",
   "serveur.document_trop_long": "Document trop long pour la lecture automatique ({pages} pages, {max} au plus) : remplissez les informations vous-même.",
   "serveur.document_analyse_impossible": "La lecture automatique a échoué ({raison}). Le PDF est conservé : remplissez les informations vous-même.",
-  "serveur.document_reponse_invalide": "réponse de l'IA inutilisable"
+  "serveur.document_reponse_invalide": "réponse de l'IA inutilisable",
+  "jarvis.document_range": "📄 Document rangé dans le dossier. Relisez-le puis validez-le : je ne m'en servirai qu'une fois validé.",
+  "jarvis.document_patient_inconnu": "Je n'ai reconnu aucun de vos patients sur ce document. Ouvrez d'abord son dossier, puis joignez à nouveau le PDF.",
+  "jarvis.document_un_patient": "Ce document semble concerner {patient}. Le ranger dans son dossier ?",
+  "jarvis.document_plusieurs": "Plusieurs de vos patients sont nommés sur ce document. Dans quel dossier le ranger ?",
+  "jarvis.document_annule": "D'accord, le document n'a pas été rangé."
 }

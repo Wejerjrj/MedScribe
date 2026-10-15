@@ -396,6 +396,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .jarvis-loading { align-self: flex-start; font-size: .85em; color: var(--muted); margin-inline-start: 5px; font-style: italic; }
 .jarvis-confirm { padding: 12px 15px; border-radius: 12px; max-width: 85%; align-self: flex-start; background: var(--alert-bg); border: 1px solid var(--alert-line); color: var(--alert-ink); font-size: .95em; line-height: 1.4; }
 .jarvis-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.jarvis-choix { background: var(--paper); border-color: var(--line); color: var(--ink); } /* PDF joint : quel dossier ? */
 .jarvis-resultats { display: flex; flex-wrap: wrap; gap: 6px; max-width: 85%; align-self: flex-start; }
 .jarvis-patient { border: 1px solid var(--line); background: var(--paper); color: var(--accent); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: .9em; font-weight: 600; }
 .jarvis-patient:hover, .jarvis-patient:focus-visible { background: var(--accent); color: var(--accent-ink); }

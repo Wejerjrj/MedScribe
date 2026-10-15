@@ -350,7 +350,7 @@
   "jarvis.placeholder": "Ask Jarvis (e.g. prescribe Doliprane for Dupont...)",
   "jarvis.message": "Message for Jarvis",
   "jarvis.joint": "📎 Attached document: {nom}",
-  "jarvis.joindre": "Attach an image (test results, document)",
+  "jarvis.joindre": "Attach an image or a PDF (test results, X-ray, letter)",
   "jarvis.confirmer": "Confirm",
   "jarvis.dossier_annule": "Change cancelled: “{libelle}” stays as it was.",
   "jarvis.dossier_maj": "✅ Record updated: {patient} (“{libelle}”).",
@@ -548,5 +548,10 @@
   "serveur.document_illisible": "This PDF could not be read automatically (damaged file?). Fill in the information yourself.",
   "serveur.document_trop_long": "Document too long for automatic reading ({pages} pages, {max} at most): fill in the information yourself.",
   "serveur.document_analyse_impossible": "Automatic reading failed ({raison}). The PDF is kept: fill in the information yourself.",
-  "serveur.document_reponse_invalide": "unusable AI response"
+  "serveur.document_reponse_invalide": "unusable AI response",
+  "jarvis.document_range": "📄 Document filed in the record. Review it, then validate it: I will only use it once it is validated.",
+  "jarvis.document_patient_inconnu": "I did not recognise any of your patients on this document. Open their record first, then attach the PDF again.",
+  "jarvis.document_un_patient": "This document seems to concern {patient}. File it in their record?",
+  "jarvis.document_plusieurs": "Several of your patients are named on this document. Which record should it go in?",
+  "jarvis.document_annule": "All right, the document has not been filed."
 }

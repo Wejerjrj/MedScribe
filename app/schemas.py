@@ -474,6 +474,12 @@ class AnalyseDocument(BaseModel):
         return None if v == "" else v
 
 
+class PatientProbable(BaseModel):
+    """Patient dont le nom figure sur un PDF joint dans le chat de Jarvis (étape 11.10b)."""
+    id: int
+    nom: str  # « Jean DUPONT »
+
+
 class DocumentOut(BaseModel):
     """Document reçu, sans le PDF (ouvert à part : GET /api/fichiers/{id})."""
     model_config = ConfigDict(from_attributes=True)

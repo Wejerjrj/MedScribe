@@ -350,7 +350,7 @@
   "jarvis.placeholder": "Pida a Jarvis (p. ej.: receta Doliprane a Dupont...)",
   "jarvis.message": "Mensaje para Jarvis",
   "jarvis.joint": "📎 Documento adjunto: {nom}",
-  "jarvis.joindre": "Adjuntar una imagen (análisis, documento)",
+  "jarvis.joindre": "Adjuntar una imagen o un PDF (análisis, radiografía, carta)",
   "jarvis.confirmer": "Confirmar",
   "jarvis.dossier_annule": "Modificación anulada: «{libelle}» no cambia.",
   "jarvis.dossier_maj": "✅ Historial actualizado: {patient} («{libelle}»).",
@@ -548,5 +548,10 @@
   "serveur.document_illisible": "Este PDF no se ha podido leer automáticamente (¿archivo dañado?). Rellene usted mismo la información.",
   "serveur.document_trop_long": "Documento demasiado largo para la lectura automática ({pages} páginas, {max} como máximo): rellene usted mismo la información.",
   "serveur.document_analyse_impossible": "La lectura automática ha fallado ({raison}). El PDF se conserva: rellene usted mismo la información.",
-  "serveur.document_reponse_invalide": "respuesta de la IA inutilizable"
+  "serveur.document_reponse_invalide": "respuesta de la IA inutilizable",
+  "jarvis.document_range": "📄 Documento archivado en el historial. Revíselo y valídelo: solo lo usaré una vez validado.",
+  "jarvis.document_patient_inconnu": "No he reconocido a ninguno de sus pacientes en este documento. Abra primero su historial y vuelva a adjuntar el PDF.",
+  "jarvis.document_un_patient": "Este documento parece corresponder a {patient}. ¿Archivarlo en su historial?",
+  "jarvis.document_plusieurs": "En este documento aparecen varios de sus pacientes. ¿En qué historial archivarlo?",
+  "jarvis.document_annule": "De acuerdo, el documento no se ha archivado."
 }

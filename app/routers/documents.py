@@ -5,7 +5,7 @@ document validé fait partie du dossier médical : il n'est plus modifiable ni s
 `GET /api/fichiers/{id}` (journalisé). Logique de lecture et contrôles : `app/documents.py`.
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 from app import audit, documents, fichiers
 from app.database import get_db
 from app.i18n import ErreurApi
-from app.models import Doctor, Fichier
+from app.models import Doctor, Fichier, Patient
 from app.routers.patients import get_patient_or_404
-from app.schemas import AnalyseDocument, DocumentOut
+from app.schemas import AnalyseDocument, DocumentOut, PatientProbable
 from app.security import current_doctor, generate_limiter
 
 router = APIRouter(prefix="/api", tags=["documents"])
@@ -39,9 +39,16 @@ def _modifiable(f: Fichier) -> None:
 
 def _ordre(f: Fichier) -> tuple:
     """À relire d'abord, puis du plus récent au plus ancien (date du document, sinon date de dépôt)."""
-    jour = (f.analyse or {}).get("date_document")
-    jour = date.fromisoformat(jour) if jour else f.created_at.date()
-    return f.statut == "valide", -jour.toordinal(), -f.id
+    return f.statut == "valide", -documents.date_du_document(f).toordinal(), -f.id
+
+
+def _lire_pdf_envoye(fichier: UploadFile) -> bytes:
+    contenu = fichier.file.read(fichiers.taille_max() + 1)
+    try:
+        fichiers.verifier_pdf(contenu)
+    except fichiers.FichierInvalide as e:
+        raise HTTPException(400, str(e)) from None
+    return contenu
 
 
 @router.get("/patients/{patient_id}/documents", response_model=list[DocumentOut])
@@ -56,11 +63,7 @@ def deposer(patient_id: int, fichier: UploadFile = File(...), db: Session = Depe
             doctor: Doctor = Depends(current_doctor)):
     """Le PDF est contrôlé, lu par l'IA, puis rangé « à relire ». Un échec de lecture ne le fait jamais perdre."""
     patient = get_patient_or_404(db, doctor, patient_id)
-    contenu = fichier.file.read(fichiers.taille_max() + 1)
-    try:
-        fichiers.verifier_pdf(contenu)
-    except fichiers.FichierInvalide as e:
-        raise HTTPException(400, str(e)) from None
+    contenu = _lire_pdf_envoye(fichier)
     # Lecture AVANT d'écrire en base : rien n'est verrouillé pendant l'appel à l'IA (jusqu'à une minute).
     lecture = documents.analyser(contenu, patient, doctor.langue)
     f = fichiers.enregistrer(db, doctor.id, patient, contenu, fichier.filename or "", "document")  # « a_relire »
@@ -70,6 +73,20 @@ def deposer(patient_id: int, fichier: UploadFile = File(...), db: Session = Depe
     audit.log(db, doctor.id, "document_analyse", "fichier", f.id)
     db.commit()
     return f
+
+
+@router.post("/documents/patients-probables", response_model=list[PatientProbable])
+def patients_probables(fichier: UploadFile = File(...), db: Session = Depends(get_db),
+                       doctor: Doctor = Depends(current_doctor)):
+    """PDF joint dans le chat de Jarvis sans dossier ouvert (étape 11.10b) : à quel patient est-il destiné ? Les noms
+    des patients DU médecin sont cherchés dans le texte du PDF, sans IA ; rien n'est enregistré. Le médecin choisit
+    ensuite le dossier, puis le dépôt normal fait tous ses contrôles (dont le nom lu par l'IA)."""
+    contenu = _lire_pdf_envoye(fichier)
+    patients = db.query(Patient).filter(Patient.doctor_id == doctor.id, Patient.archived_at.is_(None)).all()
+    trouves = documents.patients_cites(contenu, patients)[:documents.PROBABLES_MAX]
+    audit.log(db, doctor.id, "document_identification", "patient")
+    db.commit()
+    return [PatientProbable(id=p.id, nom=f"{p.prenom} {p.nom.upper()}") for p in trouves]
 
 
 @router.get("/documents/{document_id}", response_model=DocumentOut)

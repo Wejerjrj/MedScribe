@@ -362,7 +362,7 @@
   "jarvis.placeholder": "Попросите Jarvis (напр.: назначь Doliprane Дюпону...)",
   "jarvis.message": "Сообщение для Jarvis",
   "jarvis.joint": "📎 Прикреплён документ: {nom}",
-  "jarvis.joindre": "Прикрепить изображение (анализы, документ)",
+  "jarvis.joindre": "Прикрепить изображение или PDF (анализы, снимок, письмо)",
   "jarvis.confirmer": "Подтвердить",
   "jarvis.dossier_annule": "Изменение отменено: «{libelle}» осталось прежним.",
   "jarvis.dossier_maj": "✅ Карта обновлена: {patient} («{libelle}»).",
@@ -560,5 +560,10 @@
   "serveur.document_illisible": "Этот PDF не удалось прочитать автоматически (файл повреждён?). Заполните данные сами.",
   "serveur.document_trop_long": "Документ слишком длинный для автоматического чтения ({pages} стр., не более {max}): заполните данные сами.",
   "serveur.document_analyse_impossible": "Автоматическое чтение не удалось ({raison}). PDF сохранён: заполните данные сами.",
-  "serveur.document_reponse_invalide": "ответ ИИ непригоден"
+  "serveur.document_reponse_invalide": "ответ ИИ непригоден",
+  "jarvis.document_range": "📄 Документ сохранён в карте. Проверьте и подтвердите его: я буду использовать его только после подтверждения.",
+  "jarvis.document_patient_inconnu": "Я не узнал ни одного из ваших пациентов в этом документе. Сначала откройте его карту, затем снова прикрепите PDF.",
+  "jarvis.document_un_patient": "Похоже, документ относится к пациенту {patient}. Сохранить его в карте?",
+  "jarvis.document_plusieurs": "В документе упомянуты несколько ваших пациентов. В какую карту его сохранить?",
+  "jarvis.document_annule": "Хорошо, документ не сохранён."
 }

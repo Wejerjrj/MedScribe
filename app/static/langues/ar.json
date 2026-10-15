@@ -374,7 +374,7 @@
   "jarvis.placeholder": "اطلب من Jarvis (مثال: اصرف Doliprane لدوبون...)",
   "jarvis.message": "رسالة إلى Jarvis",
   "jarvis.joint": "📎 مستند مرفق: {nom}",
-  "jarvis.joindre": "إرفاق صورة (نتائج تحاليل، مستند)",
+  "jarvis.joindre": "إرفاق صورة أو ملف PDF (نتائج تحاليل، أشعة، رسالة)",
   "jarvis.confirmer": "تأكيد",
   "jarvis.dossier_annule": "أُلغي التعديل: يبقى «{libelle}» دون تغيير.",
   "jarvis.dossier_maj": "✅ تم تحديث الملف: {patient} («{libelle}»).",
@@ -572,5 +572,10 @@
   "serveur.document_illisible": "تعذّرت قراءة ملف PDF هذا تلقائيًا (ملف تالف؟). املأ المعلومات بنفسك.",
   "serveur.document_trop_long": "المستند أطول من أن يُقرأ تلقائيًا ({pages} صفحة، والحد الأقصى {max}): املأ المعلومات بنفسك.",
   "serveur.document_analyse_impossible": "فشلت القراءة التلقائية ({raison}). تم الاحتفاظ بملف PDF: املأ المعلومات بنفسك.",
-  "serveur.document_reponse_invalide": "استجابة الذكاء الاصطناعي غير صالحة للاستخدام"
+  "serveur.document_reponse_invalide": "استجابة الذكاء الاصطناعي غير صالحة للاستخدام",
+  "jarvis.document_range": "📄 تم حفظ المستند في الملف. راجعه ثم اعتمده: لن أستخدمه إلا بعد اعتماده.",
+  "jarvis.document_patient_inconnu": "لم أتعرّف على أي من مرضاك في هذا المستند. افتح ملفه أولًا، ثم أرفق ملف PDF من جديد.",
+  "jarvis.document_un_patient": "يبدو أن هذا المستند يخص {patient}. هل تريد حفظه في ملفه؟",
+  "jarvis.document_plusieurs": "يُذكر عدة مرضى من مرضاك في هذا المستند. في أي ملف تريد حفظه؟",
+  "jarvis.document_annule": "حسنًا، لم يُحفظ المستند."
 }

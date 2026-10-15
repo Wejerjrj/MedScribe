@@ -863,6 +863,41 @@ def _parcours(page, url: str):
         if page.is_visible(".jarvis-micro.ecoute"):
             raise RuntimeError("le micro écoute encore après la dictée")
 
+    def jarvis_pdf():
+        """Étape 11.10b : PDF joint dans le chat depuis l'accueil → le serveur reconnaît le patient écrit sur le
+        document → Jarvis propose son dossier (rien n'est encore rangé)."""
+        accueil_propre()
+        if not page.is_visible(".jarvis-panel"):
+            page.locator(".jarvis-fab").evaluate("b => b.click()")
+        page.locator("#jarvis-widget input[type=file]").set_input_files(
+            files=[{"name": "bilan_sanguin.pdf", "mimeType": "application/pdf", "buffer": _pdf_demo()}])
+        page.wait_for_selector(".jarvis-confirm >> text=semble concerner")
+
+    def jarvis_pdf_range():
+        """Clic sur le dossier proposé → lecture (IA simulée) → fenêtre de relecture, comme depuis la fiche."""
+        import re
+
+        def lu_par_ia(route):
+            if route.request.method != "POST":
+                return route.fallback()
+            reponse = route.fetch()
+            route.fulfill(response=reponse, body=json.dumps({**reponse.json(), "analyse": ANALYSE_DEMO,
+                                                             "alertes": ALERTES_DEMO}))
+
+        depot = re.compile(r".*/api/patients/\d+/documents$")
+        page.route(depot, lu_par_ia)
+        try:
+            page.locator(".jarvis-confirm button", has_text="EXEMPLE").last.click()
+            page.wait_for_selector("dialog.large >> text=Relire le document", timeout=15000)
+            page.wait_for_selector(".jarvis-msgs >> text=Document rangé dans le dossier")
+        finally:
+            page.unroute(depot)
+
+    def jarvis_pdf_ferme():
+        page.keyboard.press("Escape")
+        page.wait_for_selector("dialog.large", state="detached")
+        return "ignorer"
+
     def consentement_pdf():
         """Étape 11.4 : « Démarrer l'enregistrement » (faux micro) range le PDF de consentement au dossier avant
         d'enregistrer ; la consultation générée le porte et « 📄 Consentement » l'ouvre dans un nouvel onglet."""
@@ -932,6 +967,7 @@ def _parcours(page, url: str):
             ("jarvis_navigation_refusee", jarvis_navigation_refusee), ("jarvis_patientele", jarvis_patientele),
             ("jarvis_tache", jarvis_tache), ("jarvis_annulation", jarvis_annulation),
             ("jarvis_dictee", jarvis_dictee),
+            ("jarvis_pdf", jarvis_pdf), ("jarvis_pdf_range", jarvis_pdf_range), ("jarvis_pdf_ferme", jarvis_pdf_ferme),
             ("jarvis_reglages", jarvis_reglages), ("consentement_pdf", consentement_pdf), ("jarvis", jarvis)]
 
 

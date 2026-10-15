@@ -1134,8 +1134,9 @@ function formulairePatient(main, patient) {
   })), ...tel.valeurs() });
   const msg = h("p", { class: "msg", role: "alert" });
   const retour = patient ? "#/p/" + patient.id : "#/";
+  // « Retour » seulement pour un dossier existant. Jamais « patient && h(...) » ici : append() écrirait « null ».
   main.append(
-    patient && h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } }, tr("dossier.retour")),
+    ...(patient ? [h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } }, tr("dossier.retour"))] : []),
     enTete(patient ? tr("dossier.titre_modifier", { patient: isoler(`${p.prenom} ${p.nom.toUpperCase()}`) }) : tr("dossier.titre_nouveau"),
       tr("dossier.sous_titre")),
     h("form", { class: "panel", onsubmit: async (e) => {
@@ -2013,6 +2014,8 @@ const NOTES_JARVIS = {
   rdvConserve: () => "Annulation refusée par le médecin : rendez-vous conservé.",
   rdvAnnule: (rdv) => "Rendez-vous annulé après confirmation : " + rdv + ".",
   suppressionAnnulee: () => "Suppression annulée par le médecin.",
+  documentRange: (nom) => `PDF « ${nom} » rangé dans le dossier du patient, à relire puis valider par le médecin.`,
+  documentNonRange: () => "PDF joint non rangé : le médecin a annulé.",
   dossierRetire: (patient, archive) => "Dossier de " + patient + (archive ? " archivé" : " supprimé") + " après confirmation.",
 };
 
@@ -2033,12 +2036,14 @@ function initJarvis() {
   const msgBox = h("div", { class: "jarvis-msgs", role: "log", "aria-live": "polite" });
   const input = h("input", { type: "text", placeholder: tr("jarvis.placeholder"), "aria-label": tr("jarvis.message") });
   
-  // Gestionnaire d'image
+  // Gestionnaire d'image ; un PDF (étape 11.10b) est un document reçu à ranger dans un dossier, pas une image.
   let currentImageBase64 = null;
-  const fileInput = h("input", { type: "file", accept: "image/*", hidden: true });
+  const fileInput = h("input", { type: "file", accept: "image/*,application/pdf,.pdf", hidden: true });
   fileInput.addEventListener("change", (e) => {
     const file = e.target.files[0];
+    fileInput.value = ""; // le même fichier pourra être joint à nouveau
     if (!file) return;
+    if (file.type === "application/pdf" || /[.]pdf$/i.test(file.name)) { deposerPdf(file); return; }
     const reader = new FileReader();
     reader.onload = (ev) => {
       currentImageBase64 = ev.target.result.split(",")[1];
@@ -2123,6 +2128,48 @@ function initJarvis() {
     });
     msgBox.append(h("div", { role: "alertdialog", class: "jarvis-confirm" }, "⚠️ " + isoler(res.reply),
       h("div", { class: "jarvis-actions" }, garder, annuler)));
+    msgBox.scrollTop = msgBox.scrollHeight;
+  };
+
+  // PDF joint (étape 11.10b) : rangé dans le dossier ouvert ; sinon le serveur cherche dans le PDF le nom des patients
+  // du médecin (sans IA, rien n'est enregistré) et le médecin choisit le dossier. Puis dépôt normal (lecture par
+  // l'IA, contrôles) et fenêtre de relecture. Pas de changement de page : un brouillon en cours n'est jamais quitté.
+  const ranger = async (pid, file) => {
+    const lecture = h("div", { class: "jarvis-loading" }, tr("docs.lecture", { nom: isoler(file.name) }));
+    msgBox.append(lecture);
+    msgBox.scrollTop = msgBox.scrollHeight;
+    try {
+      const fd = new FormData(); fd.append("fichier", file, file.name);
+      const d = await api(`/patients/${pid}/documents`, { method: "POST", form: fd });
+      lecture.remove();
+      addMsg("ai", tr("jarvis.document_range"));
+      history.push({ role: "assistant", content: NOTES_JARVIS.documentRange(file.name) });
+      if (location.hash === "#/p/" + pid) route(); // la liste des documents de la fiche affichée
+      fenetreDocument(d, async () => { if (location.hash === "#/p/" + pid) route(); });
+    } catch (err) { lecture.remove(); addMsg("ai", "❌ " + err.message); }
+  };
+  const deposerPdf = async (file) => {
+    addMsg("sys", tr("jarvis.joint", { nom: isoler(file.name) }));
+    if (activePatient) { await ranger(activePatient, file); return; }
+    let candidats;
+    try {
+      const fd = new FormData(); fd.append("fichier", file, file.name);
+      candidats = await api("/documents/patients-probables", { method: "POST", form: fd });
+    } catch (err) { addMsg("ai", "❌ " + err.message); return; }
+    if (!candidats.length) { addMsg("ai", tr("jarvis.document_patient_inconnu")); return; }
+    const fini = () => choix.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    const choix = h("div", { role: "group", class: "jarvis-confirm jarvis-choix" }, // choix ordinaire, pas une alerte
+      candidats.length === 1 ? tr("jarvis.document_un_patient", { patient: isoler(candidats[0].nom) })
+        : tr("jarvis.document_plusieurs"),
+      h("div", { class: "jarvis-actions" },
+        candidats.map((p) => h("button", { type: "button", class: "jarvis-patient", onclick: () => { fini(); ranger(p.id, file); } },
+          "📁 " + isoler(p.nom))),
+        h("button", { type: "button", class: "jarvis-btn cancel", onclick: () => {
+          fini();
+          addMsg("ai", tr("jarvis.document_annule"));
+          history.push({ role: "assistant", content: NOTES_JARVIS.documentNonRange() });
+        } }, tr("commun.annuler"))));
+    msgBox.append(choix);
     msgBox.scrollTop = msgBox.scrollHeight;
   };
 

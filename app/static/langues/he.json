@@ -356,7 +356,7 @@
   "jarvis.placeholder": "לבקש מ-Jarvis (לדוגמה: תרשום Doliprane לכהן...)",
   "jarvis.message": "הודעה ל-Jarvis",
   "jarvis.joint": "📎 מסמך מצורף: {nom}",
-  "jarvis.joindre": "צירוף תמונה (תוצאות בדיקות, מסמך)",
+  "jarvis.joindre": "צירוף תמונה או PDF (תוצאות בדיקות, צילום, מכתב)",
   "jarvis.confirmer": "אישור",
   "jarvis.dossier_annule": "השינוי בוטל: \"{libelle}\" נשאר ללא שינוי.",
   "jarvis.dossier_maj": "✅ התיק עודכן: {patient} (\"{libelle}\").",
@@ -554,5 +554,10 @@
   "serveur.document_illisible": "לא ניתן היה לקרוא את קובץ ה-PDF באופן אוטומטי (קובץ פגום?). יש למלא את הפרטים ידנית.",
   "serveur.document_trop_long": "המסמך ארוך מדי לקריאה אוטומטית ({pages} עמודים, לכל היותר {max}): יש למלא את הפרטים ידנית.",
   "serveur.document_analyse_impossible": "הקריאה האוטומטית נכשלה ({raison}). קובץ ה-PDF נשמר: יש למלא את הפרטים ידנית.",
-  "serveur.document_reponse_invalide": "תשובת הבינה המלאכותית אינה שמישה"
+  "serveur.document_reponse_invalide": "תשובת הבינה המלאכותית אינה שמישה",
+  "jarvis.document_range": "📄 המסמך נשמר בתיק. יש לבדוק ולאשר אותו: אשתמש בו רק לאחר האישור.",
+  "jarvis.document_patient_inconnu": "לא זיהיתי באף אחד מהמטופלים שלך במסמך זה. יש לפתוח קודם את התיק שלו, ואז לצרף שוב את ה-PDF.",
+  "jarvis.document_un_patient": "נראה שהמסמך שייך ל{patient}. לשמור אותו בתיק שלו?",
+  "jarvis.document_plusieurs": "כמה מהמטופלים שלך מוזכרים במסמך. באיזה תיק לשמור אותו?",
+  "jarvis.document_annule": "בסדר, המסמך לא נשמר."
 }

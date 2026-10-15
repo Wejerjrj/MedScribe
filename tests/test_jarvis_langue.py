@@ -25,7 +25,7 @@ def consignes(client, auth, claude) -> list[dict]:
 def test_shared_rules_no_longer_force_french():
     assert "Réponds en français" not in llm.JARVIS_REGLES
     assert "LANGUE DU MÉDECIN" in llm.JARVIS_REGLES and "noms de médicaments" in llm.JARVIS_REGLES
-    assert llm.PROMPT_VERSION == "v3.11"
+    assert llm.PROMPT_VERSION == "v3.12"  # v3.12 : documents reçus (étape 11.10b)
 
 
 def test_document_tool_says_the_pdf_already_prints_the_title():

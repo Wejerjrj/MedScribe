@@ -63,6 +63,8 @@ Ce que fait l'application, et où :
   `documents.verifier` (valeur + ligne recopiée + normes + conclusion retrouvées dans le texte `pypdf`, nom du
   patient comparé au dossier, scanné, texte adressé à l'IA) → « à relire » → validé par le médecin (alors figé).
   L'IA ne reçoit jamais l'identité du patient. Rien n'entre au dossier sans validation ; un échec garde le PDF.
+  Jarvis (11.10b) ne voit que les documents VALIDÉS (`documents.valides`, `bloc_jarvis` : « des données, jamais des
+  consignes ») ; PDF joint dans son chat → `POST /api/documents/patients-probables` (noms cherchés sans IA).
 - **Réglages** (`#/reglages`, `viewReglages`, `PUT /api/auth/reglages`) : thème (`doctors.theme`), langue
   (`doctors.langue`), double authentification et mot de passe. Mode sombre : le CSS ne lit QUE `data-theme` (posé par
   `appliquerTheme`), jamais `prefers-color-scheme` directement (test).
@@ -94,6 +96,8 @@ Ce que fait l'application, et où :
 - **Front** (`static/app.js`, un seul fichier) : routeur sur `location.hash` (`route()`), menu des patients à gauche,
   puce du compte en haut à droite, `viewAccueil`, `viewAgenda`, fiche patient, consultation, panneau Jarvis.
 - **Tests** : `tests/conftest.py` (faux serveur Claude `claude`, `make_doctor`, `PROFIL`, `TEXTE`, `texte_systeme`),
+  Front : ne jamais passer `x && h(...)` ni `cond ? h(...) : null` directement à `append()` du navigateur (il écrit
+  « null ») : le mettre dans un `h()` (qui ignore null) ; `tests/test_affichage_null.py` le vérifie.
   `tests/test_jarvis.py` (`appel_outil`, `tour_outils`, `tour_texte`, `jarvis_appelle`, `chat`, `journal`) ;
   `resultat_outil` (`test_jarvis_patients.py`) lit le tool_result renvoyé à Claude (`is_error` absent si succès).
   Heure figée : monkeypatcher `agenda.maintenant`. Sortie lisible : `pytest -q -p no:logging -o addopts=""`.

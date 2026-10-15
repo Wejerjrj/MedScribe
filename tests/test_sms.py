@@ -148,7 +148,7 @@ def test_only_simulation_can_be_configured_for_now():
 
 def test_history_is_encrypted_and_listed_newest_first(client, auth):
     p = creer(client, auth, sms_accepte=True)
-    premier = envoyer(p["id"], "Premier message")
+    premier = envoyer(p["id"], "Premier message", "resultats")  # un rappel ne serait pas listé (12.2)
     second = envoyer(p["id"], "Second message", "resultats")
     with SessionLocal() as db:
         brut = db.execute(text("SELECT texte, destinataire FROM messages WHERE id = :i"), {"i": premier}).one()

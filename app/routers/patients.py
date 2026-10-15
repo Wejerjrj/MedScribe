@@ -214,8 +214,9 @@ def delete_patient(patient_id: int, db: Session = Depends(get_db), doctor: Docto
 
 @router.get("/{patient_id}/messages", response_model=list[MessageOut])
 def list_messages(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """SMS envoyés (ou simulés) au patient, du plus récent au plus ancien (étape 11.11)."""
-    return get_patient_or_404(db, doctor, patient_id).messages
+    """SMS envoyés (ou simulés) au patient par le médecin, du plus récent au plus ancien (étape 11.11). Les rappels de
+    rendez-vous partent en arrière-plan et ne sont pas montrés (étape 12.2) ; ils restent dans l'export légal."""
+    return [m for m in get_patient_or_404(db, doctor, patient_id).messages if m.type != "rappel_rdv"]
 
 
 @router.post("/{patient_id}/restore", response_model=PatientOut)

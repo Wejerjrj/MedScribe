@@ -219,7 +219,7 @@ def test_translated_screens_have_no_text_left_in_french(signature):
 
 
 def test_header_buttons_are_translated():
-    for nom in ("const boutonReglages", "const marque"):
+    for nom in ("const marque",):
         debut = SOURCE.index(nom)
         assert not textes_en_dur(SOURCE[debut:SOURCE.index(";\n", debut)]), nom
 

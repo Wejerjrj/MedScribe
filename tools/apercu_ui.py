@@ -312,7 +312,7 @@ def _parcours(page, url: str):
 
     def rappel_sms():
         """Étape 11.12 : rendez-vous demain pour Camille Exemple (SMS acceptés en hébreu à l'étape précédente) → passage
-        des rappels (comme Celery beat chaque heure) → le rappel, en hébreu, apparaît dans « Messages envoyés »."""
+        des rappels (comme Celery beat chaque heure) → le rappel part, mais n'apparaît PAS sur la fiche (12.2)."""
         page.evaluate("""async () => {
           const t = sessionStorage.getItem("ms_token");
           const liste = await (await fetch("/api/patients", { headers: { Authorization: "Bearer " + t } })).json();
@@ -325,9 +325,10 @@ def _parcours(page, url: str):
         subprocess.run([sys.executable, "-c", RAPPELS, str(DEMO["decalage"].total_seconds())], cwd=RACINE,
                        env=DEMO["env"], check=True, capture_output=True)
         page.reload()
-        page.wait_for_selector(".messages >> text=Rappel de rendez-vous")
-        page.wait_for_selector(".messages >> text=שלום Camille")
-        page.locator(".messages").scroll_into_view_if_needed()
+        page.wait_for_selector("text=Messages envoyés")  # liste vide possible : le rappel n'y est pas
+        # Étape 12.2 : le rappel est parti en arrière-plan, mais n'est pas montré au médecin.
+        if page.locator(".messages >> text=שלום Camille, תזכורת").count():
+            raise RuntimeError("rappel de rendez-vous affiché sur la fiche")
 
     def message_resultats():
         """Étape 11.13 : « Prévenir de résultats » sur la fiche → examen, « À revoir », conseil → « Préparer le
@@ -396,7 +397,8 @@ def _parcours(page, url: str):
         page.keyboard.press("Escape")
         page.evaluate("location.hash = '#/'")
         page.wait_for_selector("#plist li button")
-        page.locator(".reglages-btn:visible").first.click()
+        page.locator("details.compte summary:visible").first.click()  # Réglages : menu du compte (étape 12.2)
+        page.locator(".compte[open] .compte-menu button", has_text="Réglages").click()
         page.wait_for_selector("text=Apparence")
         appareil = page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") and "dark" or "light"
         page.locator(".choix-theme", has_text="Sombre").click()

@@ -261,12 +261,17 @@ def test_reminder_task_runs(client, auth):
     assert envoyer_rappels_celery() == {"envoyes": 1, "ignores": 0}
 
 
-def test_settings_page_has_the_reminder_switch():
+def test_reminders_live_in_the_background_only(client, auth):
+    """Étape 12.2 (remarque du propriétaire) : « tout se passe en arrière-plan, le site ne doit rien voir ». Plus de
+    panneau dans les Réglages ; les rappels ne sont plus montrés au médecin, mais restent gardés (preuve, export légal)."""
     source = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
-    debut = source.index("function panneauRappels(")
-    corps = source[debut:source.index("\n}\n", debut)]
-    assert 'id: "r-rappels"' in corps and '"r-fuseau"' in corps and "Intl.supportedValuesOf" in corps
-    assert "panneauRappels()" in source[source.index("async function viewReglages("):debut]
+    assert "panneauRappels" not in source and "r-rappels" not in source and "rappel_rdv" not in source
+    p = creer_patient(client, auth)
+    creer_rdv(client, auth, MAINTENANT + timedelta(hours=20), p["id"])
+    assert lancer()["envoyes"] == 1
+    assert client.get(f"/api/patients/{p['id']}/messages", headers=auth).json() == []
+    export = client.get(f"/api/patients/{p['id']}/export", headers=auth).json()
+    assert [m["type"] for m in export["messages"]] == ["rappel_rdv"]
 
 
 def test_rdv_model_remembers_the_reminded_time():

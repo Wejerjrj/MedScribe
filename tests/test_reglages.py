@@ -56,11 +56,13 @@ def test_dark_mode_has_a_single_source():
     assert 'matchMedia("(prefers-color-scheme: dark)")' in source and 'addEventListener("change"' in source
 
 
-def test_gear_icon_opens_the_settings_page():
+def test_settings_are_reached_from_the_account_menu_only():
+    """Étape 12.2 (remarque du propriétaire) : le bouton ⚙️ en haut à gauche faisait doublon avec « Réglages » du menu du
+    compte (nom du médecin) : retiré."""
     source = (STATIC / "app.js").read_text(encoding="utf-8")
-    shell = corps_de(source, "function renderShell(")
-    assert shell.count("boutonReglages()") == 2  # menu de gauche et barre du haut (téléphone)
-    assert '"#/reglages"' in source[source.index("const boutonReglages"):][:400]
+    assert "boutonReglages" not in source and "reglages-btn" not in source
+    assert "reglages-btn" not in (STATIC / "style.css").read_text(encoding="utf-8")
+    assert '"#/reglages"' in corps_de(source, "function compteMenu(")
     assert 'kind === "reglages"' in corps_de(source, "async function route(")
 
 

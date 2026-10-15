@@ -399,9 +399,9 @@ function renderShell() {
   $app.replaceChildren(h("div", { class: "shell" },
     h("header", { class: "topbar" },
       h("button", { class: "menu-btn", type: "button", "aria-label": tr("menu.ouvrir"), onclick: () => menu(true) }, "☰"),
-      marque(), boutonReglages(), compteMenu()),
+      marque(), compteMenu()),
     h("nav", { class: "side", "aria-label": tr("menu.principal") },
-      h("div", { class: "side-head" }, h("div", { class: "row side-marque" }, marque(), boutonReglages()),
+      h("div", { class: "side-head" }, h("div", { class: "row side-marque" }, marque()),
         h("button", { class: "menu-close", type: "button", "aria-label": tr("menu.fermer"), onclick: () => menu(false) }, "✕")),
       search,
       h("div", { class: "side-actions" },
@@ -422,9 +422,8 @@ function renderShell() {
   initJarvis();
 }
 
-// Réglages de l'application (étape 11.6), en haut à gauche à côté de « MedScribe » (menu, et barre ☰ sur téléphone).
-const boutonReglages = () => h("button", { class: "reglages-btn", type: "button", "aria-label": tr("menu.reglages"),
-  title: tr("menu.reglages"), onclick: () => { location.hash = "#/reglages"; } }, "⚙️");
+// Réglages : dans le menu du compte (nom du médecin, en haut). Le bouton ⚙️ qui faisait doublon en haut à gauche a été
+// retiré à l'étape 12.2, à la demande du propriétaire.
 
 // « MedScribe » ramène à l'accueil, comme sur la plupart des sites.
 const marque = () => h("a", { class: "brand", href: "#/", title: tr("menu.accueil") },
@@ -503,7 +502,6 @@ function markActive() {
   });
   const agenda = document.getElementById("lien-agenda");
   if (agenda) agenda.toggleAttribute("aria-current", location.hash.startsWith("#/agenda"));
-  document.querySelectorAll(".reglages-btn").forEach((b) => b.toggleAttribute("aria-current", location.hash === "#/reglages"));
 }
 
 async function route() {
@@ -969,7 +967,7 @@ async function viewSecurity(main) {
 async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
   main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
-    panneauApparence(), panneauLangue(), panneauRappels(),
+    panneauApparence(), panneauLangue(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
     h("p", { class: "who" }, tr("reglages.ailleurs")));
 }
@@ -1014,30 +1012,6 @@ function panneauLangue() {
     field(tr("langue.application"), liste, "r-langue"),
     h("p", { class: "who" }, tr("langue.aide")),
     langue !== "fr" && h("p", { class: "who" }, tr("langue.en_cours")),
-    msg);
-}
-
-// Rappels SMS 24 h avant les rendez-vous (étape 11.12), activés par défaut, et fuseau horaire du cabinet (l'heure
-// écrite dans les rappels). Liste des fuseaux fournie par le navigateur ; celui de l'appareil est proposé en premier.
-function panneauRappels() {
-  const msg = h("p", { class: "msg", role: "status" });
-  const enregistrer = async (corps) => {
-    try { me = await api("/auth/reglages", { method: "PUT", json: corps }); flash(msg, tr("rappels.enregistre"), "ok"); }
-    catch (e) { flash(msg, e.message, "err"); }
-  };
-  const actifs = h("input", { type: "checkbox", id: "r-rappels", checked: me.rappels_actifs !== false,
-    onchange: () => enregistrer({ rappels_actifs: actifs.checked }) });
-  let fuseaux = [];
-  try { fuseaux = Intl.supportedValuesOf("timeZone"); } catch { /* navigateur ancien : seulement les deux ci-dessous */ }
-  const liste = [...new Set([me.fuseau || "Europe/Paris", FUSEAU_APPAREIL, ...fuseaux])].filter(Boolean);
-  const fuseau = h("select", { onchange: () => enregistrer({ fuseau: fuseau.value }) },
-    liste.map((z) => h("option", { value: z }, z.replaceAll("_", " "))));
-  fuseau.value = me.fuseau || "Europe/Paris";
-  return h("section", { class: "panel" }, h("h3", {}, tr("rappels.titre")),
-    h("div", { class: "case-a-cocher" }, actifs, h("label", { for: "r-rappels" }, tr("rappels.actifs"))),
-    h("p", { class: "who" }, tr("rappels.aide")),
-    field(tr("rappels.fuseau"), fuseau, "r-fuseau"),
-    config.sms_simulation ? h("p", { class: "who" }, tr("messages.simulation")) : null,
     msg);
 }
 
@@ -1374,7 +1348,9 @@ function fenetreMessageResultats(patientId, { examen = "", documentId = null } =
 
 // Messages envoyés au patient (étape 11.11) : rappels (11.12), résultats (11.13). En simulation, rien n'est parti.
 function messagesPatient(p, messages) {
-  const TYPES = { rappel_rdv: tr("messages.type_rappel"), resultats: tr("messages.type_resultats") };
+  // Les rappels de rendez-vous partent en arrière-plan et ne sont pas montrés (étape 12.2) : seuls les messages que le
+  // médecin a envoyés lui-même apparaissent ici.
+  const TYPES = { resultats: tr("messages.type_resultats") };
   const STATUTS = { simule: tr("messages.statut_simule"), envoye: tr("messages.statut_envoye"),
     echec: tr("messages.statut_echec") };
   const CLASSES = { envoye: "validated", echec: "error" };

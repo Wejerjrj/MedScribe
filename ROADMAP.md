@@ -1013,7 +1013,12 @@ Bloc B — Réglages et langues
     élision française reformulées. Éval : 5 scénarios multilingues (hébreu : refus d'allergie ; anglais : ajout ;
     russe : historique ; arabe : certificat ; espagnol : patient inconnu), vérificateur de langue testé dans les deux
     sens (bonne langue acceptée, français refusé). 30 tests, 890 ✓ ; captures sans anomalie.
-    ⏳ **Éval payante en attente de l'accord du propriétaire** : 49 scénarios × ~0,014 $ ≈ 0,70 $.
+    **Éval payante du 15/10 (v3.9, accord du propriétaire)** : 48/49, ~0,015 $ par message (≈ 0,74 $). Les 5
+    scénarios multilingues passent (hébreu, anglais, russe, arabe, espagnol), les 43 autres aussi. Échec :
+    `certificat-rempli` (français) : certificat juste (médecin, patient, dates, ville, sans crochets) mais commençant
+    par son TITRE en majuscules, que le PDF imprime déjà (doublon) ; la description de l'outil ne disait pas que le PDF
+    ajoute le titre → précisé (« le texte commence directement par « Je soussigné(e)... » »), `PROMPT_VERSION` v3.10,
+    test. ⏳ À confirmer par un court passage payant des scénarios de documents (accord du propriétaire).
 
 Bloc C — l'IA multilingue et les documents
 - [ ] **11.9 Consultation dans n'importe quelle langue (D2).** Langue détectée par Whisper conservée et affichée ;

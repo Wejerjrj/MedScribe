@@ -224,8 +224,9 @@ JARVIS_TOOLS = [
            {"patient_id": _PATIENT_ID}),
     _outil("rediger_document",
            "Rédige un document médical complet (lettre d'adressage, certificat, arrêt de travail) que le médecin relira "
-           "puis téléchargera en PDF. Le PDF ajoute lui-même l'en-tête du cabinet (coordonnées du médecin), l'identité "
-           "du patient et la zone de signature : ne les recopie pas en tête ni en fin de document.",
+           "puis téléchargera en PDF. Le PDF ajoute lui-même l'en-tête du cabinet (coordonnées du médecin), le titre "
+           "(titre_document), l'identité du patient et la zone de signature : ne les recopie pas en tête ni en fin de "
+           "document ; le texte commence directement par « Je soussigné(e)... » ou la formule d'appel.",
            {"titre_document": {"type": "string", "description": "Titre (ex : 'Lettre pour cardiologue')."},
             "contenu_redige": {"type": "string",
                                "description": "Texte complet, formel et professionnel, prêt à être relu et imprimé : "
@@ -272,7 +273,7 @@ def _arguments_invalides(nom: str, args) -> str | None:
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.9"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.10"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 

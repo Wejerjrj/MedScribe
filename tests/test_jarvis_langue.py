@@ -25,7 +25,13 @@ def consignes(client, auth, claude) -> list[dict]:
 def test_shared_rules_no_longer_force_french():
     assert "Réponds en français" not in llm.JARVIS_REGLES
     assert "LANGUE DU MÉDECIN" in llm.JARVIS_REGLES and "noms de médicaments" in llm.JARVIS_REGLES
-    assert llm.PROMPT_VERSION == "v3.9"
+    assert llm.PROMPT_VERSION == "v3.10"
+
+
+def test_document_tool_says_the_pdf_already_prints_the_title():
+    """Éval du 15/10 (v3.9) : un certificat commençait par son titre en majuscules, déjà imprimé par le PDF (doublon)."""
+    outil = next(o for o in llm.JARVIS_TOOLS if o["name"] == "rediger_document")
+    assert "le titre" in outil["description"] and "commence directement par « Je soussigné(e)" in outil["description"]
 
 
 @pytest.mark.parametrize("code", LANGUES)

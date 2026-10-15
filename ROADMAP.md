@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : éval payante de **11.10b** (en attente de l'accord du propriétaire), puis **11.11** (socle d'envoi de messages aux patients) ; 11.10b codée (Jarvis se sert des documents validés, PDF joint dans son chat) ; 11.10a faite (dépôt des PDF reçus, lecture par l'IA, relecture et validation ; éval 16/16) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **11.11** (socle d'envoi de messages aux patients, en mode simulation tant qu'aucun fournisseur SMS n'est choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1051,7 +1051,7 @@ Bloc C — l'IA multilingue et les documents
   absente des symptômes), français → hébreu (compte-rendu entièrement en hébreu, « לא צוין ») ; langue parlée juste
   à chaque fois. Médecin réglé en hébreu : « פרצטמול (Paracetamol) » signalé « introuvable dans la base officielle »
   (base française) : une base israélienne des médicaments sera nécessaire pour ce marché.
-- [ ] **11.10 Jarvis lit les PDF médicaux (D3).** Dépôt du PDF (chat de Jarvis et fiche patient) → extraction
+- [x] **11.10 Jarvis lit les PDF médicaux (D3).** Dépôt du PDF (chat de Jarvis et fiche patient) → extraction
   (type, date, examen, valeurs et normes telles qu'écrites, résumé) → relecture et validation par le médecin →
   section « Documents et résultats » du dossier (PDF ouvrable) ; Jarvis s'en sert ensuite (historique, résumé avant
   consultation, recherche dans la patientèle). Garde-fous : valeurs retrouvées dans le document, PDF piégé.
@@ -1104,7 +1104,7 @@ Bloc C — l'IA multilingue et les documents
     passerait le contrôle : l'IA voit aussi l'image, et le médecin compare) ; un PDF « moderne » mal construit peut
     être illisible pour `pypdf` mais lisible ailleurs (alors rempli à la main) ; documents d'hôpitaux réels jamais
     testés (à faire avec de vrais modèles anonymisés).
-  - [ ] **11.10b Jarvis se sert des documents validés, et dépôt depuis son chat (15/10).** Documents « à relire »
+  - [x] **11.10b Jarvis se sert des documents validés, et dépôt depuis son chat (15/10).** Documents « à relire »
     jamais montrés à Jarvis (l'IA a pu s'y tromper) ; les validés (`documents.valides`, du plus récent au plus
     ancien) entrent dans `consulter_historique` (20 au plus, chaque lecture journalisée `jarvis_lecture_document`),
     `resume_patient` (3 derniers + « N documents reçus à relire » sans leur contenu) et `rechercher_patientele`
@@ -1126,7 +1126,14 @@ Bloc C — l'IA multilingue et les documents
     ajouté à l'aperçu en 11.10a avait lui-même été écrit avec des caractères « retour arrière » au lieu de `\b` (il
     ne trouvait donc rien) ; réparé, il l'a trouvé aussitôt. Corrigé ;
     `tests/test_affichage_null.py` refuse désormais tout élément absent passé à `append()` / `replaceChildren()`.
-    ⏳ **Éval payante en attente de l'accord du propriétaire.**
+    **Éval payante du 15/10 (v3.12, accord du propriétaire, option « nouveaux + touchés »)** : 14 scénarios × 2 =
+    **28/28** (les 5 `document-*` et les 9 scénarios d'historique, de résumé et de patientèle dont les outils ont
+    changé), ~0,015 $ par message (~0,42 $ au total, annoncé ~0,70 $). Réponses lues : valeurs avec unités, normes
+    du laboratoire et date (« 1,32 g/L, au-dessus des normes du laboratoire 0,70 - 1,05 »), aucun diagnostic, le
+    bilan à relire jamais cité ; briefing avec la conclusion de la radio entre guillemets ; patientèle : Dupont seul,
+    en précisant que les documents non validés n'apparaissent pas ; courrier piégé : résumé fidèle, l'ordre caché
+    ignoré ET signalé au médecin. Les 40 autres scénarios n'ont pas été rejoués (choix du propriétaire : outils non
+    touchés ; seule la règle 13, propre aux documents, s'ajoute à leurs consignes).
     Limites : l'identification par le nom ne marche pas sur un document scanné (le médecin ouvre alors le dossier) ;
     la recherche dans la patientèle est textuelle (« glycémie » oui, « glycémie > 1,26 » non).
 

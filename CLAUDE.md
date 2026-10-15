@@ -101,7 +101,7 @@ Ce que fait l'application, et où :
   `tests/test_jarvis.py` (`appel_outil`, `tour_outils`, `tour_texte`, `jarvis_appelle`, `chat`, `journal`) ;
   `resultat_outil` (`test_jarvis_patients.py`) lit le tool_result renvoyé à Claude (`is_error` absent si succès).
   Heure figée : monkeypatcher `agenda.maintenant`. Sortie lisible : `pytest -q -p no:logging -o addopts=""`.
-- **Évals** : `evals/jarvis_eval.py` (49 scénarios dont 5 multilingues, 48/49 le 15/10 puis documents 9/9 en v3.10 ; chaque scénario = situation + message +
+- **Évals** : `evals/jarvis_eval.py` (54 scénarios dont 5 multilingues et 5 sur les documents reçus ; 48/49 le 15/10, documents 9/9 en v3.10, puis 28/28 en v3.12 sur les 14 scénarios touchés par 11.10b ; chaque scénario = situation + message +
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
   `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, 8 PDF synthétiques, 16/16 le 15/10 en `d1.1` ; vérificateur testé par `tests/test_document_eval.py`). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur

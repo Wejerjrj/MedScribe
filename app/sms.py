@@ -29,6 +29,19 @@ GSM_BASE = set("@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&
 GSM_EXTENSION = set("^{}[~]|€") | {chr(92), chr(12)}  # comptent double (caractère d'échappement)
 
 
+LRM = chr(0x200E)  # marque invisible « de gauche à droite »
+
+
+def numero_dans_texte(numero: str, langue: str) -> str:
+    """Numéro lisible à insérer dans un SMS. En hébreu et en arabe, le « + » d'un numéro passe sinon du mauvais côté
+    (« 33+ 1 23... ») : une marque de gauche à droite de chaque côté le garde collé au numéro (prise en charge par tous
+    les téléphones, contrairement aux isolements Unicode plus récents)."""
+    from app.langues import DROITE_A_GAUCHE
+
+    lisible = telephones.affiche(numero)
+    return f"{LRM}{lisible}{LRM}" if langue in DROITE_A_GAUCHE else lisible
+
+
 class EnvoiRefuse(ValueError):
     """Raison du refus, pour le médecin (dans la langue de la requête)."""
 
@@ -64,14 +77,19 @@ def _transmettre(numero: str, texte: str) -> tuple[str, str | None]:
     raise RuntimeError("Fournisseur SMS non branché")  # impossible : la configuration n'accepte que « simulation »
 
 
-def envoyer_sms(db, doctor, patient, texte: str, type_message: str) -> Message:
-    """Contrôle puis envoie (ou simule) un SMS au patient ; l'appelant a vérifié que le patient appartient au médecin,
-    et fait le commit. Lève EnvoiRefuse avec la raison, sans rien enregistrer."""
-    if type_message not in TYPES:
-        raise ValueError(f"Type de message inconnu : {type_message}")
+def verifier_destinataire(patient) -> str:
+    """Le patient peut-il recevoir un SMS ? Son numéro si oui ; sinon EnvoiRefuse (accord, numéro, fixe)."""
     if not patient.sms_accepte:
         raise EnvoiRefuse(t("serveur.sms_sans_accord"))
-    numero = _numero_mobile(patient)
+    return _numero_mobile(patient)
+
+
+def envoyer_sms(db, doctor, patient, texte: str, type_message: str, document_id: int | None = None) -> Message:
+    """Contrôle puis envoie (ou simule) un SMS au patient ; l'appelant a vérifié que le patient (et le document cité)
+    appartient au médecin, et fait le commit. Lève EnvoiRefuse avec la raison, sans rien enregistrer."""
+    if type_message not in TYPES:
+        raise ValueError(f"Type de message inconnu : {type_message}")
+    numero = verifier_destinataire(patient)
     texte = (texte or "").strip()
     if not texte:
         raise EnvoiRefuse(t("serveur.sms_vide"))
@@ -83,7 +101,7 @@ def envoyer_sms(db, doctor, patient, texte: str, type_message: str) -> Message:
         raise EnvoiRefuse(t("serveur.sms_limite", max=limite))
     statut, reference = _transmettre(numero, texte)
     m = Message(doctor_id=doctor.id, patient_id=patient.id, type=type_message, destinataire=numero, texte=texte,
-                segments=nombre, statut=statut, reference=reference)
+                segments=nombre, statut=statut, reference=reference, document_id=document_id)
     db.add(m)
     db.flush()
     audit.log(db, doctor.id, f"sms_{statut}", "message", m.id)

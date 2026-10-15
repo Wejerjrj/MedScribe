@@ -294,6 +294,9 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .case-a-cocher { display: flex; align-items: flex-start; gap: .55rem; }
 .case-a-cocher input { flex: none; width: auto; margin: .2rem 0 0; }
 .case-a-cocher label { margin: 0; }
+.choix-resultats { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .8rem .7rem; margin: .8rem 0; }
+.choix-resultats legend { padding: 0 .3rem; font-size: .9rem; color: var(--muted); }
+.choix-resultats .case-a-cocher { margin-top: .35rem; }
 .clist.messages li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
                      border-top: 1px solid var(--line); padding: .7rem .2rem; }
 .tag { font-size: .78rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }

@@ -56,6 +56,9 @@ Ce que fait l'application, et où :
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se
   branche dans `_transmettre`. **Rappels 24 h** (11.12, `app/rappels.py`) : Celery beat toutes les heures (service
   `beat`), une fois par horaire (`rendez_vous.rappel_pour`), heure du cabinet (`doctors.fuseau`), jamais le motif.
+  **Message de résultats** (11.13, `app/resultats.py`, `routers/messages.py`) : modèles fixes « bons » / « à revoir »
+  (le MÉDECIN décide, jamais Jarvis), aperçu modifiable, envoi au clic ; outil Jarvis `preparer_message_resultats`.
+  Numéro dans un SMS : `sms.numero_dans_texte` (marques de gauche à droite en hébreu / arabe).
 - **Téléphones** (`app/telephones.py`, `phonenumbers`) : pays choisi + numéro → E.164, refusé s'il n'existe pas
   pour ce pays ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
   jamais enregistré ; Jarvis doit écrire l'indicatif (+33, +972...).

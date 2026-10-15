@@ -157,7 +157,7 @@ def test_history_is_encrypted_and_listed_newest_first(client, auth):
     assert [m["id"] for m in liste] == [second, premier]
     assert liste[0] | {"created_at": None} == {"id": second, "type": "resultats", "statut": "simule", "segments": 1,
                                                "texte": "Second message", "destinataire": "+33 6 12 34 56 78",
-                                               "created_at": None}
+                                               "created_at": None, "document_id": None}
 
 
 def test_history_is_private_hidden_when_archived_and_erased_with_patient(client, auth, fake_llm):

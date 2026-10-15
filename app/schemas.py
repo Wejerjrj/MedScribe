@@ -531,11 +531,40 @@ class MessageOut(BaseModel):
     texte: str
     destinataire: str
     created_at: datetime
+    document_id: int | None = None  # document reçu dont il annonce les résultats (étape 11.13)
 
     @field_validator("destinataire")
     @classmethod
     def _lisible(cls, v: str) -> str:
         return telephones.affiche(v)
+
+
+class ResultatsApercuIn(BaseModel):
+    """Message après des résultats (étape 11.13) : l'appréciation et le conseil viennent du MÉDECIN."""
+    examen: str = Field(min_length=1, max_length=100)  # « prise de sang », « radio du thorax »
+    appreciation: Literal["bons", "a_revoir"]
+    conseil: str = Field(default="", max_length=300)
+
+    @model_validator(mode="after")
+    def _conseil_si_a_revoir(self):
+        if self.appreciation == "a_revoir" and not self.conseil.strip():
+            raise ValueError(t("serveur.resultats_conseil_requis"))
+        if not self.examen.strip():
+            raise ValueError(t("serveur.resultats_examen_requis"))
+        return self
+
+
+class ApercuResultatsOut(BaseModel):
+    texte: str
+    langue: str  # langue des messages du patient
+    segments: int  # SMS facturés
+    envoi_possible: bool
+    raison: str | None = None  # pourquoi l'envoi sera refusé (pas d'accord, numéro fixe...)
+
+
+class ResultatsEnvoiIn(BaseModel):
+    texte: str = Field(min_length=1, max_length=1000)  # relu, éventuellement modifié par le médecin
+    document_id: int | None = None
 
 
 class TacheOut(BaseModel):

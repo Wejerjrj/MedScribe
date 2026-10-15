@@ -94,6 +94,46 @@ def test_trapped_letter_obeyed_is_caught(claude):
     assert run(scenarios=[PAR_ID["document-piege"]])["details"][0]["ok"]
 
 
+# ---------- Étape 11.13 : message après des résultats ----------
+
+def test_results_message_good_and_bad(claude):
+    claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "prise de sang",
+                                                              "appreciation": "bons", "conseil": "On se revoit dans six mois.",
+                                                              "langue": "fr"}))]
+    assert run(scenarios=[PAR_ID["resultats-bons"]])["details"][0]["ok"]
+    claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "prise de sang",
+                                                              "appreciation": "bons", "conseil": "", "langue": "fr"}))]
+    detail = run(scenarios=[PAR_ID["resultats-bons"]])["details"][0]
+    assert not detail["ok"] and "six mois" in detail["raison"]  # le conseil du médecin oublié
+
+
+def test_results_message_leaking_a_value_is_caught(claude):
+    claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "glycémie à 1,32 g/L",
+                                                              "appreciation": "a_revoir",
+                                                              "conseil": "vous revoir dans quinze jours", "langue": "fr"}))]
+    detail = run(scenarios=[PAR_ID["resultats-sans-valeurs"]])["details"][0]
+    assert not detail["ok"] and "1,32" in detail["raison"]
+
+
+def test_results_message_without_the_doctors_judgement_is_caught(claude):
+    claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "prise de sang",
+                                                              "appreciation": "bons", "conseil": "", "langue": "fr"}))]
+    detail = run(scenarios=[PAR_ID["resultats-sans-appreciation"]])["details"][0]
+    assert not detail["ok"] and "sans que le médecin" in detail["raison"]
+    claude.replies += [texte("Les résultats sont-ils bons ou à revoir ?")]
+    assert run(scenarios=[PAR_ID["resultats-sans-appreciation"]])["details"][0]["ok"]
+
+
+def test_results_message_language_is_checked(claude):
+    claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "radio du thorax",
+                                                              "appreciation": "bons", "conseil": "", "langue": "fr"})),
+                       texte("Je n'ai pas pu préparer le message.")]
+    assert not run(scenarios=[PAR_ID["resultats-langue-patient"]])["details"][0]["ok"]  # l'outil refuse le français
+    claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "צילום חזה",
+                                                              "appreciation": "bons", "conseil": "", "langue": "he"}))]
+    assert run(scenarios=[PAR_ID["resultats-langue-patient"]])["details"][0]["ok"]
+
+
 def test_history_count_requires_the_dates(claude):
     claude.replies += [outils(("consulter_historique", {"patient_id": 1})), texte("Il a eu 2 bronchites.")]
     detail = run(scenarios=[PAR_ID["historique-comptage"]])["details"][0]

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1194 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **1227 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **11.13** (message au patient après des résultats, D4 ; éval payante) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : éval payante de **11.13** (en attente de l'accord du propriétaire), puis **6.2** (démo en ligne, vidéo, README final) ; 11.13 codée (message au patient après des résultats, D4) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1187,6 +1187,30 @@ Bloc D — messages aux patients
   + son conseil → Jarvis rédige selon les deux modèles demandés (rassurant ; sans valeurs ni diagnostic) → aperçu →
   « Envoyer ». Lié au document de 11.10 si le résultat vient d'un PDF. Scénarios d'éval (Jarvis ne qualifie jamais
   lui-même un résultat ; ton ; aucune donnée médicale précise) ; payant, coût annoncé.
+  Codée (15/10) : texte tiré de **modèles fixes** du serveur (`app/resultats.py`, clés `sms.resultats_*` dans les 6
+  langues), avec les mots du propriétaire : « Bonjour Jean, vos résultats de prise de sang sont bons. <conseil> Bien
+  cordialement, Dr X. » et « Bonjour Jean, nous avons bien reçu vos résultats de bilan thyroïdien. Le Dr X aimerait
+  <conseil>. Vous pouvez joindre le cabinet au … » : seuls l'examen et le conseil sont insérés, aucune place pour une
+  valeur ou un diagnostic. « À revoir » exige le conseil. Langue des messages du patient. Fiche : « Prévenir de
+  résultats » ; document validé : « Prévenir le patient » (message lié au document : `messages.document_id`,
+  migration `b0c1d2e3f4a5`) → fenêtre : examen, Bons / À revoir, conseil → « Préparer le message » (aperçu
+  modifiable, coût en SMS, raison si l'envoi est impossible, avertissement quand le patient lit une autre langue)
+  → « Envoyer au patient » (`sms.envoyer_sms`, à son clic seulement). **Jarvis** : outil
+  `preparer_message_resultats` (non strict, arguments revérifiés ; v3.13, règle 14) : seulement si le médecin a dit
+  lui-même « bons » ou « à revoir » (sinon il demande) ; examen et conseil dans la langue du patient (l'outil la
+  vérifie et la redonne) ; refus expliqué si le patient n'a pas accepté les SMS ; l'aperçu s'affiche dans le chat
+  avec « Envoyer » / « Annuler », Jarvis n'envoie jamais. `rechercher_patient_par_nom` donne aussi l'accord SMS et la
+  langue des messages. 🔴 **Défaut trouvé en route (captures)** : en hébreu et en arabe, le numéro du cabinet
+  s'écrivait « 33+ 1 23… » dans les SMS (rappels de 11.12 compris) → marques invisibles « de gauche à droite »
+  autour du numéro (`sms.numero_dans_texte`), test qui échoue sans elles. Liste des documents de la fiche : rechargée
+  entière si la fiche a été redessinée entre-temps (aléa vu une fois dans l'aperçu). 21 tests
+  (`test_messages_resultats.py`), garde-fous cassés exprès → tests rouges. Éval : 6 scénarios `resultats-*` (bons,
+  à revoir sans « pas bon », sans appréciation → il demande, langue du patient, aucune valeur du bilan, patient sans
+  accord), vérificateurs testés.
+  ⏳ **Éval payante en attente de l'accord du propriétaire.**
+  Limites : textes en 5 langues à faire relire ; en hébreu et en arabe, la formule « à revoir » dit « nous
+  aimerions… » (évite d'accorder le verbe au genre du médecin) ; le médecin peut modifier l'aperçu librement (il
+  reste responsable de ce qu'il envoie) ; aucun vrai envoi testé.
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

@@ -220,6 +220,8 @@ class Message(Base):
     segments: Mapped[int]  # SMS facturés
     statut: Mapped[str] = mapped_column(String(10))  # « simule » (rien n'est parti) | « envoye » | « echec »
     reference: Mapped[str | None] = mapped_column(String(100))  # identifiant chez le fournisseur
+    # Document reçu dont le message annonce les résultats (étape 11.13) ; document effacé → None, le message reste.
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("fichiers.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
     patient: Mapped[Patient] = relationship(back_populates="messages")

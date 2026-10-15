@@ -1281,6 +1281,8 @@ function documentsPatient(p, docs) {
     vide.hidden = items.length > 0;
   };
   const recharger = async () => {
+    // Fiche redessinée entre-temps (autre action, Jarvis...) : cette liste n'est plus affichée, on recharge la fiche.
+    if (!liste.isConnected) { if (location.hash === "#/p/" + p.id) route(); return; }
     try { dessiner(await api(`/patients/${p.id}/documents`)); } catch (e) { flash(msg, e.message, "err"); }
   };
   const fichier = h("input", { type: "file", accept: "application/pdf,.pdf", hidden: true });
@@ -1306,13 +1308,80 @@ function documentsPatient(p, docs) {
     fichier, liste, vide, msg);
 }
 
+// Message au patient après des résultats (étape 11.13) : le médecin dit « bons » ou « à revoir » et donne son conseil ;
+// le serveur rédige avec les modèles fixes (aucune valeur, aucun diagnostic) ; le médecin relit, modifie s'il veut,
+// puis envoie. Depuis la fiche (« Prévenir de résultats ») ou un document validé (« Prévenir le patient »).
+function fenetreMessageResultats(patientId, { examen = "", documentId = null } = {}, apres = async () => {}) {
+  const dialog = h("dialog", { class: "fenetre large", "aria-labelledby": "res-titre" });
+  const msg = h("p", { class: "msg", role: "alert" });
+  const fermer = () => { dialog.close(); dialog.remove(); };
+  dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); }); // touche Échap
+  const champExamen = h("input", { type: "text", maxLength: 100, value: examen, placeholder: tr("resultats.examen_exemple") });
+  const bons = h("input", { type: "radio", name: "res-appreciation", id: "res-bons", checked: true });
+  const revoir = h("input", { type: "radio", name: "res-appreciation", id: "res-revoir" });
+  const conseil = h("input", { type: "text", id: "res-conseil", maxLength: 300 });
+  const libelleConseil = h("label", { for: "res-conseil" });
+  const texte = h("textarea", { rows: 5, maxLength: 1000, id: "res-texte", dir: "auto" });
+  const cout = h("p", { class: "who" });
+  const noteLangue = h("p", { class: "note" }); // patient qui lit une autre langue : examen et conseil dans SA langue
+  const envoyer = h("button", { class: "btn", type: "button", disabled: true }, tr("resultats.envoyer"));
+  const zoneMessage = h("div", { hidden: true }, noteLangue, h("label", { for: "res-texte" }, tr("resultats.texte")), texte,
+    cout, envoyer);
+  const majConseil = () => {
+    libelleConseil.textContent = bons.checked ? tr("resultats.conseil_bons") : tr("resultats.conseil_a_revoir");
+    conseil.placeholder = bons.checked ? tr("resultats.conseil_bons_exemple") : tr("resultats.conseil_a_revoir_exemple");
+    zoneMessage.hidden = true; // une autre réponse : le message est à préparer de nouveau
+  };
+  [bons, revoir].forEach((r) => r.addEventListener("change", majConseil));
+  const preparer = async () => {
+    try {
+      const a = await api(`/patients/${patientId}/messages/resultats/apercu`, { method: "POST", json: {
+        examen: champExamen.value.trim(), appreciation: bons.checked ? "bons" : "a_revoir", conseil: conseil.value.trim() } });
+      texte.value = a.texte;
+      cout.textContent = tr("resultats.cout", { n: a.segments });
+      noteLangue.textContent = a.langue !== langue ? tr("resultats.langue_patient", { langue: nomLangue(a.langue) }) : "";
+      noteLangue.hidden = a.langue === langue;
+      zoneMessage.hidden = false;
+      envoyer.disabled = !a.envoi_possible;
+      if (a.envoi_possible) flash(msg, ""); else flash(msg, a.raison, "err");
+    } catch (e) { flash(msg, e.message, "err"); }
+  };
+  envoyer.addEventListener("click", async () => {
+    envoyer.disabled = true;
+    try {
+      await api(`/patients/${patientId}/messages/resultats`, { method: "POST", json: { texte: texte.value, document_id: documentId } });
+      fermer();
+      await apres();
+    } catch (e) { flash(msg, e.message, "err"); envoyer.disabled = false; }
+  });
+  majConseil();
+  dialog.append(h("div", {},
+    h("h2", { id: "res-titre" }, tr("resultats.titre")),
+    h("p", { class: "who" }, tr("resultats.aide")),
+    field(tr("resultats.examen"), champExamen, "res-examen"),
+    h("fieldset", { class: "choix-resultats" }, h("legend", {}, tr("resultats.appreciation")),
+      h("div", { class: "case-a-cocher" }, bons, h("label", { for: "res-bons" }, tr("resultats.bons"))),
+      h("div", { class: "case-a-cocher" }, revoir, h("label", { for: "res-revoir" }, tr("resultats.a_revoir")))),
+    libelleConseil, conseil,
+    h("div", { class: "row", style: "margin-top:.6rem" }, h("button", { class: "btn ghost", type: "button", onclick: preparer },
+      tr("resultats.voir"))),
+    zoneMessage, msg,
+    h("div", { class: "row fenetre-actions" },
+      h("button", { class: "btn ghost", type: "button", onclick: fermer }, tr("commun.fermer")))));
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 // Messages envoyés au patient (étape 11.11) : rappels (11.12), résultats (11.13). En simulation, rien n'est parti.
-function messagesPatient(messages) {
+function messagesPatient(p, messages) {
   const TYPES = { rappel_rdv: tr("messages.type_rappel"), resultats: tr("messages.type_resultats") };
   const STATUTS = { simule: tr("messages.statut_simule"), envoye: tr("messages.statut_envoye"),
     echec: tr("messages.statut_echec") };
   const CLASSES = { envoye: "validated", echec: "error" };
-  return h("section", { class: "panel" }, h("h3", {}, tr("messages.titre")),
+  return h("section", { class: "panel" },
+    h("div", { class: "rdv-tete" }, h("h3", {}, tr("messages.titre")),
+      h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreMessageResultats(p.id, {}, async () => route()) },
+        tr("messages.prevenir"))),
     config.sms_simulation ? h("p", { class: "who" }, tr("messages.simulation")) : null,
     messages.length
       ? h("ul", { class: "clist messages" }, messages.map((m) => h("li", {},
@@ -1356,6 +1425,11 @@ function fenetreDocument(d, apres) {
       h("p", { class: "who" }, tr("docs.valide_le", { date: fmtDate(d.valide_le) })),
       msg,
       h("div", { class: "row fenetre-actions" },
+        // Étape 11.13 : prévenir le patient que ces résultats sont arrivés (message lié à ce document).
+        h("button", { class: "btn", type: "button", onclick: () => {
+          fermer();
+          fenetreMessageResultats(d.patient_id, { examen: a.titre || "", documentId: d.id }, apres);
+        } }, tr("docs.prevenir")),
         h("button", { class: "btn ghost", type: "button", onclick: fermer }, tr("commun.fermer")))));
     document.body.append(dialog);
     dialog.showModal();
@@ -1577,7 +1651,7 @@ async function viewPatient(main, id) {
                       : c.status === "processing" ? tr("patient.generation") : tr("accueil.sans_motif"))),
                   h("span", { class: "tag " + c.status }, STATUTS[c.status] || c.status)))))
             : h("p", { class: "who" }, tr("patient.aucune_consultation"))),
-        documentsPatient(p, docs), messagesPatient(messages)),
+        documentsPatient(p, docs), messagesPatient(p, messages)),
       h("div", { class: "fiche-droite" }, rdvPatient(p, rdvs), resumeDossier(p))));
   main.releaseMic = panes.rec.reset;
   show("rec");
@@ -2059,6 +2133,30 @@ function documentJarvis({ titre_document: titre = tr("jarvis.doc_defaut"), conte
     h("p", { class: "who" }, tr("jarvis.doc_relire")), zone, telecharger, msg);
 }
 
+// Message de résultats préparé par Jarvis (étape 11.13) : le médecin le relit, le modifie s'il veut, et l'envoie lui-même.
+function messageResultatsJarvis({ patient_id: pid, patient = "", texte: propose = "" }, notes) {
+  const zone = h("textarea", { class: "jarvis-doc-body", rows: 6, maxLength: 1000, value: propose, dir: "auto",
+    "aria-label": tr("resultats.texte") });
+  const msg = h("p", { class: "msg", role: "status" });
+  const envoyer = h("button", { class: "btn small", type: "button" }, tr("resultats.envoyer"));
+  const annuler = h("button", { class: "btn ghost small", type: "button" }, tr("commun.annuler"));
+  const fini = () => { envoyer.disabled = annuler.disabled = zone.readOnly = true; };
+  envoyer.addEventListener("click", async () => {
+    envoyer.disabled = true;
+    try {
+      const m = await api(`/patients/${pid}/messages/resultats`, { method: "POST", json: { texte: zone.value } });
+      fini();
+      flash(msg, m.statut === "simule" ? tr("jarvis.resultats_simule", { patient: isoler(patient) })
+        : tr("jarvis.resultats_envoye", { patient: isoler(patient) }), "ok");
+      notes.envoye(patient);
+      if (location.hash === "#/p/" + pid) route();
+    } catch (e) { flash(msg, e.message, "err"); envoyer.disabled = false; }
+  });
+  annuler.addEventListener("click", () => { fini(); flash(msg, tr("jarvis.resultats_annule")); notes.annule(); });
+  return h("div", { class: "jarvis-doc", dir: "auto" }, h("strong", {}, "✉️ " + isoler(patient)),
+    h("p", { class: "who" }, tr("jarvis.resultats_relire")), zone, h("div", { class: "row" }, envoyer, annuler), msg);
+}
+
 // Notes ajoutées à la conversation POUR L'IA (jamais affichées au médecin) : ce qui s'est passé après une proposition
 // de Jarvis. En français, comme ses consignes côté serveur (étape 11.8g).
 const NOTES_JARVIS = {
@@ -2069,6 +2167,8 @@ const NOTES_JARVIS = {
   suppressionAnnulee: () => "Suppression annulée par le médecin.",
   documentRange: (nom) => `PDF « ${nom} » rangé dans le dossier du patient, à relire puis valider par le médecin.`,
   documentNonRange: () => "PDF joint non rangé : le médecin a annulé.",
+  resultatsEnvoye: (patient) => `Message de résultats envoyé à ${patient} par le médecin, après relecture.`,
+  resultatsAnnule: () => "Message de résultats non envoyé : le médecin a annulé.",
   dossierRetire: (patient, archive) => "Dossier de " + patient + (archive ? " archivé" : " supprimé") + " après confirmation.",
 };
 
@@ -2333,6 +2433,14 @@ function initJarvis() {
         } else {
           notify();
         }
+      } else if (res.status === "message_resultats") {
+        // Étape 11.13 : aperçu du message de résultats ; seul le clic du médecin l'envoie.
+        addMsg("ai", res.reply);
+        history.push({ role: "assistant", content: res.reply });
+        msgBox.append(messageResultatsJarvis(res.payload || {}, {
+          envoye: (patient) => history.push({ role: "assistant", content: NOTES_JARVIS.resultatsEnvoye(patient) }),
+          annule: () => history.push({ role: "assistant", content: NOTES_JARVIS.resultatsAnnule() }) }));
+        msgBox.scrollTop = msgBox.scrollHeight;
       } else if (res.status === "document") {
         // Courrier, certificat... rédigé par Jarvis : le médecin le relit, le corrige si besoin, puis le télécharge en PDF.
         msgBox.append(documentJarvis(res.payload || {}));

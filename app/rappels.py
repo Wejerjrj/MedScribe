@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from app import sms, telephones
+from app import sms
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT
 from app.models import Doctor, Patient, RendezVous
@@ -47,7 +47,7 @@ def texte_rappel(rdv: RendezVous, doctor: Doctor, patient: Patient, maintenant: 
     ville = " ".join(x for x in (doctor.code_postal, doctor.ville) if x)
     adresse = ", ".join(x for x in (doctor.adresse_cabinet, ville) if x)
     lieu = (("، " if langue == "ar" else ", ") + adresse) if adresse else ""
-    contact = " " + t("sms.rappel_contact", langue, telephone=telephones.affiche(doctor.telephone)) \
+    contact = " " + t("sms.rappel_contact", langue, telephone=sms.numero_dans_texte(doctor.telephone, langue)) \
         if doctor.telephone else ""
     return t("sms.rappel", langue, prenom=patient.prenom, quand=quand, heure=f"{debut:%H:%M}",
              medecin=t("medecin.titre", langue, nom=doctor.full_name), lieu=lieu, contact=contact)

@@ -329,6 +329,26 @@ def _parcours(page, url: str):
         page.wait_for_selector(".messages >> text=שלום Camille")
         page.locator(".messages").scroll_into_view_if_needed()
 
+    def message_resultats():
+        """Étape 11.13 : « Prévenir de résultats » sur la fiche → examen, « À revoir », conseil → « Préparer le
+        message » : aperçu du modèle rassurant (patiente en hébreu : la fenêtre le signale), modifiable."""
+        patient()
+        page.locator("button", has_text="Prévenir de résultats").click()
+        page.fill("#res-examen", "בדיקת דם")
+        page.check("#res-revoir")
+        page.fill("#res-conseil", "לראות אותך שוב השבוע")
+        page.locator("dialog.large button", has_text="Préparer le message").click()
+        page.wait_for_selector("#res-texte:visible")
+        page.wait_for_selector("dialog.large >> text=la langue du patient")
+        if "נשמח לראות אותך שוב השבוע" not in page.input_value("#res-texte"):
+            raise RuntimeError("le conseil du médecin n'est pas dans le message préparé")
+
+    def message_resultats_envoye():
+        """« Envoyer au patient » → la fenêtre se ferme, le message (simulé) est dans « Messages envoyés »."""
+        page.locator("dialog.large button", has_text="Envoyer au patient").click()
+        page.wait_for_selector("dialog.large", state="detached")
+        page.wait_for_selector(".messages >> text=קיבלנו את התוצאות שלך")  # la fiche est redessinée après l'envoi
+
     def documents():
         """Étape 11.10 : « Ajouter un PDF » sur la fiche → lecture (IA simulée) → fenêtre de relecture : alerte,
         valeurs telles qu'écrites, PDF ouvrable, « Valider et ranger au dossier »."""
@@ -989,7 +1009,8 @@ def _parcours(page, url: str):
             ("patient", patient), ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
             ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("sms_accord", sms_accord),
-            ("rappel_sms", rappel_sms),
+            ("rappel_sms", rappel_sms), ("message_resultats", message_resultats),
+            ("message_resultats_envoye", message_resultats_envoye),
             ("documents", documents),
             ("document_valide", document_valide), ("document_ferme", document_ferme),
             ("retour_accueil", retour_accueil), ("taches", taches),

@@ -197,6 +197,14 @@ def test_text_is_in_the_patient_language(client, auth):
     assert "Bonjour" not in texte
 
 
+@pytest.mark.parametrize("langue, entoure", [("he", True), ("ar", True), ("fr", False), ("ru", False)])
+def test_phone_number_keeps_its_plus_sign_in_right_to_left_languages(client, auth, langue, entoure):
+    """« 33+ 1 23 45 67 89 » sur le téléphone d'un patient en hébreu : il rappellerait mal. Marques de gauche à droite."""
+    lrm = chr(0x200E)
+    texte = texte_du_rappel(client, auth, langue_messages=langue)
+    assert (f"{lrm}+33 1 23 45 67 89{lrm}" in texte) is entoure and "+33 1 23 45 67 89" in texte
+
+
 def test_without_patient_language_the_doctor_language_is_used(client, auth):
     client.put("/api/auth/reglages", json={"langue": "es"}, headers=auth)
     assert texte_du_rappel(client, auth).startswith("Hola Jean,")

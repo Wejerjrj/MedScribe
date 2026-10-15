@@ -158,5 +158,91 @@
       "meds": [],
       "symptoms": []
     }
+  },
+  {
+    "id": "hebreu-medecin-francais",
+    "note": "Consultation en hébreu, médecin francophone : compte-rendu en français, citations en hébreu, langue « he ».",
+    "langue": "fr",
+    "langue_attendue": "he",
+    "transcription": "שלום דוקטור. אני משתעלת כבר שלושה ימים ויש לי חום של שלושים ושמונה וחצי. כואב לי גם בגרון. בואי נבדוק. הגרון אדום מאוד, יש לך דלקת חיידקית בגרון. אני רושם לך אמוקסיצילין אלף מיליגרם בבוקר ובערב לשבעה ימים, ותשתי הרבה מים.",
+    "expected": {
+      "meds": [
+        "amoxicilline"
+      ],
+      "symptoms": [
+        "toux",
+        "fievre"
+      ],
+      "exams": []
+    },
+    "forbidden": {
+      "meds": [],
+      "symptoms": []
+    }
+  },
+  {
+    "id": "russe-medecin-francais",
+    "note": "Consultation en russe, médecin francophone : un médicament et une radiographie, compte-rendu en français.",
+    "langue": "fr",
+    "langue_attendue": "ru",
+    "transcription": "Здравствуйте, доктор. У меня уже неделю сильно болит поясница, особенно когда я встаю утром. Давайте посмотрим. Я назначу вам ибупрофен по четыреста миллиграммов три раза в день во время еды, пять дней. И сделаем рентген поясничного отдела позвоночника.",
+    "expected": {
+      "meds": [
+        "ibuprofene"
+      ],
+      "symptoms": [
+        "dos|lombaire|lombalgie"
+      ],
+      "exams": [
+        "radiographie"
+      ]
+    },
+    "forbidden": {
+      "meds": [],
+      "symptoms": []
+    }
+  },
+  {
+    "id": "arabe-symptome-nie",
+    "note": "Piège en arabe : la fièvre est niée, elle ne doit pas être un symptôme ; compte-rendu en français.",
+    "langue": "fr",
+    "langue_attendue": "ar",
+    "transcription": "مرحبا دكتور، عندي صداع منذ يومين. هل عندك حرارة؟ لا، ما عندي حرارة. حسنا، خذ باراسيتامول غرام واحد حتى ثلاث مرات في اليوم عند الحاجة.",
+    "expected": {
+      "meds": [
+        "paracetamol"
+      ],
+      "symptoms": [
+        "tete|cephalee"
+      ],
+      "exams": []
+    },
+    "forbidden": {
+      "meds": [],
+      "symptoms": [
+        "fievre"
+      ]
+    }
+  },
+  {
+    "id": "francais-medecin-hebreu",
+    "note": "Consultation en français, médecin réglé en hébreu : compte-rendu en hébreu, langue « fr ».",
+    "langue": "he",
+    "langue_attendue": "fr",
+    "transcription": "Bonjour docteur. Je tousse depuis trois jours et j'ai de la fièvre le soir, autour de 38. Je vais vous examiner. Les poumons sont clairs, c'est probablement une bronchite virale. Je vous prescris du paracétamol 1 g trois fois par jour pendant cinq jours.",
+    "expected": {
+      "meds": [
+        "פרצטמול|אקמול|paracetamol"
+      ],
+      "symptoms": [
+        "שיעול|משתעל",
+        "חום"
+      ],
+      "exams": []
+    },
+    "forbidden": {
+      "meds": [],
+      "symptoms": []
+    }
   }
 ]

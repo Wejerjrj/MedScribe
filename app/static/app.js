@@ -190,6 +190,10 @@ const PAYS_TEL = [
   ["CI", 225], ["DE", 49], ["ES", 34], ["IT", 39], ["PT", 351], ["NL", 31], ["GB", 44], ["US", 1], ["CA", 1], ["RU", 7],
   ["UA", 380],
 ];
+// « hébreu », « Hebrew », « עברית »... : nom d'une langue (code ISO 639-1) dans la langue de l'interface.
+function nomLangue(code) {
+  try { return new Intl.DisplayNames([langue], { type: "language" }).of(code) || code; } catch { return code; }
+}
 function nomPays(code) {
   try { return new Intl.DisplayNames([langue], { type: "region" }).of(code) || code; } catch { return code; }
 }
@@ -1757,7 +1761,9 @@ async function viewConsultation(main, id) {
     h("div", { class: "sheet" },
       h("article", { class: "paper" },
         h("div", { class: "page-head" },
-          h("h1", {}, tr("consult.titre", { date: fmtDate(c.created_at) })),
+          h("div", {}, h("h1", {}, tr("consult.titre", { date: fmtDate(c.created_at) })),
+            // Étape 11.9 : langue parlée pendant la consultation (le compte-rendu est rédigé dans celle du médecin).
+            c.langue_source && h("p", { class: "who" }, tr("consult.langue_parlee", { langue: nomLangue(c.langue_source) }))),
           h("div", { class: "row" },
             // Étape 11.4 : PDF du consentement recueilli au démarrage (absent pour les consultations d'avant).
             c.consentement_id && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",

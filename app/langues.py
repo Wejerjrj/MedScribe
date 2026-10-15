@@ -7,5 +7,7 @@ LANGUE_DEFAUT = "fr"
 DROITE_A_GAUCHE = ("he", "ar")
 # Nom de chaque langue tel que l'écrit la consigne de Jarvis (étape 11.8g-4) : en français, comme ses règles, avec le
 # nom d'origine pour lever toute ambiguïté.
+# Langue de rédaction du compte-rendu (étape 11.9), pour ses consignes écrites en anglais.
+NOMS_EN_ANGLAIS = {"fr": "French", "en": "English", "he": "Hebrew", "ar": "Arabic", "ru": "Russian", "es": "Spanish"}
 NOMS_POUR_JARVIS = {"fr": "français", "en": "anglais (English)", "he": "hébreu (עברית)", "ar": "arabe (العربية)",
                     "ru": "russe (Русский)", "es": "espagnol (Español)"}

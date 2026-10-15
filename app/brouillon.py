@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from app import llm
 from app.config import get_settings
+from app.i18n import langue_courante, t
 from app.models import Consultation
 from app.schemas import Extraction
 
@@ -23,19 +24,25 @@ def expirer_si_bloquee(c: Consultation) -> bool:
     if datetime.now(UTC) - cree < timedelta(minutes=get_settings().audio_processing_timeout_minutes):
         return False
     c.status = "error"
-    c.warnings = ["L'analyse audio n'a pas abouti dans le délai prévu : supprimez cette consultation et recommencez."]
+    c.warnings = [t("serveur.analyse_expiree")]
     return True
 
 
-def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None) -> None:
-    """Copie le résultat de l'IA dans la consultation (brouillon à relire) et calcule les alertes affichées en marge."""
+def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None, langue: str = "fr") -> None:
+    """Copie le résultat de l'IA dans la consultation (brouillon à relire) et calcule les alertes affichées en marge,
+    dans la langue du médecin (`langue`, étape 11.9) : elles sont enregistrées telles quelles avec la consultation."""
     c.transcription = ex.transcription
     c.compte_rendu = ex.compte_rendu.model_dump()
     c.ordonnance = ex.ordonnance.model_dump()
+    c.langue_source = ex.langue_source
 
-    warnings = llm.check_grounding(ex)
-    # Audit pharmacologique : la prescription comparée au dossier (allergies, antécédents, traitements de fond).
-    alerte = llm.audit_pharmacologique(c.ordonnance, dossier or "")
+    jeton = langue_courante.set(langue)
+    try:
+        warnings = llm.check_grounding(ex)
+        # Audit pharmacologique : la prescription comparée au dossier (allergies, antécédents, traitements de fond).
+        alerte = llm.audit_pharmacologique(c.ordonnance, dossier or "", langue)
+    finally:
+        langue_courante.reset(jeton)
     if alerte:
         warnings.insert(0, alerte)  # l'alerte vitale s'affiche tout en haut
     c.warnings = warnings

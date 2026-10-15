@@ -111,6 +111,9 @@ class Consultation(Base):
     model: Mapped[str] = mapped_column(String(60), default="")
     # PostgreSQL refuse une valeur plus longue que la colonne (SQLite non) : llm.PROMPT_VERSION <= 10 car.
     prompt_version: Mapped[str] = mapped_column(String(10), default="")
+    # Langue parlée pendant la consultation (code ISO 639-1 donné par l'IA, étape 11.9) ; le compte-rendu, lui, est
+    # rédigé dans la langue du médecin. Vide pour les consultations d'avant.
+    langue_source: Mapped[str | None] = mapped_column(String(8))
     # Une consultation validée fait partie du dossier médical : « supprimer » l'archive (masquée, restaurable).
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

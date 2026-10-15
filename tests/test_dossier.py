@@ -104,7 +104,7 @@ def test_dossier_medical_summary():
 
 def test_pharmaco_audit_reads_allergies_and_treatments_from_the_record(client, auth, fake_llm, monkeypatch):
     recu = []
-    monkeypatch.setattr(llm, "audit_pharmacologique", lambda ordonnance, dossier: recu.append(dossier))
+    monkeypatch.setattr(llm, "audit_pharmacologique", lambda ordonnance, dossier, langue="fr": recu.append(dossier))
     pid = creer(client, auth).json()["id"]
     client.post(f"/api/patients/{pid}/consultations/text", json={**TEXTE, "consentement": "Paul Martin"}, headers=auth)
     assert "Allergies : Pénicilline" in recu[0] and "Metformine" in recu[0] and "Diabète" in recu[0]

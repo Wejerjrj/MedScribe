@@ -337,6 +337,24 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=בדיקות הבינה המלאכותית")
         page.wait_for_selector("h3.section >> text=מרשם")
 
+    def consultation_langue_parlee():
+        """Étape 11.9 : langue parlée affichée sous le titre (ici une consultation en arabe, interface en hébreu). Le
+        mode démo n'appelle pas l'IA : la réponse de l'API est complétée comme le ferait une vraie analyse."""
+        import json
+        import re
+
+        def en_arabe(route):
+            reponse = route.fetch()
+            route.fulfill(response=reponse, body=json.dumps({**reponse.json(), "langue_source": "ar"}))
+
+        consultation_api = re.compile(r".*/api/consultations/\d+$")
+        page.route(consultation_api, en_arabe)
+        try:
+            page.reload()
+            page.wait_for_selector("text=השפה שדוברה בביקור: ערבית")
+        finally:
+            page.unroute(consultation_api)
+
     def compte_hebreu():
         """Étape 11.8e : « Mon compte » en hébreu (photo, profil professionnel, archives)."""
         page.evaluate("location.hash = '#/securite'")
@@ -811,7 +829,8 @@ def _parcours(page, url: str):
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
-            ("consultation_hebreu", consultation_hebreu), ("compte_hebreu", compte_hebreu),
+            ("consultation_hebreu", consultation_hebreu), ("consultation_langue_parlee", consultation_langue_parlee),
+            ("compte_hebreu", compte_hebreu),
             ("jarvis_hebreu", jarvis_hebreu), ("jarvis_hebreu_ferme", jarvis_hebreu_ferme),
             ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
             ("connexion_arabe", connexion_arabe), ("connexion_arabe_erreur", connexion_arabe_erreur),

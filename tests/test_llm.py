@@ -301,7 +301,7 @@ def test_whisper_load_failure_gives_503(monkeypatch):
 def test_whisper_settings_are_passed(whisper, monkeypatch):
     modele = whisper(FakeWhisper(["Bonjour docteur, j'ai mal à la tête."]))
     monkeypatch.setattr(get_settings(), "whisper_language", "he")
-    monkeypatch.setattr(llm, "extract_from_text", fake_extraction)
+    monkeypatch.setattr(llm, "extract_from_text", lambda texte, *_: fake_extraction(texte))
     llm.extract_from_audio("a.webm")
     appel = modele.appels[0]
     assert appel["language"] == "he" and appel["initial_prompt"] == llm.HEBREW_MEDICAL_HINT and appel["vad_filter"]

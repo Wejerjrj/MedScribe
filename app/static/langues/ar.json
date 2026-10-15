@@ -512,5 +512,16 @@
   "serveur.jarvis_document": "حرّرت المستند: {titre}",
   "serveur.jarvis_format_image": "⚠️ صيغة الصورة غير مدعومة (JPEG أو PNG أو GIF أو WEBP).",
   "serveur.jarvis_pas_compris": "لم أفهم الطلب.",
-  "serveur.jarvis_trop_long": "لم أتمكن من إنهاء هذا الطلب دفعة واحدة: هل يمكنك تقسيمه؟"
+  "serveur.jarvis_trop_long": "لم أتمكن من إنهاء هذا الطلب دفعة واحدة: هل يمكنك تقسيمه؟",
+  "consult.langue_parlee": "اللغة المستخدمة أثناء الاستشارة: {langue}",
+  "serveur.alerte_aucune_citation": "لم يقدّم الذكاء الاصطناعي أي اقتباس: راجع المحتوى كله بعناية.",
+  "serveur.alerte_citation_introuvable": "لم يُعثر على الاقتباس في النص ({champ}).",
+  "serveur.alerte_diagnostic_sans_citation": "تشخيص مرجّح بلا اقتباس: تحقّق من أنه ذُكر فعلًا أثناء الاستشارة.",
+  "serveur.alerte_medicament_hors_base": "لم يُعثر على الدواء «{nom}» في القاعدة الرسمية: تحقّق من الاسم (الإملاء، منتج غير مرخّص أو نصيحة دون اسم منتج).",
+  "serveur.alerte_medicament_invente": "تنبيه الذكاء الاصطناعي: «{nom}» لم يُذكر ولا يوجد في القاعدة الرسمية (اختلاق محتمل).",
+  "serveur.alerte_medicament_non_entendu": "تحذير: لم يُسمع الدواء «{nom}» في التسجيل الصوتي.",
+  "serveur.alerte_pharmaco": "🚨 تنبيه دوائي: {texte}",
+  "serveur.analyse_expiree": "لم يكتمل تحليل الصوت في الوقت المحدد: احذف هذه الاستشارة وابدأ من جديد.",
+  "serveur.analyse_erreur_inattendue": "خطأ غير متوقع أثناء التحليل.",
+  "serveur.audio_service_indisponible": "خدمة تحليل الصوت غير متاحة: احذف هذه الاستشارة وأعد المحاولة."
 }

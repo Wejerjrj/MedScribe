@@ -488,5 +488,16 @@
   "serveur.jarvis_document": "J'ai rédigé le document : {titre}",
   "serveur.jarvis_format_image": "⚠️ Format d'image non pris en charge (JPEG, PNG, GIF ou WEBP).",
   "serveur.jarvis_pas_compris": "Je n'ai pas compris la commande.",
-  "serveur.jarvis_trop_long": "Je n'ai pas pu terminer cette demande en une fois : pouvez-vous la découper ?"
+  "serveur.jarvis_trop_long": "Je n'ai pas pu terminer cette demande en une fois : pouvez-vous la découper ?",
+  "consult.langue_parlee": "Langue parlée pendant la consultation : {langue}",
+  "serveur.alerte_aucune_citation": "L'IA n'a fourni aucune citation : relisez attentivement tout le contenu.",
+  "serveur.alerte_citation_introuvable": "Citation introuvable dans la transcription ({champ}).",
+  "serveur.alerte_diagnostic_sans_citation": "Diagnostic présumé sans citation : vérifiez qu'il a bien été évoqué pendant la consultation.",
+  "serveur.alerte_medicament_hors_base": "Médicament « {nom} » introuvable dans la base officielle : vérifiez le nom (orthographe, produit sans AMM ou conseil sans nom de produit).",
+  "serveur.alerte_medicament_invente": "ALERTE IA : « {nom} » n'a pas été prononcé et n'existe pas dans la base officielle (invention probable).",
+  "serveur.alerte_medicament_non_entendu": "Avertissement : Le médicament « {nom} » n'a pas été entendu dans l'enregistrement vocal.",
+  "serveur.alerte_pharmaco": "🚨 ALERTE PHARMACOLOGIQUE : {texte}",
+  "serveur.analyse_expiree": "L'analyse audio n'a pas abouti dans le délai prévu : supprimez cette consultation et recommencez.",
+  "serveur.analyse_erreur_inattendue": "Erreur inattendue pendant l'analyse.",
+  "serveur.audio_service_indisponible": "Le service d'analyse audio est indisponible : supprimez cette consultation et réessayez."
 }

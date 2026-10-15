@@ -45,7 +45,6 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
 
-    output_language: str = "français"
 
     # IA locale : transcription (faster-whisper)
     whisper_model: str = "small"

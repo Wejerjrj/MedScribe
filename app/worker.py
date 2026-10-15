@@ -7,6 +7,7 @@ from app import audit, llm
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
+from app.i18n import langue_courante, t
 from app.models import Consultation, Doctor
 
 log = logging.getLogger("medscribe.worker")
@@ -23,14 +24,17 @@ celery_app.conf.task_always_eager = get_settings().audio_traitement_local
 def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
     """Transcrit et analyse l'audio dans un processus totalement isolé de l'API."""
     with SessionLocal() as db:
+        # Langue du médecin (étape 11.9) : compte-rendu, alertes et messages d'erreur de cette tâche de fond.
+        doctor = db.get(Doctor, doctor_id)  # ses préférences de rédaction s'appliquent au compte-rendu
+        langue = (doctor.langue if doctor else None) or "fr"
+        jeton = langue_courante.set(langue)
         try:
-            doctor = db.get(Doctor, doctor_id)  # ses préférences de rédaction s'appliquent au compte-rendu
-            ex = llm.extract_from_audio(tmp_path, doctor.prompt_personnalise if doctor else None)
+            ex = llm.extract_from_audio(tmp_path, doctor.prompt_personnalise if doctor else None, langue)
 
             c = db.get(Consultation, cid)
             if c is None or c.status != "processing":
                 return
-            remplir_brouillon(c, ex, llm.dossier_medical(c.patient))
+            remplir_brouillon(c, ex, llm.dossier_medical(c.patient), langue)
 
             audit.log(db, doctor_id, "process_audio", "consultation", c.id)
             db.commit()
@@ -40,8 +44,9 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
             c = db.get(Consultation, cid)
             if c is not None:
                 c.status = "error"
-                c.warnings = [str(e) if isinstance(e, llm.LLMError) else "Erreur inattendue pendant l'analyse."]
+                c.warnings = [str(e) if isinstance(e, llm.LLMError) else t("serveur.analyse_erreur_inattendue")]
                 db.commit()
         finally:
+            langue_courante.reset(jeton)
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)

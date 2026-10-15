@@ -488,5 +488,16 @@
   "serveur.jarvis_document": "I have written the document: {titre}",
   "serveur.jarvis_format_image": "⚠️ Image format not supported (JPEG, PNG, GIF or WEBP).",
   "serveur.jarvis_pas_compris": "I did not understand the request.",
-  "serveur.jarvis_trop_long": "I could not finish this request in one go: could you split it up?"
+  "serveur.jarvis_trop_long": "I could not finish this request in one go: could you split it up?",
+  "consult.langue_parlee": "Language spoken during the consultation: {langue}",
+  "serveur.alerte_aucune_citation": "The AI gave no quotation: review all the content carefully.",
+  "serveur.alerte_citation_introuvable": "Quotation not found in the transcript ({champ}).",
+  "serveur.alerte_diagnostic_sans_citation": "Presumed diagnosis without a quotation: check that it was really mentioned during the consultation.",
+  "serveur.alerte_medicament_hors_base": "Medicine “{nom}” not found in the official database: check the name (spelling, unlicensed product or advice without a product name).",
+  "serveur.alerte_medicament_invente": "AI ALERT: “{nom}” was not said and does not exist in the official database (probably invented).",
+  "serveur.alerte_medicament_non_entendu": "Warning: the medicine “{nom}” was not heard in the voice recording.",
+  "serveur.alerte_pharmaco": "🚨 DRUG SAFETY ALERT: {texte}",
+  "serveur.analyse_expiree": "The audio analysis did not finish in time: delete this consultation and start again.",
+  "serveur.analyse_erreur_inattendue": "Unexpected error during the analysis.",
+  "serveur.audio_service_indisponible": "The audio analysis service is unavailable: delete this consultation and try again."
 }

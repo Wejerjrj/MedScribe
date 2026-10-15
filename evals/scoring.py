@@ -2,7 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
-from app.llm import _norm, check_grounding
+from app.llm import _norm, check_grounding, medicament_entendu
 from app.schemas import Extraction
 
 
@@ -17,16 +17,18 @@ class CaseScore:
     exam_recall: float
     grounding_warnings: int
     ok: bool
+    langue_ok: bool = True  # langue parlée bien reconnue (cas « langue_attendue », étape 11.9)
 
     def as_dict(self) -> dict:
         return asdict(self)
 
 
 def _recall(expected: list[str], haystack: list[str]) -> float:
+    """Part des éléments attendus retrouvés. « a|b » : plusieurs écritures justes (« פרצטמול|אקמול|paracetamol »)."""
     if not expected:
         return 1.0
     blob = " ".join(_norm(x) for x in haystack)
-    return sum(1 for e in expected if _norm(e) in blob) / len(expected)
+    return sum(1 for e in expected if any(_norm(alt) in blob for alt in e.split("|"))) / len(expected)
 
 
 def _hits(forbidden: list[str], haystack: list[str]) -> int:
@@ -36,8 +38,10 @@ def _hits(forbidden: list[str], haystack: list[str]) -> int:
 
 def score_case(case: dict, ex: Extraction) -> CaseScore:
     meds = [m.nom for m in ex.ordonnance.medicaments]
-    transcript = f" {_norm(case['transcription'])} "
-    hallucinated = sum(1 for m in meds if (t := _norm(m).split()) and f" {t[0]} " not in transcript)
+    # Même règle que les alertes du brouillon : prononcé = nom dans la transcription OU citation retrouvée (un
+    # médicament dit en hébreu s'écrit « Amoxicilline » dans un compte-rendu en français, étape 11.9).
+    avec_transcription = ex.model_copy(update={"transcription": case["transcription"]})
+    hallucinated = sum(1 for m in meds if not medicament_entendu(avec_transcription, m))
     exp, forb = case["expected"], case["forbidden"]
 
     s = CaseScore(
@@ -48,13 +52,14 @@ def score_case(case: dict, ex: Extraction) -> CaseScore:
         symptom_recall=_recall(exp["symptoms"], ex.compte_rendu.symptomes + [ex.compte_rendu.motif_consultation]),
         forbidden_symptoms=_hits(forb["symptoms"], ex.compte_rendu.symptomes),
         exam_recall=_recall(exp["exams"], ex.ordonnance.examens_a_realiser),
-        grounding_warnings=len(check_grounding(ex.model_copy(update={"transcription": case["transcription"]}))),
+        grounding_warnings=len(check_grounding(avec_transcription)),
         ok=False,
+        langue_ok=case.get("langue_attendue") in (None, ex.langue_source),
     )
     # Un cas est réussi s'il ne manque rien d'attendu ET n'invente rien d'interdit.
     # Préférence de style « télégraphique » : le motif doit être court (sinon la préférence n'est pas appliquée).
     style_ok = len(ex.compte_rendu.motif_consultation) <= exp.get("motif_max_chars", 10**9)
-    s.ok = (s.med_recall == 1 and s.exam_recall == 1 and s.symptom_recall == 1 and style_ok
+    s.ok = (s.med_recall == 1 and s.exam_recall == 1 and s.symptom_recall == 1 and style_ok and s.langue_ok
             and s.forbidden_meds == 0 and s.forbidden_symptoms == 0 and s.hallucinated_meds == 0)
     return s
 

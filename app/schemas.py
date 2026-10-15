@@ -61,6 +61,7 @@ class Extraction(BaseModel):
     compte_rendu: CompteRendu
     ordonnance: Ordonnance
     extraits: list[Extrait]
+    langue_source: str | None = None  # langue parlée pendant la consultation (code ISO 639-1), étape 11.9
 
 
 # ---------- API ----------
@@ -357,6 +358,7 @@ class ConsultationOut(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     complements: list[Complement] = Field(default_factory=list)
     consentement_id: int | None = None  # PDF de consentement (étape 11.4) : GET /api/fichiers/{id}
+    langue_source: str | None = None  # langue parlée pendant la consultation (étape 11.9)
     model: str
     prompt_version: str
 

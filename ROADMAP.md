@@ -5,7 +5,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **890 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 commencée. **917 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **48/49** sur l'éval complète (15/10, prompt v3.9, dont 5 scénarios multilingues), puis **9/9** sur les documents après correction (v3.10), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
@@ -1027,6 +1027,25 @@ Bloc C — l'IA multilingue et les documents
   compte-rendu et ordonnance rédigés dans la langue du médecin ; citations d'origine vérifiées ; `PROMPT_VERSION`
   incrémentée ; tests ; éval multilingue (consultations en anglais, hébreu, arabe, russe ; payante, coût annoncé)
   et choix du modèle Whisper selon les mesures.
+  Fait (code et tests gratuits) : compte-rendu et ordonnance rédigés dans la langue du MÉDECIN (`build_system_prompt(
+  preferences, langue)` ; le réglage global `OUTPUT_LANGUAGE` est supprimé), noms de médicaments et d'examens écrits
+  comme dans sa langue, citations toujours dans la langue d'origine. Langue parlée : demandée à l'IA
+  (`langue_transcription`, exigée dans le schéma mais tolérée si elle manque : jamais de compte-rendu perdu),
+  conservée (`consultations.langue_source`, migration `d6e7f8a9b0c1` testée, base locale mise à jour après sauvegarde)
+  et affichée sous le titre (« Langue parlée : arabe », nom donné par le navigateur). 🔴 **Défaut de conception
+  évité** : le contrôle « médicament prononcé » cherchait le nom du compte-rendu dans la transcription ; une
+  consultation en hébreu (« אמוקסיצילין ») avec un compte-rendu en français (« Amoxicilline ») aurait affiché « ALERTE
+  IA : invention probable » → la citation du médicament, retrouvée mot pour mot, prouve désormais qu'il a été dit
+  (`medicament_entendu`, utilisé aussi par l'éval). « Non spécifié » reconnu dans les 6 langues (sinon fausse alerte
+  « diagnostic sans citation »). Alertes du brouillon, alerte pharmacologique et erreurs d'analyse dans la langue du
+  médecin, y compris dans la tâche de fond (worker). `PROMPT_VERSION` v3.11. Éval des comptes-rendus : 4 cas ajoutés
+  (hébreu, russe, arabe avec piège de fièvre niée → médecin francophone ; français → médecin réglé en hébreu),
+  langue parlée vérifiée, écritures alternatives (« פרצטמול|אקמול|paracetamol »), barème testé dans les deux sens.
+  27 tests, 917 ✓ ; parcours `consultation_langue_parlee` ; aucune anomalie aux 5 affichages.
+  Limites : la base officielle des médicaments est française (un médicament israélien est signalé « introuvable dans
+  la base officielle ») ; le modèle Whisper `small` n'a pas pu être mesuré en hébreu / arabe / russe (aucun
+  enregistrement réel disponible) : à faire avec de vrais enregistrements (propriétaire).
+  ⏳ **Éval payante en attente de l'accord du propriétaire** : 12 cas × 2 passages × ~0,018 $ ≈ 0,45 $.
 - [ ] **11.10 Jarvis lit les PDF médicaux (D3).** Dépôt du PDF (chat de Jarvis et fiche patient) → extraction
   (type, date, examen, valeurs et normes telles qu'écrites, résumé) → relecture et validation par le médecin →
   section « Documents et résultats » du dossier (PDF ouvrable) ; Jarvis s'en sert ensuite (historique, résumé avant

@@ -147,7 +147,7 @@ def audit_espion(monkeypatch):
 
     appels = []
 
-    def audit(ordonnance, antecedents):
+    def audit(ordonnance, antecedents, langue="fr"):
         appels.append((ordonnance, antecedents))
         return "🚨 ALERTE PHARMACOLOGIQUE : allergie à la pénicilline."
 

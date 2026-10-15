@@ -494,5 +494,16 @@
   "serveur.jarvis_document": "ניסחתי את המסמך: {titre}",
   "serveur.jarvis_format_image": "⚠️ פורמט התמונה אינו נתמך (JPEG, PNG, GIF או WEBP).",
   "serveur.jarvis_pas_compris": "לא הבנתי את הבקשה.",
-  "serveur.jarvis_trop_long": "לא הצלחתי לסיים את הבקשה בבת אחת: אפשר לפצל אותה?"
+  "serveur.jarvis_trop_long": "לא הצלחתי לסיים את הבקשה בבת אחת: אפשר לפצל אותה?",
+  "consult.langue_parlee": "השפה שדוברה בביקור: {langue}",
+  "serveur.alerte_aucune_citation": "הבינה המלאכותית לא סיפקה אף ציטוט: יש לקרוא בעיון את כל התוכן.",
+  "serveur.alerte_citation_introuvable": "הציטוט לא נמצא בתמליל ({champ}).",
+  "serveur.alerte_diagnostic_sans_citation": "אבחנה משוערת ללא ציטוט: יש לוודא שהיא אכן הוזכרה במהלך הביקור.",
+  "serveur.alerte_medicament_hors_base": "התרופה \"{nom}\" לא נמצאה במאגר הרשמי: יש לבדוק את השם (איות, מוצר ללא רישום או המלצה ללא שם מוצר).",
+  "serveur.alerte_medicament_invente": "התרעת בינה מלאכותית: \"{nom}\" לא נאמר ואינו קיים במאגר הרשמי (כנראה הומצא).",
+  "serveur.alerte_medicament_non_entendu": "אזהרה: התרופה \"{nom}\" לא נשמעה בהקלטה.",
+  "serveur.alerte_pharmaco": "🚨 התרעה תרופתית: {texte}",
+  "serveur.analyse_expiree": "ניתוח השמע לא הסתיים בזמן: יש למחוק את הביקור ולהתחיל מחדש.",
+  "serveur.analyse_erreur_inattendue": "שגיאה לא צפויה במהלך הניתוח.",
+  "serveur.audio_service_indisponible": "שירות ניתוח השמע אינו זמין: יש למחוק את הביקור ולנסות שוב."
 }

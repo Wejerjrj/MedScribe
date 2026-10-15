@@ -488,5 +488,16 @@
   "serveur.jarvis_document": "He redactado el documento: {titre}",
   "serveur.jarvis_format_image": "⚠️ Formato de imagen no admitido (JPEG, PNG, GIF o WEBP).",
   "serveur.jarvis_pas_compris": "No he entendido la solicitud.",
-  "serveur.jarvis_trop_long": "No he podido terminar esta solicitud de una vez: ¿puede dividirla?"
+  "serveur.jarvis_trop_long": "No he podido terminar esta solicitud de una vez: ¿puede dividirla?",
+  "consult.langue_parlee": "Idioma hablado durante la consulta: {langue}",
+  "serveur.alerte_aucune_citation": "La IA no ha dado ninguna cita: revise todo el contenido con atención.",
+  "serveur.alerte_citation_introuvable": "Cita no encontrada en la transcripción ({champ}).",
+  "serveur.alerte_diagnostic_sans_citation": "Diagnóstico presuntivo sin cita: compruebe que se mencionó realmente durante la consulta.",
+  "serveur.alerte_medicament_hors_base": "Medicamento «{nom}» no encontrado en la base oficial: compruebe el nombre (ortografía, producto sin autorización o consejo sin nombre de producto).",
+  "serveur.alerte_medicament_invente": "ALERTA IA: «{nom}» no se ha dicho y no existe en la base oficial (probablemente inventado).",
+  "serveur.alerte_medicament_non_entendu": "Aviso: el medicamento «{nom}» no se ha oído en la grabación de voz.",
+  "serveur.alerte_pharmaco": "🚨 ALERTA FARMACOLÓGICA: {texte}",
+  "serveur.analyse_expiree": "El análisis del audio no ha terminado a tiempo: elimine esta consulta y vuelva a empezar.",
+  "serveur.analyse_erreur_inattendue": "Error inesperado durante el análisis.",
+  "serveur.audio_service_indisponible": "El servicio de análisis de audio no está disponible: elimine esta consulta y vuelva a intentarlo."
 }

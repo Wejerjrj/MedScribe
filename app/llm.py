@@ -19,7 +19,7 @@ from app import audit, telephones
 from app.config import FUSEAU, get_settings
 from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
-from app.langues import LANGUE_DEFAUT, NOMS_POUR_JARVIS
+from app.langues import LANGUE_DEFAUT, LANGUES, NOMS_EN_ANGLAIS, NOMS_POUR_JARVIS
 from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
 
@@ -273,14 +273,19 @@ def _arguments_invalides(nom: str, args) -> str | None:
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.10"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.11"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
 
-def _not_specified() -> str:
-    lang = get_settings().output_language.strip().casefold()
-    return "Non spécifié" if lang in {"français", "francais", "french", "fr"} else "Not specified"
+def _not_specified(langue: str = LANGUE_DEFAUT) -> str:
+    """« Non spécifié » dans la langue du compte-rendu (celle du médecin, étape 11.9)."""
+    return traduire("pdf.non_specifie", langue)
+
+
+def _non_specifies() -> set[str]:
+    """« Non spécifié » dans toutes les langues (un diagnostic absent n'appelle pas de citation)."""
+    return {"", _norm("Not specified"), *(_norm(traduire("pdf.non_specifie", code)) for code in LANGUES)}
 
 
 PREFERENCES_MAX = 2000  # caractères
@@ -358,14 +363,22 @@ def bloc_medecin(medecin) -> str:
     )
 
 
-def build_system_prompt(preferences: str | None = None) -> str:
-    s = get_settings()
-    ns = _not_specified()
+def build_system_prompt(preferences: str | None = None, langue: str = LANGUE_DEFAUT) -> str:
+    """Consignes du compte-rendu. Étape 11.9 : rédigé dans la langue du MÉDECIN, quelle que soit la langue parlée
+    pendant la consultation (les citations restent dans la langue d'origine : elles prouvent ce qui a été dit)."""
+    ns = _not_specified(langue)
+    sortie = NOMS_EN_ANGLAIS.get(langue, NOMS_EN_ANGLAIS[LANGUE_DEFAUT]).upper()
     base = f"""You are a medical documentation assistant. You produce a DRAFT clinical report that a physician will review.
 
 OUTPUT RULES
-- The transcription may be in French, English, Russian or Hebrew.
-- Write every free-text field in {s.output_language.upper()}. Only the "citation" values stay in the original language.
+- The transcription may be in any language (often French, Hebrew, Arabic, Russian, English or Spanish), sometimes
+  mixed. Understand it as it was spoken.
+- Write every free-text field in {sortie}, the physician's language, whatever language was spoken. Only the
+  "citation" values stay in the original language.
+- Write drug and exam names the way they are usually written in {sortie} (international name or brand), never
+  invented: the citation proves what was really said.
+- "langue_transcription": the ISO 639-1 code (two lowercase letters, e.g. "fr", "he", "ar") of the main language
+  spoken in the transcription.
 - Use ONLY information explicitly present in the transcription. Never invent anything.
   If a text field has no information, write "{ns}". If a list has no information, leave it empty.
 - "motif_consultation": one clear paragraph (2 to 6 sentences, under 1500 characters) giving the reason for the visit,
@@ -398,11 +411,16 @@ class LLMExtraction(BaseModel):
     compte_rendu: CompteRendu
     ordonnance: Ordonnance
     extraits: list[Extrait]
+    # Langue parlée pendant la consultation (code ISO 639-1), étape 11.9. Exigée dans le schéma envoyé à l'IA (voir
+    # EXTRACTION_SCHEMA), mais tolérée si elle manque : une langue inconnue ne doit jamais faire perdre le compte-rendu.
+    langue_transcription: str = ""
 
 
 # Schéma envoyé à l'API. Les limites de longueur (non supportées par les sorties structurées) deviennent de simples
 # indications pour le modèle ; elles sont appliquées ensuite par _clamp() plutôt que de faire échouer la consultation.
 EXTRACTION_SCHEMA = anthropic.transform_schema(LLMExtraction)
+EXTRACTION_SCHEMA["required"] = [*EXTRACTION_SCHEMA["required"], "langue_transcription"]
+EXTRACTION_SCHEMA["properties"]["langue_transcription"].pop("description", None)  # « {default: } » : sans objet ici
 
 
 class LLMError(Exception):
@@ -456,36 +474,49 @@ def _norm(s: str) -> str:
 
 
 def check_grounding(ex: Extraction) -> list[str]:
+    """Alertes affichées en marge du brouillon, dans la langue de la requête (celle du médecin : brouillon.py)."""
     padded = f" {_norm(ex.transcription)} "
     warnings: list[str] = []
     if not ex.extraits:
-        warnings.append("L'IA n'a fourni aucune citation : relisez attentivement tout le contenu.")
+        warnings.append(traduire("serveur.alerte_aucune_citation"))
     for e in ex.extraits:
         c = _norm(e.citation)
         if not c or f" {c} " not in padded:
-            warnings.append(f"Citation introuvable dans la transcription ({e.champ}).")
+            warnings.append(traduire("serveur.alerte_citation_introuvable", champ=e.champ))
     # Un diagnostic doit être justifié par une phrase réellement prononcée, sinon l'IA l'a peut-être déduit seule.
     diagnostic = _norm(ex.compte_rendu.diagnostic_presume)
-    if diagnostic not in {"", _norm("Non spécifié"), _norm("Not specified")} and not any(
-        e.champ.strip().casefold() == "diagnostic" for e in ex.extraits
-    ):
-        warnings.append("Diagnostic présumé sans citation : vérifiez qu'il a bien été évoqué pendant la consultation.")
+    if diagnostic not in _non_specifies() and not any(e.champ.strip().casefold() == "diagnostic" for e in ex.extraits):
+        warnings.append(traduire("serveur.alerte_diagnostic_sans_citation"))
     for m in ex.ordonnance.medicaments:
-        tokens = _norm(m.nom).split()
-        entendu = bool(tokens) and f" {tokens[0]} " in padded
+        entendu = medicament_entendu(ex, m.nom)
         if not est_medicament_valide(m.nom):
             # Deux situations très différentes pour le médecin : une invention de l'IA (grave) ou un nom réellement
             # prononcé mais absent de la base (orthographe, produit sans AMM, conseil sans nom de produit).
-            if entendu:
-                warnings.append(f"Médicament « {m.nom} » introuvable dans la base officielle : vérifiez le nom "
-                                "(orthographe, produit sans AMM ou conseil sans nom de produit).")
-            else:
-                warnings.append(f"ALERTE IA : « {m.nom} » n'a pas été prononcé et n'existe pas dans la base officielle "
-                                "(invention probable).")
+            warnings.append(traduire("serveur.alerte_medicament_hors_base" if entendu
+                                     else "serveur.alerte_medicament_invente", nom=m.nom))
             continue
         if not entendu:
-            warnings.append(f"Avertissement : Le médicament « {m.nom} » n'a pas été entendu dans l'enregistrement vocal.")
+            warnings.append(traduire("serveur.alerte_medicament_non_entendu", nom=m.nom))
     return warnings
+
+
+def medicament_entendu(ex: Extraction, nom: str) -> bool:
+    """Le médicament a-t-il été prononcé ? Son nom dans la transcription, ou sa citation (« medicament:<nom> »)
+    retrouvée mot pour mot. Étape 11.9 : une consultation en hébreu donne « Amoxicilline » dans un compte-rendu en
+    français et « אמוקסיצילין » dans la transcription ; seule la citation, dans la langue d'origine, le prouve."""
+    padded = f" {_norm(ex.transcription)} "
+    tokens = _norm(nom).split()
+    if not tokens:
+        return False
+    if f" {tokens[0]} " in padded:
+        return True
+    for e in ex.extraits:
+        champ, _, cite = e.champ.partition(":")
+        c = _norm(e.citation)
+        if (champ.strip().casefold() == "medicament" and (_norm(cite).split() or [""])[0] == tokens[0]
+                and c and f" {c} " in padded):
+            return True
+    return False
 
 
 def model_name(ex: Extraction) -> str:
@@ -500,9 +531,9 @@ def _snippet(text: str, limit: int = 140) -> str:
     return cut.rsplit(" ", 1)[0] if " " in cut else cut
 
 
-def _stub(text: str) -> Extraction:
+def _stub(text: str, langue: str = LANGUE_DEFAUT) -> Extraction:
     snippet = _snippet(text)
-    ns = _not_specified()
+    ns = _not_specified(langue)
     ex = Extraction(
         transcription=text,
         compte_rendu=CompteRendu(
@@ -564,15 +595,18 @@ def _parse(raw: str, transcription: str) -> Extraction:
     except (ValueError, TypeError, AttributeError) as e:
         log.warning("Sortie IA invalide : %s", type(e).__name__)
         raise LLMError(traduire("serveur.ia_structure")) from e
+    code = llm_ex.langue_transcription.strip().lower()
     return Extraction(
         transcription=transcription,
         compte_rendu=llm_ex.compte_rendu,
         ordonnance=llm_ex.ordonnance,
         extraits=llm_ex.extraits,
+        langue_source=code if re.fullmatch(r"[a-z]{2,3}", code) else None,  # code invalide : non affiché
     )
 
 
-def _generate_json_claude(transcription: str, preferences: str | None = None) -> tuple[str, str, dict]:
+def _generate_json_claude(transcription: str, preferences: str | None = None,
+                          langue: str = LANGUE_DEFAUT) -> tuple[str, str, dict]:
     """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli, tokens consommés)."""
     log.info("Appel à Claude (extraction)...")
     resp = _ask_claude(
@@ -582,7 +616,7 @@ def _generate_json_claude(transcription: str, preferences: str | None = None) ->
             # Sortie structurée : l'API garantit un JSON conforme au schéma (plus besoin de le demander ni de le nettoyer).
             "format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA},
         },
-        system=build_system_prompt(preferences),
+        system=build_system_prompt(preferences, langue),
         messages=[{"role": "user", "content": f"Transcription:\n{transcription}"}],
     )
     if resp.stop_reason == "max_tokens":
@@ -591,25 +625,26 @@ def _generate_json_claude(transcription: str, preferences: str | None = None) ->
     return _text(resp), resp.model, usage
 
 
-def extract_from_text(transcription: str, preferences: str | None = None) -> Extraction:
+def extract_from_text(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT) -> Extraction:
+    """Compte-rendu rédigé dans `langue` (celle du médecin), quelle que soit la langue de la transcription."""
     settings = get_settings()
     if settings.llm_backend == "stub":
-        return _stub(transcription)
+        return _stub(transcription, langue)
 
-    raw, model, usage = _generate_json_claude(transcription, preferences)
+    raw, model, usage = _generate_json_claude(transcription, preferences, langue)
     ex = _parse(raw, transcription)
     ex._model_used = model
     ex._usage = usage
     return ex
 
 
-def extract_from_audio(path: str, preferences: str | None = None) -> Extraction:
+def extract_from_audio(path: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT) -> Extraction:
     if get_settings().llm_backend == "stub":
-        return _stub("[Mode démo] Le patient se plaint de maux de tête depuis deux jours.")
+        return _stub("[Mode démo] Le patient se plaint de maux de tête depuis deux jours.", langue)
     text = transcrire(path)
     if len(text) < 10:
         raise LLMError(traduire("serveur.aucune_parole"), status=422)
-    return extract_from_text(text, preferences)
+    return extract_from_text(text, preferences, langue)
 
 
 def transcrire(path: str) -> str:
@@ -1623,7 +1658,7 @@ def _executer_commande_copilot(message_medecin: str, db, doctor_id: int | None, 
     return _reponse_jarvis(traduire("serveur.jarvis_trop_long"), actions)
 
 
-def audit_pharmacologique(ordonnance_json: dict, dossier: str) -> str | None:
+def audit_pharmacologique(ordonnance_json: dict, dossier: str, langue: str = LANGUE_DEFAUT) -> str | None:
     """Compare la prescription au dossier du patient (allergies, antécédents, traitements de fond : `dossier_medical`)."""
     medicaments = ordonnance_json.get("medicaments", [])
     if not medicaments or not dossier or dossier.strip().lower() in ["aucun", "ras", "non spécifié"]:
@@ -1637,7 +1672,7 @@ def audit_pharmacologique(ordonnance_json: dict, dossier: str) -> str | None:
         f"avec le dossier de ce patient (allergies, antécédents, traitements de fond) : [{dossier}]. "
         "Détecte UNIQUEMENT les interactions mortelles (y compris avec les traitements de fond), allergies, ou "
         "contre-indications majeures. "
-        "S'il y a un danger grave, explique-le en une phrase courte. "
+        f"S'il y a un danger grave, explique-le en une phrase courte, en {NOMS_POUR_JARVIS.get(langue, 'français')}. "
         "S'il n'y a aucun danger majeur, réponds STRICTEMENT 'RAS'."
     )
     
@@ -1650,7 +1685,7 @@ def audit_pharmacologique(ordonnance_json: dict, dossier: str) -> str | None:
         resultat = _text(resp)
         # Comparaison exacte : un « RAS » contenu dans un mot (« bras », « trastuzumab »...) ne doit pas masquer une alerte.
         if resultat and resultat.strip(" .!").upper() != "RAS":
-            return f"🚨 ALERTE PHARMACOLOGIQUE : {resultat}"
+            return traduire("serveur.alerte_pharmaco", langue, texte=resultat)
     except LLMError as e:
         log.error("Audit pharmacologique impossible : %s", e)
 

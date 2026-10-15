@@ -500,5 +500,16 @@
   "serveur.jarvis_document": "Я составил документ: {titre}",
   "serveur.jarvis_format_image": "⚠️ Формат изображения не поддерживается (JPEG, PNG, GIF или WEBP).",
   "serveur.jarvis_pas_compris": "Я не понял запрос.",
-  "serveur.jarvis_trop_long": "Не удалось выполнить запрос за один раз: можете разбить его на части?"
+  "serveur.jarvis_trop_long": "Не удалось выполнить запрос за один раз: можете разбить его на части?",
+  "consult.langue_parlee": "Язык консультации: {langue}",
+  "serveur.alerte_aucune_citation": "ИИ не привёл ни одной цитаты: внимательно проверьте всё содержание.",
+  "serveur.alerte_citation_introuvable": "Цитата не найдена в расшифровке ({champ}).",
+  "serveur.alerte_diagnostic_sans_citation": "Предварительный диагноз без цитаты: проверьте, что он действительно прозвучал на консультации.",
+  "serveur.alerte_medicament_hors_base": "Препарат «{nom}» не найден в официальной базе: проверьте название (написание, незарегистрированный препарат или совет без названия препарата).",
+  "serveur.alerte_medicament_invente": "ТРЕВОГА ИИ: «{nom}» не прозвучал и отсутствует в официальной базе (вероятно, выдуман).",
+  "serveur.alerte_medicament_non_entendu": "Внимание: препарат «{nom}» не прозвучал в аудиозаписи.",
+  "serveur.alerte_pharmaco": "🚨 ФАРМАКОЛОГИЧЕСКАЯ ТРЕВОГА: {texte}",
+  "serveur.analyse_expiree": "Анализ аудио не завершился вовремя: удалите эту консультацию и начните заново.",
+  "serveur.analyse_erreur_inattendue": "Непредвиденная ошибка во время анализа.",
+  "serveur.audio_service_indisponible": "Служба анализа аудио недоступна: удалите эту консультацию и повторите попытку."
 }

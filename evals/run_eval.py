@@ -42,9 +42,9 @@ def run(repeat: int = 1, extractor=None, only: list[str] | None = None) -> dict:
     for _ in range(repeat):
         for case in cases:
             try:
-                # Préférences de rédaction du médecin, si le cas en définit (règlent la forme, jamais le contenu).
-                prefs = case.get("preferences")
-                ex = extractor(case["transcription"], prefs) if prefs else extractor(case["transcription"])
+                # Préférences de rédaction (la forme, jamais le contenu) et langue du médecin (celle du compte-rendu,
+                # étape 11.9 ; français par défaut), si le cas en définit.
+                ex = extractor(case["transcription"], case.get("preferences"), case.get("langue", "fr"))
             except llm.LLMError as e:
                 failures += 1
                 details.append({"id": case["id"], "erreur": str(e)})

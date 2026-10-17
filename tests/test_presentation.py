@@ -52,7 +52,7 @@ def test_no_false_or_unproven_claim(faux):
     assert faux.lower() not in HTML.lower()
 
 
-@pytest.mark.parametrize("pas_encore", ["Zikaron", "signature", "קופת חולים", "mode Manuel", "historique des modifications",
+@pytest.mark.parametrize("pas_encore", ["Zikaron", "signature", "קופת חולים", "historique des modifications",
                                         "résumé médical en PDF", "nouveau design", "envoi réel des SMS"])
 def test_what_does_not_exist_yet_is_only_announced_as_coming(pas_encore):
     """Ce qui n'est pas encore fait n'est cité que dans « En préparation » (à déplacer quand l'étape est faite)."""

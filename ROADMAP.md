@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.4** (mode « Manuel » à la place de « Fichier audio » et « Texte ») ; 12.2 et 12.3 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.5** (« Modifier » une consultation, même validée, avec historique) ; 12.2 à 12.4 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1315,8 +1315,21 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   qui n'existe pas encore SEULEMENT dans « En préparation » (prouvé : « Zikaron » glissé dans Jarvis → test rouge),
   PDF à jour. À la fin de chaque étape concernée : déplacer la fonction de « En préparation » vers sa section et
   reconstruire le PDF.
-- [ ] **12.4 Mode « Manuel » (R7).** « Fichier audio » et « Texte » retirés ; « Manuel » : raison choisie (refus du patient
+- [x] **12.4 Mode « Manuel » (R7).** « Fichier audio » et « Texte » retirés ; « Manuel » : raison choisie (refus du patient
   / problème technique), PDF de consentement qui dit la vraie raison, consultation vide que le médecin remplit.
+  Fait (17/10) : fiche patient avec deux onglets, « Enregistrer » et « Manuel » (en Manuel, la phrase de consentement
+  et « Générer le compte-rendu » disparaissent). `POST /api/patients/{id}/consultations/manuelle` (`raison` :
+  `refus` | `technique`) : brouillon vide `source = "manuel"`, rien d'enregistré ni d'envoyé à l'IA, PDF « Consultation
+  sans enregistrement » (`consentement.sans_enregistrement`, `pdf.render_sans_enregistrement`) qui écrit la vraie
+  raison, rangé à la place du consentement ; journal `sans_enregistrement` + `create_manuelle`. Page de consultation :
+  « Notes de la consultation » écrites par le médecin (refusées pour une consultation enregistrée : sa transcription
+  est ce qui a été dit), « Rédigée par le médecin : pas de contrôle de l'IA », bouton « Sans enregistrement » ; PDF
+  du compte-rendu « rédigé par le praticien » (plus « avec l'assistance d'une IA ») ; validation refusée sans motif.
+  La route « texte » reste côté serveur (tests, évals) mais n'est plus proposée au médecin. Démo : une consultation
+  manuelle (patiente qui a refusé l'enregistrement). PDF de vente : le mode Manuel passe de « En préparation » à la
+  page de l'écoute. 13 tests (`test_consultation_manuelle.py`). Aperçu : un clic se perdait parce que le script
+  cliquait sur l'ancienne fiche encore affichée pendant le chargement de la nouvelle (défaut du script, pas de
+  l'application) ; corrigé. 1276 tests ; aperçu sans anomalie.
 - [ ] **12.5 « Modifier » une consultation, même validée, avec historique (R6).** Compte-rendu, ordonnance et
   transcription corrigeables ; chaque ancienne version gardée et visible (date, heure).
 - [ ] **12.6 « Résumé médical (PDF) » pour le patient (R10).** Remplace « Exporter » (JSON) : identité, allergies,

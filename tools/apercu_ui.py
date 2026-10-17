@@ -222,6 +222,9 @@ def _parcours(page, url: str):
 
     def patient():
         page.evaluate("location.hash = '#/'")
+        # L'accueil d'abord : sinon « Nouvelle consultation » peut être trouvé sur l'ANCIENNE fiche, encore affichée
+        # pendant que la nouvelle se charge, et le clic suivant se perd quand elle la remplace (vu à l'étape 12.4).
+        page.wait_for_selector("text=Prochains rendez-vous")
         page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
         page.wait_for_selector("text=Nouvelle consultation")
 
@@ -349,6 +352,23 @@ def _parcours(page, url: str):
         page.locator("dialog.large button", has_text="Envoyer au patient").click()
         page.wait_for_selector("dialog.large", state="detached")
         page.wait_for_selector(".messages >> text=קיבלנו את התוצאות שלך")  # la fiche est redessinée après l'envoi
+
+    def manuel():
+        """Étape 12.4 : onglet « Manuel » (le consentement et « Générer » disparaissent) : la raison à choisir."""
+        patient()
+        page.locator(".tabs button", has_text="Manuel").click()
+        page.wait_for_selector("text=Pourquoi sans enregistrement ?")
+        if page.is_visible("#consent"):
+            raise RuntimeError("le consentement à l'enregistrement reste affiché en mode Manuel")
+
+    def manuel_consultation():
+        """« Problème technique » → « Commencer la consultation » → brouillon vide avec « Notes de la consultation »,
+        sans « contrôles de l'IA »."""
+        page.check("#m-technique")
+        page.locator("button", has_text="Commencer la consultation").click()
+        page.wait_for_selector("#c-notes")
+        page.wait_for_selector("text=pas de contrôle de l'IA")
+        page.fill("#c-notes", "Patient venu pour une toux ; réseau coupé dans le cabinet.")
 
     def documents():
         """Étape 11.10 : « Ajouter un PDF » sur la fiche → lecture (IA simulée) → fenêtre de relecture : alerte,
@@ -1011,7 +1031,8 @@ def _parcours(page, url: str):
             ("patient", patient), ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
             ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("sms_accord", sms_accord),
-            ("rappel_sms", rappel_sms), ("message_resultats", message_resultats),
+            ("rappel_sms", rappel_sms), ("manuel", manuel), ("manuel_consultation", manuel_consultation),
+            ("message_resultats", message_resultats),
             ("message_resultats_envoye", message_resultats_envoye),
             ("documents", documents),
             ("document_valide", document_valide), ("document_ferme", document_ferme),

@@ -1535,20 +1535,39 @@ async function viewPatient(main, id) {
     } catch (e) { flash(msg, e.message, "err"); return false; }
   };
 
+  const raisonRefus = h("input", { type: "radio", name: "m-raison", id: "m-refus", checked: true });
+  const raisonTechnique = h("input", { type: "radio", name: "m-raison", id: "m-technique" });
+  const msgManuel = h("p", { class: "msg", role: "alert" });
+  const commencer = h("button", { class: "btn", type: "button", onclick: async () => {
+    commencer.disabled = true;
+    try {
+      const c = await api(avecFuseau(`/patients/${id}/consultations/manuelle`), { method: "POST",
+        json: { raison: raisonRefus.checked ? "refus" : "technique" } });
+      location.hash = "#/c/" + c.id;
+    } catch (e) { flash(msgManuel, e.message, "err"); commencer.disabled = false; }
+  } }, tr("patient.manuel_commencer"));
+  // Bouton « Générer le compte-rendu » : seulement pour l'enregistrement (le consentement aussi).
+  const ligneGo = h("div", { class: "row", style: "margin-top:.6rem" }, go);
   const panes = {
     rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext, enregistre: true } : null),
       consentOk, recueillirConsentement),
-    file: h("div", {}, h("input", { type: "file", accept: ".mp3,.wav,.m4a,.webm,.ogg,.mp4,.flac,audio/*", "aria-label": tr("patient.onglet_fichier"),
-      onchange: (e) => { const f = e.target.files[0]; setPending(f ? { kind: "audio", blob: f, name: f.name } : null); } })),
-    text: h("div", {}, h("label", { for: "t-text" }, tr("patient.transcription")),
-      h("textarea", { id: "t-text", rows: 6, oninput: (e) => setPending(e.target.value.trim().length >= 10 ? { kind: "text", text: e.target.value } : null) })),
+    // Étape 12.4 : « Fichier audio » et « Texte » retirés à la demande du propriétaire. « Manuel » : le patient refuse
+    // l'enregistrement, ou un problème technique l'empêche ; rien n'est enregistré, le médecin rédige lui-même et le PDF
+    // rangé au dossier dit la vraie raison.
+    manuel: h("div", { class: "manuel" }, h("p", { class: "who" }, tr("patient.manuel_aide")),
+      h("fieldset", { class: "choix-resultats" }, h("legend", {}, tr("patient.manuel_raison")),
+        h("div", { class: "case-a-cocher" }, raisonRefus, h("label", { for: "m-refus" }, tr("patient.manuel_refus"))),
+        h("div", { class: "case-a-cocher" }, raisonTechnique,
+          h("label", { for: "m-technique" }, tr("patient.manuel_technique")))),
+      commencer, msgManuel),
   };
-  const labels = { rec: tr("patient.onglet_enregistrer"), file: tr("patient.onglet_fichier"), text: tr("patient.onglet_texte") };
+  const labels = { rec: tr("patient.onglet_enregistrer"), manuel: tr("patient.onglet_manuel") };
   const tabs = h("div", { class: "tabs", role: "tablist" });
   const show = (key) => {
     setPending(null);
     if (key !== "rec") panes.rec.reset();
     for (const [k, el] of Object.entries(panes)) el.hidden = k !== key;
+    consentBloc.hidden = ligneGo.hidden = key === "manuel"; // sans enregistrement : rien à consentir ni à générer
     tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === key)));
   };
   for (const k of Object.keys(panes)) tabs.append(h("button", { type: "button", role: "tab", "data-k": k, onclick: () => show(k) }, labels[k]));
@@ -1558,24 +1577,19 @@ async function viewPatient(main, id) {
     go.disabled = true; flash(msg, tr("patient.analyse"));
     try {
       let c;
-      if (pending.kind === "text") {
-        c = await api(avecFuseau(`/patients/${id}/consultations/text`), { method: "POST",
-          json: { transcription: pending.text, consentement: consent.value } });
-      } else {
-        const fd = new FormData(); fd.append("audio", pending.blob, pending.name);
-        fd.append("consentement", consent.value); // vérifié et journalisé par le serveur (étape 7.9)
-        // Enregistré ici : PDF de consentement du démarrage. Fichier importé : le serveur le crée maintenant.
-        if (pending.enregistre && consentementPdf && consentementPdf.nom === consent.value) {
-          fd.append("consentement_id", consentementPdf.id);
-        }
-        c = await api(avecFuseau(`/patients/${id}/consultations/audio`), { method: "POST", form: fd });
-        while (c.status === "processing") {
-          await new Promise((r) => setTimeout(r, 2500));
-          if (!stillHere()) return; 
-          c = await api(`/consultations/${c.id}`);
-        }
-        if (c.status === "error") throw new Error((c.warnings && c.warnings[0]) || tr("patient.audio_echec"));
+      const fd = new FormData(); fd.append("audio", pending.blob, pending.name);
+      fd.append("consentement", consent.value); // vérifié et journalisé par le serveur (étape 7.9)
+      // PDF de consentement recueilli au démarrage de l'enregistrement (sinon, le serveur en crée un maintenant).
+      if (pending.enregistre && consentementPdf && consentementPdf.nom === consent.value) {
+        fd.append("consentement_id", consentementPdf.id);
       }
+      c = await api(avecFuseau(`/patients/${id}/consultations/audio`), { method: "POST", form: fd });
+      while (c.status === "processing") {
+        await new Promise((r) => setTimeout(r, 2500));
+        if (!stillHere()) return;
+        c = await api(`/consultations/${c.id}`);
+      }
+      if (c.status === "error") throw new Error((c.warnings && c.warnings[0]) || tr("patient.audio_echec"));
       if (stillHere()) location.hash = "#/c/" + c.id;
     } catch (err) {
       // Le consentement a pu être rattaché à une tentative en erreur : un nouvel essai en recevra un neuf du serveur.
@@ -1616,8 +1630,7 @@ async function viewPatient(main, id) {
     h("div", { class: "fiche" },
       h("div", {},
         h("section", { class: "panel" }, h("h3", {}, tr("patient.nouvelle_consultation")),
-          tabs, panes.rec, panes.file, panes.text, consentBloc,
-          h("div", { class: "row", style: "margin-top:.6rem" }, go), msg),
+          tabs, panes.rec, panes.manuel, consentBloc, ligneGo, msg),
         h("section", { class: "panel" }, h("h3", {}, tr("patient.historique")),
           p.consultations.length
             ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {},
@@ -1992,11 +2005,16 @@ async function viewConsultation(main, id) {
 
   const locked = c.status === "validated";
   const cr = c.compte_rendu, od = c.ordonnance;
+  // Consultation sans enregistrement (étape 12.4) : le médecin écrit lui-même ses notes ; l'IA n'a rien rédigé.
+  const manuel = c.source === "manuel";
+  const notes = manuel ? h("textarea", { id: "c-notes", rows: 6, maxLength: 50000, dir: "auto", readOnly: locked,
+    value: c.transcription || "" }) : null;
   const msg = h("p", { class: "msg", role: "status" });
   const clean = () => ({
     compte_rendu: { ...cr, symptomes: cr.symptomes.map((s) => s.trim()).filter(Boolean) },
     ordonnance: { ...od, medicaments: od.medicaments.filter((m) => m.nom.trim()).map((m) => ({ nom: m.nom.trim(), posologie: m.posologie.trim() })),
       examens_a_realiser: od.examens_a_realiser.map((s) => s.trim()).filter(Boolean) },
+    ...(manuel ? { transcription: notes.value } : {}),
   });
   const save = async () => { c = normaliserConsultation(await api("/consultations/" + id, { method: "PATCH", json: clean() })); };
 
@@ -2025,15 +2043,18 @@ async function viewConsultation(main, id) {
         h("div", { class: "page-head" },
           h("div", {}, h("h1", {}, tr("consult.titre", { date: fmtDate(c.created_at) })),
             // Étape 11.9 : langue parlée pendant la consultation (le compte-rendu est rédigé dans celle du médecin).
-            c.langue_source && h("p", { class: "who" }, tr("consult.langue_parlee", { langue: nomLangue(c.langue_source) }))),
+            c.langue_source && h("p", { class: "who" }, tr("consult.langue_parlee", { langue: nomLangue(c.langue_source) })),
+            manuel && h("p", { class: "who" }, tr("consult.manuelle"))),
           h("div", { class: "row" },
             // Étape 11.4 : PDF du consentement recueilli au démarrage (absent pour les consultations d'avant).
             c.consentement_id && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",
               title: tr("consult.consentement_titre"), "aria-label": tr("consult.consentement_ouvrir"),
               onclick: () => ouvrirPdf(`/fichiers/${c.consentement_id}`, `consentement_${id}.pdf`)
-                .catch((e) => flash(msg, e.message, "err")) }, tr("consult.consentement")),
+                .catch((e) => flash(msg, e.message, "err")) },
+              manuel ? tr("consult.sans_enregistrement") : tr("consult.consentement")),
             h("span", { class: "tag " + c.status }, locked ? tr("consult.validee_le", { date: fmtDate(c.validated_at) })
               : tr("consult.a_relire")))),
+        manuel && field(tr("consult.notes"), notes, "c-notes"),
         h("h3", { class: "section" }, tr("consult.compte_rendu")),
         textField(tr("consult.motif"), cr, "motif_consultation", locked, "c-motif"),
         // Ancien champ (comptes-rendus d'avant l'étape 7.2) : affiché seulement s'il existe ; le dossier patient le remplace.
@@ -2046,7 +2067,7 @@ async function viewConsultation(main, id) {
         textField(tr("consult.recommandations"), od, "recommandations_generales", locked, "c-reco"),
         locked && complementsField(c),
         // dir="auto" : la transcription garde le sens de sa langue (français dans une page en hébreu...).
-        c.transcription && h("details", {}, h("summary", {}, tr("consult.transcription")),
+        !manuel && c.transcription && h("details", {}, h("summary", {}, tr("consult.transcription")),
           h("div", { class: "transcript", dir: "auto" }, c.transcription)),
         // Barre d'actions collante (étape 8.1) : toujours visible pendant la relecture d'un long compte-rendu.
         h("div", { class: "barre-actions" }, h("div", { class: "row" }, buttons, h("button", { class: "btn danger", onclick: async () => {
@@ -2056,8 +2077,9 @@ async function viewConsultation(main, id) {
           catch (e) { flash(msg, e.message, "err"); }
         } }, locked ? tr("consult.archiver") : tr("commun.supprimer"))), msg)),
       h("aside", { class: "margin", "aria-label": tr("consult.controles") },
-        h("h3", {}, tr("consult.controles")), warnings,
-        h("p", { class: "who" }, tr("consult.genere_par", { modele: c.model || "?", version: c.prompt_version || "?" })))));
+        h("h3", {}, tr("consult.controles")),
+        manuel ? h("p", { class: "who" }, tr("consult.manuelle_controles"))
+          : [warnings, h("p", { class: "who" }, tr("consult.genere_par", { modele: c.model || "?", version: c.prompt_version || "?" }))])));
 
   return c.patient_id;
 }

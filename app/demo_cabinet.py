@@ -393,6 +393,11 @@ def remplir(db: Session) -> None:
         if d is ARCHIVEE:
             p.archived_at = instant(100, 18)
 
+    # Consultation sans enregistrement (étape 12.4) : une patiente anxieuse a refusé d'être enregistrée.
+    _manuelle(db, doc, patients["Laurent"], instant(150, 11, ouvre=True), "refus",
+              "Patiente stressée par son travail, sommeil toujours difficile. Préfère ne pas être enregistrée.",
+              "Suivi de l'anxiété", ["Insomnie"], "Trouble anxieux généralisé, amélioration partielle")
+
     for nom, jours, motif, plainte in BROUILLONS:
         _consultation(db, doc, patients[nom], instant(jours, 9, 35 if jours == 0 else 10), motif, [], "Non spécifié",
                       [], [], "", plainte, None, statut="draft")
@@ -437,6 +442,21 @@ def remplir(db: Session) -> None:
         m.created_at, rdv.rappel_pour = veille, rdv.debut
     db.commit()
     rappels.envoyer_rappels(db, maintenant)
+
+
+def _manuelle(db, doc, p, debut, raison, notes, motif, symptomes, diagnostic) -> Consultation:
+    """Consultation sans enregistrement (étape 12.4) : notes écrites par le médecin, PDF qui dit la vraie raison."""
+    c = Consultation(patient_id=p.id, source="manuel", status="validated", created_at=debut,
+                     validated_at=debut + timedelta(minutes=25), transcription=notes,
+                     compte_rendu={"motif_consultation": motif, "symptomes": symptomes, "diagnostic_presume": diagnostic},
+                     ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
+                     warnings=[], model="", prompt_version="")
+    db.add(c)
+    db.flush()
+    f = consentement.sans_enregistrement(db, doc, p, raison, debut.astimezone(FUSEAU))
+    f.created_at = debut
+    consentement.lier(f, c)
+    return c
 
 
 def _consultation(db, doc, p, debut, motif, symptomes, diagnostic, medicaments, examens, reco, plainte, complement,

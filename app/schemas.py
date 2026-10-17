@@ -389,6 +389,14 @@ class ConsultationOut(BaseModel):
 class ConsultationUpdate(BaseModel):
     compte_rendu: CompteRenduOut  # un ancien brouillon garde son champ « antécédents »
     ordonnance: Ordonnance
+    # Notes écrites par le médecin d'une consultation SANS enregistrement (étape 12.4) ; refusées pour une consultation
+    # enregistrée, dont la transcription est ce qui a été dit.
+    transcription: str | None = Field(default=None, max_length=50000)
+
+
+class ManuelleIn(BaseModel):
+    """Consultation sans enregistrement (étape 12.4) : la vraie raison, écrite dans le PDF rangé au dossier."""
+    raison: Literal["refus", "technique"]
 
 
 # ---------- Agenda (phase 9) ----------

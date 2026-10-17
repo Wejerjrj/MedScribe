@@ -182,6 +182,25 @@ def _construire(story: list, titre: str) -> bytes:
     return buf.getvalue()
 
 
+def render_sans_enregistrement(doctor: Doctor, patient: Patient, raison: str, moment: datetime) -> bytes:
+    """Consultation sans enregistrement (étape 12.4), rangée à la place du consentement : la VRAIE raison (refus du
+    patient ou problème technique). En français, comme le consentement (texte provisoire, à faire valider)."""
+    st = _styles("fr")
+    fuseau = getattr(moment.tzinfo, "key", None) or str(moment.tzinfo)
+    pourquoi = {"refus": "le patient a refusé que la consultation soit enregistrée.",
+                "technique": "un problème technique a empêché l'enregistrement de la consultation."}[raison]
+    story = _entete(st, doctor, patient, moment.strftime("%d/%m/%Y"))
+    story += [_p("Consultation sans enregistrement", st["h1"]), Spacer(1, 8),
+              _p(f"Raison indiquée par le Dr {doctor.full_name} : {pourquoi}", st["body"]),
+              _p("Aucun enregistrement audio n'a été réalisé. Les notes et le compte-rendu de cette consultation sont "
+                 "rédigés par le médecin lui-même.", st["body"]),
+              _p(f"Le {moment:%d/%m/%Y} à {moment:%H:%M} (heure {fuseau}), sur le poste du Dr {doctor.full_name}.",
+                 st["body"]),
+              Spacer(1, 16), HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
+              _p("Modèle provisoire en attente de validation juridique. Document généré par MedScribe.", st["small"])]
+    return _construire(story, "Consultation sans enregistrement")
+
+
 def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> bytes:
     """kind = 'cr' (compte-rendu, dossier) ou 'ordonnance' (remis au patient). Langue : celle du médecin."""
     langue = doctor.langue or "fr"
@@ -218,7 +237,8 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
     fait = (t("pdf.fait_a", langue, ville=_iso(doctor.ville), date=_iso(when)) if doctor.ville
             else t("pdf.le", langue, date=_iso(when)))
     story += [Spacer(1, 30), _p(fait, body)]
-    story += _signature(st, t("pdf.mention_ia", langue))
+    # Consultation sans enregistrement (étape 12.4) : écrite par le médecin, le PDF ne parle pas d'IA.
+    story += _signature(st, t("pdf.mention_manuel" if getattr(c, "source", None) == "manuel" else "pdf.mention_ia", langue))
     return _construire(story, f"{kind} {patient.nom}")
 
 

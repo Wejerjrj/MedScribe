@@ -42,6 +42,7 @@ def test_a_busy_practice_is_created(cabinet):
     assert compter(Patient, Patient.archived_at.is_not(None)) == 1  # un patient parti (archivé)
     assert compter(Consultation, Consultation.status == "validated") >= 40
     assert compter(Consultation, Consultation.status == "draft") >= 2
+    assert compter(Consultation, Consultation.source == "manuel") == 1  # sans enregistrement (étape 12.4)
     assert compter(Tache) >= 6 and compter(Tache, Tache.faite_le.is_not(None)) >= 1
     assert compter(Fichier, Fichier.categorie == "document", Fichier.statut == "valide") >= 3
     assert compter(Fichier, Fichier.categorie == "document", Fichier.statut == "a_relire") == 1

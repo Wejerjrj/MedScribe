@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app import fichiers
 from app.i18n import ErreurApi
 from app.models import Consultation, Doctor, Fichier, Patient
-from app.pdf import render_consentement
+from app.pdf import render_consentement, render_sans_enregistrement
 
 VERSION_TEXTE = "v1-provisoire"
 # Lue à l'écran sous « Démarrer l'enregistrement » (app.js, PHRASE_CONSENTEMENT : test de synchronisation) et
@@ -83,6 +83,14 @@ def rattacher(db: Session, doctor: Doctor, patient: Patient, consentement_id: in
     if datetime.now(UTC) - cree > VALIDITE:
         raise ErreurApi(422, INUTILISABLE)
     return f
+
+
+def sans_enregistrement(db: Session, doctor: Doctor, patient: Patient, raison: str, moment: datetime) -> Fichier:
+    """Consultation « Manuel » (étape 12.4) : PDF qui dit la vraie raison (refus du patient / problème technique),
+    rangé dans le dossier à la place du consentement (l'appelant le lie à la consultation et fait le commit)."""
+    pdf = render_sans_enregistrement(doctor, patient, raison, moment)
+    return fichiers.enregistrer(db, doctor.id, patient, pdf, f"sans_enregistrement_{moment:%Y-%m-%d_%H%M}.pdf",
+                                "consentement")
 
 
 def lier(f: Fichier, c: Consultation) -> None:

@@ -24,6 +24,7 @@ from app.schemas import (
     ConsultationUpdate,
     Extraction,
     FichierOut,
+    ManuelleIn,
     SuppressionOut,
     TextIn,
 )
@@ -95,6 +96,25 @@ def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db
     # Style et langue du médecin (étape 11.9) : compte-rendu rédigé dans SA langue, quelle que soit celle parlée.
     ex = _llm_call(llm.extract_from_text, body.transcription, doctor.prompt_personnalise, doctor.langue)
     return _store(db, doctor, patient, ex, "texte", body.consentement, moment)
+
+
+@router.post("/patients/{patient_id}/consultations/manuelle", status_code=201, response_model=ConsultationOut)
+def create_manuelle(patient_id: int, body: ManuelleIn, db: Session = Depends(get_db),
+                    doctor: Doctor = Depends(current_doctor), fuseau: ZoneInfo = Depends(fuseau_medecin)):
+    """« Manuel » (étape 12.4) : le patient refuse l'enregistrement, ou un problème technique l'empêche. Rien n'est
+    enregistré ni envoyé à l'IA : brouillon vide que le médecin rédige lui-même, et PDF qui dit la vraie raison."""
+    patient = get_patient_or_404(db, doctor, patient_id)
+    c = Consultation(patient_id=patient.id, source="manuel", status="draft", transcription="",
+                     compte_rendu={"motif_consultation": "", "symptomes": [], "diagnostic_presume": ""},
+                     ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
+                     warnings=[], model="", prompt_version="")
+    db.add(c)
+    db.flush()
+    consentement.lier(consentement.sans_enregistrement(db, doctor, patient, body.raison, agenda.maintenant(fuseau)), c)
+    audit.log(db, doctor.id, "sans_enregistrement", "consultation", c.id)
+    audit.log(db, doctor.id, "create_manuelle", "consultation", c.id)
+    db.commit()
+    return c
 
 
 @router.post("/patients/{patient_id}/consentements", status_code=201, response_model=FichierOut)
@@ -193,6 +213,10 @@ def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depend
                         doctor: Doctor = Depends(current_doctor)):
     c = _get_consultation(db, doctor, cid)
     _require_editable(c)
+    if body.transcription is not None:
+        if c.source != "manuel":  # ce qui a été dit et transcrit ne se réécrit pas ici
+            raise ErreurApi(422, "serveur.transcription_non_modifiable")
+        c.transcription = body.transcription  # notes du médecin (consultation sans enregistrement, étape 12.4)
     c.compte_rendu = body.compte_rendu.model_dump(exclude_none=True)  # pas de champ « antécédents » vide
     c.ordonnance = body.ordonnance.model_dump()
     # La validation passe uniquement par POST /consultations/{id}/validate (verrouillage + mémoire patient).
@@ -207,6 +231,8 @@ def validate_consultation(cid: int, db: Session = Depends(get_db), doctor: Docto
     if c.status == "validated":
         raise ErreurApi(409, "serveur.deja_validee")
     _require_editable(c)
+    if not (c.compte_rendu or {}).get("motif_consultation", "").strip():  # consultation manuelle laissée vide
+        raise ErreurApi(422, "serveur.motif_requis")
     c.status, c.validated_at = "validated", datetime.now(UTC)
     audit.log(db, doctor.id, "validate", "consultation", c.id)
     db.commit()

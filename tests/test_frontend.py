@@ -63,12 +63,13 @@ def test_consent_is_the_patient_typing_their_full_name():
 def test_consent_is_a_short_sentence_below_the_recorder():
     """Étape 11.2 : le consentement n'est plus un gros bloc en tête de « Nouvelle consultation » mais une phrase
     juridique (provisoire, à valider par un avocat) sous « Démarrer l'enregistrement », avec le nom du patient dessous.
-    Il reste commun aux trois façons de créer la consultation (enregistrement, fichier, texte)."""
+    Étape 12.4 : seul l'enregistrement en a besoin (le mode « Manuel » n'enregistre rien et cache ce bloc)."""
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     debut = source.index("async function viewPatient(")
     corps = source[debut:source.index("\n}\n", debut)]
     panneau = corps[corps.index('tr("patient.nouvelle_consultation")'):corps.index('tr("patient.historique")')]
-    assert panneau.index("panes.text") < panneau.index("consentBloc") < panneau.index("go)")
+    assert panneau.index("panes.manuel") < panneau.index("consentBloc") < panneau.index("ligneGo")
+    assert 'consentBloc.hidden = ligneGo.hidden = key === "manuel"' in corps
     assert "Je consens" in source and "PHRASE_CONSENTEMENT" in corps
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]

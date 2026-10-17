@@ -27,6 +27,8 @@ class Doctor(Base):
     ville: Mapped[str | None] = mapped_column(String(100))
     telephone: Mapped[str | None] = mapped_column(String(30))
     numero_am: Mapped[str | None] = mapped_column(String(9))  # identifiant Assurance Maladie (facultatif)
+    # Israël (étape 12.9) : numéro de licence du ministère de la Santé (מ.ר.), imprimé à la place du RPPS.
+    numero_licence: Mapped[str | None] = mapped_column(String(10))
     # Photo de profil : JPEG 256 px ré-encodé par app/photos.py (jamais le fichier envoyé tel quel).
     photo: Mapped[bytes | None] = mapped_column(LargeBinary)
     # Signature (étape 12.7) : PNG transparent nettoyé par app/signatures.py, chiffré, apposé sur ses PDF. Différée :
@@ -83,6 +85,10 @@ class Patient(Base):
     sexe: Mapped[str | None] = mapped_column(String(1))  # « F » | « M » (état civil)
     # Dossier médical permanent (étape 7.2) : tout est chiffré ; la consultation ne garde que le jour même.
     numero_secu: Mapped[str | None] = mapped_column(EncryptedText)  # NIR, 15 caractères, clé vérifiée
+    # Israël (étape 12.9) : carte d'identité (ת״ז, 9 chiffres, chiffre de contrôle vérifié) et caisse maladie
+    # (קופת חולים : « clalit », « maccabi », « meuhedet », « leumit »), chiffrées comme le NIR.
+    numero_identite: Mapped[str | None] = mapped_column(EncryptedText)
+    caisse_maladie: Mapped[str | None] = mapped_column(EncryptedText)
     allergies: Mapped[str | None] = mapped_column(EncryptedText)
     antecedents: Mapped[str | None] = mapped_column(EncryptedText)
     traitements_fond: Mapped[str | None] = mapped_column(EncryptedText)

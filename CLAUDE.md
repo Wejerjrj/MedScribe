@@ -68,7 +68,9 @@ Ce que fait l'application, et où :
 - **Pays du cabinet** (étape 12.8, `app/pays.py`, `doctors.pays`) : « IL » (proposé à l'inscription) ou « FR »
   (comptes d'avant, démo, évals, tests : `PROFIL` a `pays: FR`). Il fixe le fuseau (`pays.appliquer`), le format du
   code postal, le pays proposé pour les téléphones (`paysDuCabinet()` dans `app.js`) et les SMS ne partent que vers
-  les numéros de ce pays (`sms.verifier_destinataire(patient, doctor)`).
+  les numéros de ce pays (`sms.verifier_destinataire(patient, doctor)`). Identifiants (12.9) : licence (מ.ר.) du
+  médecin en Israël, RPPS / n° AM en France (PDF, Jarvis, profil) ; patient : ת״ז (`schemas.tz_valide`) et caisse
+  maladie en Israël, NIR en France.
 - **Téléphones** (`app/telephones.py`, `phonenumbers`) : pays choisi + numéro → E.164, refusé s'il n'existe pas
   pour ce pays ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
   jamais enregistré ; Jarvis doit écrire l'indicatif (+33, +972...).

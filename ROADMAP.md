@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.9** (Israël : carte d'identité ת״ז, caisse maladie, numéro de licence du médecin) ; 12.2 à 12.8 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.10** (Israël : base officielle des médicaments, éval payante au coût annoncé) ; 12.2 à 12.9 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -215,8 +215,21 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   sont un cabinet parisien (`PROFIL` avec `pays: FR`). 22 tests (`test_pays.py`). Reste pour 12.9 : RPPS et n° AM
   sont français (affichés aussi à un médecin israélien, facultatifs) ; un patient créé par l'API sans pays de
   téléphone est toujours lu en France (l'interface envoie toujours le pays, Jarvis doit écrire l'indicatif).
-- [ ] **12.9 Israël : patients et médecin.** Carte d'identité (ת״ז, chiffre de contrôle vérifié), caisse maladie
+- [x] **12.9 Israël : patients et médecin.** Carte d'identité (ת״ז, chiffre de contrôle vérifié), caisse maladie
   (קופת חולים), numéro de licence du médecin.
+  Fait (18/10) : patient : `numero_identite` (ת״ז : espaces et tirets acceptés, complété à 9 chiffres, chiffre de
+  contrôle vérifié par `schemas.tz_valide`, `serveur.tz_invalide`) et `caisse_maladie` (Clalit, Maccabi, Meuhedet,
+  Leumit), chiffrés comme le NIR ; médecin : `numero_licence` (מ.ר., « 12345 » ou « 1-12345 », 4 à 7 chiffres,
+  facultatif comme le RPPS, `serveur.licence_invalide`). Migration `f4a5b6c7d8e9`. L'interface suit le pays du
+  cabinet : profil avec la licence en Israël, RPPS et n° AM en France (ceux de l'autre pays cachés, désactivés,
+  gardés) ; dossier patient avec ת״ז et caisse en Israël, NIR en France (un champ déjà rempli reste affiché) ;
+  fiche qui les montre. PDF (compte-rendu, ordonnance, documents de Jarvis, résumé médical) : licence au lieu du
+  RPPS pour un cabinet israélien ; « ת״ז … — כללית » sous le nom du patient (ordonnance en hébreu vérifiée à l'œil).
+  Jarvis : « N° de licence (Israël) » dans ses informations du médecin (certificats), RPPS en France. 16 textes
+  dans les 6 langues. PDF de vente : ת״ז, caisse et licence sortent de « En préparation » (mots hébreux isolés :
+  « קופת חולים » se coupait en fin de ligne avec la parenthèse du mauvais côté). Aperçu : parcours
+  « dossier_israel ». 28 tests (`test_israel.py`). À confirmer par un médecin israélien : le format exact du
+  numéro de licence (accepté : 4 à 7 chiffres, préfixe « 1- » possible) et s'il doit devenir obligatoire.
 - [ ] **12.10 Israël : médicaments.** Base officielle du ministère de la Santé israélien (vérification des ordonnances,
   autocomplétion, alertes de l'IA) ; éval payante (coût annoncé).
 - [ ] **12.11 Israël : consentement, PDF et mentions légales en hébreu** (textes PROVISOIRES à faire relire par un

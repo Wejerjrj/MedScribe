@@ -76,6 +76,8 @@ class ProfilIn(BaseModel):
     rpps: str | None = Field(default=None, pattern=r"^\d{11}$")
     # Identifiant Assurance Maladie : 9 caractères, dont le département en tête (2A / 2B pour la Corse).
     numero_am: str | None = Field(default=None, pattern=r"^(\d{2}|2[AB])\d{7}$")
+    # Israël (étape 12.9) : licence du ministère de la Santé (מ.ר.), « 12345 » ou « 1-12345 ».
+    numero_licence: str | None = Field(default=None, max_length=10)
     adresse_cabinet: str = Field(min_length=3, max_length=300)
     code_postal: str = Field(max_length=7)  # 5 chiffres en France, 7 en Israël : vérifié avec le pays ci-dessous
     ville: str = Field(min_length=1, max_length=100)
@@ -85,13 +87,20 @@ class ProfilIn(BaseModel):
     # avec le pays du compte).
     pays: Literal[PAYS_CABINET] | None = None
 
-    @field_validator("full_name", "specialty", "rpps", "numero_am", "adresse_cabinet", "code_postal", "ville",
-                     "telephone", mode="before")
+    @field_validator("full_name", "specialty", "rpps", "numero_am", "numero_licence", "adresse_cabinet", "code_postal",
+                     "ville", "telephone", mode="before")
     @classmethod
     def _sans_espaces_autour(cls, v):
         """Espaces retirés champ par champ (pas via la config du modèle : RegisterIn en hérite, et le mot de passe ne
         doit jamais être modifié). Champ vide = non renseigné (refusé s'il est obligatoire)."""
         return (v.strip() or None) if isinstance(v, str) else v
+
+    @field_validator("numero_licence")
+    @classmethod
+    def _licence(cls, v):
+        if v is not None and not re.fullmatch(r"(\d{1,2}-)?\d{4,7}", v):
+            raise ValueError(t("serveur.licence_invalide"))
+        return v
 
     @model_validator(mode="after")
     def _code_postal_et_telephone(self):
@@ -142,6 +151,7 @@ class DoctorOut(BaseModel):
     specialty: str
     rpps: str | None
     numero_am: str | None = None
+    numero_licence: str | None = None  # étape 12.9
     adresse_cabinet: str | None = None
     code_postal: str | None = None
     ville: str | None = None
@@ -231,6 +241,18 @@ def nir_valide(nir: str) -> bool:
     return 97 - nombre % 97 == int(nir[13:])
 
 
+def tz_valide(numero: str) -> bool:
+    """Carte d'identité israélienne (ת״ז) : 9 chiffres (zéros de tête souvent omis), le dernier est un chiffre de
+    contrôle : chiffres multipliés tour à tour par 1 et 2, chiffres des produits additionnés, total multiple de 10."""
+    if not re.fullmatch(r"\d{1,9}", numero) or not int(numero):
+        return False
+    total = sum(sum(divmod(int(c) * (1 + i % 2), 10)) for i, c in enumerate(numero.zfill(9)))
+    return total % 10 == 0
+
+
+CAISSES_MALADIE = ("clalit", "maccabi", "meuhedet", "leumit")  # les 4 קופות חולים
+
+
 class PatientIn(BaseModel):
     """Dossier patient PERMANENT (étape 7.2) : identité et informations médicales durables. La consultation, elle,
     ne garde que ce qui concerne le jour même."""
@@ -239,6 +261,8 @@ class PatientIn(BaseModel):
     date_naissance: date | None = None
     sexe: Literal["F", "M"] | None = None
     numero_secu: str | None = None  # espaces acceptés à la saisie, retirés ; clé vérifiée
+    numero_identite: str | None = None  # ת״ז (12.9) : espaces et tirets acceptés, complété à 9 chiffres, vérifié
+    caisse_maladie: Literal[CAISSES_MALADIE] | None = None
     telephone: str | None = Field(default=None, max_length=40)  # enregistré au format international (11.5)
     telephone_pays: str | None = PAYS_TELEPHONE
     adresse: str | None = Field(default=None, max_length=300)
@@ -259,6 +283,21 @@ class PatientIn(BaseModel):
         if v is not None and not date(1900, 1, 1) <= v <= date.today():
             raise ValueError(t("serveur.naissance_invalide"))
         return v
+
+    @field_validator("numero_identite", mode="before")
+    @classmethod
+    def _tz(cls, v):
+        if v is None or not str(v).strip():
+            return None
+        numero = re.sub(r"[\s-]+", "", str(v))
+        if not tz_valide(numero):
+            raise ValueError(t("serveur.tz_invalide"))
+        return numero.zfill(9)
+
+    @field_validator("caisse_maladie", mode="before")
+    @classmethod
+    def _caisse_vide(cls, v):
+        return v or None  # « » du formulaire = non renseignée
 
     @field_validator("numero_secu", mode="before")
     @classmethod

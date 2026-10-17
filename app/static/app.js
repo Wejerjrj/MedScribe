@@ -236,19 +236,30 @@ function champsProfil(d) {
     ville: input({ autocomplete: "address-level2", required: true, maxLength: 100 }, d.ville),
     rpps: input({ inputMode: "numeric", pattern: "[0-9]{11}", maxLength: 11, title: tr("profil.rpps_aide") }, d.rpps),
     numero_am: input({ pattern: "([0-9]{2}|2[ABab])[0-9]{7}", maxLength: 9, title: tr("profil.am_aide") }, d.numero_am),
+    numero_licence: input({ pattern: "([0-9]{1,2}-)?[0-9]{4,7}", maxLength: 10, title: tr("profil.licence_aide") },
+      d.numero_licence),
   };
   const tel = champTelephone("pf-tel", d.telephone_infos, d.telephone, { required: true });
   const pays = h("select", { required: true,
-    onchange: () => { formatCodePostal(); tel.proposerPays(pays.value); } },
+    onchange: () => { suivrePays(); tel.proposerPays(pays.value); } },
   PAYS_CABINET.map((code) => h("option", { value: code }, nomPays(code))));
   pays.value = d.pays || paysDuCabinet();
+  // Identifiants du pays (étape 12.9) : licence (מ.ר.) en Israël, RPPS et n° AM en France. Ceux de l'autre pays sont
+  // cachés et désactivés (pas contrôlés par le navigateur), mais gardés tels quels sur le compte.
+  const idFrance = h("div", { class: "grid2" }, field(tr("profil.rpps"), inputs.rpps, "pf-rpps"),
+    field(tr("profil.am"), inputs.numero_am, "pf-am"));
+  const idIsrael = h("div", {}, field(tr("profil.licence"), inputs.numero_licence, "pf-licence"));
   // Code postal : 7 chiffres en Israël (מיקוד), 5 en France.
-  const formatCodePostal = () => {
+  const suivrePays = () => {
     const israel = pays.value === "IL";
     Object.assign(inputs.code_postal, { pattern: israel ? "[0-9]{7}" : "[0-9]{5}", maxLength: israel ? 7 : 5,
       title: israel ? tr("profil.code_postal_aide_il") : tr("profil.code_postal_aide") });
+    idFrance.hidden = israel;
+    idIsrael.hidden = !israel;
+    inputs.rpps.disabled = inputs.numero_am.disabled = israel;
+    inputs.numero_licence.disabled = !israel;
   };
-  formatCodePostal();
+  suivrePays();
   const valeurs = () => {
     const v = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value.trim() || null]));
     if (v.numero_am) v.numero_am = v.numero_am.toUpperCase(); // 2A / 2B (Corse)
@@ -263,8 +274,7 @@ function champsProfil(d) {
     h("div", { class: "grid2" }, field(tr("profil.code_postal"), inputs.code_postal, "pf-cp"),
       field(tr("profil.ville"), inputs.ville, "pf-ville")),
     h("div", {}, h("label", { for: "pf-tel" }, tr("profil.telephone")), tel.el),
-    h("div", { class: "grid2" }, field(tr("profil.rpps"), inputs.rpps, "pf-rpps"),
-      field(tr("profil.am"), inputs.numero_am, "pf-am")));
+    idFrance, idIsrael);
   return { champs, valeurs };
 }
 
@@ -1222,6 +1232,13 @@ function choix(options, valeur) {
   return el;
 }
 
+// Caisses maladie israéliennes (קופות חולים, étape 12.9), dans la langue de l'interface.
+const CAISSES_MALADIE = ["clalit", "maccabi", "meuhedet", "leumit"];
+function nomCaisse(code) {
+  return { clalit: tr("caisse.clalit"), maccabi: tr("caisse.maccabi"), meuhedet: tr("caisse.meuhedet"),
+    leumit: tr("caisse.leumit") }[code] || code;
+}
+
 function formulairePatient(main, patient) {
   const p = patient || {};
   const texte = (props, valeur) => h("input", { type: "text", value: valeur || "", ...props });
@@ -1234,6 +1251,9 @@ function formulairePatient(main, patient) {
     sexe: choix(sexes(), p.sexe),
     numero_secu: texte({ maxLength: 21, inputMode: "numeric", placeholder: "1 85 05 78 006 084 91",
       title: tr("dossier.nir_aide") }, p.numero_secu),
+    numero_identite: texte({ maxLength: 12, inputMode: "numeric", title: tr("dossier.tz_aide") }, p.numero_identite),
+    caisse_maladie: choix([["", tr("dossier.caisse_vide")], ...CAISSES_MALADIE.map((code) => [code, nomCaisse(code)])],
+      p.caisse_maladie),
     medecin_traitant: texte({ maxLength: 200 }, p.medecin_traitant),
     adresse: texte({ maxLength: 300 }, p.adresse),
     allergies: zone(tr("dossier.allergies_exemple"), p.allergies),
@@ -1252,6 +1272,15 @@ function formulairePatient(main, patient) {
     const v = el.value.trim();
     return [k, !v ? null : el.type === "number" ? Number(v) : v];
   })), ...tel.valeurs(), sms_accepte: sms.checked, langue_messages: langueMessages.value || null });
+  // Identifiants du pays du cabinet (étape 12.9) : ת״ז et caisse maladie en Israël, NIR en France ; un champ déjà
+  // rempli reste toujours affiché (les champs non affichés renvoient leur valeur telle quelle).
+  const israel = paysDuCabinet() === "IL";
+  const identifiants = [
+    ...(!israel || p.numero_secu ? [field(tr("dossier.nir"), f.numero_secu, "p-nir")] : []),
+    ...(israel || p.numero_identite || p.caisse_maladie ? [h("div", { class: "grid2" },
+      field(tr("dossier.tz"), f.numero_identite, "p-tz"), field(tr("dossier.caisse"), f.caisse_maladie, "p-caisse"))]
+      : []),
+  ];
   const msg = h("p", { class: "msg", role: "alert" });
   const retour = patient ? "#/p/" + patient.id : "#/";
   // « Retour » seulement pour un dossier existant. Jamais « patient && h(...) » ici : append() écrirait « null ».
@@ -1279,7 +1308,7 @@ function formulairePatient(main, patient) {
     h("div", { class: "grid2" }, field(tr("dossier.nom"), f.nom, "p-nom"), field(tr("dossier.prenom"), f.prenom, "p-prenom")),
     h("div", { class: "grid2" }, field(tr("dossier.naissance"), f.date_naissance, "p-dn"),
       field(tr("dossier.sexe"), f.sexe, "p-sexe")),
-    field(tr("dossier.nir"), f.numero_secu, "p-nir"),
+    ...identifiants,
     h("div", { class: "grid2" }, h("div", {}, h("label", { for: "p-tel" }, tr("dossier.telephone")), tel.el),
       field(tr("dossier.medecin_traitant"), f.medecin_traitant, "p-mt")),
     field(tr("dossier.adresse"), f.adresse, "p-adresse"),
@@ -1329,7 +1358,8 @@ function resumeDossier(p) {
     [tr("dossier.poids_taille"), [p.poids_kg && tr("dossier.kg", { n: p.poids_kg }),
       p.taille_cm && tr("dossier.cm", { n: p.taille_cm }), imc && tr("dossier.imc", { n: imc })].filter(Boolean).join(" · ")],
     [tr("dossier.groupe"), p.groupe_sanguin], [tr("dossier.medecin_traitant"), p.medecin_traitant],
-    [tr("dossier.nir"), p.numero_secu],
+    [tr("dossier.nir"), p.numero_secu], [tr("dossier.tz"), p.numero_identite],
+    [tr("dossier.caisse"), p.caisse_maladie && nomCaisse(p.caisse_maladie)],
     [tr("dossier.sms"), p.sms_accepte ? tr("dossier.sms_oui", { date: fmtJourInstant(p.sms_accepte_le),
       langue: nomLangue(p.langue_messages || langue) }) : tr("dossier.sms_non")],
   ].filter(([, v]) => v);

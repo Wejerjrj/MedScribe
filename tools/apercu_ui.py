@@ -508,6 +508,19 @@ def _parcours(page, url: str):
         page.locator(".fiche-actions .btn", has_text="עריכת התיק").click()
         page.wait_for_selector("text=פרטים אישיים")
 
+    def dossier_israel():
+        """Étape 12.9 : nouveau dossier dans un cabinet israélien (pays changé dans le navigateur seulement : le
+        cabinet de l'aperçu reste en France) → ת״ז et caisse maladie à la place du n° de sécurité sociale."""
+        page.evaluate("me.pays = 'IL'; location.hash = '#/new'")
+        page.wait_for_selector("#p-tz")
+        page.wait_for_selector("#p-caisse >> text=כללית", state="attached")
+        if page.locator("#p-nir").count():
+            raise RuntimeError("n° de sécurité sociale français proposé dans un cabinet israélien")
+
+    def dossier_israel_fin():
+        page.evaluate("me.pays = 'FR'")
+        return "ignorer"
+
     def consultation_hebreu():
         """Étape 11.8d : écran de consultation en hébreu (compte-rendu, ordonnance, contrôles de l'IA)."""
         page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
@@ -1118,6 +1131,7 @@ def _parcours(page, url: str):
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
+            ("dossier_israel", dossier_israel), ("dossier_israel_fin", dossier_israel_fin),
             ("consultation_hebreu", consultation_hebreu), ("consultation_langue_parlee", consultation_langue_parlee),
             ("document_hebreu", document_hebreu),
             ("document_hebreu_ferme", document_hebreu_ferme),

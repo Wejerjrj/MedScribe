@@ -166,9 +166,14 @@ def _styles(langue: str = "fr") -> dict:
 def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> list:
     """En-tête du cabinet (profil du médecin, étape 7.4) puis patient et date. Champs absents (anciens comptes) omis."""
     langue = st["langue"]
-    identifiants = [doctor.specialty and _iso(doctor.specialty),
-                    doctor.rpps and t("pdf.rpps", langue, numero=_iso(doctor.rpps)),
-                    doctor.numero_am and t("pdf.am", langue, numero=_iso(doctor.numero_am))]
+    # Identifiants du pays du cabinet (étape 12.9) : licence en Israël, RPPS et n° AM en France.
+    if doctor.pays == "IL":
+        identifiants = [doctor.specialty and _iso(doctor.specialty),
+                        doctor.numero_licence and t("pdf.licence", langue, numero=_iso(doctor.numero_licence))]
+    else:
+        identifiants = [doctor.specialty and _iso(doctor.specialty),
+                        doctor.rpps and t("pdf.rpps", langue, numero=_iso(doctor.rpps)),
+                        doctor.numero_am and t("pdf.am", langue, numero=_iso(doctor.numero_am))]
     adresse = (_iso(f"{doctor.adresse_cabinet}, {doctor.code_postal} {doctor.ville}")
                if doctor.adresse_cabinet and doctor.code_postal and doctor.ville else None)
     cabinet = [adresse, doctor.telephone and t("pdf.tel", langue, numero=_iso(telephones.affiche(doctor.telephone)))]
@@ -183,6 +188,12 @@ def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> lis
                      else t("pdf.naissance_inconnue", langue))
         story.append(_p(t("pdf.patient", langue, patient=_iso(f"{patient.nom.upper()} {patient.prenom}"),
                           naissance=_iso(naissance), date=_iso(when)), st["body"]))
+        caisse = {"clalit": t("caisse.clalit", langue), "maccabi": t("caisse.maccabi", langue),
+                  "meuhedet": t("caisse.meuhedet", langue), "leumit": t("caisse.leumit", langue)}
+        israel = [patient.numero_identite and t("pdf.tz", langue, numero=_iso(patient.numero_identite)),
+                  caisse.get(patient.caisse_maladie)]  # étape 12.9 : ת״ז et קופת חולים
+        if any(israel):
+            story.append(_p(" — ".join(filter(None, israel)), st["small"]))
     return [*story, Spacer(1, 14)]
 
 

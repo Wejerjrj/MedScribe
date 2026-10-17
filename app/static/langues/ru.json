@@ -630,5 +630,21 @@
   "consult.sans_enregistrement": "Без записи",
   "serveur.motif_requis": "Укажите хотя бы причину консультации перед подтверждением.",
   "serveur.transcription_non_modifiable": "Расшифровку записанной консультации здесь изменить нельзя.",
-  "pdf.mention_manuel": "Документ составлен врачом. Не заменяет официальный подписанный рецепт."
+  "pdf.mention_manuel": "Документ составлен врачом. Не заменяет официальный подписанный рецепт.",
+  "consult.modifier": "Изменить",
+  "consult.modification_aide": "Исправление подтверждённой консультации: текущая версия сохранится в истории.",
+  "consult.raison_modification": "Причина изменения (необязательно)",
+  "consult.raison_exemple": "Напр.: ИИ неправильно расслышал название препарата",
+  "consult.enregistrer_modification": "Сохранить изменение",
+  "consult.historique": {
+    "one": "История изменений ({n})",
+    "few": "История изменений ({n})",
+    "many": "История изменений ({n})",
+    "other": "История изменений ({n})"
+  },
+  "consult.version_du": "Версия заменена {date}",
+  "consult.modifiee_le": "Изменена {date}",
+  "serveur.modification_brouillon": "Консультация ещё не подтверждена: измените её напрямую.",
+  "serveur.versions_max": "Слишком много изменений этой консультации (не более {max}).",
+  "pdf.modifie_le": "Изменено {date}."
 }

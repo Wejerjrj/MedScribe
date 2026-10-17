@@ -618,5 +618,19 @@
   "consult.sans_enregistrement": "Sin grabación",
   "serveur.motif_requis": "Escriba al menos el motivo de la consulta antes de validarla.",
   "serveur.transcription_non_modifiable": "La transcripción de una consulta grabada no se modifica aquí.",
-  "pdf.mention_manuel": "Documento redactado por el profesional. No sustituye a una receta oficial firmada."
+  "pdf.mention_manuel": "Documento redactado por el profesional. No sustituye a una receta oficial firmada.",
+  "consult.modifier": "Modificar",
+  "consult.modification_aide": "Corrección de una consulta validada: la versión actual se conservará en el historial.",
+  "consult.raison_modification": "Motivo del cambio (opcional)",
+  "consult.raison_exemple": "Ej.: la IA entendió mal el nombre del medicamento",
+  "consult.enregistrer_modification": "Guardar el cambio",
+  "consult.historique": {
+    "one": "Historial de cambios ({n})",
+    "other": "Historial de cambios ({n})"
+  },
+  "consult.version_du": "Versión sustituida el {date}",
+  "consult.modifiee_le": "Modificada el {date}",
+  "serveur.modification_brouillon": "Esta consulta aún no está validada: modifíquela directamente.",
+  "serveur.versions_max": "Demasiados cambios en esta consulta ({max} como máximo).",
+  "pdf.modifie_le": "Modificado el {date}."
 }

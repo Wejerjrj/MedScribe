@@ -618,5 +618,19 @@
   "consult.sans_enregistrement": "Sans enregistrement",
   "serveur.motif_requis": "Écrivez au moins le motif de la consultation avant de la valider.",
   "serveur.transcription_non_modifiable": "La transcription d'une consultation enregistrée ne se modifie pas ici.",
-  "pdf.mention_manuel": "Document rédigé par le praticien. Ne remplace pas une ordonnance officielle signée."
+  "pdf.mention_manuel": "Document rédigé par le praticien. Ne remplace pas une ordonnance officielle signée.",
+  "consult.modifier": "Modifier",
+  "consult.modification_aide": "Correction d'une consultation validée : la version actuelle sera gardée dans l'historique.",
+  "consult.raison_modification": "Raison de la modification (facultatif)",
+  "consult.raison_exemple": "Ex. : l'IA a mal entendu le nom du médicament",
+  "consult.enregistrer_modification": "Enregistrer la modification",
+  "consult.historique": {
+    "one": "Historique des modifications ({n})",
+    "other": "Historique des modifications ({n})"
+  },
+  "consult.version_du": "Version remplacée le {date}",
+  "consult.modifiee_le": "Modifiée le {date}",
+  "serveur.modification_brouillon": "Cette consultation n'est pas encore validée : modifiez-la directement.",
+  "serveur.versions_max": "Trop de modifications sur cette consultation ({max} au plus).",
+  "pdf.modifie_le": "Modifié le {date}."
 }

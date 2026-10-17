@@ -527,7 +527,7 @@ async function route() {
   let active = null;
   try {
     if (kind === "p") active = await viewPatient(stage, +id);
-    else if (kind === "c") active = await viewConsultation(stage, +id);
+    else if (kind === "c") active = await viewConsultation(stage, +id, location.hash.split("/")[3] === "modifier");
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
     else if (kind === "reglages") await viewReglages(stage);
@@ -1967,13 +1967,16 @@ function normaliserConsultation(c) {
   c.ordonnance = c.ordonnance || {};
   c.warnings = c.warnings || [];
   c.complements = c.complements || [];
+  c.versions = c.versions || [];
   c.compte_rendu.symptomes = c.compte_rendu.symptomes || [];
   c.ordonnance.medicaments = c.ordonnance.medicaments || [];
   c.ordonnance.examens_a_realiser = c.ordonnance.examens_a_realiser || [];
   return c;
 }
 
-async function viewConsultation(main, id) {
+// `modification` (étape 12.5) : consultation VALIDÉE rouverte pour une correction (#/c/<id>/modifier) ; la version
+// actuelle part dans l'historique, rien n'est perdu.
+async function viewConsultation(main, id, modification = false) {
   let c = normaliserConsultation(await api("/consultations/" + id));
 
   if (c.status === "processing") {
@@ -2003,27 +2006,43 @@ async function viewConsultation(main, id) {
     return c.patient_id;
   }
 
-  const locked = c.status === "validated";
+  const corrige = modification && c.status === "validated";
+  const locked = c.status === "validated" && !corrige;
   const cr = c.compte_rendu, od = c.ordonnance;
   // Consultation sans enregistrement (étape 12.4) : le médecin écrit lui-même ses notes ; l'IA n'a rien rédigé.
   const manuel = c.source === "manuel";
   const notes = manuel ? h("textarea", { id: "c-notes", rows: 6, maxLength: 50000, dir: "auto", readOnly: locked,
     value: c.transcription || "" }) : null;
+  // Correction (12.5) : la transcription d'une consultation enregistrée aussi (« l'IA a mal entendu »), et la raison.
+  const transcriptionCorrigee = corrige && !manuel ? h("textarea", { id: "c-transcription", rows: 6, maxLength: 50000,
+    dir: "auto", value: c.transcription || "" }) : null;
+  const raison = corrige ? h("input", { type: "text", maxLength: 300, placeholder: tr("consult.raison_exemple") }) : null;
   const msg = h("p", { class: "msg", role: "status" });
   const clean = () => ({
     compte_rendu: { ...cr, symptomes: cr.symptomes.map((s) => s.trim()).filter(Boolean) },
     ordonnance: { ...od, medicaments: od.medicaments.filter((m) => m.nom.trim()).map((m) => ({ nom: m.nom.trim(), posologie: m.posologie.trim() })),
       examens_a_realiser: od.examens_a_realiser.map((s) => s.trim()).filter(Boolean) },
     ...(manuel ? { transcription: notes.value } : {}),
+    ...(transcriptionCorrigee ? { transcription: transcriptionCorrigee.value } : {}),
   });
   const save = async () => { c = normaliserConsultation(await api("/consultations/" + id, { method: "PATCH", json: clean() })); };
 
-  const buttons = locked
-    ? [["cr", "compte-rendu", tr("consult.pdf_cr")], ["ordonnance", "ordonnance", tr("consult.pdf_ordonnance")]].map(([kind, file, label]) =>
+  const buttons = corrige
+    ? [h("button", { class: "btn", onclick: async () => {
+        try {
+          await api(`/consultations/${id}/modification`, { method: "POST", json: { ...clean(), raison: raison.value.trim() || null } });
+          location.hash = "#/c/" + id;
+        } catch (e) { flash(msg, e.message, "err"); }
+      } }, tr("consult.enregistrer_modification")),
+       h("button", { class: "btn ghost", type: "button", onclick: () => { location.hash = "#/c/" + id; } }, tr("commun.annuler"))]
+    : locked
+    ? [...[["cr", "compte-rendu", tr("consult.pdf_cr")], ["ordonnance", "ordonnance", tr("consult.pdf_ordonnance")]].map(([kind, file, label]) =>
         h("button", { class: "btn", onclick: async () => {
           try { download(await api(`/consultations/${id}/pdf?kind=${kind}`, { blob: true }), `${file}_${id}.pdf`); }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, label))
+        } }, label)),
+       h("button", { class: "btn ghost", type: "button", id: "c-modifier", onclick: () => { location.hash = `#/c/${id}/modifier`; } },
+         tr("consult.modifier"))]
     : [h("button", { class: "btn ghost", onclick: async () => { try { await save(); flash(msg, tr("consult.enregistre"), "ok"); } catch (e) { flash(msg, e.message, "err"); } } }, tr("commun.enregistrer")),
        h("button", { class: "btn", onclick: async () => {
          if (!confirm(tr("consult.valider_confirmation"))) return;
@@ -2044,7 +2063,9 @@ async function viewConsultation(main, id) {
           h("div", {}, h("h1", {}, tr("consult.titre", { date: fmtDate(c.created_at) })),
             // Étape 11.9 : langue parlée pendant la consultation (le compte-rendu est rédigé dans celle du médecin).
             c.langue_source && h("p", { class: "who" }, tr("consult.langue_parlee", { langue: nomLangue(c.langue_source) })),
-            manuel && h("p", { class: "who" }, tr("consult.manuelle"))),
+            manuel && h("p", { class: "who" }, tr("consult.manuelle")),
+            c.modifiee_le && h("p", { class: "who" }, tr("consult.modifiee_le", { date: fmtDate(c.modifiee_le) })),
+            corrige && h("p", { class: "note" }, tr("consult.modification_aide"))),
           h("div", { class: "row" },
             // Étape 11.4 : PDF du consentement recueilli au démarrage (absent pour les consultations d'avant).
             c.consentement_id && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",
@@ -2052,8 +2073,9 @@ async function viewConsultation(main, id) {
               onclick: () => ouvrirPdf(`/fichiers/${c.consentement_id}`, `consentement_${id}.pdf`)
                 .catch((e) => flash(msg, e.message, "err")) },
               manuel ? tr("consult.sans_enregistrement") : tr("consult.consentement")),
-            h("span", { class: "tag " + c.status }, locked ? tr("consult.validee_le", { date: fmtDate(c.validated_at) })
+            h("span", { class: "tag " + c.status }, c.status === "validated" ? tr("consult.validee_le", { date: fmtDate(c.validated_at) })
               : tr("consult.a_relire")))),
+        corrige && field(tr("consult.raison_modification"), raison, "c-raison"),
         manuel && field(tr("consult.notes"), notes, "c-notes"),
         h("h3", { class: "section" }, tr("consult.compte_rendu")),
         textField(tr("consult.motif"), cr, "motif_consultation", locked, "c-motif"),
@@ -2067,10 +2089,12 @@ async function viewConsultation(main, id) {
         textField(tr("consult.recommandations"), od, "recommandations_generales", locked, "c-reco"),
         locked && complementsField(c),
         // dir="auto" : la transcription garde le sens de sa langue (français dans une page en hébreu...).
-        !manuel && c.transcription && h("details", {}, h("summary", {}, tr("consult.transcription")),
+        transcriptionCorrigee && field(tr("consult.transcription"), transcriptionCorrigee, "c-transcription"),
+        historiqueVersions(c),
+        !manuel && !corrige && c.transcription && h("details", {}, h("summary", {}, tr("consult.transcription")),
           h("div", { class: "transcript", dir: "auto" }, c.transcription)),
         // Barre d'actions collante (étape 8.1) : toujours visible pendant la relecture d'un long compte-rendu.
-        h("div", { class: "barre-actions" }, h("div", { class: "row" }, buttons, h("button", { class: "btn danger", onclick: async () => {
+        h("div", { class: "barre-actions" }, h("div", { class: "row" }, buttons, !corrige && h("button", { class: "btn danger", onclick: async () => {
           // Validée = dossier médical : archivée (conservée, restaurable). Brouillon : supprimé définitivement.
           if (!confirm(locked ? tr("consult.archiver_confirmation") : tr("consult.supprimer_brouillon"))) return;
           try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
@@ -2082,6 +2106,25 @@ async function viewConsultation(main, id) {
           : [warnings, h("p", { class: "who" }, tr("consult.genere_par", { modele: c.model || "?", version: c.prompt_version || "?" }))])));
 
   return c.patient_id;
+}
+
+// Versions remplacées d'une consultation corrigée après validation (étape 12.5), la plus récente d'abord : ce qui
+// était écrit avant chaque correction, avec la date et la raison. Lecture seule.
+function historiqueVersions(c) {
+  if (!c.versions.length) return null;
+  const ligne = (libelle, valeur) => valeur ? h("p", {}, h("strong", {}, libelle + " : "), h("span", { dir: "auto" }, valeur)) : null;
+  return h("details", { class: "historique-versions" },
+    h("summary", {}, tr("consult.historique", { n: c.versions.length })),
+    [...c.versions].reverse().map((v) => h("div", { class: "version" },
+      h("p", { class: "who" }, tr("consult.version_du", { date: fmtDate(v.remplacee_le) }),
+        v.raison ? h("span", { dir: "auto" }, " · " + v.raison) : null),
+      ligne(tr("consult.motif"), v.compte_rendu.motif_consultation),
+      ligne(tr("consult.symptomes"), (v.compte_rendu.symptomes || []).join(", ")),
+      ligne(tr("consult.diagnostic"), v.compte_rendu.diagnostic_presume),
+      ligne(tr("consult.ordonnance"), (v.ordonnance.medicaments || []).map((m) => `${m.nom} (${m.posologie})`).join(" ; ")),
+      ligne(tr("consult.examens"), (v.ordonnance.examens_a_realiser || []).join(", ")),
+      ligne(tr("consult.recommandations"), v.ordonnance.recommandations_generales),
+      ligne(tr("consult.transcription"), v.transcription))));
 }
 
 // ---------- JARVIS : L'AGENT IA GLOBAL ----------

@@ -642,5 +642,23 @@
   "consult.sans_enregistrement": "بدون تسجيل",
   "serveur.motif_requis": "اكتب على الأقل سبب الاستشارة قبل اعتمادها.",
   "serveur.transcription_non_modifiable": "لا يمكن تعديل نص استشارة مسجّلة هنا.",
-  "pdf.mention_manuel": "مستند كتبه الطبيب. لا يحل محل وصفة رسمية موقّعة."
+  "pdf.mention_manuel": "مستند كتبه الطبيب. لا يحل محل وصفة رسمية موقّعة.",
+  "consult.modifier": "تعديل",
+  "consult.modification_aide": "تصحيح استشارة معتمدة: ستُحفظ النسخة الحالية في السجل.",
+  "consult.raison_modification": "سبب التعديل (اختياري)",
+  "consult.raison_exemple": "مثال: أخطأ الذكاء الاصطناعي في سماع اسم الدواء",
+  "consult.enregistrer_modification": "حفظ التعديل",
+  "consult.historique": {
+    "zero": "سجل التعديلات ({n})",
+    "one": "سجل التعديلات ({n})",
+    "two": "سجل التعديلات ({n})",
+    "few": "سجل التعديلات ({n})",
+    "many": "سجل التعديلات ({n})",
+    "other": "سجل التعديلات ({n})"
+  },
+  "consult.version_du": "نسخة استُبدلت في {date}",
+  "consult.modifiee_le": "عُدّلت في {date}",
+  "serveur.modification_brouillon": "هذه الاستشارة غير معتمدة بعد: عدّلها مباشرة.",
+  "serveur.versions_max": "تعديلات كثيرة جدًا على هذه الاستشارة ({max} كحد أقصى).",
+  "pdf.modifie_le": "عُدّل في {date}."
 }

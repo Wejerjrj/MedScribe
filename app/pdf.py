@@ -201,6 +201,12 @@ def render_sans_enregistrement(doctor: Doctor, patient: Patient, raison: str, mo
     return _construire(story, "Consultation sans enregistrement")
 
 
+def _modifie(st: dict, c) -> list:
+    """« Modifié le … » sous le titre d'une consultation corrigée après validation (étape 12.5)."""
+    quand = getattr(c, "modifiee_le", None)
+    return [_p(t("pdf.modifie_le", st["langue"], date=_iso(_date(quand, st["langue"]))), st["small"])] if quand else []
+
+
 def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> bytes:
     """kind = 'cr' (compte-rendu, dossier) ou 'ordonnance' (remis au patient). Langue : celle du médecin."""
     langue = doctor.langue or "fr"
@@ -212,6 +218,7 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
     cr, od = c.compte_rendu, c.ordonnance
     if kind == "cr":
         story.append(_p(t("pdf.cr_titre", langue), h1))
+        story += _modifie(st, c)
         story += [_p(t("pdf.motif", langue), h2), _p(cr["motif_consultation"], body)]
         if cr.get("historique_medical"):  # compte-rendu d'avant l'étape 7.2 : imprimé tel qu'il a été validé
             story += [_p(t("pdf.antecedents", langue), h2), _p(cr["historique_medical"], body)]
@@ -225,6 +232,7 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
                            texte=_iso(x["texte"])), body) for x in c.complements]
     else:
         story.append(_p(t("pdf.ordonnance", langue), h1))
+        story += _modifie(st, c)
         story.append(_p(t("pdf.medicaments", langue), h2))
         lignes = [_p(f"• {m['nom']} — {m['posologie']}", body) for m in od["medicaments"]]
         story += lignes or [_p(t("pdf.aucun_traitement", langue), body)]

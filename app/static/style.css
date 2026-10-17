@@ -289,6 +289,11 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .case-a-cocher { display: flex; align-items: flex-start; gap: .55rem; }
 .case-a-cocher input { flex: none; width: auto; margin: .2rem 0 0; }
 .case-a-cocher label { margin: 0; }
+/* Historique des corrections d'une consultation validée (étape 12.5) */
+.historique-versions { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .6rem; }
+.historique-versions summary { cursor: pointer; font-weight: 600; }
+.historique-versions .version { border-inline-start: 3px solid var(--line); padding: .3rem .8rem; margin: .7rem 0; }
+.historique-versions .version p { margin: .2rem 0; }
 .choix-resultats { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .8rem .7rem; margin: .8rem 0; }
 .choix-resultats legend { padding: 0 .3rem; font-size: .9rem; color: var(--muted); }
 .choix-resultats .case-a-cocher { margin-top: .35rem; }

@@ -25,6 +25,7 @@ from app.schemas import (
     Extraction,
     FichierOut,
     ManuelleIn,
+    ModificationIn,
     SuppressionOut,
     TextIn,
 )
@@ -36,6 +37,7 @@ router = APIRouter(prefix="/api", tags=["consultations"])
 
 ALLOWED_AUDIO = {".mp3", ".wav", ".m4a", ".webm", ".ogg", ".mp4", ".flac"}
 COMPLEMENTS_MAX = 50  # par consultation : borne la taille de la colonne chiffrée et du PDF
+VERSIONS_MAX = 50  # corrections après validation, par consultation (étape 12.5)
 
 
 def _get_consultation(db: Session, doctor: Doctor, cid: int, archive: bool = False) -> Consultation:
@@ -221,6 +223,35 @@ def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depend
     c.ordonnance = body.ordonnance.model_dump()
     # La validation passe uniquement par POST /consultations/{id}/validate (verrouillage + mémoire patient).
     audit.log(db, doctor.id, "update", "consultation", c.id)
+    db.commit()
+    return c
+
+
+@router.post("/consultations/{cid}/modification", response_model=ConsultationOut)
+def modify_consultation(cid: int, body: ModificationIn, db: Session = Depends(get_db),
+                        doctor: Doctor = Depends(current_doctor)):
+    """Corrige une consultation VALIDÉE (étape 12.5, « au cas où l'IA a mal entendu ») : compte-rendu, ordonnance et
+    transcription. La version actuelle n'est jamais perdue : elle part dans `versions` avec la date et la raison.
+    Un brouillon se modifie directement (PATCH), sans historique."""
+    c = _get_consultation(db, doctor, cid)
+    if c.status != "validated":
+        raise ErreurApi(409, "serveur.modification_brouillon")
+    if not body.compte_rendu.motif_consultation.strip():
+        raise ErreurApi(422, "serveur.motif_requis")
+    compte_rendu = body.compte_rendu.model_dump(exclude_none=True)
+    ordonnance = body.ordonnance.model_dump()
+    transcription = c.transcription if body.transcription is None else body.transcription
+    if (compte_rendu, ordonnance, transcription) == (c.compte_rendu, c.ordonnance, c.transcription):
+        return c  # rien n'a changé : pas de version de plus
+    if len(c.versions or []) >= VERSIONS_MAX:
+        raise ErreurApi(409, "serveur.versions_max", max=VERSIONS_MAX)
+    maintenant = datetime.now(UTC)
+    # Nouvelle liste (et non append) : sinon SQLAlchemy ne voit pas la modification de la colonne JSON.
+    ancienne = {"remplacee_le": maintenant.isoformat(), "raison": (body.raison or "").strip() or None,
+                "compte_rendu": c.compte_rendu, "ordonnance": c.ordonnance, "transcription": c.transcription}
+    c.versions = [*(c.versions or []), ancienne]
+    c.compte_rendu, c.ordonnance, c.transcription, c.modifiee_le = compte_rendu, ordonnance, transcription, maintenant
+    audit.log(db, doctor.id, "modification", "consultation", c.id)
     db.commit()
     return c
 

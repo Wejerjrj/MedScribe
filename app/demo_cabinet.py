@@ -398,6 +398,17 @@ def remplir(db: Session) -> None:
               "Patiente stressée par son travail, sommeil toujours difficile. Préfère ne pas être enregistrée.",
               "Suivi de l'anxiété", ["Insomnie"], "Trouble anxieux généralisé, amélioration partielle")
 
+    # Consultation corrigée après validation (étape 12.5) : l'IA avait entendu « 400 mg » au lieu de « 200 mg ».
+    lombalgie = next(c for c in db.query(Consultation).filter(Consultation.patient_id == patients["Petit"].id)
+                     if c.compte_rendu["motif_consultation"].startswith("Douleur du bas du dos"))
+    ibuprofene = {"nom": "Ibuprofène 200 mg", "posologie": "1 comprimé 3 fois par jour pendant 5 jours, au repas"}
+    corrigee = {**lombalgie.ordonnance, "medicaments": [ibuprofene]}
+    quand = lombalgie.validated_at + timedelta(days=2)
+    lombalgie.versions = [{"remplacee_le": quand.isoformat(), "raison": "L'IA a entendu 400 mg au lieu de 200 mg.",
+                           "compte_rendu": lombalgie.compte_rendu, "ordonnance": lombalgie.ordonnance,
+                           "transcription": lombalgie.transcription}]
+    lombalgie.ordonnance, lombalgie.modifiee_le = corrigee, quand
+
     for nom, jours, motif, plainte in BROUILLONS:
         _consultation(db, doc, patients[nom], instant(jours, 9, 35 if jours == 0 else 10), motif, [], "Non spécifié",
                       [], [], "", plainte, None, statut="draft")

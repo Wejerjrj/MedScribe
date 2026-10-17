@@ -624,5 +624,20 @@
   "consult.sans_enregistrement": "ללא הקלטה",
   "serveur.motif_requis": "יש לכתוב לפחות את סיבת הביקור לפני האישור.",
   "serveur.transcription_non_modifiable": "לא ניתן לשנות כאן את התמלול של ביקור מוקלט.",
-  "pdf.mention_manuel": "מסמך שנכתב על ידי הרופא. אינו מחליף מרשם רשמי חתום."
+  "pdf.mention_manuel": "מסמך שנכתב על ידי הרופא. אינו מחליף מרשם רשמי חתום.",
+  "consult.modifier": "עריכה",
+  "consult.modification_aide": "תיקון ביקור מאושר: הגרסה הנוכחית תישמר בהיסטוריה.",
+  "consult.raison_modification": "סיבת השינוי (לא חובה)",
+  "consult.raison_exemple": "לדוגמה: הבינה המלאכותית לא שמעה נכון את שם התרופה",
+  "consult.enregistrer_modification": "שמירת השינוי",
+  "consult.historique": {
+    "one": "היסטוריית שינויים ({n})",
+    "other": "היסטוריית שינויים ({n})",
+    "two": "היסטוריית שינויים ({n})"
+  },
+  "consult.version_du": "גרסה שהוחלפה ב-{date}",
+  "consult.modifiee_le": "נערך ב-{date}",
+  "serveur.modification_brouillon": "הביקור עדיין לא אושר: אפשר לערוך אותו ישירות.",
+  "serveur.versions_max": "יותר מדי שינויים בביקור זה (לכל היותר {max}).",
+  "pdf.modifie_le": "נערך ב-{date}."
 }

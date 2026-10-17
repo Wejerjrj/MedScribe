@@ -118,6 +118,10 @@ class Consultation(Base):
     warnings: Mapped[list | None] = mapped_column(EncryptedJSON)
     # Ajouts datés après validation : [{"date": ISO 8601, "texte": ...}]. Le compte-rendu validé n'est jamais réécrit.
     complements: Mapped[list | None] = mapped_column(EncryptedJSON)
+    # Corrections après validation (étape 12.5) : les versions remplacées, jamais effacées
+    # [{"remplacee_le": ISO 8601, "raison": texte ou None, "compte_rendu", "ordonnance", "transcription"}].
+    versions: Mapped[list | None] = mapped_column(EncryptedJSON)
+    modifiee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     model: Mapped[str] = mapped_column(String(60), default="")
     # PostgreSQL refuse une valeur plus longue que la colonne (SQLite non) : llm.PROMPT_VERSION <= 10 car.

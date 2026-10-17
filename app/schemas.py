@@ -361,6 +361,15 @@ class Complement(BaseModel):
     texte: str
 
 
+class VersionConsultation(BaseModel):
+    """Version remplacée d'une consultation validée (étape 12.5) : gardée telle quelle, jamais modifiée."""
+    remplacee_le: datetime
+    raison: str | None = None
+    compte_rendu: CompteRenduOut
+    ordonnance: Ordonnance
+    transcription: str | None = None
+
+
 class ConsultationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -379,7 +388,10 @@ class ConsultationOut(BaseModel):
     model: str
     prompt_version: str
 
-    @field_validator("warnings", "complements", mode="before")
+    modifiee_le: datetime | None = None  # dernière correction après validation (étape 12.5)
+    versions: list[VersionConsultation] = Field(default_factory=list)  # versions remplacées, la plus ancienne d'abord
+
+    @field_validator("warnings", "complements", "versions", mode="before")
     @classmethod
     def _none_to_empty(cls, v):
         """Colonnes nullables en base : None doit devenir [] (sinon erreur 500 à la sérialisation)."""
@@ -392,6 +404,14 @@ class ConsultationUpdate(BaseModel):
     # Notes écrites par le médecin d'une consultation SANS enregistrement (étape 12.4) ; refusées pour une consultation
     # enregistrée, dont la transcription est ce qui a été dit.
     transcription: str | None = Field(default=None, max_length=50000)
+
+
+class ModificationIn(BaseModel):
+    """Correction d'une consultation VALIDÉE (étape 12.5) : la version actuelle part dans l'historique."""
+    compte_rendu: CompteRenduOut
+    ordonnance: Ordonnance
+    transcription: str | None = Field(default=None, max_length=50000)  # None = inchangée
+    raison: str | None = Field(default=None, max_length=300)  # « l'IA a mal entendu le médicament »
 
 
 class ManuelleIn(BaseModel):

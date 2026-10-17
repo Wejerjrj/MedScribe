@@ -618,5 +618,19 @@
   "consult.sans_enregistrement": "Without recording",
   "serveur.motif_requis": "Write at least the reason for the consultation before validating it.",
   "serveur.transcription_non_modifiable": "The transcript of a recorded consultation cannot be changed here.",
-  "pdf.mention_manuel": "Document written by the practitioner. Does not replace an official signed prescription."
+  "pdf.mention_manuel": "Document written by the practitioner. Does not replace an official signed prescription.",
+  "consult.modifier": "Edit",
+  "consult.modification_aide": "Correcting a validated consultation: the current version will be kept in the history.",
+  "consult.raison_modification": "Reason for the change (optional)",
+  "consult.raison_exemple": "E.g. the AI misheard the name of the medicine",
+  "consult.enregistrer_modification": "Save the change",
+  "consult.historique": {
+    "one": "Change history ({n})",
+    "other": "Change history ({n})"
+  },
+  "consult.version_du": "Version replaced on {date}",
+  "consult.modifiee_le": "Edited on {date}",
+  "serveur.modification_brouillon": "This consultation is not validated yet: edit it directly.",
+  "serveur.versions_max": "Too many changes to this consultation ({max} at most).",
+  "pdf.modifie_le": "Edited on {date}."
 }

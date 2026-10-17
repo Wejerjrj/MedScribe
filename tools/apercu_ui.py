@@ -370,6 +370,21 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=pas de contrôle de l'IA")
         page.fill("#c-notes", "Patient venu pour une toux ; réseau coupé dans le cabinet.")
 
+    def modifier_consultation():
+        """Étape 12.5 : consultation validée → « Modifier » → raison + diagnostic corrigé → « Enregistrer la
+        modification » → « Modifiée le … » et l'historique (l'ancienne version reste lisible)."""
+        patient()
+        page.locator(".clist button:has(.tag.validated)").first.evaluate("b => b.click()")
+        page.wait_for_selector("#c-modifier")
+        page.locator("#c-modifier").click()
+        page.wait_for_selector("#c-raison")
+        page.fill("#c-raison", "L'IA a mal entendu le diagnostic")
+        page.fill("#c-diag", "Bronchite aiguë")
+        page.locator("button", has_text="Enregistrer la modification").click()
+        page.wait_for_selector("text=Modifiée le")
+        page.locator(".historique-versions summary").click()
+        page.wait_for_selector(".historique-versions >> text=L'IA a mal entendu le diagnostic")
+
     def documents():
         """Étape 11.10 : « Ajouter un PDF » sur la fiche → lecture (IA simulée) → fenêtre de relecture : alerte,
         valeurs telles qu'écrites, PDF ouvrable, « Valider et ranger au dossier »."""
@@ -1032,6 +1047,7 @@ def _parcours(page, url: str):
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
             ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("sms_accord", sms_accord),
             ("rappel_sms", rappel_sms), ("manuel", manuel), ("manuel_consultation", manuel_consultation),
+            ("modifier_consultation", modifier_consultation),
             ("message_resultats", message_resultats),
             ("message_resultats_envoye", message_resultats_envoye),
             ("documents", documents),

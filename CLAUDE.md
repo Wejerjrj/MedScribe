@@ -123,8 +123,10 @@ méthode ci-dessous. Il veut un résultat soigné (« parfait ») plutôt que ra
 ## Invariants à respecter
 - Isolation par médecin : tout accès passe par `get_patient_or_404` / `_get_consultation` (même 404 qu'un id inexistant).
 - Aucune donnée médicale en clair en base, dans les logs ou dans `audit_logs`.
-- Une consultation `validated` n'est plus modifiable ; PDF seulement si validée. Seule exception : des **compléments
-  datés** s'y ajoutent (`POST /consultations/{id}/complements`), jamais modifiés ni supprimés (dossier médical).
+- Une consultation `validated` ne se modifie plus par le PATCH ; PDF seulement si validée. Deux exceptions : des
+  **compléments datés** s'y ajoutent (`POST /consultations/{id}/complements`), jamais modifiés ni supprimés ; et une
+  **correction** (`POST /consultations/{id}/modification`, étape 12.5) qui range d'abord l'ancienne version dans
+  `consultations.versions` (chiffré). Rien n'est jamais effacé du dossier médical.
 - Chaque action métier écrit une ligne d'audit (`app.audit.log`, commit par l'appelant).
 - `prompt_version` ≤ 10 caractères, `model` ≤ 60 (contrainte PostgreSQL).
 - L'IA ne doit rien inventer : citations mot pour mot vérifiées par `check_grounding`.

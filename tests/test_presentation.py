@@ -52,8 +52,8 @@ def test_no_false_or_unproven_claim(faux):
     assert faux.lower() not in HTML.lower()
 
 
-@pytest.mark.parametrize("pas_encore", ["Zikaron", "signature", "קופת חולים",
-                                        "résumé médical en PDF", "nouveau design", "envoi réel des SMS"])
+@pytest.mark.parametrize("pas_encore", ["Zikaron", "signature", "קופת חולים", "nouveau design",
+                                        "envoi réel des SMS"])
 def test_what_does_not_exist_yet_is_only_announced_as_coming(pas_encore):
     """Ce qui n'est pas encore fait n'est cité que dans « En préparation » (à déplacer quand l'étape est faite)."""
     assert pas_encore.lower() in BIENTOT.lower()
@@ -62,6 +62,12 @@ def test_what_does_not_exist_yet_is_only_announced_as_coming(pas_encore):
 
 def test_measured_figures_match_the_last_evaluations():
     assert "24 comptes-rendus sur 24" in TEXTE and "60 sur 60" in TEXTE
+
+
+def test_done_steps_are_presented_as_available():
+    """Étapes faites (12.5, 12.6) : présentées comme disponibles, plus dans « En préparation »."""
+    assert "chaque version est gardée" in TEXTE and "résumé médical en PDF" in TEXTE
+    assert "résumé médical" not in BIENTOT.lower() and "historique" not in BIENTOT.lower()
 
 
 def test_pdf_is_built_and_up_to_date_with_its_source():

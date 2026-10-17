@@ -130,7 +130,7 @@ def test_every_screen_answers_for_every_patient(client, cabinet):
                 f"/api/rdv?debut={aujourd_hui - timedelta(days=7)}&fin={aujourd_hui + timedelta(days=7)}"):
         assert client.get(url, headers=cabinet).status_code == 200, url
     for p in client.get("/api/patients?limit=200", headers=cabinet).json():
-        for suffixe in ("", "/documents", "/messages", "/export"):
+        for suffixe in ("", "/documents", "/messages", "/export", "/resume-medical"):
             assert client.get(f"/api/patients/{p['id']}{suffixe}", headers=cabinet).status_code == 200, (p, suffixe)
         assert client.get(f"/api/rdv/patient/{p['id']}", headers=cabinet).status_code == 200
         for c in client.get(f"/api/patients/{p['id']}", headers=cabinet).json()["consultations"]:

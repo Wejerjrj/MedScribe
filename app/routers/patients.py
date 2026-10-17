@@ -1,7 +1,7 @@
 import base64
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import ValidationError
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
@@ -10,6 +10,7 @@ from app import audit
 from app.database import get_db
 from app.i18n import ErreurApi
 from app.models import Consultation, Doctor, Patient
+from app.pdf import render_resume
 from app.schemas import (
     ArchivesOut,
     ConsultationOut,
@@ -116,6 +117,16 @@ def read_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor 
             for c in p.consultations if c.archived_at is None
         ],
     )
+
+
+@router.get("/{patient_id}/resume-medical")
+def resume_medical(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Résumé médical en PDF à remettre au patient (étape 12.6) : remplace le bouton « Exporter » de la fiche."""
+    p = get_patient_or_404(db, doctor, patient_id)
+    audit.log(db, doctor.id, "resume_pdf", "patient", p.id)
+    db.commit()
+    return Response(render_resume(doctor, p), media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="resume_medical_{p.id}.pdf"'})
 
 
 @router.get("/{patient_id}/export")

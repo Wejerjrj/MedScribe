@@ -46,7 +46,9 @@ Ce que fait l'application, et où :
   obligatoire (RPPS, adresse du cabinet...), 2FA TOTP, verrouillage, inactivité, mot de passe oublié, photo du
   médecin (`photos.py`, JPEG ré-encodé), préférences de rédaction de l'IA, journal d'audit consultable.
 - **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, NIR...),
-  recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export RGPD.
+  recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export RGPD
+  (JSON, plus sur la fiche : il ira dans les Archives, 12.13), résumé médical en PDF pour le patient
+  (`GET /patients/{id}/resume-medical`, `pdf.render_resume`, titres dans la langue du patient, étape 12.6).
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, phrase unique synchronisée avec `app.js`,
   PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
@@ -88,8 +90,9 @@ Ce que fait l'application, et où :
   **Serveur** (`app/i18n.py`) : mêmes dictionnaires ; langue = en-tête `Accept-Language` (envoyé par `api()`) ;
   message pour le médecin = `ErreurApi(status, "serveur.cle")` (réponse `detail` + `code`) ou `t("cle")`, jamais
   `HTTPException("texte")` (test). E-mails : langue du compte. **PDF** (`app/pdf.py`) : langue du médecin, police
-  DejaVu fournie (`app/polices`), sens par paragraphe, lignes de droite à gauche découpées avant la remise en
-  ordre (`python-bidi`, `arabic-reshaper`), données insérées dans une phrase toujours via `_iso()` ; le PDF de
+  DejaVu fournie (`app/polices`), sens par paragraphe, lignes de droite à gauche (ou de gauche à droite contenant
+  de l'hébreu / de l'arabe) découpées avant la remise en ordre (`python-bidi`, `arabic-reshaper`), données insérées
+  dans une phrase toujours via `_iso()` (isolement refermé / rouvert quand la ligne est coupée) ; le PDF de
   consentement reste en français. **Jarvis** : langue du médecin dans le bloc qui lui est propre (`bloc_langue`),
   jamais dans `JARVIS_REGLES` (communes à tous, cache partagé) ; textes affichés par le serveur via `traduire()`.
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois

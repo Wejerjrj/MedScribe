@@ -1344,6 +1344,17 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
 - [ ] **12.6 « Résumé médical (PDF) » pour le patient (R10).** Remplace « Exporter » (JSON) : identité, allergies,
   antécédents, traitements, groupe sanguin, poids / taille, 5 dernières consultations, derniers résultats validés ;
   dans la langue du patient.
+  Fait (17/10) : bouton « Résumé médical (PDF) » sur la fiche à la place d'« Exporter » ; il ouvre le PDF dans un
+  onglet. `GET /api/patients/{id}/resume-medical` (journal `resume_pdf` ; 404 pour un autre médecin ou un patient
+  archivé) → `pdf.render_resume` : en-tête du cabinet, sexe, groupe sanguin, poids / taille (virgule décimale en
+  français, espagnol, russe), médecin traitant, allergies, antécédents, traitements en cours (« Non renseigné. » si
+  vide), les 5 dernières consultations validées non archivées (date, motif, diagnostic, médicaments ; jamais un
+  brouillon), les 3 derniers documents reçus validés (titre, date, émetteur, valeurs avec normes, conclusion ; jamais
+  « à relire »), zone de signature. Titres dans la langue des messages du patient, sinon celle du médecin ; le
+  contenu reste tel que le médecin l'a écrit. L'export JSON garde sa route (pour les Archives, 12.13). PDF en hébreu
+  vérifié à l'œil : deux défauts corrigés pour TOUS les PDF : l'hébreu dans une ligne en lettres latines sortait à
+  l'envers (« ןיקת חווט ») ; une donnée isolée coupée en fin de ligne mettait sa parenthèse du mauvais côté. PDF de
+  vente : le résumé est présenté comme disponible. 7 tests (`test_resume_medical.py`) + 2 (`test_pdf_langues.py`).
 - [ ] **12.7 Signature du médecin (R3).** Dessinée à l'écran ou photo (fond nettoyé), demandée à l'inscription
   (« plus tard » possible), modifiable dans « Mon compte », chiffrée, apposée comme un tampon sur ses PDF.
 - [ ] **12.8 Pays du médecin : Israël ou France (R1, R9).** Choisi à l'inscription (Israël par défaut) : fuseau,

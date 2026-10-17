@@ -94,9 +94,25 @@ def _de_droite_a_gauche(texte: str, defaut: bool) -> bool:
     return defaut
 
 
-def _lignes_rtl(texte: str, style) -> list[str]:
-    """Lignes d'un paragraphe de droite à gauche, découpées dans l'ordre de lecture à la largeur de la page, puis
-    remises dans l'ordre d'affichage."""
+def _isolements_par_ligne(lignes: list[str]) -> list[str]:
+    """Une donnée isolée (_iso) coupée en fin de ligne est refermée sur cette ligne et rouverte sur la suivante
+    (étape 12.6) : sinon la suite, seule sur sa ligne, prenait le sens du paragraphe (« )comprimé le matin »)."""
+    resultat, ouverts = [], 0
+    for ligne in lignes:
+        debut = ouverts
+        for c in ligne:
+            if c == _ISOLEMENT[0]:
+                ouverts += 1
+            elif c == _ISOLEMENT[1] and ouverts:
+                ouverts -= 1
+        resultat.append(_ISOLEMENT[0] * debut + ligne + _ISOLEMENT[1] * ouverts)
+    return resultat
+
+
+def _lignes_bidi(texte: str, style, base: str) -> list[str]:
+    """Lignes d'un paragraphe à remettre en ordre d'affichage (base « R » : de droite à gauche ; « L » : de gauche à
+    droite contenant de l'hébreu ou de l'arabe, étape 12.6), découpées dans l'ordre de lecture à la largeur de la page,
+    puis remises dans l'ordre d'affichage."""
     largeur = LARGEUR_TEXTE * 0.98  # petite marge : ReportLab ne doit jamais recouper une ligne
 
     # arabic_reshaper retire les signes de voyelles arabes (« أيضًا » → « أيضا ») : usage courant de l'arabe imprimé,
@@ -115,17 +131,19 @@ def _lignes_rtl(texte: str, style) -> list[str]:
             else:
                 ligne = essai
         lignes.append(ligne)
-    return [_sans_marques(get_display(arabic_reshaper.reshape(ligne), base_dir="R")) for ligne in lignes]
+    return [_sans_marques(get_display(arabic_reshaper.reshape(ligne), base_dir=base))
+            for ligne in _isolements_par_ligne(lignes)]
 
 
 def _p(text: str, style) -> Paragraph:
     text = text or ""
-    if not _de_droite_a_gauche(text, getattr(style, "rtl", False)):
+    rtl = _de_droite_a_gauche(text, getattr(style, "rtl", False))
+    if not rtl and not any(unicodedata.bidirectional(c) in ("R", "AL") for c in text):
         return Paragraph(escape(_sans_marques(text)).replace("\n", "<br/>"),
                          ParagraphStyle("ltr", parent=style, alignment=TA_LEFT))
-    lignes = _lignes_rtl(text, style)
+    lignes = _lignes_bidi(text, style, "R" if rtl else "L")
     return Paragraph("<br/>".join(escape(ligne) for ligne in lignes),
-                     ParagraphStyle("rtl", parent=style, alignment=TA_RIGHT))
+                     ParagraphStyle("rtl" if rtl else "ltr", parent=style, alignment=TA_RIGHT if rtl else TA_LEFT))
 
 
 def _styles(langue: str = "fr") -> dict:
@@ -262,6 +280,80 @@ def render_document(doctor: Doctor, patient: Patient | None, titre: str, contenu
     story += [_p(titre, st["h1"]), Spacer(1, 8), _p(contenu, st["body"])]
     story += _signature(st, t("pdf.mention_document", langue))
     return _construire(story, titre)
+
+
+CONSULTATIONS_RESUME = 5
+DOCUMENTS_RESUME = 3
+VIRGULE_DECIMALE = {"fr", "es", "ru"}
+
+
+def _nombre(x: float, langue: str) -> str:
+    texte = f"{x:g}"
+    return texte.replace(".", ",") if langue in VIRGULE_DECIMALE else texte
+
+
+def render_resume(doctor: Doctor, patient: Patient) -> bytes:
+    """Résumé médical à remettre au patient (étape 12.6) : dossier permanent, 5 dernières consultations validées,
+    derniers documents reçus validés. Titres dans la langue du patient (celle de ses messages, sinon celle du médecin) ;
+    le contenu reste tel que le médecin l'a écrit et validé."""
+    langue = patient.langue_messages or doctor.langue or "fr"
+    st = _styles(langue)
+    body, h2, small = st["body"], st["h2"], st["small"]
+    aujourd_hui = _date(datetime.now(FUSEAU), langue)
+    story = _entete(st, doctor, patient, aujourd_hui)
+    story += [_p(t("pdf.resume_titre", langue), st["h1"]), Spacer(1, 4)]
+
+    sexe = {"F": t("sexe.femme", langue), "M": t("sexe.homme", langue)}.get(patient.sexe)
+    identite = [sexe,
+                patient.groupe_sanguin and t("pdf.groupe_sanguin", langue, groupe=_iso(patient.groupe_sanguin)),
+                patient.poids_kg and t("pdf.poids", langue, poids=_iso(_nombre(patient.poids_kg, langue))),
+                patient.taille_cm and t("pdf.taille", langue, taille=_iso(_nombre(patient.taille_cm, langue))),
+                patient.medecin_traitant and t("pdf.medecin_traitant", langue, nom=_iso(patient.medecin_traitant))]
+    if any(identite):
+        story.append(_p(" — ".join(filter(None, identite)), body))
+    for titre, valeur in (("pdf.allergies", patient.allergies), ("pdf.antecedents", patient.antecedents),
+                          ("pdf.traitements", patient.traitements_fond)):
+        story += [_p(t(titre, langue), h2), _p(valeur or t("pdf.non_renseigne", langue), body)]
+
+    story.append(_p(t("pdf.dernieres_consultations", langue), h2))
+    validees = sorted((c for c in patient.consultations if c.status == "validated" and c.archived_at is None),
+                      key=lambda c: c.validated_at or c.created_at, reverse=True)[:CONSULTATIONS_RESUME]
+    for c in validees:
+        cr, od = c.compte_rendu or {}, c.ordonnance or {}
+        story.append(_p(f"{_date(c.validated_at or c.created_at, langue)} — {cr.get('motif_consultation', '')}",
+                        ParagraphStyle("bold", parent=body, fontName=_fonts()[1])))
+        if cr.get("diagnostic_presume"):
+            story.append(_p(t("pdf.diagnostic_ligne", langue, diagnostic=_iso(cr["diagnostic_presume"])), body))
+        medicaments = ", ".join(f"{m['nom']} ({m['posologie']})" for m in od.get("medicaments", []))
+        if medicaments:
+            story.append(_p(t("pdf.traitement_ligne", langue, medicaments=_iso(medicaments)), body))
+        story.append(Spacer(1, 4))
+    if not validees:
+        story.append(_p(t("pdf.aucune_consultation", langue), body))
+
+    story.append(_p(t("pdf.derniers_resultats", langue), h2))
+    documents = sorted((f for f in patient.fichiers if f.categorie == "document" and f.statut == "valide"),
+                       key=lambda f: f.valide_le or f.created_at, reverse=True)[:DOCUMENTS_RESUME]
+    for f in documents:
+        analyse = f.analyse or {}
+        quand = analyse.get("date_document")
+        entete = " — ".join(filter(None, [analyse.get("titre") or f.nom,
+                                          quand and _date(datetime.fromisoformat(str(quand)), langue)]))
+        story.append(_p(entete, ParagraphStyle("bold", parent=body, fontName=_fonts()[1])))
+        if analyse.get("emetteur"):
+            story.append(_p(analyse["emetteur"], small))
+        for r in analyse.get("resultats", []):
+            valeur = _iso(" ".join(filter(None, [r["valeur"], r.get("unite")])))
+            normes = " (" + t("pdf.normes", langue, normes=_iso(r["normes"])) + ")" if r.get("normes") else ""
+            story.append(_p(f"• {r['nom']} : {valeur}{normes}", body))
+        if analyse.get("conclusion"):
+            story.append(_p(t("pdf.conclusion", langue, texte=_iso(analyse["conclusion"])), body))
+        story.append(Spacer(1, 4))
+    if not documents:
+        story.append(_p(t("pdf.aucun_resultat", langue), body))
+
+    story += _signature(st, t("pdf.mention_resume", langue))
+    return _construire(story, t("pdf.resume_titre", langue))
 
 
 def render_consentement(doctor: Doctor, patient: Patient, phrase: str, details: tuple, nom_ecrit: str,

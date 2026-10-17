@@ -1617,10 +1617,11 @@ async function viewPatient(main, id) {
         h("p", { class: "who" }, identite || tr("patient.identite_vide"))),
       h("div", { class: "row fiche-actions" },
         h("button", { class: "btn small", onclick: () => { location.hash = "#/edit/" + id; } }, tr("patient.modifier_dossier")),
+        // Résumé médical à remettre au patient (étape 12.6) ; l'export complet (JSON) ira dans les Archives.
         h("button", { class: "btn ghost small", onclick: async () => {
-          try { download(new Blob([JSON.stringify(await api(`/patients/${id}/export`), null, 2)], { type: "application/json" }), `patient_${id}.json`); }
+          try { await ouvrirPdf(`/patients/${id}/resume-medical`, `resume_medical_${id}.pdf`); }
           catch (e) { flash(msg, e.message, "err"); }
-        } }, tr("patient.exporter")),
+        } }, tr("patient.resume_medical")),
         h("button", { class: "btn danger small", onclick: async () => {
           if (!confirm(tr("patient.supprimer_confirmation"))) return;
           try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }

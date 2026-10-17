@@ -113,3 +113,24 @@ def test_consent_pdf_stays_in_french_whatever_the_doctor_language(ecrits):
     pdf.render_consentement(medecin("he"), PATIENT, phrase("Démo MedScribe"), DETAILS, "Dana Cohen", moment, "v1")
     textes = [pdf._sans_marques(texte) for texte, _ in ecrits]
     assert "Dr Démo MedScribe" in textes and any(texte.startswith("Patient : COHEN Dana") for texte in textes)
+
+
+def test_hebrew_inside_a_latin_paragraph_is_not_reversed():
+    """Étape 12.6 : résultats de labo en lettres latines (courant en Israël) dans un résumé en hébreu ; sans
+    remise en ordre, « טווח תקין » sortait « ןיקת חווט »."""
+    style = pdf._styles("he")["body"]
+    para = pdf._p("• Hemoglobin : " + pdf._iso("13.5 g/dL") + " (" + t("pdf.normes", "he", normes=pdf._iso("12 - 16"))
+                  + ")", style)
+    assert para.style.alignment == TA_LEFT  # le paragraphe commence en lettres latines
+    assert para.text.startswith("• Hemoglobin : 13.5 g/dL (") and get_display("טווח תקין", base_dir="R") in para.text
+
+
+def test_data_cut_at_the_end_of_a_line_keeps_its_own_direction():
+    """Étape 12.6 : une donnée isolée (_iso) coupée en fin de ligne reste isolée sur la ligne suivante ; sinon la
+    parenthèse finale passait du mauvais côté (« )comprimé le matin »)."""
+    medicaments = "Metformine 1000 mg (1 comprimé matin et soir, 3 mois), Amlodipine 10 mg (1 comprimé le matin)"
+    para = pdf._p(t("pdf.traitement_ligne", "he", medicaments=pdf._iso(medicaments)), pdf._styles("he")["body"])
+    rangs = lignes(para)
+    assert len(rangs) == 2 and para.style.alignment == TA_RIGHT
+    assert rangs[-1].startswith("comprimé le matin)") or rangs[-1].endswith("comprimé le matin)")
+    assert not any(")comprimé" in ligne or "((" in ligne for ligne in rangs)

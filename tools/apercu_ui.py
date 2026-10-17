@@ -306,6 +306,10 @@ def _parcours(page, url: str):
         affiche l'accord daté et la section « Messages envoyés » (mode simulation : rien ne part)."""
         patient()
         modifier()
+        # Étape 12.8 : le cabinet de l'aperçu est en France, les SMS ne partent que vers un numéro français (le
+        # parcours précédent a mis un numéro israélien).
+        page.locator(".tel select").select_option("FR")
+        page.fill("#p-tel", "06 12 34 56 78")
         if not page.is_checked("#p-sms"):
             page.check("#p-sms")
         page.select_option("#p-langue-messages", "he")
@@ -618,6 +622,29 @@ def _parcours(page, url: str):
         page.fill("#f-pass", "mauvais-mot-de-passe")
         page.click("form.auth button[type=submit]")
         page.wait_for_selector("text=البريد الإلكتروني أو كلمة المرور غير صحيحة")
+
+    def inscription_pays():
+        """Étape 12.8 : inscription (en arabe) : pays du cabinet, Israël proposé ; code postal et pays du téléphone
+        suivent le pays choisi."""
+        page.evaluate("renderAuth('register')")
+        page.wait_for_selector("#pf-pays")
+
+        def etat():
+            return page.evaluate("[document.querySelector('#pf-pays').value, document.querySelector('#pf-cp').pattern,"
+                                 " document.querySelector('form.auth .tel-pays').value]")
+
+        if etat() != ["IL", "[0-9]{7}", "IL"]:
+            raise RuntimeError(f"inscription : Israël pas proposé par défaut ({etat()})")
+        page.select_option("#pf-pays", "FR")
+        if etat() != ["FR", "[0-9]{5}", "FR"]:
+            raise RuntimeError(f"inscription : le choix de la France ne suit pas ({etat()})")
+        page.select_option("#pf-pays", "IL")
+
+    def inscription_retour():
+        """Retour à l'écran de connexion (identifiants de démo pré-remplis)."""
+        page.evaluate("renderAuth('login')")
+        page.wait_for_selector("#f-pass")
+        return "ignorer"
 
     def retour_francais_preparer():
         """Remet le mot de passe de démo (le parcours suivant se connecte avec)."""
@@ -1098,6 +1125,7 @@ def _parcours(page, url: str):
             ("jarvis_hebreu", jarvis_hebreu), ("jarvis_hebreu_ferme", jarvis_hebreu_ferme),
             ("fenetre_rdv_hebreu", fenetre_rdv_hebreu),
             ("connexion_arabe", connexion_arabe), ("connexion_arabe_erreur", connexion_arabe_erreur),
+            ("inscription_pays", inscription_pays), ("inscription_retour", inscription_retour),
             ("retour_francais_preparer", retour_francais_preparer), ("retour_francais", retour_francais),
             ("fenetre_rdv", fenetre_rdv),
             ("chevauchement", chevauchement), ("modifier_rdv", modifier_rdv), ("agenda", agenda),

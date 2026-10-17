@@ -65,9 +65,10 @@ def test_measured_figures_match_the_last_evaluations():
 
 
 def test_done_steps_are_presented_as_available():
-    """Étapes faites (12.5, 12.6, 12.7) : présentées comme disponibles, plus dans « En préparation »."""
+    """Étapes faites (12.5 à 12.8) : présentées comme disponibles, plus dans « En préparation »."""
     assert "chaque version est gardée" in TEXTE and "résumé médical en PDF" in TEXTE
     assert "Votre signature" in TEXTE
+    assert "Cabinet en Israël ou en France" in TEXTE and "les SMS ne partent que vers ses numéros" in TEXTE  # 12.8
     for fait in ("résumé médical", "historique", "signature"):
         assert fait not in BIENTOT.lower(), fait
 

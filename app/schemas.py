@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, 
 from app import telephones
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT, LANGUES
+from app.pays import CODES as PAYS_CABINET
+from app.pays import PAYS_ANCIENS_COMPTES, PAYS_DEFAUT, code_postal_valide
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -75,10 +77,13 @@ class ProfilIn(BaseModel):
     # Identifiant Assurance Maladie : 9 caractères, dont le département en tête (2A / 2B pour la Corse).
     numero_am: str | None = Field(default=None, pattern=r"^(\d{2}|2[AB])\d{7}$")
     adresse_cabinet: str = Field(min_length=3, max_length=300)
-    code_postal: str = Field(pattern=r"^\d{5}$")
+    code_postal: str = Field(max_length=7)  # 5 chiffres en France, 7 en Israël : vérifié avec le pays ci-dessous
     ville: str = Field(min_length=1, max_length=100)
     telephone: str = Field(max_length=40)
     telephone_pays: str | None = PAYS_TELEPHONE
+    # Pays du cabinet (étape 12.8) : absent dans « Mon compte » = inchangé (le routeur vérifie alors le code postal
+    # avec le pays du compte).
+    pays: Literal[PAYS_CABINET] | None = None
 
     @field_validator("full_name", "specialty", "rpps", "numero_am", "adresse_cabinet", "code_postal", "ville",
                      "telephone", mode="before")
@@ -89,8 +94,11 @@ class ProfilIn(BaseModel):
         return (v.strip() or None) if isinstance(v, str) else v
 
     @model_validator(mode="after")
-    def _telephone_international(self):
-        self.telephone = telephone_international(self.telephone, self.telephone_pays)
+    def _code_postal_et_telephone(self):
+        if self.pays and not code_postal_valide(self.code_postal, self.pays):
+            raise ValueError(t("serveur.code_postal_invalide"))
+        # Numéro sans pays choisi : lu dans le pays du cabinet.
+        self.telephone = telephone_international(self.telephone, self.telephone_pays or self.pays)
         return self
 
 
@@ -121,7 +129,9 @@ class ReglagesIn(BaseModel):
 class RegisterIn(ProfilIn):
     email: str = Field(pattern=EMAIL_RE, max_length=255)
     password: str = Field(min_length=10, max_length=128)
-    langue: Literal[LANGUES] = LANGUE_DEFAUT  # celle de l'écran d'inscription (étape 11.7)
+    pays: Literal[PAYS_CABINET] = PAYS_DEFAUT
+    # Celle de l'écran d'inscription (étape 11.7) ; absente : celle du pays (hébreu en Israël).
+    langue: Literal[LANGUES] | None = None
 
 
 class DoctorOut(BaseModel):
@@ -143,6 +153,7 @@ class DoctorOut(BaseModel):
     langue: str = LANGUE_DEFAUT  # Réglages (étape 11.7)
     rappels_actifs: bool = True  # Réglages (étape 11.12)
     fuseau: str = "Europe/Paris"
+    pays: str = PAYS_ANCIENS_COMPTES  # étape 12.8
 
     @computed_field
     @property

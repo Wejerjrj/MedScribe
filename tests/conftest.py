@@ -84,8 +84,9 @@ def fake_llm(monkeypatch):
 
 
 # Informations professionnelles obligatoires à l'inscription (en-tête des PDF, documents rédigés par Jarvis).
+# Cabinet parisien : l'inscription propose Israël depuis l'étape 12.8, les tests écrits avant sont en France.
 PROFIL = {"full_name": "Test Docteur", "adresse_cabinet": "12 rue des Lilas", "code_postal": "75011", "ville": "Paris",
-          "telephone": "01 23 45 67 89"}
+          "telephone": "01 23 45 67 89", "pays": "FR"}
 
 
 def make_doctor(client: TestClient, email: str = "doc@example.com") -> dict:

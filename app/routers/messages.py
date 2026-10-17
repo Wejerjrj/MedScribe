@@ -25,7 +25,7 @@ def apercu(patient_id: int, body: ResultatsApercuIn, db: Session = Depends(get_d
     patient = get_patient_or_404(db, doctor, patient_id)
     texte = resultats.rediger(patient, doctor, body.examen, body.appreciation, body.conseil)
     try:
-        sms.verifier_destinataire(patient)
+        sms.verifier_destinataire(patient, doctor)
         raison = None
     except sms.EnvoiRefuse as e:
         raison = str(e)

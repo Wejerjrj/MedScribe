@@ -1732,7 +1732,7 @@ def _preparer_message_resultats(args: dict, db, doctor_id: int, patient) -> _Res
                               f"(« {attendue} ») : réécris examen et conseil dans cette langue et rappelle l'outil.",
                               erreur=True)
     try:
-        sms.verifier_destinataire(patient)
+        sms.verifier_destinataire(patient, doctor)
     except sms.EnvoiRefuse as e:
         return _ResultatOutil(f"Message impossible : {e} Dis-le au médecin (il peut appeler le patient).", erreur=True)
     if not args.get("examen", "").strip():

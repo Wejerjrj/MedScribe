@@ -206,7 +206,7 @@ function champTelephone(id, infos, brut, props = {}) {
     PAYS_TEL.map(([code, indicatif]) => h("option", { value: code }, `${nomPays(code)} (\u2066+${indicatif}\u2069)`)),
     h("option", { value: "" }, tr("telephone.autre_pays")));
   const connu = infos && PAYS_TEL.some(([code]) => code === infos.pays);
-  pays.value = !infos ? "FR" : connu ? infos.pays : "";
+  pays.value = !infos ? paysDuCabinet() : connu ? infos.pays : "";
   // Pays de la liste : le numéro tel qu'on le compose dans ce pays ; autre pays : sa forme internationale ; ancien
   // numéro sans indicatif (avant 11.5) : tel quel, avec un avertissement.
   const numero = h("input", { type: "tel", id, autocomplete: "tel", maxLength: 40, ...props,
@@ -215,8 +215,15 @@ function champTelephone(id, infos, brut, props = {}) {
     ? h("p", { class: "msg err", role: "note" }, tr("telephone.sans_indicatif"))
     : null;
   return { el: h("div", {}, h("div", { class: "tel" }, pays, numero), alerte), numero,
-    valeurs: () => ({ telephone: numero.value.trim() || null, telephone_pays: pays.value || null }) };
+    valeurs: () => ({ telephone: numero.value.trim() || null, telephone_pays: pays.value || null }),
+    // Pays du cabinet changé dans le formulaire : proposé pour un numéro pas encore saisi.
+    proposerPays: (code) => { if (!numero.value.trim()) pays.value = code; } };
 }
+
+// Pays du cabinet (étape 12.8) : Israël, proposé à l'inscription, ou France (comptes d'avant). Il donne le pays
+// proposé pour les téléphones et le format du code postal ; le serveur en tire le fuseau et le pays des SMS.
+const PAYS_CABINET = ["IL", "FR"];
+function paysDuCabinet() { return (me && me.pays) || "IL"; }
 
 // Informations professionnelles du médecin (en-tête des PDF, documents de Jarvis) : inscription et « Mon compte ».
 function champsProfil(d) {
@@ -225,21 +232,33 @@ function champsProfil(d) {
     full_name: input({ autocomplete: "name", required: true, maxLength: 120 }, d.full_name),
     specialty: input({ required: true, maxLength: 80 }, d.specialty || tr("profil.specialite_defaut")),
     adresse_cabinet: input({ autocomplete: "street-address", required: true, maxLength: 300 }, d.adresse_cabinet),
-    code_postal: input({ autocomplete: "postal-code", inputMode: "numeric", required: true, pattern: "[0-9]{5}",
-      maxLength: 5, title: tr("profil.code_postal_aide") }, d.code_postal),
+    code_postal: input({ autocomplete: "postal-code", inputMode: "numeric", required: true }, d.code_postal),
     ville: input({ autocomplete: "address-level2", required: true, maxLength: 100 }, d.ville),
     rpps: input({ inputMode: "numeric", pattern: "[0-9]{11}", maxLength: 11, title: tr("profil.rpps_aide") }, d.rpps),
     numero_am: input({ pattern: "([0-9]{2}|2[ABab])[0-9]{7}", maxLength: 9, title: tr("profil.am_aide") }, d.numero_am),
   };
   const tel = champTelephone("pf-tel", d.telephone_infos, d.telephone, { required: true });
+  const pays = h("select", { required: true,
+    onchange: () => { formatCodePostal(); tel.proposerPays(pays.value); } },
+  PAYS_CABINET.map((code) => h("option", { value: code }, nomPays(code))));
+  pays.value = d.pays || paysDuCabinet();
+  // Code postal : 7 chiffres en Israël (מיקוד), 5 en France.
+  const formatCodePostal = () => {
+    const israel = pays.value === "IL";
+    Object.assign(inputs.code_postal, { pattern: israel ? "[0-9]{7}" : "[0-9]{5}", maxLength: israel ? 7 : 5,
+      title: israel ? tr("profil.code_postal_aide_il") : tr("profil.code_postal_aide") });
+  };
+  formatCodePostal();
   const valeurs = () => {
     const v = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value.trim() || null]));
     if (v.numero_am) v.numero_am = v.numero_am.toUpperCase(); // 2A / 2B (Corse)
-    return { ...v, ...tel.valeurs() };
+    return { ...v, ...tel.valeurs(), pays: pays.value };
   };
   const champs = h("div", {},
     h("div", { class: "grid2" }, field(tr("profil.nom"), inputs.full_name, "pf-nom"),
       field(tr("profil.specialite"), inputs.specialty, "pf-spec")),
+    field(tr("profil.pays"), pays, "pf-pays"),
+    h("p", { class: "who" }, tr("profil.pays_aide")),
     field(tr("profil.adresse"), inputs.adresse_cabinet, "pf-adresse"),
     h("div", { class: "grid2" }, field(tr("profil.code_postal"), inputs.code_postal, "pf-cp"),
       field(tr("profil.ville"), inputs.ville, "pf-ville")),

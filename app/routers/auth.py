@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit, emails, photos, signatures, totp
+from app import audit, emails, pays, photos, signatures, totp
 from app.config import get_settings
 from app.database import get_db
 from app.i18n import ErreurApi, t
@@ -53,8 +53,10 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     email = body.email.lower()
     if db.scalar(select(Doctor).where(Doctor.email == email)):
         raise ErreurApi(409, "serveur.compte_existe")
-    doctor = Doctor(email=email, password_hash=hash_password(body.password), langue=body.langue,
+    doctor = Doctor(email=email, password_hash=hash_password(body.password),
+                    langue=body.langue or pays.PAYS[body.pays]["langue"],
                     **body.model_dump(include=set(ProfilIn.model_fields)))
+    pays.appliquer(doctor, body.pays)  # étape 12.8 : fuseau du cabinet
     db.add(doctor)
     try:
         db.flush()
@@ -352,8 +354,12 @@ def me(doctor: Doctor = Depends(current_doctor)):
 @router.put("/auth/profil", response_model=DoctorOut)
 def update_profile(body: ProfilIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Informations professionnelles (en-tête des PDF, documents de Jarvis). L'e-mail de connexion ne change pas ici."""
-    for champ, valeur in body.model_dump().items():
+    if body.pays is None and not pays.code_postal_valide(body.code_postal, doctor.pays):
+        raise ErreurApi(422, "serveur.code_postal_invalide")  # pays inchangé : code postal de ce pays
+    for champ, valeur in body.model_dump(exclude={"pays"}).items():
         setattr(doctor, champ, valeur)
+    if body.pays:
+        pays.appliquer(doctor, body.pays)
     audit.log(db, doctor.id, "update_profile", "auth", doctor.id)
     db.commit()
     return doctor

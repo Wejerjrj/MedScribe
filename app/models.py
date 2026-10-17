@@ -23,7 +23,7 @@ class Doctor(Base):
     # Coordonnées professionnelles (publiques, imprimées sur les PDF et les documents de Jarvis) : non chiffrées.
     # Nulles pour les comptes créés avant l'étape 7.4 : l'interface leur demande de compléter le profil.
     adresse_cabinet: Mapped[str | None] = mapped_column(String(300))
-    code_postal: Mapped[str | None] = mapped_column(String(5))
+    code_postal: Mapped[str | None] = mapped_column(String(7))  # 5 chiffres en France, 7 en Israël (étape 12.8)
     ville: Mapped[str | None] = mapped_column(String(100))
     telephone: Mapped[str | None] = mapped_column(String(30))
     numero_am: Mapped[str | None] = mapped_column(String(9))  # identifiant Assurance Maladie (facultatif)
@@ -41,6 +41,9 @@ class Doctor(Base):
     # cabinet (nom IANA : l'agenda, lui, suit l'appareil du médecin).
     rappels_actifs: Mapped[bool] = mapped_column(default=True, server_default=true())
     fuseau: Mapped[str] = mapped_column(String(64), default="Europe/Paris", server_default="Europe/Paris")
+    # Pays du cabinet (étape 12.8, app/pays.py) : « IL » ou « FR » ; il fixe le fuseau ci-dessus. Les comptes d'avant
+    # (et la démo) sont en France ; l'inscription propose Israël.
+    pays: Mapped[str] = mapped_column(String(2), default="FR", server_default="FR")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")

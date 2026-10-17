@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.8** (pays du médecin : Israël ou France, choisi à l'inscription) ; 12.2 à 12.7 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.9** (Israël : carte d'identité ת״ז, caisse maladie, numéro de licence du médecin) ; 12.2 à 12.8 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -166,7 +166,7 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   seule. PDF du compte-rendu et de l'ordonnance : « Modifié le … ». L'export garde toutes les versions. Migration
   `c1d2e3f4a5b6`. Démo : une ordonnance corrigée (Ibuprofène 400 → 200 mg). PDF de vente : l'étape 4 le dit, la
   ligne sort de « En préparation ». 11 tests (`test_modification_consultation.py`) ; 1288 tests ; aperçu sans anomalie.
-- [ ] **12.6 « Résumé médical (PDF) » pour le patient (R10).** Remplace « Exporter » (JSON) : identité, allergies,
+- [x] **12.6 « Résumé médical (PDF) » pour le patient (R10).** Remplace « Exporter » (JSON) : identité, allergies,
   antécédents, traitements, groupe sanguin, poids / taille, 5 dernières consultations, derniers résultats validés ;
   dans la langue du patient.
   Fait (17/10) : bouton « Résumé médical (PDF) » sur la fiche à la place d'« Exporter » ; il ouvre le PDF dans un
@@ -198,8 +198,23 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   passe dans « Sécurité ». 16 tests (`test_signature.py`), 6 erreurs glissées exprès toutes détectées ; aperçu :
   2 parcours ajoutés (dessin à la souris, « Changer »). À faire valider par l'avocat : la mention de l'ordonnance
   « Ne remplace pas une ordonnance officielle signée » alors qu'elle porte maintenant la signature.
-- [ ] **12.8 Pays du médecin : Israël ou France (R1, R9).** Choisi à l'inscription (Israël par défaut) : fuseau,
+- [x] **12.8 Pays du médecin : Israël ou France (R1, R9).** Choisi à l'inscription (Israël par défaut) : fuseau,
   langue par défaut (hébreu), pays des téléphones, SMS seulement vers les numéros de ce pays.
+  Fait (17/10) : `app/pays.py` (IL : Asia/Jerusalem, hébreu, code postal à 7 chiffres ; FR : Europe/Paris, français,
+  5 chiffres). Colonne `doctors.pays` (migration `e3f4a5b6c7d8`, qui passe aussi `code_postal` à 7 caractères) :
+  les comptes d'avant, la démo et les évals restent en France. Inscription : « Pays du cabinet » en tête du
+  formulaire, Israël proposé ; le fuseau en découle (heure des rappels) ; la langue du compte reste celle de l'écran
+  d'inscription (un médecin francophone installé en Israël garde le français), l'hébreu ne s'applique qu'à un compte
+  créé sans langue (API). « Mon compte » : pays modifiable (le fuseau suit) ; sans pays envoyé, le code postal est
+  vérifié avec celui du compte. Code postal vérifié selon le pays (`serveur.code_postal_invalide`). Téléphones : le
+  pays proposé (patients, cabinet) est celui du cabinet, et un numéro du cabinet envoyé sans pays est lu dans ce
+  pays. SMS : `sms.verifier_destinataire(patient, doctor)` refuse un numéro d'un autre pays (`serveur.sms_hors_pays`) :
+  messages de résultats (aperçu, envoi, Jarvis) et rappels 24 h ; strict (les DOM, +590, +262..., ne comptent pas
+  comme la France). 5 textes dans les 6 langues. PDF de vente : carte « Six langues ». Aperçu : parcours
+  « inscription_pays » (Israël par défaut, code postal et téléphone qui suivent la France). Les tests écrits avant
+  sont un cabinet parisien (`PROFIL` avec `pays: FR`). 22 tests (`test_pays.py`). Reste pour 12.9 : RPPS et n° AM
+  sont français (affichés aussi à un médecin israélien, facultatifs) ; un patient créé par l'API sans pays de
+  téléphone est toujours lu en France (l'interface envoie toujours le pays, Jarvis doit écrire l'indicatif).
 - [ ] **12.9 Israël : patients et médecin.** Carte d'identité (ת״ז, chiffre de contrôle vérifié), caisse maladie
   (קופת חולים), numéro de licence du médecin.
 - [ ] **12.10 Israël : médicaments.** Base officielle du ministère de la Santé israélien (vérification des ordonnances,

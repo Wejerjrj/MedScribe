@@ -3,8 +3,9 @@ résultats (11.13).
 
 `envoyer_sms` est le SEUL point d'envoi. Il refuse : patient sans accord (case cochée par le médecin dans le dossier),
 numéro absent, ancien numéro sans indicatif (jamais deviné : un SMS au mauvais numéro est une fuite de données de
-santé), numéro fixe, texte vide ou trop long, médecin au-delà de sa limite sur 24 heures. Chaque message est gardé dans
-l'historique du patient (texte et numéro chiffrés) et journalisé sans contenu.
+santé), numéro fixe, numéro d'un autre pays que celui du cabinet (étape 12.8), texte vide ou trop long, médecin
+au-delà de sa limite sur 24 heures. Chaque message est gardé dans l'historique du patient (texte et numéro chiffrés)
+et journalisé sans contenu.
 
 Fournisseur : `SMS_BACKEND=simulation` (seul possible aujourd'hui) enregistre le message sans rien envoyer. Le vrai
 fournisseur se branche dans `_transmettre` quand le propriétaire aura ouvert un compte (Brevo recommandé).
@@ -55,13 +56,18 @@ def segments(texte: str) -> int:
     return 1 if longueur <= seul else -(-longueur // morceau)
 
 
-def _numero_mobile(patient) -> str:
+def _numero_mobile(patient, doctor) -> str:
     """Numéro international du patient, s'il peut recevoir un SMS ; sinon EnvoiRefuse."""
-    if telephones.decrire(patient.telephone) is None:  # vide ou ancien numéro sans indicatif
+    infos = telephones.decrire(patient.telephone)
+    if infos is None:  # vide ou ancien numéro sans indicatif
         raise EnvoiRefuse(t("serveur.sms_numero_invalide"))
     genre = phonenumbers.number_type(phonenumbers.parse(patient.telephone, None))
     if genre not in (phonenumbers.PhoneNumberType.MOBILE, phonenumbers.PhoneNumberType.FIXED_LINE_OR_MOBILE):
         raise EnvoiRefuse(t("serveur.sms_numero_fixe"))
+    # Seulement vers le pays du cabinet (remarque R9 du propriétaire). Strict : les départements d'outre-mer (+590,
+    # +262...) ne sont pas la France métropolitaine (+33) pour un opérateur.
+    if infos["pays"] != doctor.pays:
+        raise EnvoiRefuse(t("serveur.sms_hors_pays"))
     return patient.telephone
 
 
@@ -77,11 +83,12 @@ def _transmettre(numero: str, texte: str) -> tuple[str, str | None]:
     raise RuntimeError("Fournisseur SMS non branché")  # impossible : la configuration n'accepte que « simulation »
 
 
-def verifier_destinataire(patient) -> str:
-    """Le patient peut-il recevoir un SMS ? Son numéro si oui ; sinon EnvoiRefuse (accord, numéro, fixe)."""
+def verifier_destinataire(patient, doctor) -> str:
+    """Le patient peut-il recevoir un SMS de ce médecin ? Son numéro si oui ; sinon EnvoiRefuse (accord, numéro, fixe,
+    autre pays)."""
     if not patient.sms_accepte:
         raise EnvoiRefuse(t("serveur.sms_sans_accord"))
-    return _numero_mobile(patient)
+    return _numero_mobile(patient, doctor)
 
 
 def envoyer_sms(db, doctor, patient, texte: str, type_message: str, document_id: int | None = None) -> Message:
@@ -89,7 +96,7 @@ def envoyer_sms(db, doctor, patient, texte: str, type_message: str, document_id:
     appartient au médecin, et fait le commit. Lève EnvoiRefuse avec la raison, sans rien enregistrer."""
     if type_message not in TYPES:
         raise ValueError(f"Type de message inconnu : {type_message}")
-    numero = verifier_destinataire(patient)
+    numero = verifier_destinataire(patient, doctor)
     texte = (texte or "").strip()
     if not texte:
         raise EnvoiRefuse(t("serveur.sms_vide"))

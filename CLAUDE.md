@@ -116,9 +116,10 @@ Ce que fait l'application, et où :
   `tests/test_jarvis.py` (`appel_outil`, `tour_outils`, `tour_texte`, `jarvis_appelle`, `chat`, `journal`) ;
   `resultat_outil` (`test_jarvis_patients.py`) lit le tool_result renvoyé à Claude (`is_error` absent si succès).
   Heure figée : monkeypatcher `agenda.maintenant`. Sortie lisible : `pytest -q -p no:logging -o addopts=""`.
-- **Évals** : `evals/jarvis_eval.py` (60 scénarios dont 5 multilingues, 5 sur les documents reçus et 6 sur les messages de résultats ; 48/49 le 15/10, documents 9/9 en v3.10, 28/28 en v3.12 sur les 14 scénarios touchés par 11.10b, puis **60/60** + 6/6 en v3.13 le 15/10 au soir ; chaque scénario = situation + message +
+- **Évals** : `evals/jarvis_eval.py` (60 scénarios, **60/60** en v3.13 ; chaque scénario = situation + message +
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
-  `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, 8 PDF synthétiques, 16/16 le 15/10 en `d1.1` ; vérificateur testé par `tests/test_document_eval.py`). **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
+  `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, 16/16 en `d1.1` ; vérificateur
+  testé par `tests/test_document_eval.py`). Historique des mesures : `ROADMAP_archive.md`. **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur
   et navigateur, pour tourner à toute heure).
 
@@ -154,6 +155,12 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
 
 ## Méthode de travail (demandée par le propriétaire)
 - **Commencer chaque session par `ROADMAP.md`** : état, actions en attente côté propriétaire, prochaine étape.
+  Les phases 0 à 11 (terminées) sont dans `ROADMAP_archive.md` : ne pas la lire, y chercher (grep) un numéro
+  d'étape seulement si le code ou une question y renvoie.
+- **Économiser les tokens** (demande du propriétaire, 17/10) : une session par étape (il fait `/clear` après le
+  résumé) ; lire seulement les parties utiles des gros fichiers (`app.js` ~165 Ko : grep puis lecture ciblée) ;
+  ruff + tests de l'étape d'abord, la suite complète **une seule fois** à la fin ; ne regarder que 2 ou 3 captures
+  de l'aperçu (l'écran modifié, une en hébreu ou sur téléphone) et le PDF seulement s'il a changé.
 - **Une étape de la ROADMAP à la fois** : coder → tester → cocher l'étape dans ROADMAP.md avec une note (ce qui a
   été fait, chiffres, limites) → **un commit** en français expliquant le pourquoi → résumé au propriétaire →
   proposer l'étape suivante et attendre son accord.

@@ -138,6 +138,7 @@ class DoctorOut(BaseModel):
     telephone: str | None = None
     totp_enabled: bool = False
     a_photo: bool = False  # la photo elle-même : GET /api/auth/photo
+    a_signature: bool = False  # étape 12.7 ; l'image elle-même : GET /api/auth/signature
     theme: str = "auto"  # Réglages (étape 11.6)
     langue: str = LANGUE_DEFAUT  # Réglages (étape 11.7)
     rappels_actifs: bool = True  # Réglages (étape 11.12)
@@ -196,6 +197,10 @@ class PasswordChangeIn(BaseModel):
 
 class PhotoOut(BaseModel):
     photo: str  # « data:image/jpeg;base64,... » : affichable directement (la CSP autorise les images data:)
+
+
+class SignatureOut(BaseModel):
+    signature: str  # « data:image/png;base64,... » (étape 12.7)
 
 
 class TokenOut(BaseModel):

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit, emails, photos, totp
+from app import audit, emails, photos, signatures, totp
 from app.config import get_settings
 from app.database import get_db
 from app.i18n import ErreurApi, t
@@ -26,6 +26,7 @@ from app.schemas import (
     RecoveryCodesOut,
     RegisterIn,
     ReglagesIn,
+    SignatureOut,
     TokenOut,
     TotpCodeIn,
     TotpDisableIn,
@@ -214,6 +215,39 @@ def get_photo(doctor: Doctor = Depends(current_doctor)):
 def delete_photo(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     doctor.photo = None
     audit.log(db, doctor.id, "delete_photo", "auth", doctor.id)
+    db.commit()
+    return doctor
+
+
+@router.put("/auth/signature", response_model=DoctorOut)
+def set_signature(signature: UploadFile = File(...), db: Session = Depends(get_db),
+                  doctor: Doctor = Depends(current_doctor)):
+    """Signature dessinée à l'écran ou photographiée (étape 12.7) : seule l'encre est gardée (app/signatures.py)."""
+    contenu = signature.file.read(photos.PHOTO_MAX_OCTETS + 1)
+    if len(contenu) > photos.PHOTO_MAX_OCTETS:
+        raise ErreurApi(413, "compte.photo_lourde")
+    try:
+        doctor.signature = signatures.normaliser(contenu)
+    except photos.PhotoInvalide as e:
+        raise HTTPException(415, str(e)) from None
+    except signatures.SignatureInvalide as e:
+        raise ErreurApi(422, e.args[0]) from None
+    audit.log(db, doctor.id, "update_signature", "auth", doctor.id)
+    db.commit()
+    return doctor
+
+
+@router.get("/auth/signature", response_model=SignatureOut)
+def get_signature(doctor: Doctor = Depends(current_doctor)):
+    if doctor.signature is None:
+        raise ErreurApi(404, "serveur.aucune_signature")
+    return SignatureOut(signature="data:image/png;base64," + base64.b64encode(doctor.signature).decode())
+
+
+@router.delete("/auth/signature", response_model=DoctorOut)
+def delete_signature(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    doctor.signature = None
+    audit.log(db, doctor.id, "delete_signature", "auth", doctor.id)
     db.commit()
     return doctor
 

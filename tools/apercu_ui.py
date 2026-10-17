@@ -543,6 +543,37 @@ def _parcours(page, url: str):
         page.wait_for_selector("dialog.large", state="detached")
         return "ignorer"
 
+    def signature_page():
+        """Étape 12.7 : la page qui suit l'inscription, vide (la signature d'un affichage précédent est retirée)."""
+        page.evaluate("() => api('/auth/signature', { method: 'DELETE' })")
+        page.evaluate("location.hash = '#/signature'")
+        page.wait_for_selector("text=Aucune signature pour l'instant")
+
+    def signature_dessinee():
+        """Signature dessinée à la souris dans le cadre, enregistrée, affichée ; « Continuer » remplace « Plus tard »."""
+        cadre = page.locator(".signature-toile").bounding_box()
+        x, y, larg, haut = cadre["x"], cadre["y"], cadre["width"], cadre["height"]
+        page.mouse.move(x + larg * .1, y + haut * .7)
+        page.mouse.down()
+        for i, (px, py) in enumerate([(.15, .25), (.22, .75), (.3, .3), (.4, .7), (.5, .35), (.62, .65), (.85, .5)]):
+            page.mouse.move(x + larg * px, y + haut * py, steps=8 + i)
+        page.mouse.up()
+        page.mouse.move(x + larg * .2, y + haut * .82)
+        page.mouse.down()
+        page.mouse.move(x + larg * .8, y + haut * .8, steps=12)
+        page.mouse.up()
+        page.get_by_role("button", name="Enregistrer cette signature").click()
+        page.wait_for_selector("img.signature-image")
+        page.wait_for_selector("button:has-text('Continuer')")
+        page.wait_for_selector(".signature-toile", state="hidden")  # cadre rangé : seule la signature est montrée
+
+    def signature_changer():
+        """« Mon compte » : la signature enregistrée, puis « Changer ma signature » rouvre le cadre de dessin."""
+        page.evaluate("location.hash = '#/securite'")
+        page.wait_for_selector("img.signature-image")
+        page.get_by_role("button", name="Changer ma signature").click()
+        page.wait_for_selector(".signature-toile", state="visible")
+
     def compte_hebreu():
         """Étape 11.8e : « Mon compte » en hébreu (photo, profil professionnel, archives)."""
         page.evaluate("location.hash = '#/securite'")
@@ -1054,7 +1085,9 @@ def _parcours(page, url: str):
             ("document_valide", document_valide), ("document_ferme", document_ferme),
             ("retour_accueil", retour_accueil), ("taches", taches),
             ("nouveau_patient", aller("#/new", "text=Créer le patient")),
-            ("compte", aller("#/securite", "text=Mon profil professionnel")), ("reglages", reglages),
+            ("signature_page", signature_page), ("signature_dessinee", signature_dessinee),
+            ("compte", aller("#/securite", "text=Mon profil professionnel")), ("signature_changer", signature_changer),
+            ("reglages", reglages),
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),

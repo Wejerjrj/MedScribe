@@ -265,6 +265,101 @@ function profilPanel() {
     } }, profil.champs, msg, h("button", { class: "btn", type: "submit" }, tr("compte.profil_enregistrer"))));
 }
 
+// Signature du médecin (étape 12.7) : dessinée dans le cadre (souris, doigt, stylet) ou prise en photo sur une feuille
+// blanche ; le serveur ne garde que l'encre (app/signatures.py) et l'appose sur ses PDF. `apres` : appelée après un
+// enregistrement (page qui suit l'inscription).
+function panneauSignature(apres) {
+  const msg = h("p", { class: "msg", role: "alert" });
+  const actuelle = h("div", { class: "signature-actuelle" });
+  // Signature déjà enregistrée : elle est montrée, et le cadre de dessin n'apparaît qu'au clic sur « Changer ».
+  const montrer = async () => {
+    let image = null;
+    try { image = me.a_signature ? (await api("/auth/signature")).signature : null; } catch { image = null; }
+    editeur.hidden = Boolean(image);
+    const changer = h("button", { class: "btn ghost small", type: "button", onclick: () => { editeur.hidden = false; changer.hidden = true; } },
+      tr("signature.changer"));
+    actuelle.replaceChildren(image
+      ? h("div", {}, h("p", { class: "who" }, tr("signature.actuelle")),
+          h("img", { class: "signature-image", src: image, alt: tr("signature.titre") }),
+          h("div", { class: "row" }, changer,
+            h("button", { class: "btn ghost small", type: "button", onclick: async () => {
+              try { me = await api("/auth/signature", { method: "DELETE" }); await montrer(); flash(msg, tr("signature.supprimee"), "ok"); }
+              catch (e) { flash(msg, e.message, "err"); }
+            } }, tr("signature.supprimer"))))
+      : h("p", { class: "who" }, tr("signature.aucune")));
+  };
+
+  // Cadre de dessin : 900 x 300 points, affiché à la largeur de l'écran ; les positions sont ramenées à ces points.
+  const toile = h("canvas", { class: "signature-toile", width: 900, height: 300, role: "img", "aria-label": tr("signature.zone") });
+  const ctx = toile.getContext("2d");
+  let trace = false, crayon = null;
+  const point = (e) => {
+    const r = toile.getBoundingClientRect();
+    return [(e.clientX - r.left) * toile.width / r.width, (e.clientY - r.top) * toile.height / r.height];
+  };
+  toile.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    toile.setPointerCapture(e.pointerId);
+    crayon = e.pointerId; trace = true;
+    Object.assign(ctx, { lineWidth: 5, lineCap: "round", lineJoin: "round", strokeStyle: getComputedStyle(toile).color });
+    const [x, y] = point(e);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y); ctx.stroke(); // un simple point (accent, i) se voit
+  });
+  toile.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== crayon) return;
+    const fins = (e.getCoalescedEvents && e.getCoalescedEvents()) || []; // tous les points du geste : trait lisse
+    for (const ev of fins.length ? fins : [e]) { const [x, y] = point(ev); ctx.lineTo(x, y); }
+    ctx.stroke();
+    const [x, y] = point(e);
+    ctx.beginPath(); ctx.moveTo(x, y);
+  });
+  const lever = (e) => { if (e.pointerId === crayon) crayon = null; };
+  toile.addEventListener("pointerup", lever);
+  toile.addEventListener("pointercancel", lever);
+  const effacer = () => { ctx.clearRect(0, 0, toile.width, toile.height); trace = false; };
+
+  const envoyer = async (image, nom) => {
+    if (image.size > 5 * 1024 * 1024) { flash(msg, tr("compte.photo_lourde"), "err"); return; }
+    const fd = new FormData(); fd.append("signature", image, nom);
+    try {
+      me = await api("/auth/signature", { method: "PUT", form: fd });
+      effacer(); await montrer();
+      flash(msg, tr("signature.enregistree"), "ok");
+      if (apres) apres();
+    } catch (e) { flash(msg, e.message, "err"); }
+  };
+  const fichier = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
+  fichier.addEventListener("change", () => { const f = fichier.files[0]; fichier.value = ""; if (f) envoyer(f, f.name); });
+
+  const editeur = h("div", { class: "signature-editeur" },
+    h("p", { class: "who" }, tr("signature.aide")),
+    toile,
+    h("div", { class: "row" },
+      h("button", { class: "btn", type: "button", onclick: () => {
+        if (!trace) { flash(msg, tr("signature.vide_dessin"), "err"); return; }
+        toile.toBlob((image) => envoyer(image, "signature.png"), "image/png");
+      } }, tr("signature.enregistrer")),
+      h("button", { class: "btn ghost", type: "button", onclick: () => { effacer(); flash(msg, ""); } }, tr("signature.effacer")),
+      h("button", { class: "btn ghost", type: "button", onclick: () => fichier.click() }, tr("signature.photo")),
+      fichier),
+    h("p", { class: "who" }, tr("signature.photo_aide")));
+  montrer();
+  return h("section", { class: "panel", id: "signature" },
+    h("h3", {}, tr("signature.panneau")),
+    actuelle, editeur,
+    h("p", { class: "who" }, tr("signature.securite")),
+    msg);
+}
+
+// Page qui suit l'inscription (étape 12.7) : la signature est demandée tout de suite, « Plus tard » possible.
+function viewSignature(main) {
+  const suite = h("button", { class: "btn ghost", type: "button", onclick: () => { location.hash = "#/"; } }, tr("signature.plus_tard"));
+  main.append(enTete(tr("signature.titre"), tr("signature.sous_titre")),
+    panneauSignature(() => { suite.textContent = tr("signature.continuer"); suite.className = "btn"; }),
+    h("div", { class: "row" }, suite),
+    h("p", { class: "who" }, tr("signature.plus_tard_aide")));
+}
+
 // ---------- Connexion ----------
 
 // Langue des écrans de connexion (étape 11.7), en bas du formulaire : retenue sur cet appareil ; une fois connecté,
@@ -298,6 +393,7 @@ function renderAuth(mode = "login", notice = "") {
       if (reg) {
         await api("/auth/register", { method: "POST", json: {
           ...profil.valeurs(), email: inputs.email.value, password: inputs.password.value, langue } });
+        location.hash = "#/signature"; // étape 12.7 : la signature est demandée juste après l'inscription
       }
       const params = new URLSearchParams({ username: inputs.email.value, password: inputs.password.value });
       if (!otpField.hidden && inputs.otp.value.trim()) params.set("otp", inputs.otp.value.trim());
@@ -531,6 +627,7 @@ async function route() {
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
     else if (kind === "reglages") await viewReglages(stage);
+    else if (kind === "signature") viewSignature(stage);
     else if (kind === "agenda") await viewAgenda(stage);
     else if (kind === "edit") { viewEditPatient(stage, await api("/patients/" + +id)); active = +id; }
     else await viewAccueil(stage);
@@ -957,7 +1054,7 @@ function enteteCompte() {
 // sont dans les Réglages (étapes 11.6, 11.7).
 async function viewSecurity(main) {
   me = await api("/auth/me");
-  main.append(enteteCompte(), profilPanel(),
+  main.append(enteteCompte(), profilPanel(), panneauSignature(),
     // « À côté de MedScribe » et non « en haut à gauche » : en hébreu et en arabe, l'icône est en haut à droite.
     h("p", { class: "who" }, tr("compte.ailleurs")),
     await archivesPanel());

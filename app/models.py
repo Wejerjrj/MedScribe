@@ -29,6 +29,9 @@ class Doctor(Base):
     numero_am: Mapped[str | None] = mapped_column(String(9))  # identifiant Assurance Maladie (facultatif)
     # Photo de profil : JPEG 256 px ré-encodé par app/photos.py (jamais le fichier envoyé tel quel).
     photo: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # Signature (étape 12.7) : PNG transparent nettoyé par app/signatures.py, chiffré, apposé sur ses PDF. Différée :
+    # pas lue (ni déchiffrée) à chaque requête, seulement pour un PDF ou « Mon compte ».
+    signature: Mapped[bytes | None] = mapped_column(EncryptedBytes, deferred=True)
     prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
     # Réglages (étape 11.6) : « auto » (comme l'appareil) | « clair » | « sombre ».
     theme: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")
@@ -56,6 +59,10 @@ class Doctor(Base):
     @property
     def a_photo(self) -> bool:
         return self.photo is not None
+
+    @property
+    def a_signature(self) -> bool:
+        return self.signature is not None
 
 
 class Patient(Base):

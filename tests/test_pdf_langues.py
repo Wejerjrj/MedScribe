@@ -22,7 +22,7 @@ HEBREU = ("שיעול כבר שלושה ימים עם חום של 38.5 מעלו�
 def medecin(langue):
     return SimpleNamespace(full_name="Démo MedScribe", specialty="Médecine générale", rpps="10101010101",
                            numero_am="751234567", adresse_cabinet="1 rue de l'Exemple", code_postal="75001",
-                           ville="Paris", telephone="+33123456789", langue=langue)
+                           ville="Paris", telephone="+33123456789", langue=langue, signature=None)
 
 
 PATIENT = SimpleNamespace(nom="Cohen", prenom="Dana", date_naissance=date(1985, 3, 2))

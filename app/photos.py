@@ -21,8 +21,9 @@ class PhotoInvalide(ValueError):
     pass
 
 
-def normaliser(contenu: bytes) -> bytes:
-    """JPEG carré de PHOTO_COTE px, sans métadonnées. Lève PhotoInvalide si ce n'est pas une photo acceptable."""
+def ouvrir(contenu: bytes) -> Image.Image:
+    """Image décodée et remise à l'endroit, après les contrôles (format, dimensions). Lève PhotoInvalide.
+    Sert aussi à la signature du médecin (app/signatures.py)."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)  # alerte de Pillow = refus, pas un log
@@ -32,10 +33,14 @@ def normaliser(contenu: bytes) -> bytes:
                 raise PhotoInvalide(t("serveur.photo_format"))
             if img.width * img.height > PIXELS_MAX:
                 raise PhotoInvalide(t("serveur.photo_trop_grande"))
-            img = ImageOps.exif_transpose(img)  # photo de téléphone : remise à l'endroit avant d'oublier l'EXIF
-            carre = ImageOps.fit(img.convert("RGB"), (PHOTO_COTE, PHOTO_COTE))
+            return ImageOps.exif_transpose(img)  # photo de téléphone : remise à l'endroit avant d'oublier l'EXIF
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
         raise PhotoInvalide(t("serveur.photo_illisible")) from e
+
+
+def normaliser(contenu: bytes) -> bytes:
+    """JPEG carré de PHOTO_COTE px, sans métadonnées. Lève PhotoInvalide si ce n'est pas une photo acceptable."""
+    carre = ImageOps.fit(ouvrir(contenu).convert("RGB"), (PHOTO_COTE, PHOTO_COTE))
     sortie = BytesIO()
     carre.save(sortie, "JPEG", quality=85)
     return sortie.getvalue()

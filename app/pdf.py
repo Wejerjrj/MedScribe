@@ -22,9 +22,10 @@ from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import HRFlowable, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer
 
 from app import telephones
 from app.config import FUSEAU
@@ -185,12 +186,25 @@ def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> lis
     return [*story, Spacer(1, 14)]
 
 
-def _signature(st: dict, mention: str) -> list:
+SIGNATURE_LARGEUR, SIGNATURE_HAUTEUR = 6 * cm, 1.8 * cm
+
+
+def _signature(st: dict, mention: str, doctor: Doctor) -> list:
+    """Zone de signature. Signature enregistrée (étape 12.7, PNG transparent) : apposée comme un tampon, du côté où
+    commence la ligne ; sinon l'espace pour signer à la main. Le bloc ne se coupe jamais entre deux pages."""
     langue = st["langue"]
-    return [Spacer(1, 20), _p(t("pdf.signature", langue), st["body"]), Spacer(1, 50),
-            HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
-            _p(mention + " " + t("pdf.genere_le", langue, date=_iso(_date(datetime.now(FUSEAU), langue))),
-               st["small"])]
+    if doctor.signature:
+        largeur, hauteur = ImageReader(BytesIO(doctor.signature)).getSize()
+        echelle = min(SIGNATURE_LARGEUR / largeur, SIGNATURE_HAUTEUR / hauteur)
+        zone = [Spacer(1, 3), Image(BytesIO(doctor.signature), width=largeur * echelle, height=hauteur * echelle,
+                                    hAlign="RIGHT" if langue in DROITE_A_GAUCHE else "LEFT"), Spacer(1, 3)]
+    else:
+        zone = [Spacer(1, 50)]
+    return [Spacer(1, 20), KeepTogether([
+        _p(t("pdf.signature", langue), st["body"]), *zone,
+        HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
+        _p(mention + " " + t("pdf.genere_le", langue, date=_iso(_date(datetime.now(FUSEAU), langue))),
+           st["small"])])]
 
 
 def _construire(story: list, titre: str) -> bytes:
@@ -264,7 +278,8 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
             else t("pdf.le", langue, date=_iso(when)))
     story += [Spacer(1, 30), _p(fait, body)]
     # Consultation sans enregistrement (étape 12.4) : écrite par le médecin, le PDF ne parle pas d'IA.
-    story += _signature(st, t("pdf.mention_manuel" if getattr(c, "source", None) == "manuel" else "pdf.mention_ia", langue))
+    mention = "pdf.mention_manuel" if getattr(c, "source", None) == "manuel" else "pdf.mention_ia"
+    story += _signature(st, t(mention, langue), doctor)
     return _construire(story, f"{kind} {patient.nom}")
 
 
@@ -278,7 +293,7 @@ def render_document(doctor: Doctor, patient: Patient | None, titre: str, contenu
     st = _styles(langue)
     story = _entete(st, doctor, patient, _date(datetime.now(FUSEAU), langue))
     story += [_p(titre, st["h1"]), Spacer(1, 8), _p(contenu, st["body"])]
-    story += _signature(st, t("pdf.mention_document", langue))
+    story += _signature(st, t("pdf.mention_document", langue), doctor)
     return _construire(story, titre)
 
 
@@ -352,7 +367,7 @@ def render_resume(doctor: Doctor, patient: Patient) -> bytes:
     if not documents:
         story.append(_p(t("pdf.aucun_resultat", langue), body))
 
-    story += _signature(st, t("pdf.mention_resume", langue))
+    story += _signature(st, t("pdf.mention_resume", langue), doctor)
     return _construire(story, t("pdf.resume_titre", langue))
 
 

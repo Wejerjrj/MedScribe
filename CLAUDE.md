@@ -45,6 +45,10 @@ Ce que fait l'application, et où :
 - **Comptes** (`routers/auth.py`, `security.py`, `totp.py`, `emails.py`) : inscription avec profil professionnel
   obligatoire (RPPS, adresse du cabinet...), 2FA TOTP, verrouillage, inactivité, mot de passe oublié, photo du
   médecin (`photos.py`, JPEG ré-encodé), préférences de rédaction de l'IA, journal d'audit consultable.
+  Signature (étape 12.7, `signatures.py`) : dessinée (cadre `panneauSignature`) ou photographiée, fond retiré
+  (seule l'encre, PNG transparent recadré), `doctors.signature` chiffrée et différée, demandée après l'inscription
+  (`#/signature`, « Plus tard »), apposée par `pdf._signature` sur compte-rendu, ordonnance, documents de Jarvis et
+  résumé médical, jamais sur le consentement du patient.
 - **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, NIR...),
   recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export RGPD
   (JSON, plus sur la fiche : il ira dans les Archives, 12.13), résumé médical en PDF pour le patient

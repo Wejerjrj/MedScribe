@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1243 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1316 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.7** (signature du médecin, dessinée ou photo, apposée sur ses PDF) ; 12.2 à 12.6 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.8** (pays du médecin : Israël ou France, choisi à l'inscription) ; 12.2 à 12.7 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -1355,8 +1355,24 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   vérifié à l'œil : deux défauts corrigés pour TOUS les PDF : l'hébreu dans une ligne en lettres latines sortait à
   l'envers (« ןיקת חווט ») ; une donnée isolée coupée en fin de ligne mettait sa parenthèse du mauvais côté. PDF de
   vente : le résumé est présenté comme disponible. 7 tests (`test_resume_medical.py`) + 2 (`test_pdf_langues.py`).
-- [ ] **12.7 Signature du médecin (R3).** Dessinée à l'écran ou photo (fond nettoyé), demandée à l'inscription
+- [x] **12.7 Signature du médecin (R3).** Dessinée à l'écran ou photo (fond nettoyé), demandée à l'inscription
   (« plus tard » possible), modifiable dans « Mon compte », chiffrée, apposée comme un tampon sur ses PDF.
+  Fait (17/10) : `app/signatures.py` : l'image (mêmes contrôles que la photo : format, taille, bombe ; partagés
+  par `photos.ouvrir`) est nettoyée : couleur du papier estimée point par point (suit l'ombre d'une photo), seule
+  l'encre reste, en bleu nuit, recadrée au plus juste, PNG transparent ≤ 900 x 300 (~6 à 30 Ko, ~0,2 s). Refusée
+  si rien n'est signé (`serveur.signature_vide`) ou si ce n'est pas une signature sur une feuille blanche (plus de
+  30 % d'« encre » : `serveur.signature_fond`). Colonne `doctors.signature` (migration `d2e3f4a5b6c7`) chiffrée
+  (`EncryptedBytes`) et différée (pas déchiffrée à chaque requête). Routes `PUT/GET/DELETE /api/auth/signature`
+  (journal `update_signature` / `delete_signature`). PDF : tampon de 6 x 1,8 cm au plus, du côté où commence la
+  ligne (à droite en hébreu / arabe), bloc signature jamais coupé entre deux pages ; sur compte-rendu, ordonnance,
+  certificats / courriers de Jarvis et résumé médical, jamais sur le consentement ni le PDF « sans
+  enregistrement » ; sans signature, l'espace pour signer à la main reste. Interface : cadre de dessin (souris,
+  doigt, stylet ; la page ne défile pas pendant la signature), « Importer une photo », page `#/signature` juste
+  après l'inscription (« Plus tard », devient « Continuer » une fois enregistrée), panneau « Ma signature » dans
+  « Mon compte » (le cadre se cache derrière « Changer ma signature »). 6 langues. PDF de vente : la signature
+  passe dans « Sécurité ». 16 tests (`test_signature.py`), 6 erreurs glissées exprès toutes détectées ; aperçu :
+  2 parcours ajoutés (dessin à la souris, « Changer »). À faire valider par l'avocat : la mention de l'ordonnance
+  « Ne remplace pas une ordonnance officielle signée » alors qu'elle porte maintenant la signature.
 - [ ] **12.8 Pays du médecin : Israël ou France (R1, R9).** Choisi à l'inscription (Israël par défaut) : fuseau,
   langue par défaut (hébreu), pays des téléphones, SMS seulement vers les numéros de ce pays.
 - [ ] **12.9 Israël : patients et médecin.** Carte d'identité (ת״ז, chiffre de contrôle vérifié), caisse maladie

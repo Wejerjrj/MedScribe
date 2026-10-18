@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **13.1a** (consultations jusqu'à 1 h : mesurer puis lever les limites). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **13.1a** (écoute EN DIRECT de la consultation, jusqu'à 1 h : étude et mesures sur le PC du propriétaire, pas de code du produit). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -703,7 +703,7 @@ Ses mots (18/10, après 12.15d2) :
   coût, **mais le prévenir AVANT de lancer** (il vérifie qu'il a assez d'argent sur le compte).
 - D3 « mettre la liste des médicaments israéliens, car si le cabinet est que israélien il faudrait la liste des
   médicaments en Israël… débrouille-toi pour avoir toute la liste des médicaments en Israël ».
-- D4 « est-ce que l'enregistreur des consultations peut écouter un enregistrement de 1 h ? Les consultations peuvent
+- D4 (puis D5, son idée de l'écoute en direct, voir 13.1) « est-ce que l'enregistreur des consultations peut écouter un enregistrement de 1 h ? Les consultations peuvent
   varier de 10 min à 1 h ! C'est hyper important que ça puisse tout écouter, tout comprendre et tout résumer. »
 - « le plus important est que tu n'oublies rien… écris tout dans les fichiers ROADMAP etc. » (il fait souvent /clear).
 
@@ -715,25 +715,42 @@ compte (règle du début de `JARVIS_REGLES`) ; un enregistrement d'1 h est très
 mesurer) ; Whisper `small` sur CPU pour 1 h d'audio = durée inconnue sur son PC face à
 `audio_processing_timeout_minutes = 60`.
 
-Ordre choisi par Claude (le propriétaire l'a laissé décider) : D4 d'abord (le cœur du produit, « hyper important »),
+Ordre choisi par Claude (le propriétaire l'a laissé décider ; il a proposé de mettre l'écoute en direct en dernier si besoin
+de réfléchir, Claude l'a gardée en premier car c'est l'élément vendeur) : D4 d'abord (le cœur du produit, « hyper important »),
 puis D1 (gros chantier, il change les tests et les évals), puis D2 (son éval se fait sur le cabinet israélien
 définitif), puis D3, puis 12.15e (les PDF de vente décrivent le produit final), puis 12.16 (la revue complète, qui
 profite du code France retiré). Une étape à la fois, accord du propriétaire à chaque étape, comme toujours.
 
-- [ ] **13.1 Consultations de 10 min à 1 h, entièrement écoutées et résumées** (D4).
-  - [ ] **13.1a Mesurer, puis lever les limites** : taille de l'audio d'1 h réellement produit par le navigateur
-    (fixer `audioBitsPerSecond` sur les deux `MediaRecorder` d'`app.js`, voix : ~32 kbit/s Opus ≈ 15 Mo/h) et
-    `max_audio_mb` adapté ; temps de Whisper sur le PC du propriétaire pour 10 min, 30 min, 1 h d'audio (fichier de
-    test long) et `audio_processing_timeout_minutes` fixé en conséquence ; transcription d'1 h → compte-rendu :
-    taille du texte envoyé à Claude, `max_tokens` (16 000, réflexion comprise) et `stop_reason == "max_tokens"`
-    traité ; tests avec un faux enregistrement / une fausse transcription d'1 h (faux serveur Claude). Le médecin
-    voit la progression (« transcription en cours… ») au lieu d'une attente muette, si elle manque.
-  - [ ] **13.1b Ne jamais perdre un enregistrement long** : aujourd'hui l'audio n'existe que dans la mémoire de
-    l'onglet jusqu'à « Arrêter » ; un navigateur fermé ou planté à la 55e minute perd tout. Morceaux enregistrés au
-    fur et à mesure (`MediaRecorder` avec intervalle, gardés dans le navigateur ou envoyés au serveur chiffrés),
-    reprise proposée au retour ; écran qui ne se met pas en veille pendant l'enregistrement (Wake Lock) si possible.
-  - [ ] **13.1c Éval payante d'une longue consultation** (transcription réaliste d'environ 45–60 min, plusieurs
-    sujets, médicaments, langue mêlée) : tout est-il résumé, rien d'inventé (`check_grounding`) ? Coût annoncé AVANT.
+- [ ] **13.1 Consultations de 10 min à 1 h, écoutées EN DIRECT** (D4 + D5). Idée du propriétaire (18/10, ses mots) :
+  « pendant même la discussion, l'IA écoute la discussion et écrit les informations importantes — pas un
+  enregistrement et ensuite un résumé. Le meilleur est que cela se fasse en même temps. Ainsi si l'enregistrement
+  s'arrête, une notif sera montrée au médecin et il reprendra sans que rien ne se soit perdu, car l'IA a déjà résumé
+  ce qui s'est passé… C'est l'élément vendeur de mon projet, il est obligé de pouvoir écouter au maximum 1 h de
+  consult. » Elle REMPLACE le plan d'avant (un seul gros fichier à la fin) : plus de fichier géant (limite
+  `max_audio_mb = 25` contournée), plus de longue attente à la fin (la transcription est faite au fil de l'eau), et
+  une coupure ne fait perdre au plus que les dernières secondes. Ce qui garantit « rien de perdu » : chaque morceau
+  est enregistré et transcrit sur le serveur dès qu'il arrive ; les notes en direct, elles, servent au médecin.
+  - [ ] **13.1a Étude et mesures (pas de code du produit)** : vitesse de Whisper (`small`, CPU, int8) sur le PC du
+    propriétaire pour des morceaux de 20–60 s : tient-il le rythme du temps réel pendant 1 h ? (sinon : modèle,
+    réglages, ou file d'attente qui rattrape) ; découpage côté navigateur en morceaux AUTONOMES (un `MediaRecorder`
+    relancé par morceau, chacun avec son en-tête, léger chevauchement pour ne pas couper un mot) ; langue détectée
+    sur un morceau court (consultation en plusieurs langues, 11.9) ; coût des notes en direct par Claude (appels
+    toutes les 2–3 min, seulement le nouveau texte + les notes déjà faites, cache de prompt). Plan détaillé écrit ici.
+  - [ ] **13.1b Enregistrement par morceaux** : le navigateur envoie un morceau toutes les ~30 s (numéroté, renvoi
+    sans doublon si le réseau hésite) ; le serveur le garde chiffré, le transcrit aussitôt (worker), ajoute le texte
+    à la consultation dans l'ordre, puis efface l'audio ; consentement inchangé ; tests (faux Whisper, faux morceaux).
+  - [ ] **13.1c Coupure = rien de perdu** : micro coupé, réseau perdu, onglet fermé, PC en veille → alerte visible
+    et sonore au médecin, bouton « Reprendre » qui continue la MÊME consultation ; morceaux pas encore envoyés gardés
+    dans le navigateur (IndexedDB) puis renvoyés ; à la réouverture, « consultation en cours — reprendre » ; écran
+    gardé allumé pendant l'enregistrement (Wake Lock) si possible ; durée affichée, arrêt propre à 1 h (limite).
+  - [ ] **13.1d Notes en direct** : toutes les 2–3 min, Claude lit le nouveau texte et met à jour les « points
+    importants » (motif, symptômes, médicaments cités, allergies, examens, décisions), affichés discrètement pendant
+    la consultation ; chaque point appuyé sur une citation vérifiée (`check_grounding`), rien d'inventé.
+  - [ ] **13.1e Fin de consultation** : compte-rendu + ordonnance faits à partir de la transcription COMPLÈTE (comme
+    aujourd'hui, même prompt et mêmes contrôles), prêts en quelques secondes ; transcription d'1 h vérifiée
+    (taille envoyée à Claude, `max_tokens` 16 000 réflexion comprise, `stop_reason == "max_tokens"` traité).
+  - [ ] **13.1f Éval payante d'une consultation d'1 h** (plusieurs sujets, médicaments, langues mêlées, une coupure
+    au milieu) : tout est-il résumé, rien d'inventé ? Coût annoncé AVANT (le propriétaire vérifie son solde).
 - [ ] **13.2 Israël seulement : inventaire et plan** (D1, aucun code) : tout ce qui n'existe que pour la France —
   `doctors.pays` « FR », choix du pays à l'inscription, `app/data/medicaments.txt` + `maj_bdpm` (BDPM), RPPS / n° AM,
   NIR, texte de consentement français (`consentement.TEXTES["FR"]`), code postal français, indicatif +33 proposé,

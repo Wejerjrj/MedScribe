@@ -26,7 +26,11 @@ def expirer_si_bloquee(c: Consultation) -> bool:
     if datetime.now(UTC) - depuis < timedelta(minutes=get_settings().audio_processing_timeout_minutes):
         return False
     c.status = "error"
-    c.warnings = [t("serveur.analyse_expiree")]
+    # Écoute en direct (13.1c) : rien n'est effacé ; coupure jamais reprise → reprendre ou terminer ; rédaction
+    # perdue (worker arrêté) → la relancer. Jamais « supprimez et recommencez ».
+    cle = ("serveur.analyse_expiree" if c.flux is None
+           else "serveur.direct_relancer" if c.flux.termine else "serveur.direct_interrompu")
+    c.warnings = [t(cle)]
     return True
 
 

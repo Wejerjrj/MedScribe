@@ -162,6 +162,14 @@ class Consultation(Base):
         """PDF de consentement de cette consultation (étape 11.4) ; None pour les consultations d'avant."""
         return next((f.id for f in self.fichiers if f.categorie == "consentement"), None)
 
+    @property
+    def direct(self) -> dict | None:
+        """Écoute en direct pas encore rédigée (étape 13.1c) : de quoi reprendre au bon endroit après une coupure."""
+        f = self.flux
+        if f is None:
+            return None
+        return {"ouvert": not f.termine, "segment": f.prochain_segment, "secondes": f.duree_ms // 1000}
+
 
 class FluxAudio(Base):
     """Consultation écoutée en direct (étape 13.1b, app/flux.py) : ce qui n'est pas encore transcrit. Tout l'audio est
@@ -178,12 +186,19 @@ class FluxAudio(Base):
     octets: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # WebM du dernier Cluster, pas encore complet
     audio: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # décodé (16 kHz, 16 bits) après le dernier silence
     octets_recus: Mapped[int] = mapped_column(default=0)
+    duree_ms: Mapped[int] = mapped_column(default=0)  # audio reçu, durée dite par le navigateur (13.1c : limite d'1 h)
     termine: Mapped[bool] = mapped_column(default=False)  # « Terminer » cliqué : plus rien n'attend le paquet suivant
     alertes: Mapped[list | None] = mapped_column(EncryptedJSON)  # clés de traduction (passage manquant...)
     mis_a_jour: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)  # dernier paquet reçu
 
     consultation: Mapped[Consultation] = relationship(back_populates="flux")
     paquets: Mapped[list["PaquetAudio"]] = relationship(back_populates="flux", cascade="all, delete-orphan")
+
+    @property
+    def prochain_segment(self) -> int:
+        """Numéro de l'enregistreur qui reprendra après une coupure : après tous ceux dont un paquet est arrivé (le
+        contenu des paquets, différé, n'est pas lu)."""
+        return max([self.segment, *(p.segment for p in self.paquets)]) + 1
 
 
 class PaquetAudio(Base):

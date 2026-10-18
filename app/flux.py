@@ -36,6 +36,7 @@ RESTE_MAX = 90 * TAUX  # parole continue sans le moindre silence : on coupe quan
 SEUIL_LANGUE = 0.9  # en dessous : morceau qui mêle sans doute deux langues (13.1a), transcrit passage par passage
 PAQUET_MAX = 400  # numéros de paquet d'un enregistrement (400 × 30 s ≈ 3 h 20)
 SEGMENT_MAX = 50  # enregistreurs d'une même consultation (reprises après une coupure, 13.1c)
+DUREE_PAQUET_MAX_MS = 10 * 60 * 1000  # durée annoncée d'un paquet (~30 s d'habitude) : au-delà, valeur absurde
 
 MANQUANT = "serveur.direct_passage_manquant"
 ILLISIBLE = "serveur.direct_passage_illisible"
@@ -129,8 +130,8 @@ def _depuis_octets(octets: bytes | None) -> np.ndarray:
 
 # ---------- Réception ----------
 
-def recevoir(db: Session, f: FluxAudio, segment: int, numero: int, contenu: bytes) -> bool:
-    """Range un paquet (chiffré). False si on l'a déjà (renvoi du navigateur) : il est ignoré."""
+def recevoir(db: Session, f: FluxAudio, segment: int, numero: int, contenu: bytes, duree_ms: int = 0) -> bool:
+    """Range un paquet (chiffré). False si on l'a déjà (renvoi du navigateur) : il est ignoré, sa durée aussi."""
     if segment < f.segment or (segment == f.segment and numero < f.suivant):
         return False  # déjà transcrit (et effacé)
     if db.query(PaquetAudio.id).filter_by(flux_id=f.id, segment=segment, numero=numero).first():
@@ -142,6 +143,7 @@ def recevoir(db: Session, f: FluxAudio, segment: int, numero: int, contenu: byte
         raise ErreurApi(413, "serveur.audio_trop_gros", max=max_mb)
     db.add(PaquetAudio(flux_id=f.id, segment=segment, numero=numero, contenu=contenu))
     f.octets_recus += len(contenu)
+    f.duree_ms += duree_ms
     f.mis_a_jour = utcnow()
     return True
 

@@ -87,8 +87,9 @@ def direct(client, auth, patient):
     return r.json()
 
 
-def envoyer(client, auth, cid: int, numero: int, contenu: bytes, segment: int = 0):
-    return client.post(f"/api/consultations/{cid}/direct/paquets", data={"segment": segment, "numero": numero},
+def envoyer(client, auth, cid: int, numero: int, contenu: bytes, segment: int = 0, duree_ms: int | None = None):
+    data = {"segment": segment, "numero": numero} | ({"duree_ms": duree_ms} if duree_ms is not None else {})
+    return client.post(f"/api/consultations/{cid}/direct/paquets", data=data,
                        files={"paquet": ("p.webm", contenu, "audio/webm")}, headers=auth)
 
 
@@ -361,6 +362,163 @@ def test_deleting_the_consultation_deletes_its_audio(client, auth, direct, whisp
         db.delete(c)
         db.commit()
         assert db.query(FluxAudio).count() == 0 and db.query(PaquetAudio).count() == 0
+
+
+# ---------- Coupure et reprise (étape 13.1c) ----------
+
+def vieillir(cid: int) -> None:
+    """Plus aucun paquet depuis deux heures (PC éteint, onglet fermé...)."""
+    with SessionLocal() as db:
+        db.get(Consultation, cid).flux.mis_a_jour = datetime.now(UTC) - timedelta(hours=2)
+        db.commit()
+
+
+def reprendre(client, auth, cid: int):
+    return client.post(f"/api/consultations/{cid}/direct/reprise", headers=auth)
+
+
+def test_interrupted_consultation_tells_how_to_resume(client, auth, patient, direct, whisper):
+    cid = direct["id"]
+    assert direct["direct"] == {"ouvert": True, "segment": 1, "secondes": 0}
+    envoyer(client, auth, cid, 0, webm([1, 0, 0]), duree_ms=30000)
+    envoyer(client, auth, cid, 1, cluster(2) + cluster(2), duree_ms=29600)
+    envoyer(client, auth, cid, 1, cluster(2) + cluster(2), duree_ms=29600)  # renvoi : pas compté deux fois
+    assert lire(client, auth, cid)["direct"] == {"ouvert": True, "segment": 1, "secondes": 59}
+    fiche = client.get(f"/api/patients/{patient['id']}", headers=auth).json()
+    assert [c["en_direct"] for c in fiche["consultations"]] == [True]  # « Consultation en cours — Reprendre »
+    client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
+    assert lire(client, auth, cid)["direct"] is None  # brouillon rédigé : plus rien à reprendre
+    fiche = client.get(f"/api/patients/{patient['id']}", headers=auth).json()
+    assert [c["en_direct"] for c in fiche["consultations"]] == [False]
+
+
+def test_next_recorder_number_follows_the_packets_already_received(client, auth, direct, whisper):
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0, 2]))
+    envoyer(client, auth, cid, 0, webm([3, 0, 0]), segment=1)  # première reprise
+    assert lire(client, auth, cid)["direct"]["segment"] == 2
+    envoyer(client, auth, cid, 1, cluster(4), segment=3)  # paquet en avance (le 0 de la reprise 3 manque)
+    assert lire(client, auth, cid)["direct"]["segment"] == 4
+
+
+def test_resume_after_a_long_interruption_loses_nothing(client, auth, direct, whisper):
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0, 2]), duree_ms=3000)
+    vieillir(cid)
+    c = lire(client, auth, cid)
+    # Expirée, mais rien n'est effacé : on dit au médecin de reprendre ou de terminer, pas de tout recommencer.
+    assert c["status"] == "error" and "reprenez" in c["warnings"][0], c["warnings"]
+    assert c["direct"]["ouvert"]
+    r = reprendre(client, auth, c["id"])
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "processing" and r.json()["warnings"] == []
+    assert r.json()["direct"] == {"ouvert": True, "segment": 1, "secondes": 3}
+    envoyer(client, auth, cid, 0, webm([3, 0, 0]), segment=1)
+    client.post(f"/api/consultations/{cid}/direct/fin", json={"segment": 1, "paquets": 1}, headers=auth)
+    c = lire(client, auth, cid)
+    assert c["status"] == "draft"
+    assert c["transcription"].split() == ["parole1", "parole2", "parole3"]
+    assert not any("manque" in w for w in c["warnings"]), c["warnings"]
+
+
+def test_packet_arriving_after_expiry_is_kept(client, auth, direct, whisper):
+    """PC en veille deux heures pendant l'enregistrement : à son réveil, le paquet suivant n'est pas refusé (le
+    navigateur l'aurait jeté)."""
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0, 0]))
+    vieillir(cid)
+    assert lire(client, auth, cid)["status"] == "error"
+    assert envoyer(client, auth, cid, 1, cluster(2) + cluster(2) + cluster(0) + cluster(0)).json() == {"recu": True}
+    c = lire(client, auth, cid)
+    assert c["status"] == "processing" and c["warnings"] == []
+    assert transcription(cid).split() == ["parole1", "parole2"]
+
+
+def test_resume_while_still_in_progress_restarts_the_expiry_delay(client, auth, direct, whisper):
+    cid = direct["id"]
+    with SessionLocal() as db:
+        db.get(Consultation, cid).flux.mis_a_jour = datetime.now(UTC) - timedelta(minutes=50)
+        db.commit()
+    assert reprendre(client, auth, cid).json()["status"] == "processing"
+    with SessionLocal() as db:
+        c = db.get(Consultation, cid)
+        assert not expirer_si_bloquee(c)
+        mis_a_jour = c.flux.mis_a_jour.replace(tzinfo=c.flux.mis_a_jour.tzinfo or UTC)
+        assert datetime.now(UTC) - mis_a_jour < timedelta(minutes=1)
+
+
+def test_resume_rules(client, auth, patient, direct, whisper):
+    cid = direct["id"]
+    autre = make_doctor(client, "autre@example.com")
+    assert reprendre(client, autre, cid).status_code == 404
+    with SessionLocal() as db:
+        db.get(Consultation, cid).flux.segment = flux.SEGMENT_MAX - 1  # plus aucun numéro d'enregistreur libre
+        db.commit()
+    assert reprendre(client, auth, cid).status_code == 409
+    with SessionLocal() as db:
+        db.get(Consultation, cid).flux.segment = 0
+        db.commit()
+    envoyer(client, auth, cid, 0, webm([1, 0, 2, 2]))
+    client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
+    assert lire(client, auth, cid)["status"] == "draft"
+    assert reprendre(client, auth, cid).status_code == 409  # brouillon rédigé
+    texte = client.post(f"/api/patients/{patient['id']}/consultations/text",
+                        json={"transcription": "Toux depuis trois jours.", "consentement": CONSENTEMENT},
+                        headers=auth).json()
+    assert reprendre(client, auth, texte["id"]).status_code == 409  # pas une écoute en direct
+
+
+def test_packet_duration_rules(client, auth, direct, whisper):
+    cid = direct["id"]
+    assert envoyer(client, auth, cid, 0, webm([1]), duree_ms=-1).status_code == 422
+    assert envoyer(client, auth, cid, 0, webm([1]), duree_ms=11 * 60 * 1000).status_code == 422
+    assert envoyer(client, auth, cid, 0, webm([1])).status_code == 202  # sans durée (navigateur d'avant) : 0
+    assert lire(client, auth, cid)["direct"]["secondes"] == 0
+
+
+def test_relaunch_after_a_failure_at_the_end(client, auth, direct, whisper):
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0, 2, 2]))
+    whisper.panne = True
+    client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
+    c = lire(client, auth, cid)
+    assert c["status"] == "error" and c["direct"] == {"ouvert": False, "segment": 1, "secondes": 0}
+    assert reprendre(client, auth, cid).status_code == 409  # terminé : on relance la rédaction, on ne réenregistre pas
+    whisper.panne = False
+    r = client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)  # « Relancer »
+    assert r.status_code == 202, r.text
+    c = lire(client, auth, cid)
+    assert c["status"] == "draft" and c["transcription"].split() == ["parole1", "parole2"]
+
+
+def test_relaunch_after_the_worker_lost_the_end(client, auth, direct, whisper, monkeypatch):
+    from app.routers import consultations
+
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0, 2, 0, 0]))
+    perdue = []
+    with monkeypatch.context() as m:
+        m.setattr(consultations.transcrire_flux_celery, "delay", lambda *a: perdue.append(a))
+        client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)  # tâche jamais exécutée (worker arrêté)
+    assert perdue
+    vieillir(cid)
+    c = lire(client, auth, cid)
+    assert c["status"] == "error" and "relancée" in c["warnings"][0], c["warnings"]
+    assert client.post(f"/api/consultations/{cid}/direct/fin", headers=auth).status_code == 202
+    c = lire(client, auth, cid)
+    assert c["status"] == "draft" and c["transcription"].split() == ["parole1", "parole2"]
+
+
+def test_finishing_is_refused_for_a_ready_or_ordinary_consultation(client, auth, patient, direct, whisper):
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0, 2, 2]))
+    client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
+    assert lire(client, auth, cid)["status"] == "draft"
+    assert client.post(f"/api/consultations/{cid}/direct/fin", headers=auth).status_code == 409
+    texte = client.post(f"/api/patients/{patient['id']}/consultations/text",
+                        json={"transcription": "Toux depuis trois jours.", "consentement": CONSENTEMENT},
+                        headers=auth).json()
+    assert client.post(f"/api/consultations/{texte['id']}/direct/fin", headers=auth).status_code == 409
 
 
 # ---------- Vrai WebM/Opus (PyAV) : rien de perdu, rien en double ----------

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1776 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1787 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **13.1c** (coupure = rien de perdu : alerte, « Reprendre », paquets gardés dans le navigateur). 13.1b2 faite (le navigateur envoie un paquet toutes les 30 s pendant l'enregistrement ; « Terminer » ouvre directement la consultation rédigée ; plus de bouton « Générer » ; essai réel dans Edge réussi ; 1776 tests) ; 13.1b faite (serveur de l'écoute en direct : paquets chiffrés, transcrits au fil de l'eau jusqu'au dernier silence, effacés une fois transcrits ; essai réel avec le vrai Whisper : aucun mot perdu ni doublé aux jonctions ; 1773 tests) ; 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **13.1c2** (navigateur : paquets gardés dans IndexedDB, alerte visible et sonore, « Consultation en cours — Reprendre / Terminer », « Relancer », Wake Lock, arrêt à 1 h). 13.1c faite (serveur de la reprise : la consultation dit où reprendre, route « reprise », « Relancer » la rédaction, une consultation coupée n'est plus jamais « à supprimer », paquet reçu après une longue veille gardé ; 1787 tests) ; 13.1b2 faite (le navigateur envoie un paquet toutes les 30 s pendant l'enregistrement ; « Terminer » ouvre directement la consultation rédigée ; plus de bouton « Générer » ; essai réel dans Edge réussi ; 1776 tests) ; 13.1b faite (serveur de l'écoute en direct : paquets chiffrés, transcrits au fil de l'eau jusqu'au dernier silence, effacés une fois transcrits ; essai réel avec le vrai Whisper : aucun mot perdu ni doublé aux jonctions ; 1773 tests) ; 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -837,6 +837,37 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
     fragments pas encore envoyés gardés dans le navigateur (IndexedDB) puis renvoyés ; à la réouverture,
     « consultation en cours — reprendre » ; écran gardé allumé pendant l'enregistrement (Wake Lock) si possible ;
     durée affichée, arrêt propre à 1 h (limite).
+    **Découpée le 18/10 en deux**, comme 13.1b (le serveur d'abord, il porte la garantie « rien de perdu ») :
+    - [x] **13.1c Serveur (fait le 18/10)** : la consultation dit si elle attend une reprise (`direct` : ouverte ou non, numéro du
+      prochain enregistreur, durée déjà enregistrée ; `en_direct` dans la liste de la fiche) ; route « reprise »
+      (rouvre une consultation interrompue, même expirée : rien n'est effacé) ; « Terminer » renvoyé sur une
+      consultation en erreur = « Relancer » la rédaction (l'audio gardé, 13.1b) ; une consultation interrompue qui
+      expire dit « reprenez ou terminez », plus « supprimez et recommencez » ; durée de chaque paquet comptée
+      (migration) ; tests.
+      **Fait** : `ConsultationOut.direct` = `{ouvert, segment, secondes}` tant que le flux existe (propriété
+      `Consultation.direct` ; `FluxAudio.prochain_segment` = après tous les enregistreurs dont un paquet est arrivé),
+      `None` une fois le brouillon rédigé ; `en_direct` dans la liste des consultations de la fiche (flux lu seulement
+      pour une consultation en cours ou en erreur). `POST /consultations/{id}/direct/reprise` : rouvre (en cours OU
+      expirée), remet le délai d'expiration à zéro, journal `reprise_direct` ; refusée si terminée (409) ou après
+      50 enregistreurs (`serveur.direct_trop_de_reprises`). **Un paquet qui arrive sur une consultation expirée la
+      rouvre** au lieu d'être refusé (PC sorti de veille après 2 h : le navigateur aurait jeté ce paquet).
+      `/direct/fin` accepte une consultation en erreur qui a gardé son flux = « Relancer » (journal `relance_direct`) :
+      rédaction échouée, worker arrêté (tâche perdue), coupure jamais reprise. Expiration : `direct_interrompu`
+      (« Rien n'est perdu : reprenez-le ou terminez-le ») ou `direct_relancer`, jamais plus « supprimez et
+      recommencez » pour une écoute en direct. Paquet : champ `duree_ms` (0 à 10 min, 0 par défaut ; un renvoi
+      n'est pas compté deux fois) → `flux_audio.duree_ms` (migration `c7d8e9f0a1b2`, montée / descente / `alembic
+      check` sur une base jetable, base locale à jour). 3 textes nouveaux dans les 6 langues.
+      Tests : +10 dans `tests/test_ecoute_directe.py` (33) ; suite complète **1787 tests** verts. Interface
+      inchangée (le navigateur ignore encore `direct`) : pas de captures ; PDF de vente inchangés.
+      **Limites** : une consultation coupée et jamais reprise garde son audio chiffré en base sans fin (ni
+      supprimée, ni rédigée seule) — à trancher en 13.1c2 (le bandeau « Reprendre / Terminer » le montre au
+      médecin) ou en 12.16 ; le navigateur doit envoyer les paquets gardés de l'ancien enregistreur AVANT ceux du
+      nouveau (sinon passage signalé manquant) : c'est l'ordre prévu en 13.1c2.
+    - [ ] **13.1c2 Navigateur** : morceaux gardés dans IndexedDB jusqu'à l'accord du serveur ; alerte visible et
+      sonore (micro coupé, réseau perdu, retour de veille) ; « Consultation en cours — Reprendre / Terminer » à la
+      réouverture de la fiche (paquets gardés renvoyés AVANT le nouvel enregistreur) ; « Relancer » sur une
+      consultation en erreur qui a gardé son audio ; un seul onglet par consultation (`navigator.locks`) ; Wake
+      Lock ; durée totale affichée, prévenu à 55 min, arrêt propre à 1 h ; captures.
   - [ ] **13.1d Notes en direct** : toutes les 2–3 min, Claude lit le nouveau texte et met à jour les « points
     importants » (motif, symptômes, médicaments cités, allergies, examens, décisions), affichés discrètement pendant
     la consultation ; chaque point appuyé sur une citation vérifiée (`check_grounding`), rien d'inventé.

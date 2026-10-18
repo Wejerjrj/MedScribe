@@ -94,7 +94,9 @@ def read_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor 
         **PatientOut.model_validate(p).model_dump(),
         consultations=[
             {"id": c.id, "created_at": c.created_at, "status": c.status, "source": c.source,
-             "motif": (c.compte_rendu or {}).get("motif_consultation", "")}
+             "motif": (c.compte_rendu or {}).get("motif_consultation", ""),
+             # Écoute en direct pas terminée (13.1c) ; le flux n'est lu que pour une consultation pas encore rédigée.
+             "en_direct": c.status in ("processing", "error") and c.flux is not None and not c.flux.termine}
             for c in p.consultations if c.archived_at is None
         ],
     )

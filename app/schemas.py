@@ -370,6 +370,7 @@ class ConsultationSummary(BaseModel):
     status: str
     source: str
     motif: str
+    en_direct: bool = False  # écoute en direct pas terminée, en cours ou coupée (13.1c) : « Reprendre »
 
 
 class PatientDetail(PatientOut):
@@ -427,6 +428,13 @@ class DirectFinIn(BaseModel):
     paquets: int = Field(ge=0, le=400)  # = flux.PAQUET_MAX (non importé : app.flux dépend de ce module via llm)
 
 
+class DirectEtat(BaseModel):
+    """Écoute en direct pas encore rédigée (étape 13.1c) : de quoi reprendre au bon endroit après une coupure."""
+    ouvert: bool  # enregistrement pas terminé : « Reprendre » ou « Terminer » ; fermé et en erreur : « Relancer »
+    segment: int  # numéro du prochain enregistreur
+    secondes: int  # audio déjà reçu (limite d'1 h)
+
+
 class PaquetOut(BaseModel):
     recu: bool  # False : paquet déjà reçu (renvoi du navigateur), ignoré
 
@@ -472,6 +480,7 @@ class ConsultationOut(BaseModel):
 
     modifiee_le: datetime | None = None  # dernière correction après validation (étape 12.5)
     versions: list[VersionConsultation] = Field(default_factory=list)  # versions remplacées, la plus ancienne d'abord
+    direct: DirectEtat | None = None  # écoute en direct pas encore rédigée (étape 13.1c)
 
     @field_validator("warnings", "complements", "versions", mode="before")
     @classmethod

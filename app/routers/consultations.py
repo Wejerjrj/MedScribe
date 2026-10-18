@@ -231,17 +231,21 @@ def demarrer_direct(patient_id: int, body: DirectIn, db: Session = Depends(get_d
 
 
 def _flux_ouvert(c: Consultation) -> FluxAudio:
-    if c.status != "processing" or c.flux is None or c.flux.termine:
+    """Enregistrement pas terminé. Expiré après une longue coupure (13.1c), il se rouvre : rien n'a été effacé, et un
+    paquet qui arrive après le retour de veille du PC n'est jamais perdu."""
+    if c.status not in ("processing", "error") or c.flux is None or c.flux.termine:
         raise ErreurApi(409, "serveur.direct_termine")
+    c.status, c.warnings = "processing", []
     return c.flux
 
 
 @router.post("/consultations/{cid}/direct/paquets", status_code=202, response_model=PaquetOut)
 def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
                     segment: int = Form(..., ge=0, lt=flux.SEGMENT_MAX), numero: int = Form(..., ge=0, lt=flux.PAQUET_MAX),
+                    duree_ms: int = Form(0, ge=0, le=flux.DUREE_PAQUET_MAX_MS),
                     db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Paquet de ~30 s envoyé pendant l'enregistrement : rangé (chiffré), puis transcrit dès que possible. Renvoyé
-    deux fois (réseau), il n'est gardé qu'une fois."""
+    deux fois (réseau), il n'est gardé qu'une fois. `duree_ms` : sa durée, comptée pour la limite d'1 h (13.1c)."""
     c = _get_consultation(db, doctor, cid)
     f = _flux_ouvert(c)
     max_mb = get_settings().flux_paquet_max_mb
@@ -251,7 +255,7 @@ def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
     if not contenu:
         raise ErreurApi(400, "serveur.audio_vide")
     try:
-        recu = flux.recevoir(db, f, segment, numero, contenu)
+        recu = flux.recevoir(db, f, segment, numero, contenu, duree_ms)
         db.commit()
     except IntegrityError:  # le même paquet reçu deux fois au même instant
         db.rollback()
@@ -264,17 +268,36 @@ def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
     return {"recu": recu}
 
 
+@router.post("/consultations/{cid}/direct/reprise", response_model=ConsultationOut)
+def reprendre_direct(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """« Reprendre » après une coupure (étape 13.1c) : la MÊME consultation continue avec un nouvel enregistreur, numéro
+    `direct.segment`. Le navigateur envoie d'abord les paquets qu'il a gardés de l'ancien (sinon le serveur, voyant
+    le nouveau, clôt l'ancien et signale un passage manquant)."""
+    c = _get_consultation(db, doctor, cid)
+    f = _flux_ouvert(c)
+    if f.prochain_segment >= flux.SEGMENT_MAX:
+        raise ErreurApi(409, "serveur.direct_trop_de_reprises")
+    f.mis_a_jour = datetime.now(UTC)  # le délai d'expiration repart
+    audit.log(db, doctor.id, "reprise_direct", "consultation", c.id)
+    db.commit()
+    db.refresh(c)
+    return c
+
+
 @router.post("/consultations/{cid}/direct/fin", status_code=202, response_model=ConsultationOut)
 def terminer_direct(cid: int, body: DirectFinIn | None = None, db: Session = Depends(get_db),
                     doctor: Doctor = Depends(current_doctor)):
     """« Terminer » : le reste est transcrit, puis le brouillon rédigé. Peut être renvoyé si la file d'attente était
-    indisponible (rien n'est perdu entre-temps)."""
+    indisponible (rien n'est perdu entre-temps). Sur une consultation en erreur qui a gardé son audio (rédaction
+    échouée, worker arrêté, coupure jamais reprise), c'est « Relancer » (étape 13.1c)."""
     c = _get_consultation(db, doctor, cid)
-    if c.status != "processing" or c.flux is None:
+    if c.status not in ("processing", "error") or c.flux is None:
         raise ErreurApi(409, "serveur.direct_termine")
+    relance = c.status == "error"
+    c.status, c.warnings = "processing", []
     c.flux.termine = True
     c.flux.mis_a_jour = datetime.now(UTC)
-    audit.log(db, doctor.id, "fin_direct", "consultation", c.id)
+    audit.log(db, doctor.id, "relance_direct" if relance else "fin_direct", "consultation", c.id)
     db.commit()
     try:
         transcrire_flux_celery.delay(c.id, doctor.id, True, [body.segment, body.paquets] if body else None)

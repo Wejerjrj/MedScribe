@@ -90,6 +90,10 @@ Ce que fait l'application, et où :
   Navigateur (13.1b2, `recorderPane`) : en WebM, un paquet toutes les 30 s (`PAQUET_MS`, 32 kbit/s), envoyés dans
   l'ordre et réessayés ; « Terminer » envoie la fin avec le nombre de paquets puis ouvre le brouillon ; sans WebM
   (ancien Safari), ancien envoi d'un seul fichier + « Générer ».
+  Coupure (13.1c, serveur) : `ConsultationOut.direct` (`ouvert`, `segment` du prochain enregistreur, `secondes`
+  reçues : champ `duree_ms` de chaque paquet), `en_direct` dans la liste de la fiche ; `/direct/reprise` rouvre (même
+  expirée) ; un paquet reçu sur une consultation expirée la rouvre ; `/direct/fin` sur une consultation en erreur qui a
+  gardé son flux = « Relancer ». Une écoute en direct n'est jamais « à supprimer et recommencer ».
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

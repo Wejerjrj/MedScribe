@@ -104,7 +104,7 @@ def test_model_used_is_the_one_that_answered(claude):
 
 
 def test_truncated_answer_gives_clear_error(claude):
-    claude.replies.append(text_reply('{"compte_rendu": {"motif', stop="max_tokens"))
+    claude.replies += [text_reply('{"compte_rendu": {"motif', stop="max_tokens")] * 2  # refaite une fois (13.1e)
     with pytest.raises(llm.LLMError) as e:
         llm.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == 422 and "trop longue" in str(e.value)

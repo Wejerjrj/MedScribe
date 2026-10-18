@@ -510,13 +510,18 @@ def _client() -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=key)
 
 
-def _ask_claude(model: str | None = None, **kwargs):
+def _ask_claude(model: str | None = None, en_continu: bool = False, **kwargs):
     """Un appel à Claude avec le modèle configuré (`model` : un autre réglage, ex. `notes_model` des notes en direct).
-    Le SDK réessaie déjà seul (2 fois) sur 429 et erreurs 5xx."""
+    `en_continu` : réponse reçue en continu puis assemblée, obligatoire pour un grand `max_tokens` (le SDK refuse
+    sinon toute requête estimée à plus de 10 minutes). Le SDK réessaie déjà seul (2 fois) sur 429 et erreurs 5xx."""
+    params = {"model": model or get_settings().anthropic_model, "betas": [FALLBACK_BETA], "fallbacks": "default",
+              **kwargs}
     try:
-        resp = _client().beta.messages.create(
-            model=model or get_settings().anthropic_model, betas=[FALLBACK_BETA], fallbacks="default", **kwargs
-        )
+        if en_continu:
+            with _client().beta.messages.stream(**params) as flux_reponse:
+                resp = flux_reponse.get_final_message()
+        else:
+            resp = _client().beta.messages.create(**params)
     except anthropic.RateLimitError as e:
         raise LLMError(traduire("serveur.ia_surchargee"), status=503) from e
     except anthropic.APIStatusError as e:
@@ -698,24 +703,35 @@ def _parse(raw: str, transcription: str) -> Extraction:
     )
 
 
+# Plafond de la réponse du compte-rendu, réflexion comprise (étape 13.1e) : une consultation d'1 h (~30 000 tokens de
+# transcription en hébreu) a la place de finir. Au-delà de ~21 000, le SDK exige l'envoi en continu.
+EXTRACTION_MAX_TOKENS = 64000
+
+
 def _generate_json_claude(transcription: str, preferences: str | None = None,
                           langue: str = LANGUE_DEFAUT, pays: str = "FR") -> tuple[str, str, dict]:
-    """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli, tokens consommés)."""
-    log.info("Appel à Claude (extraction)...")
-    resp = _ask_claude(
-        max_tokens=16000,  # la réflexion du modèle compte dans ce plafond
-        output_config={
-            "effort": "high",  # compte-rendu médical : la précision prime sur le coût
-            # Sortie structurée : l'API garantit un JSON conforme au schéma (plus besoin de le demander ni de le nettoyer).
-            "format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA},
-        },
-        system=build_system_prompt(preferences, langue, pays),
-        messages=[{"role": "user", "content": f"Transcription:\n{transcription}"}],
-    )
-    if resp.stop_reason == "max_tokens":
-        raise LLMError(traduire("serveur.consultation_trop_longue"), status=422)
-    usage = {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}  # réflexion incluse
-    return _text(resp), resp.model, usage
+    """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli, tokens consommés).
+    Réponse coupée (`max_tokens`) : refaite UNE fois en effort moyen (moins de réflexion, même rédaction), puis erreur."""
+    usage = {"input_tokens": 0, "output_tokens": 0}  # les deux appels comptés : c'est le coût réel
+    for effort in ("high", "medium"):  # compte-rendu médical : la précision prime sur le coût
+        log.info("Appel à Claude (extraction, effort %s)...", effort)
+        resp = _ask_claude(
+            en_continu=True,
+            max_tokens=EXTRACTION_MAX_TOKENS,
+            output_config={
+                "effort": effort,
+                # Sortie structurée : l'API garantit un JSON conforme au schéma (ni à demander, ni à nettoyer).
+                "format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA},
+            },
+            system=build_system_prompt(preferences, langue, pays),
+            messages=[{"role": "user", "content": f"Transcription:\n{transcription}"}],
+        )
+        usage["input_tokens"] += resp.usage.input_tokens
+        usage["output_tokens"] += resp.usage.output_tokens  # réflexion incluse
+        if resp.stop_reason != "max_tokens":
+            return _text(resp), resp.model, usage
+        log.warning("Compte-rendu coupé par max_tokens en effort %s.", effort)
+    raise LLMError(traduire("serveur.consultation_trop_longue"), status=422)
 
 
 def extract_from_text(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,

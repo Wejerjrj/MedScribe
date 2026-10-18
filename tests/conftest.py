@@ -125,6 +125,27 @@ def text_reply(text, stop="end_turn", model="claude-opus-5-5"):
     return {"content": [THINK, {"type": "text", "text": text}], "stop_reason": stop, "model": model}
 
 
+def _evenements(message: dict) -> bytes:
+    """La même réponse envoyée en continu (SSE), comme l'API quand la requête porte `stream` (compte-rendu, 13.1e)."""
+    debut = {**message, "content": [], "stop_reason": None, "usage": {"input_tokens": 1, "output_tokens": 0}}
+    evts = [("message_start", {"type": "message_start", "message": debut})]
+    for i, bloc in enumerate(message["content"]):
+        if bloc["type"] == "text":
+            vide, deltas = {"type": "text", "text": ""}, [{"type": "text_delta", "text": bloc["text"]}]
+        elif bloc["type"] == "thinking":
+            vide = {"type": "thinking", "thinking": "", "signature": ""}
+            deltas = [{"type": "signature_delta", "signature": bloc["signature"]}]
+        else:
+            vide, deltas = bloc, []
+        evts.append(("content_block_start", {"type": "content_block_start", "index": i, "content_block": vide}))
+        evts += [("content_block_delta", {"type": "content_block_delta", "index": i, "delta": d}) for d in deltas]
+        evts.append(("content_block_stop", {"type": "content_block_stop", "index": i}))
+    evts.append(("message_delta", {"type": "message_delta", "usage": {"output_tokens": 1},
+                                   "delta": {"stop_reason": message["stop_reason"], "stop_sequence": None}}))
+    evts.append(("message_stop", {"type": "message_stop"}))
+    return "".join(f"event: {nom}\ndata: {json.dumps(d)}\n\n" for nom, d in evts).encode()
+
+
 class FakeClaude:
     def __init__(self):
         self.replies = []  # dict de réponse, ou (code HTTP, corps), ou exception à lever
@@ -137,11 +158,14 @@ class FakeClaude:
             raise r
         if isinstance(r, tuple):
             return httpx2.Response(r[0], json=r[1])
-        return httpx2.Response(200, json={
+        message = {
             "id": "msg_1", "type": "message", "role": "assistant", "model": r.get("model", "claude-opus-5-5"),
             "content": r["content"], "stop_reason": r["stop_reason"], "stop_sequence": None,
             "usage": {"input_tokens": 1, "output_tokens": 1},
-        })
+        }
+        if json.loads(request.content).get("stream"):
+            return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=_evenements(message))
+        return httpx2.Response(200, json=message)
 
     @property
     def last(self):

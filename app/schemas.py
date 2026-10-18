@@ -11,6 +11,8 @@ from app.pays import CODES as PAYS_CABINET
 from app.pays import PAYS_ANCIENS_COMPTES, PAYS_DEFAUT, code_postal_valide
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+# Transcription d'une consultation : 1 h de parole = 45 000 à 95 000 caractères selon la langue et le débit (13.1e).
+TRANSCRIPTION_MAX = 120_000
 
 # Pays du numéro de téléphone (code ISO à 2 lettres, étape 11.5) : sert à lire le numéro saisi, n'est pas enregistré.
 PAYS_TELEPHONE = Field(default=None, pattern=r"^[A-Za-z]{2}$", exclude=True)
@@ -407,7 +409,7 @@ class ArchivesOut(BaseModel):
 
 
 class TextIn(BaseModel):
-    transcription: str = Field(min_length=10, max_length=60000)
+    transcription: str = Field(min_length=10, max_length=TRANSCRIPTION_MAX)
     consentement: str = Field(max_length=210)  # nom complet écrit par le patient (vérifié : routers/consultations.py)
 
 
@@ -504,14 +506,14 @@ class ConsultationUpdate(BaseModel):
     ordonnance: Ordonnance
     # Notes écrites par le médecin d'une consultation SANS enregistrement (étape 12.4) ; refusées pour une consultation
     # enregistrée, dont la transcription est ce qui a été dit.
-    transcription: str | None = Field(default=None, max_length=50000)
+    transcription: str | None = Field(default=None, max_length=TRANSCRIPTION_MAX)
 
 
 class ModificationIn(BaseModel):
     """Correction d'une consultation VALIDÉE (étape 12.5) : la version actuelle part dans l'historique."""
     compte_rendu: CompteRenduOut
     ordonnance: Ordonnance
-    transcription: str | None = Field(default=None, max_length=50000)  # None = inchangée
+    transcription: str | None = Field(default=None, max_length=TRANSCRIPTION_MAX)  # None = inchangée
     raison: str | None = Field(default=None, max_length=300)  # « l'IA a mal entendu le médicament »
 
 

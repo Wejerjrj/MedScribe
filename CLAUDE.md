@@ -109,6 +109,9 @@ Ce que fait l'application, et où :
   Navigateur (13.1d2) : `listeNotes(notes)` (un `<details>` par point, phrase entendue en `dir="auto"`), section
   `notes-direct` sous l'enregistreur (`afficherNotes`, réponse des paquets et de la reprise), résumé replié sur le
   bandeau « interrompue » ; aperçu : étape `ecoute_notes`.
+  Fin (13.1e) : compte-rendu en UNE requête sur toute la transcription, envoyée en continu (`_ask_claude(en_continu=
+  True)`, plafond `EXTRACTION_MAX_TOKENS` = 64 000 : le SDK refuse plus de ~21 000 sans continu) ; coupée → refaite
+  une fois en effort `medium`. Transcription d'1 h ≤ `schemas.TRANSCRIPTION_MAX` (120 000 caractères) partout.
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

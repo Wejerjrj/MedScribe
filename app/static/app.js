@@ -2673,7 +2673,7 @@ async function viewConsultation(main, id, modification = false, archive = false)
   const notes = manuel ? h("textarea", { id: "c-notes", rows: 6, maxLength: 50000, dir: "auto", readOnly: locked,
     value: c.transcription || "" }) : null;
   // Correction (12.5) : la transcription d'une consultation enregistrée aussi (« l'IA a mal entendu »), et la raison.
-  const transcriptionCorrigee = corrige && !manuel ? h("textarea", { id: "c-transcription", rows: 6, maxLength: 50000,
+  const transcriptionCorrigee = corrige && !manuel ? h("textarea", { id: "c-transcription", rows: 6, maxLength: 120000,
     dir: "auto", value: c.transcription || "" }) : null;
   const raison = corrige ? h("input", { type: "text", maxLength: 300, placeholder: tr("consult.raison_exemple") }) : null;
   const msg = h("p", { class: "msg", role: "status" });

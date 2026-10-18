@@ -614,11 +614,44 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   capture de Jarvis regardée (puces à droite, ponctuation à sa place). Vu en passant : sur une console Windows en
   page de codes hébraïque (cp1255), `tools.apercu_ui` plantait en affichant son bilan (« é ») après avoir tout
   fait → piège noté dans CLAUDE.md (`PYTHONIOENCODING=utf-8`).
-- [ ] **12.15c Cabinet de démo israélien, en hébreu** (accepté par le propriétaire le 18/10 ; à découper au début de
-  l'étape : garder le cabinet français pour les tests et l'aperçu ?) : patients aux noms hébreux,
-  comptes-rendus et bilans en hébreu, médicaments de la base israélienne, téléphones +972, cabinet en Israël. Sert à
-  la démo (`python -m tools.demo`, et 6.2 en ligne) et aux captures du PDF de vente en hébreu (et anglais ?), qui
-  montrent aujourd'hui des données françaises sous une interface hébraïque.
+- [ ] **12.15c Cabinet de démo israélien, en hébreu** (accepté par le propriétaire le 18/10) : patients aux noms
+  hébreux, comptes-rendus et bilans en hébreu, médicaments de la base israélienne, téléphones +972, cabinet en
+  Israël. Sert à la démo (`python -m tools.demo`, et 6.2 en ligne) et aux captures du PDF de vente en hébreu et en
+  anglais, qui montrent aujourd'hui des données françaises sous une interface traduite.
+  **Choix du propriétaire (18/10)** : le cabinet israélien **remplace** le cabinet français dans « Lancer la démo »
+  (le cabinet français reste pour les tests et le PDF de vente en français) ; les PDF de vente en **hébreu et en
+  anglais** montrent le cabinet israélien (le PDF anglais vise des médecins en Israël, prix en ₪). Découpage :
+  - [x] **12.15c Le cabinet israélien lui-même** : `demo_cabinet.remplir(db, pays)` (« FR » par défaut, rien ne
+    change pour le cabinet français) ; données israéliennes à part (`app/demo_cabinet_il.py`) : médecin à Tel-Aviv
+    (licence מ.ר., fuseau d'Israël, interface en hébreu), ~17 patients aux noms hébreux avec ת״ז valide et caisse
+    maladie, téléphones +972 (un fixe, un ancien numéro sans indicatif, un numéro français : SMS refusé), langues des
+    messages hébreu / arabe / russe / anglais / français, ~45 consultations sur 18 mois rédigées en hébreu avec les
+    noms du registre israélien (Acamol, Glucophage…, tous reconnus par la base), dont des consultations parlées en
+    russe, arabe, anglais ; documents reçus avec un vrai PDF en hébreu ; agenda sans rendez-vous le vendredi ni le
+    samedi (sauf aujourd'hui) ; mêmes cas que le cabinet français (consultation manuelle, corrigée, archivée à
+    part, patiente archivée, brouillons, tâches, SMS). Tests du cabinet joués pour les deux pays.
+    Fait (18/10) : `app/demo_cabinet_il.py` (données seules) : Dr נועה ברק, médecine de famille, שדרות רוטשילד,
+    Tel-Aviv (licence, code postal à 7 chiffres, fixe +972 3, préférences de rédaction en hébreu, `pays.appliquer` →
+    fuseau d'Israël) ; 17 patients actifs + 1 archivée, chacun avec une ת״ז valide (toutes différentes) et sa caisse
+    (Clalit, Maccabi, Meuhedet, Leumit) ; 49 consultations validées sur 18 mois + 1 manuelle + 2 brouillons, motifs,
+    diagnostics et posologies en hébreu, 22 médicaments différents du registre israélien en lettres latines (Glucophage,
+    Norvasc, Acamol, Eliquis, Symbicort, Epipen, Moxypen, Euthyrox, Tritace, Fusid, Concor…), tous reconnus par
+    `est_medicament_valide(nom, "IL")` (test) ; la médecin parle hébreu, les patients parlent hébreu, arabe, russe,
+    anglais ou français (`langue_source`) ; 4 documents reçus dont le PDF a son en-tête en hébreu (écrit de droite à
+    gauche avec la police DejaVu) et ses résultats en lettres latines, comme les laboratoires israéliens ; SMS de
+    résultats en hébreu ; aucun SMS vers le numéro français (étape 12.8) ; pas de rendez-vous ni de consultation le
+    vendredi ni le samedi, sauf aujourd'hui. `app/demo_cabinet.py` : ce qui distingue les deux cabinets est réuni
+    dans `Cabinet` (`CABINETS["FR" | "IL"]` : médecin, données, jours fermés, phrases du médecin dans la
+    transcription, consultation manuelle / corrigée / résultats) ; le remplissage est commun ; cabinet français
+    identique à avant. `tests/test_demo_cabinet.py` : tests communs joués pour les deux pays, 3 tests propres au
+    cabinet israélien, jour du lancement testé du vendredi au lundi ; Jarvis simulé répond dans la langue du médecin
+    (hébreu). Vu à l'œil : PDF du bilan reçu et compte-rendu d'une consultation parlée en russe. 29 tests de la démo
+    (13 avant) ; suite complète : **1747 tests** verts. **Limite** : personne ne s'y connecte encore, `python -m tools.demo` ouvre toujours le cabinet
+    français (→ 12.15d) ; textes en hébreu à faire relire par un locuteur natif (✋, comme 11.8).
+  - [ ] **12.15d « Lancer la démo » ouvre le cabinet israélien** (`tools.demo`, fichiers .bat, page de connexion),
+    visite dans le navigateur.
+  - [ ] **12.15e PDF de vente en hébreu et en anglais** : captures prises dans le cabinet israélien, réponse de
+    Jarvis de la capture réécrite pour une patiente israélienne, PDF reconstruits et regardés.
 - [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** (demande du propriétaire, 18/10/2026 :
   « repasser le projet entier et faire en sorte qu'il possède une architecture solide et parfaite, qu'aucun fichier ou
   fonction ne soit en trop, qu'aucune chose n'ait un algorithme lent ou un algorithme qui pompe l'espace… je veux que

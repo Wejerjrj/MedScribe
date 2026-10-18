@@ -1,6 +1,10 @@
 """Démo complète d'un cabinet de médecine générale en activité depuis 18 mois (étape 12.1, demande du propriétaire :
 « comme si c'est un docteur qui utilise l'application depuis longtemps »). Données 100 % fictives.
 
+Deux cabinets (étape 12.15c) : celui-ci, parisien (les tests, le PDF de vente en français), et un cabinet israélien en
+hébreu (`app/demo_cabinet_il.py` : la démo, les PDF de vente en hébreu et en anglais), remplis par la même fonction
+`remplir(db, pays)`. Ce qui les distingue est rassemblé dans un `Cabinet`.
+
 Utilisée par `python -m tools.demo` (base séparée `demo.db`, IA simulée), jamais par la vraie base. Tout est daté par
 rapport au moment du remplissage : l'agenda est toujours celui de la semaine en cours. `remplir` ne fait rien si le
 compte de démo existe déjà (remise à zéro : `python -m tools.demo --reset`).
@@ -8,21 +12,33 @@ compte de démo existe déjà (remise à zéro : `python -m tools.demo --reset`)
 La petite démo de `app/demo.py` reste celle de l'aperçu de l'interface (`tools/apercu_ui.py`) et de la démo publique.
 """
 
+import unicodedata
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from io import BytesIO
+from zoneinfo import ZoneInfo
 
 from reportlab.pdfgen import canvas
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import consentement, fichiers, rappels, resultats, sms
-from app.config import FUSEAU, get_settings
+from app import demo_cabinet_il as israel
+from app import pays as pays_cabinet
+from app.config import get_settings
 from app.demo import DEMO_EMAIL
 from app.i18n import t
 from app.llm import PROMPT_VERSION
 from app.models import Consultation, Doctor, Patient, RendezVous, Tache
+from app.pdf import _affichage, _fonts
 from app.routers import agenda
 from app.security import hash_password
+
+MEDECIN = {"full_name": "Hélène Vasseur", "specialty": "Médecine générale", "rpps": "10002345678",
+           "adresse_cabinet": "12 rue des Lilas", "code_postal": "75011", "ville": "Paris", "telephone": "+33143000000",
+           "prompt_personnalise": "Comptes-rendus concis, phrases courtes. Abréviations courantes acceptées (HTA, "
+                                  "BPCO, FA)."}
 
 # ---------- Les patients et leur histoire ----------
 # Consultation : (il y a N jours, motif, symptômes, diagnostic, [(médicament, posologie)], examens, recommandations,
@@ -287,13 +303,35 @@ TACHES = [
     ("Martin", "Vérifier la radio du genou de Mme Martin", -60, 58),
     ("Simon", "Appeler le laboratoire pour les résultats de M. Simon", 0, 0),
 ]
+# Consultation sans enregistrement (étape 12.4) : (patient, il y a N jours, heure, raison, notes du médecin, motif,
+# symptômes, diagnostic). Une patiente anxieuse a refusé d'être enregistrée.
+MANUELLE = ("Laurent", 150, 11, "refus",
+            "Patiente stressée par son travail, sommeil toujours difficile. Préfère ne pas être enregistrée.",
+            "Suivi de l'anxiété", ["Insomnie"], "Trouble anxieux généralisé, amélioration partielle")
+# Consultation corrigée après validation (étape 12.5) : (patient, début du motif, médicament corrigé, raison).
+CORRECTION = ("Petit", "Douleur du bas du dos",
+              {"nom": "Ibuprofène 200 mg", "posologie": "1 comprimé 3 fois par jour pendant 5 jours, au repas"},
+              "L'IA a entendu 400 mg au lieu de 200 mg.")
+# Message de résultats envoyé au patient (étape 11.13) : (patient, examen, ce que le médecin aimerait).
+RESULTATS = ("Martin", "prise de sang", "vous revoir pour adapter votre traitement")
+# Ce que dit le médecin dans la transcription.
+DIALOGUE = {"accueil": "— Bonjour {civilite} {nom}, qu'est-ce qui vous amène ?",
+            "diagnostic": "Je pense qu'il s'agit de : {diagnostic}.", "examen": "Je vais vous examiner.",
+            "prescription": " Je vous prescris {prescription}."}
 
 
 def _pdf(lignes: list[str]) -> bytes:
+    """PDF d'un document reçu : une ligne de droite à gauche (hébreu) est écrite à droite, dans l'ordre d'affichage,
+    avec la police qui a l'hébreu ; les autres comme un laboratoire français (Helvetica, à gauche)."""
     tampon = BytesIO()
     page = canvas.Canvas(tampon)
     for i, ligne in enumerate(lignes):
-        page.drawString(60, 770 - 18 * i, ligne)
+        if any(unicodedata.bidirectional(c) in ("R", "AL") for c in ligne):
+            page.setFont(_fonts()[0], 12)
+            page.drawRightString(535, 770 - 18 * i, _affichage(ligne, "R"))
+        else:
+            page.setFont("Helvetica", 12)
+            page.drawString(60, 770 - 18 * i, ligne)
     page.save()
     return tampon.getvalue()
 
@@ -351,35 +389,72 @@ def _documents(maintenant: datetime) -> list[dict]:
     ]
 
 
-def remplir(db: Session) -> None:
-    """Crée le cabinet de démo (une seule fois)."""
+@dataclass(frozen=True)
+class Cabinet:
+    """Ce qui distingue un cabinet de démo d'un autre ; le remplissage (`remplir`) est commun."""
+    pays: str
+    medecin: dict
+    patients: list[dict]
+    archivee: dict
+    brouillons: list[tuple]
+    agenda: list[tuple]
+    taches: list[tuple]
+    documents: Callable[[datetime], list[dict]]
+    manuelle: tuple
+    correction: tuple
+    resultats: tuple
+    dialogue: dict
+    non_specifie: str  # diagnostic d'un brouillon
+    jours_fermes: tuple[int, ...]  # lundi = 0 : pas de consultation ni de rendez-vous ces jours-là (sauf aujourd'hui)
+    langue_latine: str  # langue d'un patient qui parle en lettres latines, sauf « parle » dans son dossier
+    diagnostic_minuscule: bool  # diagnostic écrit en minuscules dans la phrase du médecin (français)
+
+    @property
+    def fuseau(self) -> ZoneInfo:
+        return ZoneInfo(pays_cabinet.PAYS[self.pays]["fuseau"])
+
+
+CABINETS = {
+    "FR": Cabinet("FR", MEDECIN, PATIENTS, ARCHIVEE, BROUILLONS, AGENDA, TACHES, _documents, MANUELLE, CORRECTION,
+                  RESULTATS, DIALOGUE, "Non spécifié", jours_fermes=(6,), langue_latine="fr",
+                  diagnostic_minuscule=True),
+    "IL": Cabinet("IL", israel.MEDECIN, israel.PATIENTS, israel.ARCHIVEE, israel.BROUILLONS, israel.AGENDA,
+                  israel.TACHES, israel.documents, israel.MANUELLE, israel.CORRECTION, israel.RESULTATS,
+                  israel.DIALOGUE, israel.NON_SPECIFIE, jours_fermes=(4, 5), langue_latine="en",
+                  diagnostic_minuscule=False),  # vendredi et samedi (chabbat)
+}
+
+
+def remplir(db: Session, pays: str = "FR") -> None:
+    """Crée le cabinet de démo de ce pays (une seule fois)."""
     if db.scalar(select(Doctor).where(Doctor.email == DEMO_EMAIL)):
         return
-    maintenant = agenda.maintenant(FUSEAU)
+    cab = CABINETS[pays]
+    fuseau = cab.fuseau
+    maintenant = agenda.maintenant(fuseau)
 
     def instant(jours: int, heure: int, minute: int = 0, ouvre: bool = False) -> datetime:
-        """Heure de Paris, il y a `jours` jours (négatif : dans le futur), en UTC (comme en base). `ouvre` : un dimanche
-        devient le samedi d'avant (passé) ou le lundi d'après (futur) ; aujourd'hui ne bouge jamais."""
+        """Heure du cabinet, il y a `jours` jours (négatif : dans le futur), en UTC (comme en base). `ouvre` : un jour
+        fermé devient le jour ouvert d'avant (passé) ou d'après (futur) ; aujourd'hui ne bouge jamais."""
         jour = maintenant.date() - timedelta(days=jours)
-        while ouvre and jours != 0 and jour.weekday() == 6:
+        while ouvre and jours != 0 and jour.weekday() in cab.jours_fermes:
             jour += timedelta(days=-1 if jours > 0 else 1)
-        return datetime.combine(jour, time(heure, minute), FUSEAU).astimezone(UTC)
+        return datetime.combine(jour, time(heure, minute), fuseau).astimezone(UTC)
 
-    doc = Doctor(email=DEMO_EMAIL, password_hash=hash_password(get_settings().demo_password),
-                 full_name="Hélène Vasseur", specialty="Médecine générale", rpps="10002345678",
-                 adresse_cabinet="12 rue des Lilas", code_postal="75011", ville="Paris", telephone="+33143000000",
-                 prompt_personnalise="Comptes-rendus concis, phrases courtes. Abréviations courantes acceptées (HTA, "
-                                     "BPCO, FA).", created_at=instant(560, 8))
+    doc = Doctor(email=DEMO_EMAIL, password_hash=hash_password(get_settings().demo_password), **cab.medecin,
+                 created_at=instant(560, 8))
+    pays_cabinet.appliquer(doc, pays)
     db.add(doc)
     db.flush()
 
     patients: dict[str, Patient] = {}
-    for rang, d in enumerate([*PATIENTS, ARCHIVEE]):
+    for rang, d in enumerate([*cab.patients, cab.archivee]):
         premiere = max(c[0] for c in d["consultations"])
         p = Patient(doctor_id=doc.id, nom=d["nom"], prenom=d["prenom"], sexe=d["sexe"], date_naissance=d["naissance"],
                     telephone=d["tel"], adresse=d.get("adresse") or None, allergies=d.get("allergies"),
                     antecedents=d.get("antecedents"), traitements_fond=d.get("traitements"), poids_kg=d.get("poids"),
                     taille_cm=d.get("taille"), groupe_sanguin=d.get("groupe"), medecin_traitant=d.get("medecin_traitant"),
+                    numero_identite=d.get("tz"), caisse_maladie=d.get("caisse"),
                     sms_accepte=d["sms"], sms_accepte_le=instant(premiere, 9) if d["sms"] else None,
                     langue_messages=d.get("langue"), created_at=instant(premiere + 1, 8))
         db.add(p)
@@ -388,62 +463,61 @@ def remplir(db: Session) -> None:
         for numero, (jours, motif, symptomes, diagnostic, medicaments, examens, reco, plainte, complement) in \
                 enumerate(d["consultations"]):
             debut = instant(jours, 9 + (rang + numero * 3) % 8, 20 * ((rang + numero) % 3), ouvre=True)
-            _consultation(db, doc, p, debut, motif, symptomes, diagnostic, medicaments, examens, reco, plainte,
-                          complement, langue="he" if any(0x590 <= ord(c) <= 0x5FF for c in plainte) else "fr")
-        if d is ARCHIVEE:
+            _consultation(db, cab, doc, p, debut, motif, symptomes, diagnostic, medicaments, examens, reco, plainte,
+                          complement, langue=_langue_parlee(plainte, d.get("parle", cab.langue_latine)))
+        if d is cab.archivee:
             p.archived_at = instant(100, 18)
 
-    # Consultation sans enregistrement (étape 12.4) : une patiente anxieuse a refusé d'être enregistrée.
-    _manuelle(db, doc, patients["Laurent"], instant(150, 11, ouvre=True), "refus",
-              "Patiente stressée par son travail, sommeil toujours difficile. Préfère ne pas être enregistrée.",
-              "Suivi de l'anxiété", ["Insomnie"], "Trouble anxieux généralisé, amélioration partielle")
+    # Consultation sans enregistrement (étape 12.4) : le patient a refusé d'être enregistré.
+    nom, jours, heure, raison, notes, motif, symptomes, diagnostic = cab.manuelle
+    _manuelle(db, cab, doc, patients[nom], instant(jours, heure, ouvre=True), raison, notes, motif, symptomes, diagnostic)
 
-    # Consultation corrigée après validation (étape 12.5) : l'IA avait entendu « 400 mg » au lieu de « 200 mg ».
-    lombalgie = next(c for c in db.query(Consultation).filter(Consultation.patient_id == patients["Petit"].id)
-                     if c.compte_rendu["motif_consultation"].startswith("Douleur du bas du dos"))
-    ibuprofene = {"nom": "Ibuprofène 200 mg", "posologie": "1 comprimé 3 fois par jour pendant 5 jours, au repas"}
-    corrigee = {**lombalgie.ordonnance, "medicaments": [ibuprofene]}
-    quand = lombalgie.validated_at + timedelta(days=2)
-    lombalgie.versions = [{"remplacee_le": quand.isoformat(), "raison": "L'IA a entendu 400 mg au lieu de 200 mg.",
-                           "compte_rendu": lombalgie.compte_rendu, "ordonnance": lombalgie.ordonnance,
-                           "transcription": lombalgie.transcription}]
-    lombalgie.ordonnance, lombalgie.modifiee_le = corrigee, quand
+    # Consultation corrigée après validation (étape 12.5) : l'IA avait mal entendu une dose.
+    nom, debut_motif, corrige, raison = cab.correction
+    fautive = next(c for c in db.query(Consultation).filter(Consultation.patient_id == patients[nom].id)
+                   if c.compte_rendu["motif_consultation"].startswith(debut_motif))
+    quand = fautive.validated_at + timedelta(days=2)
+    fautive.versions = [{"remplacee_le": quand.isoformat(), "raison": raison, "compte_rendu": fautive.compte_rendu,
+                         "ordonnance": fautive.ordonnance, "transcription": fautive.transcription}]
+    fautive.ordonnance, fautive.modifiee_le = {**fautive.ordonnance, "medicaments": [corrige]}, quand
 
-    # Consultation archivée à part (étape 12.13) : la plus ancienne de M. Petit, retirée de sa fiche il y a un mois ;
-    # elle se lit dans les archives et se restaure seule.
-    ancienne = min(db.query(Consultation).filter(Consultation.patient_id == patients["Petit"].id,
-                                                 Consultation.id != lombalgie.id), key=lambda c: c.created_at)
+    # Consultation archivée à part (étape 12.13) : la plus ancienne de ce même patient, retirée de sa fiche il y a un
+    # mois ; elle se lit dans les archives et se restaure seule.
+    ancienne = min(db.query(Consultation).filter(Consultation.patient_id == patients[nom].id,
+                                                 Consultation.id != fautive.id), key=lambda c: c.created_at)
     ancienne.archived_at = instant(30, 17)
 
-    for nom, jours, motif, plainte in BROUILLONS:
-        _consultation(db, doc, patients[nom], instant(jours, 9, 35 if jours == 0 else 10), motif, [], "Non spécifié",
-                      [], [], "", plainte, None, statut="draft")
+    for nom, jours, motif, plainte in cab.brouillons:
+        _consultation(db, cab, doc, patients[nom], instant(jours, 9, 35 if jours == 0 else 10), motif, [],
+                      cab.non_specifie, [], [], "", plainte, None, statut="draft",
+                      langue=_langue_parlee(plainte, cab.langue_latine))
 
     occupes: list[tuple[datetime, datetime]] = []
-    for jours, heure, minute, qui, duree, motif in AGENDA:
+    for jours, heure, minute, qui, duree, motif in cab.agenda:
         p = patients.get(qui)
         debut = instant(-jours, heure, minute, ouvre=True)
         fin = debut + timedelta(minutes=duree)
         if any(debut < f and d < fin for d, f in occupes):
-            continue  # dimanche reporté sur un créneau déjà pris : jamais deux rendez-vous en même temps
+            continue  # jour fermé reporté sur un créneau déjà pris : jamais deux rendez-vous en même temps
         occupes.append((debut, fin))
         db.add(RendezVous(doctor_id=doc.id, patient_id=p.id if p else None, nom_libre=None if p else qui,
                           debut=debut, duree_minutes=duree, motif=motif, created_at=instant(max(-jours, 0) + 7, 18)))
-    for nom, texte, echeance, faite in TACHES:
+    for nom, texte, echeance, faite in cab.taches:
         db.add(Tache(doctor_id=doc.id, patient_id=patients[nom].id if nom else None, texte=texte,
                      echeance=maintenant.date() + timedelta(days=echeance),
                      faite_le=instant(faite, 17) if faite is not None else None, created_at=instant(max(-echeance, 1), 8)))
     db.flush()
 
-    for d in _documents(maintenant):
+    destinataire, examen, conseil = cab.resultats
+    for d in cab.documents(maintenant):
         p = patients[d["patient"]]
         f = fichiers.enregistrer(db, doc.id, p, _pdf(d["pdf"]), d["nom"], "document")
         f.statut, f.analyse, f.alertes = d["statut"], d["analyse"], d.get("alertes", [])
         f.created_at, f.model, f.prompt_version = instant(d["il_y_a"] - 1, 12), "demo", "d1.1"
         if d["statut"] == "valide":
             f.valide_le = instant(d["il_y_a"] - 1, 13)
-        if d["patient"] == "Martin":  # résultats annoncés au patient (étape 11.13), message lié au document
-            texte = resultats.rediger(p, doc, "prise de sang", "a_revoir", "vous revoir pour adapter votre traitement")
+        if d["patient"] == destinataire:  # résultats annoncés au patient (étape 11.13), message lié au document
+            texte = resultats.rediger(p, doc, examen, "a_revoir", conseil)
             m = sms.envoyer_sms(db, doc, p, texte, "resultats", document_id=f.id)
             m.created_at = instant(d["il_y_a"] - 1, 14)
 
@@ -461,7 +535,19 @@ def remplir(db: Session) -> None:
     rappels.envoyer_rappels(db, maintenant)
 
 
-def _manuelle(db, doc, p, debut, raison, notes, motif, symptomes, diagnostic) -> Consultation:
+def _langue_parlee(texte: str, latine: str) -> str:
+    """Langue de ce que dit le patient, d'après son écriture ; en lettres latines : `latine`."""
+    for c in texte:
+        if 0x590 <= ord(c) <= 0x5FF:
+            return "he"
+        if 0x600 <= ord(c) <= 0x6FF:
+            return "ar"
+        if 0x400 <= ord(c) <= 0x4FF:
+            return "ru"
+    return latine
+
+
+def _manuelle(db, cab, doc, p, debut, raison, notes, motif, symptomes, diagnostic) -> Consultation:
     """Consultation sans enregistrement (étape 12.4) : notes écrites par le médecin, PDF qui dit la vraie raison."""
     c = Consultation(patient_id=p.id, source="manuel", status="validated", created_at=debut,
                      validated_at=debut + timedelta(minutes=25), transcription=notes,
@@ -470,22 +556,24 @@ def _manuelle(db, doc, p, debut, raison, notes, motif, symptomes, diagnostic) ->
                      warnings=[], model="", prompt_version="")
     db.add(c)
     db.flush()
-    f = consentement.sans_enregistrement(db, doc, p, raison, debut.astimezone(FUSEAU))
+    f = consentement.sans_enregistrement(db, doc, p, raison, debut.astimezone(cab.fuseau))
     f.created_at = debut
     consentement.lier(f, c)
     return c
 
 
-def _consultation(db, doc, p, debut, motif, symptomes, diagnostic, medicaments, examens, reco, plainte, complement,
-                  statut="validated", langue="fr") -> Consultation:
-    civilite = "Madame" if p.sexe == "F" else "Monsieur"
+def _consultation(db, cab, doc, p, debut, motif, symptomes, diagnostic, medicaments, examens, reco, plainte,
+                  complement, statut="validated", langue="fr") -> Consultation:
+    phrases = cab.dialogue
     prescription = ", ".join(n for n, _ in medicaments)
-    fin = (f"Je pense qu'il s'agit de : {diagnostic.lower()}." if statut == "validated" else "Je vais vous examiner.") + \
-        (f" Je vous prescris {prescription}." if prescription else "")
+    dit = diagnostic.lower() if cab.diagnostic_minuscule else diagnostic
+    fin = (phrases["diagnostic"].format(diagnostic=dit) if statut == "validated" else phrases["examen"]) + \
+        (phrases["prescription"].format(prescription=prescription) if prescription else "")
+    accueil = phrases["accueil"].format(civilite="Madame" if p.sexe == "F" else "Monsieur", nom=p.nom, prenom=p.prenom)
     c = Consultation(
         patient_id=p.id, source="audio", status=statut, created_at=debut,
         validated_at=debut + timedelta(minutes=20) if statut == "validated" else None,
-        transcription=f"— Bonjour {civilite} {p.nom}, qu'est-ce qui vous amène ?\n— {plainte}\n— {fin}",
+        transcription=f"{accueil}\n— {plainte}\n— {fin}",
         compte_rendu={"motif_consultation": motif, "symptomes": symptomes, "diagnostic_presume": diagnostic},
         ordonnance={"medicaments": [{"nom": n, "posologie": po} for n, po in medicaments],
                     "examens_a_realiser": list(examens), "recommandations_generales": reco},
@@ -494,7 +582,7 @@ def _consultation(db, doc, p, debut, motif, symptomes, diagnostic, medicaments, 
         if complement else None)
     db.add(c)
     db.flush()
-    f = consentement.recueillir(db, doc, p, f"{p.prenom} {p.nom}", debut.astimezone(FUSEAU))
+    f = consentement.recueillir(db, doc, p, f"{p.prenom} {p.nom}", debut.astimezone(cab.fuseau))
     f.created_at = debut
     consentement.lier(f, c)
     return c

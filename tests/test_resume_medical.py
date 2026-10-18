@@ -14,6 +14,7 @@ from app.database import SessionLocal
 from app.i18n import t
 from app.models import AuditLog, Consultation, Fichier
 from tests.conftest import make_doctor
+from tests.test_reglages import corps_de
 
 SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
 DOSSIER = {"nom": "Martin", "prenom": "Lucie", "date_naissance": "1980-05-12", "sexe": "F",
@@ -133,4 +134,7 @@ def test_another_doctor_or_an_archived_patient_gets_nothing(client, auth):
 
 def test_patient_page_offers_the_summary_instead_of_the_json_export():
     assert "/resume-medical" in SOURCE and 'tr("patient.resume_medical")' in SOURCE
-    assert "/export`" not in SOURCE and "patient.exporter" not in SOURCE
+    fiche = corps_de(SOURCE, "async function viewPatient(")
+    assert "/export`" not in fiche and "patient.exporter" not in SOURCE
+    # L'export complet (JSON) a sa place dans l'espace « Archives » (choix 7A du propriétaire, étape 12.13).
+    assert "/export`" in corps_de(SOURCE, "function boutonExport(")

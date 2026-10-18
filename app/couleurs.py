@@ -15,6 +15,10 @@ import math
 from functools import cache
 
 DEFAUT = 275  # indigo : la couleur du site tant que le médecin n'en a pas choisi une autre
+# Espace « Archives » (étape 12.13, remarque R4 du propriétaire : « une couleur marron clair, ambiance archives ») :
+# une teinte orangée peu saturée, c'est-à-dire du marron ; la même palette pour tous les médecins.
+ARCHIVES = 55
+SATURATION_ARCHIVES = 0.5
 PAS = 5  # pas de la barre arc-en-ciel des Réglages (72 teintes) ; DEFAUT doit en être un multiple
 MINIMUM = 4.6  # un peu au-dessus de 4,5:1 : marge pour l'arrondi des couleurs à l'écran
 # Avatars des patients (fixes : six couleurs douces qui se distinguent d'un coup d'œil, initiales lisibles dessus)
@@ -72,43 +76,44 @@ def _lisible(clarte: float, chroma: float, teinte: float, fonds: list[str], sens
     raise ValueError(f"aucune couleur lisible pour la teinte {teinte}")
 
 
-def _clair(t: float) -> dict[str, str]:
+def _clair(t: float, s: float = 1.0) -> dict[str, str]:
     t2, tj = (t + 25) % 360, (t + 50) % 360  # fin du dégradé des boutons, fin du dégradé de Jarvis
-    p = {"bg": _couleur(.975, .012, t), "paper": "#ffffff", "chat-bg": _couleur(.985, .008, t),
-         "line": _couleur(.91, .025, t), "accent-doux": _couleur(.95, .035, t), "trait": _couleur(.84, .08, t),
-         "accent-ink": "#ffffff", "nav-haut": _couleur(.31, .13, t), "nav-bas": _couleur(.22, .09, t),
-         "nav-bg": _couleur(.26, .11, t), "nav-active": _couleur(.38, .12, t),
-         "jarvis-1": _couleur(.58, .2, t), "jarvis-2": _couleur(.58, .2, tj)}
+    p = {"bg": _couleur(.975, .012 * s, t), "paper": "#ffffff", "chat-bg": _couleur(.985, .008 * s, t),
+         "line": _couleur(.91, .025 * s, t), "accent-doux": _couleur(.95, .035 * s, t), "trait": _couleur(.84, .08 * s, t),
+         "accent-ink": "#ffffff", "nav-haut": _couleur(.31, .13 * s, t), "nav-bas": _couleur(.22, .09 * s, t),
+         "nav-bg": _couleur(.26, .11 * s, t), "nav-active": _couleur(.38, .12 * s, t),
+         "jarvis-1": _couleur(.58, .2 * s, t), "jarvis-2": _couleur(.58, .2 * s, tj)}
     fonds = [p["bg"], p["paper"], p["accent-doux"], p["chat-bg"]]
-    p["ink"] = _lisible(.24, .04, t, fonds, -1)
-    p["muted"] = _lisible(.50, .035, t, fonds, -1)
-    p["accent"] = _lisible(.52, .20, t, fonds, -1)
-    p["accent-2"] = _lisible(.52, .20, t2, [p["accent-ink"]], -1)
+    p["ink"] = _lisible(.24, .04 * s, t, fonds, -1)
+    p["muted"] = _lisible(.50, .035 * s, t, fonds, -1)
+    p["accent"] = _lisible(.52, .20 * s, t, fonds, -1)
+    p["accent-2"] = _lisible(.52, .20 * s, t2, [p["accent-ink"]], -1)
     menu = [p["nav-haut"], p["nav-bas"], p["nav-bg"], p["nav-active"]]
-    p["nav-ink"] = _lisible(.97, .015, t, menu, +1)
-    p["nav-muted"] = _lisible(.80, .04, t, menu[:3], +1)
-    p["jarvis-tete-2"] = _lisible(.36, .13, tj, [p["nav-ink"]], -1)
+    p["nav-ink"] = _lisible(.97, .015 * s, t, menu, +1)
+    p["nav-muted"] = _lisible(.80, .04 * s, t, menu[:3], +1)
+    p["jarvis-tete-2"] = _lisible(.36, .13 * s, tj, [p["nav-ink"]], -1)
     p.update({"chat-head": p["nav-haut"], "chat-head-ink": p["nav-ink"], "chat-user": p["accent"],
               "chat-user-ink": p["accent-ink"]})
     return p
 
 
-def _sombre(t: float) -> dict[str, str]:
+def _sombre(t: float, s: float = 1.0) -> dict[str, str]:
     t2, tj = (t + 25) % 360, (t + 50) % 360
-    p = {"bg": _couleur(.17, .03, t), "paper": _couleur(.21, .035, t), "chat-bg": _couleur(.19, .03, t),
-         "line": _couleur(.32, .04, t), "accent-doux": _couleur(.29, .06, t), "trait": _couleur(.43, .10, t),
-         "nav-haut": _couleur(.20, .06, t), "nav-bas": _couleur(.13, .04, t), "nav-bg": _couleur(.16, .05, t),
-         "nav-active": _couleur(.27, .07, t), "jarvis-1": _couleur(.55, .2, t), "jarvis-2": _couleur(.55, .2, tj)}
+    p = {"bg": _couleur(.17, .03 * s, t), "paper": _couleur(.21, .035 * s, t), "chat-bg": _couleur(.19, .03 * s, t),
+         "line": _couleur(.32, .04 * s, t), "accent-doux": _couleur(.29, .06 * s, t), "trait": _couleur(.43, .10 * s, t),
+         "nav-haut": _couleur(.20, .06 * s, t), "nav-bas": _couleur(.13, .04 * s, t), "nav-bg": _couleur(.16, .05 * s, t),
+         "nav-active": _couleur(.27, .07 * s, t), "jarvis-1": _couleur(.55, .2 * s, t),
+         "jarvis-2": _couleur(.55, .2 * s, tj)}
     fonds = [p["bg"], p["paper"], p["accent-doux"], p["chat-bg"]]
-    p["ink"] = _lisible(.94, .015, t, fonds, +1)
-    p["muted"] = _lisible(.75, .03, t, fonds, +1)
-    p["accent"] = _lisible(.76, .14, t, fonds, +1)
-    p["accent-2"] = _couleur(.76, .14, t2)
-    p["accent-ink"] = _lisible(.22, .08, t, [p["accent"], p["accent-2"]], -1)
+    p["ink"] = _lisible(.94, .015 * s, t, fonds, +1)
+    p["muted"] = _lisible(.75, .03 * s, t, fonds, +1)
+    p["accent"] = _lisible(.76, .14 * s, t, fonds, +1)
+    p["accent-2"] = _couleur(.76, .14 * s, t2)
+    p["accent-ink"] = _lisible(.22, .08 * s, t, [p["accent"], p["accent-2"]], -1)
     menu = [p["nav-haut"], p["nav-bas"], p["nav-bg"], p["nav-active"]]
-    p["nav-ink"] = _lisible(.94, .015, t, menu, +1)
-    p["nav-muted"] = _lisible(.74, .03, t, menu[:3], +1)
-    p["jarvis-tete-2"] = _lisible(.30, .10, tj, [p["nav-ink"]], -1)
+    p["nav-ink"] = _lisible(.94, .015 * s, t, menu, +1)
+    p["nav-muted"] = _lisible(.74, .03 * s, t, menu[:3], +1)
+    p["jarvis-tete-2"] = _lisible(.30, .10 * s, tj, [p["nav-ink"]], -1)
     p.update({"chat-head": p["nav-haut"], "chat-head-ink": p["nav-ink"], "chat-user": p["accent"],
               "chat-user-ink": p["accent-ink"]})
     return p
@@ -143,3 +148,14 @@ def palette(teinte: int) -> dict[str, dict[str, str]]:
         raise TypeError("teinte : un nombre entier de degrés")
     resultat = _palette(teinte % 360)
     return {theme: dict(couleurs) for theme, couleurs in resultat.items()}  # copie : le cache reste intact
+
+
+@cache
+def _palette_archives() -> dict[str, dict[str, str]]:
+    return {"clair": _clair(ARCHIVES, SATURATION_ARCHIVES), "sombre": _sombre(ARCHIVES, SATURATION_ARCHIVES)}
+
+
+def palette_archives() -> dict[str, dict[str, str]]:
+    """Couleurs de l'espace « Archives » (étape 12.13) : marron clair, mêmes variables et mêmes contrastes que
+    `palette`."""
+    return {theme: dict(couleurs) for theme, couleurs in _palette_archives().items()}

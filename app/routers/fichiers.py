@@ -34,6 +34,11 @@ def telecharger(fichier_id: int, db: Session = Depends(get_db), doctor: Doctor =
         get_patient_or_404(db, doctor, f.patient_id)  # patient archivé : ses fichiers sont masqués avec lui
     except HTTPException:
         raise ErreurApi(404, "serveur.fichier_introuvable") from None
+    return reponse_fichier(db, doctor, f)
+
+
+def reponse_fichier(db: Session, doctor: Doctor, f: Fichier) -> Response:
+    """Le fichier, lecture journalisée (sans nom ni contenu). Partagé avec l'espace « Archives » (étape 12.13)."""
     audit.log(db, doctor.id, "fichier_lecture", "fichier", f.id)
     db.commit()
     # Nom encodé (RFC 5987) : accents et guillemets ne peuvent pas casser l'en-tête.

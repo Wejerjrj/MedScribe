@@ -5,12 +5,14 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1638 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1669 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.13** (espace « Archives ») ; 12.12c faite (le médecin choisit la couleur du site dans une
+**Prochaine étape** : **12.14** (Zikaron, l'agent des archives ; éval payante, coût annoncé d'abord) ; 12.13 faite
+(espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
+complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
 faite (style Indigo sur tout le site, toutes ses couleurs tirées d'une teinte, lisibles pour les 360) ; 12.12 faite (3 styles comparés ;
 choix du propriétaire : base Indigo, couleur au choix du médecin) ; 12.11b faite (parenthèses remises dans le bon sens dans les PDF en hébreu / arabe) ; 12.11 faite (consentement et PDF « sans enregistrement » en hébreu pour un cabinet israélien, phrase donnée à l'écran par le serveur) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
@@ -487,13 +489,57 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   rouges avant le code) ; 1638 tests. Limites : un site « jaune » ou « orange » a des boutons dorés / ambrés plutôt que jaune vif
   (un jaune vif ne se lit pas sur du blanc : la barre, elle, montre le jaune vif) ; sur téléphone, le rond de Jarvis
   peut couvrir le bout de la barre (on fait défiler la page).
-- [ ] **12.13 Espace « Archives » (R4).** Bloc « Archives » dans les Réglages → espace marron clair : patients partis et
+- [x] **12.13 Espace « Archives » (R4).** Bloc « Archives » dans les Réglages → espace marron clair : patients partis et
   consultations archivées entièrement consultables, désarchiver au choix (un patient ou une consultation), export
   complet pour les demandes légales.
+  Plan (18/10) : aujourd'hui les archives sont une simple liste dans « Mon compte » avec un bouton « Restaurer » :
+  rien ne s'y lit sans tout désarchiver. (a) Serveur, nouveau routeur `app/routers/archives.py` (lecture seule,
+  même 404 qu'un id inexistant pour un autre médecin ou un élément actif) : `GET /api/archives` (remplace
+  `/api/patients/archives` : patients partis avec date de naissance et nombre de consultations, consultations
+  archivées des patients actifs) ; `GET /api/archives/patients/{id}` (dossier complet d'un patient archivé : identité,
+  dossier médical, toutes ses consultations, ses PDF) ; `GET /api/archives/consultations/{id}` (+ `/pdf`) : une
+  consultation archivée, ou d'un patient archivé ; `GET /api/archives/fichiers/{id}` (consentements, documents reçus).
+  Chaque lecture est journalisée. Export complet (JSON, demandes légales) : la route existante accepte aussi un patient
+  archivé. Désarchiver au choix : le patient (son dossier revient, les consultations archivées à part restent aux
+  archives) ou une seule consultation (routes `restore` existantes). (b) Interface : panneau « Archives » dans les
+  Réglages (« Entrer dans les archives ») à la place de la liste de « Mon compte » ; espace `#/archives` en marron
+  clair (`couleurs.ARCHIVES`, toute la palette du site en clair et en sombre, lisible), bandeau « Archives — lecture
+  seule », filtre par nom / motif / date, fiche d'un patient archivé et consultation en lecture seule (mêmes écrans
+  que d'habitude, sans rien de modifiable), PDF, « Restaurer », « Export complet » (aussi pour un patient actif, par
+  une recherche) ; Jarvis caché dans cet espace (il n'a pas accès aux archives ; Zikaron viendra en 12.14). Textes
+  « restaurable depuis « Mon compte » » corrigés dans les 6 langues (et « ⚙️ Réglages, à côté de MedScribe » de
+  « Mon compte », resté faux depuis 12.2). (c) Aperçu, PDF de vente (l'espace d'archives sort de « En préparation »,
+  Zikaron y reste).
+  *Fait le 18/10* : `app/routers/archives.py` (`GET /api/archives`, `/patients/{id}`, `/consultations/{id}` et son
+  `/pdf`, `/fichiers/{id}`) : lecture seule, journal `view_archive` (patient, consultation), `pdf_cr` / `pdf_ordonnance`,
+  `fichier_lecture` ; une analyse en cours ou en erreur n'y apparaît pas ; nombre de consultations des patients partis
+  compté par la base en une requête (pas de boucle). PDF et téléchargement partagés avec les routes habituelles
+  (`consultations.reponse_pdf`, `fichiers.reponse_fichier`). `get_patient_or_404(archive=None)` : seul l'export complet
+  accepte un patient actif OU archivé ; partout ailleurs un patient archivé reste invisible (lire n'est pas désarchiver).
+  Restaurer un patient laisse aux archives ses consultations archivées à part (test). Couleurs :
+  `couleurs.palette_archives()` (teinte 55°, saturation × 0,5 : accent `#94582a`, menu chocolat, fond crème ; mêmes
+  contrastes que le site, en clair et en sombre), servie avec `/api/couleurs`, posée par `route()` sans être retenue.
+  Interface : panneau « Archives » des Réglages ; `viewArchives` (bandeau « lecture seule » + « Quitter les archives »,
+  filtre sans accents sur nom / motif / dates, patients partis, consultations archivées, export complet par une
+  recherche sur les patients actifs et archivés), `archivePatient` (dossier, consultations avec « Archivée à part »,
+  PDF du dossier, « Restaurer le dossier », « Export complet (JSON) »), `viewConsultation(..., archive)` : la page
+  habituelle verrouillée (PDF, consentement, compléments et versions en lecture seule, « Restaurer cette consultation »
+  seulement si elle est archivée à part) ; Jarvis caché (`body.en-archives`). Archives retirées de « Mon compte ».
+  32 textes nouveaux et 7 corrigés dans les 6 langues, 6 retirés. Démo : une consultation de M. Petit archivée à part
+  (la patiente partie existait déjà). Aperçu : parcours `archives`, `archives_consultation`, `archives_restauree`
+  (un premier passage a signalé « consultation modifiable » : c'était le vérificateur, qui ne connaissait pas les champs
+  `disabled`) ; aucune anomalie ; captures regardées (accueil des archives, consultation en sombre, téléphone). PDF de
+  vente reconstruit (page 5 sans débordement). 25 tests (`test_archives.py`, 23 rouges avant le code) ; le test de 12.6 qui
+  refusait l'export JSON dans tout `app.js` ne regarde plus que la fiche patient ; 1669 tests. Limites : sur
+  téléphone, le bandeau des archives prend deux lignes ; le filtre ne cherche que ce qui est affiché (la recherche
+  intelligente sera Zikaron, 12.14). **Défaut vu** : le PDF de vente annonce encore « Un nouveau design » dans « En
+  préparation » alors qu'il est fait (12.12b-c) → à corriger en 12.15.
 - [ ] **12.14 Zikaron, l'agent des archives (R4).** Recherche dans les archives (« les consultations du jeudi 11 »,
   « celles de Pierre Parriet ») ; Jarvis n'y a pas accès ; éval payante (coût annoncé).
 - [ ] **12.15 PDF de vente final** en hébreu (et anglais), avec les captures du nouveau design. Ajouter un test qui
   refuse une page qui déborde (contenu qui passe sous le pied de page : vu le 18/10 en 12.10d, aucun test ne l'a vu).
+  Retirer « Un nouveau design » de « En préparation » (fait en 12.12b-c ; vu en 12.13) et la ligne correspondante de
+  `pas_encore` dans `tests/test_presentation.py`.
 - [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** (demande du propriétaire, 18/10/2026 :
   « repasser le projet entier et faire en sorte qu'il possède une architecture solide et parfaite, qu'aucun fichier ou
   fonction ne soit en trop, qu'aucune chose n'ait un algorithme lent ou un algorithme qui pompe l'espace… je veux que

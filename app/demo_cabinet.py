@@ -248,7 +248,7 @@ PATIENTS = [
           "Chevillère, glace.", "Je me suis tordu la cheville en descendant l'escalier.", None),
      ]},
 ]
-# Patiente partie du cabinet : archivée (dossier conservé), visible dans « Mon compte » → Archives.
+# Patiente partie du cabinet : archivée (dossier conservé), visible dans Réglages → Archives (étape 12.13).
 ARCHIVEE = {"nom": "Roux", "prenom": "Jeanne", "sexe": "F", "naissance": date(1930, 1, 5), "tel": "+33612345618",
             "adresse": "1 rue du Chemin-Vert, 75011 Paris", "sms": False,
             "consultations": [
@@ -408,6 +408,12 @@ def remplir(db: Session) -> None:
                            "compte_rendu": lombalgie.compte_rendu, "ordonnance": lombalgie.ordonnance,
                            "transcription": lombalgie.transcription}]
     lombalgie.ordonnance, lombalgie.modifiee_le = corrigee, quand
+
+    # Consultation archivée à part (étape 12.13) : la plus ancienne de M. Petit, retirée de sa fiche il y a un mois ;
+    # elle se lit dans les archives et se restaure seule.
+    ancienne = min(db.query(Consultation).filter(Consultation.patient_id == patients["Petit"].id,
+                                                 Consultation.id != lombalgie.id), key=lambda c: c.created_at)
+    ancienne.archived_at = instant(30, 17)
 
     for nom, jours, motif, plainte in BROUILLONS:
         _consultation(db, doc, patients[nom], instant(jours, 9, 35 if jours == 0 else 10), motif, [], "Non spécifié",

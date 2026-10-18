@@ -72,6 +72,8 @@ def test_done_steps_are_presented_as_available():
     assert "קופת חולים" in TEXTE and "קופת חולים" not in BIENTOT and "numéro de licence" in TEXTE  # 12.9
     assert "le patient lit ce consentement en hébreu" in TEXTE and "hébreu" not in BIENTOT  # 12.11
     assert "registre du ministère de la Santé en Israël" in TEXTE and "médicaments" not in BIENTOT  # 12.10
+    assert "lisible dans l'espace « Archives » et se restaure au choix" in TEXTE  # 12.13
+    assert "espace d'archives" not in BIENTOT and "Zikaron" in BIENTOT  # Zikaron : étape 12.14
     for fait in ("résumé médical", "historique", "signature"):
         assert fait not in BIENTOT.lower(), fait
 

@@ -503,6 +503,45 @@ def _parcours(page, url: str):
             raise RuntimeError("« Couleur d'origine » ne remet pas l'indigo")
         return "ignorer"
 
+    def archives():
+        """Étape 12.13 : une consultation validée archivée depuis sa page → Réglages → « Entrer dans les archives » :
+        espace marron clair, lecture seule, Jarvis caché, la consultation archivée listée."""
+        patient()
+        page.locator(".clist button:has(.tag.validated)").first.evaluate("b => b.click()")
+        page.wait_for_selector("#c-modifier")
+        origine = accent()
+        page.once("dialog", lambda boite: boite.accept())
+        page.locator(".barre-actions button", has_text="Archiver").click()
+        page.wait_for_selector("text=Nouvelle consultation")
+        page.evaluate("location.hash = '#/reglages'")
+        page.locator("#entrer-archives").click()
+        page.wait_for_selector(".bandeau-archives >> text=lecture seule")
+        page.wait_for_selector(".clist button >> text=Archivée le")
+        if accent() == origine:
+            raise RuntimeError("l'espace « Archives » n'a pas sa couleur marron clair")
+        if page.is_visible(".jarvis-fab"):
+            raise RuntimeError("Jarvis est proposé dans les archives, où il n'a pas accès")
+        DEMO["accent_origine"] = origine
+
+    def archives_consultation():
+        """La consultation archivée s'ouvre en lecture seule (rien de modifiable), avec « Restaurer cette consultation »."""
+        page.locator(".clist button", has_text="Archivée le").first.click()
+        page.wait_for_selector("#c-restaurer")
+        modifiable = ":not([readonly]):not([disabled])"
+        if page.locator(f".paper input{modifiable}, .paper textarea{modifiable}").count():
+            raise RuntimeError("une consultation des archives est modifiable")
+        if page.locator("#c-modifier").count():
+            raise RuntimeError("« Modifier » est proposé dans les archives")
+
+    def archives_restauree():
+        """« Restaurer cette consultation » : elle revient sur la fiche, le site reprend sa couleur, Jarvis revient."""
+        page.once("dialog", lambda boite: boite.accept())
+        page.locator("#c-restaurer").click()
+        page.wait_for_selector("#c-modifier")
+        if accent() != DEMO.pop("accent_origine") or not page.is_visible(".jarvis-fab"):
+            raise RuntimeError("après la restauration, le site ne reprend pas sa couleur ou Jarvis ne revient pas")
+        return "ignorer"
+
     def langue_hebreu():
         """Étape 11.7 : Réglages → עברית : toute la page passe en hébreu, de droite à gauche, et le reste après un
         rechargement (langue retenue sur le compte)."""
@@ -642,10 +681,10 @@ def _parcours(page, url: str):
         page.wait_for_selector(".signature-toile", state="visible")
 
     def compte_hebreu():
-        """Étape 11.8e : « Mon compte » en hébreu (photo, profil professionnel, archives)."""
+        """Étape 11.8e : « Mon compte » en hébreu (photo, profil professionnel, signature ; les archives sont passées
+        dans les Réglages en 12.13)."""
         page.evaluate("location.hash = '#/securite'")
         page.wait_for_selector("text=הפרופיל המקצועי שלי")
-        page.wait_for_selector("text=ארכיון")
 
     def jarvis_hebreu():
         """Étape 11.8f : chat de Jarvis en hébreu (titre, accueil, champ, boutons), puis ses réglages."""
@@ -1180,6 +1219,8 @@ def _parcours(page, url: str):
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("signature_changer", signature_changer),
             ("reglages", reglages),
             ("couleur_site", couleur_site), ("couleur_retour", couleur_retour),
+            ("archives", archives), ("archives_consultation", archives_consultation),
+            ("archives_restauree", archives_restauree),
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),

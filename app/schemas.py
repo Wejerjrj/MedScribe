@@ -385,7 +385,9 @@ class PatientArchive(BaseModel):
     id: int
     nom: str
     prenom: str
+    date_naissance: date | None
     archived_at: datetime
+    consultations: int  # consultations validées ou brouillons conservés dans son dossier
 
 
 class ConsultationArchive(BaseModel):
@@ -675,3 +677,26 @@ class AuditOut(BaseModel):
     entity: str
     entity_id: int | None
     created_at: datetime
+
+
+# ---------- Espace « Archives » (étape 12.13) : tout se lit, rien ne s'y écrit ----------
+
+class ConsultationArchiveResume(ConsultationSummary):
+    archivee: bool  # archivée à part (elle reste aux archives si le patient est restauré)
+
+
+class FichierArchive(FichierOut):
+    titre: str | None = None  # document reçu : titre lu dans le PDF ; consentement : rien
+    statut: str | None = None  # document reçu : « a_relire » | « valide »
+
+
+class PatientArchiveDetail(PatientOut):
+    archived_at: datetime
+    consultations: list[ConsultationArchiveResume]
+    fichiers: list[FichierArchive]
+
+
+class ConsultationArchiveDetail(ConsultationOut):
+    archived_at: datetime | None  # vide : archivée avec son patient, pas à part
+    patient: str
+    patient_archive: bool

@@ -701,10 +701,15 @@ async function route() {
     else if (kind === "reglages") await viewReglages(stage);
     else if (kind === "signature") viewSignature(stage);
     else if (kind === "agenda") await viewAgenda(stage);
+    else if (kind === "archives") await viewArchives(stage, id, location.hash.split("/")[3]);
     else if (kind === "edit") { viewEditPatient(stage, await api("/patients/" + +id)); active = +id; }
     else await viewAccueil(stage);
   } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   if (seq !== routeSeq) return;
+  // Espace « Archives » (étape 12.13) : ambiance marron clair (pas retenue : la page suivante remet la couleur du
+  // médecin) et Jarvis caché, car il n'a pas accès aux archives.
+  if (stage.couleurs) appliquerCouleurs(stage.couleurs, false);
+  document.body.classList.toggle("en-archives", kind === "archives");
   activePatient = active;
   releaseMic = stage.releaseMic || (() => {});
   main.replaceChildren(...stage.childNodes);
@@ -1027,28 +1032,6 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
 }
 
 // ---------- Mon compte : préférences de rédaction, mot de passe, double authentification ----------
-// Dossiers archivés (conservation légale) : consultables et restaurables.
-async function archivesPanel() {
-  const a = await api("/patients/archives");
-  const msg = h("p", { class: "msg", role: "alert" });
-  const restaurer = (url) => async () => {
-    try { await api(url, { method: "POST" }); await loadPatients(); route(); }
-    catch (err) { flash(msg, err.message, "err"); }
-  };
-  const ligne = (texte, url) => h("li", { class: "row" }, h("span", {}, texte),
-    h("button", { class: "btn ghost small", type: "button", onclick: restaurer(url) }, tr("compte.restaurer")));
-  return h("section", { class: "panel" },
-    h("h3", {}, tr("compte.archives_titre")),
-    h("p", { class: "who" }, tr("compte.archives_aide")),
-    (!a.patients.length && !a.consultations.length) ? h("p", {}, tr("compte.archives_vide")) : h("ul", { class: "clist" },
-      a.patients.map((p) => ligne(tr("compte.archive_patient", { patient: isoler(`${p.nom.toUpperCase()} ${p.prenom}`),
-        date: fmtDate(p.archived_at) }), "/patients/" + p.id + "/restore")),
-      a.consultations.map((c) => ligne(tr("compte.archive_consultation", { date: fmtDate(c.created_at),
-        patient: isoler(c.patient), motif: c.motif ? isoler(c.motif) : tr("accueil.sans_motif") }),
-        "/consultations/" + c.id + "/restore"))),
-    msg);
-}
-
 async function preferencesPanel() {
   const { preferences } = await api("/auth/preferences");
   const zone = h("textarea", { rows: 6, maxLength: 2000, value: preferences,
@@ -1123,23 +1106,29 @@ function enteteCompte() {
       msg));
 }
 
-// « Mon compte » : qui je suis (photo, profil professionnel) et mes archives. La sécurité, l'apparence et la langue
-// sont dans les Réglages (étapes 11.6, 11.7).
+// « Mon compte » : qui je suis (photo, profil professionnel, signature). La sécurité, l'apparence, la langue et les
+// archives sont dans les Réglages (étapes 11.6, 11.7, 12.13).
 async function viewSecurity(main) {
   me = await api("/auth/me");
-  main.append(enteteCompte(), profilPanel(), panneauSignature(),
-    // « À côté de MedScribe » et non « en haut à gauche » : en hébreu et en arabe, l'icône est en haut à droite.
-    h("p", { class: "who" }, tr("compte.ailleurs")),
-    await archivesPanel());
+  main.append(enteteCompte(), profilPanel(), panneauSignature(), h("p", { class: "who" }, tr("compte.ailleurs")));
 }
 
-// Réglages de l'application (étapes 11.6, 11.7) : apparence, langue, sécurité. D'autres réglages viendront s'y ajouter.
+// Réglages de l'application (étapes 11.6, 11.7) : apparence, langue, archives, sécurité.
 async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
   main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
-    panneauApparence(), panneauCouleur(), panneauLangue(),
+    panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
     h("p", { class: "who" }, tr("reglages.ailleurs")));
+}
+
+// Porte de l'espace « Archives » (étape 12.13, demande du propriétaire : « un bloc Archives dans les Réglages qui fait
+// entrer dans les archives »).
+function panneauArchives() {
+  return h("section", { class: "panel panneau-archives" }, h("h3", {}, tr("archives.titre")),
+    h("p", { class: "who" }, tr("reglages.archives_aide")),
+    h("button", { class: "btn ghost", type: "button", id: "entrer-archives",
+      onclick: () => { location.hash = "#/archives"; } }, "🗄️ " + tr("archives.entrer")));
 }
 
 function panneauApparence() {
@@ -2187,12 +2176,14 @@ function medsField(arr, locked) {
 
 // Consultation validée : le texte reste verrouillé, on y ajoute des compléments datés (résultat d'examen, appel...).
 // Un complément ne se modifie ni ne se supprime : une erreur se corrige par un nouveau complément.
-function complementsField(c) {
+// `lectureSeule` : espace « Archives » (étape 12.13), on lit les compléments sans en ajouter.
+function complementsField(c, lectureSeule = false) {
   const list = h("div", {});
   const draw = () => list.replaceChildren(...(c.complements.length
     ? c.complements.map((x) => h("div", { class: "complement", dir: "auto" }, h("strong", {}, fmtDate(x.date) + " — "), x.texte))
     : [h("p", { class: "who" }, tr("compl.aucun"))]));
   draw();
+  if (lectureSeule) return h("div", { id: "c-complements" }, h("h3", { class: "section" }, tr("compl.titre")), list);
   const zone = h("textarea", { rows: 3, maxLength: 4000, "aria-label": tr("compl.nouveau"),
     placeholder: tr("compl.exemple") });
   const msg = h("p", { class: "msg", role: "status" });
@@ -2226,9 +2217,10 @@ function normaliserConsultation(c) {
 }
 
 // `modification` (étape 12.5) : consultation VALIDÉE rouverte pour une correction (#/c/<id>/modifier) ; la version
-// actuelle part dans l'historique, rien n'est perdu.
-async function viewConsultation(main, id, modification = false) {
-  let c = normaliserConsultation(await api("/consultations/" + id));
+// actuelle part dans l'historique, rien n'est perdu. `archive` (étape 12.13) : la même page en lecture seule, dans
+// l'espace « Archives » (#/archives/c/<id>) : PDF, consentement, et « Restaurer » au lieu de « Modifier ».
+async function viewConsultation(main, id, modification = false, archive = false) {
+  let c = normaliserConsultation(await api((archive ? "/archives/consultations/" : "/consultations/") + id));
 
   if (c.status === "processing") {
     main.append(
@@ -2257,8 +2249,8 @@ async function viewConsultation(main, id, modification = false) {
     return c.patient_id;
   }
 
-  const corrige = modification && c.status === "validated";
-  const locked = c.status === "validated" && !corrige;
+  const corrige = modification && c.status === "validated" && !archive;
+  const locked = (c.status === "validated" || archive) && !corrige;
   const cr = c.compte_rendu, od = c.ordonnance;
   // Consultation sans enregistrement (étape 12.4) : le médecin écrit lui-même ses notes ; l'IA n'a rien rédigé.
   const manuel = c.source === "manuel";
@@ -2278,7 +2270,21 @@ async function viewConsultation(main, id, modification = false) {
   });
   const save = async () => { c = normaliserConsultation(await api("/consultations/" + id, { method: "PATCH", json: clean() })); };
 
-  const buttons = corrige
+  const pdfs = () => [["cr", "compte-rendu", tr("consult.pdf_cr")], ["ordonnance", "ordonnance", tr("consult.pdf_ordonnance")]]
+    .map(([kind, file, label]) => h("button", { class: "btn", onclick: async () => {
+      try { download(await api(`${archive ? "/archives" : ""}/consultations/${id}/pdf?kind=${kind}`, { blob: true }), `${file}_${id}.pdf`); }
+      catch (e) { flash(msg, e.message, "err"); }
+    } }, label));
+  // Archives : seule une consultation archivée À PART se restaure seule ; celle d'un patient parti revient avec lui.
+  const restaurer = () => h("button", { class: "btn ghost", type: "button", id: "c-restaurer", onclick: async () => {
+    if (!confirm(tr("archives.restaurer_consultation_confirmation"))) return;
+    try { await api(`/consultations/${id}/restore`, { method: "POST" }); location.hash = "#/c/" + id; }
+    catch (e) { flash(msg, e.message, "err"); }
+  } }, tr("archives.restaurer_consultation"));
+  const buttons = archive
+    ? [c.status === "validated" && pdfs(), c.patient_archive ? h("p", { class: "who" }, tr("archives.restaurer_patient_avant"))
+        : restaurer()]
+    : corrige
     ? [h("button", { class: "btn", onclick: async () => {
         try {
           await api(`/consultations/${id}/modification`, { method: "POST", json: { ...clean(), raison: raison.value.trim() || null } });
@@ -2287,11 +2293,7 @@ async function viewConsultation(main, id, modification = false) {
       } }, tr("consult.enregistrer_modification")),
        h("button", { class: "btn ghost", type: "button", onclick: () => { location.hash = "#/c/" + id; } }, tr("commun.annuler"))]
     : locked
-    ? [...[["cr", "compte-rendu", tr("consult.pdf_cr")], ["ordonnance", "ordonnance", tr("consult.pdf_ordonnance")]].map(([kind, file, label]) =>
-        h("button", { class: "btn", onclick: async () => {
-          try { download(await api(`/consultations/${id}/pdf?kind=${kind}`, { blob: true }), `${file}_${id}.pdf`); }
-          catch (e) { flash(msg, e.message, "err"); }
-        } }, label)),
+    ? [...pdfs(),
        h("button", { class: "btn ghost", type: "button", id: "c-modifier", onclick: () => { location.hash = `#/c/${id}/modifier`; } },
          tr("consult.modifier"))]
     : [h("button", { class: "btn ghost", onclick: async () => { try { await save(); flash(msg, tr("consult.enregistre"), "ok"); } catch (e) { flash(msg, e.message, "err"); } } }, tr("commun.enregistrer")),
@@ -2305,15 +2307,18 @@ async function viewConsultation(main, id, modification = false) {
     ? warnList.map((w) => h("div", { class: "note", role: "note" }, w))
     : [h("p", { class: "good" }, tr("consult.citations_ok"))];
 
+  const retour = archive ? (c.patient_archive ? "#/archives/p/" + c.patient_id : "#/archives") : "#/p/" + c.patient_id;
   main.append(
-    h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } },
-      tr("consult.retour")),
+    h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } },
+      archive ? tr("archives.retour") : tr("consult.retour")),
     h("div", { class: "sheet" },
       h("article", { class: "paper" },
         h("div", { class: "page-head" },
           h("div", {}, h("h1", {}, tr("consult.titre", { date: fmtDate(c.created_at) })),
             // Étape 11.9 : langue parlée pendant la consultation (le compte-rendu est rédigé dans celle du médecin).
             c.langue_source && h("p", { class: "who" }, tr("consult.langue_parlee", { langue: nomLangue(c.langue_source) })),
+            archive && h("p", { class: "who" }, tr("archives.consultation_de", { patient: isoler(c.patient) }) + " · "
+              + (c.archived_at ? tr("archives.archivee_le", { date: fmtDate(c.archived_at) }) : tr("archives.avec_patient"))),
             manuel && h("p", { class: "who" }, tr("consult.manuelle")),
             c.modifiee_le && h("p", { class: "who" }, tr("consult.modifiee_le", { date: fmtDate(c.modifiee_le) })),
             corrige && h("p", { class: "note" }, tr("consult.modification_aide"))),
@@ -2321,7 +2326,7 @@ async function viewConsultation(main, id, modification = false) {
             // Étape 11.4 : PDF du consentement recueilli au démarrage (absent pour les consultations d'avant).
             c.consentement_id && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",
               title: tr("consult.consentement_titre"), "aria-label": tr("consult.consentement_ouvrir"),
-              onclick: () => ouvrirPdf(`/fichiers/${c.consentement_id}`, `consentement_${id}.pdf`)
+              onclick: () => ouvrirPdf(`${archive ? "/archives" : ""}/fichiers/${c.consentement_id}`, `consentement_${id}.pdf`)
                 .catch((e) => flash(msg, e.message, "err")) },
               manuel ? tr("consult.sans_enregistrement") : tr("consult.consentement")),
             h("span", { class: "tag " + c.status }, c.status === "validated" ? tr("consult.validee_le", { date: fmtDate(c.validated_at) })
@@ -2338,14 +2343,14 @@ async function viewConsultation(main, id, modification = false) {
         medsField(od.medicaments, locked),
         listField(tr("consult.examens"), od.examens_a_realiser, locked, "c-exam"),
         textField(tr("consult.recommandations"), od, "recommandations_generales", locked, "c-reco"),
-        locked && complementsField(c),
+        locked && complementsField(c, archive),
         // dir="auto" : la transcription garde le sens de sa langue (français dans une page en hébreu...).
         transcriptionCorrigee && field(tr("consult.transcription"), transcriptionCorrigee, "c-transcription"),
         historiqueVersions(c),
         !manuel && !corrige && c.transcription && h("details", {}, h("summary", {}, tr("consult.transcription")),
           h("div", { class: "transcript", dir: "auto" }, c.transcription)),
         // Barre d'actions collante (étape 8.1) : toujours visible pendant la relecture d'un long compte-rendu.
-        h("div", { class: "barre-actions" }, h("div", { class: "row" }, buttons, !corrige && h("button", { class: "btn danger", onclick: async () => {
+        h("div", { class: "barre-actions" }, h("div", { class: "row" }, buttons, !corrige && !archive && h("button", { class: "btn danger", onclick: async () => {
           // Validée = dossier médical : archivée (conservée, restaurable). Brouillon : supprimé définitivement.
           if (!confirm(locked ? tr("consult.archiver_confirmation") : tr("consult.supprimer_brouillon"))) return;
           try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
@@ -2376,6 +2381,150 @@ function historiqueVersions(c) {
       ligne(tr("consult.examens"), (v.ordonnance.examens_a_realiser || []).join(", ")),
       ligne(tr("consult.recommandations"), v.ordonnance.recommandations_generales),
       ligne(tr("consult.transcription"), v.transcription))));
+}
+
+// ---------- Espace « Archives » (étape 12.13, remarque R4 du propriétaire) ----------
+// Ce qui a quitté l'activité : patients partis et consultations archivées à part. Tout s'y lit sans désarchiver, rien
+// ne s'y modifie ; on restaure au choix un patient OU une consultation. Ambiance marron clair (posée par route()),
+// Jarvis caché (il n'y a pas accès). #/archives, #/archives/p/<id>, #/archives/c/<id>.
+async function viewArchives(main, sous, id) {
+  const couleurs = api("/couleurs").then((t) => t.archives).catch(() => null); // sans elles, la page reste lisible
+  main.append(h("div", { class: "bandeau-archives", role: "note" },
+    h("span", {}, "🗄️ " + tr("archives.lecture_seule")),
+    h("button", { class: "btn ghost small", type: "button", onclick: () => { location.hash = "#/"; } },
+      tr("archives.quitter"))));
+  if (sous === "p") await archivePatient(main, +id);
+  else if (sous === "c") await viewConsultation(main, +id, false, true);
+  else {
+    const a = await api("/archives");
+    const msg = h("p", { class: "msg", role: "status" });
+    // Filtre sans accents ni majuscules, sur ce qui est écrit à l'écran (nom, motif, dates).
+    const simple = (texte) => texte.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase();
+    const ligne = (cherche, lien, ...contenu) => {
+      const li = h("li", {}, h("button", { type: "button", onclick: () => { location.hash = lien; } }, contenu));
+      li.dataset.cherche = simple(cherche);
+      return li;
+    };
+    const patients = a.patients.map((p) => {
+      const nom = `${p.nom.toUpperCase()} ${p.prenom}`;
+      const infos = [p.date_naissance && fmtDay(p.date_naissance), tr("archives.archive_le", { date: fmtDate(p.archived_at) }),
+        tr("archives.nb_consultations", { n: p.consultations })].filter(Boolean).join(" · ");
+      return ligne(nom + " " + infos, "#/archives/p/" + p.id,
+        h("span", { class: "avatar " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p)),
+        h("span", { class: "pl-txt" }, h("span", { class: "pl-nom" }, isoler(nom)), h("span", { class: "who" }, infos)));
+    });
+    const consultations = a.consultations.map((c) => {
+      const motif = c.motif || tr("accueil.sans_motif");
+      const infos = tr("archives.archivee_le", { date: fmtDate(c.archived_at) });
+      return ligne([fmtDate(c.created_at), c.patient, motif, infos].join(" "), "#/archives/c/" + c.id,
+        h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(c.created_at)),
+          h("span", {}, isoler(c.patient) + " — ", isoler(motif))), h("span", { class: "who" }, infos));
+    });
+    const listeP = h("ul", { class: "clist liste-archives" }, patients);
+    const listeC = h("ul", { class: "clist" }, consultations);
+    const videP = h("p", { class: "who" }, tr("archives.aucun_patient"));
+    const videC = h("p", { class: "who" }, tr("archives.aucune_consultation"));
+    const filtre = h("input", { type: "search", id: "archives-filtre", maxLength: 100,
+      placeholder: tr("archives.filtrer"), "aria-label": tr("archives.filtrer") });
+    const filtrer = () => {
+      const mots = simple(filtre.value).split(/\s+/).filter(Boolean);
+      for (const [lignes, vide, aucun] of [[patients, videP, tr("archives.aucun_patient")], [consultations, videC,
+        tr("archives.aucune_consultation")]]) {
+        lignes.forEach((li) => { li.hidden = !mots.every((m) => li.dataset.cherche.includes(m)); });
+        vide.hidden = lignes.some((li) => !li.hidden);
+        vide.textContent = lignes.length ? tr("archives.aucun_resultat") : aucun;
+      }
+    };
+    filtre.addEventListener("input", filtrer);
+    main.append(enTete(tr("archives.titre"), tr("archives.sous_titre")),
+      h("div", { class: "panel" }, filtre),
+      h("section", { class: "panel" }, h("h3", {}, tr("archives.patients", { n: patients.length })), listeP, videP),
+      h("section", { class: "panel" }, h("h3", {}, tr("archives.consultations", { n: consultations.length })), listeC,
+        videC),
+      panneauExport(a.patients, msg), msg);
+    filtrer();
+  }
+  main.couleurs = await couleurs;
+}
+
+// Fiche d'un patient parti, en lecture seule : dossier médical, consultations (même archivées à part), PDF.
+async function archivePatient(main, id) {
+  const p = await api(`/archives/patients/${id}`);
+  const msg = h("p", { class: "msg", role: "status" });
+  const nom = `${p.prenom} ${p.nom.toUpperCase()}`;
+  const identite = [p.date_naissance && tr("patient.age_naissance", { age: age(p.date_naissance), date: fmtDay(p.date_naissance) }),
+    { F: tr("sexe.femme"), M: tr("sexe.homme") }[p.sexe], tr("archives.archive_le", { date: fmtDate(p.archived_at) })];
+  const STATUTS = { validated: tr("statut.valide"), draft: tr("statut.brouillon") };
+  const nomPdf = (f) => f.categorie === "document" ? isoler(f.titre || f.nom)
+    : f.nom.startsWith("sans_enregistrement") ? tr("consult.sans_enregistrement") : tr("consult.consentement");
+  main.append(
+    h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/archives"; } },
+      tr("archives.retour")),
+    h("div", { class: "fiche-tete" },
+      h("span", { class: "avatar grand " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p)),
+      h("div", { class: "fiche-id" }, h("h1", {}, nom), h("p", { class: "who" }, identite.filter(Boolean).join(" · "))),
+      h("div", { class: "row fiche-actions" },
+        h("button", { class: "btn small", type: "button", id: "restaurer-patient", onclick: async () => {
+          if (!confirm(tr("archives.restaurer_patient_confirmation", { patient: isoler(nom) }))) return;
+          try { await api(`/patients/${id}/restore`, { method: "POST" }); await loadPatients(); location.hash = "#/p/" + id; }
+          catch (e) { flash(msg, e.message, "err"); }
+        } }, tr("archives.restaurer_patient")),
+        boutonExport(p.id, msg))),
+    msg, bandeauAllergies(p),
+    h("div", { class: "fiche" },
+      h("div", {},
+        h("section", { class: "panel" }, h("h3", {}, tr("patient.historique")),
+          p.consultations.length ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {},
+            h("button", { type: "button", onclick: () => { location.hash = "#/archives/c/" + c.id; } },
+              h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(c.created_at)),
+                h("span", {}, c.motif ? isoler(c.motif) : tr("accueil.sans_motif"))),
+              h("span", { class: "row" }, c.archivee && h("span", { class: "tag" }, tr("archives.a_part")),
+                h("span", { class: "tag " + c.status }, STATUTS[c.status] || c.status))))))
+            : h("p", { class: "who" }, tr("patient.aucune_consultation")),
+          p.consultations.some((c) => c.archivee) && h("p", { class: "who" }, tr("archives.a_part_aide"))),
+        h("section", { class: "panel" }, h("h3", {}, tr("archives.pdf_titre")),
+          p.fichiers.length ? h("ul", { class: "clist" }, p.fichiers.map((f) => h("li", {},
+            h("button", { type: "button", onclick: () => ouvrirPdf(`/archives/fichiers/${f.id}`, f.nom)
+              .catch((e) => flash(msg, e.message, "err")) },
+              h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(f.created_at)), h("span", {}, nomPdf(f))),
+              f.categorie === "document" && h("span", { class: "tag " + (f.statut === "valide" ? "validated" : "processing") },
+                f.statut === "valide" ? tr("docs.valide") : tr("docs.a_relire"))))))
+            : h("p", { class: "who" }, tr("docs.aucun")))),
+      h("div", { class: "fiche-droite" }, resumeDossier(p))));
+}
+
+// Export complet d'un dossier en JSON (demandes légales : droit d'accès, portabilité, tribunal) : déplacé dans les
+// archives à la demande du propriétaire (12.6). Patient actif OU archivé.
+function boutonExport(patientId, msg) {
+  return h("button", { class: "btn ghost small", type: "button", onclick: async () => {
+    try { download(await api(`/patients/${patientId}/export`, { blob: true }), `dossier_${patientId}.json`); }
+    catch (e) { flash(msg, e.message, "err"); }
+  } }, tr("archives.export"));
+}
+
+function panneauExport(archives, msg) {
+  const resultats = h("ul", { class: "clist" });
+  const recherche = h("input", { type: "search", id: "export-recherche", maxLength: 100,
+    placeholder: tr("archives.export_recherche"), "aria-label": tr("archives.export_recherche") });
+  let seq = 0;
+  recherche.addEventListener("input", async () => {
+    const q = recherche.value.trim(), mien = ++seq;
+    if (q.length < 2) { resultats.replaceChildren(); return; }
+    try {
+      const actifs = await api("/patients?q=" + encodeURIComponent(q) + "&limit=20");
+      if (mien !== seq) return; // une recherche plus récente a été lancée entre-temps
+      const mots = q.toLocaleLowerCase().split(/\s+/);
+      const partis = archives.filter((p) => mots.every((m) => `${p.nom} ${p.prenom}`.toLocaleLowerCase().includes(m)));
+      const ligne = (p, etat) => h("li", { class: "row ligne-export" },
+        h("span", {}, isoler(`${p.nom.toUpperCase()} ${p.prenom}`), " ", h("span", { class: "tag" }, etat)),
+        boutonExport(p.id, msg));
+      resultats.replaceChildren(...actifs.map((p) => ligne(p, tr("archives.dossier_actif"))),
+        ...partis.map((p) => ligne(p, tr("archives.dossier_archive"))));
+      if (!resultats.childElementCount) resultats.append(h("li", { class: "who" }, tr("menu.aucun_resultat")));
+    } catch (e) { flash(msg, e.message, "err"); }
+  });
+  return h("section", { class: "panel" }, h("h3", {}, tr("archives.export_titre")),
+    h("p", { class: "who" }, tr("archives.export_aide")), recherche, resultats);
 }
 
 // ---------- JARVIS : L'AGENT IA GLOBAL ----------

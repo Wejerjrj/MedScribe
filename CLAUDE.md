@@ -60,8 +60,13 @@ Ce que fait l'application, et où :
   résumé médical, jamais sur le consentement du patient.
 - **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, NIR...),
   recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export RGPD
-  (JSON, plus sur la fiche : il ira dans les Archives, 12.13), résumé médical en PDF pour le patient
-  (`GET /patients/{id}/resume-medical`, `pdf.render_resume`, titres dans la langue du patient, étape 12.6).
+  (JSON, bouton dans les Archives ; patient actif OU archivé : `get_patient_or_404(archive=None)`), résumé médical en
+  PDF pour le patient (`GET /patients/{id}/resume-medical`, `pdf.render_resume`, titres dans la langue du patient, 12.6).
+- **Archives** (étape 12.13, `routers/archives.py`, `#/archives`, entrée par les Réglages) : patients partis et
+  consultations archivées à part, tout en LECTURE seule sans désarchiver (dossier, consultations, PDF) ; restauration
+  au choix (routes `restore` : un patient revient sans ses consultations archivées à part) ; couleurs
+  `couleurs.palette_archives()` posées par `route()` (non retenues) ; Jarvis caché (`body.en-archives`) et sans accès.
+  Zikaron (12.14) y cherchera.
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, un texte juridique par pays du cabinet
   `TEXTES` (hébreu en Israël, français en France, étape 12.11), phrase donnée à l'écran par `/api/config`,

@@ -40,6 +40,7 @@ def compter(modele, *conditions) -> int:
 def test_a_busy_practice_is_created(cabinet):
     assert compter(Patient, Patient.archived_at.is_(None)) >= 15
     assert compter(Patient, Patient.archived_at.is_not(None)) == 1  # un patient parti (archivé)
+    assert compter(Consultation, Consultation.archived_at.is_not(None)) == 1  # une consultation archivée à part
     assert compter(Consultation, Consultation.status == "validated") >= 40
     assert compter(Consultation, Consultation.status == "draft") >= 2
     assert compter(Consultation, Consultation.source == "manuel") == 1  # sans enregistrement (étape 12.4)
@@ -126,7 +127,7 @@ def test_filling_twice_changes_nothing(cabinet):
 
 def test_every_screen_answers_for_every_patient(client, cabinet):
     aujourd_hui = agenda.maintenant(FUSEAU).date()
-    for url in ("/api/auth/me", "/api/patients", "/api/patients/archives", "/api/rdv/prochains", "/api/taches",
+    for url in ("/api/auth/me", "/api/patients", "/api/archives", "/api/rdv/prochains", "/api/taches",
                 f"/api/rdv?debut={aujourd_hui - timedelta(days=7)}&fin={aujourd_hui + timedelta(days=7)}"):
         assert client.get(url, headers=cabinet).status_code == 200, url
     for p in client.get("/api/patients?limit=200", headers=cabinet).json():
@@ -139,6 +140,15 @@ def test_every_screen_answers_for_every_patient(client, cabinet):
             if r.json()["status"] == "validated":
                 assert r.json()["consentement_id"]  # le PDF de consentement s'ouvre depuis la consultation
                 assert client.get(f"/api/consultations/{c['id']}/pdf?kind=cr", headers=cabinet).status_code == 200
+    # Espace « Archives » (étape 12.13) : la patiente partie et la consultation archivée à part se lisent.
+    archives = client.get("/api/archives", headers=cabinet).json()
+    for p in archives["patients"]:
+        dossier = client.get(f"/api/archives/patients/{p['id']}", headers=cabinet).json()
+        assert dossier["consultations"] and dossier["fichiers"]
+        for c in dossier["consultations"]:
+            assert client.get(f"/api/archives/consultations/{c['id']}", headers=cabinet).status_code == 200
+    for c in archives["consultations"]:
+        assert client.get(f"/api/archives/consultations/{c['id']}/pdf", headers=cabinet).status_code == 200
 
 
 # ---------- Lanceur et Jarvis simulé ----------

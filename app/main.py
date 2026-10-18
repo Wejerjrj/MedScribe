@@ -19,6 +19,7 @@ from app.i18n import ErreurApi, langue_courante, langue_demandee
 from app.models import Consultation
 from app.routers import (
     agenda,
+    archives,
     auth,
     consultations,
     copilot,
@@ -113,6 +114,7 @@ app.include_router(taches.router)
 app.include_router(fichiers.router)
 app.include_router(documents.router)
 app.include_router(messages.router)
+app.include_router(archives.router)
 
 CSP = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
 # La documentation interactive (/docs, /redoc) charge ses scripts depuis un CDN : CSP assouplie sur ces seules pages.
@@ -188,10 +190,12 @@ def public_config():
 @app.get("/api/couleurs", tags=["ops"])
 def table_des_couleurs():
     """Barre arc-en-ciel des Réglages (étape 12.12c) : les couleurs du site pour chaque teinte, par pas de 5°, pour
-    l'aperçu en direct. Rien de personnel (servie sans connexion) ; la même pour tous, donc gardée en cache."""
+    l'aperçu en direct, et celles de l'espace « Archives » (étape 12.13). Rien de personnel (servie sans connexion) ;
+    la même pour tous, donc gardée en cache."""
     palettes = [{"teinte": teinte, "vive": couleurs.vive(teinte), **couleurs.palette(teinte)}
                 for teinte in range(0, 360, couleurs.PAS)]
-    return JSONResponse({"pas": couleurs.PAS, "defaut": couleurs.DEFAUT, "palettes": palettes},
+    return JSONResponse({"pas": couleurs.PAS, "defaut": couleurs.DEFAUT, "palettes": palettes,
+                         "archives": couleurs.palette_archives()},
                         headers={"Cache-Control": "public, max-age=86400"})
 
 

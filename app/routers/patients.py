@@ -9,10 +9,9 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.database import get_db
 from app.i18n import ErreurApi
-from app.models import Consultation, Doctor, Patient
+from app.models import Doctor, Patient
 from app.pdf import render_resume
 from app.schemas import (
-    ArchivesOut,
     ConsultationOut,
     DocumentOut,
     DossierChampIn,
@@ -47,11 +46,12 @@ def filtre_nom(recherche: str):
     return and_(*conditions)
 
 
-def get_patient_or_404(db: Session, doctor: Doctor, patient_id: int, archive: bool = False) -> Patient:
+def get_patient_or_404(db: Session, doctor: Doctor, patient_id: int, archive: bool | None = False) -> Patient:
     """Un médecin ne peut JAMAIS atteindre le patient d'un autre : même réponse qu'un id inexistant.
-    Un patient archivé est invisible partout, sauf pour la restauration (`archive=True`)."""
+    Un patient archivé est invisible partout, sauf dans l'espace « Archives » et pour la restauration
+    (`archive=True`) ; `archive=None` : l'un ou l'autre (export complet pour une demande légale, étape 12.13)."""
     p = db.get(Patient, patient_id)
-    if p is None or p.doctor_id != doctor.id or (p.archived_at is not None) != archive:
+    if p is None or p.doctor_id != doctor.id or (archive is not None and (p.archived_at is not None) != archive):
         raise ErreurApi(404, "serveur.patient_introuvable")
     return p
 
@@ -85,25 +85,6 @@ def list_patients(q: str = Query("", max_length=100), limit: int = Query(100, ge
     return db.scalars(stmt.order_by(Patient.nom, Patient.prenom).limit(limit).offset(offset)).all()
 
 
-@router.get("/archives", response_model=ArchivesOut)
-def list_archives(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Patients archivés et consultations archivées (des patients actifs), pour consultation et restauration."""
-    patients = db.scalars(select(Patient).where(Patient.doctor_id == doctor.id, Patient.archived_at.is_not(None))
-                          .order_by(Patient.archived_at.desc())).all()
-    consultations = db.scalars(
-        select(Consultation).join(Patient)
-        .where(Patient.doctor_id == doctor.id, Patient.archived_at.is_(None), Consultation.archived_at.is_not(None))
-        .order_by(Consultation.archived_at.desc())).all()
-    audit.log(db, doctor.id, "view", "archives")
-    db.commit()
-    return ArchivesOut(
-        patients=[{"id": p.id, "nom": p.nom, "prenom": p.prenom, "archived_at": p.archived_at} for p in patients],
-        consultations=[{"id": c.id, "patient_id": c.patient_id, "patient": f"{c.patient.prenom} {c.patient.nom}",
-                        "created_at": c.created_at, "archived_at": c.archived_at,
-                        "motif": (c.compte_rendu or {}).get("motif_consultation", "")} for c in consultations],
-    )
-
-
 @router.get("/{patient_id}", response_model=PatientDetail)
 def read_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     p = get_patient_or_404(db, doctor, patient_id)
@@ -131,12 +112,13 @@ def resume_medical(patient_id: int, db: Session = Depends(get_db), doctor: Docto
 
 @router.get("/{patient_id}/export")
 def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Portabilité des données (RGPD art. 20) : tout le dossier du patient en JSON."""
+    """Portabilité des données (RGPD art. 20) et demandes légales : tout le dossier du patient en JSON, qu'il soit
+    actif ou archivé (bouton « Export complet » de l'espace « Archives », étape 12.13)."""
     from app.config import FUSEAU
     from app.routers.agenda import maintenant, rdv_out  # import local : agenda importe déjà ce module
     from app.routers.taches import tache_out
 
-    p = get_patient_or_404(db, doctor, patient_id)
+    p = get_patient_or_404(db, doctor, patient_id, archive=None)
     audit.log(db, doctor.id, "export", "patient", p.id)
     db.commit()
     return {

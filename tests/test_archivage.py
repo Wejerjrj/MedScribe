@@ -16,7 +16,7 @@ def consultation(client, auth, patient_id, valider=True) -> int:
 
 
 def archives(client, auth):
-    return client.get("/api/patients/archives", headers=auth).json()
+    return client.get("/api/archives", headers=auth).json()
 
 
 def actions(client, auth):

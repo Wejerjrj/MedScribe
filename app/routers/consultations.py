@@ -299,7 +299,12 @@ def add_complement(cid: int, body: ComplementIn, db: Session = Depends(get_db),
 @router.get("/consultations/{cid}/pdf")
 def consultation_pdf(cid: int, kind: str = Query("cr", pattern="^(cr|ordonnance)$"),
                      db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    c = _get_consultation(db, doctor, cid)
+    return reponse_pdf(db, doctor, _get_consultation(db, doctor, cid), kind)
+
+
+def reponse_pdf(db: Session, doctor: Doctor, c: Consultation, kind: str) -> Response:
+    """PDF du compte-rendu ou de l'ordonnance, seulement pour une consultation validée ; journalisé. Partagé avec
+    l'espace « Archives » (étape 12.13)."""
     if c.status != "validated":
         raise ErreurApi(409, "serveur.pdf_non_valide")
     audit.log(db, doctor.id, f"pdf_{kind}", "consultation", c.id)

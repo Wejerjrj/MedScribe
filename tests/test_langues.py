@@ -32,7 +32,7 @@ CAS_PLURIEL = {"fr": {"one", "other"}, "en": {"one", "other"}, "es": {"one", "ot
 IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre"), ("en", "medecin.titre"),
                      ("en", "commun.minutes"), ("es", "commun.minutes"), ("en", "rdv.patient"), ("en", "rdv.date"),
                      ("es", "agenda.titre"), ("en", "dossier.allergies"), ("en", "dossier.kg"), ("es", "dossier.kg"),
-                     ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc"), ("en", "compte.archives_titre"),
+                     ("en", "dossier.cm"), ("es", "dossier.cm"), ("es", "dossier.imc"), ("en", "archives.titre"),
                      ("en", "date.longue"), ("ar", "date.longue"),
                      ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre"), ("en", "docs.champ_type"),
                      ("he", "dossier.sms"), ("ru", "dossier.sms"), ("es", "dossier.sms"),
@@ -187,7 +187,8 @@ ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function r
                    "function formulairePatient(", "function rdvPatient(", "function resumeDossier(",
                    "function bandeauAllergies(", "async function viewPatient(", "function recorderPane(",
                    "function listField(", "function medsField(", "function complementsField(", "async function viewConsultation(",
-                   "function profilPanel(", "async function archivesPanel(", "function enteteCompte(",
+                   "function profilPanel(", "function panneauArchives(", "async function viewArchives(", "async function archivePatient(",
+                   "function boutonExport(", "function panneauExport(", "function enteteCompte(",
                    "async function viewSecurity(", "async function preferencesPanel(", "function documentJarvis(",
                    "function initJarvis("]
 

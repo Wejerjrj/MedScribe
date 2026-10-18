@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1589 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1606 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.11b** (parenthèses inversées dans les PDF en hébreu / arabe, défaut trouvé en 12.11), puis **12.12** (design) ; 12.11 faite (consentement et PDF « sans enregistrement » en hébreu pour un cabinet israélien, phrase donnée à l'écran par le serveur) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.12** (design : 3 styles à comparer, choix du propriétaire) ; 12.11b faite (parenthèses remises dans le bon sens dans les PDF en hébreu / arabe) ; 12.11 faite (consentement et PDF « sans enregistrement » en hébreu pour un cabinet israélien, phrase donnée à l'écran par le serveur) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -385,7 +385,7 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   à gauche, interface en français), aucune anomalie. 9 tests (`test_consentement_israel.py`, 8 rouges sur l'ancien
   code) ; 1589 tests (+ 1 xfail : 12.11b). Limites : l'étiquette « Nom complet du patient » et les messages sous le champ restent dans la langue du
   médecin ; un nom long coupé en fin de ligne dans le PDF hébreu passe sur deux lignes (lisible).
-- [ ] **12.11b Parenthèses inversées dans les PDF de droite à gauche** (défaut trouvé en 12.11). `python-bidi` 0.6
+- [x] **12.11b Parenthèses inversées dans les PDF de droite à gauche** (défaut trouvé en 12.11). `python-bidi` 0.6
   (Rust) remet chaque ligne dans l'ordre d'affichage mais n'applique pas le miroir des parenthèses (règle L4 :
   c'est d'habitude le moteur d'affichage qui le fait, ReportLab ne le fait pas) : « א (ב) ג » sort « )ב( » dans
   tous les PDF en hébreu et en arabe depuis 11.8g-3 (compte-rendu, ordonnance, résumé médical, documents de Jarvis).
@@ -393,6 +393,17 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   À faire : retourner les signes « miroirs » ( ( ) [ ] { } < > « » ) placés à un niveau de droite à gauche, avec les
   niveaux calculés par la bibliothèque ; test `xfail(strict=True)` déjà écrit
   (`test_parentheses_are_mirrored_in_right_to_left_lines`) ; PDF regardé à l'œil.
+  *Fait le 18/10* : `pdf._affichage` remplace l'appel direct à `get_display` : niveaux de chaque caractère lus dans
+  le détail du calcul de python-bidi (`debug=True`, un niveau par octet UTF-8 : `_niveaux_bidi`), ordre d'affichage
+  recalculé (`_ordre_affichage`, règles L1 et L2), puis signes miroirs retournés aux niveaux impairs (table
+  `bidi.mirror.MIRRORED` : ( ) [ ] { } < > « »...). Garde-fou : si l'ordre recalculé n'est pas exactement celui de
+  la bibliothèque (version changée), la ligne garde l'affichage d'avant (sans miroir) ; un test vérifie sur 7 vraies
+  lignes (hébreu, arabe, chiffres, isolements, blanc final) que ce garde-fou ne se déclenche pas. Restent intactes :
+  les parenthèses d'une donnée latine isolée (« Asia (Jerusalem) ») et d'une ligne de gauche à droite (« Hemoglobin
+  (טווח תקין) »). Le texte hébreu du consentement n'est plus limité (restriction de 12.11 retirée). Document de
+  Jarvis en hébreu regardé à l'œil : « (בת 41) », « [בעיקר בערב] », « (2 כדורים) », « «…» » justes. 16 tests de plus
+  + le test `xfail` devenu vert (`test_pdf_langues.py`) ; 1606 tests. Limite inchangée : le sens est choisi par paragraphe (une
+  phrase anglaise dans un paragraphe hébreu garde son point à gauche).
 - [ ] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.
 - [ ] **12.13 Espace « Archives » (R4).** Bloc « Archives » dans les Réglages → espace marron clair : patients partis et
   consultations archivées entièrement consultables, désarchiver au choix (un patient ou une consultation), export

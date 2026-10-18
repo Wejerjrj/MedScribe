@@ -79,8 +79,7 @@ TEXTES = {
     ),
     # Israël : formulaire épicène (« /ה »), comme les formulaires médicaux israéliens. Aucune durée chiffrée ni
     # article de loi : c'est à l'avocat israélien de les fixer (loi sur les droits du patient, protection de la vie
-    # privée, conservation des dossiers médicaux). Pas de parenthèses : elles sortent inversées dans un PDF de droite
-    # à gauche tant que 12.11b n'est pas faite.
+    # privée, conservation des dossiers médicaux).
     "IL": Texte(
         langue="he",
         version="il-v1-provisoire",

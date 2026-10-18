@@ -81,7 +81,6 @@ def test_hebrew_text_says_the_same_true_things():
     assert all(hebreu(titre) and hebreu(texte) for titre, texte in il.details)
     assert "לסרב" in tout and "העתק" in tout  # droit de refuser, droit d'obtenir une copie
     assert not re.search(r"\d", tout.replace("{version}", ""))  # aucun chiffre inventé (durée de conservation...)
-    assert not re.search(r"[()\[\]]", tout)  # elles sortiraient inversées dans le PDF tant que 12.11b n'est pas faite
 
 
 def test_text_follows_the_country_of_the_practice_not_the_interface_language():

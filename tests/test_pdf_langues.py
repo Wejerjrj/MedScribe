@@ -116,13 +116,64 @@ def test_consent_pdf_of_a_french_practice_stays_in_french_whatever_the_doctor_la
     assert "Dr Démo MedScribe" in textes and any(texte.startswith("Patient : COHEN Dana") for texte in textes)
 
 
-@pytest.mark.xfail(strict=True, reason="12.11b : python-bidi 0.6 remet la ligne dans l'ordre mais ne retourne pas "
-                                       "les parenthèses (règle L4 du miroir) ; vu sur le consentement en hébreu")
 def test_parentheses_are_mirrored_in_right_to_left_lines():
-    """Défaut trouvé à l'étape 12.11 : « א (ב) ג » sortait « ג )ב( א », donc « )ב( » à l'écran dans tous les PDF de
-    droite à gauche (hébreu, arabe) depuis 11.8g-3."""
+    """Défaut trouvé à l'étape 12.11, corrigé en 12.11b : « א (ב) ג » sortait « ג )ב( א », donc « )ב( » à l'écran
+    dans tous les PDF de droite à gauche (hébreu, arabe) depuis 11.8g-3."""
     style = pdf._styles("he")["body"]
     assert pdf._lignes_bidi("א (ב) ג", style, "R") == ["ג (ב) א"]
+
+
+@pytest.mark.parametrize("texte, base, attendu", [
+    # Signes miroirs dans un passage de droite à gauche : retournés (crochets, chevrons, guillemets français aussi).
+    ("א [ב] ג", "R", "ג [ב] א"),
+    ("א «ב» ג", "R", "ג «ב» א"),
+    ("א < ב", "R", "ב > א"),  # « א plus petit que ב » : la pointe vers א, à droite
+    ("א 1) ב", "R", "ב (1 א"),  # parenthèse seule, prise dans la ligne de droite à gauche
+    # Donnée en lettres latines isolée dans une ligne en hébreu : ses parenthèses restent telles quelles.
+    ("שעון (" + pdf._iso("Asia (Jerusalem)") + ")", "R", "(Asia (Jerusalem)) ןועש"),
+    # Ligne de gauche à droite contenant de l'hébreu entre parenthèses : parenthèses de gauche à droite, intactes.
+    ("Hemoglobin (טווח תקין) 13.5", "L", "Hemoglobin (ןיקת חווט) 13.5"),
+    # Hébreu dans une ligne de gauche à droite, avec ses propres parenthèses à l'intérieur : retournées.
+    ("Note: " + chr(0x2067) + "א (ב) ג" + chr(0x2069) + " ok", "L", "Note: ג (ב) א ok"),
+    # Arabe (relié par arabic-reshaper) : même règle.
+    ("دواء (جرعة)", "R", None),
+])
+def test_mirrored_signs_follow_the_direction_of_their_run(texte, base, attendu):
+    style = pdf._styles("he")["body"]
+    [ligne] = pdf._lignes_bidi(texte, style, base)
+    if attendu is None:  # arabe : formes reliées, on vérifie seulement l'ordre des parenthèses autour du mot
+        assert ligne.startswith("(") and ligne.index("(") < ligne.index(")")
+    else:
+        assert ligne == attendu
+
+
+@pytest.mark.parametrize("ligne, base", [
+    (HEBREU[:150], "R"),
+    ("טל׳ " + pdf._iso("+33 1 23 45 67 89"), "R"),
+    ("מטופל: " + pdf._iso("COHEN Dana") + " | תאריך לידה: " + pdf._iso("02/03/1985") + " | תאריך: 18/10/2026", "R"),
+    ("נוטל 2 כדורים (500 מ\"ג) 3 פעמים ביום, עד 4 גרם ", "R"),  # chiffres, unités, blanc en fin de ligne
+    ("• Hemoglobin : " + pdf._iso("13.5 g/dL") + " (טווח תקין " + pdf._iso("12 - 16") + ")", "L"),
+    ("مريض (٣٨٫٥ درجة) منذ ثلاثة أيام", "R"),
+    ("Médecine générale — " + chr(0x2067) + "מ.ר. 1-12345" + chr(0x2069), "L"),
+])
+def test_levels_read_from_the_library_give_back_its_exact_order(ligne, base):
+    """Sans quoi le garde-fou de `_affichage` reprendrait l'affichage sans miroir, sans que personne ne le voie."""
+    import arabic_reshaper
+    from bidi import get_display
+    ligne = arabic_reshaper.reshape(ligne)
+    niveaux = pdf._niveaux_bidi(ligne, base)
+    assert niveaux is not None and len(niveaux) == len(ligne)
+    ordre = pdf._ordre_affichage(ligne, niveaux, base)
+    assert "".join(ligne[i] for i in ordre) == get_display(ligne, base_dir=base)
+
+
+def test_unexpected_library_output_keeps_the_old_display(monkeypatch):
+    """Garde-fou : si les niveaux lus dans la bibliothèque ne redonnent pas exactement son ordre d'affichage (version
+    changée), la ligne garde l'affichage de la bibliothèque (sans miroir) au lieu d'être mélangée."""
+    monkeypatch.setattr(pdf, "_niveaux_bidi", lambda ligne, base: [1] * len(ligne))
+    style = pdf._styles("he")["body"]
+    assert pdf._lignes_bidi("abc (ב) d", style, "L") == ["abc (ב) d"]
+    assert pdf._lignes_bidi("א (ב) ג", style, "R") == ["ג (ב) א"]  # niveaux [1]*n cohérents : miroir appliqué
 
 
 def test_hebrew_inside_a_latin_paragraph_is_not_reversed():

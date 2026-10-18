@@ -114,7 +114,8 @@ Ce que fait l'application, et où :
   de l'hébreu / de l'arabe) découpées avant la remise en ordre (`python-bidi`, `arabic-reshaper`), données insérées
   dans une phrase toujours via `_iso()` (isolement refermé / rouvert quand la ligne est coupée) ; le PDF de
   consentement et celui « sans enregistrement » suivent le PAYS du cabinet (texte lu par le patient), pas la langue
-  du médecin. Parenthèses inversées dans les lignes de droite à gauche tant que 12.11b n'est pas faite. **Jarvis** : langue du médecin dans le bloc qui lui est propre (`bloc_langue`),
+  du médecin. Signes miroirs (parenthèses, crochets, « ») retournés dans les passages de droite à gauche par
+  `_affichage` (étape 12.11b : python-bidi 0.6 ne le fait pas ; niveaux lus avec `debug=True`, garde-fou). **Jarvis** : langue du médecin dans le bloc qui lui est propre (`bloc_langue`),
   jamais dans `JARVIS_REGLES` (communes à tous, cache partagé) ; textes affichés par le serveur via `traduire()`.
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.

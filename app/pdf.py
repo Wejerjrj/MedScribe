@@ -8,6 +8,7 @@ est remise dans l'ordre d'affichage (python-bidi) et alignée à droite ; l'arab
 Découper après avoir retourné le texte mettrait la fin du paragraphe sur la première ligne.
 """
 
+import re
 import unicodedata
 from datetime import datetime
 from functools import lru_cache
@@ -18,6 +19,7 @@ from xml.sax.saxutils import escape
 
 import arabic_reshaper
 from bidi import get_display
+from bidi.mirror import MIRRORED
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
@@ -136,8 +138,74 @@ def _lignes_bidi(texte: str, style, base: str) -> list[str]:
             else:
                 ligne = essai
         lignes.append(ligne)
-    return [_sans_marques(get_display(arabic_reshaper.reshape(ligne), base_dir=base))
-            for ligne in _isolements_par_ligne(lignes)]
+    return [_sans_marques(_affichage(arabic_reshaper.reshape(ligne), base)) for ligne in _isolements_par_ligne(lignes)]
+
+
+# Signes « miroirs » (( ) [ ] { } < > « »..., table de python-bidi) : dans un passage de droite à gauche, ils
+# s'affichent retournés (règle L4 de l'algorithme Unicode). C'est d'habitude le travail du moteur d'affichage ;
+# python-bidi 0.6 (Rust) ne le fait pas, ReportLab non plus : « א (ב) ג » sortait « )ב( » dans tous les PDF en hébreu
+# et en arabe (défaut vu à l'étape 12.11, corrigé en 12.11b). L'ancienne version en Python de python-bidi, qui les
+# retourne, ne connaît pas les isolements (_iso) : inutilisable.
+_NIVEAU = re.compile(r"Level\(\s*(\d+),?\s*\)")
+_FIN_DE_LIGNE = {chr(c) for c in (0x2066, 0x2067, 0x2068, 0x2069)}  # isolements : comme les blancs (règle L1)
+
+
+def _niveaux_bidi(ligne: str, base: str) -> list[int] | None:
+    """Niveau de chaque caractère (impair : de droite à gauche), lu dans le détail du calcul de python-bidi
+    (`debug=True` : un niveau par octet UTF-8). None si ce détail n'a pas la forme attendue."""
+    detail = get_display(ligne, base_dir=base, debug=True)
+    debut = detail.find("levels: [")
+    fin = detail.find("]", debut)
+    if debut < 0 or fin < 0:
+        return None
+    par_octet = [int(n) for n in _NIVEAU.findall(detail, debut, fin)]
+    niveaux, octet = [], 0
+    for c in ligne:
+        if octet >= len(par_octet):
+            return None
+        niveaux.append(par_octet[octet])
+        octet += len(c.encode())
+    return niveaux if octet == len(par_octet) else None
+
+
+def _ordre_affichage(ligne: str, niveaux: list[int], base: str) -> list[int]:
+    """Positions des caractères dans l'ordre d'affichage (règles L1 et L2) : blancs et isolements de fin de ligne
+    au niveau du paragraphe, puis chaque suite de niveau ≥ n retournée, du plus haut niveau au plus bas impair."""
+    niveaux = list(niveaux)
+    for i in reversed(range(len(ligne))):
+        if not (ligne[i].isspace() or ligne[i] in _FIN_DE_LIGNE):
+            break
+        niveaux[i] = 1 if base == "R" else 0
+    ordre = list(range(len(ligne)))
+    impairs = [n for n in niveaux if n % 2]
+    if not impairs:
+        return ordre
+    for niveau in range(max(niveaux), min(impairs) - 1, -1):
+        i = 0
+        while i < len(ordre):
+            if niveaux[i] < niveau:
+                i += 1
+                continue
+            j = i
+            while j < len(ordre) and niveaux[j] >= niveau:
+                j += 1
+            ordre[i:j], niveaux[i:j] = ordre[i:j][::-1], niveaux[i:j][::-1]
+            i = j
+    return ordre
+
+
+def _affichage(ligne: str, base: str) -> str:
+    """Ligne dans l'ordre d'affichage (python-bidi), signes miroirs retournés là où le texte va de droite à gauche.
+    Garde-fou : si les niveaux lus ne redonnent pas exactement l'ordre de la bibliothèque (version changée), la
+    ligne garde l'affichage de la bibliothèque, sans miroir, plutôt que d'être mélangée."""
+    visuel = get_display(ligne, base_dir=base)
+    niveaux = _niveaux_bidi(ligne, base)
+    if niveaux is None:
+        return visuel
+    ordre = _ordre_affichage(ligne, niveaux, base)
+    if "".join(ligne[i] for i in ordre) != visuel:
+        return visuel
+    return "".join(MIRRORED.get(ligne[i], ligne[i]) if niveaux[i] % 2 else ligne[i] for i in ordre)
 
 
 def _p(text: str, style) -> Paragraph:

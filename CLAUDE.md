@@ -143,7 +143,8 @@ Ce que fait l'application, et où :
 - **Cabinets de démo** (étapes 12.1 et 12.15c, IA simulée) : `demo_cabinet.remplir(db, pays)` ; « FR » (par défaut :
   tests, PDF de vente en français) = Dr Vasseur à Paris ; « IL » = Dr נועה ברק à Tel-Aviv, tout en hébreu, données
   dans `app/demo_cabinet_il.py` (ת״ז valides, caisses, +972, médicaments du registre israélien, pas de rendez-vous
-  vendredi et samedi). Ce qui les distingue est dans `Cabinet` ; le remplissage est commun.
+  vendredi et samedi). Ce qui les distingue est dans `Cabinet` ; le remplissage est commun. `tools.demo` (12.15d)
+  ouvre le cabinet israélien (`--pays FR` : Paris) et recrée une `demo.db` qui contient le cabinet d'un autre pays.
 - **Tests** : `tests/conftest.py` (faux serveur Claude `claude`, `make_doctor`, `PROFIL`, `TEXTE`, `texte_systeme`),
   Front : ne jamais passer `x && h(...)` ni `cond ? h(...) : null` directement à `append()` du navigateur (il écrit
   « null ») : le mettre dans un `h()` (qui ignore null) ; `tests/test_affichage_null.py` le vérifie.
@@ -191,7 +192,7 @@ python -m evals.run_eval --repeat 3                     # comptes-rendus (vraie 
 python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (vraie API, payant)
 python -m evals.document_eval --repeat 2                 # documents reçus (vraie API, payant)
 python -m evals.zikaron_eval --repeat 2                  # Zikaron, agent des archives (vraie API, payant)
-python -m tools.demo [--reset]                           # démo complète d'un cabinet (demo.db, IA simulée, :8001)
+python -m tools.demo [--reset] [--pays FR]              # démo complète du cabinet israélien (demo.db, IA simulée, :8001)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.
 

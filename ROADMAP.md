@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1747 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1749 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.15d** (« Lancer la démo » ouvre le cabinet israélien), puis 12.15e (PDF de vente en hébreu et en anglais avec ce cabinet), puis 12.16 ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **12.15d2** (tâches de la démo israélienne jamais un vendredi ni un samedi), puis 12.15e (PDF de vente en hébreu et en anglais avec ce cabinet), puis 12.16 ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -648,8 +648,22 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
     (hébreu). Vu à l'œil : PDF du bilan reçu et compte-rendu d'une consultation parlée en russe. 29 tests de la démo
     (13 avant) ; suite complète : **1747 tests** verts. **Limite** : personne ne s'y connecte encore, `python -m tools.demo` ouvre toujours le cabinet
     français (→ 12.15d) ; textes en hébreu à faire relire par un locuteur natif (✋, comme 11.8).
-  - [ ] **12.15d « Lancer la démo » ouvre le cabinet israélien** (`tools.demo`, fichiers .bat, page de connexion),
+  - [x] **12.15d « Lancer la démo » ouvre le cabinet israélien** (`tools.demo`, fichiers .bat, page de connexion),
     visite dans le navigateur.
+    Fait (18/10) : `python -m tools.demo` (et donc « Lancer la démo.bat » / « Remettre la démo à zéro.bat », sans
+    changement de commande) ouvre le cabinet du Dr נועה ברק ; `--pays FR` garde le cabinet de Paris. Piège évité :
+    `remplir` ne remplit qu'une fois, une `demo.db` d'avant gardait donc Paris pour toujours ; le lanceur migre
+    d'abord la base (celle du propriétaire datait d'avant 12.8 : pas de colonne `pays`, la migration y met « FR »),
+    lit le pays du compte de démo (`cabinet_a_remplacer`, sqlite3 en lecture seule, avant d'importer l'application)
+    et recrée la base si le pays diffère. 2 tests (choix du pays, remplacement : pas de base, base vide, sans compte,
+    autre pays, même pays). Visite réelle (Edge, `fr-FR`) sur la `demo.db` du propriétaire (copie gardée) : base
+    recréée (IL, hébreu, 18 patients) ; connexion pré-remplie, page de connexion dans la langue de l'appareil (choix
+    de langue en bas), puis tout en hébreu de droite à gauche après la connexion (17 patients, frise, tâches,
+    bandeau des identifiants), aucune erreur JS. Suite complète : **1749 tests** verts. **Défaut vu** : une tâche
+    de la démo israélienne tombe un samedi (échéances des tâches sans jours fermés) → 12.15d2.
+  - [ ] **12.15d2 Tâches de la démo israélienne jamais un vendredi ni un samedi** : `remplir` décale l'échéance
+    d'une tâche qui tomberait un jour fermé (comme les consultations et rendez-vous, sauf aujourd'hui), test pour
+    les deux pays et chaque jour de lancement.
   - [ ] **12.15e PDF de vente en hébreu et en anglais** : captures prises dans le cabinet israélien, réponse de
     Jarvis de la capture réécrite pour une patiente israélienne, PDF reconstruits et regardés.
 - [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** (demande du propriétaire, 18/10/2026 :

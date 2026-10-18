@@ -250,6 +250,39 @@ def test_launcher_never_touches_the_real_base_or_the_real_ai():
         assert "tools.demo" in contenu and ".venv" in contenu
 
 
+def test_launcher_opens_the_israeli_cabinet_unless_asked_otherwise():
+    """Étape 12.15d : « Lancer la démo » ouvre le cabinet israélien (choix du propriétaire) ; le français reste
+    possible avec `--pays FR`."""
+    from tools import demo
+
+    assert demo.arguments([]).pays == "IL"
+    assert demo.arguments(["--pays", "FR"]).pays == "FR"
+    assert demo.arguments(["--reset"]).reset and demo.arguments(["--reset"]).pays == "IL"
+    with pytest.raises(SystemExit):
+        demo.arguments(["--pays", "DE"])  # seuls les cabinets qui existent
+
+
+def test_launcher_replaces_a_demo_of_another_country(tmp_path):
+    """Une demo.db créée avant 12.15d contient le cabinet français : `remplir` ne la toucherait pas (une seule fois),
+    le propriétaire verrait encore Paris. Le lanceur la reconnaît et la recrée ; une démo du bon pays est gardée."""
+    import sqlite3
+    from contextlib import closing
+
+    from tools import demo
+
+    base = tmp_path / "demo.db"
+    assert not demo.cabinet_a_remplacer(base, "IL")  # pas encore de démo : rien à remplacer
+    with closing(sqlite3.connect(base)) as cx:
+        cx.execute("CREATE TABLE doctors (email TEXT, pays TEXT)")
+    assert not demo.cabinet_a_remplacer(base, "IL")  # base sans le compte de démo : elle sera remplie
+    with closing(sqlite3.connect(base)) as cx, cx:
+        cx.execute("INSERT INTO doctors VALUES (?, 'FR')", (DEMO_EMAIL,))
+    assert demo.cabinet_a_remplacer(base, "IL")
+    assert not demo.cabinet_a_remplacer(base, "FR")
+    (tmp_path / "vide.db").write_bytes(b"")
+    assert not demo.cabinet_a_remplacer(tmp_path / "vide.db", "IL")  # base neuve, pas encore migrée
+
+
 def test_simulated_jarvis_says_so_clearly(client, cabinet, pays, monkeypatch):
     monkeypatch.setattr(get_settings(), "llm_backend", "stub")
     r = client.post("/api/copilot/chat", json={"message": "Ajoute du Doliprane à Martin"}, headers=cabinet)

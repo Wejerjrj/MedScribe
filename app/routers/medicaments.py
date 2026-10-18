@@ -63,6 +63,10 @@ class Base:
         self.index = defaultdict(list)
         # Tous les débuts de noms de la base : « paracetamol », « paracetamol accord », « acide folique », ...
         self.debuts_de_noms = set()
+        # Étape 12.10c : début de nom -> molécules contenues par TOUS les produits qui commencent ainsi (« acamol » =
+        # paracétamol, même si « Acamol Focus » contient aussi de l'aspirine) ; molécule -> nom affiché.
+        self.molecules_par_debut: dict[str, frozenset[str]] = {}
+        self.noms_molecules: dict[str, str] = {}
         # Chemin absolu : la base doit se charger quel que soit le dossier de lancement de l'application (sinon elle
         # serait vide et TOUS les médicaments seraient signalés comme inventés).
         if not os.path.exists(fichier):
@@ -70,14 +74,21 @@ class Base:
             return
         with open(fichier, encoding="utf-8") as f:
             for line in f:
-                nom = line.strip()
+                nom, _, molecules = line.strip().partition("\t")  # « DOLIPRANE 1000 mg<tab>PARACÉTAMOL »
                 if nom and not nom.startswith("#"):  # en-tête (source, date) : sinon « source » serait un médicament
-                    self._ajouter(nom)
+                    self._ajouter(nom, [m for m in molecules.split(" + ") if m])
 
-    def _ajouter(self, nom: str) -> None:
+    def _ajouter(self, nom: str, molecules: list[str]) -> None:
         mots = _mots_du_nom(nom)
+        cles = frozenset(_norm(m) for m in molecules)
+        for m in molecules:
+            self.noms_molecules.setdefault(_norm(m), m.capitalize())
         for i in range(1, len(mots) + 1):
-            self.debuts_de_noms.add(" ".join(mots[:i]))
+            debut = " ".join(mots[:i])
+            self.debuts_de_noms.add(debut)
+            if cles:  # composition inconnue : ce produit ne retire rien aux autres
+                connues = self.molecules_par_debut.get(debut)
+                self.molecules_par_debut[debut] = cles if connues is None else connues & cles
             # « vitamine d3 » doit aussi reconnaître « vitamine d » (idem b12 -> b) : forme courante à l'oral.
             if (court := mots[i - 1].rstrip("0123456789")) != mots[i - 1] and court:
                 self.debuts_de_noms.add(" ".join([*mots[:i - 1], court]))
@@ -108,19 +119,36 @@ def est_medicament_valide(nom: str, pays: str | None = PAYS_PAR_DEFAUT) -> bool:
     On retient le plus long début reconnu ; un premier mot générique (« acide ») ou trop court doit être suivi d'un
     second mot reconnu. Les mots en plus (« Ventoline spray ») sont tolérés.
     """
-    debuts = base(pays).debuts_de_noms
+    return _debut_reconnu(nom, base(pays)) is not None
+
+
+def _debut_reconnu(nom: str, b: Base) -> str | None:
+    """Le plus long début du nom présent dans la base (« paracetamol accord »), ou None s'il n'identifie pas un
+    médicament (inconnu, ou premier mot générique / trop court sans second mot reconnu)."""
     mots = _mots_du_nom(nom)
     reconnus = 0
     for i in range(1, len(mots) + 1):
-        if " ".join(mots[:i]) in debuts:
+        if " ".join(mots[:i]) in b.debuts_de_noms:
             reconnus = i
         else:
             break
-    if reconnus == 0:
-        return False
-    if mots[0] in MOTS_GENERIQUES or len(mots[0]) < 3:
-        return reconnus >= 2
-    return True
+    if reconnus == 0 or ((mots[0] in MOTS_GENERIQUES or len(mots[0]) < 3) and reconnus < 2):
+        return None
+    return " ".join(mots[:reconnus])
+
+
+def substances(nom: str, pays: str | None = PAYS_PAR_DEFAUT) -> list[str]:
+    """Molécules (clés normalisées : « paracetamol ») que contient à coup sûr le médicament prescrit, d'après la base
+    du pays du cabinet : « Doliprane 1000 mg » -> ["paracetamol"], « Ixprim » -> ["paracetamol", "tramadol"].
+    Liste vide si le nom est inconnu de la base ou sa composition non donnée (étape 12.10c)."""
+    b = base(pays)
+    debut = _debut_reconnu(nom, b)
+    return sorted(b.molecules_par_debut.get(debut, ())) if debut else []
+
+
+def nom_molecule(cle: str, pays: str | None = PAYS_PAR_DEFAUT) -> str:
+    """Nom affiché d'une molécule : « Paracétamol » (France), « Paracetamol » (Israël)."""
+    return base(pays).noms_molecules.get(cle, cle.capitalize())
 
 
 @router.get("/search")

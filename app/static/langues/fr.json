@@ -531,6 +531,8 @@
   "serveur.alerte_aucune_citation": "L'IA n'a fourni aucune citation : relisez attentivement tout le contenu.",
   "serveur.alerte_citation_introuvable": "Citation introuvable dans la transcription ({champ}).",
   "serveur.alerte_diagnostic_sans_citation": "Diagnostic présumé sans citation : vérifiez qu'il a bien été évoqué pendant la consultation.",
+  "serveur.alerte_doublon_molecule": "{molecule} en double sur l'ordonnance : {noms}, jusqu'à {total} par jour au total. Vérifiez la dose et retirez l'un des deux si besoin.",
+  "serveur.alerte_doublon_molecule_sans_total": "{molecule} en double sur l'ordonnance : {noms}. Vérifiez la dose totale par jour et retirez l'un des deux si besoin.",
   "serveur.alerte_medicament_hors_base": "Médicament « {nom} » introuvable dans la base officielle : vérifiez le nom (orthographe, produit sans AMM ou conseil sans nom de produit).",
   "serveur.alerte_medicament_invente": "ALERTE IA : « {nom} » n'a pas été prononcé et n'existe pas dans la base officielle (invention probable).",
   "serveur.alerte_medicament_non_entendu": "Avertissement : Le médicament « {nom} » n'a pas été entendu dans l'enregistrement vocal.",

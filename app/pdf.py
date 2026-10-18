@@ -30,7 +30,7 @@ from reportlab.platypus import HRFlowable, Image, KeepTogether, Paragraph, Simpl
 from app import telephones
 from app.config import FUSEAU
 from app.i18n import t
-from app.langues import DROITE_A_GAUCHE
+from app.langues import DROITE_A_GAUCHE, VIRGULE_DECIMALE
 from app.models import Consultation, Doctor, Patient
 
 INK = colors.HexColor("#12263A")
@@ -310,7 +310,6 @@ def render_document(doctor: Doctor, patient: Patient | None, titre: str, contenu
 
 CONSULTATIONS_RESUME = 5
 DOCUMENTS_RESUME = 3
-VIRGULE_DECIMALE = {"fr", "es", "ru"}
 
 
 def _nombre(x: float, langue: str) -> str:

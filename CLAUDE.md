@@ -27,7 +27,11 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   ministère de la Santé, `python -m app.data.maj_israel`) ; ne jamais les éditer à la main. Autocomplétion et
   `est_medicament_valide(nom, pays)` : alertes du brouillon (`check_grounding(ex, pays)`), outils de Jarvis. Cabinet
   israélien : le prompt du compte-rendu (`CONSIGNE_MEDICAMENTS_ISRAEL`) et le bloc du médecin de Jarvis demandent
-  les noms du registre en lettres latines (« Acamol », « Amoxicillin »).
+  les noms du registre en lettres latines (« Acamol », « Amoxicillin »). Chaque ligne de ces listes porte aussi les
+  molécules du médicament après une tabulation (étape 12.10c : `CIS_COMPO_bdpm.txt` en France, substances du
+  registre en Israël) ; `medicaments.substances(nom, pays)` = molécules communes à TOUS les produits qui commencent
+  par ce nom ; `app/doublons.py` signale la même molécule deux fois (alerte du brouillon, résultat des outils
+  ajouter / modifier un médicament de Jarvis) avec la dose totale par jour seulement si elle se lit sans doute.
 - Cache de prompt de Jarvis (`llm.JARVIS_REGLES`, `JARVIS_TOOLS`) : **aucun contenu variable** (patient, médecin, date)
   dans les règles ni dans les outils, ordre des outils fixe ; ce qui change va dans le dernier bloc système. Sinon le
   cache casse et le coût par message est multiplié par ~4 (`tests/test_cache_jarvis.py` le vérifie).

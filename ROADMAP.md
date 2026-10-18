@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1473 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1552 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.10c** (doublon de molécule, choix du propriétaire) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.10d** (Jarvis demande avant de traduire une marque étrangère + éval payante) ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -286,10 +286,43 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   enregistrées (`evals/results.json`) : les 3 `israel-medecin-francophone` passent de 2 alertes à 0, les 12 autres
   restent à 0. Limite : l'arabe a le même phénomène (و، ف، ب، ل، ال collés) et n'est pas traité (aucun cas d'éval
   en arabe à ce jour). 1473 tests. Éval payante de confirmation : à faire avec l'accord du propriétaire.
-- [ ] **12.10c Doublon de molécule sur l'ordonnance.** Ajouter un médicament dont la substance active est déjà sur
+- [x] **12.10c Doublon de molécule sur l'ordonnance.** Ajouter un médicament dont la substance active est déjà sur
   l'ordonnance (Acamol + Paracetamol, Doliprane + Dafalgan) : alerte claire (brouillon et Jarvis), avec la dose
-  cumulée. Plus choix du propriétaire : Jarvis peut-il traduire une marque étrangère en la même molécule à la même
-  dose (en le disant), ou doit-il d'abord demander ? Éval payante (coût annoncé).
+  cumulée. **Choix du propriétaire (18/10)** : étape coupée en deux (12.10c sans IA, 12.10d pour Jarvis et l'éval).
+  Plan (18/10) : (a) les deux bases gardent la **composition** de chaque médicament : France = fichier officiel
+  `CIS_COMPO_bdpm.txt` de la BDPM (fraction thérapeutique si elle existe : « AMOXICILLINE » et non « AMOXICILLINE
+  TRIHYDRATÉE ») ; Israël = substances actives déjà présentes dans la réponse du registre ; une colonne de plus dans
+  `medicaments.txt` / `medicaments_il.txt` (régénérés, jamais à la main ; fichier refusé s'il est suspect).
+  (b) Molécules d'un nom prescrit (`substances(nom, pays)`) : celles présentes dans **tous** les produits qui
+  commencent par ce nom (« Acamol » = paracétamol, même si « Acamol Focus » contient aussi de l'aspirine : pas de
+  fausse alerte). (c) Alerte du brouillon : « Paracétamol en double : Acamol 500 mg + Paracetamol 1 g, jusqu'à 5 g
+  par jour au total » ; dose totale calculée seulement si elle se lit sans doute (dose dans le nom ou la posologie,
+  nombre de prises par jour en français / anglais / hébreu), sinon « vérifiez la dose totale par jour ».
+  (d) Outils de Jarvis (`ajouter_medicament`, `modifier_medicament`) : l'ajout se fait (le médecin l'a demandé) mais le
+  résultat de l'outil signale le doublon et la dose totale, pour que Jarvis prévienne le médecin.
+  *Fait le 18/10* : `maj_bdpm` lit aussi `CIS_COMPO_bdpm.txt` (fraction thérapeutique sinon substance active ; sels
+  et formes ramenés à la molécule : « TRAMADOL (CHLORHYDRATE DE) », « AMOXICILLINE ANHYDRE », « ACÉTYLSALICYLIQUE
+  (ACIDE) » ; même contrôle des fichiers suspects, `--compo`) ; `maj_israel.extraire_compositions`. Listes
+  régénérées le 18/10 : 14 106 médicaments français sur 14 124 et 10 922 noms israéliens sur 10 923 ont leurs
+  molécules. `medicaments.substances(nom, pays)` (même règle de reconnaissance que `est_medicament_valide`) ;
+  `app/doublons.py` : `doublons()`, `dose_par_jour_mg()` (dose dans le nom OU la posologie ; prises « 3 fois par
+  jour », « x3/j », « toutes les 6 h », « matin et soir », « twice daily », « 3 פעמים ביום », « כל 8 שעות » ;
+  unités « 2 comprimés », « 1 à 2 » = 2 ; jamais de total pour un sirop « 250 mg/5 ml », une association (Ixprim)
+  ou des doses qui se contredisent). Alertes `serveur.alerte_doublon_molecule` (avec total) et `..._sans_total` dans
+  les 6 langues ; virgule décimale selon la langue (`langues.VIRGULE_DECIMALE`, partagée avec les PDF). Jarvis :
+  l'écriture est faite, le résultat de l'outil dit « ATTENTION : Paracetamol en double (…), jusqu'à 4,5 g par jour au
+  total. Préviens clairement le médecin… ». Vérification sur de vrais noms : aucune fausse alerte (Doliprane +
+  Ibuprofène, Augmentin + Doliprane, Optalgin + Nurofen + Acamol, Inexium + Oméprazole : molécules différentes) ;
+  vrais doublons trouvés (Codoliprane + Doliprane, Kardegic + Aspirine, Acamol + Dexamol, Micropirin + Aspirin) ;
+  aucun cas d'éval existant ne contient de doublon. PDF de vente : la ligne « base officielle » le mentionne.
+  77 tests (`test_doublons.py`) ; 1552 tests en tout. Limites : l'alerte du brouillon est calculée à la création (IA) ; un doublon
+  ajouté à la main par le médecin ou par Jarvis n'apparaît pas dans la marge (Jarvis le dit dans le chat) ; une
+  marque dont les produits n'ont pas tous la même molécule (« Vitamin D » en Israël : D2 ou D3) n'en reçoit aucune.
+- [ ] **12.10d Jarvis et les marques étrangères.** **Choix du propriétaire (18/10) : Jarvis demande d'abord.** Une
+  marque absente de la base du pays (« Doliprane » en Israël) : rien n'est ajouté ; Jarvis propose la molécule à la
+  même dose (« Le Doliprane n'est pas vendu en Israël ; c'est du paracétamol. J'ajoute Paracetamol 1 g ? ») et
+  signale un doublon éventuel ; il n'ajoute qu'après le « oui » du médecin. Éval payante (coût annoncé) :
+  `israel-marque-francaise` + un scénario de doublon.
 - [ ] **12.11 Israël : consentement, PDF et mentions légales en hébreu** (textes PROVISOIRES à faire relire par un
   avocat israélien).
 - [ ] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.

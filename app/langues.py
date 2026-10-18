@@ -5,6 +5,7 @@ restent identiques. Hébreu et arabe s'écrivent de droite à gauche (mise en pa
 LANGUES = ("fr", "en", "he", "ar", "ru", "es")
 LANGUE_DEFAUT = "fr"
 DROITE_A_GAUCHE = ("he", "ar")
+VIRGULE_DECIMALE = {"fr", "es", "ru"}  # « 4,5 g » ; les autres langues écrivent « 4.5 g » (PDF, alertes)
 # Nom de chaque langue tel que l'écrit la consigne de Jarvis (étape 11.8g-4) : en français, comme ses règles, avec le
 # nom d'origine pour lever toute ambiguïté.
 # Langue de rédaction du compte-rendu (étape 11.9), pour ses consignes écrites en anglais.

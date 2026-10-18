@@ -537,6 +537,8 @@
   "serveur.alerte_aucune_citation": "הבינה המלאכותית לא סיפקה אף ציטוט: יש לקרוא בעיון את כל התוכן.",
   "serveur.alerte_citation_introuvable": "הציטוט לא נמצא בתמליל ({champ}).",
   "serveur.alerte_diagnostic_sans_citation": "אבחנה משוערת ללא ציטוט: יש לוודא שהיא אכן הוזכרה במהלך הביקור.",
+  "serveur.alerte_doublon_molecule": "{molecule} מופיע פעמיים במרשם: {noms}, עד {total} ליום בסך הכול. יש לבדוק את המינון ולהסיר אחד מהם במידת הצורך.",
+  "serveur.alerte_doublon_molecule_sans_total": "{molecule} מופיע פעמיים במרשם: {noms}. יש לבדוק את המינון היומי הכולל ולהסיר אחד מהם במידת הצורך.",
   "serveur.alerte_medicament_hors_base": "התרופה \"{nom}\" לא נמצאה במאגר הרשמי: יש לבדוק את השם (איות, מוצר ללא רישום או המלצה ללא שם מוצר).",
   "serveur.alerte_medicament_invente": "התרעת בינה מלאכותית: \"{nom}\" לא נאמר ואינו קיים במאגר הרשמי (כנראה הומצא).",
   "serveur.alerte_medicament_non_entendu": "אזהרה: התרופה \"{nom}\" לא נשמעה בהקלטה.",

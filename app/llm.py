@@ -16,7 +16,7 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel
 
-from app import audit, telephones
+from app import audit, doublons, telephones
 from app.config import FUSEAU, get_settings
 from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
@@ -576,6 +576,14 @@ def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
             continue
         if not entendu:
             warnings.append(traduire("serveur.alerte_medicament_non_entendu", nom=m.nom))
+    # Même molécule deux fois (étape 12.10c : Acamol + Paracetamol), avec la dose totale quand elle se lit sans doute.
+    for d in doublons.doublons([m.model_dump() for m in ex.ordonnance.medicaments], pays):
+        if d.total_mg is None:
+            warnings.append(traduire("serveur.alerte_doublon_molecule_sans_total", molecule=d.molecule,
+                                     noms=doublons.noms_lies(d)))
+        else:
+            warnings.append(traduire("serveur.alerte_doublon_molecule", molecule=d.molecule, noms=doublons.noms_lies(d),
+                                     total=doublons.ecrire_dose(d.total_mg, langue_courante.get())))
     return warnings
 
 
@@ -1136,6 +1144,24 @@ def _trouver(liste: list[str], cible: str) -> tuple[int | None, str | None]:
                   "Demande au médecin lequel.")
 
 
+def _alerte_doublon(medicaments: list[dict], nom: str, pays: str) -> str:
+    """Étape 12.10c : le médicament que Jarvis vient d'écrire contient une molécule déjà sur l'ordonnance. L'écriture
+    est faite (le médecin l'a demandée) ; le résultat de l'outil le dit, pour que Jarvis prévienne le médecin."""
+    phrases = []
+    for d in doublons.doublons(medicaments, pays):
+        if nom not in d.noms:
+            continue
+        if d.total_mg is None:
+            phrases.append(f" ATTENTION : {d.molecule} en double sur l'ordonnance ({doublons.noms_lies(d)}) ; dose "
+                           "totale par jour impossible à calculer. Préviens clairement le médecin, demande-lui de "
+                           "vérifier la dose totale et propose de retirer l'un des deux.")
+        else:
+            phrases.append(f" ATTENTION : {d.molecule} en double sur l'ordonnance ({doublons.noms_lies(d)}), jusqu'à "
+                           f"{doublons.ecrire_dose(d.total_mg, 'fr')} par jour au total. Préviens clairement le "
+                           "médecin et propose de retirer l'un des deux.")
+    return "".join(phrases)
+
+
 def _modifier_ordonnance(nom: str, args: dict, c, patient, pays: str = "FR") -> _ResultatOutil:
     """Ordonnance du brouillon (étape 10.3). Copie profonde : sinon SQLAlchemy ne voit pas le changement."""
     od = copy.deepcopy(c.ordonnance or {})
@@ -1163,7 +1189,8 @@ def _modifier_ordonnance(nom: str, args: dict, c, patient, pays: str = "FR") -> 
                                       "demande au médecin de vérifier le nom.", erreur=True)
             ancien = meds[i]["nom"]
             meds[i] = {"nom": nouveau_nom or ancien, "posologie": posologie or meds[i].get("posologie", "")}
-            texte = f"Ordonnance {de(qui)} : {ancien} → {meds[i]['nom']} ({meds[i]['posologie']})."
+            texte = (f"Ordonnance {de(qui)} : {ancien} → {meds[i]['nom']} ({meds[i]['posologie']})."
+                     + _alerte_doublon(meds, meds[i]["nom"], pays))
             payload = {**payload, "ancien": ancien, "nom": meds[i]["nom"], "posologie": meds[i]["posologie"]}
 
     elif nom == "modifier_examens":
@@ -1755,7 +1782,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
         od = copy.deepcopy(c.ordonnance or {})
         od.setdefault("medicaments", []).append({"nom": args.get("nom", ""), "posologie": args.get("posologie", "")})
         c.ordonnance = od
-        texte = f"{args.get('nom')} ajouté à l'ordonnance de {patient.prenom} {patient.nom}."
+        texte = (f"{args.get('nom')} ajouté à l'ordonnance de {patient.prenom} {patient.nom}."
+                 + _alerte_doublon(od["medicaments"], args.get("nom", ""), pays))
     elif nom == "ajouter_symptome":
         cr = copy.deepcopy(c.compte_rendu or {})
         cr.setdefault("symptomes", []).append(args.get("description", ""))

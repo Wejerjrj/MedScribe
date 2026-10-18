@@ -4,7 +4,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
-from app import telephones
+from app import couleurs, telephones
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT, LANGUES
 from app.pays import CODES as PAYS_CABINET
@@ -118,6 +118,7 @@ class ReglagesIn(BaseModel):
     langue: Literal[LANGUES] | None = None
     rappels_actifs: bool | None = None  # rappels SMS 24 h avant les rendez-vous (étape 11.12)
     fuseau: str | None = Field(default=None, max_length=64)  # fuseau du cabinet (« Europe/Paris », « Asia/Jerusalem »)
+    couleur: int | None = Field(default=None, ge=0, le=359)  # teinte du site, en degrés (étape 12.12c)
 
     @field_validator("fuseau")
     @classmethod
@@ -130,7 +131,7 @@ class ReglagesIn(BaseModel):
 
     @model_validator(mode="after")
     def _au_moins_un(self):
-        if all(v is None for v in (self.theme, self.langue, self.rappels_actifs, self.fuseau)):
+        if all(v is None for v in (self.theme, self.langue, self.rappels_actifs, self.fuseau, self.couleur)):
             raise ValueError(t("serveur.aucun_reglage"))
         return self
 
@@ -164,6 +165,13 @@ class DoctorOut(BaseModel):
     rappels_actifs: bool = True  # Réglages (étape 11.12)
     fuseau: str = "Europe/Paris"
     pays: str = PAYS_ANCIENS_COMPTES  # étape 12.8
+    couleur: int | None = None  # Réglages (étape 12.12c) ; vide = couleur d'origine
+
+    @computed_field
+    @property
+    def palette(self) -> dict[str, dict[str, str]] | None:
+        """Couleurs du site pour la teinte choisie (clair et sombre), posées par l'interface dès la connexion."""
+        return None if self.couleur is None else couleurs.palette(self.couleur)
 
     @computed_field
     @property

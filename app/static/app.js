@@ -19,6 +19,40 @@ const onCopilot = (cb) => {
 
 let routeSeq = 0, listSeq = 0, pollTimer = null, releaseMic = () => {};
 
+// ---------- Couleur du site (étape 12.12c) ----------
+// Choisie par le médecin dans les Réglages (barre arc-en-ciel). Toutes les couleurs viennent du serveur
+// (app/couleurs.py : lisibles pour chaque teinte, en clair et en sombre) et remplacent celles du haut de style.css ;
+// null = couleur d'origine. Posées par le CSSOM (permis par la CSP, contrairement à un attribut style). Une copie sur
+// l'appareil évite un éclair indigo au chargement, avant la connexion.
+let paletteSite = null, clesPosees = [];
+function couleursEnregistrees() {
+  // Relue avec méfiance (le stockage de l'appareil se modifie à la main) : seulement des noms et des « #rrggbb ».
+  try {
+    const p = JSON.parse(localStorage.getItem("ms_couleurs"));
+    const valide = (theme) => theme != null && typeof theme === "object" && Object.entries(theme).every(([cle, valeur]) =>
+      /^[a-z0-9-]+$/.test(cle) && /^#[0-9a-f]{6}$/.test(valeur));
+    return p && valide(p.clair) && valide(p.sombre) ? { clair: p.clair, sombre: p.sombre } : null;
+  } catch { return null; }
+}
+function poserCouleurs() {
+  const style = document.documentElement.style;
+  clesPosees.forEach((cle) => style.removeProperty("--" + cle));
+  const couleurs = paletteSite && paletteSite[document.documentElement.dataset.theme === "dark" ? "sombre" : "clair"];
+  clesPosees = couleurs ? Object.keys(couleurs) : [];
+  clesPosees.forEach((cle) => style.setProperty("--" + cle, couleurs[cle]));
+}
+// retenir = false : aperçu pendant que le curseur glisse (rien n'est gardé sur l'appareil).
+function appliquerCouleurs(palette, retenir = true) {
+  paletteSite = palette || null;
+  poserCouleurs();
+  if (!retenir) return;
+  try {
+    if (paletteSite) localStorage.setItem("ms_couleurs", JSON.stringify(paletteSite));
+    else localStorage.removeItem("ms_couleurs");
+  } catch { /* stockage refusé : sans conséquence */ }
+}
+paletteSite = couleursEnregistrees();
+
 // ---------- Thème (étape 11.6) ----------
 // « auto » suit l'appareil (et ses changements, ex. passage en mode nuit), « clair » / « sombre » le forcent. Le CSS
 // ne lit que data-theme. Le choix est retenu sur le compte (Réglages) ; une copie sur l'appareil évite un flash de
@@ -31,6 +65,7 @@ function appliquerTheme(choix) {
   document.documentElement.dataset.theme = sombre ? "dark" : "light";
   document.documentElement.style.colorScheme = sombre ? "dark" : "light"; // listes, calendriers, barres de défilement
   try { localStorage.setItem("ms_theme", themeChoisi); } catch { /* stockage refusé : sans conséquence */ }
+  poserCouleurs(); // la moitié claire ou sombre de la couleur choisie (étape 12.12c)
 }
 ecranSombre.addEventListener("change", () => appliquerTheme(themeChoisi));
 try { appliquerTheme(localStorage.getItem("ms_theme")); } catch { appliquerTheme("auto"); }
@@ -540,6 +575,7 @@ function renderShell() {
     // Compte du médecin : discret, en haut à droite (usage courant ; ce n'est pas ce qu'il consulte au quotidien).
     h("div", { class: "contenu" }, h("div", { class: "barre-haut" }, compteMenu()), h("main", { class: "main", id: "main" }))));
   appliquerTheme(me.theme); // thème retenu sur le compte (Réglages), le même sur tous ses appareils
+  appliquerCouleurs(me.palette); // couleur du site retenue sur le compte (étape 12.12c)
   carteMedecin();
   chargerPhoto().then(carteMedecin); // la photo arrive après : les initiales s'affichent en attendant
   loadPatients();
@@ -639,6 +675,7 @@ async function route() {
   const main = document.getElementById("main");
   if (!me || !main) return;
   const seq = ++routeSeq;
+  appliquerCouleurs(me.palette); // Réglages quittés pendant un aperçu de couleur : la couleur retenue revient
   clearTimeout(pollTimer);
   releaseMic(); // coupe le micro si le praticien quitte une fiche pendant un enregistrement
   
@@ -1100,7 +1137,7 @@ async function viewSecurity(main) {
 async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
   main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
-    panneauApparence(), panneauLangue(),
+    panneauApparence(), panneauCouleur(), panneauLangue(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
     h("p", { class: "who" }, tr("reglages.ailleurs")));
 }
@@ -1121,6 +1158,61 @@ function panneauApparence() {
   return h("section", { class: "panel" }, h("h3", {}, tr("apparence.titre")),
     h("p", { class: "who" }, tr("apparence.aide")),
     h("div", { class: "row choix-groupe", role: "group", "aria-label": tr("apparence.groupe") }, boutons), msg);
+}
+
+// Couleur du site (étape 12.12c, demande du propriétaire : « un arc-en-ciel, bien présenté, pas une liste de 30
+// couleurs ») : une barre arc-en-ciel et son curseur ; tout le site change en direct pendant qu'il glisse. Rien n'est
+// retenu avant « Enregistrer » : « Annuler » ou une autre page remettent la couleur d'avant.
+function panneauCouleur() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const ligneNom = h("p", { class: "couleur-nom", "aria-hidden": "true" });
+  let table = null;
+  const retenue = () => (me.couleur == null ? table.defaut : (Math.round(me.couleur / table.pas) * table.pas) % 360);
+  const curseur = h("input", { type: "range", class: "arc-en-ciel", id: "r-couleur", min: 0, max: 355, step: 5,
+    disabled: true, "aria-label": tr("couleur.titre"), oninput: () => montrer() });
+  const enregistrer = h("button", { class: "btn", type: "button", disabled: true, onclick: async () => {
+    try {
+      me = await api("/auth/reglages", { method: "PUT", json: { couleur: Number(curseur.value) } });
+      appliquerCouleurs(me.palette); montrer(); flash(msg, tr("couleur.enregistree"), "ok");
+    } catch (e) { flash(msg, e.message, "err"); }
+  } }, tr("commun.enregistrer"));
+  const annuler = h("button", { class: "btn ghost", type: "button", disabled: true,
+    onclick: () => { curseur.value = retenue(); montrer(); } }, tr("commun.annuler"));
+  const origine = h("button", { class: "btn ghost", type: "button", disabled: true,
+    onclick: () => { curseur.value = table.defaut; montrer(); } }, tr("couleur.origine"));
+  function montrer() {
+    const teinte = Number(curseur.value), p = table.palettes.find((x) => x.teinte === teinte);
+    appliquerCouleurs({ clair: p.clair, sombre: p.sombre }, false); // aperçu sur tout le site, pas encore retenu
+    ligneNom.textContent = tr("couleur.nom", { nom: nomCouleur(teinte) });
+    curseur.setAttribute("aria-valuetext", nomCouleur(teinte));
+    curseur.style.setProperty("--pouce", p.vive);
+    enregistrer.disabled = annuler.disabled = teinte === retenue();
+    origine.disabled = teinte === table.defaut;
+  }
+  api("/couleurs").then((t) => {
+    table = t;
+    curseur.style.setProperty("--arc", `linear-gradient(90deg, ${t.palettes.map((x) => x.vive).join(", ")})`);
+    curseur.value = retenue(); curseur.disabled = false; montrer();
+  }).catch((e) => flash(msg, e.message, "err"));
+  return h("section", { class: "panel" }, h("h3", {}, tr("couleur.titre")),
+    h("p", { class: "who" }, tr("couleur.aide")),
+    ligneNom, curseur,
+    // Aperçu : ce qui prend la couleur (menu, bouton, rendez-vous en cours, Jarvis), utile sur téléphone où le menu
+    // est caché.
+    h("div", { class: "apercu-couleur", "aria-hidden": "true" },
+      h("span", { class: "apercu-menu" }, h("span", { class: "brand-mark" }, "M"), "MedScribe"),
+      h("span", { class: "btn small" }, tr("accueil.demarrer")),
+      h("span", { class: "badge en-cours" }, tr("accueil.en_cours")),
+      h("span", { class: "apercu-jarvis" }, "🤖")),
+    h("div", { class: "row" }, enregistrer, annuler, origine), msg);
+}
+
+// Nom de la teinte (degrés du cercle des couleurs d'app/couleurs.py), lu sous la barre et par le lecteur d'écran.
+function nomCouleur(teinte) {
+  const NOMS = [[20, tr("couleur.rose")], [40, tr("couleur.rouge")], [75, tr("couleur.orange")], [115, tr("couleur.jaune")],
+    [150, tr("couleur.vert")], [200, tr("couleur.turquoise")], [262, tr("couleur.bleu")], [290, tr("couleur.indigo")],
+    [320, tr("couleur.violet")], [360, tr("couleur.rose")]];
+  return NOMS.find(([fin]) => teinte < fin)[1];
 }
 
 // Langue (étape 11.7) : retenue sur le compte. Le dictionnaire est chargé AVANT d'enregistrer (une langue qui ne se

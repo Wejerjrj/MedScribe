@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, String, false, true
+from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, SmallInteger, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText
@@ -43,6 +43,9 @@ class Doctor(Base):
     # cabinet (nom IANA : l'agenda, lui, suit l'appareil du médecin).
     rappels_actifs: Mapped[bool] = mapped_column(default=True, server_default=true())
     fuseau: Mapped[str] = mapped_column(String(64), default="Europe/Paris", server_default="Europe/Paris")
+    # Couleur du site (étape 12.12c) : teinte de 0 à 359° choisie dans la barre arc-en-ciel des Réglages ; vide =
+    # couleur d'origine (indigo). Toutes les couleurs en découlent (app/couleurs.py).
+    couleur: Mapped[int | None] = mapped_column(SmallInteger)
     # Pays du cabinet (étape 12.8, app/pays.py) : « IL » ou « FR » ; il fixe le fuseau ci-dessus. Les comptes d'avant
     # (et la démo) sont en France ; l'inscription propose Israël.
     pays: Mapped[str] = mapped_column(String(2), default="FR", server_default="FR")

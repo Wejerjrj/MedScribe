@@ -468,6 +468,41 @@ def _parcours(page, url: str):
         if page.locator("text=Double authentification").count() == 0:
             raise RuntimeError("la double authentification n'est pas dans les Réglages")
 
+    def accent():
+        return page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
+
+    def couleur_site():
+        """Étape 12.12c : barre arc-en-ciel des Réglages : le site prend la couleur en direct, « Annuler » remet
+        l'indigo, « Enregistrer » la garde après un rechargement (capture : le site en vert)."""
+        page.evaluate("location.hash = '#/reglages'")
+        page.wait_for_selector("#r-couleur:not([disabled])")
+        origine = accent()
+        page.locator("#r-couleur").fill("140")
+        page.wait_for_selector("text=Couleur : Vert")
+        if accent() == origine:
+            raise RuntimeError("le site ne change pas de couleur pendant que le curseur glisse")
+        page.locator("button", has_text="Annuler").click()
+        if accent() != origine:
+            raise RuntimeError("« Annuler » ne remet pas la couleur d'avant")
+        page.locator("#r-couleur").fill("140")
+        page.locator("button", has_text="Enregistrer").first.click()
+        page.wait_for_selector("text=Couleur enregistrée.")
+        vert = accent()
+        page.reload()
+        page.wait_for_selector("#r-couleur:not([disabled])")
+        if accent() != vert or page.locator("#r-couleur").input_value() != "140":
+            raise RuntimeError("la couleur choisie n'est pas restée après un rechargement")
+        DEMO["accent_origine"] = origine
+
+    def couleur_retour():
+        """« Couleur d'origine » puis « Enregistrer » : l'indigo revient (les écrans suivants sont dans leur couleur)."""
+        page.locator("button", has_text="Couleur d'origine").click()
+        page.locator("button", has_text="Enregistrer").first.click()
+        page.wait_for_selector("text=Couleur enregistrée.")
+        if accent() != DEMO.pop("accent_origine"):
+            raise RuntimeError("« Couleur d'origine » ne remet pas l'indigo")
+        return "ignorer"
+
     def langue_hebreu():
         """Étape 11.7 : Réglages → עברית : toute la page passe en hébreu, de droite à gauche, et le reste après un
         rechargement (langue retenue sur le compte)."""
@@ -1144,6 +1179,7 @@ def _parcours(page, url: str):
             ("signature_page", signature_page), ("signature_dessinee", signature_dessinee),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("signature_changer", signature_changer),
             ("reglages", reglages),
+            ("couleur_site", couleur_site), ("couleur_retour", couleur_retour),
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),

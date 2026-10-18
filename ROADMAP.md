@@ -5,12 +5,13 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1621 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1638 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.12c** (barre arc-en-ciel dans les Réglages : le médecin choisit la couleur) ; 12.12b
+**Prochaine étape** : **12.13** (espace « Archives ») ; 12.12c faite (le médecin choisit la couleur du site dans une
+barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
 faite (style Indigo sur tout le site, toutes ses couleurs tirées d'une teinte, lisibles pour les 360) ; 12.12 faite (3 styles comparés ;
 choix du propriétaire : base Indigo, couleur au choix du médecin) ; 12.11b faite (parenthèses remises dans le bon sens dans les PDF en hébreu / arabe) ; 12.11 faite (consentement et PDF « sans enregistrement » en hébreu pour un cabinet israélien, phrase donnée à l'écran par le serveur) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
@@ -461,13 +462,31 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   hébreu sur téléphone, consultation en sombre. PDF de vente reconstruit avec les nouvelles captures. Limite : sur
   téléphone, le rond de Jarvis passe encore au-dessus des cartes en défilant (comme avant ; il se cache quand le
   chat est ouvert).
-- [ ] **12.12c Couleur du site au choix du médecin (barre arc-en-ciel).** Colonne `doctors.couleur` (teinte, vide =
+- [x] **12.12c Couleur du site au choix du médecin (barre arc-en-ciel).** Colonne `doctors.couleur` (teinte, vide =
   indigo ; migration), `PUT /api/auth/reglages` et `/api/auth/me` ; palettes servies par le serveur
   (`GET /api/couleurs`, toutes les teintes par pas de 5°, mises en cache) ; panneau « Couleur du site » dans les
   Réglages : barre arc-en-ciel (curseur au clavier aussi), aperçu en direct sur tout le site, « Enregistrer » /
   « Annuler » (revient à la couleur d'avant), « Couleur d'origine » ; couleur appliquée dès la connexion et gardée
   sur l'appareil (pas d'éclair indigo au rechargement), suivie au passage clair / sombre ; 6 langues ; aperçu ; PDF
   de vente.
+  *Fait le 18/10* : `doctors.couleur` (SmallInteger, vide = origine ; migration `a5b6c7d8e9f0`, montée / descente
+  / `alembic check`, base locale à jour) ; `ReglagesIn.couleur` (0 à 359), `DoctorOut.couleur` + `palette` (clair et
+  sombre, posées dès la connexion). `GET /api/couleurs` : 72 teintes par pas de 5° (`couleurs.PAS`), chacune avec sa
+  palette et sa version la plus **vive** (`couleurs.vive` : la clarté où l'écran la montre la plus saturée) pour
+  dessiner un vrai arc-en-ciel ; publique, en cache 24 h (`API_EN_CACHE` : seule exception au `no-store` de l'API,
+  rien de personnel). Teinte d'origine passée de 277° à **275°** (le test a vu qu'elle n'était pas sur la barre ;
+  couleurs à peine différentes, `style.css` regénéré). `app.js` : `appliquerCouleurs` / `poserCouleurs` (variables
+  posées par le CSSOM, CSP intacte), copie sur l'appareil relue avec méfiance (`couleursEnregistrees` : seulement des
+  « #rrggbb »), suivie par `appliquerTheme`, reposée à chaque changement de page (aperçu abandonné = couleur
+  retenue). Panneau `panneauCouleur` : nom de la couleur (« Couleur : Vert », 9 noms, aussi lu par le lecteur
+  d'écran), barre arc-en-ciel (curseur rond de la couleur, flèches du clavier, jamais retournée en hébreu / arabe),
+  aperçu (menu, bouton, « En cours », rond de Jarvis), « Enregistrer » / « Annuler » actifs seulement si la couleur
+  a changé, « Couleur d'origine ». 14 textes dans les 6 langues. Aperçu : parcours `couleur_site` (vert en direct,
+  « Annuler », « Enregistrer », rechargement) puis `couleur_retour` ; aucune anomalie. PDF de vente : une phrase
+  dans « Agenda et tâches » (la légende de la page reste à 11 mm du pied). 15 tests (`test_couleur_site.py`, tous
+  rouges avant le code) ; 1638 tests. Limites : un site « jaune » ou « orange » a des boutons dorés / ambrés plutôt que jaune vif
+  (un jaune vif ne se lit pas sur du blanc : la barre, elle, montre le jaune vif) ; sur téléphone, le rond de Jarvis
+  peut couvrir le bout de la barre (on fait défiler la page).
 - [ ] **12.13 Espace « Archives » (R4).** Bloc « Archives » dans les Réglages → espace marron clair : patients partis et
   consultations archivées entièrement consultables, désarchiver au choix (un patient ou une consultation), export
   complet pour les demandes légales.

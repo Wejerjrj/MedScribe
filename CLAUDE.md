@@ -144,7 +144,9 @@ Ce que fait l'application, et où :
   OKLCH, ramenées dans le sRGB, assombries / éclaircies jusqu'au contraste 4,5:1 ; `tests/test_couleurs.py` le
   vérifie pour les 360 teintes). Les valeurs du haut de `style.css` = `palette(DEFAUT)` (indigo) : ne pas les éditer
   à la main ; les dégradés (`--accent-fond`, `--nav-fond`, `--jarvis-fond`) se calculent en CSS à partir d'elles.
-  Avatars des patients : `classeAvatar(id, nom)` → `av-0` à `av-5`.
+  Avatars des patients : `classeAvatar(id, nom)` → `av-0` à `av-5`. **Couleur choisie par le médecin** (12.12c) :
+  `doctors.couleur` (teinte, vide = origine), `me.palette` posée par `appliquerCouleurs` (CSSOM) ; barre arc-en-ciel
+  des Réglages (`panneauCouleur`, table `GET /api/couleurs`, seule route de l'API gardée en cache : `API_EN_CACHE`).
 
 ## Nouvelles demandes du propriétaire
 Les écrire d'abord dans `ROADMAP.md` (nouvelle phase, étapes numérotées, en reprenant ses mots), poser une question

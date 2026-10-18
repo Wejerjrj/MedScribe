@@ -14,7 +14,8 @@ erreurs, vert des réussites, alertes, avatars) restent fixes dans `style.css`.
 import math
 from functools import cache
 
-DEFAUT = 277  # indigo : la couleur du site tant que le médecin n'en a pas choisi une autre
+DEFAUT = 275  # indigo : la couleur du site tant que le médecin n'en a pas choisi une autre
+PAS = 5  # pas de la barre arc-en-ciel des Réglages (72 teintes) ; DEFAUT doit en être un multiple
 MINIMUM = 4.6  # un peu au-dessus de 4,5:1 : marge pour l'arrondi des couleurs à l'écran
 # Avatars des patients (fixes : six couleurs douces qui se distinguent d'un coup d'œil, initiales lisibles dessus)
 AVATARS = {"clair": ["#e3defe", "#ffdcef", "#d5ecff", "#dff5e4", "#fde8cf", "#f9f1c4"],
@@ -40,11 +41,7 @@ def _affichable(rgb: tuple[float, float, float]) -> bool:
 def _couleur(clarte: float, chroma: float, teinte: float) -> str:
     """Couleur hexadécimale ; saturation baissée (recherche par dichotomie) si l'écran ne peut pas l'afficher."""
     if not _affichable(_lineaire(clarte, chroma, teinte)):
-        bas, haut = 0.0, chroma
-        for _ in range(24):
-            milieu = (bas + haut) / 2
-            bas, haut = (milieu, haut) if _affichable(_lineaire(clarte, milieu, teinte)) else (bas, milieu)
-        chroma = bas
+        chroma = min(chroma, _chroma_max(clarte, teinte))
 
     def canal(c: float) -> int:
         c = min(max(c, 0.0), 1.0)
@@ -115,6 +112,23 @@ def _sombre(t: float) -> dict[str, str]:
     p.update({"chat-head": p["nav-haut"], "chat-head-ink": p["nav-ink"], "chat-user": p["accent"],
               "chat-user-ink": p["accent-ink"]})
     return p
+
+
+@cache
+def vive(teinte: int) -> str:
+    """La version la plus éclatante d'une teinte (la clarté où l'écran l'affiche la plus saturée) : la barre
+    arc-en-ciel des Réglages. Jamais pour du texte : un jaune vif ne se lit pas sur du blanc."""
+    clarte = max((c / 100 for c in range(40, 96)), key=lambda c: _chroma_max(c, teinte))
+    return _couleur(clarte, 0.4, teinte)
+
+
+def _chroma_max(clarte: float, teinte: float) -> float:
+    """Saturation la plus forte que l'écran sait afficher pour cette clarté et cette teinte (dichotomie)."""
+    bas, haut = 0.0, 0.4
+    for _ in range(24):
+        milieu = (bas + haut) / 2
+        bas, haut = (milieu, haut) if _affichable(_lineaire(clarte, milieu, teinte)) else (bas, milieu)
+    return bas
 
 
 @cache

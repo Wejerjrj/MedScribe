@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import Engine, inspect, text
 
-from app import consentement
+from app import consentement, couleurs
 from app.brouillon import expirer_si_bloquee
 from app.config import get_settings
 from app.database import SessionLocal, engine
@@ -122,6 +122,8 @@ DOCS_CSP = (
     "worker-src blob:; frame-ancestors 'none'; base-uri 'none'"
 )
 DOCS_PATHS = {"/docs", "/redoc"}
+# Seules réponses de l'API gardées en cache : la même pour tous, sans rien de personnel (couleurs, étape 12.12c).
+API_EN_CACHE = {"/api/couleurs"}
 
 
 @app.middleware("http")
@@ -143,7 +145,7 @@ async def security_and_logging(request: Request, call_next):
     })
     if request.url.scheme == "https":  # visible derrière un proxy grâce à --proxy-headers
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    if path.startswith("/api"):
+    if path.startswith("/api") and path not in API_EN_CACHE:
         response.headers["Cache-Control"] = "no-store"  # jamais de données médicales en cache
     # On journalise méthode, chemin, statut, durée — jamais le corps ni les paramètres de requête.
     if path != "/api/health":  # le HEALTHCHECK Docker l'appelle toutes les 30 s : on évite le bruit
@@ -181,6 +183,16 @@ def public_config():
 
         cfg.update(demo_email=DEMO_EMAIL, demo_password=s.demo_password)
     return cfg
+
+
+@app.get("/api/couleurs", tags=["ops"])
+def table_des_couleurs():
+    """Barre arc-en-ciel des Réglages (étape 12.12c) : les couleurs du site pour chaque teinte, par pas de 5°, pour
+    l'aperçu en direct. Rien de personnel (servie sans connexion) ; la même pour tous, donc gardée en cache."""
+    palettes = [{"teinte": teinte, "vive": couleurs.vive(teinte), **couleurs.palette(teinte)}
+                for teinte in range(0, 360, couleurs.PAS)]
+    return JSONResponse({"pas": couleurs.PAS, "defaut": couleurs.DEFAUT, "palettes": palettes},
+                        headers={"Cache-Control": "public, max-age=86400"})
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

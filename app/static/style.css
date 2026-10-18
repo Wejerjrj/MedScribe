@@ -2,8 +2,8 @@
   /* Couleurs tirées de la teinte du site (app/couleurs.py, étape 12.12b) : valeurs de la teinte par défaut (indigo),
      remplacées par app.js quand le médecin choisit la sienne (12.12c). Ne pas les changer à la main : un test les
      compare à couleurs.palette(DEFAUT). */
-  --ink: #1a1d32; --muted: #5e6278; --line: #dde0f2; --bg: #f4f6ff; --paper: #ffffff;
-  --accent: #5252d8; --accent-2: #803fc6; --accent-ink: #ffffff; --accent-doux: #eaedff; --trait: #bdc6ff;
+  --ink: #1a1e32; --muted: #5d6278; --line: #dce0f2; --bg: #f4f6ff; --paper: #ffffff;
+  --accent: #4d53d9; --accent-2: #7d40c8; --accent-ink: #ffffff; --accent-doux: #e9eeff; --trait: #bbc7ff;
   --warn-bg: #fff4d6; --warn-ink: #7a4b00; --danger: #b3261e; --ok: #1b6b3a;
   --accent-fond: linear-gradient(135deg, var(--accent), var(--accent-2));
   --av-0: #e3defe; --av-1: #ffdcef; --av-2: #d5ecff; --av-3: #dff5e4; --av-4: #fde8cf; --av-5: #f9f1c4; --av-ink: #231d4a;
@@ -12,8 +12,8 @@
 }
 /* Mode sombre (étape 11.6) : posé par app.js (appliquerTheme) selon le réglage du médecin : « automatique » suit
    l'appareil, « clair » / « sombre » le forcent. Le CSS ne lit QUE data-theme, jamais directement le réglage de l'ordinateur. */
-:root[data-theme="dark"] { --ink: #e8eaf5; --muted: #a9adc1; --line: #2d3147; --bg: #0c0e1c; --paper: #141728;
-  --accent: #9da9ff; --accent-2: #c29afb; --accent-ink: #13143e; --accent-doux: #242849; --trait: #434986;
+:root[data-theme="dark"] { --ink: #e8ebf6; --muted: #a8adc1; --line: #2d3147; --bg: #0c0e1c; --paper: #141728;
+  --accent: #9aaaff; --accent-2: #bf9bfc; --accent-ink: #11143f; --accent-doux: #232849; --trait: #404986;
   --warn-bg: #3a2c0b; --warn-ink: #ffd98a; --danger: #ff8a80; --ok: #7fd6a0;
   --av-0: #342c6e; --av-1: #5a2a4c; --av-2: #1f3d5e; --av-3: #23473a; --av-4: #5a4020; --av-5: #4d4718; --av-ink: #f3f1ff; }
 * { box-sizing: border-box; }
@@ -47,13 +47,13 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 
 /* Mise en page (étape 8.1) : menu de gauche fixe et sombre + contenu. Petit écran : le menu devient un tiroir (☰). */
 :root {
-  --nav-bg: #1a1857; --nav-haut: #242270; --nav-bas: #131243; --nav-ink: #f2f4ff; --nav-muted: #b7bcd8; --nav-active: #343880;
+  --nav-bg: #181958; --nav-haut: #212370; --nav-bas: #111243; --nav-ink: #f2f5ff; --nav-muted: #b6bcd8; --nav-active: #323981;
   --nav-hover: rgba(255, 255, 255, .08); --nav-line: rgba(255, 255, 255, .1);
   --nav-fond: linear-gradient(180deg, var(--nav-haut), var(--nav-bas));
   --shadow: 0 1px 2px rgba(20, 20, 60, .05), 0 6px 20px rgba(20, 20, 60, .07);
   --shadow-fort: 0 2px 4px rgba(20, 20, 60, .06), 0 12px 30px rgba(20, 20, 60, .13);
 }
-:root[data-theme="dark"] { --nav-bg: #090a22; --nav-haut: #101230; --nav-bas: #050517; --nav-ink: #e8eaf5; --nav-muted: #a6aabe; --nav-active: #1e2248;
+:root[data-theme="dark"] { --nav-bg: #080a22; --nav-haut: #0f1231; --nav-bas: #040517; --nav-ink: #e8ebf6; --nav-muted: #a5aabe; --nav-active: #1d2248;
   --nav-hover: rgba(255, 255, 255, .06); --nav-line: rgba(255, 255, 255, .08);
   --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-fort: 0 6px 22px rgba(0, 0, 0, .5); }
 .shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-content: start; min-height: 100vh; }
@@ -394,12 +394,12 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 
 /* --- Jarvis (copilote) : mêmes variables de couleur que le reste du site, donc mode sombre inclus --- */
 :root {
-  --chat-head: #242270; --chat-head-ink: #f2f4ff; --chat-bg: #f9faff; --chat-user: #5252d8; --chat-user-ink: #ffffff; --jarvis-1: #6265ed; --jarvis-2: #b442b6; --jarvis-tete-2: #5e1c60;
+  --chat-head: #212370; --chat-head-ink: #f2f5ff; --chat-bg: #f9faff; --chat-user: #4d53d9; --chat-user-ink: #ffffff; --jarvis-1: #5d67ee; --jarvis-2: #b243ba; --jarvis-tete-2: #5d1c62;
   --jarvis-fond: linear-gradient(135deg, var(--jarvis-1), var(--jarvis-2));
   --jarvis-tete: linear-gradient(120deg, var(--chat-head), var(--jarvis-tete-2));
   --alert-bg: #fef2f2; --alert-line: #fecaca; --alert-ink: #7f1d1d; --danger-solid: #b91c1c;
 }
-:root[data-theme="dark"] { --chat-head: #101230; --chat-head-ink: #e8eaf5; --chat-bg: #101221; --chat-user: #9da9ff; --chat-user-ink: #13143e; --jarvis-1: #5a5ce2; --jarvis-2: #aa38ad; --jarvis-tete-2: #461747;
+:root[data-theme="dark"] { --chat-head: #0f1231; --chat-head-ink: #e8ebf6; --chat-bg: #101321; --chat-user: #9aaaff; --chat-user-ink: #11143f; --jarvis-1: #555de3; --jarvis-2: #a839b0; --jarvis-tete-2: #451749;
   --alert-bg: #3a1414; --alert-line: #7f1d1d; --alert-ink: #ffb4ab; --danger-solid: #d93025; }
 .jarvis-fab {
   position: fixed; bottom: 20px; inset-inline-end: 20px; width: 60px; height: 60px; border-radius: 50%; border: none;
@@ -499,3 +499,25 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .frise-carte, .clist button, .plist button { transition: none; }
   .frise-carte:hover { transform: none; }
 }
+
+/* Couleur du site (étape 12.12c) : barre arc-en-ciel (dégradé posé par app.js dans --arc, la version la plus vive de
+   chaque teinte) et curseur rond de la couleur choisie (--pouce). Toujours de gauche à droite : un spectre de couleurs
+   n'a pas de sens de lecture. */
+.couleur-nom { margin: .6rem 0 0; font-weight: 700; color: var(--accent); }
+.arc-en-ciel { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: .7rem 0 1rem;
+  padding: 0; border: 0; border-radius: 99px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+  background: var(--arc, var(--line)); }
+[dir="rtl"] .arc-en-ciel { direction: ltr; }
+.arc-en-ciel:disabled { cursor: progress; opacity: .6; }
+.arc-en-ciel::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--pouce, var(--accent)); border: 4px solid #ffffff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); cursor: grab; }
+.arc-en-ciel::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: var(--pouce, var(--accent));
+  border: 4px solid #ffffff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); cursor: grab; }
+.arc-en-ciel:focus-visible { outline-offset: 4px; }
+.apercu-couleur { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: 0 0 1rem; padding: .8rem 1rem;
+  border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+.apercu-menu { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .8rem; border-radius: 10px;
+  background: var(--nav-fond); color: var(--nav-ink); font-weight: 700; }
+.apercu-couleur .btn { cursor: default; }
+.apercu-jarvis { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--jarvis-fond);
+  font-size: 1.3rem; margin-inline-start: auto; }

@@ -56,13 +56,13 @@ def test_the_rainbow_really_changes_the_colours():
     """« Une énorme variété » : 72 teintes (pas de 5°) = 72 accents différents, vifs (pas grisâtres)."""
     accents = [couleurs.palette(t)["clair"]["accent"] for t in range(0, 360, 5)]
     assert len(set(accents)) == 72
-    for teinte in (0, 30, 140, 230, 277, 320):  # rouge, orange, vert, bleu, indigo, rose
+    for teinte in (0, 30, 140, 230, 275, 320):  # rouge, orange, vert, bleu, indigo, rose
         r, g, b = (int(couleurs.palette(teinte)["clair"]["accent"][i:i + 2], 16) for i in (1, 3, 5))
         assert max(r, g, b) - min(r, g, b) > 70, teinte
 
 
 def test_hue_is_read_modulo_360_and_rejects_nonsense():
-    assert couleurs.palette(360) == couleurs.palette(0) and couleurs.palette(-83) == couleurs.palette(277)
+    assert couleurs.palette(360) == couleurs.palette(0) and couleurs.palette(-85) == couleurs.palette(275)
     with pytest.raises(TypeError):
         couleurs.palette("indigo")
 

@@ -191,6 +191,14 @@ Ce que fait l'application, et où :
 rien ajouter pour la France. Les **6 langues** de l'interface restent (médecins israéliens francophones,
 russophones, arabophones…). Évals : accord du propriétaire quel que soit le coût, mais **toujours le prévenir
 du coût AVANT** (il vérifie le solde du compte).
+**Modèles d'IA (choix du 18/10)** : pour la vente, le MEILLEUR modèle quel que soit le coût (il augmentera le prix) ;
+pour tout ce qui est essai / mise au point, presque rien à payer. Donc tout modèle est un réglage (`ANTHROPIC_MODEL`,
+`NOTES_MODEL`...), jamais écrit en dur ; tests = faux serveur, démo = IA simulée, essais réels et mise au point des
+évals = Haiku 5.5, vérification finale seulement sur le modèle de vente (coût annoncé avant). Fable 5.1 (le plus
+capable) exige 30 jours de rétention chez Anthropic : choix final avec l'avocat en 14.5.
+**Sécurité (phase 14, demandée le 18/10, « très important »)** : niveau exigé par la loi israélienne (amendement 13,
+règlements de 2017 sur la sécurité des données, circulaires du ministère de la Santé) ; **aucun vrai patient avant la
+fin de la phase 14** ; ne jamais écrire « conforme » ou « validé par un avocat » tant que ce n'est pas vrai.
 Les écrire d'abord dans `ROADMAP.md` (nouvelle phase, étapes numérotées, en reprenant ses mots), poser une question
 seulement si un choix lui revient vraiment (avec une option recommandée), puis les faire **une par une** avec la
 méthode ci-dessous. Il veut un résultat soigné (« parfait ») plutôt que rapide, et des explications en français simple.

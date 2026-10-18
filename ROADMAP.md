@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **13.1d** (notes en direct) — ✋ **le propriétaire choisit d'abord le modèle des notes** (Opus ≈ 0,50 $/h, Sonnet ≈ 0,25 $/h, Haiku ≈ 0,015 $/h). 13.1c2 faite (navigateur : chaque seconde gardée sur le poste jusqu'à l'envoi, alerte rouge + bips en cas de micro coupé / réseau perdu / veille, bandeau « Reprendre / Terminer » sur la fiche, « Relancer la rédaction », un seul onglet, écran allumé, arrêt à 1 h ; quitter la fiche = coupure, plus « Terminer » ; 1788 tests) ; 13.1c faite (serveur de la reprise : la consultation dit où reprendre, route « reprise », « Relancer » la rédaction, une consultation coupée n'est plus jamais « à supprimer », paquet reçu après une longue veille gardé ; 1787 tests) ; 13.1b2 faite (le navigateur envoie un paquet toutes les 30 s pendant l'enregistrement ; « Terminer » ouvre directement la consultation rédigée ; plus de bouton « Générer » ; essai réel dans Edge réussi ; 1776 tests) ; 13.1b faite (serveur de l'écoute en direct : paquets chiffrés, transcrits au fil de l'eau jusqu'au dernier silence, effacés une fois transcrits ; essai réel avec le vrai Whisper : aucun mot perdu ni doublé aux jonctions ; 1773 tests) ; 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **13.1d** (notes en direct ; modèle choisi le 18/10 : le meilleur pour la vente, réglable, Haiku presque gratuit pour les essais). **Phase 14 ajoutée** (sécurité de toutes les données au niveau de la loi israélienne, après la phase 13, avant 12.15e ; aucun vrai patient avant sa fin) ; quitter la fiche = coupure : accepté par le propriétaire. 13.1c2 faite (navigateur : chaque seconde gardée sur le poste jusqu'à l'envoi, alerte rouge + bips en cas de micro coupé / réseau perdu / veille, bandeau « Reprendre / Terminer » sur la fiche, « Relancer la rédaction », un seul onglet, écran allumé, arrêt à 1 h ; quitter la fiche = coupure, plus « Terminer » ; 1788 tests) ; 13.1c faite (serveur de la reprise : la consultation dit où reprendre, route « reprise », « Relancer » la rédaction, une consultation coupée n'est plus jamais « à supprimer », paquet reçu après une longue veille gardé ; 1787 tests) ; 13.1b2 faite (le navigateur envoie un paquet toutes les 30 s pendant l'enregistrement ; « Terminer » ouvre directement la consultation rédigée ; plus de bouton « Générer » ; essai réel dans Edge réussi ; 1776 tests) ; 13.1b faite (serveur de l'écoute en direct : paquets chiffrés, transcrits au fil de l'eau jusqu'au dernier silence, effacés une fois transcrits ; essai réel avec le vrai Whisper : aucun mot perdu ni doublé aux jonctions ; 1773 tests) ; 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -35,15 +35,15 @@ envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouve
   compléments sur une consultation validée (7.1), profil à l'inscription et dans « Mon compte » (7.4), document
   de Jarvis modifiable et téléchargé en PDF (7.3), consentement par saisie du nom du patient (7.8), bouton ⚙️
   du chat de Jarvis (7.6), formulaire et fiche du dossier patient (7.2).
-- [ ] **Hors code** (6.3d) : hébergeur HDS, contrats, AIPD, avis réglementaire, juriste (6.5), assurance.
+- [ ] **Hors code** (phase 14, remplace 6.3d) : avocat israélien (vie privée + santé), hébergeur, contrats, assurance cyber, société de test d'intrusion.
 
 ---
 
 ## Encore ouvert dans les phases 0 à 11 (copie ; le détail est dans `ROADMAP_archive.md`)
 - [ ] **0.2** Dépôt GitHub **privé** + push (sauvegarde, et la CI existe déjà).
 - [ ] **6.2** Démo en ligne (mode `stub` ou clé limitée), vidéo de 2 minutes, README final.
-- [ ] **6.3** Si objectif startup : checklist de `docs/BUSINESS.md` (HDS, 2FA, reset mot de passe, verrouillage de compte, avis réglementaire…).
-- [ ] **6.3d** Hors code : hébergeur HDS, contrat fournisseur IA, AIPD, avis réglementaire, CGU, assurance.
+- [ ] ~~**6.3**~~ Checklist française de `docs/BUSINESS.md` (HDS…) → **remplacée par la phase 14** (loi israélienne, 18/10).
+- [ ] ~~**6.3d**~~ Hors code (hébergeur HDS…) → **remplacée par la phase 14** (hébergeur, contrats, avocat israélien, assurance).
 
 Les phases 0 à 11, terminées, sont dans **`ROADMAP_archive.md`** (mot pour mot, avec toutes leurs notes) : ne
 la lire que pour une question précise (chercher le numéro d'étape, par ex. « 11.8c », cité dans le code).
@@ -876,8 +876,7 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
       rouge + 2 bips + « ⚠️ » dans le titre de l'onglet, bouton « Reprendre l'enregistrement » (nouvel enregistreur,
       même consultation, `/direct/reprise`) ou « Terminer » ; réseau perdu (2e échec) → alerte « l'enregistrement
       continue, tout est gardé sur cet ordinateur », effacée au retour ; plus de 10 s sans données du micro → alerte
-      « l'ordinateur était en veille (durée) ». **Choix fait par Claude** (à revoir si le propriétaire préfère
-      l'inverse) : quitter la fiche pendant l'enregistrement est une COUPURE et non plus « Terminer » (13.1b2) :
+      « l'ordinateur était en veille (durée) ». **Choix fait par Claude, accepté par le propriétaire le 18/10** : quitter la fiche pendant l'enregistrement est une COUPURE et non plus « Terminer » (13.1b2) :
       un clic par erreur dans le menu des patients ne clôt plus la consultation ; de retour sur la fiche, le
       bandeau propose de la reprendre. **Fiche** (`bandeauxDirect`) : bandeau rouge « La consultation du … s'est
       interrompue après m:ss d'enregistrement. Rien n'est perdu. » + « Reprendre l'enregistrement » / « Terminer
@@ -905,8 +904,18 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
   - [ ] **13.1d Notes en direct** : toutes les 2–3 min, Claude lit le nouveau texte et met à jour les « points
     importants » (motif, symptômes, médicaments cités, allergies, examens, décisions), affichés discrètement pendant
     la consultation ; chaque point appuyé sur une citation vérifiée (`check_grounding`), rien d'inventé.
-    Conversation qui ne fait que s'allonger (cache), Claude ne renvoie que les nouveaux points. ✋ **Avant de
-    commencer : le propriétaire choisit le modèle des notes** (coûts mesurés en 13.1a : Opus / Sonnet / Haiku).
+    Conversation qui ne fait que s'allonger (cache), Claude ne renvoie que les nouveaux points.
+    **Choix du propriétaire (18/10, ses mots)** : « pour la vente au public, je veux le meilleur modèle, je m'en fous
+    combien ça me coûte, j'augmenterai le prix au client. Mais je ne veux pas payer beaucoup pour tout ce qui est la
+    phase test. » D'où : le modèle est un RÉGLAGE (`NOTES_MODEL`, comme `ANTHROPIC_MODEL` pour le compte-rendu),
+    jamais écrit en dur. **Vente** = le meilleur modèle. Le plus capable aujourd'hui est Claude Fable 5.1
+    (`claude-fable-5-1`, 10 $ / 50 $ par million de tokens, ≈ 1,25 $ par heure de notes, 2,5 × Opus) ; MAIS il
+    exige qu'Anthropic garde les données 30 jours (pas de « rétention zéro ») : pour des données médicales, à faire
+    trancher par l'avocat israélien en **14.5**. D'ici là : Claude Opus 5.5 (`claude-opus-5-5`, 4 $ / 20 $, ≈ 0,50 $
+    par heure), le meilleur compatible avec la rétention zéro. **Phase test** = presque gratuite : tests = faux
+    serveur Claude (0 $), démo = IA simulée (0 $), essais du propriétaire avec la vraie IA et mise au point des
+    évals = Claude Haiku 5.5 (`claude-haiku-5-5`, ≈ 0,015 $ par heure) via son `.env` ; seule la vérification FINALE
+    d'une éval se fait sur le modèle de vente, avec le moins de répétitions possible, coût annoncé AVANT.
   - [ ] **13.1e Fin de consultation** : compte-rendu + ordonnance faits à partir de la transcription COMPLÈTE (comme
     aujourd'hui, même prompt et mêmes contrôles), prêts en quelques secondes (dernier morceau ~13 s + Claude) ;
     transcription d'1 h vérifiée (~28 000 tokens en hébreu envoyés à Claude, `max_tokens` 16 000 réflexion
@@ -944,8 +953,75 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
   hébreux, les ~100 plus prescrits en Israël retrouvés : Acamol, Optalgin, Nurofen, Augmentin…), trous comblés par
   une autre source officielle si besoin (ex. panier des services de santé / סל התרופות) ; mise à jour automatique
   régulière (Celery beat, même contrôle qu'aujourd'hui : une liste tronquée ne remplace jamais la bonne).
-- Ensuite : **12.15e** (PDF de vente, refait pour le produit israélien : hébreu, anglais ET français pour les médecins
-  francophones en Israël, captures du cabinet israélien), puis **12.16**.
+- Ensuite : **phase 14** (sécurité et loi israélienne, ci-dessous), puis **12.15e** (PDF de vente, refait pour le
+  produit israélien : hébreu, anglais ET français pour les médecins francophones en Israël, captures du cabinet
+  israélien ; sa page « Sécurité » décrira ce que la phase 14 aura VRAIMENT mis en place), puis **12.16**.
+
+## Phase 14 — Sécurité de toutes les données, au niveau exigé par la loi israélienne (demande du propriétaire, 18/10/2026)
+
+Ses mots (18/10) : « est-ce qu'on a dans la ROADMAP une partie qui s'occupe de la sécurité de toutes les
+informations de mon projet ? Sinon ajoute ça, c'est très important. Je veux un stade de sécurité passable par la
+loi israélienne pour héberger des données confidentielles telles que ça. »
+
+**Ce qui existait** : la sécurité des comptes et le chiffrement côté code (mots de passe scrypt, 2FA, verrouillage,
+inactivité, données de santé chiffrées en base, isolation par médecin, journal d'audit, CSP stricte) ; et, pour la
+France, les étapes 6.3 / 6.3d (HDS, RGPD), devenues sans objet (Israël seulement). **Rien n'était prévu pour la loi
+israélienne.** Cette phase les remplace.
+
+**Ce que dit la loi** (recherche du 18/10 dans des résumés de cabinets d'avocats, PAS un avis juridique : tout est à
+faire valider par un avocat israélien spécialisé en vie privée et santé) :
+- Loi sur la protection de la vie privée 1981 (חוק הגנת הפרטיות) et son **amendement 13**, en vigueur depuis
+  août 2025 : les données de santé sont des « informations très sensibles » ; l'Autorité de protection de la vie
+  privée (הרשות להגנת הפרטיות) peut infliger des sanctions financières élevées.
+- **Règlements sur la sécurité des données 2017** (תקנות הגנת הפרטיות (אבטחת מידע)) : niveaux de base / moyen /
+  élevé. Une base de données médicales est au moins de niveau **moyen**, **élevé** au-delà d'un certain nombre de
+  personnes (100 000 selon un résumé) ou de personnes autorisées : seuils exacts à confirmer sur le texte hébreu.
+  Exigences connues : document de définition de la base, procédure de sécurité écrite, responsable de la sécurité,
+  inventaire des systèmes, gestion et revue des accès, journal des accès, sauvegardes, sous-traitants contrôlés,
+  audits / tests d'intrusion périodiques, signalement des incidents graves à l'Autorité.
+- Loi sur les droits du patient 1996 (secret médical, dossier médical) ; durées de conservation des dossiers fixées
+  par la réglementation du ministère de la Santé.
+- Ministère de la Santé : **circulaire 2/2021 sur le cloud** (contrat écrit, évaluation du fournisseur, comités
+  d'approbation selon le risque, hébergement hors d'Israël à examiner) et circulaire de 2022 sur la cybersécurité
+  (responsable de la cybersécurité, risques des fournisseurs) : à quel point elles s'appliquent à un cabinet privé
+  et à son fournisseur de logiciel = question pour l'avocat.
+- Transfert de données hors d'Israël (Anthropic aux États-Unis, hébergeur) : règlements de 2001 sur le transfert à
+  l'étranger, à vérifier avec l'avocat.
+
+Rôles probables (à confirmer) : le médecin (ou la clinique) = détenteur de la base (בעל מאגר) ; MedScribe =
+prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseurs SMS et e-mails = sous-traitants.
+
+Étapes (une à la fois, comme toujours ; les choix juridiques reviennent au propriétaire et à son avocat) :
+- [ ] **14.1 Carte des données et analyse des risques** (aucun code) : TOUTES les données (dossier, audio,
+  transcription, PDF, signatures, SMS, journaux, sauvegardes, navigateur du médecin), où elles passent (serveur,
+  Whisper local, Anthropic, SMS, e-mails, navigateur), qui y accède, combien de temps elles restent ; niveau de
+  sécurité visé (moyen ou élevé) ; liste des questions pour l'avocat ; document dans `docs/securite/`, en français
+  ET en hébreu (pour l'avocat).
+- [ ] **14.2 Documents exigés par les règlements de 2017** : définition de la base, procédure de sécurité, rôle du
+  responsable de la sécurité, inventaire, procédure d'incident ; modèles prêts à faire relire.
+- [ ] **14.3 Revue de sécurité complète du code** (type OWASP, par groupes de fichiers) : authentification, droits et
+  isolation, injections, chiffrement (clés, rotation, sauvegarde des clés), en-têtes et TLS, dépendances (failles
+  connues), secrets, limites de débit, journaux sans donnée médicale ; chaque faille = test qui échoue, puis
+  correction. Défauts déjà notés à y traiter : audio gardé dans le navigateur (IndexedDB, 13.1c2) non chiffré et
+  conservé après la déconnexion ; audio d'une écoute coupée jamais reprise gardé sans fin (13.1c) ; verrou « un tour
+  à la fois » valable pour un seul processus (13.1b) ; `.env` (durée du jeton, mot de passe Redis).
+- [ ] **14.4 Journal des accès, conservation et effacement** : qui a lu / modifié quoi et quand (exigé par les
+  règlements), gardé la durée légale, inaltérable ; durée de conservation de chaque donnée et effacement automatique
+  de ce qui n'a plus à être gardé ; sauvegardes chiffrées ET restauration testée.
+- [ ] **14.5 Hébergement et sous-traitants** : hébergeur (de préférence des serveurs en Israël : AWS Tel-Aviv,
+  Google Cloud, Azure Israël… à comparer), contrats ; Anthropic : accord de traitement des données et rétention
+  zéro (⇒ choix final du modèle de vente, voir 13.1d : Fable 5.1 exige 30 jours de rétention) ; fournisseurs SMS et
+  e-mails ; ✋ choix du propriétaire avec l'avocat.
+- [ ] **14.6 Incident et fuite de données** : détection (alertes), procédure de signalement à l'Autorité et aux
+  patients, un exercice.
+- [ ] **14.7 Textes pour les clients** : politique de confidentialité, conditions d'utilisation, accord de traitement
+  médecin ↔ MedScribe (hébreu d'abord) ; ✋ relus par l'avocat.
+- [ ] **14.8 Test d'intrusion par une société extérieure** avant le premier vrai patient, failles corrigées puis
+  retestées ; ✋ société choisie par le propriétaire. Plus tard, si des cliniques ou des caisses le demandent :
+  certification ISO 27001 / 27799.
+
+✋ Pour le propriétaire : un **avocat israélien** (vie privée + santé) dès 14.1 ; une **assurance cyber** ; le choix de
+l'hébergeur (14.5) et de la société de test d'intrusion (14.8). **Aucun vrai patient avant la fin de la phase 14.**
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

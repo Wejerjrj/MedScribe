@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **éval payante de 12.10d** (~0,17 $, accord du propriétaire ; code fait : Jarvis propose la molécule et attend le « oui »), puis **12.11** ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.11** (Israël : consentement, PDF et mentions légales en hébreu) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -318,7 +318,7 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   77 tests (`test_doublons.py`) ; 1552 tests en tout. Limites : l'alerte du brouillon est calculée à la création (IA) ; un doublon
   ajouté à la main par le médecin ou par Jarvis n'apparaît pas dans la marge (Jarvis le dit dans le chat) ; une
   marque dont les produits n'ont pas tous la même molécule (« Vitamin D » en Israël : D2 ou D3) n'en reçoit aucune.
-- [ ] **12.10d Jarvis et les marques étrangères.** **Choix du propriétaire (18/10) : Jarvis demande d'abord.** Une
+- [x] **12.10d Jarvis et les marques étrangères.** **Choix du propriétaire (18/10) : Jarvis demande d'abord.** Une
   marque absente de la base du pays (« Doliprane » en Israël) : rien n'est ajouté ; Jarvis propose la molécule à la
   même dose (« Le Doliprane n'est pas vendu en Israël ; c'est du paracétamol. J'ajoute Paracetamol 1 g ? ») et
   signale un doublon éventuel ; il n'ajoute qu'après le « oui » du médecin. Éval payante (coût annoncé) :
@@ -335,7 +335,7 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   médecin. (d) Éval : `israel-marque-francaise` exige rien d'ajouté + Doliprane, paracétamol et doublon avec
   l'Acamol dans la réponse ; nouveau `israel-marque-francaise-oui` (le médecin répond « oui » : Paracetamol 1 g
   ajouté, Acamol gardé) ; scénarios avec historique de conversation.
-  Code fait (18/10), **éval payante en attente de l'accord du propriétaire (~0,17 $ : 2 scénarios × 3)** :
+  *Fait le 18/10* :
   `medicaments.marque_etrangere` (molécule retrouvée dans l'autre base : fin en « e », « acide …ique » ↔ « …ic
   acid ») ; `llm._refus_medicament` (seul refus des deux outils) : « Rien n'a été écrit : « Doliprane 1 g » n'est pas
   dans la base officielle… (Israël) ; c'est un médicament vendu en France (molécule : Paracetamol). Ne mets rien à sa
@@ -347,7 +347,13 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   inchangées). Éval : `_doliprane_refuse` plus exigeant, scénario `israel-marque-francaise-oui`, champ
   `historique` des scénarios. 23 tests (`test_marques_etrangeres.py`) + 6 vérificateurs ; 1581 tests. Limite : si
   Jarvis traduit de lui-même sans appeler l'outil avec « Doliprane », seul le prompt l'en empêche (c'est ce que
-  mesure l'éval). PDF de vente : une ligne « garde-fous » à ajouter seulement si l'éval le confirme.
+  mesure l'éval). **Éval payante du 18/10 (accord du propriétaire ; coût réel ~0,18 $ : 6 × 0,030, estimé ~0,17 $)** :
+  **6/6** ; `israel-marque-francaise` 3/3 : Jarvis appelle chaque fois l'outil avec « Doliprane 1 g », n'ajoute
+  rien, propose « Paracetamol 1 g trois fois par jour », signale le doublon avec l'Acamol (5 g par jour, total juste)
+  et demande s'il faut retirer l'Acamol ; `israel-marque-francaise-oui` 3/3 : Paracetamol 1 g ajouté, Acamol gardé,
+  doublon rappelé. PDF de vente : ligne ajoutée dans « Consultations et ordonnances » (page 3). Défaut trouvé : placée
+  d'abord dans « garde-fous », elle poussait la capture sur le pied de page sans qu'aucun test ne le voie → noté en 12.15.
+  Éval de confirmation de 12.10b (~0,07 $) toujours pas lancée.
 - [ ] **12.11 Israël : consentement, PDF et mentions légales en hébreu** (textes PROVISOIRES à faire relire par un
   avocat israélien).
 - [ ] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.
@@ -356,7 +362,8 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   complet pour les demandes légales.
 - [ ] **12.14 Zikaron, l'agent des archives (R4).** Recherche dans les archives (« les consultations du jeudi 11 »,
   « celles de Pierre Parriet ») ; Jarvis n'y a pas accès ; éval payante (coût annoncé).
-- [ ] **12.15 PDF de vente final** en hébreu (et anglais), avec les captures du nouveau design.
+- [ ] **12.15 PDF de vente final** en hébreu (et anglais), avec les captures du nouveau design. Ajouter un test qui
+  refuse une page qui déborde (contenu qui passe sous le pied de page : vu le 18/10 en 12.10d, aucun test ne l'a vu).
 - [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** (demande du propriétaire, 18/10/2026 :
   « repasser le projet entier et faire en sorte qu'il possède une architecture solide et parfaite, qu'aucun fichier ou
   fonction ne soit en trop, qu'aucune chose n'ait un algorithme lent ou un algorithme qui pompe l'espace… je veux que

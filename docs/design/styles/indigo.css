@@ -1,0 +1,82 @@
+/* Style « Indigo » (étape 12.12, proposition) : élégant et profond. Menu indigo en dégradé, fond lavande très
+   pâle, un trait de couleur en haut de chaque bloc, Jarvis mis en valeur (rond lumineux violet). Posé PAR-DESSUS
+   app/static/style.css : seules les différences sont écrites ici. */
+:root {
+  --ink: #1c1838; --muted: #5d5878; --line: #e3e0f0; --bg: #f5f4fb; --paper: #ffffff;
+  --accent: #5144d8; --accent-ink: #ffffff; --accent-fond: linear-gradient(135deg, #5144d8, #7650e6);
+  --accent-doux: #ece9fd; --trait: #c9c2f5;
+  --nav-bg: #211c55; --nav-fond: linear-gradient(180deg, #2a2468 0%, #1b1745 100%); --nav-ink: #f0eeff;
+  --nav-muted: #b0abdb; --nav-hover: rgba(255, 255, 255, .08); --nav-active: rgba(168, 156, 255, .24);
+  --nav-line: rgba(255, 255, 255, .1);
+  --shadow: 0 1px 2px rgba(40, 30, 110, .05), 0 6px 20px rgba(40, 30, 110, .07);
+  --shadow-fort: 0 2px 4px rgba(40, 30, 110, .06), 0 12px 30px rgba(40, 30, 110, .13);
+  --chat-head: #2a2468; --chat-head-ink: #ffffff; --chat-bg: #f7f6fd; --chat-user: #5144d8; --chat-user-ink: #ffffff;
+  --jarvis-fond: linear-gradient(135deg, #6a58f0, #b64fd6); --jarvis-tete: linear-gradient(120deg, #2a2468, #4b2f8e);
+  --av-1: #e3defe; --av-2: #ffdcef; --av-3: #d5ecff; --av-4: #dff5e4; --av-5: #fde8cf; --av-ink: #231d4a;
+}
+:root[data-theme="dark"] {
+  --ink: #ecebff; --muted: #a9a5cc; --line: #2e2a52; --bg: #110e24; --paper: #1a1734;
+  --accent: #a99cff; --accent-ink: #150f3a; --accent-fond: linear-gradient(135deg, #a99cff, #c79bff);
+  --accent-doux: #28234e; --trait: #4a4290;
+  --nav-bg: #0f0c22; --nav-fond: linear-gradient(180deg, #19143d 0%, #0d0a1f 100%); --nav-ink: #ecebff;
+  --nav-muted: #a29ecb; --nav-hover: rgba(255, 255, 255, .06); --nav-active: rgba(169, 156, 255, .2);
+  --nav-line: rgba(255, 255, 255, .08);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-fort: 0 6px 22px rgba(0, 0, 0, .5);
+  --chat-head: #19143d; --chat-head-ink: #ecebff; --chat-bg: #141130; --chat-user: #a99cff; --chat-user-ink: #150f3a;
+  --jarvis-fond: linear-gradient(135deg, #6a58f0, #b64fd6); --jarvis-tete: linear-gradient(120deg, #19143d, #35206a);
+  --av-1: #342c6e; --av-2: #5a2a4c; --av-3: #1f3d5e; --av-4: #23473a; --av-5: #5a4020; --av-ink: #f3f1ff;
+}
+
+h1, h2, h3 { font-weight: 700; letter-spacing: -.02em; }
+.page-head h1, .fiche-id h1 { font-size: 1.65rem; }
+
+/* Menu en dégradé (la couleur pleine --nav-bg reste pour les contrastes et le téléphone) */
+.side, .topbar { background: var(--nav-fond); }
+.brand-mark { background: var(--jarvis-fond); color: #ffffff; border-radius: 9px; }
+.plist button { border-radius: 10px; }
+.side .btn { background: #ffffff; color: #2a2468; }
+
+/* Blocs : un trait de couleur en haut, ombre douce */
+.panel, .paper { border-radius: 14px; border-top: 3px solid var(--trait); box-shadow: var(--shadow); }
+.frise-carte { border-radius: 12px; box-shadow: var(--shadow); }
+.frise-item.actif .frise-carte { background: var(--accent-doux); }
+.allergies { border-radius: 12px; border-inline-start: 5px solid var(--danger-solid); }
+.fenetre, .compte-menu { border-radius: 16px; }
+
+/* Boutons en dégradé, onglets en pastille */
+.btn { background: var(--accent-fond); border-radius: 10px; padding: .6rem 1.1rem; box-shadow: 0 3px 10px rgba(81, 68, 216, .25); }
+.btn.ghost, .btn.danger { background: transparent; box-shadow: none; }
+input[type=text], input[type=email], input[type=password], input[type=date], input[type=tel], input[type=search],
+input[type=number], input[type=time], select, textarea { border-radius: 9px; }
+.tabs { border-bottom: 0; gap: .4rem; }
+.tabs button { border-radius: 99px; border-bottom: 0; padding: .45rem 1rem; }
+.tabs button[aria-selected="true"] { background: var(--accent-doux); color: var(--accent); }
+.badge.suivant { background: var(--accent-doux); border-color: transparent; }
+.badge.en-cours { background: var(--accent-fond); border-color: transparent; }
+
+/* Jarvis : l'argument de vente se voit — rond lumineux et en-tête en dégradé */
+.jarvis-fab { background: var(--jarvis-fond); color: #ffffff; box-shadow: 0 6px 24px rgba(106, 88, 240, .5); }
+.jarvis-head { background: var(--jarvis-tete); color: #ffffff; }
+.jarvis-panel { border-radius: 18px; box-shadow: 0 18px 50px rgba(30, 20, 90, .28); }
+.jarvis-bubble { border-radius: 16px; }
+.jarvis-bubble.user { background: var(--accent-fond); }
+
+/* Patients en couleurs variées : on les reconnaît d'un coup d'œil */
+.plist li:nth-child(5n+1) .avatar, .frise-item:nth-child(5n+1) .avatar { background: var(--av-1); color: var(--av-ink); }
+.plist li:nth-child(5n+2) .avatar, .frise-item:nth-child(5n+2) .avatar { background: var(--av-2); color: var(--av-ink); }
+.plist li:nth-child(5n+3) .avatar, .frise-item:nth-child(5n+3) .avatar { background: var(--av-3); color: var(--av-ink); }
+.plist li:nth-child(5n+4) .avatar, .frise-item:nth-child(5n+4) .avatar { background: var(--av-4); color: var(--av-ink); }
+.plist li:nth-child(5n+5) .avatar, .frise-item:nth-child(5n+5) .avatar { background: var(--av-5); color: var(--av-ink); }
+
+/* Mouvement léger : la page apparaît en douceur, les cartes se soulèvent, le rond de Jarvis respire */
+@keyframes apparition { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes halo { 50% { box-shadow: 0 6px 30px rgba(182, 79, 214, .6); } }
+.main > * { animation: apparition .3s ease-out both; }
+.jarvis-fab { animation: halo 3.5s ease-in-out infinite; }
+.frise-carte, .clist button, .plist button { transition: background-color .15s, box-shadow .15s, transform .15s; }
+.frise-carte:hover { transform: translateY(-2px); box-shadow: var(--shadow-fort); }
+@media (prefers-reduced-motion: reduce) {
+  .main > *, .jarvis-fab { animation: none; }
+  .frise-carte, .clist button, .plist button { transition: none; }
+  .frise-carte:hover { transform: none; }
+}

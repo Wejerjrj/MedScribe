@@ -5,12 +5,14 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1606 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1627 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.12** (design : 3 styles à comparer, choix du propriétaire) ; 12.11b faite (parenthèses remises dans le bon sens dans les PDF en hébreu / arabe) ; 12.11 faite (consentement et PDF « sans enregistrement » en hébreu pour un cabinet israélien, phrase donnée à l'écran par le serveur) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : ✋ **choix du style** par le propriétaire (`design_styles/comparaison.html`, refaite par
+`python -m tools.styles_design`), puis **12.12b** (l'appliquer à tout le site) ; 12.12 faite (3 styles comparés :
+Lumière, Indigo, Sauge) ; 12.11b faite (parenthèses remises dans le bon sens dans les PDF en hébreu / arabe) ; 12.11 faite (consentement et PDF « sans enregistrement » en hébreu pour un cabinet israélien, phrase donnée à l'écran par le serveur) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -404,7 +406,33 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   Jarvis en hébreu regardé à l'œil : « (בת 41) », « [בעיקר בערב] », « (2 כדורים) », « «…» » justes. 16 tests de plus
   + le test `xfail` devenu vert (`test_pdf_langues.py`) ; 1606 tests. Limite inchangée : le sens est choisi par paragraphe (une
   phrase anglaise dans un paragraphe hébreu garde son point à gauche).
-- [ ] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.
+- [x] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.
+  Plan (18/10) : étape coupée en deux, car le choix revient au propriétaire. **12.12 (cette étape)** : 3 styles
+  vraiment différents écrits comme des feuilles qui se posent PAR-DESSUS `style.css` (`docs/design/styles/*.css` :
+  couleurs claires ET sombres, formes, ombres, titres ; seulement des côtés début / fin ; jamais
+  `prefers-color-scheme`) — **Lumière** (clair et aéré, menu blanc, cartes flottantes, bleu médical), **Indigo**
+  (élégant et profond, menu indigo en dégradé, Jarvis mis en valeur), **Sauge** (calme et chaleureux, vert sauge et
+  touche corail, titres à empattements) ; avatars des patients en couleurs variées et petites animations (douces,
+  coupées si l'appareil demande moins de mouvement) dans les trois, contre l'ennui. `python -m tools.styles_design` :
+  cabinet de démo jetable (celui du PDF de vente), chaque style posé par le navigateur à la place de la feuille du
+  site (l'application n'est pas modifiée, CSP intacte), captures du style actuel et des 3 styles (accueil, fiche,
+  consultation, Jarvis, téléphone, mode sombre) → page `design_styles/comparaison.html` (ignorée par git) à ouvrir
+  d'un double-clic. Tests : contrastes lisibles (WCAG AA) dans chaque style, en clair et en sombre ; aucune variable
+  inconnue ; mêmes règles que `style.css` (côtés, mode sombre). Le propriétaire choisit (ou mélange). **12.12b** :
+  appliquer le style choisi dans `style.css` (tout le site, 6 langues, mode sombre), aperçu, PDF de vente.
+  *Fait le 18/10*, **choix du propriétaire en attente** : `docs/design/styles/lumiere.css`, `indigo.css`,
+  `sauge.css` (variables claires et sombres, formes, dégradés dans des variables à part, avatars en 5 couleurs dans
+  le menu et la frise, apparition de la page et cartes qui se soulèvent, coupées par `prefers-reduced-motion`) ;
+  `tools/styles_design.py` (`feuille`, `page_comparaison`, captures par `route` de `/static/style.css` : CSP
+  intacte) ; `tools/presentation.masquer_demo` partagé. Contrastes les plus faibles : actuel 4,87:1, Lumière 5,35:1,
+  Indigo 6,13:1, Sauge 5,46:1 (minimum 4,5:1). 24 captures (4 styles × accueil, fiche, consultation, Jarvis,
+  téléphone, sombre), aucune anomalie (texte cassé, débordement, erreur JS). 19 tests (`test_styles_design.py`) ; 1627 tests.
+  Limites : les avatars sont colorés selon leur rang dans la liste (en 12.12b : couleur tirée du nom, stable) ;
+  polices du système seulement (une police fournie avec le site reste possible en 12.12b). **Défaut vu sur les
+  captures** (présent dans le style actuel aussi) : sur un écran de 1440 × 900, le rond de Jarvis cache le bouton
+  « Ajouter » des tâches de l'accueil → à corriger en 12.12b.
+- [ ] **12.12b Appliquer le style choisi** à tout le site (`style.css`, clair et sombre, 6 langues, téléphone),
+  avatars colorés selon le nom, rond de Jarvis qui ne cache plus « Ajouter » ; aperçu ; PDF de vente (captures).
 - [ ] **12.13 Espace « Archives » (R4).** Bloc « Archives » dans les Réglages → espace marron clair : patients partis et
   consultations archivées entièrement consultables, désarchiver au choix (un patient ou une consultation), export
   complet pour les demandes légales.

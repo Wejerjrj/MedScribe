@@ -71,16 +71,21 @@ def _demarrer(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen, str
     raise RuntimeError("Le serveur de démo n'a pas démarré.")
 
 
+def masquer_demo(page) -> None:
+    """Sans le bandeau « Mode démo » (les légendes du PDF disent que les données sont fictives)."""
+    # Par script : la politique de sécurité (CSP) de l'application interdit d'injecter du style, et c'est voulu.
+    page.evaluate("""() => { const b = document.getElementById("banner"); if (b) b.hidden = true;
+      document.documentElement.style.setProperty("--bandeau", "0px");
+      document.querySelectorAll(".panel p.who").forEach((p) => {  // mention propre à la démo (SMS simulés)
+        if (p.textContent.includes("simulation")) p.hidden = true; }); }""")
+    page.wait_for_timeout(600)
+
+
 def _captures(page, url: str) -> None:
     CAPTURES.mkdir(parents=True, exist_ok=True)
 
-    def propre():  # sans le bandeau « Mode démo » (les légendes du PDF disent que les données sont fictives)
-        # Par script : la politique de sécurité (CSP) de l'application interdit d'injecter du style, et c'est voulu.
-        page.evaluate("""() => { const b = document.getElementById("banner"); if (b) b.hidden = true;
-          document.documentElement.style.setProperty("--bandeau", "0px");
-          document.querySelectorAll(".panel p.who").forEach((p) => {  // mention propre à la démo (SMS simulés)
-            if (p.textContent.includes("simulation")) p.hidden = true; }); }""")
-        page.wait_for_timeout(600)
+    def propre():
+        masquer_demo(page)
 
     def capture(nom, cadre=None):
         propre()

@@ -139,7 +139,9 @@ Ce que fait l'application, et où :
   `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, 16/16 en `d1.1` ; vérificateur
   testé par `tests/test_document_eval.py`). Historique des mesures : `ROADMAP_archive.md`. **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur
-  et navigateur, pour tourner à toute heure).
+  et navigateur, pour tourner à toute heure). **Design** (étape 12.12) : styles proposés dans `docs/design/styles/*.css`
+  (posés par-dessus `style.css`), comparés par `python -m tools.styles_design` → `design_styles/comparaison.html` ;
+  `tests/test_styles_design.py` vérifie leurs contrastes (WCAG AA, clair et sombre).
 
 ## Nouvelles demandes du propriétaire
 Les écrire d'abord dans `ROADMAP.md` (nouvelle phase, étapes numérotées, en reprenant ses mots), poser une question

@@ -18,4 +18,5 @@ evals/jarvis_results.json
 .vscode/
 *.log
 apercu_ui/
+design_styles/
 evals/document_results.json

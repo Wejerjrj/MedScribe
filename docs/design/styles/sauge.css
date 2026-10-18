@@ -1,0 +1,75 @@
+/* Style « Sauge » (étape 12.12, proposition) : calme et chaleureux. Vert sauge profond, fond légèrement vert, une
+   touche corail pour ce qui se passe maintenant (rendez-vous en cours, aujourd'hui), titres à empattements comme
+   dans un carnet. Posé PAR-DESSUS app/static/style.css : seules les différences sont écrites ici. */
+:root {
+  --ink: #1c2a25; --muted: #56665f; --line: #dbe2da; --bg: #f1f4ee; --paper: #fffffd;
+  --accent: #2c6a54; --accent-ink: #ffffff; --accent-doux: #e3efe7;
+  --corail: #b5472f; --corail-ink: #ffffff;
+  --nav-bg: #1f3b33; --nav-ink: #eef5f0; --nav-muted: #a9c0b5; --nav-hover: rgba(255, 255, 255, .07);
+  --nav-active: rgba(150, 205, 175, .22); --nav-line: rgba(255, 255, 255, .11);
+  --shadow: 0 1px 2px rgba(28, 42, 37, .05), 0 4px 14px rgba(28, 42, 37, .05);
+  --shadow-fort: 0 2px 4px rgba(28, 42, 37, .06), 0 10px 26px rgba(28, 42, 37, .1);
+  --chat-head: #1f3b33; --chat-head-ink: #ffffff; --chat-bg: #f5f7f2; --chat-user: #2c6a54; --chat-user-ink: #ffffff;
+  --av-1: #d7ebdf; --av-2: #fbe0d6; --av-3: #dfe6f5; --av-4: #f6ecc9; --av-5: #e8def3; --av-ink: #1f2d28;
+  --titres: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+}
+:root[data-theme="dark"] {
+  --ink: #e5eee8; --muted: #9db1a7; --line: #283a33; --bg: #0f1915; --paper: #16231e;
+  --accent: #7dc4a5; --accent-ink: #0a291e; --accent-doux: #1e3a30;
+  --corail: #f08b70; --corail-ink: #2b0e06;
+  --nav-bg: #0c1612; --nav-ink: #e5eee8; --nav-muted: #93a99f; --nav-hover: rgba(255, 255, 255, .05);
+  --nav-active: rgba(125, 196, 165, .18); --nav-line: rgba(255, 255, 255, .08);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35); --shadow-fort: 0 6px 22px rgba(0, 0, 0, .45);
+  --chat-head: #0c1612; --chat-head-ink: #e5eee8; --chat-bg: #121e19; --chat-user: #7dc4a5; --chat-user-ink: #0a291e;
+  --av-1: #24453a; --av-2: #553226; --av-3: #283a59; --av-4: #4c4220; --av-5: #3d2f52; --av-ink: #f1f6f2;
+}
+
+/* Titres à empattements, plus grands et posés */
+h1, h2, h3, .brand { font-family: var(--titres); font-weight: 600; letter-spacing: 0; }
+.page-head h1, .fiche-id h1 { font-size: 1.75rem; }
+.panel > h3:first-child { font-size: 1.15rem; }
+.section { letter-spacing: .12em; color: var(--accent); }
+
+/* Menu */
+.brand-mark { background: var(--corail); color: var(--corail-ink); border-radius: 50%; font-family: var(--titres); }
+.plist button { border-radius: 10px; }
+
+/* Blocs : coins moyens, fond papier très légèrement crème */
+.panel, .paper { border-radius: 14px; box-shadow: var(--shadow); }
+.frise-carte { border-radius: 12px; }
+.frise-item.actif .frise-carte { border-color: var(--corail); box-shadow: 0 0 0 1px var(--corail); }
+.frise-item.actif .frise-carte::before { background: var(--corail); border-color: var(--corail); }
+.badge.en-cours { background: var(--corail); border-color: var(--corail); color: var(--corail-ink); }
+.badge.suivant { background: var(--accent-doux); border-color: transparent; }
+.jour.aujourdhui .jour-num { background: var(--corail); color: var(--corail-ink); }
+.allergies { border-radius: 12px; }
+.fenetre, .compte-menu { border-radius: 16px; }
+
+/* Boutons arrondis, champs doux */
+.btn { border-radius: 99px; padding: .55rem 1.15rem; }
+input[type=text], input[type=email], input[type=password], input[type=date], input[type=tel], input[type=search],
+input[type=number], input[type=time], select, textarea { border-radius: 10px; }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--corail); }
+
+/* Jarvis : vert profond entouré d'un halo sauge */
+.jarvis-fab { box-shadow: 0 0 0 3px var(--accent-doux), 0 6px 18px rgba(31, 59, 51, .35); }
+.jarvis-panel { border-radius: 18px; }
+.jarvis-bubble { border-radius: 16px; }
+
+/* Patients en couleurs variées : on les reconnaît d'un coup d'œil */
+.plist li:nth-child(5n+1) .avatar, .frise-item:nth-child(5n+1) .avatar { background: var(--av-1); color: var(--av-ink); }
+.plist li:nth-child(5n+2) .avatar, .frise-item:nth-child(5n+2) .avatar { background: var(--av-2); color: var(--av-ink); }
+.plist li:nth-child(5n+3) .avatar, .frise-item:nth-child(5n+3) .avatar { background: var(--av-3); color: var(--av-ink); }
+.plist li:nth-child(5n+4) .avatar, .frise-item:nth-child(5n+4) .avatar { background: var(--av-4); color: var(--av-ink); }
+.plist li:nth-child(5n+5) .avatar, .frise-item:nth-child(5n+5) .avatar { background: var(--av-5); color: var(--av-ink); }
+
+/* Mouvement léger : la page apparaît en douceur, les cartes se soulèvent au survol */
+@keyframes apparition { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.main > * { animation: apparition .3s ease-out both; }
+.frise-carte, .clist button, .plist button { transition: background-color .15s, box-shadow .15s, transform .15s; }
+.frise-carte:hover { transform: translateY(-2px); box-shadow: var(--shadow-fort); }
+@media (prefers-reduced-motion: reduce) {
+  .main > * { animation: none; }
+  .frise-carte, .clist button, .plist button { transition: none; }
+  .frise-carte:hover { transform: none; }
+}

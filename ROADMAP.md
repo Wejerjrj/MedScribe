@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1730 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1747 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.15c** (cabinet de démo israélien en hébreu, accepté par le propriétaire le 18/10) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **12.15d** (« Lancer la démo » ouvre le cabinet israélien), puis 12.15e (PDF de vente en hébreu et en anglais avec ce cabinet), puis 12.16 ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b

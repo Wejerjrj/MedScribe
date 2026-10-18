@@ -1227,9 +1227,10 @@ def _parcours(page, url: str):
         cliquer(page.locator("button", has_text="Démarrer l'enregistrement"))
         page.wait_for_selector("button:has-text('Terminer'):not([disabled])", timeout=10000)
         page.wait_for_timeout(2500)
+        # Écoute en direct (étape 13.1b2) : « Terminer » envoie la fin et la consultation s'ouvre seule.
+        if page.is_visible("button:has-text('Générer le compte-rendu')"):
+            raise RuntimeError("« Générer le compte-rendu » encore affiché en écoute en direct")
         cliquer(page.locator("button", has_text="Terminer"))
-        page.wait_for_selector("button:has-text('Générer le compte-rendu'):not([disabled])", timeout=10000)
-        cliquer(page.locator("button", has_text="Générer le compte-rendu"))
         page.wait_for_selector("#c-consentement", timeout=60000)
         with page.expect_popup() as attente:
             cliquer(page.locator("#c-consentement"))

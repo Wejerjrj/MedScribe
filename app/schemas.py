@@ -421,6 +421,12 @@ class DirectIn(BaseModel):
     consentement_id: int | None = None
 
 
+class DirectFinIn(BaseModel):
+    """« Terminer » : combien de paquets le navigateur a envoyés pour son dernier enregistreur (étape 13.1b2)."""
+    segment: int = Field(ge=0)
+    paquets: int = Field(ge=0, le=400)  # = flux.PAQUET_MAX (non importé : app.flux dépend de ce module via llm)
+
+
 class PaquetOut(BaseModel):
     recu: bool  # False : paquet déjà reçu (renvoi du navigateur), ignoré
 

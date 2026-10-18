@@ -146,6 +146,17 @@ def recevoir(db: Session, f: FluxAudio, segment: int, numero: int, contenu: byte
     return True
 
 
+def signaler_manquants(db: Session, f: FluxAudio, segment: int, envoyes: int) -> None:
+    """« Terminer » : le navigateur dit combien de paquets il a envoyés pour son dernier enregistreur. Un paquet perdu
+    à la toute fin ne se verrait pas autrement (rien n'arrive après lui pour révéler le trou)."""
+    if segment < f.segment:
+        return
+    deja = f.suivant if segment == f.segment else 0  # ceux-là sont transcrits (et effacés)
+    recus = {n for (n,) in db.query(PaquetAudio.numero).filter_by(flux_id=f.id, segment=segment)}
+    if any(n not in recus for n in range(deja, envoyes)):
+        f.alertes = sorted(set(f.alertes or []) | {MANQUANT})
+
+
 # ---------- Transcription ----------
 
 _verrous: dict[int, threading.Lock] = {}

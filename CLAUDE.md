@@ -87,6 +87,9 @@ Ce que fait l'application, et où :
   dernier silence (VAD) ; texte ajouté et paquets effacés dans la même transaction. Tests : faux Clusters qui portent
   chacun un mot (`tests/test_ecoute_directe.py`) ; `flux._decoder`, `flux._paroles`, `llm.transcrire_audio` se
   remplacent dans les tests.
+  Navigateur (13.1b2, `recorderPane`) : en WebM, un paquet toutes les 30 s (`PAQUET_MS`, 32 kbit/s), envoyés dans
+  l'ordre et réessayés ; « Terminer » envoie la fin avec le nombre de paquets puis ouvre le brouillon ; sans WebM
+  (ancien Safari), ancien envoi d'un seul fichier + « Générer ».
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

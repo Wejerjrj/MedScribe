@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1773 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1776 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **13.1b2** (le navigateur envoie l'enregistrement par paquets de ~30 s ; « Terminer » lance directement la rédaction). 13.1b faite (serveur de l'écoute en direct : paquets chiffrés, transcrits au fil de l'eau jusqu'au dernier silence, effacés une fois transcrits ; essai réel avec le vrai Whisper : aucun mot perdu ni doublé aux jonctions ; 1773 tests) ; 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **13.1c** (coupure = rien de perdu : alerte, « Reprendre », paquets gardés dans le navigateur). 13.1b2 faite (le navigateur envoie un paquet toutes les 30 s pendant l'enregistrement ; « Terminer » ouvre directement la consultation rédigée ; plus de bouton « Générer » ; essai réel dans Edge réussi ; 1776 tests) ; 13.1b faite (serveur de l'écoute en direct : paquets chiffrés, transcrits au fil de l'eau jusqu'au dernier silence, effacés une fois transcrits ; essai réel avec le vrai Whisper : aucun mot perdu ni doublé aux jonctions ; 1773 tests) ; 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -809,9 +809,29 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
       tâche à la fois ; plusieurs workers = à revoir à l'hébergement, 6.2) ; un paquet perdu À LA FIN d'un
       enregistrement ne se voit pas (le navigateur devra dire combien il en a envoyé : 13.1b2 / 13.1c) ; une
       consultation en erreur à la fin garde son audio mais n'a pas encore de bouton « Relancer » (13.1c).
-    - [ ] **13.1b2 Navigateur** : l'enregistreur envoie un paquet toutes les ~30 s (32 kbit/s, renvoi en cas
+    - [x] **13.1b2 Navigateur (fait le 18/10)** : l'enregistreur envoie un paquet toutes les ~30 s (32 kbit/s, renvoi en cas
       d'échec), « Terminer » lance directement la rédaction (plus d'aperçu ni de bouton « Générer ») ; navigateur
       sans WebM (Safari ancien) → ancien envoi d'un seul fichier ; captures de l'interface.
+      **Fait** (`recorderPane` dans `app.js`) : en WebM (Chrome, Edge, Firefox), micro ouvert PUIS consultation
+      créée (`direct.demarrer` : un micro refusé ne laisse pas de consultation « en cours ») ; `MediaRecorder` unique,
+      `audioBitsPerSecond: 32000`, données chaque seconde regroupées en paquet toutes les 30 s (`PAQUET_MS`) ;
+      paquets envoyés un par un dans l'ordre ; échec réseau → réessayé (attente croissante, 30 s au plus) sans fin
+      pendant l'enregistrement, 6 fois à la fin, puis « Réessayer l'envoi » (tout reste en mémoire tant que la page
+      est ouverte) ; refus du serveur → pas réessayé (le serveur signale le passage manquant). Plus d'un paquet en
+      attente → « ⚠️ Envoi en retard » à côté de la durée. « Terminer » → fin envoyée avec le nombre de paquets
+      (nouveau : `signaler_manquants`, comparé SOUS le verrou du worker ⇒ un paquet perdu tout à la fin est signalé
+      sur le brouillon) → « L'IA rédige le compte-rendu… » → la consultation s'ouvre seule. Quitter la fiche
+      pendant l'enregistrement : la fin part quand même et ce qui a été dit devient un brouillon. Bouton
+      « Générer » caché en direct ; ancien chemin (aperçu + « Générer ») gardé pour les navigateurs sans WebM ;
+      attente du brouillon partagée (`attendreBrouillon`). 5 textes nouveaux dans les 6 langues.
+      **Vérifié** : suite complète **1776 tests** verts (+2 serveur : paquets perdus à la fin / enregistrement complet sans alerte ; +1 écran) ;
+      aperçu de l'interface sans anomalie (parcours mis à jour : plus de « Générer », la consultation s'ouvre après
+      « Terminer ») ; essai réel dans Edge (faux micro, démo) : 70 s → paquets envoyés à 34 s et 65 s, dernier
+      paquet + fin à 74 s, consultation ouverte toute seule ; fiche quittée à 35 s → dernier paquet + fin envoyés,
+      consultation en brouillon. PDF de vente inchangés (toujours vrais : ils ne parlent pas de « Générer ») ;
+      l'écoute en direct y sera décrite en 12.15e, une fois 13.1 finie.
+      **Limite** : onglet fermé ou PC éteint pendant l'enregistrement = paquets pas encore envoyés perdus (≤ 30 s)
+      et consultation « en cours » jusqu'à l'expiration : c'est 13.1c (IndexedDB, « Reprendre »).
   - [ ] **13.1c Coupure = rien de perdu** : micro coupé, réseau perdu, onglet fermé, PC en veille → alerte visible
     et sonore au médecin, bouton « Reprendre » qui continue la MÊME consultation (nouveau segment, voir 13.1b) ;
     fragments pas encore envoyés gardés dans le navigateur (IndexedDB) puis renvoyés ; à la réouverture,

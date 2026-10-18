@@ -60,6 +60,22 @@ def test_consent_is_the_patient_typing_their_full_name():
     assert "p.prenom" in regle and "p.nom" in regle
 
 
+def test_recorder_listens_live_when_the_browser_records_webm():
+    """Étape 13.1b2 : en WebM (Chrome, Edge, Firefox), un paquet part toutes les 30 s à 32 kbit/s, numéroté, et
+    « Terminer » envoie la fin avec le nombre de paquets ; sinon (ancien Safari), un seul fichier comme avant."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("function recorderPane(")
+    enregistreur = source[debut:source.index("\n}\n", debut)]
+    assert "const PAQUET_MS = 30000;" in source and "const DEBIT_AUDIO = 32000;" in source
+    assert 'const enDirect = mime === "audio/webm";' in enregistreur
+    assert "audioBitsPerSecond: DEBIT_AUDIO" in enregistreur
+    assert "/direct/paquets" in enregistreur and 'fd.append("numero"' in enregistreur
+    assert "/direct/fin" in enregistreur and "paquets: e.numero" in enregistreur
+    assert "onAudio(blob" in enregistreur  # l'ancien chemin reste pour les navigateurs sans WebM
+    # Micro ouvert avant de créer la consultation : un micro refusé ne laisse pas de consultation « en cours ».
+    assert enregistreur.index("getUserMedia") < enregistreur.index("direct.demarrer()")
+
+
 def test_consent_is_a_short_sentence_below_the_recorder():
     """Étape 11.2 : le consentement n'est plus un gros bloc en tête de « Nouvelle consultation » mais une phrase
     juridique (provisoire, à valider par un avocat) sous « Démarrer l'enregistrement », avec le nom du patient dessous.
@@ -69,7 +85,8 @@ def test_consent_is_a_short_sentence_below_the_recorder():
     corps = source[debut:source.index("\n}\n", debut)]
     panneau = corps[corps.index('tr("patient.nouvelle_consultation")'):corps.index('tr("patient.historique")')]
     assert panneau.index("panes.manuel") < panneau.index("consentBloc") < panneau.index("ligneGo")
-    assert 'consentBloc.hidden = ligneGo.hidden = key === "manuel"' in corps
+    assert 'consentBloc.hidden = key === "manuel"' in corps
+    assert 'ligneGo.hidden = key === "manuel" || panes.rec.direct' in corps  # écoute en direct : pas de « Générer »
     assert "phraseConsentement()" in corps  # texte du pays du cabinet, donné par le serveur (étape 12.11)
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]

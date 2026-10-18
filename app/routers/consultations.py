@@ -23,6 +23,7 @@ from app.schemas import (
     ConsentementIn,
     ConsultationOut,
     ConsultationUpdate,
+    DirectFinIn,
     DirectIn,
     Extraction,
     FichierOut,
@@ -264,7 +265,8 @@ def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
 
 
 @router.post("/consultations/{cid}/direct/fin", status_code=202, response_model=ConsultationOut)
-def terminer_direct(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+def terminer_direct(cid: int, body: DirectFinIn | None = None, db: Session = Depends(get_db),
+                    doctor: Doctor = Depends(current_doctor)):
     """« Terminer » : le reste est transcrit, puis le brouillon rédigé. Peut être renvoyé si la file d'attente était
     indisponible (rien n'est perdu entre-temps)."""
     c = _get_consultation(db, doctor, cid)
@@ -275,7 +277,7 @@ def terminer_direct(cid: int, db: Session = Depends(get_db), doctor: Doctor = De
     audit.log(db, doctor.id, "fin_direct", "consultation", c.id)
     db.commit()
     try:
-        transcrire_flux_celery.delay(c.id, doctor.id, True)
+        transcrire_flux_celery.delay(c.id, doctor.id, True, [body.segment, body.paquets] if body else None)
     except Exception:
         log.exception("Impossible de mettre la fin de l'écoute en direct en file d'attente.")
         raise ErreurApi(503, "serveur.audio_indisponible") from None

@@ -231,6 +231,25 @@ def test_packet_lost_for_good_is_reported_and_the_rest_kept(client, auth, direct
     assert any("manque" in w for w in c["warnings"]), c["warnings"]
 
 
+def test_last_packets_lost_are_reported_from_the_count_sent_by_the_browser(client, auth, direct, whisper):
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0, 2, 0, 0]))
+    # Le navigateur dit en avoir envoyé 3 : les deux derniers ne sont jamais arrivés (rien ne vient après eux).
+    client.post(f"/api/consultations/{cid}/direct/fin", json={"segment": 0, "paquets": 3}, headers=auth)
+    c = lire(client, auth, cid)
+    assert c["status"] == "draft" and any("manque" in w for w in c["warnings"]), c["warnings"]
+
+
+def test_complete_recording_has_no_missing_alert(client, auth, direct, whisper):
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0, 0]))  # transcrit (et effacé) avant « Terminer »
+    envoyer(client, auth, cid, 1, cluster(2) + cluster(2))  # pas encore transcrit
+    client.post(f"/api/consultations/{cid}/direct/fin", json={"segment": 0, "paquets": 2}, headers=auth)
+    c = lire(client, auth, cid)
+    assert c["transcription"].split() == ["parole1", "parole2"]
+    assert not any("manque" in w for w in c["warnings"]), c["warnings"]
+
+
 def test_silence_only_rounds_do_not_call_whisper(client, auth, direct, whisper):
     envoyer(client, auth, direct["id"], 0, webm([0, 0, 0, 0]))
     envoyer(client, auth, direct["id"], 1, cluster(0))

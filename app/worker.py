@@ -67,10 +67,12 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
 
 
 @celery_app.task(name="transcrire_flux")
-def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False):
+def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes: list[int] | None = None):
     """Écoute en direct (étape 13.1b) : transcrit l'audio arrivé ; une fois l'enregistrement terminé et tout transcrit,
     rédige le brouillon exactement comme pour un fichier audio. Un échec pendant l'enregistrement garde les paquets
-    pour le tour suivant ; à la fin, la consultation passe en erreur mais l'audio reste en base (rien n'est effacé)."""
+    pour le tour suivant ; à la fin, la consultation passe en erreur mais l'audio reste en base (rien n'est effacé).
+    `envoyes` = [segment, nombre de paquets] dit par le navigateur à la fin : comparé SOUS le verrou, quand aucun tour
+    ne transcrit (et n'efface) de paquet en même temps."""
     with flux.verrou(cid, attendre=fin) as pris:
         if not pris:
             return  # un tour est en cours : il prendra ce paquet, sinon le paquet suivant ou la fin le feront
@@ -81,7 +83,11 @@ def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False):
             jeton = langue_courante.set(langue)
             try:
                 c = db.get(Consultation, cid)
-                if c is None or c.status != "processing" or c.flux is None or not flux.avancer(db, c):
+                if c is None or c.status != "processing" or c.flux is None:
+                    return
+                if envoyes:
+                    flux.signaler_manquants(db, c.flux, *envoyes)
+                if not flux.avancer(db, c):
                     return
                 if len(c.transcription or "") < 10:
                     raise llm.LLMError(t("serveur.aucune_parole"), status=422)

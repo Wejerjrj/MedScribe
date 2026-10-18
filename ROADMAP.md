@@ -35,6 +35,8 @@ envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouve
   compléments sur une consultation validée (7.1), profil à l'inscription et dans « Mon compte » (7.4), document
   de Jarvis modifiable et téléchargé en PDF (7.3), consentement par saisie du nom du patient (7.8), bouton ⚙️
   du chat de Jarvis (7.6), formulaire et fiche du dossier patient (7.2).
+- [ ] **Enregistrer un faux rendez-vous joué à voix haute** (pour l'éval 13.1f1 : sa vraie voix, un vrai micro, si
+  possible deux personnes, un peu de bruit, médicaments et doses dits ; Claude lui donnera un court script en 13.1f1).
 - [ ] **Hors code** (phase 14, remplace 6.3d) : avocat israélien (vie privée + santé), hébergeur, contrats, assurance cyber, société de test d'intrusion.
 
 ---
@@ -1024,6 +1026,8 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
       scénarios et trouve les défauts. Les voix de synthèse sont plus propres qu'un vrai cabinet (bruit, accents,
       deux personnes qui parlent en même temps) : d'où l'enregistrement joué par le propriétaire, puis de vrais
       essais avec des médecins (après la phase 14).
+    - **Accord du propriétaire le 18/10** : « je suis d'accord avec tout » (plan, coût ~6 à 10 $ annoncé, et son
+      faux rendez-vous enregistré à voix haute pour 13.1f1).
     - Découpage prévu (une étape à la fois, accord à chaque fois) : **13.1f1** scénarios + vérificateur + tests
       gratuits ; **13.1f2** mise au point sur Haiku ; **13.1f3** passage(s) sur Opus 5.5 (coût annoncé avant).
 - [ ] **13.2 Israël seulement : inventaire et plan** (D1, aucun code) : tout ce qui n'existe que pour la France —

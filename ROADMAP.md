@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **13.1a** (écoute EN DIRECT de la consultation, jusqu'à 1 h : étude et mesures sur le PC du propriétaire, pas de code du produit). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **13.1b** (enregistrement continu envoyé par morceaux de ~30 s, transcrit au fil de l'eau jusqu'au dernier silence). 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -730,25 +730,66 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
   `max_audio_mb = 25` contournée), plus de longue attente à la fin (la transcription est faite au fil de l'eau), et
   une coupure ne fait perdre au plus que les dernières secondes. Ce qui garantit « rien de perdu » : chaque morceau
   est enregistré et transcrit sur le serveur dès qu'il arrive ; les notes en direct, elles, servent au médecin.
-  - [ ] **13.1a Étude et mesures (pas de code du produit)** : vitesse de Whisper (`small`, CPU, int8) sur le PC du
-    propriétaire pour des morceaux de 20–60 s : tient-il le rythme du temps réel pendant 1 h ? (sinon : modèle,
-    réglages, ou file d'attente qui rattrape) ; découpage côté navigateur en morceaux AUTONOMES (un `MediaRecorder`
-    relancé par morceau, chacun avec son en-tête, léger chevauchement pour ne pas couper un mot) ; langue détectée
-    sur un morceau court (consultation en plusieurs langues, 11.9) ; coût des notes en direct par Claude (appels
-    toutes les 2–3 min, seulement le nouveau texte + les notes déjà faites, cache de prompt). Plan détaillé écrit ici.
-  - [ ] **13.1b Enregistrement par morceaux** : le navigateur envoie un morceau toutes les ~30 s (numéroté, renvoi
-    sans doublon si le réseau hésite) ; le serveur le garde chiffré, le transcrit aussitôt (worker), ajoute le texte
-    à la consultation dans l'ordre, puis efface l'audio ; consentement inchangé ; tests (faux Whisper, faux morceaux).
+  - [x] **13.1a Étude et mesures (faite le 18/10, aucun code du produit)** : sur le PC du propriétaire (i7-1355U
+    portable, 10 cœurs, 16 Go), avec des voix de synthèse Windows (hébreu « Asaf », russe, anglais) lues comme
+    faux micro : parole continue sans silence = cas le plus lourd (une vraie consultation a des silences, que le
+    VAD saute). Scripts de mesure gardés hors du projet. Résultats :
+    - **Vitesse** (Whisper `small`, int8, CPU, faster-whisper 1.0.3, réglages actuels) : modèle chargé en 1,5–3,4 s ;
+      morceau de 30 s transcrit en ~11–14 s (RTF 0,37–0,40 ; 20 s : 0,32–0,37 ; 60 s : 0,45–0,50, pire morceau 43 s)
+      ⇒ 1 h de consultation ≈ 23 min de calcul réparties PENDANT la consultation : **le temps réel est tenu** ; à la
+      fin il ne reste que le dernier morceau (~13 s). `beam_size=1` : RTF 0,27 pour +1,4 point d'erreur (réserve si
+      la file prend du retard). 8 threads : ~10 % plus rapide, pas toujours. Hébreu forcé + indice : aucun gain.
+    - **Qualité** : mots faux face au texte lu 17 % (fichier entier) contre 18–22 % en morceaux de 20–60 s (une
+      partie = nombres écrits en chiffres) ; mot coupé aux jonctions. Noms de médicaments abîmés (« נורבסק » →
+      « נורא וסק », « אקמול » → « הכמול ») : défaut connu de `small` en hébreu, déjà présent aujourd'hui.
+    - **Un seul Whisper à la fois** (`_inference_lock`) : une dictée à Jarvis attend la fin du morceau en cours
+      (≤ ~14 s) ; 2 consultations simultanées sur ce PC ≈ RTF 0,8 (tient), 3 non. Le serveur de production devra être
+      dimensionné en conséquence (à reprendre en 6.2 / hébergement).
+    - **Langue** : un morceau d'une seule langue est bien reconnu (hébreu 0,98–1,00, russe 0,998, anglais 0,999 ;
+      19–25 s suffisent) — mieux qu'aujourd'hui, où la langue d'un fichier entier est devinée sur ses 30 premières
+      secondes seulement. MAIS un morceau qui MÊLE deux langues est transcrit entier dans une seule (probabilité 0,54
+      et 0,75 ; l'hébreu devient du charabia russe). Re-transcrire passage par passage (découpe aux silences) remet
+      chaque langue juste mais coûte ×2,7 (RTF ~1,2 : impossible pour tous les morceaux). faster-whisper 1.1.1
+      (`multilingual=True`, essayé dans un dossier à part) : ×2,3 plus lent ici et a perdu l'hébreu d'un des deux
+      morceaux mêlés → **non retenu**.
+    - **Navigateur** (Edge, faux micro, Playwright) : `MediaRecorder.start(timeslice)` → seul le 1er morceau se lit
+      seul ; un enregistreur relancé par morceau → morceaux autonomes mais ~0,05 s perdu à chaque jonction et mot
+      coupé en deux (« מיליגרם » → « מילה » + « לגרם ») ; relancé avec 1 s d'avance → plus de trou mais un bout de
+      phrase en double. **Retenu** : UN enregistrement continu (timeslice 1 s comme aujourd'hui) et le serveur garde
+      l'en-tête WebM (146 octets avant le premier Cluster `1F43B675`) : en-tête + n'importe quel morceau se décode,
+      même si d'autres manquent ; tout bout à bout = 40,14 s, rien de perdu. Débit : ~121 kbit/s par défaut
+      (~54 Mo/h) ; `audioBitsPerSecond: 32000` → ~29 kbit/s (~13 Mo/h, ~110 Ko par 30 s) pour la même qualité de
+      transcription (65/85 contre 66/88 mots retrouvés).
+    - **Coût des notes en direct** (estimation ; tokens comptés par `count_tokens`, gratuit) : hébreu ≈ 3,7 tokens
+      par mot, ~125 mots/min ⇒ ~460 tokens/min, ~28 000 pour 1 h. Un appel toutes les 2,5 min (24/h), conversation
+      qui ne fait que s'allonger (historique en cache, payé 0,1×), réponse = seulement les nouveaux points + courte
+      réflexion (~600 tokens) : Opus 5.5 ≈ 0,02 $ par appel ≈ **0,50 $/h** (~0,10 $ pour 15 min) ; Sonnet 5.5 ≈
+      0,25 $/h ; Haiku 5.5 ≈ 0,015 $/h. Compte-rendu final d'1 h (Opus, comme aujourd'hui) ≈ 0,20 $. Pour un médecin
+      à 20 consultations de 15 min par jour (~440/mois) : notes ≈ 44 $/mois en Opus, 22 $ en Sonnet, 1 $ en Haiku,
+      face à un abonnement de 349 ₪ (~95 $) ⇒ **le modèle des notes est un choix du propriétaire avant 13.1d**.
+  - [ ] **13.1b Enregistrement continu envoyé par morceaux** (plan issu de 13.1a) : navigateur : UN `MediaRecorder`
+    pour toute la consultation, timeslice 1 s, `audioBitsPerSecond: 32000` ; fragments regroupés et envoyés toutes
+    les ~30 s (numéro de fragment ; renvoi sans doublon : un numéro déjà reçu est ignoré). Serveur : flux chiffré par
+    consultation (en-tête WebM + fragments dans l'ordre ; un nouveau « segment » avec son propre en-tête à chaque
+    redémarrage de l'enregistreur) ; le worker décode le nouvel audio et transcrit jusqu'au DERNIER SILENCE (VAD) :
+    jamais de mot coupé ni de texte en double, la fin attend le morceau suivant ; texte ajouté dans l'ordre ; audio
+    effacé une fois transcrit. Langue détectée par morceau ; si sa probabilité est basse (< ~0,9 : morceau mêlé),
+    re-transcription passage par passage (plus lente, seulement pour ces morceaux). Mesurer le décodage d'1 h d'Opus.
+    Consentement inchangé ; tests (faux Whisper, fragments en double / manquant / dans le désordre).
   - [ ] **13.1c Coupure = rien de perdu** : micro coupé, réseau perdu, onglet fermé, PC en veille → alerte visible
-    et sonore au médecin, bouton « Reprendre » qui continue la MÊME consultation ; morceaux pas encore envoyés gardés
-    dans le navigateur (IndexedDB) puis renvoyés ; à la réouverture, « consultation en cours — reprendre » ; écran
-    gardé allumé pendant l'enregistrement (Wake Lock) si possible ; durée affichée, arrêt propre à 1 h (limite).
+    et sonore au médecin, bouton « Reprendre » qui continue la MÊME consultation (nouveau segment, voir 13.1b) ;
+    fragments pas encore envoyés gardés dans le navigateur (IndexedDB) puis renvoyés ; à la réouverture,
+    « consultation en cours — reprendre » ; écran gardé allumé pendant l'enregistrement (Wake Lock) si possible ;
+    durée affichée, arrêt propre à 1 h (limite).
   - [ ] **13.1d Notes en direct** : toutes les 2–3 min, Claude lit le nouveau texte et met à jour les « points
     importants » (motif, symptômes, médicaments cités, allergies, examens, décisions), affichés discrètement pendant
     la consultation ; chaque point appuyé sur une citation vérifiée (`check_grounding`), rien d'inventé.
+    Conversation qui ne fait que s'allonger (cache), Claude ne renvoie que les nouveaux points. ✋ **Avant de
+    commencer : le propriétaire choisit le modèle des notes** (coûts mesurés en 13.1a : Opus / Sonnet / Haiku).
   - [ ] **13.1e Fin de consultation** : compte-rendu + ordonnance faits à partir de la transcription COMPLÈTE (comme
-    aujourd'hui, même prompt et mêmes contrôles), prêts en quelques secondes ; transcription d'1 h vérifiée
-    (taille envoyée à Claude, `max_tokens` 16 000 réflexion comprise, `stop_reason == "max_tokens"` traité).
+    aujourd'hui, même prompt et mêmes contrôles), prêts en quelques secondes (dernier morceau ~13 s + Claude) ;
+    transcription d'1 h vérifiée (~28 000 tokens en hébreu envoyés à Claude, `max_tokens` 16 000 réflexion
+    comprise, `stop_reason == "max_tokens"` traité).
   - [ ] **13.1f Éval payante d'une consultation d'1 h** (plusieurs sujets, médicaments, langues mêlées, une coupure
     au milieu) : tout est-il résumé, rien d'inventé ? Coût annoncé AVANT (le propriétaire vérifie son solde).
 - [ ] **13.2 Israël seulement : inventaire et plan** (D1, aucun code) : tout ce qui n'existe que pour la France —

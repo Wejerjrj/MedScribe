@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **éval payante de Zikaron** (~0,50 $ par passage, accord du propriétaire attendu), puis **12.15** (PDF de vente final en hébreu et anglais) ; 12.14 codée (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic) ; 12.13 faite
+**Prochaine étape** : **12.15** (PDF de vente final en hébreu et anglais) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -534,7 +534,7 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   téléphone, le bandeau des archives prend deux lignes ; le filtre ne cherche que ce qui est affiché (la recherche
   intelligente sera Zikaron, 12.14). **Défaut vu** : le PDF de vente annonce encore « Un nouveau design » dans « En
   préparation » alors qu'il est fait (12.12b-c) → à corriger en 12.15.
-- [ ] **12.14 Zikaron, l'agent des archives (R4).** Recherche dans les archives (« les consultations du jeudi 11 »,
+- [x] **12.14 Zikaron, l'agent des archives (R4).** Recherche dans les archives (« les consultations du jeudi 11 »,
   « celles de Pierre Parriet ») ; Jarvis n'y a pas accès ; éval payante (coût annoncé).
   **Choix du propriétaire (18/10)** : un bloc « Demander à Zikaron » en haut de l'accueil des Archives (pas une bulle
   comme Jarvis) ; Zikaron peut **proposer** de restaurer un patient ou une consultation, rien ne se fait sans le clic
@@ -554,7 +554,7 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   trouvés par la dernière recherche (tirées du résultat de l'outil, jamais du texte de l'IA), carte de confirmation ;
   textes dans les 6 langues ; aperçu. (d) Éval `evals/zikaron_eval.py` (vraie API, payante : coût annoncé avant) et
   ses tests (`tests/test_zikaron_eval.py`). (e) PDF de vente : Zikaron sort de « En préparation ».
-  *Code fait le 18/10* (éval payante pas encore lancée : accord du propriétaire attendu, ~0,50 $ par passage) :
+  *Fait le 18/10* :
   `app/zikaron.py` (4 outils, règles fixes, 5 tours au plus, langue du médecin), `app/routers/zikaron.py`
   (`POST /api/archives/zikaron`, limite 30 messages/min, fuseau inconnu → 422 avant tout appel). Recherche : nom
   (`filtre_nom`), période, jour de la semaine + jour du mois, mots sans accents dans motif / diagnostic / symptômes /
@@ -574,6 +574,12 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   10 tests (`tests/test_zikaron_eval.py`, dont un faux négatif corrigé : noms latins dans une réponse en hébreu).
   34 tests `tests/test_zikaron.py` (rouges avant le code) ; **1717 tests**. Limite : la recherche déchiffre les
   consultations archivées candidates en Python (bornée par les filtres nom / dates faits par la base).
+  **Éval (vraie API, 2 passages, accord du propriétaire) : 24/26 (92 %), coût réel 0,25 $** (estimé ~1 $ : le cache
+  de prompt a joué, ~0,01 $ par message, 2,7 appels à Claude par message). 12 scénarios sur 13 à 100 %. Les 2 échecs
+  (« homonymes ») venaient surtout du SCÉNARIO : « Ouvre le dossier de M. Martin » désignait un homme, et Zikaron a
+  ouvert Paul Martin en signalant Lucie Martin (il a toutefois déduit le sexe du prénom, non renseigné ; sans gravité :
+  page en lecture seule). Scénario corrigé (« Ouvre le dossier de Martin. »), rejoué 2 fois avec accord : 2/2, il
+  demande lequel (0,01 $). `evals/zikaron_results.json` = les 26 messages complets.
 - [ ] **12.15 PDF de vente final** en hébreu (et anglais), avec les captures du nouveau design. Ajouter un test qui
   refuse une page qui déborde (contenu qui passe sous le pied de page : vu le 18/10 en 12.10d, aucun test ne l'a vu).
   Retirer « Un nouveau design » de « En préparation » (fait en 12.12b-c ; vu en 12.13) et la ligne correspondante de

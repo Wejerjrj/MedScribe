@@ -72,7 +72,8 @@ Ce que fait l'application, et où :
   lire, ouvrir, proposer une restauration → carte « Restaurer » ; seul le clic appelle les routes `restore`). Il ne
   voit que les archives de CE médecin, n'écrit rien ; règles `ZIKARON_REGLES` fixes (cache) ; cartes cliquables =
   résultat de la dernière recherche (`resultats`), jamais le texte de l'IA. Aucun outil commun avec Jarvis (test).
-  Éval : `evals/zikaron_eval.py` (vérificateur testé par `tests/test_zikaron_eval.py`).
+  Éval : `evals/zikaron_eval.py` (13 scénarios, 24/26 le 18/10 puis homonymes corrigé 2/2 ; ~0,01 $ par message ;
+  vérificateur testé par `tests/test_zikaron_eval.py`).
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, un texte juridique par pays du cabinet
   `TEXTES` (hébreu en Israël, français en France, étape 12.11), phrase donnée à l'écran par `/api/config`,

@@ -127,7 +127,7 @@ def test_audio_worker_works_in_the_doctor_language(client, auth, patient, monkey
     """Tâche de fond (audio) : la langue du médecin arrive jusqu'à l'IA, et une erreur s'affiche dans sa langue."""
     recu = []
 
-    def panne(path, prefs=None, langue="fr"):
+    def panne(path, prefs=None, langue="fr", pays="FR"):
         recu.append(langue)
         raise RuntimeError("panne")
 

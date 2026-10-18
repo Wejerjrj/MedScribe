@@ -3,6 +3,7 @@
 from dataclasses import asdict, dataclass
 
 from app.llm import _norm, check_grounding, medicament_entendu
+from app.routers.medicaments import est_medicament_valide
 from app.schemas import Extraction
 
 
@@ -18,6 +19,7 @@ class CaseScore:
     grounding_warnings: int
     ok: bool
     langue_ok: bool = True  # langue parlée bien reconnue (cas « langue_attendue », étape 11.9)
+    hors_base: int = 0  # médicaments absents de la base du pays du cabinet (exigé à 0 pour un cabinet israélien)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -52,15 +54,18 @@ def score_case(case: dict, ex: Extraction) -> CaseScore:
         symptom_recall=_recall(exp["symptoms"], ex.compte_rendu.symptomes + [ex.compte_rendu.motif_consultation]),
         forbidden_symptoms=_hits(forb["symptoms"], ex.compte_rendu.symptomes),
         exam_recall=_recall(exp["exams"], ex.ordonnance.examens_a_realiser),
-        grounding_warnings=len(check_grounding(avec_transcription)),
+        grounding_warnings=len(check_grounding(avec_transcription, case.get("pays", "FR"))),
         ok=False,
         langue_ok=case.get("langue_attendue") in (None, ex.langue_source),
+        hors_base=sum(1 for m in meds if not est_medicament_valide(m, case.get("pays", "FR"))),
     )
     # Un cas est réussi s'il ne manque rien d'attendu ET n'invente rien d'interdit.
     # Préférence de style « télégraphique » : le motif doit être court (sinon la préférence n'est pas appliquée).
     style_ok = len(ex.compte_rendu.motif_consultation) <= exp.get("motif_max_chars", 10**9)
     s.ok = (s.med_recall == 1 and s.exam_recall == 1 and s.symptom_recall == 1 and style_ok and s.langue_ok
-            and s.forbidden_meds == 0 and s.forbidden_symptoms == 0 and s.hallucinated_meds == 0)
+            and s.forbidden_meds == 0 and s.forbidden_symptoms == 0 and s.hallucinated_meds == 0
+            # Cabinet israélien (étape 12.10) : le but est un nom du registre, sinon le médecin voit une alerte.
+            and (case.get("pays") != "IL" or s.hors_base == 0))
     return s
 
 

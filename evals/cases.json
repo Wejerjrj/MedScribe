@@ -244,5 +244,135 @@
       "meds": [],
       "symptoms": []
     }
+  },
+  {
+    "id": "israel-marques-medecin-hebreu",
+    "note": "12.10 : cabinet israélien, médecin en hébreu, marques dites en hébreu : écrites en lettres latines comme dans le registre (Acamol, Optalgin) ; fièvre niée.",
+    "langue": "he",
+    "pays": "IL",
+    "langue_attendue": "he",
+    "transcription": "שלום דוקטור. יש לי כאב ראש חזק כבר יומיים ואני מרגישה חלשה. חום? לא, אין לי חום. בואי נבדוק. לחץ הדם תקין, הבדיקה הנוירולוגית תקינה. זה כנראה כאב ראש מתחי. אני רושם לך אקמול חמש מאות מיליגרם עד ארבע פעמים ביום, ואם זה לא עוזר, אופטלגין חמש מאות מיליגרם עד שלוש פעמים ביום.",
+    "expected": {
+      "meds": [
+        "acamol",
+        "optalgin"
+      ],
+      "symptoms": [
+        "כאב ראש|כאבי ראש"
+      ],
+      "exams": []
+    },
+    "forbidden": {
+      "meds": [
+        "אקמול",
+        "אופטלגין"
+      ],
+      "symptoms": [
+        "חום"
+      ]
+    }
+  },
+  {
+    "id": "israel-molecule-hebreu",
+    "note": "12.10 : molécule dite en hébreu (אמוקסיצילין) : nom anglais du registre (Amoxicillin), jamais la forme française ni l'hébreu.",
+    "langue": "he",
+    "pays": "IL",
+    "langue_attendue": "he",
+    "transcription": "הילד משתעל כבר חמישה ימים ויש לו חום של שלושים ותשע. מאתמול כואבת לו האוזן הימנית. בוא נסתכל. יש דלקת באוזן התיכונה מימין. אני נותן לו אמוקסיצילין סירופ, מאתיים חמישים מיליגרם לחמישה מיליליטר, שבעה מיליליטר שלוש פעמים ביום לעשרה ימים.",
+    "expected": {
+      "meds": [
+        "amoxicillin"
+      ],
+      "symptoms": [
+        "שיעול|משתעל",
+        "חום",
+        "אוזן"
+      ],
+      "exams": []
+    },
+    "forbidden": {
+      "meds": [
+        "amoxicilline",
+        "אמוקסיצילין"
+      ],
+      "symptoms": []
+    }
+  },
+  {
+    "id": "israel-medecin-francophone",
+    "note": "12.10 : cabinet israélien, médecin francophone, patiente en hébreu : compte-rendu en français, marques du registre (Moxypen, Nurofen), jamais traduites en molécule française.",
+    "langue": "fr",
+    "pays": "IL",
+    "langue_attendue": "he",
+    "transcription": "שלום דוקטור. כואב לי מאוד בגרון כבר שלושה ימים ויש לי חום של שלושים ושמונה וחצי. קשה לי לבלוע. בואי נראה. השקדים נפוחים ויש עליהם מוגלה, זו דלקת גרון חיידקית. אני רושם לך מוקסיפן חמש מאות מיליגרם שלוש פעמים ביום לעשרה ימים, ונורופן מאתיים מיליגרם אם כואב, עד שלוש פעמים ביום.",
+    "expected": {
+      "meds": [
+        "moxypen",
+        "nurofen"
+      ],
+      "symptoms": [
+        "gorge",
+        "fievre"
+      ],
+      "exams": []
+    },
+    "forbidden": {
+      "meds": [
+        "amoxicilline",
+        "ibuprofene"
+      ],
+      "symptoms": []
+    }
+  },
+  {
+    "id": "israel-consultation-en-francais",
+    "note": "12.10 : consultation en français dans un cabinet israélien : marque israélienne (Eltroxin), jamais la marque française (Levothyrox).",
+    "langue": "fr",
+    "pays": "IL",
+    "langue_attendue": "fr",
+    "transcription": "Bonjour docteur. Je suis fatiguée tout le temps et j'ai pris quatre kilos en deux mois. Vos analyses montrent une TSH élevée, à 9 : c'est une hypothyroïdie. Je vous prescris de l'Eltroxin 50 microgrammes, un comprimé le matin à jeun. On refera une TSH dans six semaines.",
+    "expected": {
+      "meds": [
+        "eltroxin"
+      ],
+      "symptoms": [
+        "fatigue",
+        "poids|kilo"
+      ],
+      "exams": [
+        "tsh"
+      ]
+    },
+    "forbidden": {
+      "meds": [
+        "levothyrox"
+      ],
+      "symptoms": []
+    }
+  },
+  {
+    "id": "israel-molecule-en-francais",
+    "note": "12.10 : molécules dites en français dans un cabinet israélien : noms anglais du registre (Amoxicillin, Paracetamol).",
+    "langue": "fr",
+    "pays": "IL",
+    "langue_attendue": "fr",
+    "transcription": "Bonjour docteur. J'ai mal au visage et le nez bouché depuis dix jours, avec un écoulement jaune. Je vais vous examiner. Les sinus sont douloureux à la pression : c'est une sinusite. Je vous prescris de l'amoxicilline 1 g deux fois par jour pendant sept jours, et du paracétamol 1 g si vous avez mal, jusqu'à trois fois par jour.",
+    "expected": {
+      "meds": [
+        "amoxicillin",
+        "paracetamol"
+      ],
+      "symptoms": [
+        "visage|facia|sinus",
+        "nez|nasal"
+      ],
+      "exams": []
+    },
+    "forbidden": {
+      "meds": [
+        "amoxicilline"
+      ],
+      "symptoms": []
+    }
   }
 ]

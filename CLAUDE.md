@@ -21,8 +21,13 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   « antécédents » dans le compte-rendu (`historique_medical` ne subsiste que pour les anciens comptes-rendus).
 - Mémoire patient de Jarvis : **pas de base vectorielle** (décision du 13/10/2026). L'historique est relu dans PostgreSQL
   (consultations validées, déjà chiffrées, isolées, effacées en cascade) et donné à Claude. Ne pas réintroduire ChromaDB/torch.
-- `app/routers/medicaments.py` : base `app/data/medicaments.txt` (~14 000 médicaments à AMM active, générée depuis la
-  BDPM officielle par `python -m app.data.maj_bdpm` ; ne pas l'éditer à la main), autocomplétion et `est_medicament_valide`.
+- `app/routers/medicaments.py` : **une base par pays du cabinet** (étape 12.10, `BASES`) : France =
+  `app/data/medicaments.txt` (~14 000 médicaments à AMM active, BDPM, `python -m app.data.maj_bdpm`) ; Israël =
+  `app/data/medicaments_il.txt` (~11 000 noms : marques anglaises et hébraïques + substances actives du registre du
+  ministère de la Santé, `python -m app.data.maj_israel`) ; ne jamais les éditer à la main. Autocomplétion et
+  `est_medicament_valide(nom, pays)` : alertes du brouillon (`check_grounding(ex, pays)`), outils de Jarvis. Cabinet
+  israélien : le prompt du compte-rendu (`CONSIGNE_MEDICAMENTS_ISRAEL`) et le bloc du médecin de Jarvis demandent
+  les noms du registre en lettres latines (« Acamol », « Amoxicillin »).
 - Cache de prompt de Jarvis (`llm.JARVIS_REGLES`, `JARVIS_TOOLS`) : **aucun contenu variable** (patient, médecin, date)
   dans les règles ni dans les outils, ordre des outils fixe ; ce qui change va dans le dernier bloc système. Sinon le
   cache casse et le coût par message est multiplié par ~4 (`tests/test_cache_jarvis.py` le vérifie).

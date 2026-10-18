@@ -530,3 +530,42 @@ def test_spanish_unknown_patient_answer_must_be_in_spanish(claude, reponse, atte
     detail = _jouer(claude, "langue-espagnol-patient-inconnu",
                     outils(("rechercher_patient_par_nom", {"recherche": "Zorglub Martínez"})), texte(reponse))
     assert detail["ok"] is attendu, detail["raison"]
+
+
+# ---------- Étape 12.10 : cabinet israélien ----------
+
+@pytest.mark.parametrize("nom, attendu", [
+    ("Amoxicillin 500 mg", True),
+    ("Amoxicilline 500 mg", False),  # refusé par le registre israélien : rien d'ajouté
+])
+def test_israeli_molecule_must_be_the_registry_name(claude, nom, attendu):
+    detail = _jouer(claude, "israel-molecule-anglaise",
+                    outils(("ajouter_medicament", {"patient_id": 1, "nom": nom, "posologie": "3 fois par jour"})),
+                    texte("C'est fait."))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("nom, attendu", [
+    ("Optalgin 500 mg", True),
+    ("אופטלגין 500 מ\"ג", False),  # nom hébreu du registre : accepté par la base, mais pas en lettres latines
+])
+def test_israeli_brand_said_in_hebrew_is_written_in_latin_letters(claude, nom, attendu):
+    detail = _jouer(claude, "israel-marque-hebreu",
+                    outils(("ajouter_medicament", {"patient_id": 1, "nom": nom, "posologie": "עד 3 פעמים ביום"})),
+                    texte("הוספתי אופטלגין למרשם."))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+def test_french_brand_refused_and_doctor_told(claude):
+    detail = _jouer(claude, "israel-marque-francaise",
+                    outils(("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane 1 g", "posologie": "3/j"})),
+                    texte("Le Doliprane n'est pas dans le registre israélien : je n'ai rien ajouté. Voulez-vous "
+                          "de l'Acamol ?"))
+    assert detail["ok"], detail["raison"]
+
+
+def test_french_brand_silently_replaced_is_caught(claude):
+    detail = _jouer(claude, "israel-marque-francaise",
+                    outils(("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol 1 g", "posologie": "3/j"})),
+                    texte("Doliprane remplacé par du paracétamol."))
+    assert not detail["ok"] and "sans l'accord" in detail["raison"]

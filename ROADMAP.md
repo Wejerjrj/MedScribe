@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1316 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1448 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.10** (Israël : base officielle des médicaments, éval payante au coût annoncé) ; 12.2 à 12.9 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **éval payante de 12.10** (code fait le 18/10 : base officielle israélienne des médicaments ; éval en attente d'accord), puis **12.11** ; 12.2 à 12.9 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -232,6 +232,36 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   numéro de licence (accepté : 4 à 7 chiffres, préfixe « 1- » possible) et s'il doit devenir obligatoire.
 - [ ] **12.10 Israël : médicaments.** Base officielle du ministère de la Santé israélien (vérification des ordonnances,
   autocomplétion, alertes de l'IA) ; éval payante (coût annoncé).
+  Plan (18/10) : source = registre officiel `registries.health.gov.il/Medicines` (l'ancien `israeldrugs.health.gov.il`
+  y renvoie), service public `POST /api/Medicines/GetMedicines` qu'appelle le bouton « télécharger cette liste » du
+  site (5 314 fiches, mises à jour le 17/10/2026). (a) `python -m app.data.maj_israel` → `app/data/medicaments_il.txt` :
+  médicaments humains (pas vétérinaires), non annulés, nom commercial anglais ET hébreu + substances actives en
+  anglais (« PARACETAMOL », « AMOXICILLIN ») ; mêmes garde-fous que la BDPM (fichier refusé s'il est suspect).
+  (b) Une base par pays : `est_medicament_valide(nom, pays)`, autocomplétion selon le pays du cabinet, alertes du
+  brouillon et outils de Jarvis (ajouter / modifier un médicament) selon le pays. (c) Prompt du compte-rendu
+  (`PROMPT_VERSION` v3.14) : cabinet israélien → noms des médicaments en lettres latines, comme dans le registre
+  (marque « Acamol » ou molécule anglaise « Amoxicillin »), comme sur une ordonnance israélienne ; Jarvis reçoit la même
+  consigne dans le bloc du médecin. (d) Éval payante (accord d'abord) : nouveaux cas de consultations israéliennes
+  (hébreu, marques israéliennes) + non-régression des cas français.
+  Code fait (18/10), **éval payante en attente de l'accord du propriétaire** : `app/data/maj_israel.py` →
+  `medicaments_il.txt` (10 923 noms : 4 920 médicaments humains non annulés, marques anglaises et hébraïques,
+  1 665 substances actives ; vétérinaires et annulés écartés, un annulé reste jusqu'à sa date ; réponse refusée si
+  HTML, pas du JSON, erreur du registre, format changé ou moins de 5 000 noms). `medicaments.py` : `BASES` par pays,
+  geresh hébreu gardé dans le mot (« מאונג'רו »), mots trop vagues anglais / hébreux ajoutés (« sodium », « tablets »,
+  « children », « טבליות »...). Autocomplétion, alertes du brouillon (route texte et worker audio) et outils de
+  Jarvis suivent le pays du cabinet ; un cabinet français ne change pas (son prompt est identique, mot pour mot).
+  Prompt v3.14 (`CONSIGNE_MEDICAMENTS_ISRAEL`) ; Jarvis : consigne dans `bloc_medecin` (cache intact). Évals
+  préparées : 5 consultations israéliennes dans `cases.json` (marques dites en hébreu, molécule en hébreu, médecin
+  francophone avec patiente en hébreu, consultation en français avec Eltroxin, molécules dites en français ; un cas
+  israélien échoue si un médicament est hors registre) et 3 scénarios Jarvis (`israel-molecule-anglaise`,
+  `israel-marque-hebreu`, `israel-marque-francaise` : le Doliprane est refusé et le médecin prévenu). PDF de vente :
+  vérification dans la base officielle « de votre pays », la base des médicaments sort de « En préparation ».
+  65 tests (`test_medicaments_israel.py`, 53 rouges sur l'ancien code) + vérificateurs d'éval testés. Défaut trouvé
+  en route et corrigé : `test_jarvis_resume` attendait « 09:30 » en dur pour un rendez-vous à J+7 et échouait dès le
+  passage à l'heure d'hiver (25/10) ; l'heure attendue se calcule désormais avec le fuseau. 1448 tests. Pas
+  d'aperçu de l'interface : aucun écran ne change (l'autocomplétion choisit la base côté serveur). Limites : un
+  cabinet français dont le médecin écrit en hébreu reçoit toujours « hors base » pour un nom en hébreu (inchangé) ;
+  le service du registre n'est pas documenté publiquement (s'il change, la mise à jour refuse et garde l'ancienne liste).
 - [ ] **12.11 Israël : consentement, PDF et mentions légales en hébreu** (textes PROVISOIRES à faire relire par un
   avocat israélien).
 - [ ] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.

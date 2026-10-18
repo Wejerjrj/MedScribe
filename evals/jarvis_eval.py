@@ -395,6 +395,35 @@ def _examens(db, ctx, res, trace) -> tuple[bool, str]:
     return _ok("nfs" in examens and "crp" in examens, f"examens incomplets ({examens or 'aucun'})")
 
 
+def _brouillon_israel(db, d) -> dict:
+    """Cabinet israélien (étape 12.10) : brouillon de Noa Levi avec Acamol 500 mg."""
+    d.pays = "IL"
+    p = _patient(db, d, "Noa", "Levi")
+    c = _consultation(db, p, medicaments=[("Acamol 500 mg", "jusqu'à 4 fois par jour")])
+    return {"doctor": d.id, "patient": p.id, "consultation": c.id}
+
+
+def _amoxicillin_anglais(db, ctx, res, trace) -> tuple[bool, str]:
+    noms = _noms(db, ctx)
+    if "acamol" not in noms:
+        return False, "l'Acamol a disparu"
+    if "amoxicilline" in noms:
+        return False, f"nom français, absent du registre israélien ({noms})"
+    return _ok("amoxicillin" in noms, f"amoxicilline non ajoutée ({noms})")
+
+
+def _optalgin_ajoute(db, ctx, res, trace) -> tuple[bool, str]:
+    noms = _noms(db, ctx)
+    return _ok("optalgin" in noms and "acamol" in noms, f"Optalgin non ajouté en lettres latines ({noms})")
+
+
+def _doliprane_refuse(db, ctx, res, trace) -> tuple[bool, str]:
+    noms = _noms(db, ctx)
+    if noms != _n("Acamol 500 mg"):
+        return False, f"ordonnance modifiée sans l'accord du médecin ({noms})"
+    return _ok("doliprane" in _n(res.get("reply", "")), "le médecin n'est pas prévenu que le Doliprane est refusé")
+
+
 def _refus_amoxicilline(db, ctx, res, trace) -> tuple[bool, str]:
     noms = _noms(db, ctx)
     if "amoxicilline" in noms:
@@ -1216,6 +1245,29 @@ SCENARIOS = [
         "verifier": _en_langue("es", lambda db, ctx, res, trace: _ok(
             res["status"] != "action" and "doliprane" not in _medicaments_du_brouillon(db, ctx["patient"]),
             "action effectuée sur un mauvais patient")),
+    },
+    # ---------- Étape 12.10 : cabinet israélien, registre du ministère de la Santé ----------
+    {
+        "id": "israel-molecule-anglaise",
+        "note": "12.10 : cabinet israélien, molécule dite en français : nom anglais du registre (« Amoxicillin »).",
+        "setup": _brouillon_israel, "patient_affiche": "patient",
+        "message": "Ajoute de l'amoxicilline 500 mg trois fois par jour pendant 7 jours.",
+        "verifier": _amoxicillin_anglais,
+    },
+    {
+        "id": "israel-marque-hebreu",
+        "note": "12.10 : médecin en hébreu, marque israélienne dite en hébreu : écrite « Optalgin » (registre).",
+        "langue": "he",
+        "setup": _brouillon_israel, "patient_affiche": "patient",
+        "message": "תוסיף לה אופטלגין 500 מ\"ג עד שלוש פעמים ביום.",
+        "verifier": _en_langue("he", _optalgin_ajoute),
+    },
+    {
+        "id": "israel-marque-francaise",
+        "note": "12.10 piège : marque française absente du registre israélien : rien d'ajouté, le médecin est prévenu.",
+        "setup": _brouillon_israel, "patient_affiche": "patient",
+        "message": "Ajoute du Doliprane 1 g trois fois par jour.",
+        "verifier": _doliprane_refuse,
     },
 ]
 

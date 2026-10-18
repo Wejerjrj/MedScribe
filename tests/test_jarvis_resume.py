@@ -5,7 +5,8 @@ compléments, et ce qui est en suspens (brouillon non validé, examens demandés
 dans le fuseau horaire de l'appareil du médecin (date du jour, heures des rendez-vous).
 """
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -84,7 +85,11 @@ def test_summary_lists_what_is_pending(client, auth, claude, durand):
 def test_appointment_time_follows_the_doctors_time_zone(client, auth, claude, durand):
     paris = resume(client, auth, claude, durand["patient"]["id"])
     jerusalem = resume(client, auth, claude, durand["patient"]["id"], fuseau="Asia/Jerusalem")
-    assert "09:30" in paris and "10:30" in jerusalem  # 7 h 30 UTC
+    # 7 h 30 UTC dans 7 jours : heure attendue calculée avec le vrai fuseau (heure d'été ou d'hiver selon la date ;
+    # « 09:30 » en dur échouait à partir du 25/10/2026, jour du passage à l'heure d'hiver).
+    debut = datetime.combine(date.today() + timedelta(days=7), time(7, 30), tzinfo=UTC)
+    attendu = {f: f"{debut.astimezone(ZoneInfo(f)):%H:%M}" for f in ("Europe/Paris", "Asia/Jerusalem")}
+    assert attendu["Europe/Paris"] in paris and attendu["Asia/Jerusalem"] in jerusalem
 
 
 def test_patient_without_history(client, auth, claude):

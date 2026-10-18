@@ -40,14 +40,15 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
         # Langue du médecin (étape 11.9) : compte-rendu, alertes et messages d'erreur de cette tâche de fond.
         doctor = db.get(Doctor, doctor_id)  # ses préférences de rédaction s'appliquent au compte-rendu
         langue = (doctor.langue if doctor else None) or "fr"
+        pays = (doctor.pays if doctor else None) or "FR"  # base des médicaments du cabinet (étape 12.10)
         jeton = langue_courante.set(langue)
         try:
-            ex = llm.extract_from_audio(tmp_path, doctor.prompt_personnalise if doctor else None, langue)
+            ex = llm.extract_from_audio(tmp_path, doctor.prompt_personnalise if doctor else None, langue, pays)
 
             c = db.get(Consultation, cid)
             if c is None or c.status != "processing":
                 return
-            remplir_brouillon(c, ex, llm.dossier_medical(c.patient), langue)
+            remplir_brouillon(c, ex, llm.dossier_medical(c.patient), langue, pays)
 
             audit.log(db, doctor_id, "process_audio", "consultation", c.id)
             db.commit()

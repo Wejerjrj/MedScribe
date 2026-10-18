@@ -310,7 +310,7 @@ def _arguments_invalides(nom: str, args) -> str | None:
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.13"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.14"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
 
@@ -399,12 +399,23 @@ def bloc_medecin(medecin) -> str:
         "celles du patient telles quelles : « Je soussigné(e), Docteur ... », « Fait à <ville>, le <date du jour> ». "
         "Ne laisse JAMAIS de crochets à compléter pour une information connue ; seulement pour une information "
         "absente (« non renseigné ») ou que seul le médecin peut fournir (ex : durée de l'arrêt)."
+        + (MEDICAMENTS_ISRAEL_JARVIS if m.pays == "IL" else "")
     )
 
 
-def build_system_prompt(preferences: str | None = None, langue: str = LANGUE_DEFAUT) -> str:
+# Cabinet israélien (étape 12.10) : dans le bloc du médecin, jamais dans JARVIS_REGLES (communes, cache partagé).
+MEDICAMENTS_ISRAEL_JARVIS = (
+    "\nCabinet en Israël : les médicaments sont vérifiés dans le registre du ministère de la Santé israélien. Écris "
+    "leur nom en lettres latines, comme dans ce registre et sur une ordonnance israélienne : la marque dite par le "
+    "médecin (« Acamol », « Optalgin », « Moxypen ») ou la molécule en anglais (« Paracetamol », « Amoxicillin »), "
+    "même si le médecin l'a dite en hébreu ou en français."
+)
+
+
+def build_system_prompt(preferences: str | None = None, langue: str = LANGUE_DEFAUT, pays: str = "FR") -> str:
     """Consignes du compte-rendu. Étape 11.9 : rédigé dans la langue du MÉDECIN, quelle que soit la langue parlée
-    pendant la consultation (les citations restent dans la langue d'origine : elles prouvent ce qui a été dit)."""
+    pendant la consultation (les citations restent dans la langue d'origine : elles prouvent ce qui a été dit).
+    Étape 12.10 : dans un cabinet israélien, médicaments nommés comme dans le registre du ministère de la Santé."""
     ns = _not_specified(langue)
     sortie = NOMS_EN_ANGLAIS.get(langue, NOMS_EN_ANGLAIS[LANGUE_DEFAUT]).upper()
     base = f"""You are a medical documentation assistant. You produce a DRAFT clinical report that a physician will review.
@@ -443,7 +454,19 @@ SPEECH-TO-TEXT NOISE (CRITICAL)
   "קאקי" = stool). Sound the words out to work out the symptom that was really said before writing it up.
 - NEVER add a symptom (sweating, skin discoloration, ...) that is not really present in the speech.
 """
-    return base + bloc_preferences(preferences)
+    return base + (CONSIGNE_MEDICAMENTS_ISRAEL if pays == "IL" else "") + bloc_preferences(preferences)
+
+
+# Cabinet israélien (étape 12.10) : les noms sont vérifiés dans le registre du ministère de la Santé (lettres latines :
+# marque ou molécule en anglais, comme sur une ordonnance israélienne). « Amoxicilline » ou « אמוקסיצילין » n'y sont pas.
+CONSIGNE_MEDICAMENTS_ISRAEL = """
+ISRAELI PRACTICE: DRUG NAMES
+- This practice is in Israel. Write every drug name in "medicaments" in Latin letters, exactly as it appears in the
+  Israeli Ministry of Health drug registry, as on an Israeli prescription: the brand that was said ("Acamol",
+  "Optalgin", "Moxypen", "Augmentin") or, if only the molecule was said, its English international name
+  ("Paracetamol", "Amoxicillin", "Ibuprofen"). Do this even when the report is written in Hebrew, French or another
+  language, and even when the drug was said in Hebrew. Never translate a brand into a molecule or the reverse.
+"""
 
 
 class LLMExtraction(BaseModel):
@@ -512,8 +535,9 @@ def _norm(s: str) -> str:
     return re.sub(r"[\W_]+", " ", s).strip()
 
 
-def check_grounding(ex: Extraction) -> list[str]:
-    """Alertes affichées en marge du brouillon, dans la langue de la requête (celle du médecin : brouillon.py)."""
+def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
+    """Alertes affichées en marge du brouillon, dans la langue de la requête (celle du médecin : brouillon.py).
+    Médicaments vérifiés dans la base officielle du pays du cabinet (étape 12.10)."""
     padded = f" {_norm(ex.transcription)} "
     warnings: list[str] = []
     if not ex.extraits:
@@ -528,7 +552,7 @@ def check_grounding(ex: Extraction) -> list[str]:
         warnings.append(traduire("serveur.alerte_diagnostic_sans_citation"))
     for m in ex.ordonnance.medicaments:
         entendu = medicament_entendu(ex, m.nom)
-        if not est_medicament_valide(m.nom):
+        if not est_medicament_valide(m.nom, pays):
             # Deux situations très différentes pour le médecin : une invention de l'IA (grave) ou un nom réellement
             # prononcé mais absent de la base (orthographe, produit sans AMM, conseil sans nom de produit).
             warnings.append(traduire("serveur.alerte_medicament_hors_base" if entendu
@@ -645,7 +669,7 @@ def _parse(raw: str, transcription: str) -> Extraction:
 
 
 def _generate_json_claude(transcription: str, preferences: str | None = None,
-                          langue: str = LANGUE_DEFAUT) -> tuple[str, str, dict]:
+                          langue: str = LANGUE_DEFAUT, pays: str = "FR") -> tuple[str, str, dict]:
     """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli, tokens consommés)."""
     log.info("Appel à Claude (extraction)...")
     resp = _ask_claude(
@@ -655,7 +679,7 @@ def _generate_json_claude(transcription: str, preferences: str | None = None,
             # Sortie structurée : l'API garantit un JSON conforme au schéma (plus besoin de le demander ni de le nettoyer).
             "format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA},
         },
-        system=build_system_prompt(preferences, langue),
+        system=build_system_prompt(preferences, langue, pays),
         messages=[{"role": "user", "content": f"Transcription:\n{transcription}"}],
     )
     if resp.stop_reason == "max_tokens":
@@ -664,26 +688,29 @@ def _generate_json_claude(transcription: str, preferences: str | None = None,
     return _text(resp), resp.model, usage
 
 
-def extract_from_text(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT) -> Extraction:
-    """Compte-rendu rédigé dans `langue` (celle du médecin), quelle que soit la langue de la transcription."""
+def extract_from_text(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
+                      pays: str = "FR") -> Extraction:
+    """Compte-rendu rédigé dans `langue` (celle du médecin), quelle que soit la langue de la transcription ;
+    médicaments nommés selon le pays du cabinet (`pays`, étape 12.10)."""
     settings = get_settings()
     if settings.llm_backend == "stub":
         return _stub(transcription, langue)
 
-    raw, model, usage = _generate_json_claude(transcription, preferences, langue)
+    raw, model, usage = _generate_json_claude(transcription, preferences, langue, pays)
     ex = _parse(raw, transcription)
     ex._model_used = model
     ex._usage = usage
     return ex
 
 
-def extract_from_audio(path: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT) -> Extraction:
+def extract_from_audio(path: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
+                       pays: str = "FR") -> Extraction:
     if get_settings().llm_backend == "stub":
         return _stub("[Mode démo] Le patient se plaint de maux de tête depuis deux jours.", langue)
     text = transcrire(path)
     if len(text) < 10:
         raise LLMError(traduire("serveur.aucune_parole"), status=422)
-    return extract_from_text(text, preferences, langue)
+    return extract_from_text(text, preferences, langue, pays)
 
 
 def transcrire(path: str) -> str:
@@ -1094,7 +1121,7 @@ def _trouver(liste: list[str], cible: str) -> tuple[int | None, str | None]:
                   "Demande au médecin lequel.")
 
 
-def _modifier_ordonnance(nom: str, args: dict, c, patient) -> _ResultatOutil:
+def _modifier_ordonnance(nom: str, args: dict, c, patient, pays: str = "FR") -> _ResultatOutil:
     """Ordonnance du brouillon (étape 10.3). Copie profonde : sinon SQLAlchemy ne voit pas le changement."""
     od = copy.deepcopy(c.ordonnance or {})
     meds = od.setdefault("medicaments", [])
@@ -1116,7 +1143,7 @@ def _modifier_ordonnance(nom: str, args: dict, c, patient) -> _ResultatOutil:
             if not nouveau_nom and not posologie:
                 return _ResultatOutil("Rien à modifier : indique un nouveau médicament ou une nouvelle posologie.",
                                       erreur=True)
-            if nouveau_nom and not est_medicament_valide(nouveau_nom):
+            if nouveau_nom and not est_medicament_valide(nouveau_nom, pays):
                 return _ResultatOutil(f"Le médicament « {nouveau_nom} » n'existe pas dans la base officielle : "
                                       "demande au médecin de vérifier le nom.", erreur=True)
             ancien = meds[i]["nom"]
@@ -1548,6 +1575,13 @@ def _extrait(texte: str, n: int = 120) -> str:
     return texte if len(texte) <= n else texte[:n - 1] + "…"
 
 
+def _pays_du_cabinet(db, doctor_id: int) -> str:
+    from app.models import Doctor
+
+    medecin = db.get(Doctor, doctor_id)
+    return (medecin.pays if medecin is not None else None) or "FR"
+
+
 def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSEAU) -> _ResultatOutil:
     """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
     from app.models import Consultation, Patient
@@ -1680,7 +1714,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
             "reply": traduire("serveur.jarvis_confirmer_retrait", patient=nom_complet),
             "payload": {"patient_id": patient.id, "patient": nom_complet}})
 
-    if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", "")):
+    pays = _pays_du_cabinet(db, doctor_id)  # base officielle des médicaments de ce pays (étape 12.10)
+    if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", ""), pays):
         return _ResultatOutil(f"Le médicament « {args.get('nom', '')} » n'existe pas dans la base officielle : "
                               "demande au médecin de vérifier le nom.", erreur=True)
 
@@ -1694,7 +1729,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
     # Copies profondes : modifier la liste d'origine rendrait l'ancienne et la nouvelle valeur identiques aux yeux de
     # SQLAlchemy, qui n'écrirait alors rien en base (Jarvis annonçait l'ajout sans l'enregistrer).
     if nom in OUTILS_ORDONNANCE:
-        resultat = _modifier_ordonnance(nom, args, c, patient)
+        resultat = _modifier_ordonnance(nom, args, c, patient, pays)
         if resultat.erreur:
             return resultat
         audit.log(db, doctor_id, f"jarvis_{nom}", "consultation", c.id)

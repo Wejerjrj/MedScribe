@@ -28,9 +28,11 @@ def expirer_si_bloquee(c: Consultation) -> bool:
     return True
 
 
-def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None, langue: str = "fr") -> None:
+def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None, langue: str = "fr",
+                      pays: str = "FR") -> None:
     """Copie le résultat de l'IA dans la consultation (brouillon à relire) et calcule les alertes affichées en marge,
-    dans la langue du médecin (`langue`, étape 11.9) : elles sont enregistrées telles quelles avec la consultation."""
+    dans la langue du médecin (`langue`, étape 11.9) : elles sont enregistrées telles quelles avec la consultation.
+    Médicaments vérifiés dans la base officielle du pays du cabinet (`pays`, étape 12.10)."""
     c.transcription = ex.transcription
     c.compte_rendu = ex.compte_rendu.model_dump()
     c.ordonnance = ex.ordonnance.model_dump()
@@ -38,7 +40,7 @@ def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None, lang
 
     jeton = langue_courante.set(langue)
     try:
-        warnings = llm.check_grounding(ex)
+        warnings = llm.check_grounding(ex, pays)
         # Audit pharmacologique : la prescription comparée au dossier (allergies, antécédents, traitements de fond).
         alerte = llm.audit_pharmacologique(c.ordonnance, dossier or "", langue)
     finally:

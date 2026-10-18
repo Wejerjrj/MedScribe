@@ -21,7 +21,8 @@ from app.config import FUSEAU, get_settings
 from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
 from app.langues import LANGUE_DEFAUT, LANGUES, NOMS_EN_ANGLAIS, NOMS_POUR_JARVIS
-from app.routers.medicaments import est_medicament_valide
+from app.pays import PAYS
+from app.routers.medicaments import est_medicament_valide, marque_etrangere, nom_molecule, substances
 from app.schemas import (
     RESULTATS_MAX,
     TYPES_DOCUMENT,
@@ -408,7 +409,11 @@ MEDICAMENTS_ISRAEL_JARVIS = (
     "\nCabinet en Israël : les médicaments sont vérifiés dans le registre du ministère de la Santé israélien. Écris "
     "leur nom en lettres latines, comme dans ce registre et sur une ordonnance israélienne : la marque dite par le "
     "médecin (« Acamol », « Optalgin », « Moxypen ») ou la molécule en anglais (« Paracetamol », « Amoxicillin »), "
-    "même si le médecin l'a dite en hébreu ou en français."
+    "même si le médecin l'a dite en hébreu ou en français (« amoxicilline » → « Amoxicillin »). Mais ne remplace "
+    "jamais de toi-même une marque d'un autre pays (« Doliprane », vendu en France) par sa molécule ou par une "
+    "marque israélienne : appelle l'outil avec le nom dit par le médecin ; s'il le refuse, il te donne la molécule "
+    "à proposer et un éventuel doublon. N'ajoute rien : dis au médecin que ce médicament n'est pas dans le registre "
+    "israélien, propose-lui la molécule à la même dose en signalant le doublon, et attends son accord."
 )
 
 
@@ -1144,22 +1149,54 @@ def _trouver(liste: list[str], cible: str) -> tuple[int | None, str | None]:
                   "Demande au médecin lequel.")
 
 
-def _alerte_doublon(medicaments: list[dict], nom: str, pays: str) -> str:
+def _alerte_doublon(medicaments: list[dict], nom: str, pays: str, propose: bool = False) -> str:
     """Étape 12.10c : le médicament que Jarvis vient d'écrire contient une molécule déjà sur l'ordonnance. L'écriture
-    est faite (le médecin l'a demandée) ; le résultat de l'outil le dit, pour que Jarvis prévienne le médecin."""
+    est faite (le médecin l'a demandée) ; le résultat de l'outil le dit, pour que Jarvis prévienne le médecin.
+    `propose` (étape 12.10d) : le médicament n'est qu'une proposition, le doublon se dit dans la question."""
+    debut = " ATTENTION, si le médecin accepte : " if propose else " ATTENTION : "
     phrases = []
     for d in doublons.doublons(medicaments, pays):
         if nom not in d.noms:
             continue
         if d.total_mg is None:
-            phrases.append(f" ATTENTION : {d.molecule} en double sur l'ordonnance ({doublons.noms_lies(d)}) ; dose "
-                           "totale par jour impossible à calculer. Préviens clairement le médecin, demande-lui de "
-                           "vérifier la dose totale et propose de retirer l'un des deux.")
+            fin = ("Dis-le-lui dans ta question." if propose else
+                   "Préviens clairement le médecin, demande-lui de vérifier la dose totale et propose de retirer l'un "
+                   "des deux.")
+            phrases.append(f"{debut}{d.molecule} en double sur l'ordonnance ({doublons.noms_lies(d)}) ; dose totale "
+                           f"par jour impossible à calculer. {fin}")
         else:
-            phrases.append(f" ATTENTION : {d.molecule} en double sur l'ordonnance ({doublons.noms_lies(d)}), jusqu'à "
-                           f"{doublons.ecrire_dose(d.total_mg, 'fr')} par jour au total. Préviens clairement le "
-                           "médecin et propose de retirer l'un des deux.")
+            fin = ("Dis-le-lui dans ta question." if propose else
+                   "Préviens clairement le médecin et propose de retirer l'un des deux.")
+            phrases.append(f"{debut}{d.molecule} en double sur l'ordonnance ({doublons.noms_lies(d)}), jusqu'à "
+                           f"{doublons.ecrire_dose(d.total_mg, 'fr')} par jour au total. {fin}")
     return "".join(phrases)
+
+
+def _refus_medicament(nom: str, posologie: str, autres: list[dict], pays: str) -> _ResultatOutil:
+    """Médicament absent de la base officielle du pays du cabinet : rien n'est écrit. Étape 12.10d : une marque d'un
+    autre pays (« Doliprane » en Israël) n'est jamais remplacée sans l'accord du médecin ; le résultat donne à Jarvis
+    la molécule à lui proposer à la même dose et le doublon qu'elle créerait avec le reste de l'ordonnance (`autres`)."""
+    marque = marque_etrangere(nom, pays)
+    if marque is None:
+        return _ResultatOutil(f"Le médicament « {nom} » n'existe pas dans la base officielle : demande au médecin de "
+                              "vérifier le nom.", erreur=True)
+    texte = (f"Rien n'a été écrit : « {nom} » n'est pas dans la base officielle des médicaments du pays du cabinet "
+             f"({PAYS[pays]['nom']}) ; c'est un médicament vendu en {PAYS[marque.pays]['nom']}")
+    if not marque.molecules:
+        origine = ", ".join(nom_molecule(c, marque.pays) for c in substances(nom, marque.pays)) or "inconnue"
+        return _ResultatOutil(f"{texte}, dont la molécule ({origine}) n'a aucun équivalent dans cette base. Dis-le au "
+                              "médecin et demande-lui ce qu'il veut prescrire à la place.", erreur=True)
+    if len(marque.molecules) > 1:
+        return _ResultatOutil(f"{texte} (molécules : {', '.join(marque.molecules)}). Ne mets rien à sa place sans "
+                              "l'accord du médecin : propose-lui ces molécules et demande-lui sous quel nom et à quelle "
+                              "dose les prescrire.", erreur=True)
+    dose = re.search(r"\d.*", nom)
+    proposition = f"{marque.molecules[0]} {dose.group()}" if dose else marque.molecules[0]
+    return _ResultatOutil(
+        f"{texte} (molécule : {marque.molecules[0]}). Ne mets rien à sa place sans l'accord du médecin : propose-lui "
+        f"« {proposition} » (même molécule, même dose) et attends sa réponse."
+        + _alerte_doublon([*autres, {"nom": proposition, "posologie": posologie}], proposition, pays, propose=True),
+        erreur=True)
 
 
 def _modifier_ordonnance(nom: str, args: dict, c, patient, pays: str = "FR") -> _ResultatOutil:
@@ -1185,8 +1222,8 @@ def _modifier_ordonnance(nom: str, args: dict, c, patient, pays: str = "FR") -> 
                 return _ResultatOutil("Rien à modifier : indique un nouveau médicament ou une nouvelle posologie.",
                                       erreur=True)
             if nouveau_nom and not est_medicament_valide(nouveau_nom, pays):
-                return _ResultatOutil(f"Le médicament « {nouveau_nom} » n'existe pas dans la base officielle : "
-                                      "demande au médecin de vérifier le nom.", erreur=True)
+                return _refus_medicament(nouveau_nom, posologie or meds[i].get("posologie", ""),
+                                         meds[:i] + meds[i + 1:], pays)
             ancien = meds[i]["nom"]
             meds[i] = {"nom": nouveau_nom or ancien, "posologie": posologie or meds[i].get("posologie", "")}
             texte = (f"Ordonnance {de(qui)} : {ancien} → {meds[i]['nom']} ({meds[i]['posologie']})."
@@ -1757,13 +1794,12 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
             "payload": {"patient_id": patient.id, "patient": nom_complet}})
 
     pays = _pays_du_cabinet(db, doctor_id)  # base officielle des médicaments de ce pays (étape 12.10)
-    if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", ""), pays):
-        return _ResultatOutil(f"Le médicament « {args.get('nom', '')} » n'existe pas dans la base officielle : "
-                              "demande au médecin de vérifier le nom.", erreur=True)
-
     c = (db.query(Consultation)
          .filter(Consultation.patient_id == patient.id, Consultation.status == "draft")
          .order_by(Consultation.id.desc()).first())
+    if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", ""), pays):
+        return _refus_medicament(args.get("nom", ""), args.get("posologie", ""),
+                                 (c.ordonnance or {}).get("medicaments", []) if c else [], pays)
     if c is None:
         return _ResultatOutil("Ce patient n'a aucune consultation en brouillon : rien n'a été modifié "
                               "(une consultation validée est verrouillée).", erreur=True)

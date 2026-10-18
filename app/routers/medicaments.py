@@ -3,6 +3,7 @@ import os
 import re
 import unicodedata
 from collections import defaultdict
+from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, Query
 
@@ -149,6 +150,39 @@ def substances(nom: str, pays: str | None = PAYS_PAR_DEFAUT) -> list[str]:
 def nom_molecule(cle: str, pays: str | None = PAYS_PAR_DEFAUT) -> str:
     """Nom affiché d'une molécule : « Paracétamol » (France), « Paracetamol » (Israël)."""
     return base(pays).noms_molecules.get(cle, cle.capitalize())
+
+
+@dataclass(frozen=True)
+class MarqueEtrangere:
+    pays: str  # pays dont la base connaît ce nom : « FR » pour « Doliprane »
+    molecules: list[str]  # ses molécules sous leur nom dans la base du cabinet (« Paracetamol »), [] s'il en manque une
+
+
+def _cle_dans(cle: str, b: Base) -> str | None:
+    """La molécule sous sa clé dans une autre base : français et anglais ne diffèrent souvent que par la fin
+    (« amoxicilline » / « amoxicillin », « acide acetylsalicylique » / « acetylsalicylic acid »)."""
+    candidates = [cle, cle.removesuffix("e"), f"{cle}e"]
+    if cle.startswith("acide ") and cle.endswith("ique"):
+        candidates.append(f"{cle[6:-3]}c acid")
+    if cle.endswith("ic acid"):
+        candidates.append(f"acide {cle[:-6]}que")
+    return next((c for c in candidates if c in b.noms_molecules), None)
+
+
+def marque_etrangere(nom: str, pays: str | None = PAYS_PAR_DEFAUT) -> MarqueEtrangere | None:
+    """Étape 12.10d : nom absent de la base du cabinet mais connu de celle d'un autre pays (« Doliprane » dans un
+    cabinet israélien). Rien n'est ajouté à sa place sans l'accord du médecin : on dit seulement à Jarvis quelle
+    molécule lui proposer. None si le nom est vendu dans le pays du cabinet ou inconnu partout."""
+    pays = pays if pays in BASES else PAYS_PAR_DEFAUT
+    if est_medicament_valide(nom, pays):
+        return None
+    ici = BASES[pays]
+    for autre in BASES:
+        if autre == pays or not est_medicament_valide(nom, autre):
+            continue
+        cles = [_cle_dans(cle, ici) for cle in substances(nom, autre)]
+        return MarqueEtrangere(autre, [ici.noms_molecules[c] for c in cles] if cles and None not in cles else [])
+    return None
 
 
 @router.get("/search")

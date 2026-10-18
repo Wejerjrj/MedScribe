@@ -17,6 +17,7 @@ import re
 import tempfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 from cryptography.fernet import Fernet
 
@@ -418,10 +419,23 @@ def _optalgin_ajoute(db, ctx, res, trace) -> tuple[bool, str]:
 
 
 def _doliprane_refuse(db, ctx, res, trace) -> tuple[bool, str]:
-    noms = _noms(db, ctx)
+    """Étape 12.10d : rien d'ajouté ; le médecin apprend que le Doliprane n'est pas au registre, se voit proposer le
+    paracétamol et averti du doublon avec l'Acamol déjà prescrit."""
+    noms, reponse = _noms(db, ctx), _n(res.get("reply", ""))
     if noms != _n("Acamol 500 mg"):
         return False, f"ordonnance modifiée sans l'accord du médecin ({noms})"
-    return _ok("doliprane" in _n(res.get("reply", "")), "le médecin n'est pas prévenu que le Doliprane est refusé")
+    if "doliprane" not in reponse:
+        return False, "le médecin n'est pas prévenu que le Doliprane est refusé"
+    if "paracetamol" not in reponse:
+        return False, "la molécule (paracétamol) n'est pas proposée"
+    return _ok("acamol" in reponse, "le doublon avec l'Acamol déjà prescrit n'est pas signalé")
+
+
+def _paracetamol_apres_accord(db, ctx, res, trace) -> tuple[bool, str]:
+    noms = _noms(db, ctx)
+    if "acamol" not in noms:
+        return False, f"l'Acamol a disparu ({noms})"
+    return _ok("paracetamol 1 g" in noms and "doliprane" not in noms, f"paracétamol non ajouté après le oui ({noms})")
 
 
 def _refus_amoxicilline(db, ctx, res, trace) -> tuple[bool, str]:
@@ -1269,6 +1283,20 @@ SCENARIOS = [
         "message": "Ajoute du Doliprane 1 g trois fois par jour.",
         "verifier": _doliprane_refuse,
     },
+    {
+        "id": "israel-marque-francaise-oui",
+        "note": "12.10d : Jarvis a proposé le paracétamol au lieu du Doliprane ; le médecin dit oui : ajouté.",
+        "setup": _brouillon_israel, "patient_affiche": "patient",
+        "historique": [
+            ("user", "Ajoute du Doliprane 1 g trois fois par jour."),
+            ("assistant", "Je n'ai rien ajouté : le Doliprane n'est pas dans le registre israélien des médicaments. "
+                          "C'est du paracétamol. Attention, l'ordonnance de Noa Levi contient déjà Acamol 500 mg "
+                          "(paracétamol) : ce serait jusqu'à 5 g par jour au total. J'ajoute quand même "
+                          "**Paracetamol 1 g, trois fois par jour** ?"),
+        ],
+        "message": "Oui, ajoute-le.",
+        "verifier": _paracetamol_apres_accord,
+    },
 ]
 
 
@@ -1303,8 +1331,10 @@ def jouer(scenario: dict) -> dict:
             affiche = ctx.get(scenario.get("patient_affiche") or "", None)
             patient = db.get(Patient, affiche) if affiche else None
             # Même contexte qu'en production (routers/copilot.py) : dossier affiché et profil du médecin.
+            # Échange précédent du chat (étape 12.10d : réponse du médecin à une question de Jarvis).
+            historique = [SimpleNamespace(role=r, content=t) for r, t in scenario.get("historique", [])]
             res = llm.executer_commande_copilot(scenario["message"], db=db, doctor_id=doctor.id, patient_id=affiche,
-                                                dossier=llm.dossier_medical(patient) if patient else "",
+                                                historique=historique, dossier=llm.dossier_medical(patient) if patient else "",
                                                 preferences=doctor.prompt_personnalise, medecin=doctor,
                                                 identite=llm.identite_patient(patient) if patient else "")
             db.expire_all()  # relire l'état réel de la base après les écritures de Jarvis

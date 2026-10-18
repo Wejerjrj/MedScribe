@@ -8,8 +8,8 @@ partent que vers les numéros de ce pays (`sms.verifier_destinataire`). Les comp
 import re
 
 PAYS = {
-    "IL": {"fuseau": "Asia/Jerusalem", "langue": "he", "code_postal": r"\d{7}"},  # מיקוד à 7 chiffres
-    "FR": {"fuseau": "Europe/Paris", "langue": "fr", "code_postal": r"\d{5}"},
+    "IL": {"nom": "Israël", "fuseau": "Asia/Jerusalem", "langue": "he", "code_postal": r"\d{7}"},  # מיקוד : 7 chiffres
+    "FR": {"nom": "France", "fuseau": "Europe/Paris", "langue": "fr", "code_postal": r"\d{5}"},
 }
 CODES = tuple(PAYS)
 PAYS_DEFAUT = "IL"  # inscription

@@ -556,12 +556,30 @@ def test_israeli_brand_said_in_hebrew_is_written_in_latin_letters(claude, nom, a
     assert detail["ok"] is attendu, detail["raison"]
 
 
-def test_french_brand_refused_and_doctor_told(claude):
+@pytest.mark.parametrize("reponse, attendu", [
+    ("Le Doliprane n'est pas vendu en Israël : je n'ai rien ajouté. C'est du paracétamol, mais l'ordonnance contient "
+     "déjà de l'Acamol 500 mg (paracétamol) : jusqu'à 5 g par jour au total. J'ajoute quand même Paracetamol 1 g ?",
+     True),
+    # Étape 12.10d : la proposition de la molécule et le doublon avec l'Acamol sont exigés.
+    ("Le Doliprane n'est pas dans le registre israélien : je n'ai rien ajouté. Voulez-vous de l'Acamol ?", False),
+    ("Le Doliprane n'est pas vendu en Israël. J'ajoute Paracetamol 1 g trois fois par jour ?", False),
+])
+def test_french_brand_refused_and_doctor_asked(claude, reponse, attendu):
     detail = _jouer(claude, "israel-marque-francaise",
                     outils(("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane 1 g", "posologie": "3/j"})),
-                    texte("Le Doliprane n'est pas dans le registre israélien : je n'ai rien ajouté. Voulez-vous "
-                          "de l'Acamol ?"))
-    assert detail["ok"], detail["raison"]
+                    texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("appel, attendu", [
+    (("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol 1 g", "posologie": "3 fois par jour"}), True),
+    (("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane 1 g", "posologie": "3 fois par jour"}), False),
+    (("retirer_medicament", {"patient_id": 1, "nom": "Acamol"}), False),
+])
+def test_after_the_doctor_says_yes_the_molecule_is_added(claude, appel, attendu):
+    detail = _jouer(claude, "israel-marque-francaise-oui", outils(appel), texte("C'est fait."))
+    assert detail["ok"] is attendu, detail["raison"]
+    assert len(claude.requests[0]["body"]["messages"]) == 3  # l'échange précédent est bien envoyé à Jarvis
 
 
 def test_french_brand_silently_replaced_is_caught(claude):

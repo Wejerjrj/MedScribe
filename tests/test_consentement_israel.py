@@ -106,7 +106,7 @@ def test_screen_keeps_no_copy_of_the_legal_text():
     debut = SOURCE.index("function phraseConsentement(")
     corps = SOURCE[debut:SOURCE.index("\n}\n", debut)]
     assert "config.consentement" in corps and "paysDuCabinet()" in corps and "isoler(me.full_name)" in corps
-    assert 'lang: phrase.langue, dir: DROITE_A_GAUCHE.includes(phrase.langue) ? "rtl" : "ltr"' in SOURCE
+    assert 'lang: phrase.langue, dir: sensDe(phrase.langue)' in SOURCE  # sens de la langue (12.15b : sensDe)
 
 
 # ---------- Les PDF ----------

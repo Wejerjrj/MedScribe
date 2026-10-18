@@ -230,7 +230,7 @@ def test_header_buttons_are_translated():
 def test_language_is_applied_to_the_whole_page():
     applique = corps_de("async function appliquerLangue(")
     assert "documentElement.lang = code" in applique
-    assert 'documentElement.dir = DROITE_A_GAUCHE.includes(code) ? "rtl" : "ltr"' in applique
+    assert 'documentElement.dir = sensDe(code)' in applique
     assert 'tr("page.titre")' in applique and "afficherBandeau()" in applique
     # Fichier d'une langue introuvable : le français, jamais des clés à l'écran.
     assert 'lireDictionnaire("fr")' in applique and "{ ...base, ...choisis }" in applique
@@ -314,10 +314,22 @@ def test_jarvis_speaks_and_writes_each_message_in_its_own_language():
     assert "LANGUE_REPONSES_JARVIS" not in SOURCE
     jarvis = corps_de("function initJarvis(")
     assert "phrase.lang = VOIX[langueTexte] || VOIX.fr;" in jarvis
-    assert 'lang: role === "user" ? null : langueTexte' in jarvis and 'dir: "auto"' in jarvis
+    assert 'lang: role === "user" ? null : langueTexte' in jarvis
     # Notes pour l'IA (contexte de la conversation, jamais affichées) : rassemblées dans NOTES_JARVIS.
     for contenu in re.findall(r'history\.push\(\{ role: "assistant", content: ([^}]+) \}\)', jarvis):
         assert contenu.startswith(("NOTES_JARVIS.", "res.reply")), contenu
+
+
+def test_ai_answers_take_the_direction_of_their_language():
+    """Étape 12.15b : une réponse de Jarvis ou de Zikaron est écrite dans la langue de l'interface. En `dir="auto"`, sa
+    bulle suivait la première lettre : « **Élise Martin, בת 68** … » (nom latin en tête) s'affichait de gauche à droite,
+    puces à gauche et ponctuation déplacée (vu sur la capture du PDF de vente en hébreu, 12.15). Le texte tapé par le
+    médecin, lui, garde `dir="auto"` (il peut écrire dans une autre langue)."""
+    assert 'const sensDe = (code) => DROITE_A_GAUCHE.includes(code) ? "rtl" : "ltr";' in SOURCE
+    assert 'dir: role === "user" ? "auto" : sensDe(langueTexte)' in corps_de("function initJarvis(")
+    assert 'dir: role === "user" ? "auto" : sensDe(langue)' in corps_de("function panneauZikaron(")
+    # Une seule règle pour le sens d'une langue (page entière, phrase de consentement, bulles).
+    assert SOURCE.count("DROITE_A_GAUCHE.includes(") == 1
 
 
 def test_changing_language_rebuilds_the_jarvis_chat():
@@ -374,7 +386,7 @@ def test_typed_text_keeps_its_own_direction():
         assert "isoler(r.patient)" in corps_de(signature) and "isoler(r.motif)" in corps_de(signature), signature
     assert "isoler(t.texte)" in corps_de("function panneauTaches(")
     # Phrase juridique dans la langue du pays du cabinet, pas de l'interface (étape 12.11) : son propre sens.
-    assert 'lang: phrase.langue, dir: DROITE_A_GAUCHE.includes(phrase.langue) ? "rtl" : "ltr" }, phrase.phrase)' in fiche
+    assert 'lang: phrase.langue, dir: sensDe(phrase.langue) }, phrase.phrase)' in fiche
     assert "input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }" in CSS
 
 

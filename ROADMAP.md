@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1729 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1730 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.15b** (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commence par un nom latin s'affichait de gauche à droite), puis **12.15c** (cabinet de démo israélien en hébreu, au choix du propriétaire) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **12.15c** (cabinet de démo israélien en hébreu, accepté par le propriétaire le 18/10) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -602,11 +602,20 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   `dir="auto"`, donc une réponse en hébreu qui commence par un nom en lettres latines (« Élise Martin, בת 68 »)
   s'affiche de gauche à droite (puces à gauche, ponctuation déplacée) ; même chose pour Zikaron → 12.15b ;
   (3) traductions à faire relire par un locuteur natif (✋, comme 11.8).
-- [ ] **12.15b Réponses de Jarvis et de Zikaron dans le sens de la langue.** Une réponse de l'IA est écrite dans la
+- [x] **12.15b Réponses de Jarvis et de Zikaron dans le sens de la langue.** Une réponse de l'IA est écrite dans la
   langue de l'interface : sa bulle prend le sens de cette langue (`rtl` en hébreu / arabe) au lieu de `dir="auto"`,
   qui suit la première lettre (un nom latin en tête retournait toute la réponse) ; le texte tapé par le médecin garde
   `dir="auto"`. Tests d'abord (`app.js`), aperçu en hébreu, puis PDF de vente reconstruits (capture de Jarvis).
-- [ ] **12.15c Cabinet de démo israélien, en hébreu** (choix du propriétaire à faire) : patients aux noms hébreux,
+  Fait (18/10) : `sensDe(code)` dans `app.js`, seule règle du sens d'une langue (page entière, phrase de
+  consentement, bulles de Jarvis et de Zikaron ; « sys » compris : messages de l'interface). Test
+  `test_ai_answers_take_the_direction_of_their_language` (rouge avant le code) ; **1730 tests** verts ; 3 tests (11.8, 12.11) qui citaient
+  l'ancienne ligne mis à jour. Aperçu : le parcours `jarvis_hebreu` envoie une réponse simulée « **Élise Martin,
+  בת 68** … » et refuse une bulle qui ne serait pas `rtl` ; aucune anomalie. PDF de vente en hébreu reconstruit :
+  capture de Jarvis regardée (puces à droite, ponctuation à sa place). Vu en passant : sur une console Windows en
+  page de codes hébraïque (cp1255), `tools.apercu_ui` plantait en affichant son bilan (« é ») après avoir tout
+  fait → piège noté dans CLAUDE.md (`PYTHONIOENCODING=utf-8`).
+- [ ] **12.15c Cabinet de démo israélien, en hébreu** (accepté par le propriétaire le 18/10 ; à découper au début de
+  l'étape : garder le cabinet français pour les tests et l'aperçu ?) : patients aux noms hébreux,
   comptes-rendus et bilans en hébreu, médicaments de la base israélienne, téléphones +972, cabinet en Israël. Sert à
   la démo (`python -m tools.demo`, et 6.2 en ligne) et aux captures du PDF de vente en hébreu (et anglais ?), qui
   montrent aujourd'hui des données françaises sous une interface hébraïque.

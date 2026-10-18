@@ -77,6 +77,9 @@ try { appliquerTheme(localStorage.getItem("ms_theme")); } catch { appliquerTheme
 // n'utilise que des côtés « début / fin », la page entière se retourne).
 const LANGUES = [["fr", "Français"], ["en", "English"], ["he", "עברית"], ["ar", "العربية"], ["ru", "Русский"], ["es", "Español"]];
 const DROITE_A_GAUCHE = ["he", "ar"];
+// Sens d'écriture d'un texte dont on connaît la langue (page, consentement, réponses de Jarvis et de Zikaron). Pour un
+// texte de langue inconnue (saisi par le médecin, nom, citation), dir="auto" : il suit sa première lettre.
+const sensDe = (code) => DROITE_A_GAUCHE.includes(code) ? "rtl" : "ltr";
 const dictionnaires = {};
 let langue = "fr", textes = {};
 
@@ -117,7 +120,7 @@ async function appliquerLangue(code) {
   textes = { ...base, ...choisis };
   langue = code;
   document.documentElement.lang = code;
-  document.documentElement.dir = DROITE_A_GAUCHE.includes(code) ? "rtl" : "ltr";
+  document.documentElement.dir = sensDe(code);
   document.title = tr("page.titre");
   try { localStorage.setItem("ms_langue", code); } catch { /* stockage refusé : sans conséquence */ }
   afficherBandeau();
@@ -1746,7 +1749,7 @@ async function viewPatient(main, id) {
   const phrase = phraseConsentement();
   const consentBloc = h("div", { class: "consent" },
     h("p", { class: "consent-texte", id: "consent-texte",
-      lang: phrase.langue, dir: DROITE_A_GAUCHE.includes(phrase.langue) ? "rtl" : "ltr" }, phrase.phrase),
+      lang: phrase.langue, dir: sensDe(phrase.langue) }, phrase.phrase),
     h("label", { for: "consent" }, tr("patient.consent_nom")), consent, consentEtat);
   const consentOk = () => consentementValide(consent.value, p);
   const MANQUE = tr("patient.consent_manque"); // comparé au message affiché : le même texte, dans toutes les langues
@@ -2461,7 +2464,9 @@ function panneauZikaron() {
   const fil = h("div", { class: "zikaron-fil", role: "log", "aria-live": "polite" });
   const cartes = h("div", {});
   const bulle = (role, texte) => {
-    fil.append(h("div", { class: "zikaron-bulle " + role, dir: "auto", lang: role === "user" ? null : langue },
+    // Réponse dans le sens de la langue de l'interface (12.15b : un nom latin en tête ne la retourne plus).
+    fil.append(h("div", { class: "zikaron-bulle " + role, dir: role === "user" ? "auto" : sensDe(langue),
+      lang: role === "user" ? null : langue },
       role === "ai" ? richText(texte) : texte)); // seul Zikaron met en forme ; le texte du médecin reste brut
   };
   // Éléments trouvés par la dernière recherche : tirés du résultat de l'outil (serveur), jamais du texte de l'IA.
@@ -2765,12 +2770,13 @@ function initJarvis() {
   };
 
   // langueTexte : celle du texte affiché (réponses de Jarvis et messages de l'interface : la langue choisie). Elle donne
-  // la voix de lecture ; dir="auto" garde le sens d'écriture d'un texte dans une autre langue (citation, nom...).
+  // la voix de lecture et le sens d'écriture de la bulle (12.15b : en dir="auto", une réponse en hébreu qui commençait
+  // par un nom latin s'affichait de gauche à droite). Le texte du médecin garde dir="auto" (il peut changer de langue).
   const addMsg = (role, text, langueTexte = langue) => {
     if (role === "ai") lireAVoixHaute(text, langueTexte);
     const isAI = role === "ai" || role === "sys";
     const msgBubble = h("div", { class: "jarvis-bubble " + (isAI ? "ai" : "user"), lang: role === "user" ? null : langueTexte,
-      dir: "auto" }, role === "ai" ? richText(text) : text); // seul Jarvis met en forme ; le texte du médecin reste brut
+      dir: role === "user" ? "auto" : sensDe(langueTexte) }, role === "ai" ? richText(text) : text); // seul Jarvis met en forme ; le texte du médecin reste brut
     msgBox.append(msgBubble);
     msgBox.scrollTop = msgBox.scrollHeight;
   };

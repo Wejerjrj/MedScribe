@@ -226,6 +226,8 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
 ## Pièges connus de cet environnement (Windows + OneDrive)
 - Pour modifier du code contenant `\n` ou des antislashs, utiliser l'outil d'édition, **pas** un script Python dans
   un heredoc bash (les `\n` y deviennent de vrais retours à la ligne et cassent les chaînes).
+- La console peut être en page de codes hébraïque (cp1255) : un `print` d'accent (« é ») y plante. Lancer les
+  outils (`tools.apercu_ui`, `tools.presentation`) avec `PYTHONIOENCODING=utf-8` (vu le 18/10 en 12.15b).
 - OneDrive peut verrouiller un fichier pendant un test (`OSError: [Errno 22]`) : relancer.
 - Le port 6379 peut être tenu par Docker Desktop sans répondre : les tests ne dépendent d'aucun Redis réel.
 - Avant d'arrêter un processus par son port, vérifier son nom (un `Stop-Process` a déjà tué Docker Desktop).

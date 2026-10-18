@@ -729,6 +729,18 @@ def _parcours(page, url: str):
             page.locator(".jarvis-fab").evaluate("b => b.click()")
         page.wait_for_selector(".jarvis-panel >> text=Jarvis AI")
         page.wait_for_selector(".jarvis-bubble >> text=במה אפשר לעזור")
+        # Étape 12.15b : réponse (simulée) en hébreu qui commence par un nom latin : la bulle reste de droite à gauche.
+        reponse = {"status": "chat", "action": None,
+                   "reply": "**Élise Martin, בת 68**\n- **אלרגיה: פניצילין** (סרפדת ב-2015)."}
+        page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                      body=json.dumps(reponse)))
+        page.fill(".jarvis-input input[type=text]", "תדריך אותי על גב' מרטן")
+        page.locator(".jarvis-send").click()
+        page.wait_for_selector(".jarvis-bubble.ai >> text=Élise Martin")
+        page.unroute("**/api/copilot/chat")
+        sens = page.locator(".jarvis-bubble.ai").last.evaluate("b => getComputedStyle(b).direction")
+        if sens != "rtl":
+            raise RuntimeError(f"réponse de Jarvis en hébreu affichée en {sens} (nom latin en tête)")
         page.locator(".jarvis-panel button", has_text="⚙️").click()
         page.wait_for_selector("text=העדפות ניסוח")
 

@@ -105,7 +105,10 @@ Ce que fait l'application, et où :
   `NOTES_REGLES` fixes ; point gardé seulement si sa citation est retrouvée (`notes.verifier`). Notes chiffrées sur
   `flux_audio` (effacées avec lui), dans `direct.notes` et `PaquetOut.notes`. Un échec ne touche jamais la
   transcription. Réglages `NOTES_MODEL` / `NOTES_EFFORT` / `NOTES_DIRECT` (éteint dans `tests/conftest.py`, allumé
-  par la fixture `actives` de `tests/test_notes_direct.py`).
+  par la fixture `actives` de `tests/test_notes_direct.py`). Démo : `notes.NOTES_DEMO` (un point par paquet, sans IA).
+  Navigateur (13.1d2) : `listeNotes(notes)` (un `<details>` par point, phrase entendue en `dir="auto"`), section
+  `notes-direct` sous l'enregistreur (`afficherNotes`, réponse des paquets et de la reprise), résumé replié sur le
+  bandeau « interrompue » ; aperçu : étape `ecoute_notes`.
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

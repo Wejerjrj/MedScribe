@@ -2069,6 +2069,21 @@ document.addEventListener("visibilitychange", () => { if (ecranVoulu) garderEcra
 // consultation s'arrêterait).
 window.addEventListener("beforeunload", (ev) => { if (recordingNow) { ev.preventDefault(); ev.returnValue = ""; } });
 
+// Notes en direct (étape 13.1d2) : points importants notés par l'IA pendant la consultation (serveur : app/notes.py),
+// les derniers en haut. Chaque point se déplie pour montrer la phrase entendue qui le prouve (dans la langue parlée).
+const CATEGORIES_NOTES = {
+  motif: () => tr("notes.motif"), symptome: () => tr("notes.symptome"), antecedent: () => tr("notes.antecedent"),
+  medicament: () => tr("notes.medicament"), allergie: () => tr("notes.allergie"), examen: () => tr("notes.examen"),
+  decision: () => tr("notes.decision"),
+};
+function listeNotes(notes) {
+  return h("ul", { class: "notes-liste" }, ...[...notes].reverse().map((n) => h("li", {},
+    h("details", { title: tr("notes.entendu", { citation: n.citation }) },
+      h("summary", {}, h("span", { class: "notes-cat" }, (CATEGORIES_NOTES[n.categorie] || CATEGORIES_NOTES.decision)()),
+        " ", h("span", { dir: "auto" }, n.texte)),
+      h("q", { class: "notes-preuve", dir: "auto" }, n.citation)))));
+}
+
 function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
   const status = h("span", { class: "who", role: "status" }, tr("enreg.pret"));
   // Coupure (13.1c2) : alerte affichée, sonore et dans le titre de l'onglet, jusqu'à ce que tout reparte.
@@ -2090,6 +2105,16 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
   const start = h("button", { class: "btn", type: "button" }, tr("enreg.demarrer"));
   const stop = h("button", { class: "btn ghost", type: "button", disabled: true }, tr("enreg.terminer"));
   const reessayer = h("button", { class: "btn small", type: "button", hidden: true }, tr("enreg.reessayer"));
+  // Notes en direct (13.1d2) : redessinées seulement quand il en arrive de nouvelles (un point déplié reste ouvert).
+  const notesZone = h("div");
+  const notesBloc = h("section", { class: "notes-direct", hidden: true, "aria-live": "polite" },
+    h("h3", {}, tr("notes.titre")), h("p", { class: "hint" }, tr("notes.aide")), notesZone);
+  let nbNotes = 0;
+  const afficherNotes = (notes) => {
+    if (notes.length === nbNotes) return;
+    nbNotes = notes.length; notesBloc.hidden = !nbNotes;
+    notesZone.replaceChildren(listeNotes(notes));
+  };
 
   const nouvelEnr = (cid, segment) => ({ cid, segment, numero: 0, morceau: 0, file: [], chunks: [], duree: 0,
     dureeEnreg: 0, secondesAvant: 0, envoi: null, essaisMax: Infinity, debut: Date.now(), dernier: Date.now(),
@@ -2109,7 +2134,8 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       fd.append("segment", String(p.segment)); fd.append("numero", String(p.numero));
       fd.append("duree_ms", String(Math.min(Math.round(p.duree), 600000))); fd.append("paquet", p.blob, "paquet.webm");
       try {
-        await api(`/consultations/${e.cid}/direct/paquets`, { method: "POST", form: fd });
+        const r = await api(`/consultations/${e.cid}/direct/paquets`, { method: "POST", form: fd });
+        if (enr === e && !e.fin && r && r.notes) afficherNotes(r.notes);
       } catch (err) {
         if (!err.code) {
           if (++essais === 2 && !e.horsLigne) {
@@ -2147,6 +2173,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       return;
     }
     e.liberer(); paquetsGardes.effacer(e.cid);
+    afficherNotes([]); // le compte-rendu, rédigé sur toute la transcription, prend le relais
     if (enr === e) enr = null;
     if (!e.limite) alerter("");
     start.textContent = tr("enreg.demarrer"); status.textContent = "";
@@ -2249,6 +2276,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       const c = await direct.demarrer();
       if (!c) { micro.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = tr("enreg.pret"); return; }
       e = enr = nouvelEnr(c.id, 0);
+      afficherNotes([]);
       e.liberer = (await verrouillerDirect(c.id)) || (() => {});
     }
     if (!lancer(e, micro) && e) { // consultation créée mais enregistreur impossible : elle se reprend ou se termine
@@ -2270,6 +2298,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       }
       return echec(err.message);
     }
+    afficherNotes(c.direct.notes || []); // les notes déjà prises reviennent sous l'enregistreur
     e.secondesAvant = c.direct.secondes + e.file.reduce((s, p) => s + p.duree, 0) / 1000;
     e.dureeEnreg = 0;
     if (totalSecondes(e) >= DUREE_MAX_S) return echec(tr("enreg.limite_atteinte"));
@@ -2321,7 +2350,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
     start.textContent = tr("enreg.reprendre"); start.disabled = false; stop.disabled = false;
     return e;
   };
-  const root = h("div", {}, alerte, h("div", { class: "row" }, start, stop, status, reessayer), ondes,
+  const root = h("div", {}, alerte, h("div", { class: "row" }, start, stop, status, reessayer), ondes, notesBloc,
     h("div", { style: "margin-top:.6rem" }, preview));
   root.reprendre = async (cid) => {
     const e = await depuisLePoste(cid);
@@ -2364,6 +2393,11 @@ async function bandeauxDirect(p, rec, finDirect) {
       const c = await api(`/consultations/${s.id}`).catch(() => null); // la durée déjà reçue
       const duree = dureeLue(c && c.direct ? c.direct.secondes : 0);
       bandeau.append(h("p", {}, tr("direct.interrompue", { date, duree })), boutons, msg);
+      const notes = (c && c.direct && c.direct.notes) || []; // ce que l'IA avait déjà noté (13.1d2)
+      if (notes.length) {
+        bandeau.append(h("details", { class: "notes-direct" },
+          h("summary", {}, tr("notes.resume", { n: notes.length })), listeNotes(notes)));
+      }
       if (rec.direct) {
         boutons.append(h("button", { class: "btn small", type: "button", onclick: agir(() => rec.reprendre(s.id)) },
           tr("enreg.reprendre")));

@@ -149,8 +149,7 @@ def test_a_notes_failure_never_loses_the_transcription(client, auth, direct, whi
     assert "parole1" in blocs(claude.last)[0]["text"]
 
 
-def test_notes_are_not_asked_when_off_in_demo_or_after_the_end(client, auth, direct, whisper, claude, actives,
-                                                               monkeypatch):
+def test_notes_are_not_asked_when_off_or_after_the_end(client, auth, direct, whisper, claude, actives, monkeypatch):
     cid = direct["id"]
     monkeypatch.setattr(actives, "notes_direct", False)
     envoyer(client, auth, cid, 0, webm([1, 0, 2, 0, 0]))
@@ -158,12 +157,26 @@ def test_notes_are_not_asked_when_off_in_demo_or_after_the_end(client, auth, dir
     client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)  # la fin rédige le compte-rendu, pas de notes
     assert claude.requests == []
     assert lire(client, auth, cid)["direct"] is None  # brouillon prêt : notes effacées avec le flux
-
     with SessionLocal() as db:
         assert db.query(FluxAudio).count() == 0
+
+
+def test_demo_shows_fixed_notes_without_any_ai_call(client, auth, direct, claude, actives, monkeypatch):
+    """IA simulée (démo, étape 13.1d2) : un point de démonstration par paquet, deux au plus, appuyés sur le texte de
+    la démo (vérifiés comme les vrais), dans la langue du médecin ; aucun appel à Claude."""
     monkeypatch.setattr(actives, "llm_backend", "stub")
+    cid = direct["id"]
+    premier = envoyer(client, auth, cid, 0, webm([1, 0, 0])).json()["notes"]
+    envoyer(client, auth, cid, 1, paquet(2))
+    dernier = envoyer(client, auth, cid, 2, paquet(3)).json()["notes"]
+    assert [n["categorie"] for n in premier] == ["motif"]
+    assert [n["categorie"] for n in dernier] == ["motif", "symptome"]
+    for n in dernier:
+        assert n["texte"] and not n["texte"].startswith("serveur.")  # traduit, pas la clé
+        assert llm._citation_trouvee(llm._norm(n["citation"]), f" {llm._norm(llm.TEXTE_DEMO_CONSULTATION)} ")
+    assert claude.requests == []
     with SessionLocal() as db:
-        assert notes.mettre_a_jour(db, None, "fr") is False  # IA simulée : jamais d'appel
+        assert notes.mettre_a_jour(db, None, "fr") is False
 
 
 # ---------- Données ----------

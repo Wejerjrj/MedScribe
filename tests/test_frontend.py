@@ -106,6 +106,27 @@ def test_live_recording_survives_a_cut():
     assert "c.direct" in consultation
 
 
+def test_live_notes_are_shown_while_recording_and_on_the_interrupted_banner():
+    """Étape 13.1d2 : les notes de l'IA arrivent avec la réponse de chaque paquet (et de la reprise) et s'affichent
+    sous l'enregistreur, les dernières en haut ; chaque point se déplie pour montrer la phrase entendue ; le bandeau
+    « interrompue » les résume ; elles disparaissent quand le compte-rendu est prêt."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("function recorderPane(")
+    enregistreur = source[debut:source.index("\n}\n", debut)]
+    assert "afficherNotes(r.notes" in enregistreur  # réponse du paquet : rien d'autre à demander au serveur
+    assert "afficherNotes(c.direct.notes" in enregistreur  # reprise : les notes déjà prises reviennent
+    assert enregistreur.index("e.liberer(); paquetsGardes.effacer(e.cid);") < enregistreur.index("afficherNotes([])")
+    debut = source.index("function listeNotes(")
+    liste = source[debut:source.index("\n}\n", debut)]
+    assert "reverse()" in liste and '"details"' in liste and "n.citation" in liste and 'dir: "auto"' in liste
+    for cle in ("notes.motif", "notes.symptome", "notes.antecedent", "notes.medicament", "notes.allergie",
+                "notes.examen", "notes.decision"):
+        assert f'tr("{cle}")' in source, cle
+    debut = source.index("async function bandeauxDirect(")
+    bandeaux = source[debut:source.index("\n}\n", debut)]
+    assert "listeNotes(" in bandeaux and 'tr("notes.resume"' in bandeaux
+
+
 def test_consent_is_a_short_sentence_below_the_recorder():
     """Étape 11.2 : le consentement n'est plus un gros bloc en tête de « Nouvelle consultation » mais une phrase
     juridique (provisoire, à valider par un avocat) sous « Démarrer l'enregistrement », avec le nom du patient dessous.

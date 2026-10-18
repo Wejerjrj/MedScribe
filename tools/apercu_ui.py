@@ -1250,10 +1250,17 @@ def _parcours(page, url: str):
         page.wait_for_selector("div.alerte-direct >> text=Rien n'est perdu", timeout=10000)
         page.locator("div.alerte-direct").first.evaluate("b => b.scrollIntoView({ block: 'center' })")
 
-    def ecoute_reprise():
-        """« Reprendre » : le micro se rouvre sur la même consultation, puis « Terminer » ouvre le brouillon."""
+    def ecoute_notes():
+        """« Reprendre » : le micro se rouvre sur la même consultation ; les notes déjà prises par l'IA (étape 13.1d2,
+        notes de démonstration en IA simulée) reviennent sous l'enregistreur, un point déplié sur la phrase entendue."""
         page.locator("div.alerte-direct button", has_text="Reprendre l'enregistrement").evaluate("b => b.click()")
         page.wait_for_selector("div.alerte-direct", state="detached", timeout=10000)
+        page.wait_for_selector("section.notes-direct:not([hidden]) li", timeout=10000)
+        page.locator("section.notes-direct summary").first.evaluate("s => s.click()")
+        page.locator("section.notes-direct").evaluate("b => b.scrollIntoView({ block: 'center' })")
+
+    def ecoute_reprise():
+        """Puis « Terminer » ouvre le brouillon ; les notes disparaissent (le compte-rendu prend le relais)."""
         terminer = page.get_by_role("button", name="Terminer", exact=True)
         terminer.wait_for(timeout=10000)
         page.wait_for_function("() => [...document.querySelectorAll('button')].some((b) => "
@@ -1261,6 +1268,8 @@ def _parcours(page, url: str):
         page.wait_for_timeout(2500)
         terminer.evaluate("b => b.click()")
         page.wait_for_selector("#c-consentement", timeout=60000)
+        if page.is_visible("section.notes-direct"):
+            raise RuntimeError("notes en direct encore affichées une fois le compte-rendu rédigé")
         return "ignorer"
 
     def jarvis_reglages():
@@ -1323,7 +1332,8 @@ def _parcours(page, url: str):
             ("jarvis_dictee", jarvis_dictee),
             ("jarvis_pdf", jarvis_pdf), ("jarvis_pdf_range", jarvis_pdf_range), ("jarvis_pdf_ferme", jarvis_pdf_ferme),
             ("jarvis_reglages", jarvis_reglages), ("consentement_pdf", consentement_pdf),
-            ("ecoute_coupee", ecoute_coupee), ("ecoute_reprise", ecoute_reprise), ("jarvis", jarvis)]
+            ("ecoute_coupee", ecoute_coupee), ("ecoute_notes", ecoute_notes), ("ecoute_reprise", ecoute_reprise),
+            ("jarvis", jarvis)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app import llm
 from app.config import get_settings
+from app.i18n import t
 from app.langues import LANGUE_DEFAUT, NOMS_EN_ANGLAIS
 from app.models import Consultation, utcnow
 
@@ -33,6 +34,10 @@ TEXTE_MAX = 300  # caractères d'un point
 CITATION_MAX = 300  # une citation plus longue n'est pas « une courte phrase » : point jeté
 NOTES_MAX = 100  # points par consultation : au-delà, plus d'appel (coût borné)
 MAX_TOKENS = 8000  # réflexion comprise ; la réponse ne contient que les nouveaux points
+
+# IA simulée (démo, étape 13.1d2) : un point par paquet reçu, appuyé sur le texte que la démo donnera à la fin.
+NOTES_DEMO = (("motif", "serveur.note_demo_motif", "se plaint de maux de tête"),
+              ("symptome", "serveur.note_demo_symptome", "maux de tête depuis deux jours"))
 
 NOTES_SCHEMA = {
     "type": "object",
@@ -129,12 +134,14 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
     """Appelé par le worker après un tour de transcription, pendant l'enregistrement. True si Claude a été lu. Ne lève
     jamais : un échec des notes ne doit rien coûter à la transcription."""
     s = get_settings()
-    if s.llm_backend == "stub" or not s.notes_direct or c is None:
-        return False  # démo (IA simulée) : aucun appel
+    if not s.notes_direct or c is None:
+        return False
     f = c.flux
     texte = c.transcription or ""
     if f is None or f.termine or len(f.notes or []) >= NOTES_MAX:
         return False
+    if s.llm_backend == "stub":
+        return _notes_demo(db, f)  # démo : aucun appel à l'IA
     coupes = [k for k in f.notes_coupes or [] if 0 < k <= len(texte)]
     if not texte[coupes[-1] if coupes else 0:].strip():
         return False  # rien de nouveau depuis le dernier appel
@@ -161,3 +168,15 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
         log.warning("Notes en direct non mises à jour : %s", type(e).__name__)
         db.rollback()
         return False
+
+
+def _notes_demo(db: Session, f) -> bool:
+    """Démo : le point suivant de `NOTES_DEMO`, dans la langue du médecin, vérifié comme un vrai."""
+    deja = f.notes or []
+    if len(deja) >= len(NOTES_DEMO):
+        return False
+    categorie, cle, citation = NOTES_DEMO[len(deja)]
+    point = {"categorie": categorie, "texte": t(cle), "citation": citation}
+    f.notes = [*deja, *verifier({"points": [point]}, llm.TEXTE_DEMO_CONSULTATION, deja)]
+    db.commit()
+    return True

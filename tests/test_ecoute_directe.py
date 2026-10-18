@@ -199,10 +199,10 @@ def test_a_word_is_never_cut_between_two_rounds(client, auth, direct, whisper):
 def test_duplicate_packet_is_ignored(client, auth, direct, whisper):
     paquets = decouper(webm([1, 0, 2, 0, 3]), [40, 30])
     cid = direct["id"]
-    assert envoyer(client, auth, cid, 0, paquets[0]).json() == {"recu": True}
-    assert envoyer(client, auth, cid, 0, paquets[0]).json() == {"recu": False}  # renvoi : déjà transcrit
+    assert envoyer(client, auth, cid, 0, paquets[0]).json()["recu"] is True
+    assert envoyer(client, auth, cid, 0, paquets[0]).json()["recu"] is False  # renvoi : déjà transcrit
     envoyer(client, auth, cid, 1, paquets[1])
-    assert envoyer(client, auth, cid, 1, paquets[1]).json() == {"recu": False}
+    assert envoyer(client, auth, cid, 1, paquets[1]).json()["recu"] is False
     envoyer(client, auth, cid, 2, paquets[2])
     client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
     assert lire(client, auth, cid)["transcription"].split() == ["parole1", "parole2", "parole3"]
@@ -294,7 +294,7 @@ def test_new_segment_after_a_restart_has_its_own_header(client, auth, direct, wh
     # L'enregistreur a été relancé (13.1c) : nouveau segment, nouvel en-tête ; la fin de l'ancien est transcrite.
     envoyer(client, auth, cid, 0, webm([3, 0, 0]), segment=1)
     assert transcription(cid).split() == ["parole1", "parole2", "parole3"]
-    assert envoyer(client, auth, cid, 1, cluster(9)).json() == {"recu": False}  # ancien segment : déjà clos
+    assert envoyer(client, auth, cid, 1, cluster(9)).json()["recu"] is False  # ancien segment : déjà clos
     client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
     assert lire(client, auth, cid)["transcription"].split() == ["parole1", "parole2", "parole3"]
 
@@ -379,11 +379,11 @@ def reprendre(client, auth, cid: int):
 
 def test_interrupted_consultation_tells_how_to_resume(client, auth, patient, direct, whisper):
     cid = direct["id"]
-    assert direct["direct"] == {"ouvert": True, "segment": 1, "secondes": 0}
+    assert direct["direct"] == {"ouvert": True, "segment": 1, "secondes": 0, "notes": []}
     envoyer(client, auth, cid, 0, webm([1, 0, 0]), duree_ms=30000)
     envoyer(client, auth, cid, 1, cluster(2) + cluster(2), duree_ms=29600)
     envoyer(client, auth, cid, 1, cluster(2) + cluster(2), duree_ms=29600)  # renvoi : pas compté deux fois
-    assert lire(client, auth, cid)["direct"] == {"ouvert": True, "segment": 1, "secondes": 59}
+    assert lire(client, auth, cid)["direct"] == {"ouvert": True, "segment": 1, "secondes": 59, "notes": []}
     fiche = client.get(f"/api/patients/{patient['id']}", headers=auth).json()
     assert [c["en_direct"] for c in fiche["consultations"]] == [True]  # « Consultation en cours — Reprendre »
     client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
@@ -412,7 +412,7 @@ def test_resume_after_a_long_interruption_loses_nothing(client, auth, direct, wh
     r = reprendre(client, auth, c["id"])
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "processing" and r.json()["warnings"] == []
-    assert r.json()["direct"] == {"ouvert": True, "segment": 1, "secondes": 3}
+    assert r.json()["direct"] == {"ouvert": True, "segment": 1, "secondes": 3, "notes": []}
     envoyer(client, auth, cid, 0, webm([3, 0, 0]), segment=1)
     client.post(f"/api/consultations/{cid}/direct/fin", json={"segment": 1, "paquets": 1}, headers=auth)
     c = lire(client, auth, cid)
@@ -428,7 +428,7 @@ def test_packet_arriving_after_expiry_is_kept(client, auth, direct, whisper):
     envoyer(client, auth, cid, 0, webm([1, 0, 0]))
     vieillir(cid)
     assert lire(client, auth, cid)["status"] == "error"
-    assert envoyer(client, auth, cid, 1, cluster(2) + cluster(2) + cluster(0) + cluster(0)).json() == {"recu": True}
+    assert envoyer(client, auth, cid, 1, cluster(2) + cluster(2) + cluster(0) + cluster(0)).json()["recu"] is True
     c = lire(client, auth, cid)
     assert c["status"] == "processing" and c["warnings"] == []
     assert transcription(cid).split() == ["parole1", "parole2"]
@@ -482,7 +482,7 @@ def test_relaunch_after_a_failure_at_the_end(client, auth, patient, direct, whis
     whisper.panne = True
     client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
     c = lire(client, auth, cid)
-    assert c["status"] == "error" and c["direct"] == {"ouvert": False, "segment": 1, "secondes": 0}
+    assert c["status"] == "error" and c["direct"] == {"ouvert": False, "segment": 1, "secondes": 0, "notes": []}
     # La fiche propose « Relancer la rédaction » (13.1c2), pas « Reprendre ».
     resume = client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"][0]
     assert resume["a_relancer"] and not resume["en_direct"]

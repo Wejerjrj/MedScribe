@@ -265,7 +265,8 @@ def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
             transcrire_flux_celery.delay(c.id, doctor.id)
         except Exception:  # file d'attente indisponible : le paquet est gardé, le suivant (ou la fin) le reprendra
             log.exception("Impossible de mettre la transcription en direct en file d'attente.")
-    return {"recu": recu}
+    db.expire_all()  # notes en direct (13.1d) écrites par la tâche (mode local : dans une autre session, à l'instant)
+    return {"recu": recu, "notes": (c.flux.notes if c.flux else None) or []}
 
 
 @router.post("/consultations/{cid}/direct/reprise", response_model=ConsultationOut)

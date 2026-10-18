@@ -4,7 +4,7 @@ import os
 from celery import Celery
 from celery.schedules import crontab
 
-from app import audit, flux, llm
+from app import audit, flux, llm, notes
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
@@ -88,6 +88,7 @@ def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes:
                 if envoyes:
                     flux.signaler_manquants(db, c.flux, *envoyes)
                 if not flux.avancer(db, c):
+                    notes.mettre_a_jour(db, c, langue)  # notes en direct (13.1d) ; un échec ne touche à rien d'autre
                     return
                 if len(c.transcription or "") < 10:
                     raise llm.LLMError(t("serveur.aucune_parole"), status=422)

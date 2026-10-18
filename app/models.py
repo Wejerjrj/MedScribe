@@ -168,7 +168,8 @@ class Consultation(Base):
         f = self.flux
         if f is None:
             return None
-        return {"ouvert": not f.termine, "segment": f.prochain_segment, "secondes": f.duree_ms // 1000}
+        return {"ouvert": not f.termine, "segment": f.prochain_segment, "secondes": f.duree_ms // 1000,
+                "notes": f.notes or []}
 
 
 class FluxAudio(Base):
@@ -190,6 +191,11 @@ class FluxAudio(Base):
     termine: Mapped[bool] = mapped_column(default=False)  # « Terminer » cliqué : plus rien n'attend le paquet suivant
     alertes: Mapped[list | None] = mapped_column(EncryptedJSON)  # clés de traduction (passage manquant...)
     mis_a_jour: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)  # dernier paquet reçu
+    # Notes en direct (13.1d, app/notes.py) : points vérifiés, fins de la transcription déjà lue à chaque appel
+    # (blocs qui ne changent plus : cache de prompt), heure du dernier appel.
+    notes: Mapped[list | None] = mapped_column(EncryptedJSON)
+    notes_coupes: Mapped[list | None] = mapped_column(EncryptedJSON)
+    notes_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     consultation: Mapped[Consultation] = relationship(back_populates="flux")
     paquets: Mapped[list["PaquetAudio"]] = relationship(back_populates="flux", cascade="all, delete-orphan")

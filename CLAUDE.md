@@ -99,6 +99,13 @@ Ce que fait l'application, et où :
   paquets gardés d'abord, puis nouvel enregistreur) ; `navigator.locks` (un onglet par consultation), Wake Lock,
   `DUREE_MAX_S` = 1 h. Dans `tools.apercu_ui`, viser `div.alerte-direct` (le `p.alerte-direct` caché de
   l'enregistreur porte la même classe).
+  Notes en direct (13.1d, `app/notes.py`) : `notes.mettre_a_jour` après un tour de transcription (worker), si texte
+  nouveau et `NOTES_INTERVALLE_S` passé ; UNE requête (pas de conversation à rejouer) : transcription en blocs figés
+  aux fins des appels précédents (`flux_audio.notes_coupes`), cache sur le dernier, langue + points déjà notés APRÈS ;
+  `NOTES_REGLES` fixes ; point gardé seulement si sa citation est retrouvée (`notes.verifier`). Notes chiffrées sur
+  `flux_audio` (effacées avec lui), dans `direct.notes` et `PaquetOut.notes`. Un échec ne touche jamais la
+  transcription. Réglages `NOTES_MODEL` / `NOTES_EFFORT` / `NOTES_DIRECT` (éteint dans `tests/conftest.py`, allumé
+  par la fixture `actives` de `tests/test_notes_direct.py`).
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

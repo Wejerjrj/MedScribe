@@ -20,6 +20,8 @@ os.environ.update({
     "RATE_LIMIT_ENABLED": "false",
     "ALLOW_REGISTRATION": "true",
     "DEMO_MODE": "false",
+    # Notes en direct (13.1d) éteintes : seuls les tests de tests/test_notes_direct.py les allument (faux Claude).
+    "NOTES_DIRECT": "false",
 })
 
 import pytest  # noqa: E402

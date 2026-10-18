@@ -50,7 +50,13 @@ class Settings(BaseSettings):
     # API Anthropic. Le modèle se change sans toucher au code (ex. claude-sonnet-5-5, moins cher).
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
-
+    # Notes en direct pendant la consultation (étape 13.1d, app/notes.py). Choix du propriétaire (18/10) : pour la
+    # vente, le meilleur modèle (Opus 5.5 tant que l'avocat n'a pas tranché la rétention de 30 jours de Fable 5.1,
+    # 14.5) ; pour les essais, claude-haiku-5-5 dans le .env (~0,015 $ par heure). Un appel toutes les ~2 min 30.
+    notes_direct: bool = True
+    notes_model: str = "claude-opus-5-5"
+    notes_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+    notes_intervalle_s: int = Field(default=150, ge=0)
 
     # IA locale : transcription (faster-whisper)
     whisper_model: str = "small"

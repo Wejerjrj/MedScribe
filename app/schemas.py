@@ -429,15 +429,24 @@ class DirectFinIn(BaseModel):
     paquets: int = Field(ge=0, le=400)  # = flux.PAQUET_MAX (non importé : app.flux dépend de ce module via llm)
 
 
+class NoteDirect(BaseModel):
+    """Point important noté par l'IA pendant la consultation (étape 13.1d), appuyé sur une citation retrouvée."""
+    categorie: str
+    texte: str  # dans la langue du médecin
+    citation: str  # mot pour mot, dans la langue parlée
+
+
 class DirectEtat(BaseModel):
     """Écoute en direct pas encore rédigée (étape 13.1c) : de quoi reprendre au bon endroit après une coupure."""
     ouvert: bool  # enregistrement pas terminé : « Reprendre » ou « Terminer » ; fermé et en erreur : « Relancer »
     segment: int  # numéro du prochain enregistreur
     secondes: int  # audio déjà reçu (limite d'1 h)
+    notes: list[NoteDirect] = []  # notes en direct (13.1d), dans l'ordre où elles ont été prises
 
 
 class PaquetOut(BaseModel):
     recu: bool  # False : paquet déjà reçu (renvoi du navigateur), ignoré
+    notes: list[NoteDirect] = []  # notes en direct à jour (13.1d) : le navigateur n'a rien d'autre à demander
 
 
 class ComplementIn(BaseModel):

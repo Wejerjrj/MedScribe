@@ -510,11 +510,12 @@ def _client() -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=key)
 
 
-def _ask_claude(**kwargs):
-    """Un appel à Claude avec le modèle configuré. Le SDK réessaie déjà seul (2 fois) sur 429 et erreurs 5xx."""
+def _ask_claude(model: str | None = None, **kwargs):
+    """Un appel à Claude avec le modèle configuré (`model` : un autre réglage, ex. `notes_model` des notes en direct).
+    Le SDK réessaie déjà seul (2 fois) sur 429 et erreurs 5xx."""
     try:
         resp = _client().beta.messages.create(
-            model=get_settings().anthropic_model, betas=[FALLBACK_BETA], fallbacks="default", **kwargs
+            model=model or get_settings().anthropic_model, betas=[FALLBACK_BETA], fallbacks="default", **kwargs
         )
     except anthropic.RateLimitError as e:
         raise LLMError(traduire("serveur.ia_surchargee"), status=503) from e

@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.15d2** (tâches de la démo israélienne jamais un vendredi ni un samedi), puis 12.15e (PDF de vente en hébreu et en anglais avec ce cabinet), puis 12.16 ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **12.15e** (PDF de vente en hébreu et en anglais avec le cabinet israélien), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -661,9 +661,16 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
     de langue en bas), puis tout en hébreu de droite à gauche après la connexion (17 patients, frise, tâches,
     bandeau des identifiants), aucune erreur JS. Suite complète : **1749 tests** verts. **Défaut vu** : une tâche
     de la démo israélienne tombe un samedi (échéances des tâches sans jours fermés) → 12.15d2.
-  - [ ] **12.15d2 Tâches de la démo israélienne jamais un vendredi ni un samedi** : `remplir` décale l'échéance
+  - [x] **12.15d2 Tâches de la démo israélienne jamais un vendredi ni un samedi** : `remplir` décale l'échéance
     d'une tâche qui tomberait un jour fermé (comme les consultations et rendez-vous, sauf aujourd'hui), test pour
     les deux pays et chaque jour de lancement.
+    Fait (18/10) : `remplir` passe l'échéance, la création et la date « faite » des tâches par `instant(..., ouvre=True)`
+    (jour ouvert d'avant pour le passé, d'après pour le futur, aujourd'hui jamais déplacé). Le défaut existait aussi
+    dans le cabinet français (une tâche le dimanche selon le jour du lancement). Les 2 tests des jours fermés lisent
+    maintenant les tâches (`jours_des_taches`) : vus échouer (6 cas sur 10, les deux pays), puis verts ; la tâche en
+    retard le reste. Lancé un dimanche : certificat de sport du samedi 24 → dimanche 25, tâche en retard du vendredi 16
+    → jeudi 15. Suite complète : **1749 tests** verts. La `demo.db` déjà créée garde l'ancienne date : « Remettre la
+    démo à zéro.bat » la refait.
   - [ ] **12.15e PDF de vente en hébreu et en anglais** : captures prises dans le cabinet israélien, réponse de
     Jarvis de la capture réécrite pour une patiente israélienne, PDF reconstruits et regardés.
 - [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** (demande du propriétaire, 18/10/2026 :

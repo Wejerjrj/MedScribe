@@ -171,7 +171,18 @@ def test_no_appointment_or_consultation_on_a_closed_day_except_today(cabinet, pa
         jours = [agenda._depuis_base(r.debut).astimezone(fuseau).date() for r in db.query(RendezVous)]
         jours += [agenda._depuis_base(c.created_at).astimezone(fuseau).date() for c in db.query(Consultation)
                   if c.status == "validated"]
+        jours += jours_des_taches(db, fuseau)
     assert not [j for j in jours if j.weekday() in JOURS_FERMES[pays] and j != aujourd_hui]
+
+
+def jours_des_taches(db, fuseau) -> list:
+    """Étape 12.15d2 : échéance, création et date « faite » des tâches (une tâche le samedi, vue à la visite de 12.15d,
+    n'est pas crédible pour un cabinet israélien)."""
+    jours = []
+    for tache in db.query(Tache):
+        jours.append(tache.echeance)
+        jours += [agenda._depuis_base(m).astimezone(fuseau).date() for m in (tache.created_at, tache.faite_le) if m]
+    return jours
 
 
 @pytest.mark.parametrize("pays", ["FR", "IL"])
@@ -186,10 +197,13 @@ def test_practice_is_sound_whatever_the_day(client, monkeypatch, jour, pays):
     with SessionLocal() as db:
         demo_cabinet.remplir(db, pays)
         rdvs = sorted(db.query(RendezVous).all(), key=lambda r: agenda._depuis_base(r.debut))
+        taches = jours_des_taches(db, fuseau)
+        en_retard = [t for t in db.query(Tache) if t.faite_le is None and t.echeance < moment.date()]
     for a, b in zip(rdvs, rdvs[1:], strict=False):
         assert agenda._depuis_base(a.debut) + timedelta(minutes=a.duree_minutes) <= agenda._depuis_base(b.debut)
     jours = [agenda._depuis_base(r.debut).astimezone(fuseau).date() for r in rdvs]
-    assert not [j for j in jours if j.weekday() in JOURS_FERMES[pays] and j != moment.date()]
+    assert not [j for j in jours + taches if j.weekday() in JOURS_FERMES[pays] and j != moment.date()]
+    assert en_retard  # la tâche en retard le reste une fois décalée
     assert sum(j == moment.date() for j in jours) >= 6  # aujourd'hui ne bouge jamais, même un jour fermé
 
 

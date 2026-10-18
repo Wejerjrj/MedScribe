@@ -502,10 +502,11 @@ def remplir(db: Session, pays: str = "FR") -> None:
         occupes.append((debut, fin))
         db.add(RendezVous(doctor_id=doc.id, patient_id=p.id if p else None, nom_libre=None if p else qui,
                           debut=debut, duree_minutes=duree, motif=motif, created_at=instant(max(-jours, 0) + 7, 18)))
-    for nom, texte, echeance, faite in cab.taches:
+    for nom, texte, echeance, faite in cab.taches:  # jamais un jour fermé non plus (étape 12.15d2)
         db.add(Tache(doctor_id=doc.id, patient_id=patients[nom].id if nom else None, texte=texte,
-                     echeance=maintenant.date() + timedelta(days=echeance),
-                     faite_le=instant(faite, 17) if faite is not None else None, created_at=instant(max(-echeance, 1), 8)))
+                     echeance=instant(-echeance, 12, ouvre=True).astimezone(fuseau).date(),
+                     faite_le=instant(faite, 17, ouvre=True) if faite is not None else None,
+                     created_at=instant(max(-echeance, 1), 8, ouvre=True)))
     db.flush()
 
     destinataire, examen, conseil = cab.resultats

@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **éval payante de 12.10** (code fait le 18/10 : base officielle israélienne des médicaments ; éval en attente d'accord), puis **12.11** ; 12.2 à 12.9 faites (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.10b** (citations en hébreu : lettres collées, fausse alerte trouvée par l'éval), puis **12.10c** (doublon de molécule, choix du propriétaire), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -230,7 +230,7 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   « קופת חולים » se coupait en fin de ligne avec la parenthèse du mauvais côté). Aperçu : parcours
   « dossier_israel ». 28 tests (`test_israel.py`). À confirmer par un médecin israélien : le format exact du
   numéro de licence (accepté : 4 à 7 chiffres, préfixe « 1- » possible) et s'il doit devenir obligatoire.
-- [ ] **12.10 Israël : médicaments.** Base officielle du ministère de la Santé israélien (vérification des ordonnances,
+- [x] **12.10 Israël : médicaments.** Base officielle du ministère de la Santé israélien (vérification des ordonnances,
   autocomplétion, alertes de l'IA) ; éval payante (coût annoncé).
   Plan (18/10) : source = registre officiel `registries.health.gov.il/Medicines` (l'ancien `israeldrugs.health.gov.il`
   y renvoie), service public `POST /api/Medicines/GetMedicines` qu'appelle le bouton « télécharger cette liste » du
@@ -262,6 +262,25 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   d'aperçu de l'interface : aucun écran ne change (l'autocomplétion choisit la base côté serveur). Limites : un
   cabinet français dont le médecin écrit en hébreu reçoit toujours « hors base » pour un nom en hébreu (inchangé) ;
   le service du registre n'est pas documenté publiquement (s'il change, la mise à jour refuse et garde l'ancienne liste).
+  **Éval payante du 18/10 (accord du propriétaire ; coût réel ~0,57 $ : 15 × 0,022 + 9 × 0,028, estimé ~0,50 $)** :
+  comptes-rendus v3.14, 5 cas israéliens × 3 : **noms des médicaments 15/15 corrects** (Acamol, Optalgin,
+  Amoxicillin, Moxypen, Nurofen, Eltroxin, Paracetamol ; 0 hors registre, 0 en lettres hébraïques, 0 marque
+  française), symptômes et examens 100 %, 12/15 réussis : les 3 échecs (`israel-medecin-francophone`) sont une
+  **fausse alerte de notre contrôle**, pas de l'IA : le médecin dit « ונורופן » (« et Nurofen », lettre ו collée),
+  l'IA cite « נורופן … », le contrôle exige le mot entier → « Nurofen n'a pas été entendu » (défaut présent depuis
+  11.9 pour toute citation en hébreu) → étape 12.10b. Jarvis, 3 scénarios × 3 : `israel-molecule-anglaise` 3/3,
+  `israel-marque-hebreu` 3/3, `israel-marque-francaise` 0/3 : Jarvis remplace de lui-même le Doliprane par
+  « Paracetamol 1 g » (même dose, dit clairement) ; mais l'ordonnance contient déjà de l'Acamol (= paracétamol) et
+  **aucune des 3 réponses ne signale le doublon** (jusqu'à 5 g/j) → étape 12.10c. `evals/results.json` et
+  `jarvis_results.json` ne contiennent plus que ces cas israéliens (mesures complètes précédentes : historique git).
+- [ ] **12.10b Citations en hébreu : lettres collées.** Le contrôle des citations (alertes du brouillon) accepte une
+  citation dont le premier mot est collé dans la transcription à une lettre de liaison hébraïque (ו, ה, ב, ל, מ, ש, כ
+  et leurs combinaisons : « ונורופן », « והאקמול », « שבגרון ») ; jamais l'inverse (un mot inventé ne passe pas).
+  Rejouer `israel-medecin-francophone` (~0,07 $, accord d'abord).
+- [ ] **12.10c Doublon de molécule sur l'ordonnance.** Ajouter un médicament dont la substance active est déjà sur
+  l'ordonnance (Acamol + Paracetamol, Doliprane + Dafalgan) : alerte claire (brouillon et Jarvis), avec la dose
+  cumulée. Plus choix du propriétaire : Jarvis peut-il traduire une marque étrangère en la même molécule à la même
+  dose (en le disant), ou doit-il d'abord demander ? Éval payante (coût annoncé).
 - [ ] **12.11 Israël : consentement, PDF et mentions légales en hébreu** (textes PROVISOIRES à faire relire par un
   avocat israélien).
 - [ ] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.

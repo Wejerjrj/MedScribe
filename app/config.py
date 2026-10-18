@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     whisper_initial_prompt: str = ""
 
     max_audio_mb: int = 25
+    # Écoute en direct (étape 13.1b) : un paquet envoyé toutes les ~30 s (~110 Ko à 32 kbit/s, ~450 Ko au débit par
+    # défaut des navigateurs) ; total reçu par consultation (1 h ≈ 13 Mo à 32 kbit/s, ≈ 54 Mo au débit par défaut).
+    flux_paquet_max_mb: int = 2
+    flux_max_mb: int = 100
     # Fichiers du dossier patient (PDF de consentement, comptes-rendus et résultats reçus), chiffrés en base.
     max_fichier_mb: int = 20
     # Dossier des fichiers audio en attente d'analyse, partagé entre l'API et le worker (volume Docker).

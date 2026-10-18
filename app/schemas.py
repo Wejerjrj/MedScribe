@@ -414,6 +414,17 @@ class ConsentementIn(BaseModel):
     consentement: str = Field(max_length=210)
 
 
+class DirectIn(BaseModel):
+    """Démarrage d'une consultation écoutée en direct (étape 13.1b) : nom écrit par le patient et PDF de consentement
+    recueilli au clic « Démarrer »."""
+    consentement: str = Field(max_length=210)
+    consentement_id: int | None = None
+
+
+class PaquetOut(BaseModel):
+    recu: bool  # False : paquet déjà reçu (renvoi du navigateur), ignoré
+
+
 class ComplementIn(BaseModel):
     """Information apprise après la consultation (résultat d'examen, appel du patient...), ajoutée sans réécrire le
     compte-rendu validé."""

@@ -5,14 +5,15 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit, consentement, llm
+from app import audit, consentement, flux, llm
 from app.brouillon import expirer_si_bloquee, remplir_brouillon
 from app.config import get_settings
 from app.database import get_db
 from app.i18n import ErreurApi, t
-from app.models import Consultation, Doctor, Fichier, Patient
+from app.models import Consultation, Doctor, Fichier, FluxAudio, Patient
 from app.pdf import render_pdf
 from app.routers import agenda
 from app.routers.agenda import fuseau_medecin
@@ -22,15 +23,17 @@ from app.schemas import (
     ConsentementIn,
     ConsultationOut,
     ConsultationUpdate,
+    DirectIn,
     Extraction,
     FichierOut,
     ManuelleIn,
     ModificationIn,
+    PaquetOut,
     SuppressionOut,
     TextIn,
 )
 from app.security import current_doctor, generate_limiter
-from app.worker import process_audio_task_celery
+from app.worker import process_audio_task_celery, transcrire_flux_celery
 
 log = logging.getLogger("medscribe.consultations")
 router = APIRouter(prefix="/api", tags=["consultations"])
@@ -130,6 +133,16 @@ def recueillir_consentement(patient_id: int, body: ConsentementIn, db: Session =
     return f
 
 
+def _en_cours(patient: Patient) -> Consultation:
+    """Brouillon « en cours » : le front l'interroge jusqu'à ce que l'IA ait terminé."""
+    return Consultation(
+        patient_id=patient.id, source="audio", status="processing", transcription="",
+        compte_rendu={"motif_consultation": "", "symptomes": [], "diagnostic_presume": ""},
+        ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
+        warnings=[], model="processing", prompt_version="processing",
+    )
+
+
 @router.post("/patients/{patient_id}/consultations/audio", status_code=202, response_model=ConsultationOut,
              dependencies=[Depends(generate_limiter)])
 def create_from_audio(patient_id: int, audio: UploadFile = File(...),
@@ -165,13 +178,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
         if size == 0:
             raise ErreurApi(400, "serveur.audio_vide")
 
-        # Brouillon « en cours » : le front l'interroge jusqu'à ce que l'IA ait terminé.
-        c = Consultation(
-            patient_id=patient.id, source="audio", status="processing", transcription="",
-            compte_rendu={"motif_consultation": "", "symptomes": [], "diagnostic_presume": ""},
-            ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
-            warnings=[], model="processing", prompt_version="processing",
-        )
+        c = _en_cours(patient)
         db.add(c)
         db.flush()
         _tracer_creation(db, doctor, patient, c, "create_async", consentement_saisi, moment, pdf_consentement)
@@ -196,6 +203,83 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
         c.warnings = [t("serveur.audio_service_indisponible")]
         db.commit()
         raise ErreurApi(503, "serveur.audio_indisponible") from None
+    return c
+
+
+# ---------- Écoute en direct (étape 13.1b, app/flux.py) ----------
+
+@router.post("/patients/{patient_id}/consultations/direct", status_code=201, response_model=ConsultationOut,
+             dependencies=[Depends(generate_limiter)])
+def demarrer_direct(patient_id: int, body: DirectIn, db: Session = Depends(get_db),
+                    doctor: Doctor = Depends(current_doctor), fuseau: ZoneInfo = Depends(fuseau_medecin)):
+    """Clic « Démarrer » : la consultation est créée dès le début de l'enregistrement, « en cours » jusqu'au
+    brouillon ; l'audio arrive ensuite par paquets, transcrits au fil de l'eau."""
+    patient = get_patient_or_404(db, doctor, patient_id)
+    consentement.exiger(patient, body.consentement)
+    pdf_consentement = (consentement.rattacher(db, doctor, patient, body.consentement_id)
+                        if body.consentement_id else None)
+    c = _en_cours(patient)
+    c.flux = FluxAudio()
+    db.add(c)
+    db.flush()
+    _tracer_creation(db, doctor, patient, c, "create_direct", body.consentement, agenda.maintenant(fuseau),
+                     pdf_consentement)
+    db.commit()
+    db.refresh(c)
+    return c
+
+
+def _flux_ouvert(c: Consultation) -> FluxAudio:
+    if c.status != "processing" or c.flux is None or c.flux.termine:
+        raise ErreurApi(409, "serveur.direct_termine")
+    return c.flux
+
+
+@router.post("/consultations/{cid}/direct/paquets", status_code=202, response_model=PaquetOut)
+def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
+                    segment: int = Form(..., ge=0, lt=flux.SEGMENT_MAX), numero: int = Form(..., ge=0, lt=flux.PAQUET_MAX),
+                    db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Paquet de ~30 s envoyé pendant l'enregistrement : rangé (chiffré), puis transcrit dès que possible. Renvoyé
+    deux fois (réseau), il n'est gardé qu'une fois."""
+    c = _get_consultation(db, doctor, cid)
+    f = _flux_ouvert(c)
+    max_mb = get_settings().flux_paquet_max_mb
+    contenu = paquet.file.read(max_mb * 1024 * 1024 + 1)
+    if len(contenu) > max_mb * 1024 * 1024:
+        raise ErreurApi(413, "serveur.audio_trop_gros", max=max_mb)
+    if not contenu:
+        raise ErreurApi(400, "serveur.audio_vide")
+    try:
+        recu = flux.recevoir(db, f, segment, numero, contenu)
+        db.commit()
+    except IntegrityError:  # le même paquet reçu deux fois au même instant
+        db.rollback()
+        return {"recu": False}
+    if recu:
+        try:
+            transcrire_flux_celery.delay(c.id, doctor.id)
+        except Exception:  # file d'attente indisponible : le paquet est gardé, le suivant (ou la fin) le reprendra
+            log.exception("Impossible de mettre la transcription en direct en file d'attente.")
+    return {"recu": recu}
+
+
+@router.post("/consultations/{cid}/direct/fin", status_code=202, response_model=ConsultationOut)
+def terminer_direct(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """« Terminer » : le reste est transcrit, puis le brouillon rédigé. Peut être renvoyé si la file d'attente était
+    indisponible (rien n'est perdu entre-temps)."""
+    c = _get_consultation(db, doctor, cid)
+    if c.status != "processing" or c.flux is None:
+        raise ErreurApi(409, "serveur.direct_termine")
+    c.flux.termine = True
+    c.flux.mis_a_jour = datetime.now(UTC)
+    audit.log(db, doctor.id, "fin_direct", "consultation", c.id)
+    db.commit()
+    try:
+        transcrire_flux_celery.delay(c.id, doctor.id, True)
+    except Exception:
+        log.exception("Impossible de mettre la fin de l'écoute en direct en file d'attente.")
+        raise ErreurApi(503, "serveur.audio_indisponible") from None
+    db.refresh(c)
     return c
 
 

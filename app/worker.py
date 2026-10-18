@@ -4,7 +4,7 @@ import os
 from celery import Celery
 from celery.schedules import crontab
 
-from app import audit, llm
+from app import audit, flux, llm
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
@@ -64,3 +64,42 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
             langue_courante.reset(jeton)
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
+
+
+@celery_app.task(name="transcrire_flux")
+def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False):
+    """Écoute en direct (étape 13.1b) : transcrit l'audio arrivé ; une fois l'enregistrement terminé et tout transcrit,
+    rédige le brouillon exactement comme pour un fichier audio. Un échec pendant l'enregistrement garde les paquets
+    pour le tour suivant ; à la fin, la consultation passe en erreur mais l'audio reste en base (rien n'est effacé)."""
+    with flux.verrou(cid, attendre=fin) as pris:
+        if not pris:
+            return  # un tour est en cours : il prendra ce paquet, sinon le paquet suivant ou la fin le feront
+        with SessionLocal() as db:
+            doctor = db.get(Doctor, doctor_id)
+            langue = (doctor.langue if doctor else None) or "fr"
+            pays = (doctor.pays if doctor else None) or "FR"
+            jeton = langue_courante.set(langue)
+            try:
+                c = db.get(Consultation, cid)
+                if c is None or c.status != "processing" or c.flux is None or not flux.avancer(db, c):
+                    return
+                if len(c.transcription or "") < 10:
+                    raise llm.LLMError(t("serveur.aucune_parole"), status=422)
+                ex = llm.extract_from_text(c.transcription, doctor.prompt_personnalise if doctor else None, langue,
+                                           pays)
+                alertes = [t(cle) for cle in c.flux.alertes or []]
+                remplir_brouillon(c, ex, llm.dossier_medical(c.patient), langue, pays)
+                c.warnings = alertes + c.warnings
+                db.delete(c.flux)
+                audit.log(db, doctor_id, "process_audio", "consultation", c.id)
+                db.commit()
+            except Exception as e:
+                log.error("Erreur de l'écoute en direct : %s", type(e).__name__)
+                db.rollback()
+                c = db.get(Consultation, cid)
+                if c is not None and c.flux is not None and c.flux.termine:
+                    c.status = "error"
+                    c.warnings = [str(e) if isinstance(e, llm.LLMError) else t("serveur.analyse_erreur_inattendue")]
+                    db.commit()
+            finally:
+                langue_courante.reset(jeton)

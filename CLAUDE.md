@@ -79,6 +79,14 @@ Ce que fait l'application, et où :
   `TEXTES` (hébreu en Israël, français en France, étape 12.11), phrase donnée à l'écran par `/api/config`,
   PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
+  **Écoute en direct** (étape 13.1b, `app/flux.py`, tables `flux_audio` / `paquets_audio`) : consultation créée au
+  clic « Démarrer » (`POST .../consultations/direct`, consentement vérifié là), paquets WebM de ~30 s
+  (`/direct/paquets`, segment + numéro, renvoi ignoré), `/direct/fin` → brouillon par `extract_from_text` comme
+  avant. Tâche `worker.transcrire_flux_celery`, un tour à la fois (`flux.verrou`) : on ne décode QUE des Clusters
+  WebM complets avec l'en-tête remis devant (coupé ailleurs = audio perdu, vu le 18/10), puis on transcrit jusqu'au
+  dernier silence (VAD) ; texte ajouté et paquets effacés dans la même transaction. Tests : faux Clusters qui portent
+  chacun un mot (`tests/test_ecoute_directe.py`) ; `flux._decoder`, `flux._paroles`, `llm.transcrire_audio` se
+  remplacent dans les tests.
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

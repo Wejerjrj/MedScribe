@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1749 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1773 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **13.1b** (enregistrement continu envoyé par morceaux de ~30 s, transcrit au fil de l'eau jusqu'au dernier silence). 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **13.1b2** (le navigateur envoie l'enregistrement par paquets de ~30 s ; « Terminer » lance directement la rédaction). 13.1b faite (serveur de l'écoute en direct : paquets chiffrés, transcrits au fil de l'eau jusqu'au dernier silence, effacés une fois transcrits ; essai réel avec le vrai Whisper : aucun mot perdu ni doublé aux jonctions ; 1773 tests) ; 13.1a faite (mesures : Whisper tient le temps réel sur le PC du propriétaire, ~13 s par morceau de 30 s ; un seul enregistrement continu + en-tête WebM gardé par le serveur ; 32 kbit/s suffisent ; morceau qui mêle deux langues = point faible ; notes en direct ≈ 0,50 $/h en Opus, 0,25 $ en Sonnet, 0,015 $ en Haiku : choix du propriétaire avant 13.1d). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -776,6 +776,42 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
     effacé une fois transcrit. Langue détectée par morceau ; si sa probabilité est basse (< ~0,9 : morceau mêlé),
     re-transcription passage par passage (plus lente, seulement pour ces morceaux). Mesurer le décodage d'1 h d'Opus.
     Consentement inchangé ; tests (faux Whisper, fragments en double / manquant / dans le désordre).
+    **Découpée le 18/10 en deux** (trop gros pour une seule étape sûre) :
+    - [x] **13.1b Serveur (fait le 18/10)** : routes (démarrer la consultation en direct avec le consentement, recevoir un paquet,
+      terminer), paquets chiffrés en base, worker qui transcrit jusqu'au dernier silence, langue par morceau, fin =
+      brouillon comme aujourd'hui ; tests ; mesure du décodage. Trouvé en préparant (essai réel PyAV) : couper le
+      WebM n'importe où fait perdre jusqu'à un bloc (« Cluster ») entier d'audio (25,5 s retrouvées sur 30) ; coupé
+      au début d'un Cluster, rien n'est perdu (29,97 s : 6,5 ms de préambule Opus par morceau) ⇒ le serveur ne
+      décode que des Clusters complets et garde le Cluster en cours pour le tour suivant, quelle que soit la façon
+      dont le navigateur découpe ses envois.
+      **Fait** : `app/flux.py` + tables `flux_audio` / `paquets_audio` (migration `b6c7d8e9f0a1`, tout chiffré) ;
+      routes `POST /patients/{id}/consultations/direct` (consentement vérifié AU DÉBUT, PDF rattaché),
+      `POST /consultations/{id}/direct/paquets` (segment, numéro ; renvoi → `recu: false`, ignoré ; 2 Mo par paquet,
+      100 Mo par consultation), `POST /consultations/{id}/direct/fin` (peut être renvoyé) ; tâche
+      `worker.transcrire_flux_celery` : un tour = paquets qui se suivent → Clusters complets décodés (en-tête WebM
+      remis devant) → VAD Silero → transcrit jusqu'au milieu du dernier silence (≥ 0,6 s en fin d'audio = tout ;
+      parole continue > 90 s = coupe forcée) ; le reste décodé attend, chiffré (16 bits) ; texte ajouté et paquets
+      effacés dans la MÊME transaction (Whisper en panne → rien de perdu, le tour suivant reprend). Langue < 0,9 →
+      chaque passage retranscrit seul. Paquet absent : attendu ; à la fin (ou quand un nouvel enregistreur démarre),
+      transcrit sans lui + alerte « un passage manque » sur le brouillon. Fin : `extract_from_text` puis
+      `remplir_brouillon` comme aujourd'hui ; échec à la fin → consultation en erreur MAIS audio gardé en base.
+      Expiration comptée depuis le DERNIER paquet (une consultation d'1 h n'expire plus). Mode démo (IA simulée) :
+      rien à décoder, texte fixe. `llm._whisper` partagé par `transcrire` (fichier) et `transcrire_audio` (morceau).
+      Suite complète : **1773 tests** verts. Tests : 21 (`tests/test_ecoute_directe.py`, faux Clusters dont chacun porte un mot : un Cluster perdu, doublé
+      ou un mot coupé se voit ; + un vrai WebM/Opus PyAV coupé n'importe où) ; deux sabotages volontaires du code
+      (Cluster non gardé, coupe hors silence) font bien échouer 5 et 4 tests.
+      **Mesures réelles** (vrai Whisper `small` + VAD, voix anglaise de synthèse de 106 s, encodée comme Chrome à
+      32 kbit/s, coupée n'importe où en 4 paquets) : **aucun mot perdu ni doublé aux jonctions** ; la version en
+      direct est même meilleure que le fichier entier (celui-ci avait écrit « Your Your » et « ramipral ») ; seules
+      différences : « 500mg » / « 500 milligrams ». Chaque tour : 4–7 s de calcul pour ~28 s d'audio ; après
+      « Terminer » : 2,8 s (dernier bout de 1,8 s) + Claude. Décodage : 66 ms par 30 s (~8 s pour 1 h).
+      **Limites notées** : le verrou « un tour à la fois » vaut pour un processus (en Docker, le worker fait une
+      tâche à la fois ; plusieurs workers = à revoir à l'hébergement, 6.2) ; un paquet perdu À LA FIN d'un
+      enregistrement ne se voit pas (le navigateur devra dire combien il en a envoyé : 13.1b2 / 13.1c) ; une
+      consultation en erreur à la fin garde son audio mais n'a pas encore de bouton « Relancer » (13.1c).
+    - [ ] **13.1b2 Navigateur** : l'enregistreur envoie un paquet toutes les ~30 s (32 kbit/s, renvoi en cas
+      d'échec), « Terminer » lance directement la rédaction (plus d'aperçu ni de bouton « Générer ») ; navigateur
+      sans WebM (Safari ancien) → ancien envoi d'un seul fichier ; captures de l'interface.
   - [ ] **13.1c Coupure = rien de perdu** : micro coupé, réseau perdu, onglet fermé, PC en veille → alerte visible
     et sonore au médecin, bouton « Reprendre » qui continue la MÊME consultation (nouveau segment, voir 13.1b) ;
     fragments pas encore envoyés gardés dans le navigateur (IndexedDB) puis renvoyés ; à la réouverture,

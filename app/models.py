@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, SmallInteger, String, false, true
+from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, SmallInteger, String, UniqueConstraint, false, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText
@@ -154,11 +154,51 @@ class Consultation(Base):
     patient: Mapped[Patient] = relationship(back_populates="consultations")
     # Sans cascade : supprimer un brouillon détache ses fichiers (consultation_id = None) sans les effacer.
     fichiers: Mapped[list["Fichier"]] = relationship(back_populates="consultation")
+    # Écoute en direct (étape 13.1b) : l'audio pas encore transcrit ; effacé avec la consultation.
+    flux: Mapped["FluxAudio | None"] = relationship(back_populates="consultation", cascade="all, delete-orphan")
 
     @property
     def consentement_id(self) -> int | None:
         """PDF de consentement de cette consultation (étape 11.4) ; None pour les consultations d'avant."""
         return next((f.id for f in self.fichiers if f.categorie == "consentement"), None)
+
+
+class FluxAudio(Base):
+    """Consultation écoutée en direct (étape 13.1b, app/flux.py) : ce qui n'est pas encore transcrit. Tout l'audio est
+    chiffré et effacé dès qu'il est transcrit ; la ligne disparaît quand le brouillon est prêt."""
+
+    __tablename__ = "flux_audio"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    consultation_id: Mapped[int] = mapped_column(ForeignKey("consultations.id", ondelete="CASCADE"), unique=True)
+    # Enregistreur en cours (un nouveau à chaque reprise, 13.1c) et prochain paquet attendu de celui-ci.
+    segment: Mapped[int] = mapped_column(default=0)
+    suivant: Mapped[int] = mapped_column(default=0)
+    en_tete: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # en-tête WebM de l'enregistreur en cours
+    octets: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # WebM du dernier Cluster, pas encore complet
+    audio: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # décodé (16 kHz, 16 bits) après le dernier silence
+    octets_recus: Mapped[int] = mapped_column(default=0)
+    termine: Mapped[bool] = mapped_column(default=False)  # « Terminer » cliqué : plus rien n'attend le paquet suivant
+    alertes: Mapped[list | None] = mapped_column(EncryptedJSON)  # clés de traduction (passage manquant...)
+    mis_a_jour: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)  # dernier paquet reçu
+
+    consultation: Mapped[Consultation] = relationship(back_populates="flux")
+    paquets: Mapped[list["PaquetAudio"]] = relationship(back_populates="flux", cascade="all, delete-orphan")
+
+
+class PaquetAudio(Base):
+    """Paquet reçu du navigateur (~30 s de WebM), chiffré, effacé dès qu'il est transcrit."""
+
+    __tablename__ = "paquets_audio"
+    __table_args__ = (UniqueConstraint("flux_id", "segment", "numero"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    flux_id: Mapped[int] = mapped_column(ForeignKey("flux_audio.id", ondelete="CASCADE"), index=True)
+    segment: Mapped[int]
+    numero: Mapped[int]
+    contenu: Mapped[bytes] = mapped_column(EncryptedBytes, deferred=True)
+
+    flux: Mapped[FluxAudio] = relationship(back_populates="paquets")
 
 
 class RendezVous(Base):

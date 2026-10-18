@@ -11,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import anthropic
 from pydantic import BaseModel
@@ -732,22 +732,29 @@ def extract_from_text(transcription: str, preferences: str | None = None, langue
     return ex
 
 
+TEXTE_DEMO_CONSULTATION = "[Mode démo] Le patient se plaint de maux de tête depuis deux jours."
+
+
 def extract_from_audio(path: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
                        pays: str = "FR") -> Extraction:
     if get_settings().llm_backend == "stub":
-        return _stub("[Mode démo] Le patient se plaint de maux de tête depuis deux jours.", langue)
+        return _stub(TEXTE_DEMO_CONSULTATION, langue)
     text = transcrire(path)
     if len(text) < 10:
         raise LLMError(traduire("serveur.aucune_parole"), status=422)
     return extract_from_text(text, preferences, langue, pays)
 
 
-def transcrire(path: str) -> str:
-    """Whisper EN LOCAL : texte d'un fichier audio (consultation, dictée à Jarvis). Rien ne quitte la machine."""
+class Transcription(NamedTuple):
+    texte: str
+    langue: str | None
+    probabilite: float  # confiance de Whisper dans la langue détectée (1 si elle est imposée par la configuration)
+
+
+def _whisper(source):
+    """Whisper EN LOCAL sur un fichier ou un audio déjà décodé (16 kHz) ; rien ne quitte la machine. Un seul calcul à
+    la fois (`_inference_lock`)."""
     settings = get_settings()
-    if settings.llm_backend == "stub":
-        return "[Mode démo] Ouvre l'agenda."
-    log.info("Début de la transcription locale avec Faster-Whisper...")
     try:
         model = _get_whisper()
     except Exception as e:
@@ -759,7 +766,7 @@ def transcrire(path: str) -> str:
     try:
         with _inference_lock:
             segments, info = model.transcribe(
-                path,
+                source,
                 beam_size=5,
                 language=language,
                 initial_prompt=prompt,
@@ -767,13 +774,28 @@ def transcrire(path: str) -> str:
                 vad_filter=True,
             )
             text = " ".join(seg.text.strip() for seg in segments).strip()
-        log.info("Langue de l'audio : %s", info.language)
     except Exception as e:
         log.exception("La transcription locale a échoué.")
         raise LLMError(traduire("serveur.audio_illisible"), status=422) from e
+    return text, info
 
+
+def transcrire(path: str) -> str:
+    """Texte d'un fichier audio (consultation envoyée en un seul fichier, dictée à Jarvis)."""
+    if get_settings().llm_backend == "stub":
+        return "[Mode démo] Ouvre l'agenda."
+    log.info("Début de la transcription locale avec Faster-Whisper...")
+    text, info = _whisper(path)
+    log.info("Langue de l'audio : %s", info.language)
     log.info("Transcription terminée : %d caractères extraits.", len(text))
     return text
+
+
+def transcrire_audio(audio) -> Transcription:
+    """Morceau d'une consultation écoutée en direct (étape 13.1b, app/flux.py), déjà décodé : langue détectée sur CE
+    morceau ; une probabilité basse signale un morceau qui mêle sans doute deux langues (mesuré en 13.1a)."""
+    text, info = _whisper(audio)
+    return Transcription(text, info.language, info.language_probability)
 
 
 # ---------- Documents médicaux reçus (étape 11.10) ----------

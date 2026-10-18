@@ -20,8 +20,10 @@ def expirer_si_bloquee(c: Consultation) -> bool:
     la traite peut-être encore. Renvoie True si la consultation vient d'expirer (le commit est fait par l'appelant)."""
     if c.status != "processing":
         return False
-    cree = c.created_at if c.created_at.tzinfo else c.created_at.replace(tzinfo=UTC)  # SQLite rend des dates naïves
-    if datetime.now(UTC) - cree < timedelta(minutes=get_settings().audio_processing_timeout_minutes):
+    # Écoute en direct (13.1b) : le délai court depuis le dernier paquet reçu, pas depuis le début de la consultation.
+    depuis = c.flux.mis_a_jour if c.flux is not None else c.created_at
+    depuis = depuis if depuis.tzinfo else depuis.replace(tzinfo=UTC)  # SQLite rend des dates naïves
+    if datetime.now(UTC) - depuis < timedelta(minutes=get_settings().audio_processing_timeout_minutes):
         return False
     c.status = "error"
     c.warnings = [t("serveur.analyse_expiree")]

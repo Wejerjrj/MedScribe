@@ -371,6 +371,7 @@ class ConsultationSummary(BaseModel):
     source: str
     motif: str
     en_direct: bool = False  # écoute en direct pas terminée, en cours ou coupée (13.1c) : « Reprendre »
+    a_relancer: bool = False  # écoute en direct dont la rédaction a échoué, audio gardé (13.1c2) : « Relancer »
 
 
 class PatientDetail(PatientOut):

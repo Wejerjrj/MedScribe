@@ -94,6 +94,11 @@ Ce que fait l'application, et où :
   reçues : champ `duree_ms` de chaque paquet), `en_direct` dans la liste de la fiche ; `/direct/reprise` rouvre (même
   expirée) ; un paquet reçu sur une consultation expirée la rouvre ; `/direct/fin` sur une consultation en erreur qui a
   gardé son flux = « Relancer ». Une écoute en direct n'est jamais « à supprimer et recommencer ».
+  Navigateur (13.1c2) : `paquetsGardes` (IndexedDB `medscribe-direct`, un morceau par seconde, effacé quand le paquet
+  est reçu) ; micro coupé / fiche quittée = COUPURE (jamais « Terminer ») ; `bandeauxDirect` sur la fiche (Reprendre :
+  paquets gardés d'abord, puis nouvel enregistreur) ; `navigator.locks` (un onglet par consultation), Wake Lock,
+  `DUREE_MAX_S` = 1 h. Dans `tools.apercu_ui`, viser `div.alerte-direct` (le `p.alerte-direct` caché de
+  l'enregistreur porte la même classe).
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

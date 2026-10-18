@@ -476,13 +476,16 @@ def test_packet_duration_rules(client, auth, direct, whisper):
     assert lire(client, auth, cid)["direct"]["secondes"] == 0
 
 
-def test_relaunch_after_a_failure_at_the_end(client, auth, direct, whisper):
+def test_relaunch_after_a_failure_at_the_end(client, auth, patient, direct, whisper):
     cid = direct["id"]
     envoyer(client, auth, cid, 0, webm([1, 0, 2, 2]))
     whisper.panne = True
     client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)
     c = lire(client, auth, cid)
     assert c["status"] == "error" and c["direct"] == {"ouvert": False, "segment": 1, "secondes": 0}
+    # La fiche propose « Relancer la rédaction » (13.1c2), pas « Reprendre ».
+    resume = client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"][0]
+    assert resume["a_relancer"] and not resume["en_direct"]
     assert reprendre(client, auth, cid).status_code == 409  # terminé : on relance la rédaction, on ne réenregistre pas
     whisper.panne = False
     r = client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)  # « Relancer »

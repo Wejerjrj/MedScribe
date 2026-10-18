@@ -1870,6 +1870,8 @@ async function viewPatient(main, id) {
     sexe, telephone, p.adresse && isoler(p.adresse)].filter(Boolean).join(" · ");
   const STATUTS = { validated: tr("statut.valide"), processing: tr("statut.analyse"), error: tr("statut.erreur"),
     draft: tr("statut.brouillon") };
+  // Écoute en direct coupée (13.1c2) : « Reprendre », « Terminer » ou « Relancer », en tête de « Nouvelle consultation ».
+  const bandeaux = await bandeauxDirect(p, panes.rec, finDirect);
 
   main.append(
     h("div", { class: "fiche-tete" },
@@ -1893,15 +1895,17 @@ async function viewPatient(main, id) {
     h("div", { class: "fiche" },
       h("div", {},
         h("section", { class: "panel" }, h("h3", {}, tr("patient.nouvelle_consultation")),
-          tabs, panes.rec, panes.manuel, consentBloc, ligneGo, msg),
+          bandeaux, tabs, panes.rec, panes.manuel, consentBloc, ligneGo, msg),
         h("section", { class: "panel" }, h("h3", {}, tr("patient.historique")),
           p.consultations.length
             ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {},
                 h("button", { onclick: () => { location.hash = "#/c/" + c.id; } },
                   h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(c.created_at)),
-                    h("span", {}, c.motif ? isoler(c.motif)
+                    h("span", {}, c.motif ? isoler(c.motif) : c.en_direct ? tr("patient.a_reprendre")
                       : c.status === "processing" ? tr("patient.generation") : tr("accueil.sans_motif"))),
-                  h("span", { class: "tag " + c.status }, STATUTS[c.status] || c.status)))))
+                  // Écoute en direct coupée (13.1c2) : ni « Analyse IA » ni « Erreur » ; elle attend une reprise.
+                  h("span", { class: "tag " + (c.en_direct ? "processing" : c.status) },
+                    c.en_direct ? tr("statut.interrompue") : STATUTS[c.status] || c.status)))))
             : h("p", { class: "who" }, tr("patient.aucune_consultation"))),
         documentsPatient(p, docs), messagesPatient(p, messages)),
       h("div", { class: "fiche-droite" }, rdvPatient(p, rdvs), resumeDossier(p))));
@@ -1958,106 +1962,246 @@ function voiceMeter(stream, canvas) {
   return etat;
 }
 
-// Écoute en direct (étape 13.1b2) : pendant l'enregistrement, un paquet part toutes les 30 s et le serveur le
-// transcrit aussitôt ; « Terminer » n'envoie que la fin puis lance la rédaction. Navigateur sans WebM (ancien Safari) :
-// l'enregistrement part en un seul fichier à la fin, avec aperçu et bouton « Générer », comme avant.
+// Écoute en direct (étapes 13.1b2 et 13.1c2) : pendant l'enregistrement, un paquet part toutes les 30 s et le serveur
+// le transcrit aussitôt ; « Terminer » n'envoie que la fin puis lance la rédaction. Chaque seconde enregistrée est aussi
+// gardée sur ce poste (IndexedDB) jusqu'à ce que le serveur l'ait reçue : onglet fermé, PC éteint ou navigateur planté
+// ne font rien perdre, et la fiche propose ensuite « Reprendre » (bandeauxDirect). Navigateur sans WebM (ancien
+// Safari) : l'enregistrement part en un seul fichier à la fin, avec aperçu et bouton « Générer », comme avant.
 const PAQUET_MS = 30000;
 const DEBIT_AUDIO = 32000; // bit/s : même qualité de transcription que le débit par défaut (~120 kbit/s), 4 fois moins lourd (13.1a)
 const ESSAIS_FIN = 6; // à la fin : ~1 min de tentatives avant de proposer « Réessayer l'envoi »
+const DUREE_MAX_S = 3600; // une consultation s'enregistre 1 h au plus (13.1c2) : prévenu 5 min avant, puis arrêt propre
+const PREVENIR_S = 300;
+const VEILLE_MS = 10000; // plus de 10 s sans données du micro : l'ordinateur était en veille
+const VERROU_DIRECT = "medscribe-direct-"; // + id : un seul onglet enregistre une consultation (navigator.locks)
+
+const dureeLue = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+// Morceaux d'une seconde gardés sur ce poste jusqu'à l'accord du serveur (étape 13.1c2). Clé : [consultation,
+// enregistreur, paquet, morceau]. Sans IndexedDB (navigation privée de certains navigateurs...), tout reste en mémoire
+// comme avant : aucune de ces fonctions n'échoue.
+const paquetsGardes = (() => {
+  let base = null;
+  const ouvrir = () => base || (base = new Promise((ok, ko) => {
+    const r = indexedDB.open("medscribe-direct", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("morceaux");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  }).catch((err) => { base = null; throw err; }));
+  const faire = (mode, action) => ouvrir().then((db) => new Promise((ok, ko) => {
+    const tx = db.transaction("morceaux", mode);
+    const r = action(tx.objectStore("morceaux"));
+    tx.oncomplete = () => ok(r.result);
+    tx.onerror = tx.onabort = () => ko(tx.error);
+  }));
+  const plage = (...debut) => IDBKeyRange.bound(debut, [...debut, []]); // [] se classe après tous les nombres
+  return {
+    garder: (cid, segment, numero, morceau, blob, duree) =>
+      faire("readwrite", (s) => s.put({ segment, numero, blob, duree }, [cid, segment, numero, morceau])).catch(() => {}),
+    oublier: (cid, segment, numero) => faire("readwrite", (s) => s.delete(plage(cid, segment, numero))).catch(() => {}),
+    effacer: (cid) => faire("readwrite", (s) => s.delete(plage(cid))).catch(() => {}),
+    // Fiche ouverte : l'audio gardé d'une de ses consultations qui n'attend plus de reprise (terminée sur un autre
+    // poste...) ne sert plus et ne reste pas sur cet ordinateur.
+    async nettoyer(consultations) {
+      let cles;
+      try { cles = await faire("readonly", (s) => s.getAllKeys()); } catch { return; }
+      const gardees = new Set(cles.map((k) => k[0]));
+      for (const c of consultations) if (!c.en_direct && gardees.has(c.id)) paquetsGardes.effacer(c.id);
+    },
+    // Paquets gardés d'une consultation, dans l'ordre d'envoi : [{ segment, numero, duree, blob }].
+    async lister(cid) {
+      let morceaux;
+      try { morceaux = await faire("readonly", (s) => s.getAll(plage(cid))); } catch { return []; }
+      const paquets = [];
+      for (const m of morceaux) {
+        const p = paquets[paquets.length - 1];
+        if (p && p.segment === m.segment && p.numero === m.numero) { p.parts.push(m.blob); p.duree += m.duree; }
+        else paquets.push({ segment: m.segment, numero: m.numero, duree: m.duree, parts: [m.blob] });
+      }
+      return paquets.map(({ parts, ...p }) => ({ ...p, blob: new Blob(parts, { type: "audio/webm" }) }));
+    },
+  };
+})();
+
+// Verrou d'une consultation enregistrée (étape 13.1c2) : la fonction qui le libère, ou null si un autre onglet l'a.
+// Navigateur sans navigator.locks : toujours accordé.
+function verrouillerDirect(cid) {
+  if (!navigator.locks) return Promise.resolve(() => {});
+  return new Promise((ok) => {
+    navigator.locks.request(VERROU_DIRECT + cid, { ifAvailable: true }, (verrou) => {
+      if (!verrou) { ok(null); return undefined; }
+      return new Promise((liberer) => ok(liberer));
+    }).catch(() => ok(() => {}));
+  });
+}
+
+// Alerte sonore d'une coupure (étape 13.1c2) : deux bips courts produits par le navigateur, aucun fichier.
+function bip() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    for (const t of [0, 0.3]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.2;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.18);
+    }
+    setTimeout(() => ctx.close().catch(() => {}), 1000);
+  } catch { /* le son est un plus : l'alerte reste affichée */ }
+}
+
+// Écran gardé allumé pendant l'enregistrement (étape 13.1c2, Wake Lock) : le navigateur le relâche quand l'onglet est
+// caché, on le redemande à son retour. Ancien navigateur : rien.
+let ecranVoulu = false, ecranVerrou = null;
+async function garderEcranAllume(oui) {
+  ecranVoulu = oui;
+  if (!oui) { if (ecranVerrou) ecranVerrou.release().catch(() => {}); ecranVerrou = null; return; }
+  if (ecranVerrou || !navigator.wakeLock || document.visibilityState !== "visible") return;
+  try {
+    const verrou = await navigator.wakeLock.request("screen");
+    if (!ecranVoulu) { verrou.release().catch(() => {}); return; } // enregistrement fini pendant la demande
+    ecranVerrou = verrou;
+    verrou.addEventListener("release", () => { if (ecranVerrou === verrou) ecranVerrou = null; });
+  } catch { ecranVerrou = null; }
+}
+document.addEventListener("visibilitychange", () => { if (ecranVoulu) garderEcranAllume(true); });
+// Onglet fermé pendant l'enregistrement : le navigateur demande confirmation (rien ne serait perdu, mais la
+// consultation s'arrêterait).
+window.addEventListener("beforeunload", (ev) => { if (recordingNow) { ev.preventDefault(); ev.returnValue = ""; } });
 
 function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
   const status = h("span", { class: "who", role: "status" }, tr("enreg.pret"));
+  // Coupure (13.1c2) : alerte affichée, sonore et dans le titre de l'onglet, jusqu'à ce que tout reparte.
+  const alerte = h("p", { class: "alerte-direct", role: "alert", hidden: true });
+  const alerter = (texte, son = true) => {
+    alerte.hidden = !texte; alerte.textContent = texte || "";
+    document.title = (texte ? "⚠️ " : "") + tr("page.titre");
+    if (texte && son) bip();
+  };
   const ondes = h("canvas", { class: "vu", width: 320, height: 48, hidden: true, "aria-hidden": "true" });
   let vu = null;
   const arreterOndes = () => { if (vu) vu.arreter(); vu = null; ondes.hidden = true; };
   const preview = h("audio", { controls: true, hidden: true });
   const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
   const enDirect = mime === "audio/webm";
-  // enr : l'enregistrement en direct en cours (consultation, paquets pas encore envoyés). Il survit à reset() : quitter
-  // la fiche pendant l'enregistrement envoie quand même la fin, et ce qui a été dit devient un brouillon.
+  // enr : l'enregistrement en direct (consultation, paquets pas encore envoyés). Il survit à reset() : la fiche
+  // quittée, il finit d'envoyer ce qu'il a, la consultation reste ouverte et la fiche proposera « Reprendre ».
   let mr = null, chunks = [], stream = null, t0 = 0, timer = null, enr = null;
   const start = h("button", { class: "btn", type: "button" }, tr("enreg.demarrer"));
   const stop = h("button", { class: "btn ghost", type: "button", disabled: true }, tr("enreg.terminer"));
   const reessayer = h("button", { class: "btn small", type: "button", hidden: true }, tr("enreg.reessayer"));
 
-  // Paquets envoyés un par un, dans l'ordre. Échec réseau : réessayé (attente croissante, 30 s au plus) sans rien
-  // perdre, indéfiniment pendant l'enregistrement, ESSAIS_FIN fois à la fin. Refus du serveur (paquet illisible,
-  // consultation close) : pas réessayé ; le serveur signale alors le passage manquant sur le brouillon.
+  const nouvelEnr = (cid, segment) => ({ cid, segment, numero: 0, morceau: 0, file: [], chunks: [], duree: 0,
+    dureeEnreg: 0, secondesAvant: 0, envoi: null, essaisMax: Infinity, debut: Date.now(), dernier: Date.now(),
+    fin: false, limite: false, coupe: false, quitte: false, horsLigne: false, prevenu: false, sansCompte: false,
+    liberer: () => {} });
+  const totalSecondes = (e) => e.secondesAvant + e.dureeEnreg / 1000;
+
+  // Paquets envoyés un par un, dans l'ordre (ceux gardés d'un enregistreur coupé d'abord). Échec réseau : réessayé
+  // (attente croissante, 30 s au plus), indéfiniment pendant l'enregistrement, ESSAIS_FIN fois à la fin ; au 2e échec,
+  // alerte « connexion perdue » (tout reste gardé sur ce poste). Refus du serveur (paquet illisible, consultation
+  // close) : pas réessayé ; le serveur signale alors le passage manquant sur le brouillon.
   const envoyer = (e) => e.envoi || (e.envoi = (async () => {
     let essais = 0;
     while (e.file.length) {
       const p = e.file[0];
       const fd = new FormData();
-      fd.append("segment", "0"); fd.append("numero", String(p.numero)); fd.append("paquet", p.blob, "paquet.webm");
+      fd.append("segment", String(p.segment)); fd.append("numero", String(p.numero));
+      fd.append("duree_ms", String(Math.min(Math.round(p.duree), 600000))); fd.append("paquet", p.blob, "paquet.webm");
       try {
         await api(`/consultations/${e.cid}/direct/paquets`, { method: "POST", form: fd });
-        e.file.shift(); essais = 0;
       } catch (err) {
-        if (err.code) { e.file.shift(); continue; }
-        if (++essais >= e.essaisMax) throw err;
-        await new Promise((r) => setTimeout(r, Math.min(30000, 1000 * 2 ** essais)));
+        if (!err.code) {
+          if (++essais === 2 && !e.horsLigne) {
+            e.horsLigne = true;
+            if (enr === e && !e.quitte && !e.fin) alerter(tr("enreg.coupure_reseau"));
+          }
+          if (essais >= e.essaisMax) throw err;
+          await new Promise((r) => setTimeout(r, Math.min(30000, 1000 * 2 ** essais)));
+          continue;
+        }
       }
+      e.file.shift(); essais = 0;
+      paquetsGardes.oublier(e.cid, p.segment, p.numero);
+      if (e.horsLigne) { e.horsLigne = false; if (enr === e && !e.coupe && !e.quitte) alerter(""); }
     }
   })().finally(() => { e.envoi = null; }));
   const couper = (e) => {
-    if (e.chunks.length) e.file.push({ numero: e.numero++, blob: new Blob(e.chunks, { type: "audio/webm" }) });
-    e.chunks = []; e.debut = Date.now();
+    if (e.chunks.length) {
+      e.file.push({ segment: e.segment, numero: e.numero++, duree: e.duree, blob: new Blob(e.chunks, { type: "audio/webm" }) });
+    }
+    e.chunks = []; e.duree = 0; e.morceau = 0; e.debut = Date.now();
     envoyer(e).catch(() => {}); // pendant l'enregistrement, aucun échec n'arrête l'envoi
   };
   const terminerDirect = async (e) => {
-    couper(e); e.essaisMax = ESSAIS_FIN;
-    reessayer.hidden = true; status.textContent = tr("enreg.envoi_fin");
+    couper(e); e.essaisMax = ESSAIS_FIN; e.fin = true;
+    reessayer.hidden = true; start.disabled = true; stop.disabled = true; status.textContent = tr("enreg.envoi_fin");
     let c;
     try {
       while (e.envoi || e.file.length) await (e.envoi || envoyer(e));
-      c = await api(`/consultations/${e.cid}/direct/fin`, { method: "POST", json: { segment: 0, paquets: e.numero } });
+      c = await api(`/consultations/${e.cid}/direct/fin`, { method: "POST",
+        ...(e.sansCompte ? {} : { json: { segment: e.segment, paquets: e.numero } }) });
     } catch {
       status.textContent = tr("enreg.envoi_echec"); reessayer.hidden = false;
       reessayer.onclick = () => terminerDirect(e);
       return;
     }
+    e.liberer(); paquetsGardes.effacer(e.cid);
     if (enr === e) enr = null;
-    status.textContent = "";
+    if (!e.limite) alerter("");
+    start.textContent = tr("enreg.demarrer"); status.textContent = "";
     await direct.fini(c);
-    start.disabled = false; status.textContent = tr("enreg.pret");
+    alerter(""); start.disabled = false; status.textContent = tr("enreg.pret");
+  };
+  // Micro coupé (débranché, autorisation retirée, enregistreur en erreur) ou fiche quittée : ce qui a été enregistré
+  // part (et reste gardé sur ce poste) ; la consultation reste ouverte. Sur la fiche : alerte et « Reprendre ».
+  const interrompre = (e) => {
+    couper(e); e.coupe = true;
+    if (e.quitte) { e.essaisMax = ESSAIS_FIN; e.liberer(); return; } // la fiche rouverte proposera « Reprendre »
+    alerter(tr("enreg.coupure_micro"));
+    start.textContent = tr("enreg.reprendre"); start.disabled = false; stop.disabled = false; status.textContent = "";
   };
 
-  start.addEventListener("click", async () => {
-    // Pas d'enregistrement avant le consentement du patient (étape 7.8).
-    if (!consentOk()) { status.textContent = tr("enreg.consent_avant"); return; }
-    // Étape 11.4 : PDF de consentement rangé au dossier avant d'ouvrir le micro ; s'il échoue, pas d'enregistrement.
-    start.disabled = true; status.textContent = tr("enreg.consent_en_cours");
-    const consentementPret = await avantEnregistrement();
-    if (!consentementPret) { start.disabled = false; status.textContent = tr("enreg.consent_echec"); return; }
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { start.disabled = false; status.textContent = tr("enreg.micro_refuse"); return; }
-    if (enDirect) {
-      // Micro ouvert AVANT de créer la consultation : un micro refusé ne laisse pas de consultation « en cours ».
-      const c = await direct.demarrer();
-      if (!c) { stream.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = tr("enreg.pret"); return; }
-      enr = { cid: c.id, numero: 0, file: [], chunks: [], envoi: null, essaisMax: Infinity, debut: Date.now() };
-    }
+  // Un enregistreur sur le micro ouvert : nouvelle consultation, reprise (e), ou ancien envoi d'un seul fichier (e null).
+  const lancer = (e, micro) => {
     try {
-      mr = new MediaRecorder(stream, enDirect ? { mimeType: mime, audioBitsPerSecond: DEBIT_AUDIO } : mime ? { mimeType: mime } : {});
-    } catch { stream.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = tr("enreg.micro_refuse"); return; }
-    // Gardés ici : reset() remet mr et stream à null avant que mr.onstop ne s'exécute.
-    const e = enr, rec = mr, micro = stream;
+      mr = new MediaRecorder(micro, e ? { mimeType: mime, audioBitsPerSecond: DEBIT_AUDIO } : mime ? { mimeType: mime } : {});
+    } catch { micro.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = tr("enreg.micro_refuse"); return false; }
+    // Gardé ici : reset() remet mr et stream à null avant que rec.onstop ne s'exécute.
+    const rec = mr;
     chunks = []; onAudio(null); preview.hidden = true;
+    if (e) e.debut = e.dernier = Date.now();
     rec.ondataavailable = (ev) => {
       if (!ev.data.size) return;
       if (!e) { chunks.push(ev.data); return; }
-      e.chunks.push(ev.data);
-      if (Date.now() - e.debut >= PAQUET_MS) couper(e);
+      const maintenant = Date.now();
+      // Plus aucune donnée pendant un moment : l'ordinateur était en veille, ce temps-là n'est pas enregistré.
+      if (maintenant - e.dernier > VEILLE_MS) {
+        alerter(tr("enreg.coupure_veille", { duree: dureeLue((maintenant - e.dernier) / 1000) }));
+      }
+      const duree = Math.min(maintenant - e.dernier, 1000);
+      e.dernier = maintenant;
+      paquetsGardes.garder(e.cid, e.segment, e.numero, e.morceau++, ev.data, duree);
+      e.chunks.push(ev.data); e.duree += duree; e.dureeEnreg += duree;
+      const total = totalSecondes(e);
+      if (total >= DUREE_MAX_S - PREVENIR_S && !e.prevenu) { e.prevenu = true; alerter(tr("enreg.limite_proche")); }
+      if (total >= DUREE_MAX_S && !e.fin) { e.fin = true; e.limite = true; rec.stop(); return; }
+      if (maintenant - e.debut >= PAQUET_MS) couper(e);
     };
     rec.onstop = () => {
       micro.getTracks().forEach((t) => t.stop()); clearInterval(timer); recordingNow = false; arreterOndes();
+      garderEcranAllume(false);
       stop.disabled = true;
-      if (e) { terminerDirect(e); return; } // le bouton « Démarrer » revient une fois le brouillon prêt
+      if (e) {
+        if (!e.fin) { interrompre(e); return; }
+        if (e.limite) alerter(tr("enreg.limite_atteinte"), false);
+        terminerDirect(e); // le bouton « Démarrer » revient une fois le brouillon prêt
+        return;
+      }
       start.disabled = false;
       const type = rec.mimeType || mime || "audio/webm";
       const blob = new Blob(chunks, { type });
-      const s = Math.floor((Date.now() - t0) / 1000);
-      const duree = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      const duree = dureeLue((Date.now() - t0) / 1000);
       if (blob.size < 2000) { // quelques octets : le micro n'a rien transmis
         onAudio(null);
         status.textContent = tr("enreg.aucun_son");
@@ -2068,24 +2212,88 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       // (Le lecteur de Chrome affiche 0:00 tant qu'on ne l'a pas lu : la vraie durée est indiquée ici.)
       status.textContent = tr("enreg.termine", { duree });
     };
+    // Micro débranché ou autorisation retirée : l'enregistreur s'arrête, onstop dit « coupé » (sans « Terminer »).
+    rec.onerror = () => { if (rec.state !== "inactive") rec.stop(); };
+    micro.getTracks().forEach((t) => { t.onended = () => { if (rec.state !== "inactive") rec.stop(); }; });
     // Données transmises toutes les secondes plutôt qu'en un seul bloc à la fin : plus robuste.
-    rec.start(1000); recordingNow = true; t0 = Date.now(); stop.disabled = false;
+    rec.start(1000); recordingNow = true; t0 = Date.now(); start.disabled = true; stop.disabled = false;
+    garderEcranAllume(true);
     ondes.hidden = false;
     try { vu = voiceMeter(micro, ondes); } catch { vu = null; } // les ondes sont un plus : jamais bloquantes
     timer = setInterval(() => {
-      const s = Math.floor((Date.now() - t0) / 1000);
-      let alerte = "";
-      if (e && e.file.length > 1) alerte = " — " + tr("enreg.envoi_retard");
-      else if (vu && Date.now() - vu.dernierSon > 4000) alerte = " — " + tr("enreg.silence");
-      else if (vu && vu.niveau > VU_FORT) alerte = " — " + tr("enreg.trop_fort");
-      status.textContent = tr("enreg.en_cours", { duree: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` }) + alerte;
+      const s = e ? totalSecondes(e) : (Date.now() - t0) / 1000;
+      let complement = "";
+      if (e && e.file.length > 1) complement = " — " + tr("enreg.envoi_retard");
+      else if (vu && Date.now() - vu.dernierSon > 4000) complement = " — " + tr("enreg.silence");
+      else if (vu && vu.niveau > VU_FORT) complement = " — " + tr("enreg.trop_fort");
+      status.textContent = tr("enreg.en_cours", { duree: dureeLue(s) }) + complement;
     }, 500);
+    return true;
+  };
+
+  start.addEventListener("click", async () => {
+    if (enr && enr.coupe) { await reprendre(enr); return; } // micro revenu : la MÊME consultation continue
+    // Pas d'enregistrement avant le consentement du patient (étape 7.8).
+    if (!consentOk()) { status.textContent = tr("enreg.consent_avant"); return; }
+    // Étape 11.4 : PDF de consentement rangé au dossier avant d'ouvrir le micro ; s'il échoue, pas d'enregistrement.
+    start.disabled = true; status.textContent = tr("enreg.consent_en_cours");
+    const consentementPret = await avantEnregistrement();
+    if (!consentementPret) { start.disabled = false; status.textContent = tr("enreg.consent_echec"); return; }
+    let micro;
+    try { micro = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { start.disabled = false; status.textContent = tr("enreg.micro_refuse"); return; }
+    stream = micro;
+    let e = null;
+    if (enDirect) {
+      // Micro ouvert AVANT de créer la consultation : un micro refusé ne laisse pas de consultation « en cours ».
+      const c = await direct.demarrer();
+      if (!c) { micro.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = tr("enreg.pret"); return; }
+      e = enr = nouvelEnr(c.id, 0);
+      e.liberer = (await verrouillerDirect(c.id)) || (() => {});
+    }
+    if (!lancer(e, micro) && e) { // consultation créée mais enregistreur impossible : elle se reprend ou se termine
+      e.coupe = true; start.textContent = tr("enreg.reprendre"); stop.disabled = false;
+    }
   });
-  stop.addEventListener("click", () => mr && mr.state !== "inactive" && mr.stop());
-  // Arrête tout (enregistrement, micro, minuteur, aperçu) et remet le panneau à zéro. Écoute en direct : la fin part
-  // quand même (mr.onstop la garde) et le brouillon se rédige, même si le médecin a quitté la fiche.
+  // « Reprendre » (micro revenu, ou fiche rouverte : bandeauxDirect) : la MÊME consultation continue avec un nouvel
+  // enregistreur, dont les paquets passent derrière ceux qui restent à envoyer (le serveur doit recevoir ceux-là avant).
+  const reprendre = async (e) => {
+    start.disabled = true; stop.disabled = true; status.textContent = tr("enreg.reprise_en_cours");
+    const echec = (texte) => { start.disabled = false; stop.disabled = false; status.textContent = texte; return false; };
+    let c;
+    try { c = await api(`/consultations/${e.cid}/direct/reprise`, { method: "POST" }); }
+    catch (err) {
+      // Consultation déjà terminée (ou supprimée) : plus rien à reprendre ici. Trop de reprises : « Terminer » reste.
+      if (err.code && err.code !== "serveur.direct_trop_de_reprises") {
+        e.liberer(); if (enr === e) enr = null;
+        alerter(""); start.textContent = tr("enreg.demarrer");
+      }
+      return echec(err.message);
+    }
+    e.secondesAvant = c.direct.secondes + e.file.reduce((s, p) => s + p.duree, 0) / 1000;
+    e.dureeEnreg = 0;
+    if (totalSecondes(e) >= DUREE_MAX_S) return echec(tr("enreg.limite_atteinte"));
+    let micro;
+    try { micro = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { return echec(tr("enreg.micro_refuse")); }
+    stream = micro;
+    Object.assign(e, { segment: Math.max(c.direct.segment, e.segment + 1), numero: 0, morceau: 0, coupe: false,
+      quitte: false, fin: false, sansCompte: false, prevenu: totalSecondes(e) >= DUREE_MAX_S - PREVENIR_S });
+    enr = e; alerter(""); start.textContent = tr("enreg.demarrer");
+    return lancer(e, micro);
+  };
+  stop.addEventListener("click", () => {
+    if (mr && mr.state !== "inactive") { if (enr) enr.fin = true; mr.stop(); }
+    else if (enr && enr.coupe) terminerDirect(enr); // coupée : on la termine sans reprendre
+  });
+  // Arrête tout (enregistrement, micro, minuteur, aperçu) et remet le panneau à zéro. Écoute en direct : la fiche
+  // quittée = une coupure (13.1c2) ; ce qui a été dit part, la consultation reste ouverte et se reprend au retour.
   const reset = () => {
     clearInterval(timer); recordingNow = false; arreterOndes();
+    if (enr) {
+      enr.quitte = true;
+      if (enr.coupe) { enr.essaisMax = ESSAIS_FIN; enr.liberer(); }
+    }
     if (mr && mr.state !== "inactive") {
       if (!enr) mr.onstop = null;
       mr.stop();
@@ -2094,13 +2302,78 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
     mr = null; stream = null; chunks = [];
     if (preview.src) { URL.revokeObjectURL(preview.src); preview.removeAttribute("src"); }
     preview.hidden = true; start.disabled = Boolean(enr); stop.disabled = true;
+    document.title = tr("page.titre");
     if (!enr) status.textContent = tr("enreg.pret");
   };
-  const root = h("div", {}, h("div", { class: "row" }, start, stop, status, reessayer), ondes,
+  // Bandeau de la fiche (bandeauxDirect) : consultation coupée ailleurs (onglet fermé, PC éteint...). Les paquets
+  // gardés sur ce poste repartent d'abord, puis le nouvel enregistreur (« Reprendre ») ou la fin (« Terminer »).
+  const depuisLePoste = async (cid) => {
+    if (enr) throw new Error(tr("enreg.deja_en_cours"));
+    const liberer = await verrouillerDirect(cid);
+    if (!liberer) throw new Error(tr("enreg.autre_onglet"));
+    const e = nouvelEnr(cid, -1);
+    e.liberer = liberer; e.coupe = true;
+    e.file = await paquetsGardes.lister(cid);
+    const dernier = e.file[e.file.length - 1];
+    if (dernier) { e.segment = dernier.segment; e.numero = dernier.numero + 1; } else e.sansCompte = true;
+    enr = e;
+    envoyer(e).catch(() => {});
+    start.textContent = tr("enreg.reprendre"); start.disabled = false; stop.disabled = false;
+    return e;
+  };
+  const root = h("div", {}, alerte, h("div", { class: "row" }, start, stop, status, reessayer), ondes,
     h("div", { style: "margin-top:.6rem" }, preview));
+  root.reprendre = async (cid) => {
+    const e = await depuisLePoste(cid);
+    await reprendre(e);
+    return true; // micro refusé : le panneau propose encore « Reprendre » et « Terminer »
+  };
+  root.terminer = async (cid) => {
+    terminerDirect(await depuisLePoste(cid));
+    return true;
+  };
   root.reset = reset;
   root.direct = enDirect;
   return root;
+}
+
+// Écoute en direct coupée (étape 13.1c2 : onglet fermé, PC éteint, fiche quittée pendant l'enregistrement) : rien
+// n'est perdu. La fiche propose de reprendre la MÊME consultation ou de la terminer ; une rédaction échouée se relance.
+async function bandeauxDirect(p, rec, finDirect) {
+  paquetsGardes.nettoyer(p.consultations);
+  const bandeaux = [];
+  for (const s of p.consultations) {
+    if (!s.en_direct && !s.a_relancer) continue;
+    const date = fmtDate(s.created_at);
+    const msg = h("p", { class: "msg", role: "status" });
+    const boutons = h("div", { class: "row" });
+    const bandeau = h("div", { class: "alerte-direct" });
+    const agir = (action) => async () => {
+      boutons.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try { if (await action()) { bandeau.remove(); return; } }
+      catch (err) { flash(msg, err.message, "err"); }
+      boutons.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+    };
+    if (s.a_relancer) {
+      bandeau.append(h("p", {}, tr("direct.relancer_texte", { date })), boutons, msg);
+      boutons.append(h("button", { class: "btn small", type: "button", onclick: agir(async () => {
+        finDirect(await api(`/consultations/${s.id}/direct/fin`, { method: "POST" }));
+        return true;
+      }) }, tr("direct.relancer")));
+    } else {
+      const c = await api(`/consultations/${s.id}`).catch(() => null); // la durée déjà reçue
+      const duree = dureeLue(c && c.direct ? c.direct.secondes : 0);
+      bandeau.append(h("p", {}, tr("direct.interrompue", { date, duree })), boutons, msg);
+      if (rec.direct) {
+        boutons.append(h("button", { class: "btn small", type: "button", onclick: agir(() => rec.reprendre(s.id)) },
+          tr("enreg.reprendre")));
+      }
+      boutons.append(h("button", { class: "btn ghost small", type: "button", onclick: agir(() => rec.terminer(s.id)) },
+        tr("direct.terminer")));
+    }
+    bandeaux.push(bandeau);
+  }
+  return bandeaux;
 }
 
 // ---------- Dossier de consultation ----------
@@ -2322,11 +2595,13 @@ async function viewConsultation(main, id, modification = false, archive = false)
   let c = normaliserConsultation(await api((archive ? "/archives/consultations/" : "/consultations/") + id));
 
   if (c.status === "processing") {
+    // Écoute en direct pas terminée (13.1c2) : enregistrée ailleurs ou coupée ; elle se reprend depuis la fiche.
+    const enregistree = c.direct && c.direct.ouvert;
     main.append(
       h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, tr("consult.retour")),
       h("div", { class: "panel", style: "text-align: center; padding: 3rem;" },
-        h("h3", {}, tr("consult.en_cours_titre")),
-        h("p", { class: "who" }, tr("consult.en_cours_texte"))
+        h("h3", {}, enregistree ? tr("consult.direct_titre") : tr("consult.en_cours_titre")),
+        h("p", { class: "who" }, enregistree ? tr("consult.direct_texte") : tr("consult.en_cours_texte"))
       )
     );
     pollTimer = setTimeout(() => { if (location.hash === "#/c/" + id) route(); }, 2500);
@@ -2336,15 +2611,23 @@ async function viewConsultation(main, id, modification = false, archive = false)
   if (c.status === "error") {
     const errMsg = h("p", { class: "msg err", role: "alert" },
       (c.warnings && c.warnings[0]) || tr("consult.erreur_ia"));
+    // Écoute en direct (13.1c2) : l'audio est gardé ; on relance la rédaction (ou on reprend depuis la fiche) au lieu
+    // de proposer de tout supprimer.
+    const relancer = c.direct && !c.direct.ouvert ? h("button", { class: "btn", type: "button", onclick: async (ev) => {
+      ev.currentTarget.disabled = true;
+      try { await api(`/consultations/${id}/direct/fin`, { method: "POST" }); route(); }
+      catch (e) { flash(errMsg, e.message, "err"); relancer.disabled = false; }
+    } }, tr("direct.relancer")) : null;
     main.append(
       h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, tr("consult.retour")),
       h("div", { class: "panel" },
         h("h3", {}, tr("consult.echec_titre")), errMsg,
-        h("p", { class: "who" }, tr("consult.echec_aide")),
-        h("button", { class: "btn danger", onclick: async () => {
-          try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
-          catch (e) { flash(errMsg, e.message, "err"); }
-        } }, tr("consult.supprimer_tentative"))));
+        c.direct ? relancer : h("div", {},
+          h("p", { class: "who" }, tr("consult.echec_aide")),
+          h("button", { class: "btn danger", onclick: async () => {
+            try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
+            catch (e) { flash(errMsg, e.message, "err"); }
+          } }, tr("consult.supprimer_tentative")))));
     return c.patient_id;
   }
 

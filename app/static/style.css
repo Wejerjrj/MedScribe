@@ -492,6 +492,13 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .allergies { background: var(--alert-bg); color: var(--alert-ink); border: 1px solid var(--alert-line); padding: .6rem .9rem; border-radius: 12px; border-inline-start: 5px solid var(--danger-solid); font-size: .92em;
              margin-bottom: 1.25rem; font-weight: 700; }
 
+/* Écoute en direct coupée (étape 13.1c2) : alerte de l'enregistreur et bandeaux « Reprendre » de la fiche */
+.alerte-direct { background: var(--alert-bg); color: var(--alert-ink); border: 1px solid var(--alert-line);
+                 border-inline-start: 5px solid var(--danger-solid); padding: .6rem .9rem; border-radius: 12px;
+                 margin: .6rem 0; font-weight: 600; }
+.alerte-direct p { margin: 0 0 .5rem; }
+.alerte-direct .msg { margin: .3rem 0 0; font-weight: 400; }
+
 /* Téléphone avec le pays (étape 11.5) : la liste des pays à gauche du numéro, toujours visible. */
 .tel { display: flex; gap: .4rem; }
 .tel .tel-pays { flex: 0 1 auto; width: auto; max-width: 55%; }

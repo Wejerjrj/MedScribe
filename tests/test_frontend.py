@@ -76,6 +76,36 @@ def test_recorder_listens_live_when_the_browser_records_webm():
     assert enregistreur.index("getUserMedia") < enregistreur.index("direct.demarrer()")
 
 
+def test_live_recording_survives_a_cut():
+    """Étape 13.1c2 : chaque seconde enregistrée est gardée sur le poste (IndexedDB) jusqu'à l'accord du serveur ;
+    micro coupé, réseau perdu, veille → alerte ; la fiche propose « Reprendre » (paquets gardés renvoyés AVANT ceux du
+    nouvel enregistreur), « Terminer » ou « Relancer » ; un seul onglet par consultation ; écran allumé ; 1 h au plus."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("function recorderPane(")
+    enregistreur = source[debut:source.index("\n}\n", debut)]
+    assert 'indexedDB.open("medscribe-direct"' in source
+    assert "paquetsGardes.garder(" in enregistreur and "paquetsGardes.oublier(" in enregistreur
+    assert 'fd.append("segment", String(p.segment))' in enregistreur and 'fd.append("duree_ms"' in enregistreur
+    assert "/direct/reprise" in enregistreur
+    # Les paquets gardés passent en tête de la file, avant ceux du nouvel enregistreur.
+    assert enregistreur.index("paquetsGardes.lister(") < enregistreur.index("await reprendre(e)")
+    assert "navigator.locks" in source and "navigator.wakeLock" in source
+    assert "const DUREE_MAX_S = 3600;" in source
+    for cle in ("enreg.coupure_micro", "enreg.coupure_reseau", "enreg.coupure_veille", "enreg.limite_proche"):
+        assert f'tr("{cle}"' in enregistreur, cle
+    assert "bip()" in enregistreur  # alerte sonore aussi
+    assert '"beforeunload"' in source  # onglet fermé pendant l'enregistrement : le navigateur demande confirmation
+    debut = source.index("async function viewPatient(")
+    fiche = source[debut:source.index("\n}\n", debut)]
+    assert "bandeauxDirect(" in fiche
+    debut = source.index("async function bandeauxDirect(")
+    bandeaux = source[debut:source.index("\n}\n", debut)]
+    assert "en_direct" in bandeaux and "a_relancer" in bandeaux and "/direct/fin" in bandeaux
+    debut = source.index("async function viewConsultation(")
+    consultation = source[debut:source.index("\n}\n", debut)]
+    assert "c.direct" in consultation
+
+
 def test_consent_is_a_short_sentence_below_the_recorder():
     """Étape 11.2 : le consentement n'est plus un gros bloc en tête de « Nouvelle consultation » mais une phrase
     juridique (provisoire, à valider par un avocat) sous « Démarrer l'enregistrement », avec le nom du patient dessous.

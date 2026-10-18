@@ -290,13 +290,14 @@ _TYPES = {"string": lambda v: isinstance(v, str), "boolean": lambda v: isinstanc
           "integer": lambda v: isinstance(v, int) and not isinstance(v, bool), "array": lambda v: isinstance(v, list)}
 
 
-def _arguments_invalides(nom: str, args) -> str | None:
-    """Ce que garantit le mode strict, vérifié côté serveur : champs obligatoires, aucun champ en plus, types, enum."""
-    schema = _SCHEMAS[nom]
+def _arguments_invalides(nom: str, args, schemas: dict | None = None) -> str | None:
+    """Ce que garantit le mode strict, vérifié côté serveur : champs obligatoires, aucun champ en plus, types, enum.
+    `schemas` : ceux d'un autre agent (Zikaron, étape 12.14) ; par défaut ceux de Jarvis."""
+    schema = (schemas or _SCHEMAS)[nom]
     if not isinstance(args, dict):
         return "les arguments doivent être un objet"
     problemes = [f"« {k} » inconnu" for k in args if k not in schema["properties"]]
-    problemes += [f"« {k} » manquant" for k in schema["required"] if k not in args]
+    problemes += [f"« {k} » manquant" for k in schema.get("required", []) if k not in args]
     for k, v in args.items():
         attendu = schema["properties"].get(k)
         if attendu is None:

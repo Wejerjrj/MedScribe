@@ -710,6 +710,7 @@ async function route() {
   // médecin) et Jarvis caché, car il n'a pas accès aux archives.
   if (stage.couleurs) appliquerCouleurs(stage.couleurs, false);
   document.body.classList.toggle("en-archives", kind === "archives");
+  if (kind !== "archives") Object.assign(zikaronEtat, { echanges: [], resultats: [] }); // effacée hors des archives
   activePatient = active;
   releaseMic = stage.releaseMic || (() => {});
   main.replaceChildren(...stage.childNodes);
@@ -2436,7 +2437,7 @@ async function viewArchives(main, sous, id) {
       }
     };
     filtre.addEventListener("input", filtrer);
-    main.append(enTete(tr("archives.titre"), tr("archives.sous_titre")),
+    main.append(enTete(tr("archives.titre"), tr("archives.sous_titre")), panneauZikaron(),
       h("div", { class: "panel" }, filtre),
       h("section", { class: "panel" }, h("h3", {}, tr("archives.patients", { n: patients.length })), listeP, videP),
       h("section", { class: "panel" }, h("h3", {}, tr("archives.consultations", { n: consultations.length })), listeC,
@@ -2445,6 +2446,107 @@ async function viewArchives(main, sous, id) {
     filtrer();
   }
   main.couleurs = await couleurs;
+}
+
+// Zikaron (étape 12.14) : l'agent des archives, en haut de leur accueil. Il cherche, lit et ouvre ; pour restaurer, il
+// propose et seul le clic « Confirmer » du médecin appelle la route habituelle. La conversation survit à la navigation
+// dans les archives et s'efface quand on les quitte (`route()`).
+const zikaronEtat = { echanges: [], resultats: [] };
+const NOTES_ZIKARON = {
+  restaure: (element) => `Restauration de « ${element} » confirmée par le médecin : sorti des archives.`,
+  conserve: (element) => `Restauration de « ${element} » refusée par le médecin : resté aux archives.`,
+};
+
+function panneauZikaron() {
+  const fil = h("div", { class: "zikaron-fil", role: "log", "aria-live": "polite" });
+  const cartes = h("div", {});
+  const bulle = (role, texte) => {
+    fil.append(h("div", { class: "zikaron-bulle " + role, dir: "auto", lang: role === "user" ? null : langue },
+      role === "ai" ? richText(texte) : texte)); // seul Zikaron met en forme ; le texte du médecin reste brut
+  };
+  // Éléments trouvés par la dernière recherche : tirés du résultat de l'outil (serveur), jamais du texte de l'IA.
+  const montrerCartes = (resultats) => {
+    zikaronEtat.resultats = resultats || [];
+    cartes.replaceChildren(h("ul", { class: "clist zikaron-cartes" }, zikaronEtat.resultats.map((r) => {
+      const lien = (r.type === "patient" ? "#/archives/p/" : "#/archives/c/") + r.id;
+      const contenu = r.type === "patient"
+        ? [h("span", { class: "avatar " + classeAvatar(r.id), "aria-hidden": "true" }, "📁"),
+          h("span", { class: "pl-txt" }, h("span", { class: "pl-nom" }, isoler(r.nom)),
+            h("span", { class: "who" }, tr("archives.nb_consultations", { n: r.consultations })))]
+        : [h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(r.date)),
+          h("span", {}, isoler(r.patient) + " — ", isoler(r.motif || tr("accueil.sans_motif")))),
+        h("span", { class: "who" }, r.a_part ? tr("archives.a_part") : tr("zikaron.patient_parti"))];
+      return h("li", {}, h("button", { type: "button", class: r.type === "patient" ? "carte-patient" : null,
+        onclick: () => { location.hash = lien; } }, contenu));
+    })));
+  };
+  const noter = (role, texte, affiche = texte) => {
+    zikaronEtat.echanges.push({ role, content: texte, affiche }); // content : pour Zikaron ; affiche : à l'écran
+    bulle(role === "user" ? "user" : "ai", affiche);
+  };
+  // Restauration proposée : rien ne change sans le clic du médecin (routes `restore`, journalisées).
+  const confirmer = (res) => {
+    const { type, id, libelle } = res.payload || {};
+    const annuler = h("button", { type: "button", class: "btn ghost small" }, tr("commun.annuler"));
+    const ok = h("button", { type: "button", class: "btn small" }, tr("zikaron.confirmer"));
+    const fini = () => { annuler.disabled = ok.disabled = true; };
+    annuler.addEventListener("click", () => {
+      fini();
+      noter("assistant", NOTES_ZIKARON.conserve(libelle), tr("zikaron.restauration_annulee"));
+    });
+    ok.addEventListener("click", async () => {
+      fini();
+      try {
+        await api(type === "patient" ? `/patients/${id}/restore` : `/consultations/${id}/restore`, { method: "POST" });
+        noter("assistant", NOTES_ZIKARON.restaure(libelle), "✅ " + tr("zikaron.restaure", { element: isoler(libelle) }));
+        zikaronEtat.resultats = [];
+        if (type === "patient") loadPatients(); // le dossier revient dans le menu des patients
+        route(); // l'élément quitte la liste des archives
+      } catch (e) { bulle("ai", "❌ " + e.message); }
+    });
+    fil.append(h("div", { role: "alertdialog", class: "zikaron-confirm" }, "⚠️ " + isoler(res.reply),
+      h("div", { class: "jarvis-actions" }, annuler, ok)));
+  };
+  const champ = h("input", { type: "text", id: "zikaron-question", maxLength: 4000, autocomplete: "off",
+    placeholder: tr("zikaron.placeholder"), "aria-label": tr("zikaron.question") });
+  const bouton = h("button", { class: "btn small", type: "submit" }, tr("zikaron.envoyer"));
+  const envoyer = async (e) => {
+    e.preventDefault();
+    const message = champ.value.trim();
+    if (!message || bouton.disabled) return;
+    const historique = zikaronEtat.echanges.slice(-20).map(({ role, content }) => ({ role, content }));
+    noter("user", message);
+    champ.value = "";
+    bouton.disabled = true;
+    const attente = h("div", { class: "zikaron-bulle ai attente", role: "status" }, tr("zikaron.cherche"));
+    fil.append(attente);
+    try {
+      const res = await api("/archives/zikaron", { method: "POST", json: {
+        message, history: historique, fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone } });
+      attente.remove();
+      if (res.status === "confirmation") {
+        zikaronEtat.echanges.push({ role: "assistant", content: res.reply, affiche: res.reply });
+        confirmer(res);
+      }
+      else noter("assistant", res.reply, res.status === "error" ? "❌ " + res.reply : res.reply);
+      if (res.status !== "error" && res.resultats) montrerCartes(res.resultats);
+      // Page demandée à Zikaron : adresse construite par le serveur, revérifiée ici (archives seulement).
+      const cible = res.status === "action" && res.payload && res.payload.hash;
+      if (cible && /^#\/archives\/[pc]\/\d+$/.test(cible)) location.hash = cible;
+    } catch (err) {
+      attente.remove();
+      bulle("ai", "❌ " + err.message);
+    } finally {
+      bouton.disabled = false;
+    }
+  };
+  zikaronEtat.echanges.forEach((m) => bulle(m.role === "user" ? "user" : "ai", m.affiche));
+  montrerCartes(zikaronEtat.resultats);
+  return h("section", { class: "panel zikaron", "aria-labelledby": "zikaron-titre" },
+    h("h3", { id: "zikaron-titre" }, "🕯️ " + tr("zikaron.titre")),
+    h("p", { class: "who" }, tr("zikaron.intro")),
+    fil, cartes,
+    h("form", { class: "zikaron-form", onsubmit: envoyer }, champ, bouton));
 }
 
 // Fiche d'un patient parti, en lecture seule : dossier médical, consultations (même archivées à part), PDF.

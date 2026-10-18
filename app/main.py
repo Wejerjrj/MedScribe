@@ -29,6 +29,7 @@ from app.routers import (
     messages,
     patients,
     taches,
+    zikaron,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -115,6 +116,7 @@ app.include_router(fichiers.router)
 app.include_router(documents.router)
 app.include_router(messages.router)
 app.include_router(archives.router)
+app.include_router(zikaron.router)
 
 CSP = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
 # La documentation interactive (/docs, /redoc) charge ses scripts depuis un CDN : CSP assouplie sur ces seules pages.

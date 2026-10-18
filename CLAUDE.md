@@ -66,7 +66,13 @@ Ce que fait l'application, et où :
   consultations archivées à part, tout en LECTURE seule sans désarchiver (dossier, consultations, PDF) ; restauration
   au choix (routes `restore` : un patient revient sans ses consultations archivées à part) ; couleurs
   `couleurs.palette_archives()` posées par `route()` (non retenues) ; Jarvis caché (`body.en-archives`) et sans accès.
-  Zikaron (12.14) y cherchera.
+  **Zikaron** (étape 12.14, `app/zikaron.py`, route `routers/zikaron.py` `POST /api/archives/zikaron`, bloc
+  `panneauZikaron` en haut de l'accueil des archives) : l'agent des archives, 4 outils (`ZIKARON_TOOLS` :
+  chercher — « jeudi 11 » trouvé par le serveur avec `jour_semaine` + `jour_du_mois`, jamais calculé par l'IA —,
+  lire, ouvrir, proposer une restauration → carte « Restaurer » ; seul le clic appelle les routes `restore`). Il ne
+  voit que les archives de CE médecin, n'écrit rien ; règles `ZIKARON_REGLES` fixes (cache) ; cartes cliquables =
+  résultat de la dernière recherche (`resultats`), jamais le texte de l'IA. Aucun outil commun avec Jarvis (test).
+  Éval : `evals/zikaron_eval.py` (vérificateur testé par `tests/test_zikaron_eval.py`).
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, un texte juridique par pays du cabinet
   `TEXTES` (hébreu en Israël, français en France, étape 12.11), phrase donnée à l'écran par `/api/config`,
@@ -179,6 +185,7 @@ docker compose up --build          # api + worker + postgres + redis
 python -m evals.run_eval --repeat 3                     # comptes-rendus (vraie API, payant)
 python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (vraie API, payant)
 python -m evals.document_eval --repeat 2                 # documents reçus (vraie API, payant)
+python -m evals.zikaron_eval --repeat 2                  # Zikaron, agent des archives (vraie API, payant)
 python -m tools.demo [--reset]                           # démo complète d'un cabinet (demo.db, IA simulée, :8001)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.

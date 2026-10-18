@@ -52,7 +52,7 @@ def test_no_false_or_unproven_claim(faux):
     assert faux.lower() not in HTML.lower()
 
 
-@pytest.mark.parametrize("pas_encore", ["Zikaron", "nouveau design",
+@pytest.mark.parametrize("pas_encore", ["nouveau design",
                                         "envoi réel des SMS"])
 def test_what_does_not_exist_yet_is_only_announced_as_coming(pas_encore):
     """Ce qui n'est pas encore fait n'est cité que dans « En préparation » (à déplacer quand l'étape est faite)."""
@@ -73,7 +73,8 @@ def test_done_steps_are_presented_as_available():
     assert "le patient lit ce consentement en hébreu" in TEXTE and "hébreu" not in BIENTOT  # 12.11
     assert "registre du ministère de la Santé en Israël" in TEXTE and "médicaments" not in BIENTOT  # 12.10
     assert "lisible dans l'espace « Archives » et se restaure au choix" in TEXTE  # 12.13
-    assert "espace d'archives" not in BIENTOT and "Zikaron" in BIENTOT  # Zikaron : étape 12.14
+    assert "espace d'archives" not in BIENTOT and "Zikaron" not in BIENTOT  # 12.14
+    assert "Zikaron</strong>, l'assistant des archives" in HTML and "Jarvis, lui, n'y a pas accès" in TEXTE
     for fait in ("résumé médical", "historique", "signature"):
         assert fait not in BIENTOT.lower(), fait
 

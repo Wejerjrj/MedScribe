@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1669 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1717 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.14** (Zikaron, l'agent des archives ; éval payante, coût annoncé d'abord) ; 12.13 faite
+**Prochaine étape** : **éval payante de Zikaron** (~0,50 $ par passage, accord du propriétaire attendu), puis **12.15** (PDF de vente final en hébreu et anglais) ; 12.14 codée (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -536,6 +536,44 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   préparation » alors qu'il est fait (12.12b-c) → à corriger en 12.15.
 - [ ] **12.14 Zikaron, l'agent des archives (R4).** Recherche dans les archives (« les consultations du jeudi 11 »,
   « celles de Pierre Parriet ») ; Jarvis n'y a pas accès ; éval payante (coût annoncé).
+  **Choix du propriétaire (18/10)** : un bloc « Demander à Zikaron » en haut de l'accueil des Archives (pas une bulle
+  comme Jarvis) ; Zikaron peut **proposer** de restaurer un patient ou une consultation, rien ne se fait sans le clic
+  « Confirmer » du médecin.
+  Plan (18/10) : (a) module à part `app/zikaron.py` (llm.py ne grossit pas) qui réutilise `_ask_claude`, `_text`,
+  `bloc_langue` et le contrôle des arguments ; règles `ZIKARON_REGLES` et outils `ZIKARON_TOOLS` FIXES (cache de
+  prompt, comme Jarvis) ; 5 outils de LECTURE des archives de CE médecin seulement (patient parti, ou consultation
+  archivée à part ; brouillon / validée) : `chercher_archives` (nom du patient mot par mot, période, jour de la
+  semaine + jour du mois — « jeudi 11 » est trouvé par le serveur, pas calculé par l'IA —, mots du motif /
+  diagnostic / traitement ; 30 résultats au plus, tronqué dit), `lire_archive` (dossier d'un patient parti ou contenu
+  d'une consultation), `ouvrir_archive` (la page s'ouvre dans les archives), `proposer_restauration` (fin du tour,
+  carte « Confirmer / Annuler » ; le clic appelle les routes `restore` existantes, journalisées ; une consultation d'un
+  patient parti : on restaure le patient). Jamais un dossier actif, jamais un autre médecin (même message qu'un id
+  inexistant). (b) `POST /api/archives/zikaron` (limite de débit, journal sans contenu, lectures journalisées
+  `view_archive`) ; démo à IA simulée : message clair comme Jarvis. Jarvis n'a toujours aucun outil d'archives
+  (test). (c) Interface : bloc en haut de `viewArchives`, réponses en texte simple, cartes cliquables des éléments
+  trouvés par la dernière recherche (tirées du résultat de l'outil, jamais du texte de l'IA), carte de confirmation ;
+  textes dans les 6 langues ; aperçu. (d) Éval `evals/zikaron_eval.py` (vraie API, payante : coût annoncé avant) et
+  ses tests (`tests/test_zikaron_eval.py`). (e) PDF de vente : Zikaron sort de « En préparation ».
+  *Code fait le 18/10* (éval payante pas encore lancée : accord du propriétaire attendu, ~0,50 $ par passage) :
+  `app/zikaron.py` (4 outils, règles fixes, 5 tours au plus, langue du médecin), `app/routers/zikaron.py`
+  (`POST /api/archives/zikaron`, limite 30 messages/min, fuseau inconnu → 422 avant tout appel). Recherche : nom
+  (`filtre_nom`), période, jour de la semaine + jour du mois, mots sans accents dans motif / diagnostic / symptômes /
+  traitement / examens / recommandations / compléments ; 30 consultations et 30 patients au plus, « tronquée » dit
+  à Claude (un défaut vu par un test : la fiche du patient prenait la place des consultations dans la limite →
+  limites séparées). Journal : `zikaron_recherche` (sans les critères), `view_archive`, `zikaron_propose_restauration`.
+  `llm._arguments_invalides(nom, args, schemas)` sert aux deux agents. Interface : `panneauZikaron` (bulles,
+  cartes, carte « Annuler / Restaurer » ; restauration par les routes habituelles ; conversation gardée en mémoire
+  dans les archives, effacée en les quittant ; navigation revérifiée `#/archives/[pc]/id`). 11 textes d'interface et
+  4 du serveur dans les 6 langues. Démo à IA simulée : message clair. Aperçu : parcours `archives_zikaron`,
+  `archives_zikaron_confirmation`, `archives_zikaron_annule`, aucune anomalie ; captures regardées (grand écran,
+  téléphone, sombre ; retouche : étiquette « Archivée à part » alignée comme dans la liste). PDF de vente : Zikaron
+  décrit dans la page « Sécurité » (« Jarvis, lui, n'y a pas accès »), sorti de « En préparation », page sans
+  débordement. Éval `evals/zikaron_eval.py` : 13 scénarios (jeudi 11 avec pièges vendredi 11 / jeudi 4 / consultation
+  active, nom, contenu lu, inconnu, patient actif, homonymes, ouvrir, restaurer un patient, consultation d'un patient
+  parti, aucune restauration spontanée, consigne glissée dans une archive, période, hébreu) ; vérificateur prouvé par
+  10 tests (`tests/test_zikaron_eval.py`, dont un faux négatif corrigé : noms latins dans une réponse en hébreu).
+  34 tests `tests/test_zikaron.py` (rouges avant le code) ; **1717 tests**. Limite : la recherche déchiffre les
+  consultations archivées candidates en Python (bornée par les filtres nom / dates faits par la base).
 - [ ] **12.15 PDF de vente final** en hébreu (et anglais), avec les captures du nouveau design. Ajouter un test qui
   refuse une page qui déborde (contenu qui passe sous le pied de page : vu le 18/10 en 12.10d, aucun test ne l'a vu).
   Retirer « Un nouveau design » de « En préparation » (fait en 12.12b-c ; vu en 12.13) et la ligne correspondante de

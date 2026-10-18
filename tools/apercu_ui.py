@@ -523,6 +523,43 @@ def _parcours(page, url: str):
             raise RuntimeError("Jarvis est proposé dans les archives, où il n'a pas accès")
         DEMO["accent_origine"] = origine
 
+    def zikaron_simule(reponse: dict, question: str, attendu: str) -> None:
+        page.route("**/api/archives/zikaron", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(reponse)))
+        page.fill("#zikaron-question", question)
+        page.locator(".zikaron-form button[type=submit]").click()
+        page.wait_for_selector(attendu)
+        page.unroute("**/api/archives/zikaron")
+
+    def archives_zikaron():
+        """Étape 12.14 : Zikaron en haut des archives ; sa réponse (simulée) et les cartes cliquables de ce qu'il a
+        trouvé (tirées des archives réelles de la démo)."""
+        a = page.evaluate("api('/archives')")
+        c = a["consultations"][0]
+        cartes = [{"type": "consultation", "id": c["id"], "patient": c["patient"], "patient_id": c["patient_id"],
+                   "date": c["created_at"], "motif": c["motif"], "a_part": True}]
+        cartes += [{"type": "patient", "id": p["id"], "nom": f"{p['prenom']} {p['nom']}",
+                    "archived_at": p["archived_at"], "consultations": p["consultations"]} for p in a["patients"][:1]]
+        zikaron_simule({"status": "chat", "action": None, "resultats": cartes,
+                        "reply": f"Voici ce que j'ai trouvé aux archives : la consultation de **{c['patient']}**, "
+                                 "archivée à part."},
+                       "Qu'y a-t-il dans les archives ?", ".zikaron-cartes li button")
+
+    def archives_zikaron_confirmation():
+        """Restauration proposée par Zikaron : carte « Annuler / Restaurer », rien ne change sans le clic (la démo
+        jetable n'a qu'une consultation archivée à part, aucun patient parti)."""
+        c = page.evaluate("api('/archives')")["consultations"][0]
+        libelle = f"{c['patient']} — {c['created_at'][8:10]}/{c['created_at'][5:7]}/{c['created_at'][:4]}"
+        zikaron_simule({"status": "confirmation", "action": "proposer_restauration", "resultats": [],
+                        "reply": f"Restaurer cette consultation : {libelle} ? Elle revient dans le dossier du patient.",
+                        "payload": {"type": "consultation", "id": c["id"], "libelle": libelle}},
+                       "Restaure cette consultation", ".zikaron-confirm button")
+
+    def archives_zikaron_annule():
+        page.locator(".zikaron-confirm button", has_text="Annuler").click()
+        page.wait_for_selector("text=Restauration annulée")
+        return "ignorer"
+
     def archives_consultation():
         """La consultation archivée s'ouvre en lecture seule (rien de modifiable), avec « Restaurer cette consultation »."""
         page.locator(".clist button", has_text="Archivée le").first.click()
@@ -1219,7 +1256,9 @@ def _parcours(page, url: str):
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("signature_changer", signature_changer),
             ("reglages", reglages),
             ("couleur_site", couleur_site), ("couleur_retour", couleur_retour),
-            ("archives", archives), ("archives_consultation", archives_consultation),
+            ("archives", archives), ("archives_zikaron", archives_zikaron),
+            ("archives_zikaron_confirmation", archives_zikaron_confirmation),
+            ("archives_zikaron_annule", archives_zikaron_annule), ("archives_consultation", archives_consultation),
             ("archives_restauree", archives_restauree),
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),

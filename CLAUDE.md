@@ -166,6 +166,11 @@ Ce que fait l'application, et où :
   des Réglages (`panneauCouleur`, table `GET /api/couleurs`, seule route de l'API gardée en cache : `API_EN_CACHE`).
 
 ## Nouvelles demandes du propriétaire
+**Décision du 18/10/2026 (phase 13 de la ROADMAP)** : le produit est vendu en **Israël seulement** ; la France
+(cabinet de démo, BDPM, RPPS, NIR, consentement français…) sera retirée étape par étape (13.2 à 13.6) : ne plus
+rien ajouter pour la France. Les **6 langues** de l'interface restent (médecins israéliens francophones,
+russophones, arabophones…). Évals : accord du propriétaire quel que soit le coût, mais **toujours le prévenir
+du coût AVANT** (il vérifie le solde du compte).
 Les écrire d'abord dans `ROADMAP.md` (nouvelle phase, étapes numérotées, en reprenant ses mots), poser une question
 seulement si un choix lui revient vraiment (avec une option recommandée), puis les faire **une par une** avec la
 méthode ci-dessous. Il veut un résultat soigné (« parfait ») plutôt que rapide, et des explications en français simple.

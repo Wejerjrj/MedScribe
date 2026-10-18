@@ -10,7 +10,7 @@ couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.15e** (PDF de vente en hébreu et en anglais avec le cabinet israélien), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **13.1a** (consultations jusqu'à 1 h : mesurer puis lever les limites). **Phase 13** (demandes du 18/10, voir plus bas) : produit vendu en **Israël seulement** (France retirée, 6 langues gardées), Jarvis et Zikaron répondent dans la langue du message, liste israélienne des médicaments complète, consultations de 10 min à 1 h ; ordre : 13.1 → 13.8, puis 12.15e (PDF de vente refaits pour le produit israélien, 3 langues), puis 12.16 ; 12.15d2 faite (tâches de la démo jamais un jour fermé, dans les deux cabinets) ; 12.15d faite (« Lancer la démo » ouvre le cabinet israélien ; une ancienne demo.db française est recréée toute seule ; `--pays FR` pour Paris) ; 12.15c faite (cabinet de démo israélien tout en hébreu : 17 patients, 49 consultations, médicaments du registre israélien ; il remplacera le cabinet français dans la démo, choix du propriétaire) ; 12.15b faite (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commençait par un nom latin s'affichait de gauche à droite) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -671,7 +671,7 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
     retard le reste. Lancé un dimanche : certificat de sport du samedi 24 → dimanche 25, tâche en retard du vendredi 16
     → jeudi 15. Suite complète : **1749 tests** verts. La `demo.db` déjà créée garde l'ancienne date : « Remettre la
     démo à zéro.bat » la refait.
-  - [ ] **12.15e PDF de vente en hébreu et en anglais** : captures prises dans le cabinet israélien, réponse de
+  - [ ] **12.15e PDF de vente en hébreu et en anglais** (→ faite APRÈS la phase 13, voir sa fin) : captures prises dans le cabinet israélien, réponse de
     Jarvis de la capture réécrite pour une patiente israélienne, PDF reconstruits et regardés.
 - [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** (demande du propriétaire, 18/10/2026 :
   « repasser le projet entier et faire en sorte qu'il possède une architecture solide et parfaite, qu'aucun fichier ou
@@ -690,9 +690,88 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   (`mypy`) si utile. Règle : **aucun changement de comportement** (la suite complète et l'aperçu doivent rester verts
   à chaque sous-étape), Jarvis et le cache de prompt intacts, rien de supprimé sans preuve qu'il est inutilisé.
 
+## Phase 13 — Israël seulement, langues, consultations d'une heure (demandes du propriétaire, 18/10/2026)
+
+Ses mots (18/10, après 12.15d2) :
+- D1 « je veux que mon application ne soit compatible que pour des cliniques situées en Israël, car je vais le vendre
+  que en Israël. Donc par défaut la clinique est israélienne. Mais quand même, des fois en Israël les médecins parlent
+  une autre langue que l'hébreu, par exemple français ou russe ou arabe… donc je veux que tu laisses le fait que
+  l'application gère plusieurs langues comme jusqu'à maintenant » ; « oublions le cabinet français entièrement et
+  laisse que la démo israélienne ».
+- D2 « je veux que Jarvis et Zikaron comprennent et répondent dans toutes les langues que nous avons mises dans
+  l'application (russe, fr, arabe…), sans rapport avec la langue du compte. » Évals : accord donné quel que soit le
+  coût, **mais le prévenir AVANT de lancer** (il vérifie qu'il a assez d'argent sur le compte).
+- D3 « mettre la liste des médicaments israéliens, car si le cabinet est que israélien il faudrait la liste des
+  médicaments en Israël… débrouille-toi pour avoir toute la liste des médicaments en Israël ».
+- D4 « est-ce que l'enregistreur des consultations peut écouter un enregistrement de 1 h ? Les consultations peuvent
+  varier de 10 min à 1 h ! C'est hyper important que ça puisse tout écouter, tout comprendre et tout résumer. »
+- « le plus important est que tu n'oublies rien… écris tout dans les fichiers ROADMAP etc. » (il fait souvent /clear).
+
+Ce qui existait déjà (dit au propriétaire le 18/10) : changer toute l'application de langue, Jarvis compris
+(Réglages → 6 langues, étapes 11.7–11.9) ; liste israélienne de ~10 900 noms tirée du registre du ministère de la
+Santé (12.10, `app/data/medicaments_il.txt`). Ce qui manquait : Jarvis / Zikaron répondent TOUJOURS dans la langue du
+compte (règle du début de `JARVIS_REGLES`) ; un enregistrement d'1 h est très probablement refusé aujourd'hui
+(`max_audio_mb = 25` alors que Chrome enregistre sans débit fixé, de l'ordre de 128 kbit/s ≈ 58 Mo par heure, à
+mesurer) ; Whisper `small` sur CPU pour 1 h d'audio = durée inconnue sur son PC face à
+`audio_processing_timeout_minutes = 60`.
+
+Ordre choisi par Claude (le propriétaire l'a laissé décider) : D4 d'abord (le cœur du produit, « hyper important »),
+puis D1 (gros chantier, il change les tests et les évals), puis D2 (son éval se fait sur le cabinet israélien
+définitif), puis D3, puis 12.15e (les PDF de vente décrivent le produit final), puis 12.16 (la revue complète, qui
+profite du code France retiré). Une étape à la fois, accord du propriétaire à chaque étape, comme toujours.
+
+- [ ] **13.1 Consultations de 10 min à 1 h, entièrement écoutées et résumées** (D4).
+  - [ ] **13.1a Mesurer, puis lever les limites** : taille de l'audio d'1 h réellement produit par le navigateur
+    (fixer `audioBitsPerSecond` sur les deux `MediaRecorder` d'`app.js`, voix : ~32 kbit/s Opus ≈ 15 Mo/h) et
+    `max_audio_mb` adapté ; temps de Whisper sur le PC du propriétaire pour 10 min, 30 min, 1 h d'audio (fichier de
+    test long) et `audio_processing_timeout_minutes` fixé en conséquence ; transcription d'1 h → compte-rendu :
+    taille du texte envoyé à Claude, `max_tokens` (16 000, réflexion comprise) et `stop_reason == "max_tokens"`
+    traité ; tests avec un faux enregistrement / une fausse transcription d'1 h (faux serveur Claude). Le médecin
+    voit la progression (« transcription en cours… ») au lieu d'une attente muette, si elle manque.
+  - [ ] **13.1b Ne jamais perdre un enregistrement long** : aujourd'hui l'audio n'existe que dans la mémoire de
+    l'onglet jusqu'à « Arrêter » ; un navigateur fermé ou planté à la 55e minute perd tout. Morceaux enregistrés au
+    fur et à mesure (`MediaRecorder` avec intervalle, gardés dans le navigateur ou envoyés au serveur chiffrés),
+    reprise proposée au retour ; écran qui ne se met pas en veille pendant l'enregistrement (Wake Lock) si possible.
+  - [ ] **13.1c Éval payante d'une longue consultation** (transcription réaliste d'environ 45–60 min, plusieurs
+    sujets, médicaments, langue mêlée) : tout est-il résumé, rien d'inventé (`check_grounding`) ? Coût annoncé AVANT.
+- [ ] **13.2 Israël seulement : inventaire et plan** (D1, aucun code) : tout ce qui n'existe que pour la France —
+  `doctors.pays` « FR », choix du pays à l'inscription, `app/data/medicaments.txt` + `maj_bdpm` (BDPM), RPPS / n° AM,
+  NIR, texte de consentement français (`consentement.TEXTES["FR"]`), code postal français, indicatif +33 proposé,
+  règle des SMS par pays, cabinet de démo français, `PROFIL` des tests (`pays: FR`, Paris, Doliprane…), évals sur des
+  données françaises, PDF de vente en français. **On garde** : les 6 langues de l'interface (français compris), la
+  détection de la langue parlée en consultation, le format international des téléphones (un patient peut avoir un
+  numéro étranger). Plan de découpage écrit ici avant de toucher au code (colonne `pays` gardée ou retirée, comptes
+  existants, migrations).
+- [ ] **13.3 Démo : le cabinet français supprimé** : `demo_cabinet` sans `Cabinet` FR (données de Paris retirées),
+  `tools.demo` sans `--pays`, tests de la démo sur le seul cabinet israélien, `tools.presentation` sur le cabinet
+  israélien.
+- [ ] **13.4 Les tests passent sur un cabinet israélien par défaut** (`PROFIL` israélien, médicaments du registre
+  israélien, +972, ת״ז…) ; par groupes de fichiers, suite verte à chaque groupe.
+- [ ] **13.5 La France retirée du produit** : inscription sans choix du pays (Israël), base BDPM et `maj_bdpm`,
+  RPPS / NIR, consentement français, règles propres à la France ; migration Alembic (comptes « FR » existants = de
+  développement / démo) ; textes de langue devenus inutiles retirés des 6 fichiers.
+- [ ] **13.6 Évals passées au cabinet israélien** (`jarvis_eval`, `run_eval`, `document_eval`, `zikaron_eval` :
+  médecin, patients et médicaments israéliens) ; vérificateurs testés ; remesure payante (coût annoncé AVANT).
+- [ ] **13.7 Jarvis et Zikaron comprennent et répondent dans la langue du message** (D2) : n'importe laquelle des 6
+  langues, quelle que soit la langue du compte (« sans rapport avec la langue du compte ») ; si le message ne la
+  montre pas (un nom, des chiffres) → la langue de la conversation, sinon celle du compte. Règle FIXE dans
+  `JARVIS_REGLES` / `ZIKARON_REGLES` (cache intact, `tests/test_cache_jarvis.py`). Documents de Jarvis (certificat,
+  courrier) : langue du compte sauf demande (papiers officiels) — à confirmer avec le propriétaire au moment de
+  l'étape. Limite connue : boutons et confirmations du serveur restent dans la langue de l'interface. Éval payante :
+  russe, français, arabe, anglais, espagnol dans une application en hébreu, et l'inverse (coût annoncé AVANT). Dans
+  la démo, Jarvis est simulé : à essayer avec la vraie IA.
+- [ ] **13.8 Liste des médicaments israéliens complète et à jour** (D3) : remettre à jour depuis le registre
+  (`python -m app.data.maj_israel`), vérifier qu'elle est complète (médicaments sans ordonnance, génériques, noms
+  hébreux, les ~100 plus prescrits en Israël retrouvés : Acamol, Optalgin, Nurofen, Augmentin…), trous comblés par
+  une autre source officielle si besoin (ex. panier des services de santé / סל התרופות) ; mise à jour automatique
+  régulière (Celery beat, même contrôle qu'aujourd'hui : une liste tronquée ne remplace jamais la bonne).
+- Ensuite : **12.15e** (PDF de vente, refait pour le produit israélien : hébreu, anglais ET français pour les médecins
+  francophones en Israël, captures du cabinet israélien), puis **12.16**.
+
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.
 2. **Marché : France** → base officielle BDPM, RPPS, sorties en français. Le support hébreu / base israélienne passe au second plan.
+   **Remplacée le 18/10/2026 (phase 13) : marché = Israël SEULEMENT**, toutes les langues de l'interface gardées.
 3. **Jarvis = argument de vente principal**, il doit être le plus intelligent possible. Mais **la base du produit**
    reste : le médecin enregistre la consultation → l'IA écoute, transcrit, résume → fichier (PDF ou autre).
    Ordre de travail : d'abord rendre ce socle fiable de bout en bout (phases 0 à 2), puis Jarvis sûr (3), puis Jarvis brillant (4+).

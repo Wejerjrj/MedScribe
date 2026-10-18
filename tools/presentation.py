@@ -84,11 +84,8 @@ def masquer_demo(page) -> None:
 def _captures(page, url: str) -> None:
     CAPTURES.mkdir(parents=True, exist_ok=True)
 
-    def propre():
-        masquer_demo(page)
-
     def capture(nom, cadre=None):
-        propre()
+        masquer_demo(page)
         page.screenshot(path=str(CAPTURES / f"{nom}.png"), clip=cadre)
 
     page.goto(url)
@@ -107,7 +104,7 @@ def _captures(page, url: str) -> None:
     page.wait_for_selector("text=Documents et résultats")
     page.locator(".clist button", has_text="Bilan sanguin").first.click()
     page.wait_for_selector("dialog.large >> text=Validé le")
-    propre()
+    masquer_demo(page)
     page.locator("dialog.large").screenshot(path=str(CAPTURES / "document.png"))  # la fenêtre du document
     page.keyboard.press("Escape")
 
@@ -120,7 +117,7 @@ def _captures(page, url: str) -> None:
     page.fill(".jarvis-input input[type=text]", "Briefe-moi sur Mme Martin avant la consultation")
     page.keyboard.press("Enter")
     page.wait_for_selector(".jarvis-msgs >> text=Élise Martin, 68 ans")
-    propre()
+    masquer_demo(page)
     page.locator(".jarvis-msgs").screenshot(path=str(CAPTURES / "jarvis.png"))  # la conversation seule
 
 

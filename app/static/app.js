@@ -593,6 +593,12 @@ document.addEventListener("click", (e) => {
 });
 
 const initiales = (p) => ((p.prenom || "")[0] || "") + ((p.nom || "")[0] || "");
+// Couleur de l'avatar d'un patient (étape 12.12b) : tirée de son numéro, donc la même dans le menu, la frise du jour
+// et sa fiche, et différente pour deux patients créés l'un après l'autre ; sans numéro (nouveau patient), du nom.
+function classeAvatar(id, nom) {
+  const n = id != null ? id : [...(nom || "")].reduce((s, c) => (s * 31 + c.codePointAt(0)) % 9973, 0);
+  return "av-" + (n % 6);
+}
 function age(dateNaissance) {
   if (!dateNaissance) return "";
   const n = new Date(dateNaissance + "T00:00:00"), auj = new Date();
@@ -612,7 +618,7 @@ async function loadPatients(q = "") {
       : tr("menu.patients_nombre", { n: patients.length });
     list.replaceChildren(...patients.map((p) => h("li", {},
       h("button", { type: "button", "data-id": p.id, onclick: () => { location.hash = "#/p/" + p.id; } },
-        h("span", { class: "avatar", "aria-hidden": "true" }, initiales(p)),
+        h("span", { class: "avatar " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p)),
         h("span", { class: "pl-txt" }, h("span", { class: "pl-nom" }, `${p.nom.toUpperCase()} ${p.prenom}`),
           h("span", { class: "pl-meta" }, [age(p.date_naissance), { F: tr("sexe.femme"), M: tr("sexe.homme") }[p.sexe]]
             .filter(Boolean).join(" · ")))))));
@@ -765,7 +771,8 @@ async function viewAccueil(main) {
       h("div", { class: "frise-carte" },
         h("button", { class: "frise-ouvrir", type: "button", title: r.patient_id ? tr("commun.ouvrir_dossier") : tr("commun.modifier"),
           onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
-          h("span", { class: "avatar moyen", "aria-hidden": "true" }, (nom[0][0] || "") + ((nom[1] || "")[0] || "")),
+          h("span", { class: "avatar moyen " + classeAvatar(r.patient_id, r.patient), "aria-hidden": "true" },
+            (nom[0][0] || "") + ((nom[1] || "")[0] || "")),
           h("span", { class: "frise-txt" }, h("strong", {}, isoler(r.patient)),
             h("span", {}, r.motif ? isoler(r.motif) : tr("accueil.sans_motif")))),
         h("span", { class: "frise-badges" }, badges),
@@ -1762,7 +1769,7 @@ async function viewPatient(main, id) {
 
   main.append(
     h("div", { class: "fiche-tete" },
-      h("span", { class: "avatar grand", "aria-hidden": "true" }, initiales(p)),
+      h("span", { class: "avatar grand " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p)),
       h("div", { class: "fiche-id" },
         h("h1", {}, `${p.prenom} ${p.nom.toUpperCase()}`),
         h("p", { class: "who" }, identite || tr("patient.identite_vide"))),

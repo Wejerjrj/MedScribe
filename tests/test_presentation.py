@@ -52,7 +52,7 @@ def test_no_false_or_unproven_claim(faux):
     assert faux.lower() not in HTML.lower()
 
 
-@pytest.mark.parametrize("pas_encore", ["Zikaron", "consentement et documents en hébreu", "nouveau design",
+@pytest.mark.parametrize("pas_encore", ["Zikaron", "nouveau design",
                                         "envoi réel des SMS"])
 def test_what_does_not_exist_yet_is_only_announced_as_coming(pas_encore):
     """Ce qui n'est pas encore fait n'est cité que dans « En préparation » (à déplacer quand l'étape est faite)."""
@@ -70,6 +70,7 @@ def test_done_steps_are_presented_as_available():
     assert "Votre signature" in TEXTE
     assert "Cabinet en Israël ou en France" in TEXTE and "les SMS ne partent que vers ses numéros" in TEXTE  # 12.8
     assert "קופת חולים" in TEXTE and "קופת חולים" not in BIENTOT and "numéro de licence" in TEXTE  # 12.9
+    assert "le patient lit ce consentement en hébreu" in TEXTE and "hébreu" not in BIENTOT  # 12.11
     assert "registre du ministère de la Santé en Israël" in TEXTE and "médicaments" not in BIENTOT  # 12.10
     for fait in ("résumé médical", "historique", "signature"):
         assert fait not in BIENTOT.lower(), fait

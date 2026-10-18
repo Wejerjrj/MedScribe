@@ -13,6 +13,7 @@ from datetime import datetime
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
+from typing import TYPE_CHECKING
 from xml.sax.saxutils import escape
 
 import arabic_reshaper
@@ -32,6 +33,9 @@ from app.config import FUSEAU
 from app.i18n import t
 from app.langues import DROITE_A_GAUCHE, VIRGULE_DECIMALE
 from app.models import Consultation, Doctor, Patient
+
+if TYPE_CHECKING:  # app.consentement importe ce module
+    from app.consentement import Texte
 
 INK = colors.HexColor("#12263A")
 # DejaVu Sans, fournie avec l'application (app/polices, licence libre) : latin, cyrillique, hébreu, arabe — le même rendu
@@ -225,23 +229,28 @@ def _construire(story: list, titre: str) -> bytes:
     return buf.getvalue()
 
 
-def render_sans_enregistrement(doctor: Doctor, patient: Patient, raison: str, moment: datetime) -> bytes:
-    """Consultation sans enregistrement (étape 12.4), rangée à la place du consentement : la VRAIE raison (refus du
-    patient ou problème technique). En français, comme le consentement (texte provisoire, à faire valider)."""
-    st = _styles("fr")
+def _moment_du_poste(doctor: Doctor, moment: datetime, langue: str) -> dict:
+    """Date, heure et fuseau de l'appareil du médecin, et son nom : données insérées dans les phrases du
+    consentement et de la consultation sans enregistrement."""
     fuseau = getattr(moment.tzinfo, "key", None) or str(moment.tzinfo)
-    pourquoi = {"refus": "le patient a refusé que la consultation soit enregistrée.",
-                "technique": "un problème technique a empêché l'enregistrement de la consultation."}[raison]
-    story = _entete(st, doctor, patient, moment.strftime("%d/%m/%Y"))
-    story += [_p("Consultation sans enregistrement", st["h1"]), Spacer(1, 8),
-              _p(f"Raison indiquée par le Dr {doctor.full_name} : {pourquoi}", st["body"]),
-              _p("Aucun enregistrement audio n'a été réalisé. Les notes et le compte-rendu de cette consultation sont "
-                 "rédigés par le médecin lui-même.", st["body"]),
-              _p(f"Le {moment:%d/%m/%Y} à {moment:%H:%M} (heure {fuseau}), sur le poste du Dr {doctor.full_name}.",
-                 st["body"]),
+    return {"date": _iso(_date(moment, langue)), "heure": _iso(f"{moment:%H:%M}"), "fuseau": _iso(fuseau),
+            "medecin": _iso(doctor.full_name)}
+
+
+def render_sans_enregistrement(doctor: Doctor, patient: Patient, texte: "Texte", raison: str,
+                               moment: datetime) -> bytes:
+    """Consultation sans enregistrement (étape 12.4), rangée à la place du consentement : la VRAIE raison (refus du
+    patient ou problème technique). Dans la langue du texte juridique du pays, comme le consentement (12.11)."""
+    st, ecrit = _styles(texte.langue), texte.pdf
+    quand = _moment_du_poste(doctor, moment, texte.langue)
+    story = _entete(st, doctor, patient, _date(moment, texte.langue))
+    story += [_p(ecrit["sans_titre"], st["h1"]), Spacer(1, 8),
+              _p(ecrit["sans_raison"].format(medecin=quand["medecin"], pourquoi=ecrit[raison]), st["body"]),
+              _p(ecrit["sans_audio"], st["body"]),
+              _p(ecrit["sans_moment"].format(**quand), st["body"]),
               Spacer(1, 16), HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
-              _p("Modèle provisoire en attente de validation juridique. Document généré par MedScribe.", st["small"])]
-    return _construire(story, "Consultation sans enregistrement")
+              _p(ecrit["sans_pied"], st["small"])]
+    return _construire(story, ecrit["sans_titre"])
 
 
 def _modifie(st: dict, c) -> list:
@@ -381,25 +390,21 @@ def render_resume(doctor: Doctor, patient: Patient) -> bytes:
     return _construire(story, t("pdf.resume_titre", langue))
 
 
-def render_consentement(doctor: Doctor, patient: Patient, phrase: str, details: tuple, nom_ecrit: str,
-                        moment: datetime, version: str) -> bytes:
+def render_consentement(doctor: Doctor, patient: Patient, texte: "Texte", nom_ecrit: str, moment: datetime) -> bytes:
     """Consentement à l'enregistrement (étape 11.4) : la phrase lue à l'écran, les informations données au patient,
     puis le recueil (nom écrit par le patient lui-même, date et heure de l'appareil du médecin avec son fuseau).
 
-    Entièrement en FRANÇAIS, quelle que soit la langue du médecin : texte juridique provisoire, identique à la phrase
-    affichée, à faire valider par l'avocat ; c'est le patient qui le lit (sa langue : à décider, ROADMAP 11.8c)."""
-    st = _styles("fr")
-    fuseau = getattr(moment.tzinfo, "key", None) or str(moment.tzinfo)
-    story = _entete(st, doctor, patient, moment.strftime("%d/%m/%Y"))
-    story += [_p("Consentement à l'enregistrement de la consultation et à son traitement par intelligence "
-                 "artificielle", st["h1"]), Spacer(1, 8), _p(phrase, st["body"])]
-    story.append(_p("Informations données au patient", st["h2"]))
-    story += [_p(f"{titre} : {texte}", st["body"]) for titre, texte in details]
-    story += [_p("Recueil du consentement", st["h2"]),
-              _p(f"Nom complet écrit par le patient lui-même : « {nom_ecrit} »", st["body"]),
-              _p(f"Recueilli le {moment:%d/%m/%Y} à {moment:%H:%M} (heure {fuseau}), sur le poste du "
-                 f"Dr {doctor.full_name}, avant le début de l'enregistrement.", st["body"]),
+    Dans la langue du texte juridique du PAYS du cabinet (étape 12.11 : hébreu en Israël, français en France), quelle
+    que soit la langue du médecin : c'est le patient qui le lit. Texte provisoire, à faire valider par un avocat."""
+    st, ecrit = _styles(texte.langue), texte.pdf
+    quand = _moment_du_poste(doctor, moment, texte.langue)
+    story = _entete(st, doctor, patient, _date(moment, texte.langue))
+    story += [_p(ecrit["titre"], st["h1"]), Spacer(1, 8),
+              _p(texte.phrase.format(medecin=quand["medecin"]), st["body"]), _p(ecrit["informations"], st["h2"])]
+    story += [_p(ecrit["detail"].format(titre=titre, texte=contenu), st["body"]) for titre, contenu in texte.details]
+    story += [_p(ecrit["recueil"], st["h2"]),
+              _p(ecrit["nom_ecrit"].format(nom=_iso(nom_ecrit)), st["body"]),
+              _p(ecrit["recueilli"].format(**quand), st["body"]),
               Spacer(1, 16), HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
-              _p(f"Texte {version} : modèle provisoire en attente de validation juridique. Le nom écrit par le "
-                 "patient tient lieu de signature. Document généré par MedScribe.", st["small"])]
-    return _construire(story, "Consentement")
+              _p(ecrit["pied"].format(version=_iso(texte.version)), st["small"])]
+    return _construire(story, ecrit["titre_court"])

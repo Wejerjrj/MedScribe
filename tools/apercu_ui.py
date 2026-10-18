@@ -238,6 +238,21 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=✓ Consentement recueilli.")
         page.locator("#consent").scroll_into_view_if_needed()
 
+    def consentement_israel():
+        """Étape 12.11 : cabinet israélien (pays changé dans le navigateur seulement), interface en français : la
+        phrase lue par le patient est le texte hébreu du pays, de droite à gauche."""
+        page.evaluate("me.pays = 'IL'; location.hash = '#/'")
+        page.wait_for_selector("text=Prochains rendez-vous")
+        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.wait_for_selector('#consent-texte[dir="rtl"][lang="he"] >> text=אני מסכים/ה')
+        page.fill("#consent", "Camille Exemple")
+        page.wait_for_selector("text=✓ Consentement recueilli.")
+        page.locator("#consent").scroll_into_view_if_needed()
+
+    def consentement_israel_fin():
+        page.evaluate("me.pays = 'FR'")
+        return "ignorer"
+
     def modifier():
         page.locator("button", has_text="Modifier le dossier").first.evaluate("b => b.click()")
         page.wait_for_selector("text=Enregistrer le dossier")
@@ -1114,7 +1129,8 @@ def _parcours(page, url: str):
         page.wait_for_selector(".jarvis-panel:not([hidden])")
 
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
-            ("patient", patient), ("consentement", consentement), ("modifier", modifier),
+            ("patient", patient), ("consentement", consentement), ("consentement_israel", consentement_israel),
+            ("consentement_israel_fin", consentement_israel_fin), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
             ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("sms_accord", sms_accord),
             ("rappel_sms", rappel_sms), ("manuel", manuel), ("manuel_consultation", manuel_consultation),

@@ -174,9 +174,9 @@ def _pdfs_du_medecin(client, auth) -> dict[str, bytes]:
         moment = datetime.now(UTC)
         reponses_pdf = {k: r.content for k, r in reponses.items()}
         reponses_pdf["consentement"] = pdf.render_consentement(
-            doctor, patient, consentement.phrase(doctor.full_name), consentement.DETAILS, "Lucie Martin", moment,
-            consentement.VERSION_TEXTE)
-        reponses_pdf["sans_enregistrement"] = pdf.render_sans_enregistrement(doctor, patient, "refus", moment)
+            doctor, patient, consentement.texte(doctor), "Lucie Martin", moment)
+        reponses_pdf["sans_enregistrement"] = pdf.render_sans_enregistrement(
+            doctor, patient, consentement.texte(doctor), "refus", moment)
     return reponses_pdf
 
 

@@ -70,7 +70,7 @@ def test_consent_is_a_short_sentence_below_the_recorder():
     panneau = corps[corps.index('tr("patient.nouvelle_consultation")'):corps.index('tr("patient.historique")')]
     assert panneau.index("panes.manuel") < panneau.index("consentBloc") < panneau.index("ligneGo")
     assert 'consentBloc.hidden = ligneGo.hidden = key === "manuel"' in corps
-    assert "Je consens" in source and "PHRASE_CONSENTEMENT" in corps
+    assert "phraseConsentement()" in corps  # texte du pays du cabinet, donné par le serveur (étape 12.11)
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
     # Textes dans les dictionnaires depuis l'étape 11.8c : le message renvoie au nom écrit SOUS l'enregistreur.

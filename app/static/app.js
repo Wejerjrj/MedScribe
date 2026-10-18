@@ -1635,11 +1635,14 @@ function consentementValide(saisie, p) {
   const s = normNom(saisie);
   return s !== "" && [`${p.prenom} ${p.nom}`, `${p.nom} ${p.prenom}`].some((n) => normNom(n) === s);
 }
-// Phrase lue par le patient avant d'écrire son nom (étape 11.2). ⚠️ Texte PROVISOIRE, à faire valider par un avocat
-// (6.3d). Ce qu'elle affirme est vrai aujourd'hui : l'audio est effacé après traitement, la transcription est chiffrée.
-const PHRASE_CONSENTEMENT = (medecin) => `Je consens à ce que le Dr ${medecin} enregistre cette consultation et à ce `
-  + "qu'un outil d'intelligence artificielle la transcrive et la résume pour mon dossier médical. L'audio est effacé "
-  + "après la transcription ; le texte reste protégé par le secret médical.";
+// Phrase lue par le patient avant d'écrire son nom (étapes 11.2, 12.11) : le texte juridique du PAYS du cabinet
+// (hébreu en Israël, français en France), quelle que soit la langue de l'interface. Donnée par le serveur
+// (`/api/config`, app/consentement.py) : la même que dans le PDF, jamais recopiée ici. ⚠️ Texte PROVISOIRE, à
+// faire valider par un avocat (6.3d).
+function phraseConsentement() {
+  const texte = (config.consentement || {})[paysDuCabinet()] || { phrase: "", langue: "fr" };
+  return { langue: texte.langue, phrase: texte.phrase.replace("{medecin}", isoler(me.full_name)) };
+}
 
 async function viewPatient(main, id) {
   const [p, rdvs, docs, messages] = await Promise.all([api("/patients/" + id), api(avecFuseau(`/rdv/patient/${id}`)),
@@ -1651,8 +1654,10 @@ async function viewPatient(main, id) {
   const consentEtat = h("p", { class: "who", role: "status" });
   // Sous « Démarrer l'enregistrement » (étape 11.2) : une phrase, et le patient écrit son nom dessous. Commun aux trois
   // façons de créer la consultation (enregistrement, fichier audio, texte).
+  const phrase = phraseConsentement();
   const consentBloc = h("div", { class: "consent" },
-    h("p", { class: "consent-texte", id: "consent-texte", lang: "fr", dir: "ltr" }, PHRASE_CONSENTEMENT(me.full_name)),
+    h("p", { class: "consent-texte", id: "consent-texte",
+      lang: phrase.langue, dir: DROITE_A_GAUCHE.includes(phrase.langue) ? "rtl" : "ltr" }, phrase.phrase),
     h("label", { for: "consent" }, tr("patient.consent_nom")), consent, consentEtat);
   const consentOk = () => consentementValide(consent.value, p);
   const MANQUE = tr("patient.consent_manque"); // comparé au message affiché : le même texte, dans toutes les langues

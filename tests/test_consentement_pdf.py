@@ -5,10 +5,8 @@ un PDF (texte juridique provisoire, médecin, patient, date et heure, nom écrit
 (11.3). À la création de la consultation, il y est rattaché ; sans PDF préalable (fichier audio importé, texte collé),
 il est créé à ce moment-là. Un enregistrement abandonné laisse son consentement daté (traçabilité)."""
 
-import re
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
-from pathlib import Path
 
 import pytest
 from pypdf import PdfReader
@@ -62,7 +60,7 @@ def test_starting_the_recording_creates_the_consent_pdf(client, auth, patient):
     assert r.json()["id"] == f.id and f.consultation_id is None and f.patient_id == patient["id"]
     contenu = texte_pdf(client, auth, f.id)
     assert "Consentement à l'enregistrement" in contenu
-    assert consentement.phrase("Test Docteur") in contenu  # la phrase lue à l'écran, mot pour mot
+    assert consentement.TEXTES["FR"].phrase.format(medecin="Test Docteur") in contenu  # la phrase lue à l'écran
     assert "DUPONT Jean" in contenu  # identité du dossier
     assert "« jean DUPONT »" in contenu  # le nom tel que le patient l'a écrit (espaces en trop retirés)
     assert "14/10/2026 à 15:32" in contenu and "Europe/Paris" in contenu
@@ -179,12 +177,3 @@ def test_listing_shows_which_consultation_a_consent_belongs_to(client, auth, pat
     [f] = client.get(f"/api/patients/{patient['id']}/fichiers", headers=auth).json()
     assert (f["categorie"], f["consultation_id"]) == ("consentement", cid)
 
-
-def test_screen_and_pdf_show_the_same_sentence():
-    """La phrase lue à l'écran (app.js) et celle du PDF (serveur) ne doivent jamais diverger."""
-    source = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
-    debut = source.index("const PHRASE_CONSENTEMENT")
-    bloc = source[debut:source.index(";\n", debut)]
-    morceaux = [m.replace("${medecin}", "{medecin}") for m in
-                re.findall(r'[`"]((?:[^`"\\]|\\.)*)[`"]', bloc)]
-    assert "".join(morceaux) == consentement.PHRASE

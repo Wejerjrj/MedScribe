@@ -12,7 +12,7 @@ from bidi import get_display
 from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 
 from app import pdf
-from app.consentement import DETAILS, phrase
+from app.consentement import TEXTES
 from app.i18n import t
 
 HEBREU = ("שיעול כבר שלושה ימים עם חום של 38.5 מעלות, כאבי גרון וקושי לבלוע. המטופלת מדווחת גם על עייפות כללית "
@@ -108,13 +108,21 @@ def test_russian_dates_use_dots(ecrits):
     assert any("14.10.2026" in pdf._sans_marques(texte) for texte, _ in ecrits)
 
 
-def test_consent_pdf_stays_in_french_whatever_the_doctor_language(ecrits):
-    """Texte juridique provisoire, identique à la phrase affichée : en français tant que l'avocat n'a pas validé de
-    traduction (ROADMAP 11.8c)."""
+def test_consent_pdf_of_a_french_practice_stays_in_french_whatever_the_doctor_language(ecrits):
+    """Texte juridique provisoire : celui du pays du cabinet (étape 12.11), pas de la langue du médecin."""
     moment = datetime(2026, 10, 14, 9, 30, tzinfo=UTC)
-    pdf.render_consentement(medecin("he"), PATIENT, phrase("Démo MedScribe"), DETAILS, "Dana Cohen", moment, "v1")
+    pdf.render_consentement(medecin("he"), PATIENT, TEXTES["FR"], "Dana Cohen", moment)
     textes = [pdf._sans_marques(texte) for texte, _ in ecrits]
     assert "Dr Démo MedScribe" in textes and any(texte.startswith("Patient : COHEN Dana") for texte in textes)
+
+
+@pytest.mark.xfail(strict=True, reason="12.11b : python-bidi 0.6 remet la ligne dans l'ordre mais ne retourne pas "
+                                       "les parenthèses (règle L4 du miroir) ; vu sur le consentement en hébreu")
+def test_parentheses_are_mirrored_in_right_to_left_lines():
+    """Défaut trouvé à l'étape 12.11 : « א (ב) ג » sortait « ג )ב( א », donc « )ב( » à l'écran dans tous les PDF de
+    droite à gauche (hébreu, arabe) depuis 11.8g-3."""
+    style = pdf._styles("he")["body"]
+    assert pdf._lignes_bidi("א (ב) ג", style, "R") == ["ג (ב) א"]
 
 
 def test_hebrew_inside_a_latin_paragraph_is_not_reversed():

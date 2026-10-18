@@ -371,7 +371,8 @@ def test_typed_text_keeps_its_own_direction():
     for signature in ("async function viewAccueil(", "async function viewAgenda("):
         assert "isoler(r.patient)" in corps_de(signature) and "isoler(r.motif)" in corps_de(signature), signature
     assert "isoler(t.texte)" in corps_de("function panneauTaches(")
-    assert 'lang: "fr", dir: "ltr" }, PHRASE_CONSENTEMENT(' in fiche  # phrase juridique en français
+    # Phrase juridique dans la langue du pays du cabinet, pas de l'interface (étape 12.11) : son propre sens.
+    assert 'lang: phrase.langue, dir: DROITE_A_GAUCHE.includes(phrase.langue) ? "rtl" : "ltr" }, phrase.phrase)' in fiche
     assert "input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }" in CSS
 
 

@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1581 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1589 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.11** (Israël : consentement, PDF et mentions légales en hébreu) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
+**Prochaine étape** : **12.11b** (parenthèses inversées dans les PDF en hébreu / arabe, défaut trouvé en 12.11), puis **12.12** (design) ; 12.11 faite (consentement et PDF « sans enregistrement » en hébreu pour un cabinet israélien, phrase donnée à l'écran par le serveur) ; 12.10d faite (Jarvis propose la molécule d'une marque étrangère et attend le « oui » ; éval 6/6) ; **12.16** (revue complète du projet par un œil d'ingénieur logiciel) ajoutée à la fin de la phase 12 ; 12.10c faite (même molécule deux fois sur l'ordonnance : alerte avec la dose totale, sans IA) ; 12.10b faite (citations en hébreu : lettres collées tolérées, éval de confirmation ~0,07 $ si le propriétaire l'accepte), puis **12.11** ; 12.2 à 12.10 faites (12.10 : base israélienne des médicaments, noms justes 15/15 à l'éval) (PDF de vente : `docs/presentation/MedScribe_presentation_fr.pdf`) ; la phase 12 compte 14 étapes (12.2 à 12.15) tirées des 11 remarques du propriétaire après son test ; **6.2** (démo en ligne, vidéo, README final) gardée pour la fin. **Phase 11 terminée** : toutes les demandes D1 à D8 du propriétaire sont faites ; 11.13 faite (message au patient après des résultats, D4 ; éval 66/66) ; 11.12 faite (rappel SMS automatique la veille des rendez-vous, D5) ; 11.11 faite (socle d'envoi de SMS aux patients, en mode simulation : aucun fournisseur choisi) ; 11.10 faite (D3 : documents reçus lus par l'IA, relus et validés, puis utilisés par Jarvis ; évals 16/16 et 28/28) ; 11.1 à 11.9 faites (application entière en 6 langues ; consultation dans n'importe quelle langue, compte-rendu dans celle du médecin). Les nouvelles demandes du propriétaire
 (14/10) sont analysées et découpées en 13 étapes dans la **phase 11** ; ses 4 choix sont faits (6 langues, SMS,
 envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouverts : 6.2 (démo en ligne, vidéo, README final) et ✋ son test dans le navigateur.
 
@@ -354,8 +354,45 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   doublon rappelé. PDF de vente : ligne ajoutée dans « Consultations et ordonnances » (page 3). Défaut trouvé : placée
   d'abord dans « garde-fous », elle poussait la capture sur le pied de page sans qu'aucun test ne le voie → noté en 12.15.
   Éval de confirmation de 12.10b (~0,07 $) toujours pas lancée.
-- [ ] **12.11 Israël : consentement, PDF et mentions légales en hébreu** (textes PROVISOIRES à faire relire par un
+- [x] **12.11 Israël : consentement, PDF et mentions légales en hébreu** (textes PROVISOIRES à faire relire par un
   avocat israélien).
+  Plan (18/10) : aujourd'hui la phrase lue par le patient (écran), le PDF de consentement et le PDF « sans
+  enregistrement » sont en français pour tous ; les autres PDF suivent déjà la langue du médecin (mentions
+  « rédigé avec l'assistance d'une IA… » traduites). (a) `app/consentement.py` : un texte juridique **par pays du
+  cabinet** (`TEXTES["FR"]` en français, inchangé mot pour mot ; `TEXTES["IL"]` en hébreu, épicène « מסכים/ה »,
+  références israéliennes sans chiffre inventé : secret médical, durée « fixée par la loi », droits d'accès, de
+  correction et de copie) avec sa version (`v1-provisoire`, `il-v1-provisoire`). (b) Une seule source pour la
+  phrase : le serveur la donne dans `/api/config` (`consentement` par pays : phrase, langue) ; `app.js` n'en
+  garde plus de copie (elle s'affiche `lang="he" dir="rtl"` en Israël, selon le pays du cabinet, quelle que soit
+  la langue de l'interface du médecin). (c) PDF de consentement et « sans enregistrement » dans la langue du texte
+  du pays (en-tête du cabinet, titres, recueil, pied « modèle provisoire »), hébreu de droite à gauche avec les
+  outils de 11.8g-3 ; cabinet français inchangé. (d) PDF de vente : la ligne « consentement et documents en
+  hébreu » sort de « En préparation ». Question pour le propriétaire (sans bloquer) : traduire aussi le
+  consentement dans la langue du patient (arabe, russe…) ? Recommandé : après la relecture de l'avocat.
+  *Fait le 18/10* : `consentement.TEXTES` (`Texte` : langue, version, phrase, informations, phrases des deux PDF) ;
+  France mot pour mot comme avant ; Israël en hébreu épicène (« מסכים/ה »), mêmes 5 rubriques, aucune durée
+  chiffrée ni article de loi (à fixer par l'avocat israélien), version `il-v1-provisoire`. `consentement.texte(doctor)`
+  choisit selon `doctors.pays`, jamais selon la langue de l'interface (médecin francophone en Israël : écran en
+  français, phrase et PDF en hébreu ; médecin parisien en hébreu : tout en français). `/api/config` donne la phrase
+  de chaque pays ; `app.js` n'en garde plus de copie (`phraseConsentement()`, nom du médecin isolé, `lang` / `dir`
+  du texte) ; l'ancien test de synchronisation devient inutile. `pdf.render_consentement` / `render_sans_enregistrement`
+  reçoivent le texte du pays (date, heure, fuseau, nom insérés via `_iso`). Les autres PDF avaient déjà leurs
+  mentions en hébreu (11.8g-3). PDF regardés à l'œil (consentement et « sans enregistrement » en hébreu : propres).
+  **Défaut trouvé** : parenthèses inversées dans toutes les lignes de droite à gauche des PDF → 12.11b (test
+  `xfail` strict) ; le texte hébreu évite les parenthèses d'ici là (test). PDF de vente : la ligne sort de « En
+  préparation », mention dans « Sécurité » (d'abord mise dans la carte 1 de la page 2, elle poussait la légende de
+  la capture contre le pied de page : déplacée). Aperçu : parcours `consentement_israel` (phrase en hébreu de droite
+  à gauche, interface en français), aucune anomalie. 9 tests (`test_consentement_israel.py`, 8 rouges sur l'ancien
+  code) ; 1589 tests (+ 1 xfail : 12.11b). Limites : l'étiquette « Nom complet du patient » et les messages sous le champ restent dans la langue du
+  médecin ; un nom long coupé en fin de ligne dans le PDF hébreu passe sur deux lignes (lisible).
+- [ ] **12.11b Parenthèses inversées dans les PDF de droite à gauche** (défaut trouvé en 12.11). `python-bidi` 0.6
+  (Rust) remet chaque ligne dans l'ordre d'affichage mais n'applique pas le miroir des parenthèses (règle L4 :
+  c'est d'habitude le moteur d'affichage qui le fait, ReportLab ne le fait pas) : « א (ב) ג » sort « )ב( » dans
+  tous les PDF en hébreu et en arabe depuis 11.8g-3 (compte-rendu, ordonnance, résumé médical, documents de Jarvis).
+  L'ancienne version en Python, qui retourne les parenthèses, ne connaît pas les isolements (`_iso`) : inutilisable.
+  À faire : retourner les signes « miroirs » ( ( ) [ ] { } < > « » ) placés à un niveau de droite à gauche, avec les
+  niveaux calculés par la bibliothèque ; test `xfail(strict=True)` déjà écrit
+  (`test_parentheses_are_mirrored_in_right_to_left_lines`) ; PDF regardé à l'œil.
 - [ ] **12.12 Design (R11).** Page avec 3 styles à comparer, choix du propriétaire, puis application à tout le site.
 - [ ] **12.13 Espace « Archives » (R4).** Bloc « Archives » dans les Réglages → espace marron clair : patients partis et
   consultations archivées entièrement consultables, désarchiver au choix (un patient ou une consultation), export

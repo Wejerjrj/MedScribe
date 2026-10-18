@@ -63,7 +63,8 @@ Ce que fait l'application, et où :
   (JSON, plus sur la fiche : il ira dans les Archives, 12.13), résumé médical en PDF pour le patient
   (`GET /patients/{id}/resume-medical`, `pdf.render_resume`, titres dans la langue du patient, étape 12.6).
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
-  complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, phrase unique synchronisée avec `app.js`,
+  complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, un texte juridique par pays du cabinet
+  `TEXTES` (hébreu en Israël, français en France, étape 12.11), phrase donnée à l'écran par `/api/config`,
   PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
@@ -112,7 +113,8 @@ Ce que fait l'application, et où :
   DejaVu fournie (`app/polices`), sens par paragraphe, lignes de droite à gauche (ou de gauche à droite contenant
   de l'hébreu / de l'arabe) découpées avant la remise en ordre (`python-bidi`, `arabic-reshaper`), données insérées
   dans une phrase toujours via `_iso()` (isolement refermé / rouvert quand la ligne est coupée) ; le PDF de
-  consentement reste en français. **Jarvis** : langue du médecin dans le bloc qui lui est propre (`bloc_langue`),
+  consentement et celui « sans enregistrement » suivent le PAYS du cabinet (texte lu par le patient), pas la langue
+  du médecin. Parenthèses inversées dans les lignes de droite à gauche tant que 12.11b n'est pas faite. **Jarvis** : langue du médecin dans le bloc qui lui est propre (`bloc_langue`),
   jamais dans `JARVIS_REGLES` (communes à tous, cache partagé) ; textes affichés par le serveur via `traduire()`.
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.

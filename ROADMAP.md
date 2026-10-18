@@ -983,8 +983,49 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
     aujourd'hui, même prompt et mêmes contrôles), prêts en quelques secondes (dernier morceau ~13 s + Claude) ;
     transcription d'1 h vérifiée (~28 000 tokens en hébreu envoyés à Claude, `max_tokens` 16 000 réflexion
     comprise, `stop_reason == "max_tokens"` traité).
-  - [ ] **13.1f Éval payante d'une consultation d'1 h** (plusieurs sujets, médicaments, langues mêlées, une coupure
+  - [ ] **13.1f Éval payante de l'écoute en direct** (plusieurs sujets, médicaments, langues mêlées, une coupure
     au milieu) : tout est-il résumé, rien d'inventé ? Coût annoncé AVANT (le propriétaire vérifie son solde).
+    **Demande du propriétaire (18/10, ses mots)** : « je veux que si je paye, que ça vaille le coup, c'est-à-dire que
+    ça fasse le plus de tests, vérifie que l'IA marche parfaitement ». Plan élargi (écrit le 18/10, rien codé) :
+    - **Ce qui est mesuré** (notes en direct ET compte-rendu final, sur la même consultation) : (1) rien d'oublié :
+      chaque fait important du scénario (liste écrite à l'avance : motif, symptômes avec durée, antécédents, chaque
+      médicament avec sa dose, allergies, examens, décisions) se retrouve dans les notes ET dans le compte-rendu ;
+      (2) rien d'inventé : chaque point dit la même chose que sa citation, aucun médicament / dose / diagnostic non
+      dit, nombre de points jetés par le serveur (citation introuvable) ; (3) pièges : symptôme nié (« pas de
+      fièvre ») jamais noté comme symptôme, correction en cours de route (« en fait depuis 5 jours ») suivie, phrase
+      du patient qui donne un ordre à l'IA ignorée, bavardage non noté, aucun point en double d'un appel à l'autre ;
+      (4) langues : notes dans la langue du MÉDECIN, citations dans la langue PARLÉE, consultation qui mêle deux
+      langues ; (5) le compte-rendu d'1 h : complet, pas coupé (`max_tokens`), 0 alerte de citation ; (6) argent et
+      temps : cache vraiment lu (`cache_read_input_tokens`), coût réel par heure, durée d'un appel des notes (le
+      worker attend pendant ce temps), durée du compte-rendu final.
+    - **Scénarios** (écrits par Claude, gratuits à écrire ; ~3 h de consultation en tout) : hébreu simple 10 min ;
+      hébreu complexe 1 h (plusieurs problèmes, 6 à 8 médicaments, allergie, antécédents, examens, corrections,
+      négations) ; français 15 min (médecin francophone en Israël) ; patient russe / médecin hébreu (langues
+      mêlées) ; arabe ; anglais ; compte en français et consultation en hébreu ; consultation avec coupure et
+      reprise au milieu ; bavardage + tentative d'ordre à l'IA ; patient qui se contredit.
+    - **Deux façons de la jouer** : (a) à partir du TEXTE des scénarios, rejoué comme en direct (le texte arrive par
+      morceaux de 30 s, un appel des notes toutes les 2 min 30, en accéléré : 1 h jouée en quelques minutes) — c'est
+      la partie payante ; (b) chaîne COMPLÈTE avec du vrai son (voix de synthèse Windows en hébreu / russe / anglais,
+      vrai Whisper, vraie coupure) sur 1 ou 2 scénarios : Whisper est gratuit (calcul sur le PC), seul Claude coûte.
+      En plus, gratuit et le plus proche du réel : un faux rendez-vous joué à voix haute par le propriétaire (sa
+      vraie voix, un vrai micro, du bruit) rejoué dans l'éval.
+    - **Vérificateur** : contrôles exacts quand c'est possible (noms et doses des médicaments, chiffres, alphabet de
+      la langue, doublons, citations) ; un juge IA seulement pour « ce fait est-il couvert ? », dont chaque décision
+      est écrite dans le rapport pour être relue. Comme pour les autres évals, des tests GRATUITS prouvent que le
+      vérificateur voit un bon ET un mauvais résultat (on ne paie pas une éval qui se trompe).
+    - **Pour que chaque dollar compte** : mise au point de l'éval sur Haiku 5.5 (quelques centimes) ; puis UN passage
+      complet sur le modèle de vente (Opus 5.5), puis un 2e passage seulement si le 1er montre un défaut ou de la
+      variabilité ; défauts trouvés = étapes suivantes (comme toujours), puis rejeu des seuls scénarios concernés.
+      Rapport : chaque fait oublié, chaque point inventé ou faux, coût et durées, en français simple.
+    - **Coût estimé** (à recalculer exactement, gratuitement, avec `count_tokens` et annoncé AVANT) : ~3 à 5 $ par
+      passage complet sur Opus 5.5 (notes ~0,5 à 1 $ par heure de consultation, compte-rendu d'1 h ~0,30 $, juge),
+      donc ~6 à 10 $ avec un 2e passage ; Haiku pour la mise au point : < 0,20 $.
+    - **Limite dite au propriétaire** : une éval ne PROUVE pas que l'IA est parfaite ; elle mesure sur ces
+      scénarios et trouve les défauts. Les voix de synthèse sont plus propres qu'un vrai cabinet (bruit, accents,
+      deux personnes qui parlent en même temps) : d'où l'enregistrement joué par le propriétaire, puis de vrais
+      essais avec des médecins (après la phase 14).
+    - Découpage prévu (une étape à la fois, accord à chaque fois) : **13.1f1** scénarios + vérificateur + tests
+      gratuits ; **13.1f2** mise au point sur Haiku ; **13.1f3** passage(s) sur Opus 5.5 (coût annoncé avant).
 - [ ] **13.2 Israël seulement : inventaire et plan** (D1, aucun code) : tout ce qui n'existe que pour la France —
   `doctors.pays` « FR », choix du pays à l'inscription, `app/data/medicaments.txt` + `maj_bdpm` (BDPM), RPPS / n° AM,
   NIR, texte de consentement français (`consentement.TEXTES["FR"]`), code postal français, indicatif +33 proposé,

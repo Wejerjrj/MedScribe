@@ -5,12 +5,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 
 ## Où on en est (mis à jour le 14/10/2026, en fin de journée)
 
-Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1717 tests** (sans aucun service externe, ~3 à 9 min),
+Phases 0 à 4 terminées, phase 5 faite (5.2 : gain à mesurer quand Docker remarchera), phase 6 bien avancée, phases 7 et 8 faites, phase 9 faite (agenda), phase 10 faite (Jarvis : lots 1 et 2, agenda), phase 11 terminée, phase 12 commencée. **1729 tests** (sans aucun service externe, ~3 à 9 min),
 couverture ~95 %, `ruff` vert. Comptes-rendus : **100 %** sur l'éval (prompt v3.5, 24 exécutions, 0 alerte, ~0,018 $/consultation). Jarvis :
 **60/60** sur l'éval complète du 15/10 au soir (prompt v3.13, fin de la phase 11 ; 48/49 le matin en v3.9), ~0,015 $ par message grâce au cache de prompt (10.4 bis). Sécurité des comptes complète côté code (verrouillage, 2FA, inactivité,
 révocation, mot de passe oublié).
 
-**Prochaine étape** : **12.15** (PDF de vente final en hébreu et anglais) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
+**Prochaine étape** : **12.15b** (réponses de Jarvis et de Zikaron dans le sens de la langue : en hébreu, une réponse qui commence par un nom latin s'affichait de gauche à droite), puis **12.15c** (cabinet de démo israélien en hébreu, au choix du propriétaire) ; 12.15 faite (PDF de vente en français, hébreu et anglais, test qui refuse une page qui déborde) ; 12.14 faite (Zikaron, l'agent des archives : bloc en haut des Archives, cherche / lit / ouvre, propose une restauration confirmée d'un clic ; éval 24/26 puis homonymes corrigé 2/2, 0,26 $) ; 12.13 faite
 (espace « Archives » marron clair dans les Réglages : tout se lit sans désarchiver, restauration au choix, export
 complet) ; 12.12c faite (le médecin choisit la couleur du site dans une
 barre arc-en-ciel des Réglages, aperçu en direct) ; 12.12b
@@ -27,7 +27,7 @@ envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouve
 - [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
 - [ ] **Phase 11** : choisir le fournisseur SMS (Brevo recommandé : le même compte que les e-mails ; sinon
   Twilio) puis ouvrir un compte : d'ici là, tout fonctionne en simulation (rien n'est envoyé) ; faire relire par
-  un avocat le texte de consentement (11.4) et par des locuteurs natifs les traductions (11.8).
+  un avocat le texte de consentement (11.4) et par des locuteurs natifs les traductions (11.8) et les PDF de vente en hébreu et en anglais (12.15).
 - [ ] **Tester dans le navigateur** (`uvicorn app.main:app --reload` puis http://localhost:8000) — jamais vérifié à l'œil :
   confirmation de suppression par Jarvis (3.2), documents rédigés affichés (3.5), surlignage jaune des actions de
   Jarvis, mise en forme gras/listes du chat (5.7), page « Mon compte » (préférences, mot de passe, 2FA avec un vrai
@@ -580,10 +580,36 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
   ouvert Paul Martin en signalant Lucie Martin (il a toutefois déduit le sexe du prénom, non renseigné ; sans gravité :
   page en lecture seule). Scénario corrigé (« Ouvre le dossier de Martin. »), rejoué 2 fois avec accord : 2/2, il
   demande lequel (0,01 $). `evals/zikaron_results.json` = les 26 messages complets.
-- [ ] **12.15 PDF de vente final** en hébreu (et anglais), avec les captures du nouveau design. Ajouter un test qui
+- [x] **12.15 PDF de vente final** en hébreu (et anglais), avec les captures du nouveau design. Ajouter un test qui
   refuse une page qui déborde (contenu qui passe sous le pied de page : vu le 18/10 en 12.10d, aucun test ne l'a vu).
   Retirer « Un nouveau design » de « En préparation » (fait en 12.12b-c ; vu en 12.13) et la ligne correspondante de
   `pas_encore` dans `tests/test_presentation.py`.
+  Fait (18/10) : `presentation_he.html` (`dir="rtl"`, médecin au pluriel, Jarvis et Zikaron au masculin) et
+  `presentation_en.html`, traductions de la version française, même plan ; mise en page commune sortie dans
+  `presentation.css` (propriétés « logiques » : la page en hébreu se retourne seule). `python -m tools.presentation
+  [fr|he|en]` → `MedScribe_presentation_{fr,he,en}.pdf`, 6 pages chacun ; captures dans `captures/<langue>/`, prises
+  avec la langue du compte changée comme dans les Réglages (capture de la consultation recadrée à gauche en hébreu,
+  où le menu est à droite) ; question et réponse de Jarvis dans la langue du PDF. **Débordement** :
+  `tools.presentation.debordements` mesure chaque page comme à l'impression (élément hors de la feuille, sous le pied
+  de page ou sous la capture de la couverture, image introuvable) ; la construction refuse un PDF fautif.
+  « Un nouveau design » retiré de « En préparation » (3 langues). `tests/test_presentation.py` : 25 tests (19 avant) :
+  promesses, affirmations interdites et « En préparation » dans chaque langue, mêmes balises de plan et mêmes captures
+  que le français, PDF à jour, aucune page qui déborde, et 3 tests qui prouvent le détecteur (lignes ajoutées en
+  page 2 → capture sous le pied de page, couverture trop longue, bloc plus large que la feuille). Le test de
+  débordement utilise Edge ou Chrome (sauté s'il n'y en a aucun). **1729 tests**, suite complète verte. **Limites** : (1) les données du cabinet de démo
+  sont françaises : en hébreu et en anglais, l'interface est traduite mais les noms, comptes-rendus et bilans restent
+  en français → 12.15c ; (2) **défaut vu** sur la capture hébraïque de Jarvis : la bulle de réponse est en
+  `dir="auto"`, donc une réponse en hébreu qui commence par un nom en lettres latines (« Élise Martin, בת 68 »)
+  s'affiche de gauche à droite (puces à gauche, ponctuation déplacée) ; même chose pour Zikaron → 12.15b ;
+  (3) traductions à faire relire par un locuteur natif (✋, comme 11.8).
+- [ ] **12.15b Réponses de Jarvis et de Zikaron dans le sens de la langue.** Une réponse de l'IA est écrite dans la
+  langue de l'interface : sa bulle prend le sens de cette langue (`rtl` en hébreu / arabe) au lieu de `dir="auto"`,
+  qui suit la première lettre (un nom latin en tête retournait toute la réponse) ; le texte tapé par le médecin garde
+  `dir="auto"`. Tests d'abord (`app.js`), aperçu en hébreu, puis PDF de vente reconstruits (capture de Jarvis).
+- [ ] **12.15c Cabinet de démo israélien, en hébreu** (choix du propriétaire à faire) : patients aux noms hébreux,
+  comptes-rendus et bilans en hébreu, médicaments de la base israélienne, téléphones +972, cabinet en Israël. Sert à
+  la démo (`python -m tools.demo`, et 6.2 en ligne) et aux captures du PDF de vente en hébreu (et anglais ?), qui
+  montrent aujourd'hui des données françaises sous une interface hébraïque.
 - [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** (demande du propriétaire, 18/10/2026 :
   « repasser le projet entier et faire en sorte qu'il possède une architecture solide et parfaite, qu'aucun fichier ou
   fonction ne soit en trop, qu'aucune chose n'ait un algorithme lent ou un algorithme qui pompe l'espace… je veux que

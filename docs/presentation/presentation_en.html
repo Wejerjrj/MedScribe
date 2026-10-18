@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MedScribe — presentation</title>
+<!--
+  PDF de présentation et de vente, en anglais (étape 12.15) : traduction de presentation_fr.html, même plan (test).
+  PDF : python -m tools.presentation (captures prises dans le cabinet de démo, interface en anglais, données fictives).
+-->
+<link rel="stylesheet" href="presentation.css">
+</head>
+<body>
+
+<section class="page couverture" id="couverture">
+  <div class="logo"><span>M</span>MedScribe</div>
+  <h1>Your consultations write themselves.</h1>
+  <p class="chapeau">MedScribe listens to the consultation, drafts the report and the prescription, and gives you
+    Jarvis, an assistant who runs your practice with you. You review, you validate: the time saved goes to your
+    patients.</p>
+  <div class="promesses">
+    <div><strong>No more typing</strong>The consultation is transcribed and summarised for you.</div>
+    <div><strong>Jarvis, from A to Z</strong>Records, prescriptions, calendar, letters, results.</div>
+    <div><strong>Security</strong>Encrypted data, two-factor authentication, audit trail.</div>
+  </div>
+  <img class="capture" src="captures/en/accueil.png" alt="">
+</section>
+
+<section class="page" id="ecoute">
+  <span class="numero">1 · Listening to the consultation</span>
+  <h2>Time spent writing is time lost.</h2>
+  <p class="chapeau">You talk with your patient. MedScribe takes care of the rest.</p>
+  <div class="etapes">
+    <div><b>1</b>The patient types their name to accept the recording: a consent PDF is filed in their record.</div>
+    <div><b>2</b>You click “Start recording” and lead the consultation, in any language.</div>
+    <div><b>3</b>The AI drafts the report and the prescription, in your language, with the quotes that prove it.</div>
+    <div><b>4</b>You review, correct if needed and validate. The PDF is ready, on your practice letterhead. Spot a
+      mistake later? Correct it: every version is kept.</div>
+  </div>
+  <div class="deux">
+    <div>
+      <h3>What the AI checks for you</h3>
+      <ul>
+        <li>Every item of the report rests on a sentence that was actually spoken (the quote is shown).</li>
+        <li>A symptom the patient denies is never recorded as present.</li>
+        <li>Drugs are checked against your country's official database (Ministry of Health registry in Israel, ANSM
+          database in France); an unknown name is flagged, as is the same molecule prescribed twice (Acamol +
+          Paracetamol), with the total daily dose.</li>
+        <li>The prescription is compared with the patient's allergies and treatments: an alert appears if there is a
+          danger.</li>
+        <li>Nothing is validated without you: the AI prepares, the doctor decides.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Tested before being offered</h3>
+      <p>On test consultations (synthetic), including in Hebrew, Russian and Arabic:
+        <strong>24 reports out of 24 correct</strong>, no invented drug, no denied symptom recorded.</p>
+      <div class="calcul"><strong>Example.</strong> If MedScribe saves you 5 minutes of typing per consultation, over
+        20 consultations a day, that is <strong>1 h 40 min saved every day</strong>: time for other patients, or for
+        yourself.</div>
+      <p style="margin:0">The patient refuses to be recorded, or the network goes down? <strong>Manual mode</strong>
+        lets you write everything yourself, and the record keeps the real reason.</p>
+    </div>
+  </div>
+  <img class="capture" src="captures/en/consultation.png" alt="" style="max-height:74mm;margin-top:3mm">
+  <p class="legende">A validated consultation: report, prescription and the AI's checks (fictitious data).</p>
+  <div class="pied"><span>MedScribe</span><span>2</span></div>
+</section>
+
+<section class="page" id="jarvis">
+  <span class="numero">2 · Jarvis</span>
+  <h2>An assistant who runs your practice with you.</h2>
+  <p class="chapeau">You talk or write to him, as you would to a medical secretary who knows all your records.</p>
+  <div class="deux">
+    <div>
+      <h3>Patients and records</h3>
+      <ul>
+        <li>Finds a patient, creates a record (without ever inventing information).</li>
+        <li>Updates allergies, medical history, treatments, weight, phone… after your confirmation.</li>
+        <li>Summarises a record before the consultation: the essentials in 5 lines.</li>
+        <li>Answers questions about the past: “how many bronchitis episodes this year?”, with the dates.</li>
+        <li>Searches your whole patient list: “my patients on metformin”, “who hasn't come in for 6 months”.</li>
+      </ul>
+      <h3>Consultations and prescriptions</h3>
+      <ul>
+        <li>Adds, removes or changes a drug, tests, recommendations, the diagnosis.</li>
+        <li>Refuses a drug contraindicated by an allergy, and explains why.</li>
+        <li>Never replaces a drug from another country without you: he proposes the molecule at the same dose and
+          flags a duplicate.</li>
+        <li>Adds a dated addendum to a validated consultation.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Calendar, tasks, documents</h3>
+      <ul>
+        <li>Books, moves and cancels appointments (a cancellation is always confirmed with you).</li>
+        <li>Takes your reminders: “remind me to call Mr Dupont on Friday”.</li>
+        <li>Writes certificates and letters, ready to print as PDF.</li>
+        <li>Reads the reports you receive as PDF (blood tests, X-rays, letters) once you have validated them, and
+          quotes the values as written.</li>
+        <li>Prepares the SMS telling a patient about their results; you send it with one click.</li>
+        <li>Opens the right page for you, and understands voice dictation.</li>
+      </ul>
+      <h3>Safeguards</h3>
+      <ul>
+        <li>Anything sensitive or irreversible goes through your confirmation.</li>
+        <li>He never says himself that a result is “good” or “worrying”: he quotes, you judge.</li>
+        <li>A booby-trapped text hidden in a document is never executed.</li>
+        <li>Tested on 60 practice situations: <strong>60 out of 60</strong>.</li>
+      </ul>
+    </div>
+  </div>
+  <img class="capture conversation" src="captures/en/jarvis.png" alt="">
+  <p class="legende">Jarvis prepares a summary before the consultation (illustration, fictitious data).</p>
+  <div class="pied"><span>MedScribe</span><span>3</span></div>
+</section>
+
+<section class="page" id="cabinet">
+  <span class="numero">3 · The whole practice in one place</span>
+  <h2>Fewer programs, fewer clicks.</h2>
+  <div class="deux">
+    <div class="carte"><h3>Calendar and tasks</h3>Today's appointments on the home page, the monthly calendar, and
+      your dated tasks. The day before each appointment, the patient who agreed to it receives an SMS reminder,
+      automatically. And the screen takes the colour of your choice, across the whole rainbow.</div>
+    <div class="carte"><h3>Documents received</h3>Drop in a blood test, an X-ray or a letter as PDF: the AI extracts
+      the values and reference ranges as written, flags what does not fit (another patient, a value it cannot find, a
+      booby-trapped document), and you validate before anything enters the record.</div>
+    <div class="carte"><h3>Messages to patients</h3>“Your blood test results are fine” or “we have received your
+      results, the doctor would like to see you again”: reassuring messages, with no figures and no diagnosis, in the
+      patient's language, sent only when you click. And in one click, a medical summary as PDF to hand to them:
+      allergies, treatments, latest consultations and results.</div>
+    <div class="carte"><h3>Six languages</h3>Hebrew, Arabic, French, English, Russian, Spanish: the application, the
+      PDFs and Jarvis speak your language; the patient can speak their own during the consultation. Practice in
+      Israel or in France: reminder times and phone numbers follow your country, and SMS only go to its numbers. In
+      Israel, the patient's <bdi style="white-space:nowrap">ת״ז</bdi> (checked), their health fund
+      (<bdi style="white-space:nowrap">קופת חולים</bdi>) and your licence number appear on your PDFs.</div>
+  </div>
+  <img class="capture" src="captures/en/document.png" alt="" style="margin-top:7mm;max-height:110mm;object-fit:contain">
+  <p class="legende">A blood test received as PDF, read by the AI then validated by the doctor (fictitious data).</p>
+  <div class="pied"><span>MedScribe</span><span>4</span></div>
+</section>
+
+<section class="page" id="securite">
+  <span class="numero">4 · Security</span>
+  <h2>Medical confidentiality first.</h2>
+  <p class="chapeau">What is in place today, concretely.</p>
+  <div class="deux">
+    <div>
+      <ul>
+        <li><strong>Encrypted data</strong> in the database: records, consultations, documents and messages.</li>
+        <li><strong>The audio is deleted</strong> as soon as the transcription is done.</li>
+        <li><strong>Two-factor authentication</strong> (a code on your phone), lock after several wrong passwords,
+          logout after 15 minutes of inactivity.</li>
+        <li><strong>Each doctor sees only their own patients</strong>, Jarvis included.</li>
+        <li><strong>Activity log</strong>: who opened or changed what, and when (without medical content).</li>
+        <li><strong>Patient consent</strong> collected and filed as PDF before each recording; in Israel, the patient
+          reads this consent in Hebrew.</li>
+        <li><strong>Your signature</strong>, drawn on screen or photographed, stamped on your prescriptions, reports,
+          certificates and letters; encrypted, it is used only for your documents.</li>
+        <li>A validated consultation is never rewritten silently; a record with validated consultations is archived,
+          never deleted: it stays readable in the “Archives” space and can be restored as you choose.
+          <strong>Zikaron</strong>, the archives assistant, finds what you are looking for there (“the consultations
+          of Thursday the 11th”); Jarvis has no access to it.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="carte"><h3>In full transparency</h3>Report writing and Jarvis use Claude (Anthropic), a recognised AI
+        model, over an encrypted connection. Legal compliance (Israeli Privacy Protection Law, Patient's Rights Law)
+        <strong>will be checked by a lawyer</strong> before launch with real patients.</div>
+    </div>
+  </div>
+  <div class="bientot" id="bientot" style="margin-top:7mm">
+    <h3>Coming soon</h3>
+    <ul>
+      <li>The real sending of SMS (reminders and results): the operator is being chosen; everything is ready in the
+        application.</li>
+    </ul>
+  </div>
+  <div class="pied"><span>MedScribe</span><span>5</span></div>
+</section>
+
+<section class="page" id="tarif">
+  <span class="numero">5 · Pricing</span>
+  <h2>Simple, with no surprises.</h2>
+  <div class="tarif">
+    <div class="prix">349 ₪</div>
+    <div>per month, per doctor</div>
+    <p style="margin:4mm 0 0"><strong>One month free trial.</strong></p>
+  </div>
+  <h3>Everything included</h3>
+  <ul>
+    <li>Recording and drafting of reports and prescriptions, with no limit on consultations.</li>
+    <li>Jarvis, the calendar, tasks, received documents, SMS reminders and messages.</li>
+    <li>Updates and new features.</li>
+  </ul>
+  <h3 style="margin-top:10mm">Try MedScribe</h3>
+  <div class="contact">
+    <p style="margin:0">[Your name]<br>[Phone] · [Email]<br>[Website]</p>
+  </div>
+  <p class="legende date">Presentation document, version of 18/10/2026. The screenshots show fictitious data.</p>
+  <div class="pied"><span>MedScribe</span><span>6</span></div>
+</section>
+
+</body>
+</html>

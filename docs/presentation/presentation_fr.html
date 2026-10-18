@@ -4,60 +4,12 @@
 <meta charset="utf-8">
 <title>MedScribe — présentation</title>
 <!--
-  PDF de présentation et de vente (étape 12.3). Source : ce fichier ; PDF : python -m tools.presentation
+  PDF de présentation et de vente (étapes 12.3, 12.15). Source : ce fichier (même plan en hébreu et en anglais :
+  presentation_he.html, presentation_en.html, test) ; PDF : python -m tools.presentation
   (captures prises dans le cabinet de démo, données fictives). À tenir à jour à chaque étape qui change ce que voit ou
   fait le médecin, et à n'y écrire que ce qui est vrai : ce qui n'existe pas encore va dans « En préparation » (test).
 -->
-<style>
-  @page { size: A4; margin: 0; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: #17303a; font-size: 10.5pt; line-height: 1.45; }
-  .page { width: 210mm; height: 297mm; padding: 16mm 17mm 14mm; position: relative; overflow: hidden;
-          page-break-after: always; }
-  .page:last-child { page-break-after: auto; }
-  h1 { font-size: 30pt; line-height: 1.1; margin: 0 0 6mm; letter-spacing: -0.5px; }
-  h2 { font-size: 20pt; margin: 0 0 2mm; color: #1f6f78; letter-spacing: -0.3px; }
-  h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; color: #17303a; }
-  .chapeau { font-size: 12pt; color: #3c5963; margin: 0 0 6mm; }
-  .numero { display: inline-block; font-size: 9pt; font-weight: 700; color: #b8741a; letter-spacing: 1.5px;
-            text-transform: uppercase; margin-bottom: 1mm; }
-  ul { margin: 1mm 0 0; padding-left: 5mm; }
-  li { margin: .9mm 0; }
-  .capture { width: 100%; max-height: 88mm; object-fit: cover; object-position: top left; border-radius: 3mm;
-             border: 1px solid #cfdde0; box-shadow: 0 2mm 6mm rgba(20, 50, 60, .15); display: block; }
-  .deux .capture { max-height: 100mm; object-fit: contain; object-position: top; background: #fff; }
-  .conversation { width: 105mm; max-height: 82mm; margin: 4mm auto 0; object-fit: contain; object-position: top; }
-  .legende { font-size: 8.5pt; color: #6b8189; margin: 1.5mm 0 0; text-align: center; }
-  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
-  .carte { background: #f2f7f8; border-radius: 3mm; padding: 4mm 5mm; }
-  .carte h3 { margin-top: 0; }
-  .chiffre { font-size: 22pt; font-weight: 700; color: #1f6f78; line-height: 1; }
-  .pied { position: absolute; bottom: 8mm; left: 17mm; right: 17mm; font-size: 8pt; color: #8aa0a7;
-          display: flex; justify-content: space-between; }
-  /* Couverture */
-  .couverture { background: linear-gradient(160deg, #123b45 0%, #1f6f78 55%, #2c8a8f 100%); color: #fff; }
-  .couverture h1 { color: #fff; font-size: 38pt; margin-top: 26mm; }
-  .couverture .chapeau { color: #d5ecee; font-size: 14pt; max-width: 150mm; }
-  .logo { display: flex; align-items: center; gap: 3mm; font-size: 16pt; font-weight: 700; }
-  .logo span { display: inline-flex; width: 11mm; height: 11mm; border-radius: 2.5mm; background: #fff; color: #1f6f78;
-               align-items: center; justify-content: center; font-size: 15pt; }
-  .couverture .capture { position: absolute; left: 17mm; bottom: 18mm; width: 176mm; max-height: 112mm; border: 0;
-                         box-shadow: 0 4mm 12mm rgba(0, 0, 0, .35); }
-  .promesses { display: flex; gap: 4mm; margin-top: 8mm; }
-  .promesses div { background: rgba(255, 255, 255, .12); border-radius: 3mm; padding: 3mm 4mm; flex: 1; font-size: 10pt; }
-  .promesses strong { display: block; font-size: 11.5pt; margin-bottom: .5mm; }
-  /* Étapes de la consultation */
-  .etapes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 4mm 0 6mm; }
-  .etapes div { background: #f2f7f8; border-radius: 3mm; padding: 3mm; font-size: 9.5pt; }
-  .etapes b { display: block; color: #1f6f78; font-size: 15pt; }
-  .calcul { border-left: 1.2mm solid #b8741a; background: #fdf6ec; padding: 3mm 5mm; border-radius: 0 3mm 3mm 0;
-            margin: 5mm 0; }
-  .tarif { text-align: center; background: #f2f7f8; border-radius: 4mm; padding: 8mm; margin: 6mm 0; }
-  .tarif .prix { font-size: 40pt; font-weight: 800; color: #1f6f78; line-height: 1.1; }
-  .bientot { background: #fdf6ec; border-radius: 3mm; padding: 4mm 5mm; }
-  .bientot h3 { color: #b8741a; margin-top: 0; }
-  .contact { border: 1px dashed #9db5bb; border-radius: 3mm; padding: 4mm 5mm; }
-</style>
+<link rel="stylesheet" href="presentation.css">
 </head>
 <body>
 
@@ -72,7 +24,7 @@
     <div><strong>Jarvis, de A à Z</strong>Dossiers, ordonnances, agenda, courriers, résultats.</div>
     <div><strong>Sécurité</strong>Données chiffrées, double authentification, traçabilité.</div>
   </div>
-  <img class="capture" src="captures/accueil.png" alt="">
+  <img class="capture" src="captures/fr/accueil.png" alt="">
 </section>
 
 <section class="page" id="ecoute">
@@ -113,7 +65,7 @@
         vous laisse tout écrire vous-même, et le dossier garde la vraie raison.</p>
     </div>
   </div>
-  <img class="capture" src="captures/consultation.png" alt="" style="max-height:74mm;margin-top:3mm">
+  <img class="capture" src="captures/fr/consultation.png" alt="" style="max-height:74mm;margin-top:3mm">
   <p class="legende">Une consultation validée : compte-rendu, ordonnance et contrôles de l'IA (données fictives).</p>
   <div class="pied"><span>MedScribe</span><span>2</span></div>
 </section>
@@ -163,7 +115,7 @@
       </ul>
     </div>
   </div>
-  <img class="capture conversation" src="captures/jarvis.png" alt="">
+  <img class="capture conversation" src="captures/fr/jarvis.png" alt="">
   <p class="legende">Jarvis prépare un résumé avant la consultation (illustration, données fictives).</p>
   <div class="pied"><span>MedScribe</span><span>3</span></div>
 </section>
@@ -188,7 +140,7 @@
       numéros. En Israël, la <bdi style="white-space:nowrap">ת״ז</bdi> du patient (vérifiée), sa caisse maladie
       (<bdi style="white-space:nowrap">קופת חולים</bdi>) et votre numéro de licence figurent sur vos PDF.</div>
   </div>
-  <img class="capture" src="captures/document.png" alt="" style="margin-top:7mm;max-height:110mm;object-fit:contain">
+  <img class="capture" src="captures/fr/document.png" alt="" style="margin-top:7mm;max-height:110mm;object-fit:contain">
   <p class="legende">Un bilan reçu en PDF, lu par l'IA puis validé par le médecin (données fictives).</p>
   <div class="pied"><span>MedScribe</span><span>4</span></div>
 </section>
@@ -228,7 +180,6 @@
     <ul>
       <li>L'envoi réel des SMS (rappels et résultats) : choix de l'opérateur en cours ; tout est prêt côté
         application.</li>
-      <li>Un nouveau design.</li>
     </ul>
   </div>
   <div class="pied"><span>MedScribe</span><span>5</span></div>
@@ -252,7 +203,7 @@
   <div class="contact">
     <p style="margin:0">[Votre nom]<br>[Téléphone] · [E-mail]<br>[Site internet]</p>
   </div>
-  <p class="legende" style="text-align:left;margin-top:8mm">Document de présentation, version du 16/10/2026. Les
+  <p class="legende date">Document de présentation, version du 18/10/2026. Les
     captures montrent des données fictives.</p>
   <div class="pied"><span>MedScribe</span><span>6</span></div>
 </section>

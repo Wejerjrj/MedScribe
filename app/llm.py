@@ -535,6 +535,23 @@ def _norm(s: str) -> str:
     return re.sub(r"[\W_]+", " ", s).strip()
 
 
+# Étape 12.10b : en hébreu, « et », « le », « dans », « de », « que », « comme »... sont des lettres collées au mot
+# suivant (« ונורופן » = « et Nurofen ») ; une citation juste peut donc commencer au milieu d'un mot prononcé. Seules
+# ces lettres (4 au plus, « וכשה » = « et quand le »), avant le PREMIER mot, sont tolérées.
+LETTRES_DE_LIAISON = "ובהלמשכ"
+
+
+def _citation_trouvee(citation: str, padded: str) -> bool:
+    """`citation` (normalisée) figure-t-elle mot pour mot dans `padded` (transcription normalisée entourée d'espaces) ?"""
+    if not citation:
+        return False
+    if f" {citation} " in padded:
+        return True
+    if len(citation.split(" ", 1)[0]) < 2:  # un bout de mot d'une lettre ne prouve rien
+        return False
+    return re.search(f" [{LETTRES_DE_LIAISON}]{{1,4}}{re.escape(citation)} ", padded) is not None
+
+
 def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
     """Alertes affichées en marge du brouillon, dans la langue de la requête (celle du médecin : brouillon.py).
     Médicaments vérifiés dans la base officielle du pays du cabinet (étape 12.10)."""
@@ -543,8 +560,7 @@ def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
     if not ex.extraits:
         warnings.append(traduire("serveur.alerte_aucune_citation"))
     for e in ex.extraits:
-        c = _norm(e.citation)
-        if not c or f" {c} " not in padded:
+        if not _citation_trouvee(_norm(e.citation), padded):
             warnings.append(traduire("serveur.alerte_citation_introuvable", champ=e.champ))
     # Un diagnostic doit être justifié par une phrase réellement prononcée, sinon l'IA l'a peut-être déduit seule.
     diagnostic = _norm(ex.compte_rendu.diagnostic_presume)
@@ -575,9 +591,8 @@ def medicament_entendu(ex: Extraction, nom: str) -> bool:
         return True
     for e in ex.extraits:
         champ, _, cite = e.champ.partition(":")
-        c = _norm(e.citation)
         if (champ.strip().casefold() == "medicament" and (_norm(cite).split() or [""])[0] == tokens[0]
-                and c and f" {c} " in padded):
+                and _citation_trouvee(_norm(e.citation), padded)):
             return True
     return False
 

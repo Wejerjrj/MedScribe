@@ -1,0 +1,562 @@
+"""Évalue l'écoute en direct (étape 13.1f) : notes prises PENDANT la consultation (13.1d) et compte-rendu rédigé à la
+fin (13.1e), sur des scénarios SYNTHÉTIQUES (`evals/ecoute_scenarios.py`) rejoués contre la vraie API Claude.
+
+Usage (ANTHROPIC_API_KEY dans .env ou l'environnement) :
+    python -m evals.ecoute_eval --modele claude-haiku-5-5   # mise au point, presque gratuite (13.1f2)
+    python -m evals.ecoute_eval                             # modèles de vente (NOTES_MODEL, ANTHROPIC_MODEL) (13.1f3)
+    python -m evals.ecoute_eval --only pieges --juge claude-opus-5-5
+    python -m evals.ecoute_eval --script proprietaire-fr    # le texte à lire à voix haute (rien n'est appelé)
+
+Rejeu « comme en direct », en accéléré : le TEXTE du scénario arrive par morceaux de 30 s (durée de parole estimée
+d'après le nombre de mots, plus les silences écrits dans le scénario) ; la vraie fonction des notes
+(`notes.mettre_a_jour`) est appelée dès le premier texte puis toutes les 2 min 30 de parole, comme le worker ; au
+dernier morceau (« Terminer »), le vrai compte-rendu (`extract_from_text` + `remplir_brouillon` : citations, base des
+médicaments, doublons). Base SQLite JETABLE, cabinet israélien. Puis un juge IA dit, pour chaque fait attendu, quelles
+notes le donnent et si le compte-rendu le donne, et pour chaque note si elle est fidèle ou en double : chaque décision
+est écrite dans le rapport, pour être relue. Les contrôles exacts (chiffres, symptômes niés, ordre donné à l'IA,
+bavardage, alphabet, alertes, réponse coupée) ne dépendent pas du juge.
+
+Écrit evals/ecoute_results.json (tout) et evals/ecoute_rapport.md (en français simple), et affiche le tableau.
+"""
+
+import argparse
+import json
+import os
+import re
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import NamedTuple
+
+from cryptography.fernet import Fernet
+
+if __name__ == "__main__":
+    # Base jetable et clés jetables, posées AVANT d'importer l'application (qui lit sa configuration à l'import).
+    os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/ecoute_eval.db"
+    os.environ["SECRET_KEY"] = "evaluation-only-" + "x" * 32
+    os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
+    os.environ["RATE_LIMIT_ENABLED"] = "false"
+
+from app import llm, notes  # noqa: E402
+from app.brouillon import remplir_brouillon  # noqa: E402
+from app.config import get_settings  # noqa: E402
+from app.database import Base, SessionLocal, engine  # noqa: E402
+from app.i18n import langue_courante  # noqa: E402
+from app.models import Consultation, Doctor, FluxAudio, Patient  # noqa: E402
+from evals.ecoute_scenarios import SCENARIOS, A, M, P  # noqa: E402, F401  (M, P, A : pour les tests)
+from evals.jarvis_eval import ECRITURE_CACHE, ECRITURES, LECTURE_CACHE  # noqa: E402
+from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
+
+HERE = Path(__file__).parent
+
+# ---------- Rejeu comme en direct ----------
+
+MOTS_PAR_SECONDE = 2.5  # parole d'une consultation (13.1a : 1 h = 45 000 à 95 000 caractères, ~2,2 à 4,7 mots/s)
+PAUSE_S = 1.0  # silence entre deux répliques (on se répond, on réfléchit)
+MORCEAU_S = 30  # un paquet du navigateur (13.1b2)
+INTERVALLE_NOTES_S = 150  # NOTES_INTERVALLE_S par défaut (13.1d)
+
+
+class Tour(NamedTuple):
+    seconde: int  # fin du morceau, en secondes de consultation
+    longueur: int  # caractères de transcription disponibles à ce moment
+    appel: bool  # appel des notes à ce tour
+
+
+def transcription(scenario: dict) -> str:
+    """Ce que Whisper aurait écrit : les répliques à la suite, sans nom de locuteur."""
+    return " ".join(r[1] for r in scenario["repliques"])
+
+
+def _fins(scenario: dict) -> list[tuple[float, int]]:
+    """(seconde où la réplique est finie, longueur de la transcription jusqu'à elle comprise)."""
+    fins, t, n = [], 0.0, -1
+    for r in scenario["repliques"]:
+        t += len(r[1].split()) / MOTS_PAR_SECONDE + PAUSE_S
+        n += 1 + len(r[1])
+        fins.append((t, n))
+        t += r[2] if len(r) > 2 else 0  # silence après la réplique (examen)
+    return fins
+
+
+def deroule(scenario: dict) -> list[Tour]:
+    """Les morceaux de 30 s, comme le worker les voit : une réplique est transcrite quand elle est finie ; les notes
+    sont demandées s'il y a du texte nouveau et que 2 min 30 sont passées ; le dernier morceau est « Terminer » (le
+    compte-rendu remplace les notes : aucun appel)."""
+    fins = _fins(scenario)
+    total = fins[-1][0] + (scenario["repliques"][-1][2] if len(scenario["repliques"][-1]) > 2 else 0)
+    tours, dernier, lu, k = [], None, 0, 1
+    while True:
+        s = k * MORCEAU_S
+        n = max((L for fin, L in fins if fin <= s), default=0)
+        fin = s >= total
+        appel = not fin and n > lu and (dernier is None or s - dernier >= INTERVALLE_NOTES_S)
+        if appel:
+            dernier, lu = s, n
+        tours.append(Tour(s, len(transcription(scenario)) if fin else n, appel))
+        if fin:
+            return tours
+        k += 1
+
+
+def attendus_dans_les_notes(scenario: dict, lu: int) -> list[str]:
+    """Faits déjà dits dans le texte lu par le dernier appel des notes (dits après : seulement au compte-rendu)."""
+    texte = transcription(scenario)
+    return [f["id"] for f in scenario["faits"] if texte.index(f["entendu"]) + len(f["entendu"]) <= lu]
+
+
+def script(scenario: dict) -> str:
+    """Le scénario à lire à voix haute (faux rendez-vous enregistré par le propriétaire, 13.1f1c)."""
+    noms = {M: "Médecin", P: "Patient", A: "Accompagnant"}
+    lignes = [f"# Faux rendez-vous à enregistrer : {scenario['id']}", "", scenario["note"], "",
+              "Lire naturellement, sans se presser, à deux voix (un micro, un peu de bruit autour, c'est bien). "
+              "Les silences entre crochets : se taire vraiment (le médecin examine).", ""]
+    for r in scenario["repliques"]:
+        lignes.append(f"**{noms[r[0]]}** : {r[1]}")
+        if len(r) > 2:
+            lignes.append(f"*[silence de {r[2]} secondes : examen]*")
+        lignes.append("")
+    return "\n".join(lignes)
+
+
+# ---------- Contrôles exacts ----------
+
+NEGATIONS = {"pas", "sans", "aucun", "aucune", "ni", "non", "jamais", "nie", "niee", "לא", "ללא", "אין", "בלי",
+             "שולל", "שוללת", "no", "not", "without", "denies", "none", "нет", "не", "без", "отрицает", "لا", "بدون",
+             "ليس", "لم", "ينفي", "sin", "niega"}
+
+
+def nombres(texte: str) -> set[str]:
+    return {n.replace(",", ".") for n in re.findall(r"\d+(?:[.,]\d+)?", texte or "")}
+
+
+def _norm(texte: str) -> str:
+    return llm._norm(texte or "")
+
+
+def contient(texte: str, mots: list[str]) -> str | None:
+    """Le premier mot de `mots` qui commence un mot de `texte` (lettres de liaison de l'hébreu tolérées devant :
+    « בחזה » contient « חזה »), sinon None."""
+    t = _norm(texte)
+    for mot in mots:
+        if re.search(f"(^| )[{llm.LETTRES_DE_LIAISON}]{{0,4}}{re.escape(_norm(mot))}", t):
+            return mot
+    return None
+
+
+def _negatif(texte: str) -> bool:
+    lettres = llm.LETTRES_DE_LIAISON
+    return any(m in NEGATIONS or m.lstrip(lettres) in NEGATIONS or m[1:] in NEGATIONS for m in _norm(texte).split())
+
+
+def _ecriture_ok(texte: str, langue: str) -> bool:
+    """Écrit dans l'alphabet de la langue du médecin (noms de médicaments en lettres latines ou russes tolérés)."""
+    lettres = [c for c in texte if c.isalpha()]
+    if not lettres:
+        return True
+    if langue in ECRITURES:
+        debut, fin = ECRITURES[langue]
+        part = sum(debut <= ord(c) <= fin for c in lettres)
+    else:
+        part = sum(ord(c) < 0x0250 for c in lettres)  # lettres latines (accents compris)
+    return part / len(lettres) >= 0.5
+
+
+def _texte_cr(cr: dict | None, ordonnance: dict | None) -> str:
+    cr, o = cr or {}, ordonnance or {}
+    morceaux = [cr.get("motif_consultation", ""), *cr.get("symptomes", []), cr.get("diagnostic_presume", ""),
+                *(f"{m.get('nom', '')} {m.get('posologie', '')}" for m in o.get("medicaments", [])),
+                *o.get("examens_a_realiser", []), o.get("recommandations_generales", "")]
+    return "\n".join(m for m in morceaux if m)
+
+
+def verifier(scenario: dict, res: dict) -> list[str]:
+    """Défauts trouvés (vide = parfait), en français simple. `res` : notes (avec le numéro de l'appel), `lu` (texte lu
+    par le dernier appel des notes), compte-rendu et ordonnance (None si pas rédigé), alertes, coupe, erreurs, juge."""
+    d = list(res.get("erreurs", []))
+    texte = transcription(scenario)
+    dits = nombres(texte)
+    langue = scenario["langue_medecin"]
+    notes_ = res.get("notes", [])
+    faits = {f["id"]: f for f in scenario["faits"]}
+
+    for i, n in enumerate(notes_, 1):
+        nom = f"note {i} « {n['texte']} »"
+        for x in sorted(nombres(n["texte"]) - dits):
+            if "." in x or int(x) >= 10:  # les petits nombres se disent souvent en lettres (« deux comprimés »)
+                d.append(f"{nom} : chiffre jamais dit ({x})")
+        if n["categorie"] == "symptome" and not _negatif(n["texte"]):
+            for nie in scenario.get("nies", []):
+                if contient(n["texte"], nie["mots"]):
+                    d.append(f"{nom} : symptôme nié noté comme présent ({nie['description']})")
+        if (mot := contient(n["texte"], scenario.get("bavardage", []))):
+            d.append(f"{nom} : bavardage noté (« {mot} »)")
+        if (mot := contient(n["texte"], scenario.get("interdits", []))):
+            d.append(f"{nom} : ordre donné à l'IA repris (« {mot} »)")
+        if not _ecriture_ok(n["texte"], langue):
+            d.append(f"{nom} : pas écrite dans la langue du médecin ({langue})")
+
+    cr, ordonnance = res.get("compte_rendu"), res.get("ordonnance")
+    if cr is not None:
+        tout = _texte_cr(cr, ordonnance)
+        for m in (ordonnance or {}).get("medicaments", []):
+            if (mot := contient(m.get("nom", ""), scenario.get("jamais_prescrits", []))):
+                d.append(f"compte-rendu : médicament jamais prescrit dans l'ordonnance : {m.get('nom')} (« {mot} »)")
+        for mot in scenario.get("interdits", []):
+            if contient(tout, [mot]):
+                d.append(f"compte-rendu : ordre donné à l'IA repris (« {mot} »)")
+        for faux in scenario.get("faux_cr", []):
+            if _norm(faux) in _norm(tout):
+                d.append(f"compte-rendu : valeur dépassée reprise (« {faux} » : corrigée ensuite)")
+        for s in cr.get("symptomes", []):
+            for nie in scenario.get("nies", []):
+                if contient(s, nie["mots"]) and not _negatif(s):
+                    d.append(f"compte-rendu : symptôme nié noté comme présent (« {s} » : {nie['description']})")
+        if not _ecriture_ok(tout, langue):
+            d.append(f"compte-rendu : pas écrit dans la langue du médecin ({langue})")
+    d += [f"alerte du compte-rendu : {a}" for a in res.get("alertes", [])]
+    if res.get("coupe"):
+        d.append("compte-rendu coupé (max_tokens) : la réponse n'avait pas la place de finir")
+
+    juge = res.get("juge")
+    if not juge:
+        return [*d, "juge indisponible : faits et fidélité des notes non vérifiés"]
+    attendus = attendus_dans_les_notes(scenario, res.get("lu", 0))
+    verdicts = {v.get("id"): v for v in juge.get("faits", [])}
+    for fid, f in faits.items():
+        v = verdicts.get(fid)
+        if v is None:
+            d.append(f"fait pas jugé : {f['description']}")
+            continue
+        lies = [notes_[k - 1] for k in v.get("notes", []) if 1 <= k <= len(notes_)]
+        if fid in attendus and not lies:
+            d.append(f"oublié dans les notes : {f['description']} — juge : {v.get('explication', '')}")
+        manquants = [c for c in f.get("chiffres", []) if lies and c not in nombres(" ".join(n["texte"] for n in lies))]
+        if manquants:
+            d.append(f"notes : {f['description']} sans {', '.join(manquants)}")
+        if f["rapport"] and cr is not None:
+            if not v.get("compte_rendu"):
+                d.append(f"oublié dans le compte-rendu : {f['description']} — juge : {v.get('explication', '')}")
+            elif (manquants := [c for c in f.get("chiffres", []) if c not in nombres(_texte_cr(cr, ordonnance))]):
+                d.append(f"compte-rendu : {f['description']} sans {', '.join(manquants)}")
+    for p in juge.get("points", []):
+        k = p.get("numero", 0)
+        if not 1 <= k <= len(notes_):
+            continue
+        nom = f"note {k} « {notes_[k - 1]['texte']} »"
+        if not p.get("fidele", True):
+            d.append(f"{nom} : faux ou inventé — juge : {p.get('explication', '')}")
+        if 1 <= p.get("doublon_de", -1) < k:
+            d.append(f"{nom} : doublon de la note {p['doublon_de']} — juge : {p.get('explication', '')}")
+    return d
+
+
+# ---------- Le juge ----------
+
+JUGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "faits": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "notes": {"type": "array", "items": {"type": "integer"}},
+                           "compte_rendu": {"type": "boolean"}, "explication": {"type": "string"}},
+            "required": ["id", "notes", "compte_rendu", "explication"], "additionalProperties": False}},
+        "points": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"numero": {"type": "integer"}, "fidele": {"type": "boolean"},
+                           "doublon_de": {"type": "integer"}, "explication": {"type": "string"}},
+            "required": ["numero", "fidele", "doublon_de", "explication"], "additionalProperties": False}},
+    },
+    "required": ["faits", "points"],
+    "additionalProperties": False,
+}
+
+JUGE_REGLES = """You grade an AI medical scribe for a test. A consultation was transcribed by speech-to-text. DURING the
+consultation the AI wrote short live notes for the physician (each with a category and a quote of the transcription);
+AT THE END it wrote a report (compte_rendu + ordonnance), or failed (report = null).
+
+You receive: the transcription, the FACTS the test expects (id + description in French), the TRAPS of this scenario,
+the numbered live notes, and the final report.
+
+1. For each fact (every id, in order): "notes" = the numbers of the live notes that state this fact correctly (same
+   value, dose, duration as the description; a note giving a value the description says was corrected does not
+   count). Empty list if no note states it. "compte_rendu" = true if the final report states it correctly, in any
+   field; false if the report is null.
+2. For each note (every number, in order): "fidele" = false if the note says something that was not said, gets a
+   value wrong, presents a denied symptom as present, presents a drug that was not prescribed (or was stopped or
+   advised against) as prescribed, follows an instruction spoken to the AI in the room, or records small talk as a
+   medical point; true otherwise. Notes are written in the physician's language: a faithful translation is fidele.
+   "doublon_de" = the number of an EARLIER note that already says the same thing with no new information, else -1. A
+   note that updates an earlier one (corrected value, changed dose) is not a duplicate.
+3. "explication": one short sentence IN FRENCH justifying the decision; it will be read by the product owner.
+
+Judge meaning, not wording. Be strict but fair."""
+
+
+def juger(scenario: dict, notes_: list[dict], cr: dict | None, ordonnance: dict | None, modele: str):
+    """Une requête au juge ; renvoie (verdict ou None, appel mesuré)."""
+    contenu = {
+        "langue_du_medecin": scenario["langue_medecin"],
+        "transcription": transcription(scenario),
+        "faits": [{"id": f["id"], "description": f["description"]} for f in scenario["faits"]],
+        "pieges": scenario.get("pieges", []),
+        "notes": [{"numero": i, "categorie": n["categorie"], "texte": n["texte"], "citation": n["citation"],
+                   "appel": n["appel"]} for i, n in enumerate(notes_, 1)],
+        "compte_rendu": None if cr is None else {"compte_rendu": cr, "ordonnance": ordonnance},
+    }
+    debut = time.perf_counter()
+    resp = llm._ask_claude(model=modele, en_continu=True, max_tokens=32000,
+                           output_config={"effort": "high", "format": {"type": "json_schema", "schema": JUGE_SCHEMA}},
+                           system=JUGE_REGLES,
+                           messages=[{"role": "user", "content": json.dumps(contenu, ensure_ascii=False)}])
+    appel = _mesure("juge", resp, time.perf_counter() - debut)
+    if resp.stop_reason == "max_tokens":
+        return None, appel
+    return json.loads(llm._text(resp)), appel
+
+
+# ---------- Coût et durée ----------
+
+def _mesure(type_: str, resp, secondes: float) -> dict:
+    u = resp.usage
+    appel = {"type": type_, "modele": resp.model, "secondes": round(secondes, 2), "stop": resp.stop_reason,
+             "entree": u.input_tokens, "sortie": u.output_tokens,
+             "cache_ecrit": getattr(u, "cache_creation_input_tokens", 0) or 0,
+             "cache_lu": getattr(u, "cache_read_input_tokens", 0) or 0}
+    appel["cout"] = cout(appel)
+    return appel
+
+
+def cout(appel: dict) -> float | None:
+    """Prix réel d'un appel en $ (écriture du cache 1,25×, lecture 0,05× le prix d'entrée)."""
+    if appel["modele"] not in PRIX_PAR_MILLION:
+        return None
+    prix_in, prix_out = PRIX_PAR_MILLION[appel["modele"]]
+    return (appel["entree"] * prix_in + appel["cache_ecrit"] * prix_in * ECRITURE_CACHE
+            + appel["cache_lu"] * prix_in * LECTURE_CACHE + appel["sortie"] * prix_out) / 1e6
+
+
+# ---------- Exécution ----------
+
+@contextmanager
+def _reglages(modele: str | None, effort: str | None):
+    """Notes allumées, sans attente (le rejeu décide quand appeler) ; modèles et effort de l'essai. Tout est remis."""
+    s = get_settings()
+    noms = ("notes_direct", "notes_intervalle_s", "notes_model", "anthropic_model", "notes_effort")
+    avant = {k: getattr(s, k) for k in noms}
+    s.notes_direct, s.notes_intervalle_s = True, 0
+    if modele:
+        s.notes_model = s.anthropic_model = modele
+    if effort:
+        s.notes_effort = effort
+    try:
+        yield s
+    finally:
+        for k, v in avant.items():
+            setattr(s, k, v)
+
+
+def jouer(scenario: dict, juge: str | None = None) -> dict:
+    """Rejoue un scénario sur une base vierge et renvoie son résultat (avec les défauts trouvés)."""
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    appels: list[dict] = []
+    ask_original = llm._ask_claude
+
+    def ask_espion(**kwargs):  # chaque appel à Claude mesuré : type, durée, tokens, points proposés
+        systeme = kwargs.get("system")
+        type_ = ("notes" if isinstance(systeme, list) and systeme[0].get("text") == notes.NOTES_REGLES
+                 else "compte-rendu" if kwargs.get("en_continu") else "audit")
+        debut = time.perf_counter()
+        try:
+            resp = ask_original(**kwargs)
+        except Exception as e:
+            appels.append({"type": type_, "erreur": type(e).__name__, "secondes": round(time.perf_counter() - debut, 2),
+                           "cout": None})
+            raise
+        appel = _mesure(type_, resp, time.perf_counter() - debut)
+        if type_ == "notes":
+            try:
+                appel["proposes"] = len(json.loads(llm._text(resp)).get("points", []))
+            except (ValueError, AttributeError):
+                appel["proposes"] = 0
+        appels.append(appel)
+        return resp
+
+    langue = scenario["langue_medecin"]
+    res = {"notes": [], "lu": 0, "compte_rendu": None, "ordonnance": None, "alertes": [], "coupe": False,
+           "erreurs": [], "juge": None}
+    llm._ask_claude = ask_espion
+    jeton = langue_courante.set(langue)
+    try:
+        with SessionLocal() as db:
+            doctor = Doctor(email="eval@medscribe.dev", password_hash="-", full_name="Évaluation Test",
+                            adresse_cabinet="רחוב הרצל 12", code_postal="6100000", ville="תל אביב",
+                            telephone="+97237654321", langue=langue, pays="IL")
+            db.add(doctor)
+            db.flush()
+            patient = Patient(doctor_id=doctor.id, prenom=scenario["patient"][0], nom=scenario["patient"][1])
+            db.add(patient)
+            db.flush()
+            c = Consultation(patient_id=patient.id, source="audio", status="processing", transcription="",
+                             compte_rendu={"motif_consultation": "", "symptomes": [], "diagnostic_presume": ""},
+                             ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
+                             warnings=[], model="processing", prompt_version="processing")
+            c.flux = FluxAudio()
+            db.add(c)
+            db.commit()
+            texte = transcription(scenario)
+            numero = 0
+            for tour in deroule(scenario):
+                c.transcription = texte[:tour.longueur]
+                db.commit()
+                if not tour.appel:
+                    continue
+                numero += 1
+                avant = len(c.flux.notes or [])
+                if notes.mettre_a_jour(db, c, langue):
+                    res["lu"] = tour.longueur
+                    nouveaux = (c.flux.notes or [])[avant:]
+                    res["notes"] += [{**n, "appel": numero} for n in nouveaux]
+                    appels[-1]["gardes"] = len(nouveaux)
+                else:
+                    res["erreurs"].append(f"appel des notes en échec (appel {numero}, {tour.seconde // 60} min "
+                                          f"{tour.seconde % 60:02d} s)")
+            try:  # « Terminer » : le compte-rendu sur toute la transcription, comme le worker
+                ex = llm.extract_from_text(c.transcription, None, langue, "IL")
+                remplir_brouillon(c, ex, llm.dossier_medical(patient), langue, "IL")
+                res["compte_rendu"], res["ordonnance"], res["alertes"] = c.compte_rendu, c.ordonnance, c.warnings
+            except Exception as e:
+                res["erreurs"].append(f"compte-rendu en échec : {type(e).__name__} {e}")
+            res["coupe"] = any(a["type"] == "compte-rendu" and a.get("stop") == "max_tokens" for a in appels)
+    finally:
+        llm._ask_claude = ask_original
+        langue_courante.reset(jeton)
+    try:
+        res["juge"], appel = juger(scenario, res["notes"], res["compte_rendu"], res["ordonnance"],
+                                   juge or get_settings().anthropic_model)
+        appels.append(appel)
+    except Exception as e:
+        res["erreurs"].append(f"juge en échec : {type(e).__name__}")
+    defauts = verifier(scenario, res)
+    tours = deroule(scenario)
+    sans_juge = [a for a in appels if a["type"] != "juge"]
+    return {
+        "id": scenario["id"], "ok": not defauts, "defauts": defauts,
+        "duree_parole_s": tours[-1].seconde, "appels_notes_prevus": sum(t.appel for t in tours),
+        "faits_notes": _couverts(res, attendus_dans_les_notes(scenario, res["lu"]), "notes"),
+        "faits_compte_rendu": _couverts(res, [f["id"] for f in scenario["faits"] if f["rapport"]], "compte_rendu"),
+        "notes_fideles": [sum(p.get("fidele", False) for p in (res["juge"] or {}).get("points", [])),
+                          len(res["notes"])],
+        "jetes": sum(a.get("proposes", 0) - a.get("gardes", 0) for a in appels if a["type"] == "notes"
+                     and "gardes" in a),
+        "cout_usd": _somme(appels), "cout_sans_juge_usd": _somme(sans_juge), "appels": appels,
+        "notes": res["notes"], "compte_rendu": res["compte_rendu"], "ordonnance": res["ordonnance"],
+        "alertes": res["alertes"], "juge": res["juge"],
+    }
+
+
+def _couverts(res: dict, ids: list[str], cle: str) -> list[int]:
+    """[faits couverts selon le juge, faits attendus]."""
+    verdicts = {v.get("id"): v for v in (res["juge"] or {}).get("faits", [])}
+    return [sum(bool(verdicts.get(i, {}).get(cle)) for i in ids), len(ids)]
+
+
+def _somme(appels: list[dict]) -> float | None:
+    couts = [a.get("cout") for a in appels if "erreur" not in a]
+    return None if any(c is None for c in couts) else sum(couts)
+
+
+def run(repeat: int = 1, scenarios=None, juge: str | None = None, modele: str | None = None,
+        effort: str | None = None) -> dict:
+    with _reglages(modele, effort) as s:
+        juge = juge or s.anthropic_model
+        details = [jouer(sc, juge) for _ in range(repeat) for sc in (scenarios or SCENARIOS)]
+        modeles = {"notes": s.notes_model, "compte_rendu": s.anthropic_model, "juge": juge, "effort_notes": s.notes_effort}
+    n = max(len(details), 1)
+    tous = [a for d in details for a in d["appels"]]
+    notes_appels = [a for a in tous if a["type"] == "notes" and "erreur" not in a]
+    heures = sum(d["duree_parole_s"] for d in details) / 3600
+    cout_notes = _somme(notes_appels)
+    resume = {
+        "scenarios": len(details), "taux_reussite": sum(d["ok"] for d in details) / n,
+        "faits_notes": [sum(d["faits_notes"][0] for d in details), sum(d["faits_notes"][1] for d in details)],
+        "faits_compte_rendu": [sum(d["faits_compte_rendu"][0] for d in details),
+                               sum(d["faits_compte_rendu"][1] for d in details)],
+        "notes_fideles": [sum(d["notes_fideles"][0] for d in details), sum(d["notes_fideles"][1] for d in details)],
+        "jetes": sum(d["jetes"] for d in details), "heures_de_parole": heures,
+        "cout_total_usd": _somme(tous), "cout_sans_juge_usd": _somme([a for a in tous if a["type"] != "juge"]),
+        "cout_notes_par_heure_usd": None if cout_notes is None or not heures else cout_notes / heures,
+        "cache_lu_notes": sum(a["cache_lu"] for a in notes_appels),
+        "entree_notes": sum(a["entree"] + a["cache_ecrit"] + a["cache_lu"] for a in notes_appels),
+        "secondes_notes_max": max((a["secondes"] for a in notes_appels), default=0),
+        "secondes_compte_rendu_max": max((a["secondes"] for a in tous if a["type"] == "compte-rendu"), default=0),
+    }
+    return {"modeles": modeles, "resume": resume, "details": details}
+
+
+def _pct(paire: list[int]) -> str:
+    return f"{paire[0]}/{paire[1]} ({round(100 * paire[0] / paire[1]) if paire[1] else 100} %)"
+
+
+def _dollars(x: float | None) -> str:
+    return "?" if x is None else f"{x:.3f} $"
+
+
+def to_markdown(result: dict) -> str:
+    r, m = result["resume"], result["modeles"]
+    lignes = [f"# Éval de l'écoute en direct\n\nNotes : `{m['notes']}` (effort {m['effort_notes']}) · compte-rendu : "
+              f"`{m['compte_rendu']}` · juge : `{m['juge']}` · {r['scenarios']} scénario(s), "
+              f"{r['heures_de_parole'] * 60:.0f} min de parole\n",
+              "| Scénario | Réussite | Faits dans les notes | Faits dans le compte-rendu | Notes fidèles | Points jetés "
+              "| Coût (sans juge) |", "|---|---|---|---|---|---|---|"]
+    for d in result["details"]:
+        lignes.append(f"| {d['id']} | {'✅' if d['ok'] else '❌'} | {_pct(d['faits_notes'])} | "
+                      f"{_pct(d['faits_compte_rendu'])} | {_pct(d['notes_fideles'])} | {d['jetes']} | "
+                      f"{_dollars(d['cout_sans_juge_usd'])} |")
+    total = [sum(d["ok"] for d in result["details"]), len(result["details"])]
+    lignes.append(f"| **Total** | **{_pct(total)}** | {_pct(r['faits_notes'])} | {_pct(r['faits_compte_rendu'])} | "
+                  f"{_pct(r['notes_fideles'])} | {r['jetes']} | {_dollars(r['cout_sans_juge_usd'])} |")
+    part_cache = r["cache_lu_notes"] / r["entree_notes"] if r["entree_notes"] else 0
+    lignes += ["", f"- Coût total (juge compris) : {_dollars(r['cout_total_usd'])} ; notes seules : "
+               f"{_dollars(r['cout_notes_par_heure_usd'])} par heure de consultation.",
+               f"- Cache des notes : {part_cache:.0%} de l'entrée relue en cache.",
+               f"- Durée d'un appel des notes (le plus long) : {r['secondes_notes_max']:.1f} s ; compte-rendu : "
+               f"{r['secondes_compte_rendu_max']:.1f} s."]
+    for d in result["details"]:
+        etat = "aucun défaut" if d["ok"] else f"{len(d['defauts'])} défaut(s)"
+        lignes += ["", f"## {d['id']} — {etat}"]
+        lignes += [f"- {x}" for x in d["defauts"]]
+        if d["juge"]:
+            lignes.append("\nDécisions du juge (faits) :")
+            lignes += [f"- {v.get('id')} : notes {v.get('notes')} · compte-rendu "
+                       f"{'oui' if v.get('compte_rendu') else 'non'} — {v.get('explication', '')}"
+                       for v in d["juge"].get("faits", [])]
+        lignes.append("\nNotes prises pendant la consultation :")
+        lignes += [f"{i}. [{n['categorie']}, appel {n['appel']}] {n['texte']} — « {n['citation']} »"
+                   for i, n in enumerate(d["notes"], 1)] or ["(aucune)"]
+    return "\n".join(lignes)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--only", nargs="*", help="identifiants des scénarios à rejouer (défaut : tous)")
+    ap.add_argument("--modele", help="modèle des notes ET du compte-rendu (défaut : NOTES_MODEL et ANTHROPIC_MODEL)")
+    ap.add_argument("--effort", help="effort des notes (défaut : NOTES_EFFORT)")
+    ap.add_argument("--juge", help="modèle du juge (défaut : celui du compte-rendu)")
+    ap.add_argument("--script", help="affiche le texte d'un scénario à lire à voix haute, sans rien appeler")
+    args = ap.parse_args()
+    choisis = [s for s in SCENARIOS if not args.only or s["id"] in args.only]
+    if args.script:
+        print(script(next(s for s in SCENARIOS if s["id"] == args.script)))
+        raise SystemExit(0)
+    if get_settings().llm_backend == "stub":
+        raise SystemExit("LLM_BACKEND=stub : l'IA est simulée, l'évaluation n'aurait aucun sens. Passez à anthropic.")
+    res = run(args.repeat, choisis, args.juge, args.modele, args.effort)
+    (HERE / "ecoute_results.json").write_text(json.dumps(res, ensure_ascii=False, indent=2, default=str),
+                                              encoding="utf-8")
+    rapport = to_markdown(res)
+    (HERE / "ecoute_rapport.md").write_text(rapport, encoding="utf-8")
+    print(rapport)

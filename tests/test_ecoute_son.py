@@ -294,3 +294,18 @@ def test_models_are_compared_side_by_side_from_their_saved_listenings():
     ensemble = {x.split("|")[1].strip(): x for x in lignes[:2]}
     assert "❌" in ensemble["small"] and "✅" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"]  # tour de 45 s
     assert "0 %" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"] and "2/3" in ensemble["small"]
+
+
+def test_drugs_of_whisper_vocabulary_are_counted_well_written_or_never_said():
+    """13.1f1e3 : la liste de médicaments donnée à Whisper doit l'aider à les écrire juste, et jamais lui en faire
+    écrire un que personne n'a dit (consigne recopiée sur un son peu clair = médicament inventé)."""
+    entendu = ev.transcription(MINI).replace("Acamol", "a comal") + " Norvasc."
+    m = ev.mesurer_son(MINI, {"transcription": entendu, "secondes_whisper": [1.0], "duree_s": 60.0, "alertes": []})
+    assert m["medicaments_dits"] == ["acamol"] and m["medicaments_ecrits"] == []
+    assert m["medicaments_en_trop"] == ["norvasc"]
+    ecoute = {"id": "mini", "transcription": entendu, "secondes_whisper": [1.0], "duree_s": 60.0, "alertes": [],
+              "tours": []}
+    assert "Médicaments de la liste : 0/1 bien écrits ; écrits sans avoir été dits : norvasc" in ev.rapport_son(
+        [{**ecoute, "mesures": m}])
+    md = ev.comparer([{"whisper": "turbo", "ecoutes": [ecoute]}], [MINI])
+    assert "0/1 · 1" in next(x for x in md.splitlines() if x.startswith("| turbo"))

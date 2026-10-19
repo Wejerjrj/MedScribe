@@ -189,5 +189,5 @@ def test_forced_language_and_word_timestamps_are_passed_to_whisper(monkeypatch):
     assert t.texte == "Да" and t.langue == "ru" and t.mots == ((0.0, 0.4, " Да"),)
     assert appels[0]["language"] == "ru" and appels[0]["word_timestamps"] is True
     t = llm.transcrire_audio(np.zeros(TAUX, np.float32), "he")
-    assert appels[1]["initial_prompt"] == llm.HEBREW_MEDICAL_HINT and appels[1]["word_timestamps"] is False
+    assert appels[1]["initial_prompt"] == llm.VOCABULAIRE_WHISPER["he"] and appels[1]["word_timestamps"] is False
     assert t.mots == ()

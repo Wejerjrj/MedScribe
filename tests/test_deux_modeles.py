@@ -40,8 +40,8 @@ def test_hebrew_passages_go_to_the_hebrew_model_the_others_to_the_general_one(de
     assert llm.transcrire_audio(audio, "he").texte == "texte hebreu"
     assert llm.transcrire_audio(audio, "ru").texte == "texte general"
     assert llm.transcrire_audio(audio, None).texte == "texte general"
-    assert deux_modeles["hebreu"].appels[0]["initial_prompt"] == llm.HEBREW_MEDICAL_HINT
-    assert deux_modeles["general"].appels[0]["initial_prompt"] is None
+    assert deux_modeles["hebreu"].appels[0]["initial_prompt"] == llm.VOCABULAIRE_WHISPER["he"]
+    assert [a["initial_prompt"] for a in deux_modeles["general"].appels] == [llm.VOCABULAIRE_WHISPER["ru"], None]
 
 
 def test_without_a_hebrew_model_hebrew_stays_on_the_general_one(deux_modeles, monkeypatch):
@@ -96,12 +96,13 @@ def test_a_hebrew_dictation_goes_to_the_hebrew_model(fichier, deux_modeles):
     assert deux_modeles["hebreu"].appels[0]["language"] == "he"
 
 
-@pytest.mark.parametrize("probas", [{"ru": 0.99, "he": 0.01}, {"he": 0.4, "ar": 0.35}], ids=["russe", "peu_sur"])
-def test_other_or_unsure_dictations_go_to_the_general_model_which_detects_the_language(fichier, deux_modeles,
-                                                                                         probas):
+@pytest.mark.parametrize("probas, langue", [({"ru": 0.99, "he": 0.01}, "ru"), ({"he": 0.4, "ar": 0.35}, None)],
+                         ids=["russe", "peu_sur"])
+def test_other_or_unsure_dictations_go_to_the_general_model(fichier, deux_modeles, probas, langue):
+    """Langue sûre : imposée (et ses mots médicaux, 13.1f1e3) ; peu sûre : le modèle général la reconnaît lui-même."""
     fichier(probas)
     assert llm.transcrire("dictee.webm") == "texte general"
-    assert deux_modeles["general"].appels[0]["language"] is None and "hebreu" not in deux_modeles
+    assert deux_modeles["general"].appels[0]["language"] == langue and "hebreu" not in deux_modeles
 
 
 def test_language_model_failure_falls_back_to_the_general_model(fichier, deux_modeles, monkeypatch):

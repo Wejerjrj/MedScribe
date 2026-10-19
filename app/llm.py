@@ -314,7 +314,39 @@ log = logging.getLogger("medscribe.llm")
 
 PROMPT_VERSION = "v3.14"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
-HEBREW_MEDICAL_HINT = "מטופל מדווח: אני משתעל, מקיא, כואב לי, יש לי חום, קקי, שלשול, תרופות, אקמול, איבופרופן."
+
+# Mots donnés à Whisper avant chaque passage, dans la langue où il est transcrit (étape 13.1f1e3 ; avant : en hébreu
+# seulement) : mots d'une consultation et 14 marques courantes en Israël, du registre du ministère de la Santé (arabe
+# et russe : les mêmes, écrites comme on les dit). Whisper les lit comme « le texte d'avant » : ils l'aident à écrire
+# « Acamol » plutôt que « a comal ». Jamais de chiffre (recopié sur un son peu clair, ce serait une tension ou une dose
+# inventée) ; écrits dans l'alphabet de la langue ; au plus `JETONS_CONSIGNE_MAX` jetons (faster-whisper ne garde que
+# la fin d'une consigne plus longue). Tests : tests/test_vocabulaire_whisper.py.
+JETONS_CONSIGNE_MAX = 223
+MEDICAMENTS_WHISPER = {
+    "he": ("אקמול", "נורופן", "אופטלגין", "מוקסיפן", "אוגמנטין", "אזניל", "ונטולין", "קונקור", "נורווסק", "ליפיטור",
+           "ג׳ארדיאנס", "אלטרוקסין", "מיקרופירין", "אומפרדקס"),
+    "ar": ("أكامول", "نوروفين", "أوبتالجين", "موكسيبن", "أوغمنتين", "أزينيل", "فنتولين", "كونكور", "نورفاسك", "ليبيتور",
+           "جارديانس", "إلتروكسين", "ميكروبيرين", "أوميبرادكس"),
+    "ru": ("Акамол", "Нурофен", "Оптальгин", "Моксипен", "Аугментин", "Азенил", "Вентолин", "Конкор", "Норваск",
+           "Липитор", "Джардинс", "Эльтроксин", "Микропирин", "Омепрадекс"),
+    **dict.fromkeys(("en", "fr", "es"), ("Acamol", "Nurofen", "Optalgin", "Moxypen", "Augmentin", "Azenil", "Ventolin",
+                                        "Concor", "Norvasc", "Lipitor", "Jardiance", "Eltroxin", "Micropirin",
+                                        "Omepradex")),
+}
+_MOTS_DE_CONSULTATION = {
+    "he": "ביקור אצל רופא המשפחה. לחץ דם, דופק, חום, אק״ג, ספירת דם, משטח גרון, אנטיביוטיקה, מ״ג, כדור, סירופ. "
+          "אני משתעל, מקיא, כואב לי, יש לי חום, שלשול.",
+    "ar": "زيارة عند طبيب العائلة. ضغط الدم، النبض، حرارة، تخطيط قلب، فحص دم، مضاد حيوي، ملغ، حبة، سيروب.",
+    "en": "Family doctor visit in Israel. Blood pressure, pulse, fever, ECG, blood count, urine culture, antibiotics, "
+          "mg, tablet, syrup.",
+    "ru": "Приём у семейного врача. Давление, пульс, температура, ЭКГ, анализ крови, антибиотик, мг, таблетка, сироп.",
+    "fr": "Consultation chez le médecin de famille. Tension, pouls, fièvre, ECG, prise de sang, antibiotique, mg, "
+          "comprimé, sirop.",
+    "es": "Consulta con el médico de familia. Presión arterial, pulso, fiebre, ECG, análisis de sangre, antibiótico, "
+          "mg, comprimido, jarabe.",
+}
+VOCABULAIRE_WHISPER = {lg: f"{phrase} {('، ' if lg == 'ar' else ', ').join(MEDICAMENTS_WHISPER[lg])}."
+                       for lg, phrase in _MOTS_DE_CONSULTATION.items()}
 
 
 def _not_specified(langue: str = LANGUE_DEFAUT) -> str:
@@ -790,6 +822,33 @@ class Transcription(NamedTuple):
     mots: tuple = ()  # (début s, fin s, mot) si demandés : pour remettre chaque mot à la place de son passage
 
 
+# Phrases que Whisper invente (étape 13.1f1e3). Vu le 19/10 sur le vrai son : quand la dernière fenêtre de 30 s d'un
+# morceau ne contient presque plus de son, Whisper y écrit une phrase de ses données d'apprentissage (« אדוני
+# היושב-ראש, חבריי חברי הכנסת » : ivrit.ai a appris sur les débats de la Knesset ; « اشتركوا في القناة » : « abonnez-
+# vous à la chaîne ») et la fait durer bien APRÈS la fin du son (34,6 s pour 30,8 s ; 69,8 s pour 40 s), alors que
+# les vrais segments finissent tous avant (au plus 0,1 s après). S'y ajoutent les fins de vidéos et génériques de
+# sous-titres connus de Whisper, retirés seulement quand ils forment un segment ENTIER.
+MARGE_FIN_S = 0.5
+PHRASES_INVENTEES = frozenset(_norm(p) for p in (
+    "Thank you for watching", "Thanks for watching", "Please subscribe", "Subtitles by the Amara.org community",
+    "Sous-titres réalisés par la communauté d'Amara.org", "Merci d'avoir regardé cette vidéo",
+    "Subtítulos realizados por la comunidad de Amara.org", "Gracias por ver el video",
+    "Субтитры сделал DimaTorzok", "Субтитры создавал DimaTorzok", "Продолжение следует", "Спасибо за просмотр",
+    "اشتركوا في القناة", "شكرا للمشاهدة", "ترجمة نانسي قنقر",
+    "תודה שצפיתם", "תודה רבה שצפיתם", "אדוני היושב-ראש, חבריי חברי הכנסת", "אדוני היושב-ראש, חברי הכנסת",
+))
+
+
+def _invente(segment, duree: float | None) -> bool:
+    if duree is not None and segment.end > duree + MARGE_FIN_S:
+        log.info("Segment de Whisper retiré : il finit après la fin du son.")  # jamais le texte (données de santé)
+        return True
+    if _norm(segment.text) in PHRASES_INVENTEES:
+        log.info("Segment de Whisper retiré : phrase inventée connue.")
+        return True
+    return False
+
+
 def _whisper(source, langue: str | None = None, mots: bool = False):
     """Whisper EN LOCAL sur un fichier ou un audio déjà décodé (16 kHz) ; rien ne quitte la machine. Un seul calcul à
     la fois (`_inference_lock`). `langue` : imposée (sinon celle de la configuration, sinon détectée)."""
@@ -801,7 +860,7 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
         log.exception("Chargement de Whisper impossible.")
         raise LLMError(traduire("serveur.whisper_indisponible"), status=503) from e
 
-    prompt = settings.whisper_initial_prompt.strip() or (HEBREW_MEDICAL_HINT if language == "he" else None)
+    prompt = settings.whisper_initial_prompt.strip() or VOCABULAIRE_WHISPER.get(language)
     try:
         with _inference_lock:
             segments, info = model.transcribe(
@@ -814,7 +873,7 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
                 vad_filter=True,
                 word_timestamps=mots,  # +2 % de temps seulement (mesuré le 19/10)
             )
-            segments = list(segments)
+            segments = [seg for seg in segments if not _invente(seg, getattr(info, "duration", None))]
             text = " ".join(seg.text.strip() for seg in segments).strip()
             horodates = tuple((float(w.start), float(w.end), w.word) for seg in segments for w in (seg.words or ())
                               ) if mots else ()
@@ -824,11 +883,10 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
     return text, info, horodates
 
 
-# Fichier entier (13.1f1e2) : l'hébreu va au modèle hébreu seulement s'il est la langue la plus probable des 30
-# premières secondes à au moins 50 % (sinon le modèle général reconnaît la langue lui-même : ivrit.ai écrirait de
-# l'arabe en lettres hébraïques). Imposer au modèle général une langue sûre ne fait rien gagner (mesuré le 19/10 :
-# son temps est celui de sa fenêtre de 30 s, pas de la reconnaissance de la langue).
-SEUIL_HEBREU_FICHIER = 0.5
+# Fichier entier (13.1f1e2) : la langue la plus probable des 30 premières secondes, si elle l'est à au moins 50 %, est
+# imposée (l'hébreu va alors au modèle hébreu, et chaque langue reçoit ses mots médicaux : 13.1f1e3) ; sinon le modèle
+# général reconnaît la langue lui-même, sans liste de mots (ivrit.ai écrirait de l'arabe en lettres hébraïques).
+SEUIL_LANGUE_FICHIER = 0.5
 
 
 def _lire_fichier_audio(path: str):
@@ -855,8 +913,8 @@ def transcrire(path: str) -> str:
             probas = langues_probables(source)
         except LLMError:
             probas = {}  # modèle de langue absent : le modèle général reconnaît la langue lui-même
-        if probas and max(probas, key=probas.get) == "he" and probas["he"] >= SEUIL_HEBREU_FICHIER:
-            langue = "he"
+        if probas and probas[(sure := max(probas, key=probas.get))] >= SEUIL_LANGUE_FICHIER:
+            langue = sure
     text, info, _ = _whisper(source, langue)
     log.info("Langue de l'audio : %s", info.language)
     log.info("Transcription terminée : %d caractères extraits.", len(text))

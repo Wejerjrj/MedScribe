@@ -304,7 +304,7 @@ def test_whisper_settings_are_passed(whisper, monkeypatch):
     monkeypatch.setattr(llm, "extract_from_text", lambda texte, *_: fake_extraction(texte))
     llm.extract_from_audio("a.webm")
     appel = modele.appels[0]
-    assert appel["language"] == "he" and appel["initial_prompt"] == llm.HEBREW_MEDICAL_HINT and appel["vad_filter"]
+    assert appel["language"] == "he" and appel["initial_prompt"] == llm.VOCABULAIRE_WHISPER["he"] and appel["vad_filter"]
 
 
 def test_stub_backend_transcribes_nothing(whisper, monkeypatch):

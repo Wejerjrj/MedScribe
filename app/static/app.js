@@ -2482,8 +2482,9 @@ function listField(label, arr, locked, id) {
       (payload.ajoutes || []).forEach((_, k) => surligner(champs[champs.length - 1 - k]));
       return;
     }
-    if (action === "ajouter_symptome" && id === "c-sympt") {
-      arr.push(payload.description);
+    // Constatation dictée à Jarvis (étape 13.1f2b3) : même affichage qu'un symptôme ajouté.
+    if ((action === "ajouter_symptome" && id === "c-sympt") || (action === "ajouter_examen_clinique" && id === "c-examen-clinique")) {
+      arr.push(action === "ajouter_symptome" ? payload.description : payload.constatation);
       draw();
       const items = box.querySelectorAll('.item input');
       if (items.length) {

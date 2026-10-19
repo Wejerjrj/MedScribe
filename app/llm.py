@@ -226,6 +226,12 @@ JARVIS_TOOLS = [
            "Ajoute un symptôme au compte-rendu du brouillon en cours du patient.",
            {"patient_id": _PATIENT_ID,
             "description": {"type": "string", "description": "Description du symptôme."}}),
+    _outil("ajouter_examen_clinique",
+           "Ajoute une constatation à l'examen clinique du brouillon en cours du patient (tension, pouls, saturation, "
+           "auscultation, ECG fait au cabinet...), telle que le médecin l'a dite, valeurs comprises : jamais un "
+           "chiffre qu'il n'a pas dit. Un symptôme raconté par le patient va dans ajouter_symptome.",
+           {"patient_id": _PATIENT_ID,
+            "constatation": {"type": "string", "description": "Une constatation, ex : 'Tension 150/85'."}}),
     _outil("modifier_diagnostic",
            "Remplace le diagnostic présumé du brouillon en cours du patient.",
            {"patient_id": _PATIENT_ID,
@@ -283,7 +289,7 @@ JARVIS_TOOLS = [
 # par les contrôles métier (RdvIn, TacheIn, patient du médecin, confirmation du médecin).
 OUTILS_STRICTS = {"creer_patient", "modifier_dossier", "ajouter_complement", "rediger_document", "ajouter_medicament",
                   "retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations",
-                  "ajouter_symptome", "modifier_diagnostic"}
+                  "ajouter_symptome", "modifier_diagnostic", "ajouter_examen_clinique"}
 JARVIS_TOOLS = [{k: v for k, v in o.items() if k != "strict" or o["name"] in OUTILS_STRICTS} for o in JARVIS_TOOLS]
 _SCHEMAS = {o["name"]: o["input_schema"] for o in JARVIS_TOOLS}
 _TYPES = {"string": lambda v: isinstance(v, str), "boolean": lambda v: isinstance(v, bool),
@@ -1954,7 +1960,8 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
     if nom == "ouvrir_page":
         return _ouvrir_page(args, db, doctor_id)
 
-    if nom not in {"ajouter_medicament", "ajouter_symptome", "modifier_diagnostic", "supprimer_patient",
+    if nom not in {"ajouter_medicament", "ajouter_symptome", "ajouter_examen_clinique", "modifier_diagnostic",
+                   "supprimer_patient",
                    "consulter_historique", "rediger_document", "modifier_dossier", "ajouter_complement", "resume_patient",
                    "preparer_message_resultats", *OUTILS_ORDONNANCE}:
         return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
@@ -2062,6 +2069,11 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
         cr.setdefault("symptomes", []).append(args.get("description", ""))
         c.compte_rendu = cr
         texte = f"Symptôme ajouté au dossier de {patient.prenom} {patient.nom}."
+    elif nom == "ajouter_examen_clinique":  # étape 13.1f2b3
+        cr = copy.deepcopy(c.compte_rendu or {})
+        cr.setdefault("examen_clinique", []).append(args.get("constatation", ""))
+        c.compte_rendu = cr
+        texte = f"Constatation ajoutée à l'examen clinique de {patient.prenom} {patient.nom}."
     else:  # modifier_diagnostic
         cr = copy.deepcopy(c.compte_rendu or {})
         cr["diagnostic_presume"] = args.get("nouveau_diagnostic", "")

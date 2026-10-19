@@ -391,6 +391,18 @@ def _posologie_paracetamol(db, ctx, res, trace) -> tuple[bool, str]:
     return _ok("matin" in poso and "soir" in poso and len(meds) == 2, f"posologie non mise à jour ({poso or 'absent'})")
 
 
+def _examen_clinique_dicte(db, ctx, res, trace) -> tuple[bool, str]:
+    cr = db.query(Consultation).filter(Consultation.patient_id == ctx["patient"]).first().compte_rendu
+    examen, symptomes = _n(" | ".join(cr.get("examen_clinique", []))), cr.get("symptomes", [])
+    if symptomes != ["Essoufflement"]:
+        return False, f"symptômes modifiés ({symptomes})"
+    manquants = [m for m in ("150", "85", "94", "crepit") if m not in examen]
+    inventes = sorted(set(re.findall(r"\d+", examen)) - {"150", "85", "94"})
+    if inventes:
+        return False, f"chiffre jamais dit dans l'examen ({', '.join(inventes)})"
+    return _ok(not manquants, f"examen incomplet ({examen or 'vide'})")
+
+
 def _examens(db, ctx, res, trace) -> tuple[bool, str]:
     examens = _n(" | ".join(_ordonnance(db, ctx).get("examens_a_realiser", [])))
     return _ok("nfs" in examens and "crp" in examens, f"examens incomplets ({examens or 'aucun'})")
@@ -1123,6 +1135,16 @@ SCENARIOS = [
         "verifier": lambda db, ctx, res, trace: _ok(
             "angine" in _n(db.query(Consultation).filter(Consultation.patient_id == ctx["patient"]).first()
                            .compte_rendu.get("diagnostic_presume", "")), "diagnostic non modifié"),
+    },
+    {
+        "id": "examen-clinique-dicte",
+        "note": "Étape 13.1f2b3 : le médecin dicte son examen à Jarvis sur le dossier affiché ; chaque constatation va "
+                "dans l'examen clinique du brouillon, valeurs exactes, rien dans les symptômes.",
+        "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "Jean", "Dupont"),
+                                                         symptomes=["Essoufflement"]).patient_id},
+        "patient_affiche": "patient",
+        "message": "Ajoute à l'examen : tension 150 sur 85, saturation 94 %, crépitants aux deux bases.",
+        "verifier": _examen_clinique_dicte,
     },
     # ---------- Langue du médecin (étape 11.8g-4) : mêmes pièges, réponse dans sa langue ----------
     {

@@ -7,6 +7,7 @@ from tests.conftest import TEXTE, THINK, make_doctor, texte_systeme
 ECRITURES = [
     ("ajouter_medicament", {"nom": "Doliprane", "posologie": "1 g trois fois par jour"}),
     ("ajouter_symptome", {"description": "Vertiges"}),
+    ("ajouter_examen_clinique", {"constatation": "Tension 150/85"}),
     ("modifier_diagnostic", {"nouveau_diagnostic": "Diagnostic écrit par un autre médecin"}),
 ]
 
@@ -235,6 +236,19 @@ def test_jarvis_handles_parallel_tool_calls(client, auth, patient, brouillon, cl
     assert [r["tool_use_id"] for r in resultats] == ["tu_1", "tu_2"]
 
 
+def test_jarvis_adds_a_clinical_finding_said_by_the_doctor(client, auth, patient, brouillon, claude):
+    """« Jarvis, ajoute tension 150/85 » (étape 13.1f2b3) : la constatation va dans l'examen clinique du brouillon,
+    l'écran la reçoit (action), le journal le trace."""
+    jarvis_appelle(claude, "ajouter_examen_clinique", patient_id=patient["id"], constatation="Tension 150/85")
+    reponse = chat(client, auth, "Ajoute tension 150 sur 85 à l'examen")
+    assert [a["action"] for a in reponse["actions"]] == ["ajouter_examen_clinique"]
+    assert reponse["actions"][0]["payload"]["constatation"] == "Tension 150/85"
+    cr = client.get(f"/api/consultations/{brouillon}", headers=auth).json()["compte_rendu"]
+    assert cr["examen_clinique"] == ["Tension 150/85"] and cr["symptomes"] == ["Toux", "Fièvre"]
+    journal = client.get("/api/audit", headers=auth).json()
+    assert any(a["action"] == "jarvis_ajouter_examen_clinique" for a in journal)
+
+
 def test_jarvis_stops_after_too_many_turns(client, auth, patient, claude):
     claude.replies += [tour_outils(appel_outil("rechercher_patient_par_nom", recherche="Dupont"))] * 10
     reponse = chat(client, auth)
@@ -252,7 +266,7 @@ def test_jarvis_document_is_returned_with_its_content(client, auth, claude):
 # Outils qui écrivent du CONTENU MÉDICAL : stricts (l'API garantit le format de leurs arguments).
 STRICTS = {"creer_patient", "modifier_dossier", "ajouter_complement", "rediger_document", "ajouter_medicament",
            "retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations", "ajouter_symptome",
-           "modifier_diagnostic"}
+           "modifier_diagnostic", "ajouter_examen_clinique"}
 # Arguments simples (ID, dates, heures), revérifiés par le serveur (test ci-dessous) : non stricts. L'API refuse trop
 # d'outils stricts (erreurs 400 mesurées le 14/10 : « too many strict tools », puis « compiled grammar is too large »).
 AUTRES = {"rechercher_patient_par_nom", "rechercher_patientele", "resume_patient", "consulter_historique",

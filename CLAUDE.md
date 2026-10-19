@@ -194,7 +194,7 @@ Ce que fait l'application, et où :
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par
-  `/api/copilot/transcrire`, lecture à voix haute). 24 outils dans `JARVIS_TOOLS` : patients (rechercher, créer,
+  `/api/copilot/transcrire`, lecture à voix haute). 26 outils dans `JARVIS_TOOLS` (dont `ajouter_examen_clinique`, 13.1f2b3) : patients (rechercher, créer,
   dossier, supprimer avec confirmation), brouillon et ordonnance (médicaments, examens, symptômes, diagnostic,
   recommandations), compléments, historique, résumé avant consultation, recherche dans la patientèle, documents
   (certificat/courrier → PDF), navigation (`ouvrir_page`), tâches, agenda (annulation avec confirmation). Règles

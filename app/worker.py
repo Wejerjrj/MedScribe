@@ -3,6 +3,7 @@ import os
 
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import worker_process_init
 
 from app import audit, flux, llm, notes
 from app.brouillon import remplir_brouillon
@@ -23,6 +24,18 @@ celery_app.conf.task_always_eager = get_settings().audio_traitement_local
 # Rappels SMS 24 h avant les rendez-vous (étape 11.12) : toutes les heures, à h 05 (service « beat » de docker-compose).
 celery_app.conf.beat_schedule = {"rappels-24h": {"task": "envoyer_rappels", "schedule": crontab(minute=5)}}
 celery_app.conf.timezone = "UTC"
+
+
+@worker_process_init.connect
+def precharger(**_) -> None:
+    """Modèles de Whisper chargés dès le démarrage du worker (étape 13.1f1e4 ; téléchargés avant par `app.modeles`).
+    Un échec n'empêche jamais le worker de démarrer : la transcription donnera son erreur claire habituelle."""
+    if get_settings().audio_traitement_local:
+        return  # l'audio est traité par l'API elle-même : pas de worker à préparer
+    try:
+        llm.precharger_whisper()
+    except Exception:
+        log.exception("Préchargement de Whisper impossible ; nouvel essai à la première transcription.")
 
 
 @celery_app.task(name="envoyer_rappels")

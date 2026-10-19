@@ -73,7 +73,7 @@ Dans `.env` : `LLM_BACKEND=anthropic`, `ANTHROPIC_API_KEY=...`. Le modèle se ch
 cp .env.example .env   # remplir SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD, REDIS_PASSWORD, ANTHROPIC_API_KEY
 docker compose up --build
 ```
-Lance l'API, le worker audio, PostgreSQL et Redis. Seul le port 8000 de l'API est publié : PostgreSQL et Redis (protégé par mot de passe) ne sont joignables que par les conteneurs de l'application. L'image est multi-étapes, tourne en utilisateur non-root, applique les migrations au démarrage et expose un healthcheck (`/api/health`). Le modèle Whisper est téléchargé à la première transcription puis gardé dans un volume.
+Lance l'API, le worker audio, PostgreSQL et Redis. Seul le port 8000 de l'API est publié : PostgreSQL et Redis (protégé par mot de passe) ne sont joignables que par les conteneurs de l'application. L'image est multi-étapes, tourne en utilisateur non-root, applique les migrations au démarrage et expose un healthcheck (`/api/health`). Au premier lancement, le service `modeles` télécharge les modèles de Whisper (~3 Go : large-v3-turbo, ivrit.ai pour l'hébreu, base pour reconnaître la langue ; ~10 min) dans un volume, avant que l'API et le worker démarrent ; les lancements suivants les y retrouvent. Hors Docker : `python -m app.modeles`.
 
 ## Tests, lint, évaluation
 

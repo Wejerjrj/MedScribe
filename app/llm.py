@@ -704,6 +704,15 @@ def modele_whisper(langue: str | None) -> str:
     return s.whisper_model_hebreu.strip() if langue == "he" and s.whisper_model_hebreu.strip() else s.whisper_model
 
 
+def precharger_whisper() -> None:
+    """Charge tous les modèles des réglages (worker qui démarre, étape 13.1f1e4) : le premier paquet de la première
+    consultation ne paie pas leur chargement."""
+    from app.modeles import necessaires
+
+    for nom in necessaires():
+        _charger_whisper(nom)
+
+
 def _get_whisper(langue: str | None = None):
     return _charger_whisper(modele_whisper(langue))
 

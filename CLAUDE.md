@@ -130,6 +130,10 @@ Ce que fait l'application, et où :
   (hébreu +15 %). Phrases inventées retirées par `llm._invente` : segment qui finit plus de 0,5 s APRÈS la fin du son
   (Knesset d'ivrit.ai, « abonnez-vous » en arabe, vus le 19/10) ou fin de vidéo connue (`PHRASES_INVENTEES`, segment
   entier seulement). L'éval compte les médicaments de la liste bien écrits / écrits sans avoir été dits.
+  Modèles téléchargés AVANT le premier enregistrement (13.1f1e4) : `python -m app.modeles` (`modeles.necessaires` =
+  les 3 réglages ; déjà là = rien ; dossier sans `model.bin` = téléchargement interrompu, refait) ; Docker :
+  service `modeles` dont l'API et le worker attendent la réussite ; le worker les charge à son démarrage
+  (`worker.precharger`, signal `worker_process_init` ; un échec ne l'arrête jamais).
   Fin (13.1e) : compte-rendu en UNE requête sur toute la transcription, envoyée en continu (`_ask_claude(en_continu=
   True)`, plafond `EXTRACTION_MAX_TOKENS` = 64 000 : le SDK refuse plus de ~21 000 sans continu) ; coupée → refaite
   une fois en effort `medium`. Transcription d'1 h ≤ `schemas.TRANSCRIPTION_MAX` (120 000 caractères) partout.
@@ -269,6 +273,7 @@ python -m evals.zikaron_eval --repeat 2                  # Zikaron, agent des ar
 python -m evals.ecoute_eval [--modele claude-haiku-5-5]  # écoute en direct : notes + compte-rendu (vraie API, payant)
 python -m evals.ecoute_eval --son --sans-ia [--whisper <modèle>]  # vrai son → vrai Whisper, sans Claude (gratuit, lent)
 python -m evals.ecoute_eval --comparer                    # modèles de Whisper côte à côte (evals/ecoute_son_comparaison.md)
+python -m app.modeles                                   # télécharge les modèles de Whisper (~3 Go, une fois)
 python -m tools.demo [--reset] [--pays FR]              # démo complète du cabinet israélien (demo.db, IA simulée, :8001)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.

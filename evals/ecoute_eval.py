@@ -588,6 +588,17 @@ def _part(texte: str, debut: int, fin: int) -> float:
     return sum(debut <= ord(c) <= fin for c in lettres) / len(lettres) if lettres else 0.0
 
 
+def retards(secondes: list[float]) -> list[float]:
+    """Retard sur le direct après chaque paquet (13.1f1e4) : un paquet de `MORCEAU_S` arrive toutes les `MORCEAU_S`,
+    un tour de transcription à la fois ; retard = du paquet reçu à son texte écrit. Un tour lent ne retarde le suivant
+    que de son excès ; des tours toujours plus longs qu'un paquet font grandir le retard toute la consultation."""
+    sortie, retard = [], 0.0
+    for t in secondes:
+        retard = max(0.0, retard - MORCEAU_S) + t
+        sortie.append(round(retard, 1))
+    return sortie
+
+
 def medicaments_de_la_liste(texte: str) -> list[str]:
     """Médicaments de la liste donnée à Whisper (`llm.MEDICAMENTS_WHISPER`, toutes langues, 13.1f1e3) écrits dans ce
     texte, mot entier."""
@@ -619,6 +630,7 @@ def mesurer_son(scenario: dict, ecoute: dict) -> dict:
                          if any(c not in nombres(entendu) for c in f.get("chiffres", []))],
         "alphabets": alphabets, "whisper_s": round(sum(secondes), 1),
         "whisper_tour_max_s": max(secondes, default=0), "temps_reel": max(secondes, default=0) <= MORCEAU_S,
+        "retard_max_s": max(retards(secondes), default=0), "retard_fin_s": (retards(secondes) or [0])[-1],
         "alertes": ecoute["alertes"],
     }
 
@@ -682,9 +694,9 @@ def comparer(resultats: list[dict], scenarios=None) -> str:
               "Mots mal entendus : moyenne pondérée par le nombre de mots dits. Temps réel : ✅ si AUCUN tour n'a "
               "dépassé 30 s (sinon les paquets s'accumulent pendant la consultation).\n",
               "| Modèle | Scénarios | Son | Whisper / durée du son | Tour le plus long | Mots mal entendus | "
-              "Faits entendus mot pour mot | Chiffres perdus · en trop | Médicaments de la liste bien écrits · écrits "
-              "sans être dits | Alphabet jamais parlé |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
+              "Retard sur le direct (max · à la fin) | Faits entendus mot pour mot | Chiffres perdus · en trop | "
+              "Médicaments de la liste bien écrits · écrits sans être dits | Alphabet jamais parlé |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
     tableaux = []
     for r in resultats:
         mesures = [(par_id[e["id"]], mesurer_son(par_id[e["id"]], e)) for e in r["ecoutes"] if e["id"] in par_id]
@@ -697,6 +709,8 @@ def comparer(resultats: list[dict], scenarios=None) -> str:
             f"| {r['whisper']} | {len(mesures)} | {duree / 60:.0f} min | "
             f"{sum(m['whisper_s'] for _, m in mesures) / max(duree, 1):.2f} | "
             f"{tour_max:.0f} s {'✅' if tour_max <= MORCEAU_S else '❌'} | {_pourcent(erreur)} | "
+            f"{max((m['retard_max_s'] for _, m in mesures), default=0):.0f} s · "
+            f"{max((m['retard_fin_s'] for _, m in mesures), default=0):.0f} s | "
             f"{sum(len(m['faits_entendus']) for _, m in mesures)}/{sum(m['faits_total'] for _, m in mesures)} | "
             f"{sum(len(m['chiffres_perdus']) for _, m in mesures)} · {sum(len(m['chiffres_en_trop']) for _, m in mesures)} | "
             f"{sum(len(m['medicaments_ecrits']) for _, m in mesures)}/{sum(len(m['medicaments_dits']) for _, m in mesures)}"
@@ -823,7 +837,9 @@ def rapport_son(ecoutes: list[dict]) -> str:
                    f"{', '.join(m['chiffres_en_trop']) or 'aucun'}",
                    f"- Faits abîmés (un de leurs chiffres manque) : {', '.join(m['faits_abimes']) or 'aucun'}",
                    f"- Médicaments de la liste : {len(m['medicaments_ecrits'])}/{len(m['medicaments_dits'])} bien "
-                   f"écrits ; écrits sans avoir été dits : {', '.join(m['medicaments_en_trop']) or 'aucun'}"]
+                   f"écrits ; écrits sans avoir été dits : {', '.join(m['medicaments_en_trop']) or 'aucun'}",
+                   f"- Retard sur le direct : au plus {m['retard_max_s']:.0f} s, à la fin {m['retard_fin_s']:.0f} s "
+                   f"(attente après « Terminer »)"]
         lignes += [f"- Alphabet {lg} : {_pourcent(a)} des lettres dites, {_pourcent(b)} des lettres écrites"
                    for lg, (a, b) in m["alphabets"].items()]
         if m["alertes"]:

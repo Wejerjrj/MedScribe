@@ -28,6 +28,17 @@ services:
       timeout: 3s
       retries: 10
 
+  # Modèles de Whisper (~3 Go : turbo, ivrit.ai pour l'hébreu, base pour la langue) téléchargés dans le volume
+  # « whispercache » au PREMIER lancement (~10 min), avant que l'API et le worker démarrent ; ensuite déjà là, rien
+  # ne passe par le réseau. Étape 13.1f1e4 (sans lui, la première consultation attendait le téléchargement).
+  modeles:
+    build: .
+    restart: "no"
+    env_file: .env
+    volumes:
+      - whispercache:/home/medscribe/.cache
+    command: ["python", "-m", "app.modeles"]
+
   api:
     build: .
     restart: unless-stopped
@@ -45,6 +56,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      modeles:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
 
@@ -65,6 +78,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      modeles:
+        condition: service_completed_successfully
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
 
   # Horloge des tâches planifiées (étape 11.12 : rappels SMS toutes les heures). Un seul exemplaire : elle ne fait que

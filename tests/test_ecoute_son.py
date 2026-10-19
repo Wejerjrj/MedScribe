@@ -309,3 +309,18 @@ def test_drugs_of_whisper_vocabulary_are_counted_well_written_or_never_said():
         [{**ecoute, "mesures": m}])
     md = ev.comparer([{"whisper": "turbo", "ecoutes": [ecoute]}], [MINI])
     assert "0/1 · 1" in next(x for x in md.splitlines() if x.startswith("| turbo"))
+
+
+def test_delay_behind_live_accumulates_only_when_whisper_is_slower_than_the_packets():
+    """13.1f1e4 : un paquet de 30 s toutes les 30 s, un tour à la fois. Un tour de 43 s ne met que 13 s de retard au
+    suivant (rattrapé s'il est rapide) ; des tours toujours > 30 s font grandir le retard toute l'heure."""
+    assert ev.retards([20, 43, 20, 25]) == [20, 43, 33, 28]
+    assert ev.retards([35] * 10)[-1] == 80  # 5 s perdues par paquet : le retard grandit
+    m = ev.mesurer_son(MINI, {"transcription": ev.transcription(MINI), "secondes_whisper": [20.0, 43.0, 20.0],
+                              "duree_s": 90.0, "alertes": []})
+    assert m["retard_max_s"] == 43 and m["retard_fin_s"] == 33
+    ecoute = {"id": "mini", "transcription": ev.transcription(MINI), "secondes_whisper": [20.0, 43.0, 20.0],
+              "duree_s": 90.0, "alertes": [], "tours": []}
+    assert "Retard sur le direct : au plus 43 s, à la fin 33 s" in ev.rapport_son([{**ecoute, "mesures": m}])
+    md = ev.comparer([{"whisper": "turbo", "ecoutes": [ecoute]}], [MINI])
+    assert "43 s · 33 s" in next(x for x in md.splitlines() if x.startswith("| turbo"))

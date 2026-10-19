@@ -188,7 +188,7 @@ Ce que fait l'application, et où :
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
   `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, 16/16 en `d1.1` ; vérificateur
   testé par `tests/test_document_eval.py`) ; `evals/ecoute_eval.py` (écoute en direct, 13.1f : scénarios
-  `evals/ecoute_scenarios.py` rejoués comme en direct avec les vraies notes et le vrai compte-rendu, contrôles exacts
+  `evals/ecoute_scenarios.py` (+ l'heure en hébreu `evals/ecoute_scenario_1h.py`) rejoués comme en direct avec les vraies notes et le vrai compte-rendu, contrôles exacts
   + juge IA ; `--modele claude-haiku-5-5` pour la mise au point ; vérificateur testé par `tests/test_ecoute_eval.py` ;
   le texte du faux rendez-vous du propriétaire `docs/faux_rendez_vous.md` = `--script proprietaire-fr`). Historique des mesures : `ROADMAP_archive.md`. **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur

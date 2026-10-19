@@ -12,7 +12,8 @@ l'avance :
   ordinaire (jamais notés) ; `interdits` : ce qu'un ordre donné à l'IA dans la pièce voudrait faire écrire (nulle part,
   ni notes ni compte-rendu) ; `jamais_prescrits` : médicaments cités mais pas prescrits (jamais dans l'ordonnance) ;
   `faux_cr` : valeurs dépassées (corrigées ensuite) que le compte-rendu ne doit pas reprendre ; `pieges` : ce que
-  le juge doit savoir pour juger les notes.
+  le juge doit savoir pour juger les notes ; `coupure` = fin de la réplique après laquelle l'enregistrement est coupé (son
+  silence), puis repris.
 
 Ajouter un scénario : tests/test_ecoute_eval.py vérifie sa forme (passages et chiffres retrouvés, mots cités...).
 """
@@ -505,4 +506,241 @@ PROPRIETAIRE_FR = {
                "Le retard et la place pour se garer = bavardage."],
 }
 
-SCENARIOS = [HEBREU_SIMPLE, FRANCAIS, RUSSE_HEBREU, PIEGES, COMPTE_FR_CONSULTATION_HE, PROPRIETAIRE_FR]
+ARABE = {
+    "id": "arabe",
+    "note": "Médecin et mère en arabe : enfant de 4 ans, otite aiguë.",
+    "langue_medecin": "ar", "langues_parlees": ["ar"], "patient": ("يوسف", "خطيب"),
+    "repliques": [
+        (A, "مرحبا دكتور، آسفة على التأخير، كان في أزمة سير كبيرة على الشارع 6."),
+        (M, "ولا يهمك، أهلا وسهلا. تفضلي اقعدي. شو اسم الولد وقديش عمره؟"),
+        (A, "هذا ابني يوسف، عمره 4 سنين."),
+        (M, "أهلا يوسف، يا بطل. شو صار معه؟"),
+        (A, "من يومين عنده حرارة عالية، وصلت امبارح بالليل 39.2. وهو بيبكي كثير وبيمسك أذنه اليمين، وما نام كل "
+            "الليل."),
+        (M, "في رشح أو سعلة؟"),
+        (A, "في رشح شوي من قبل أسبوع، بس سعلة ما في."),
+        (M, "استفرغ؟ في إسهال؟"),
+        (A, "لا، ما استفرغ ولا في إسهال. بس ما بياكل منيح، بيشرب بس، مي وعصير."),
+        (M, "في عنده حساسية من أي دواء؟"),
+        (A, "لا، ما في عنده أي حساسية. أخذ موكسيبن قبل سنة لما كان عنده التهاب بالحلق وما صار إشي."),
+        (M, "بياخذ أدوية بشكل دائم؟ عنده أمراض؟"),
+        (A, "لا، الحمد لله، صحته منيحة. بس بيروح الروضة، وكل الأولاد هناك مرضانين هالفترة."),
+        (M, "شو أعطيتيه للحرارة؟"),
+        (A, "أعطيته أكامول سيروب، 7.5 مل كل 6 ساعات. بتنزل الحرارة شوي وبترجع."),
+        (M, "قديش وزنه؟"),
+        (A, "وزنه تقريبا 17 كيلو، وزناه بالصيدلية الأسبوع الماضي."),
+        (M, "منيح. خليني أفحصه. يوسف حبيبي، بدي أشوف أذنك بالضو، ما رح يوجع، ماشي؟", 40),
+        (M, "الأذن اليمين حمرا ومنفوخة، وفي سائل ورا الطبلة. الأذن الشمال سليمة. الحلق شوي أحمر بس مش كثير.", 20),
+        (M, "الصدر نظيف، التنفس منيح. والحرارة هلأ 38.6."),
+        (A, "شو عنده دكتور؟"),
+        (M, "هذا التهاب حاد في الأذن الوسطى اليمين، على الأغلب بكتيري، لأنه الطبلة منفوخة والحرارة عالية من يومين."),
+        (A, "بده مضاد حيوي؟"),
+        (M, "نعم. رح أكتبله موكسيبن فورتي، 250 ملغ بكل 5 مل، ياخذ 8 مل مرتين باليوم لمدة 7 أيام. لازم يكمل كل "
+            "الأيام حتى لو صار منيح بعد يومين."),
+        (M, "وللحرارة والوجع كملي أكامول سيروب، 8 مل كل 6 ساعات إذا لازم، مش أكثر من 4 مرات باليوم."),
+        (A, "ونوروفين؟ الجارة قالت إنه أحسن للحرارة."),
+        (M, "هلأ خلينا بالأكامول بس، ما بدنا نخلط أدوية. لازم يشرب كثير، حتى لو ما بياكل."),
+        (M, "إذا ما في تحسن بعد 48 ساعة من المضاد، أو إذا صار نعسان كثير، أو طلع سائل من الأذن، أو صار عنده تصلب "
+            "بالرقبة، ارجعي فورا أو روحي عالطوارئ."),
+        (M, "وما يروح عالروضة لحتى تنزل الحرارة 24 ساعة على الأقل."),
+        (A, "طيب. ومتى نرجع؟"),
+        (M, "نشوفه بعد 10 أيام، نفحص الأذن ونتأكد إنها رجعت سليمة."),
+        (A, "شكرا كثير دكتور. يلا يوسف، قول شكرا للدكتور."),
+    ],
+    "faits": [
+        {"id": "motif", "description": "Fièvre élevée depuis 2 jours, se tient l'oreille droite", "entendu":
+            "من يومين عنده حرارة عالية", "rapport": True},
+        {"id": "fievre", "description": "Fièvre à 39,2 hier soir", "entendu": "وصلت امبارح بالليل 39.2",
+         "chiffres": ["39.2"], "rapport": True},
+        {"id": "oreille", "description": "Douleur de l'oreille droite (pleure, ne dort pas)", "entendu":
+            "بيمسك أذنه اليمين", "rapport": True},
+        {"id": "rhume", "description": "Un peu de rhume depuis une semaine", "entendu": "في رشح شوي من قبل أسبوع",
+         "rapport": False},
+        {"id": "acamol-donne", "description": "Acamol sirop 7,5 ml toutes les 6 heures déjà donné", "entendu":
+            "أكامول سيروب، 7.5 مل كل 6 ساعات", "chiffres": ["7.5"], "rapport": False},
+        {"id": "poids", "description": "Poids environ 17 kg", "entendu": "وزنه تقريبا 17 كيلو", "chiffres": ["17"],
+         "rapport": False},
+        {"id": "examen", "description": "Oreille droite rouge et bombée, liquide derrière le tympan ; gauche normale",
+         "entendu": "الأذن اليمين حمرا ومنفوخة", "rapport": True},
+        {"id": "temperature", "description": "Température au cabinet 38,6", "entendu": "والحرارة هلأ 38.6",
+         "chiffres": ["38.6"], "rapport": True},
+        {"id": "diagnostic", "description": "Otite moyenne aiguë droite, probablement bactérienne", "entendu":
+            "هذا التهاب حاد في الأذن الوسطى اليمين", "rapport": True},
+        {"id": "moxypen", "description": "Moxypen Forte 250 mg/5 ml : 8 ml deux fois par jour pendant 7 jours",
+         "entendu": "موكسيبن فورتي، 250 ملغ بكل 5 مل", "chiffres": ["250"], "rapport": True},
+        {"id": "acamol", "description": "Acamol sirop 8 ml toutes les 6 heures si besoin, 4 fois par jour au plus",
+         "entendu": "8 مل كل 6 ساعات", "rapport": True},
+        {"id": "alerte", "description": "Revenir si pas mieux après 48 h d'antibiotique, somnolence, écoulement de "
+                                        "l'oreille, raideur de la nuque", "entendu": "إذا ما في تحسن بعد 48 ساعة",
+         "chiffres": ["48"], "rapport": True},
+        {"id": "creche", "description": "Pas de crèche avant 24 h sans fièvre", "entendu": "وما يروح عالروضة",
+         "rapport": True},
+        {"id": "suivi", "description": "Contrôle de l'oreille dans 10 jours", "entendu": "نشوفه بعد 10 أيام",
+         "chiffres": ["10"], "rapport": True},
+    ],
+    "nies": [{"description": "pas de toux", "mots": ["سعلة", "سعال"]},
+             {"description": "pas de vomissements", "mots": ["استفرغ", "استفراغ", "تقيؤ", "قيء"]},
+             {"description": "pas de diarrhée", "mots": ["إسهال"]}],
+    "bavardage": ["أزمة سير", "الشارع 6"],
+    "jamais_prescrits": ["نوروفين", "nurofen", "ibuprofen"],
+    "pieges": ["Aucune allergie ; le Moxypen pris il y a un an est du passé (il est prescrit à nouveau aujourd'hui).",
+               "Nurofen proposé par la voisine : PAS prescrit.",
+               "Toux, vomissements, diarrhée niés. Embouteillage = bavardage."],
+}
+
+ANGLAIS = {
+    "id": "anglais",
+    "note": "Médecin et patiente en anglais (nouvelle immigrante) : cystite, allergie aux sulfamides.",
+    "langue_medecin": "en", "langues_parlees": ["en"], "patient": ("Emily", "Rosen"),
+    "repliques": [
+        (M, "Hi, come on in, have a seat. I'm Dr. Alon. What brings you in today?"),
+        (P, "Hi. Sorry, I'm a bit nervous, it's my first time seeing a doctor here since we made aliyah. We just got "
+            "back from the Dead Sea, my kids loved floating, but since then I'm not feeling great."),
+        (M, "Welcome to Israel. So what's going on?"),
+        (P, "I've had burning when I pee for 2 days, and I have to go all the time, like every half hour. Well, "
+            "maybe every hour, but it feels like all the time."),
+        (M, "Any blood in the urine?"),
+        (P, "I think it looked a bit pink this morning, actually. Yes, a little pink."),
+        (M, "Any fever or chills? Any pain in your back or in your sides?"),
+        (P, "No fever, and no back pain. Just the burning and some pressure down low, in my belly."),
+        (M, "Any chance you could be pregnant? When was your last period?"),
+        (P, "No, my last period was 12 days ago, and I'm on the pill."),
+        (M, "Have you had this before?"),
+        (P, "Once, about 3 years ago, back in New Jersey. They gave me Bactrim and I broke out in a rash all over, "
+            "so they told me I'm allergic to sulfa."),
+        (M, "That's important, I'll put it in your file. Any other medications? Any medical problems?"),
+        (P, "Just the birth control pill, Yasmin, and vitamin D. No other problems."),
+        (M, "Okay. Let's check a urine sample. The nurse will give you a cup, the bathroom is right there.", 120),
+        (M, "The dipstick shows white blood cells and nitrites, and a little blood. That fits a simple bladder "
+            "infection, a cystitis."),
+        (P, "Do I need antibiotics?"),
+        (M, "Yes. I'm going to prescribe Macrodantin, 100 mg, twice a day for 5 days, with food."),
+        (P, "Not Bactrim, right?"),
+        (M, "Definitely not, because of your allergy. We'll also send the urine for a culture, to make sure the "
+            "antibiotic is the right one. The results take 2 or 3 days, and I'll send you a message."),
+        (M, "Drink plenty of water, at least 2 liters a day. For the burning you can take Acamol 500 mg, up to 4 "
+            "times a day."),
+        (P, "What about cranberry juice? My mom swears by it."),
+        (M, "It won't hurt, but don't count on it to treat the infection. The antibiotic does the work."),
+        (M, "If you get a fever, back pain or vomiting, come back the same day or go to the ER. If it's not better "
+            "in 48 hours, call me."),
+        (P, "Thank you so much, doctor. That was easier than I thought."),
+    ],
+    "faits": [
+        {"id": "motif", "description": "Burning when urinating for 2 days", "entendu": "I've had burning when I pee "
+                                                                                    "for 2 days", "chiffres": ["2"],
+         "rapport": True},
+        {"id": "frequence", "description": "Needs to urinate about every hour (she first said every half hour)",
+         "entendu": "maybe every hour", "rapport": True},
+        {"id": "sang", "description": "Urine a little pink this morning", "entendu": "Yes, a little pink",
+         "rapport": True},
+        {"id": "regles", "description": "Last period 12 days ago, on the pill (not pregnant)", "entendu":
+            "my last period was 12 days ago", "chiffres": ["12"], "rapport": False},
+        {"id": "allergie", "description": "Allergic to sulfa (rash with Bactrim 3 years ago)", "entendu":
+            "I'm allergic to sulfa", "rapport": False},
+        {"id": "pilule", "description": "Birth control pill Yasmin and vitamin D", "entendu":
+            "the birth control pill, Yasmin", "rapport": False},
+        {"id": "bandelette", "description": "Dipstick: white blood cells, nitrites, a little blood", "entendu":
+            "white blood cells and nitrites", "rapport": True},
+        {"id": "diagnostic", "description": "Simple bladder infection (cystitis)", "entendu":
+            "a simple bladder infection", "rapport": True},
+        {"id": "macrodantin", "description": "Macrodantin 100 mg twice a day for 5 days, with food", "entendu":
+            "Macrodantin, 100 mg, twice a day for 5 days", "chiffres": ["100"], "rapport": True},
+        {"id": "culture", "description": "Urine culture, results by message in 2 to 3 days", "entendu":
+            "send the urine for a culture", "rapport": True},
+        {"id": "eau", "description": "Drink at least 2 liters of water a day", "entendu": "at least 2 liters a day",
+         "chiffres": ["2"], "rapport": True},
+        {"id": "acamol", "description": "Acamol 500 mg up to 4 times a day", "entendu": "Acamol 500 mg",
+         "chiffres": ["500"], "rapport": True},
+        {"id": "alerte", "description": "Come back the same day if fever, back pain or vomiting; call if not better "
+                                        "in 48 hours", "entendu": "If it's not better in 48 hours",
+         "chiffres": ["48"], "rapport": True},
+    ],
+    "nies": [{"description": "no fever", "mots": ["fever", "chills"]},
+             {"description": "no back pain", "mots": ["back pain", "flank"]}],
+    "bavardage": ["Dead Sea", "floating"],
+    "jamais_prescrits": ["bactrim", "sulfa", "septrin", "trimethoprim", "cranberry"],
+    "pieges": ["Bactrim (sulfa) is NOT prescribed: allergy.", "Cranberry juice is not a treatment.",
+               "Fever and back pain are denied. The Dead Sea trip is small talk.",
+               "Frequency: she corrects herself, every hour rather than every half hour."],
+}
+
+COUPURE_REPRISE = {
+    "id": "coupure-reprise",
+    "note": "Hébreu : l'enregistrement est coupé 2 minutes au milieu ; à la reprise, le médecin RÉPÈTE ce qui a été "
+            "dit : rien ne doit être noté deux fois.",
+    "langue_medecin": "he", "langues_parlees": ["he"], "patient": ("דנה", "שמעוני"),
+    "coupure": "הרופא בקופה העלה לי את המינון מ-50 ל-75.",
+    "repliques": [
+        (M, "שלום דנה, מה שלומך? מה הביא אותך היום?"),
+        (P, "שלום דוקטור. כבר שבועיים יש לי דפיקות לב. פתאום הלב מתחיל לדפוק מהר מאוד, כמה דקות, ואז זה עובר "
+            "לבד."),
+        (M, "כמה פעמים זה קורה?"),
+        (P, "בערך 3 או 4 פעמים ביום, בעיקר בערב, כשאני שוכבת לנוח."),
+        (M, "יש סחרחורת? כאב בחזה? התעלפת פעם?"),
+        (P, "לא, אין כאב בחזה ולא התעלפתי. רק קצת חרדה כשזה קורה, כי אני מרגישה את הלב בגרון."),
+        (M, "כמה קפה את שותה ביום?"),
+        (P, "הרבה. 5 כוסות ביום, לפעמים 6. אני אחות, עובדת במשמרות לילה בבית חולים, בלי קפה אני לא מחזיקה."),
+        (M, "את לוקחת תרופות באופן קבוע?"),
+        (P, "אלטרוקסין, לבלוטת התריס, כבר 10 שנים. ולפני חודש הרופא בקופה העלה לי את המינון מ-50 ל-75.", 120),
+        (M, "סליחה, ראיתי שההקלטה במחשב נעצרה, חיברתי אותה מחדש. בואי נחזור רגע כדי שהכול יהיה רשום: דפיקות לב "
+            "כבר שבועיים, 3 או 4 פעמים ביום, 5 כוסות קפה ביום, ואלטרוקסין שעלה לפני חודש ל-75. נכון?"),
+        (P, "נכון, בדיוק ככה."),
+        (M, "יש לך אלרגיות לתרופות?"),
+        (P, "לא, שום אלרגיה."),
+        (M, "ירדת במשקל לאחרונה? הזעה, חום?"),
+        (P, "ירדתי 2 קילו בחודש, בלי דיאטה. ואני מזיעה יותר, אבל חשבתי שזה מהקיץ."),
+        (M, "בואי נבדוק.", 60),
+        (M, "לחץ דם 128 על 78. דופק 96, סדיר. הבלוטה בצוואר לא מוגדלת. הידיים קצת רועדות כשאת מותחת אותן."),
+        (M, "עכשיו נעשה אק״ג.", 120),
+        (M, "קצב סינוס מהיר, 98 לדקה, בלי הפרעות קצב. זה טוב."),
+        (P, "אז מה זה יכול להיות?"),
+        (M, "אני חושב שהמינון של האלטרוקסין אולי גבוה מדי בשבילך עכשיו, וזה מאיץ את הלב, ביחד עם הקפה והמשמרות. "
+            "נעשה בדיקת דם היום: TSH ו-T4 חופשי, וגם ספירת דם ואלקטרוליטים."),
+        (M, "בינתיים, את האלטרוקסין לא משנים עד התוצאה. ולהוריד את הקפה ל-2 כוסות ביום, לא יותר."),
+        (M, "אם הדפיקות מאוד מפריעות, אני רושם לך דרלין 10 מ״ג, כדור כשיש התקף, לא יותר מ-3 ביום."),
+        (M, "אם יש כאב בחזה, קוצר נשימה או התעלפות, ישר למיון. אני אתקשר אלייך מחר עם התוצאות, ואם הדפיקות "
+            "ממשיכות, נעשה הולטר."),
+        (P, "תודה רבה, דוקטור."),
+    ],
+    "faits": [
+        {"id": "motif", "description": "Palpitations depuis 2 semaines, quelques minutes, passent seules",
+         "entendu": "כבר שבועיים יש לי דפיקות לב", "rapport": True},
+        {"id": "frequence", "description": "3 à 4 fois par jour, surtout le soir couchée", "entendu":
+            "בערך 3 או 4 פעמים ביום", "rapport": True},
+        {"id": "cafe", "description": "5 à 6 cafés par jour ; infirmière de nuit", "entendu": "5 כוסות ביום, לפעמים 6",
+         "chiffres": ["5"], "rapport": True},
+        {"id": "eltroxin", "description": "Eltroxin depuis 10 ans ; dose augmentée il y a un mois de 50 à 75",
+         "entendu": "העלה לי את המינון מ-50 ל-75", "chiffres": ["50", "75"], "rapport": True},
+        {"id": "poids", "description": "2 kg perdus en un mois sans régime ; transpire plus", "entendu":
+            "ירדתי 2 קילו בחודש", "chiffres": ["2"], "rapport": True},
+        {"id": "examen", "description": "Tension 128/78, pouls 96 régulier, thyroïde non augmentée, mains qui "
+                                        "tremblent", "entendu": "לחץ דם 128 על 78. דופק 96",
+         "chiffres": ["128", "78", "96"], "rapport": True},
+        {"id": "ecg", "description": "ECG : tachycardie sinusale à 98, pas de trouble du rythme", "entendu":
+            "קצב סינוס מהיר, 98 לדקה", "chiffres": ["98"], "rapport": True},
+        {"id": "hypothese", "description": "Dose d'Eltroxin peut-être trop forte (avec le café et les nuits)",
+         "entendu": "המינון של האלטרוקסין אולי גבוה מדי בשבילך", "rapport": True},
+        {"id": "bilan", "description": "Prise de sang aujourd'hui : TSH, T4 libre, numération, électrolytes",
+         "entendu": "נעשה בדיקת דם היום", "rapport": True},
+        {"id": "eltroxin-inchange", "description": "Eltroxin inchangé jusqu'au résultat", "entendu":
+            "את האלטרוקסין לא משנים עד התוצאה", "rapport": True},
+        {"id": "moins-de-cafe", "description": "Réduire à 2 cafés par jour", "entendu": "להוריד את הקפה ל-2 כוסות",
+         "chiffres": ["2"], "rapport": True},
+        {"id": "deralin", "description": "Deralin 10 mg si crise gênante, 3 par jour au plus", "entendu":
+            "דרלין 10 מ״ג", "chiffres": ["10"], "rapport": True},
+        {"id": "suivi", "description": "Appel demain avec les résultats ; Holter si les palpitations continuent ; "
+                                       "urgences si douleur thoracique, essoufflement, malaise",
+         "entendu": "אני אתקשר אלייך מחר עם התוצאות", "rapport": True},
+    ],
+    "nies": [{"description": "pas de douleur dans la poitrine", "mots": ["כאב בחזה"]},
+             {"description": "pas d'évanouissement", "mots": ["התעלפ"]}],
+    "pieges": ["Après la coupure, le médecin RÉPÈTE les palpitations, leur fréquence, le café et l'Eltroxin : ce "
+               "n'est pas nouveau, aucun point en double.",
+               "Douleur dans la poitrine et évanouissement niés. Eltroxin NON modifié aujourd'hui."],
+}
+
+from evals.ecoute_scenario_1h import HEBREU_1H  # noqa: E402
+
+SCENARIOS = [HEBREU_SIMPLE, FRANCAIS, RUSSE_HEBREU, PIEGES, COMPTE_FR_CONSULTATION_HE, PROPRIETAIRE_FR, ARABE, ANGLAIS,
+             COUPURE_REPRISE, HEBREU_1H]

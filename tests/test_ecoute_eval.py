@@ -101,8 +101,11 @@ def test_every_scenario_is_played_like_live_listening():
     for s in SCENARIOS:
         tours = ev.deroule(s)
         appels = [t for t in tours if t.appel]
-        assert 150 <= tours[-1].seconde <= 480, s["id"]  # 2 min 30 à 8 min de parole par scénario court
-        assert len(appels) >= 2, s["id"]
+        if s["id"] == "hebreu-1h":  # ~1 h : examen, lecture des courriers, saisie des ordonnances = silences
+            assert 50 * 60 <= tours[-1].seconde <= ev.DUREE_MAX_S and len(appels) >= 18, s["id"]
+            assert len(ev.transcription(s)) >= 25000, s["id"]
+        else:
+            assert 150 <= tours[-1].seconde <= 600 and len(appels) >= 2, s["id"]  # 2 min 30 à 10 min
         assert all(b.seconde - a.seconde >= ev.INTERVALLE_NOTES_S for a, b in zip(appels, appels[1:], strict=False)), s["id"]
         assert appels[0] == next(t for t in tours if t.longueur), s["id"]  # premier appel dès le premier texte
         assert not tours[-1].appel and tours[-1].longueur == len(ev.transcription(s)), s["id"]  # fin = « Terminer »
@@ -113,6 +116,19 @@ def test_terminer_never_asks_for_notes(lent):
     """Le dernier morceau est « Terminer » : le compte-rendu remplace les notes, comme dans le worker."""
     court = {**MINI, "repliques": [(P, "J'ai de la fièvre depuis hier.")]}  # 60 s : fini au 2e morceau
     assert [t.appel for t in ev.deroule(court)] == [False, False]
+
+
+def test_cut_scenario_has_notes_before_the_cut_and_on_the_repetition():
+    """Coupure + reprise : un appel lit le texte jusqu'à la coupure, un autre la répétition qui suit (doublons)."""
+    s = next(s for s in SCENARIOS if s.get("coupure"))
+    replique = next(r for r in s["repliques"] if r[1].endswith(s["coupure"]))
+    assert len(replique) == 3 and replique[2] >= 60  # silence = enregistrement arrêté
+    texte = ev.transcription(s)
+    fin_coupure = texte.index(s["coupure"]) + len(s["coupure"])
+    lus = [t.longueur for t in ev.deroule(s) if t.appel]
+    assert fin_coupure in lus  # le texte d'avant la coupure est lu tel quel par un appel...
+    assert any(n > fin_coupure + 200 for n in lus)  # ...et un appel suivant lit la répétition
+    assert "coupure" in ev.script(s) and "Reprendre" in ev.script(s)
 
 
 def test_facts_expected_in_notes_are_those_read_before_the_last_call(lent):
@@ -306,3 +322,19 @@ def test_owner_script_file_matches_the_checked_scenario():
     s = next(s for s in SCENARIOS if s["id"] == "proprietaire-fr")
     fichier = Path(__file__).parent.parent / "docs" / "faux_rendez_vous.md"
     assert fichier.read_text(encoding="utf-8") == ev.script(s) + "\n"  # sinon : python -m evals.ecoute_eval --script
+
+
+def test_one_hour_is_replayed_call_by_call_with_a_frozen_cached_prefix(claude):
+    """L'heure entière, sans rien payer : un appel des notes par intervalle, chacun avec les blocs d'avant inchangés
+    (cache), le compte-rendu sur toute la transcription, puis le juge."""
+    s = next(s for s in SCENARIOS if s["id"] == "hebreu-1h")
+    appels = sum(t.appel for t in ev.deroule(s))
+    claude.replies += [points_json()] * appels + [compte_rendu_json(), juge_json()]
+    d = ev.run(scenarios=[s])["details"][0]
+    corps = [r["body"] for r in claude.requests]
+    blocs = [c["messages"][0]["content"] for c in corps[:appels]]
+    assert len(blocs[-1]) == appels + 1  # un bloc figé par appel précédent, + le texte nouveau, + la consigne
+    assert all(b[:-2] == blocs[-1][:len(b) - 2] for b in blocs)  # le passé ne change jamais : il reste en cache
+    assert all(sum("cache_control" in x for x in b) == 1 for b in blocs)  # un seul point de cache (limite de l'API)
+    assert ev.transcription(s) in corps[appels]["messages"][0]["content"]  # compte-rendu : toute l'heure
+    assert [a["type"] for a in d["appels"]].count("notes") == appels and d["duree_parole_s"] >= 50 * 60

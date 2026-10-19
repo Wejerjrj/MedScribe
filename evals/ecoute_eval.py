@@ -56,6 +56,7 @@ MOTS_PAR_SECONDE = 2.5  # parole d'une consultation (13.1a : 1 h = 45 000 à 95 
 PAUSE_S = 1.0  # silence entre deux répliques (on se répond, on réfléchit)
 MORCEAU_S = 30  # un paquet du navigateur (13.1b2)
 INTERVALLE_NOTES_S = 150  # NOTES_INTERVALLE_S par défaut (13.1d)
+DUREE_MAX_S = 3600  # une écoute en direct s'arrête à 1 h (13.1c2)
 
 
 class Tour(NamedTuple):
@@ -114,7 +115,10 @@ def script(scenario: dict) -> str:
               "Les silences entre crochets : se taire vraiment (le médecin examine).", ""]
     for r in scenario["repliques"]:
         lignes.append(f"**{noms[r[0]]}** : {r[1]}")
-        if len(r) > 2:
+        if len(r) > 2 and scenario.get("coupure") and r[1].endswith(scenario["coupure"]):
+            lignes.append(f"*[coupure : arrêter l'enregistrement (couper le réseau ou quitter la fiche), attendre "
+                          f"{r[2]} secondes, puis « Reprendre »]*")
+        elif len(r) > 2:
             lignes.append(f"*[silence de {r[2]} secondes : examen]*")
         lignes.append("")
     return "\n".join(lignes)

@@ -644,38 +644,42 @@ def _stub(text: str, langue: str = LANGUE_DEFAUT) -> Extraction:
     return ex
 
 
-_whisper_model = None
+_modeles_whisper: dict = {}  # nom → WhisperModel, chargé une seule fois (jusqu'à 3 en mémoire, 13.1f1e2)
 _whisper_lock = threading.Lock()
 _inference_lock = threading.Lock()
 
+# Nouvelles tentatives de Whisper sur une fenêtre de 30 s mal sortie (texte répété, peu sûr) : faster-whisper en
+# fait jusqu'à 5 de plus (températures 0,2 à 1), chacune aussi longue que la première → un paquet de 30 s pouvait
+# prendre 48 à 68 s (13.1f1c). Au plus UNE nouvelle tentative (13.1f1e2).
+WHISPER_TEMPERATURES = (0.0, 0.4)
 
-def _get_whisper():
-    global _whisper_model
+
+def _charger_whisper(nom: str):
     with _whisper_lock:
-        if _whisper_model is None:
+        if nom not in _modeles_whisper:
             from faster_whisper import WhisperModel
             s = get_settings()
-            log.info("Chargement du modèle Faster-Whisper '%s' (%s, %s)...", s.whisper_model, s.whisper_device,
-                     s.whisper_compute_type)
-            _whisper_model = WhisperModel(s.whisper_model, device=s.whisper_device, compute_type=s.whisper_compute_type)
-    return _whisper_model
+            log.info("Chargement du modèle Faster-Whisper '%s' (%s, %s, %d cœurs)...", nom, s.whisper_device,
+                     s.whisper_compute_type, s.whisper_cpu_threads)
+            _modeles_whisper[nom] = WhisperModel(nom, device=s.whisper_device, compute_type=s.whisper_compute_type,
+                                                 cpu_threads=s.whisper_cpu_threads)
+    return _modeles_whisper[nom]
 
 
-_modele_langue = None
+def modele_whisper(langue: str | None) -> str:
+    """Le modèle qui transcrit cette langue : ivrit.ai pour l'hébreu (s'il est réglé), le modèle général sinon."""
+    s = get_settings()
+    return s.whisper_model_hebreu.strip() if langue == "he" and s.whisper_model_hebreu.strip() else s.whisper_model
+
+
+def _get_whisper(langue: str | None = None):
+    return _charger_whisper(modele_whisper(langue))
 
 
 def _get_whisper_langue():
     """Petit modèle qui ne sert qu'à reconnaître la langue de chaque passage (étape 13.1f1e1 : `base`, 0,9 s par
     passage sur le PC du propriétaire, contre 12 s pour turbo)."""
-    global _modele_langue
-    with _whisper_lock:
-        if _modele_langue is None:
-            from faster_whisper import WhisperModel
-            s = get_settings()
-            log.info("Chargement du modèle de langue '%s'...", s.whisper_model_langue)
-            _modele_langue = WhisperModel(s.whisper_model_langue, device=s.whisper_device,
-                                          compute_type=s.whisper_compute_type)
-    return _modele_langue
+    return _charger_whisper(get_settings().whisper_model_langue)
 
 
 def _cut(value, limit: int):
@@ -790,13 +794,13 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
     """Whisper EN LOCAL sur un fichier ou un audio déjà décodé (16 kHz) ; rien ne quitte la machine. Un seul calcul à
     la fois (`_inference_lock`). `langue` : imposée (sinon celle de la configuration, sinon détectée)."""
     settings = get_settings()
+    language = langue or settings.whisper_language.strip() or None
     try:
-        model = _get_whisper()
+        model = _get_whisper(language)
     except Exception as e:
         log.exception("Chargement de Whisper impossible.")
         raise LLMError(traduire("serveur.whisper_indisponible"), status=503) from e
 
-    language = langue or settings.whisper_language.strip() or None
     prompt = settings.whisper_initial_prompt.strip() or (HEBREW_MEDICAL_HINT if language == "he" else None)
     try:
         with _inference_lock:
@@ -805,6 +809,7 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
                 beam_size=5,
                 language=language,
                 initial_prompt=prompt,
+                temperature=WHISPER_TEMPERATURES,
                 condition_on_previous_text=False,
                 vad_filter=True,
                 word_timestamps=mots,  # +2 % de temps seulement (mesuré le 19/10)
@@ -819,12 +824,40 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
     return text, info, horodates
 
 
+# Fichier entier (13.1f1e2) : l'hébreu va au modèle hébreu seulement s'il est la langue la plus probable des 30
+# premières secondes à au moins 50 % (sinon le modèle général reconnaît la langue lui-même : ivrit.ai écrirait de
+# l'arabe en lettres hébraïques). Imposer au modèle général une langue sûre ne fait rien gagner (mesuré le 19/10 :
+# son temps est celui de sa fenêtre de 30 s, pas de la reconnaissance de la langue).
+SEUIL_HEBREU_FICHIER = 0.5
+
+
+def _lire_fichier_audio(path: str):
+    from faster_whisper import decode_audio
+    return decode_audio(path)
+
+
 def transcrire(path: str) -> str:
-    """Texte d'un fichier audio (consultation envoyée en un seul fichier, dictée à Jarvis)."""
-    if get_settings().llm_backend == "stub":
+    """Texte d'un fichier audio (consultation envoyée en un seul fichier, dictée à Jarvis). Avec deux modèles, la
+    langue est d'abord reconnue par le petit modèle de langue pour choisir celui qui transcrit (UNE langue pour tout
+    le fichier)."""
+    s = get_settings()
+    if s.llm_backend == "stub":
         return "[Mode démo] Ouvre l'agenda."
     log.info("Début de la transcription locale avec Faster-Whisper...")
-    text, info, _ = _whisper(path)
+    source, langue = path, None
+    if s.whisper_model_hebreu.strip() and not s.whisper_language.strip():
+        try:
+            source = _lire_fichier_audio(path)
+        except Exception as e:
+            log.exception("Fichier audio illisible.")
+            raise LLMError(traduire("serveur.audio_illisible"), status=422) from e
+        try:
+            probas = langues_probables(source)
+        except LLMError:
+            probas = {}  # modèle de langue absent : le modèle général reconnaît la langue lui-même
+        if probas and max(probas, key=probas.get) == "he" and probas["he"] >= SEUIL_HEBREU_FICHIER:
+            langue = "he"
+    text, info, _ = _whisper(source, langue)
     log.info("Langue de l'audio : %s", info.language)
     log.info("Transcription terminée : %d caractères extraits.", len(text))
     return text

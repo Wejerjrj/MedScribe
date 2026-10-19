@@ -184,7 +184,7 @@ def test_forced_language_and_word_timestamps_are_passed_to_whisper(monkeypatch):
             mot = SimpleNamespace(start=0.0, end=0.4, word=" Да")
             return [SimpleNamespace(text=" Да", words=[mot])], SimpleNamespace(language="ru", language_probability=1)
 
-    monkeypatch.setattr(llm, "_get_whisper", lambda: Modele())
+    monkeypatch.setattr(llm, "_get_whisper", lambda *_: Modele())
     t = llm.transcrire_audio(np.zeros(TAUX, np.float32), "ru", mots=True)
     assert t.texte == "Да" and t.langue == "ru" and t.mots == ((0.0, 0.4, " Да"),)
     assert appels[0]["language"] == "ru" and appels[0]["word_timestamps"] is True

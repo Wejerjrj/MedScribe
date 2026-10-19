@@ -118,6 +118,12 @@ Ce que fait l'application, et où :
   le morceau entier en un appel, langue imposée ; plusieurs → un appel par langue (passages mis bout à bout) et
   chaque mot remis à sa place (`transcrire_audio(..., mots=True)`). Dans les tests, remplacer AUSSI
   `llm.langues_probables`.
+  Deux modèles (13.1f1e2, choix du propriétaire) : `WHISPER_MODEL` = large-v3-turbo pour tout sauf l'hébreu,
+  `WHISPER_MODEL_HEBREU` = ivrit.ai pour les passages en hébreu (`llm.modele_whisper(langue)`), chargés une fois
+  chacun (`llm._modeles_whisper`, ~3 Go de mémoire avec `base`), `WHISPER_CPU_THREADS` = 8, au plus une nouvelle
+  tentative (`WHISPER_TEMPERATURES`). Fichier entier (dictée à Jarvis, ancien envoi d'un bloc) : `transcrire` lit
+  d'abord la langue par `base` ; hébreu à 50 % → ivrit.ai, sinon turbo qui reconnaît la langue. Tests : un seul
+  modèle (`WHISPER_MODEL_HEBREU` vide dans `conftest`) ; `_get_whisper` prend la langue (faux : `lambda *_:`).
   Fin (13.1e) : compte-rendu en UNE requête sur toute la transcription, envoyée en continu (`_ask_claude(en_continu=
   True)`, plafond `EXTRACTION_MAX_TOKENS` = 64 000 : le SDK refuse plus de ~21 000 sans continu) ; coupée → refaite
   une fois en effort `medium`. Transcription d'1 h ≤ `schemas.TRANSCRIPTION_MAX` (120 000 caractères) partout.

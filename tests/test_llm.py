@@ -261,7 +261,7 @@ class FakeWhisper:
 @pytest.fixture
 def whisper(monkeypatch):
     def installer(modele):
-        monkeypatch.setattr(llm, "_get_whisper", lambda: modele)
+        monkeypatch.setattr(llm, "_get_whisper", lambda *_: modele)
         return modele
     return installer
 
@@ -289,7 +289,7 @@ def test_unreadable_audio_gives_clear_error(whisper):
 
 
 def test_whisper_load_failure_gives_503(monkeypatch):
-    def echec():
+    def echec(*_):
         raise OSError("modèle introuvable")
 
     monkeypatch.setattr(llm, "_get_whisper", echec)

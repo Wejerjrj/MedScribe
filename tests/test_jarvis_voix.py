@@ -68,7 +68,7 @@ def test_dictation_requires_login(client):
 
 
 def test_whisper_unavailable(client, auth, monkeypatch):
-    def indisponible():
+    def indisponible(*_):
         raise RuntimeError("modèle absent")
 
     monkeypatch.setattr(llm, "_get_whisper", indisponible)

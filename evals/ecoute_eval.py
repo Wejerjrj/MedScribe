@@ -614,23 +614,48 @@ def mesurer_son(scenario: dict, ecoute: dict) -> dict:
 
 
 @contextmanager
-def choisir_whisper(modele: str | None):
-    """Le modèle de Whisper de ce passage (13.1f1d : comparaison) ; rechargé avant et après, réglage remis."""
+def choisir_whisper(modele: str | None, hebreu: str | None = None):
+    """Les modèles de Whisper de ce passage (13.1f1d : comparaison ; 13.1f1e2 : + celui des passages en hébreu, ""
+    = aucun) ; rechargés avant et après, réglages remis. Rend (modèle général, modèle hébreu)."""
     s = get_settings()
-    avant = s.whisper_model
-    s.whisper_model = modele or avant
-    llm._whisper_model = None
+    avant = s.whisper_model, s.whisper_model_hebreu
+    s.whisper_model = modele or avant[0]
+    s.whisper_model_hebreu = avant[1] if hebreu is None else hebreu
+    llm._modeles_whisper.clear()
     try:
-        yield s.whisper_model
+        yield s.whisper_model, s.whisper_model_hebreu
     finally:
-        s.whisper_model = avant
-        llm._whisper_model = None
+        s.whisper_model, s.whisper_model_hebreu = avant
+        llm._modeles_whisper.clear()
 
 
-def etiquette_son(modele: str) -> str:
+def etiquette_son(modele: str, hebreu: str = "") -> str:
     """Nom d'une façon de transcrire dans la comparaison : depuis 13.1f1e1, le modèle ET celui qui reconnaît la langue
-    de chaque passage (les écoutes d'avant, une langue par paquet, gardent le seul nom du modèle)."""
-    return f"{modele} + langue {get_settings().whisper_model_langue.split('/')[-1]}"
+    de chaque passage (les écoutes d'avant, une langue par paquet, gardent le seul nom du modèle) ; depuis 13.1f1e2,
+    celui des passages en hébreu s'il y en a un."""
+    hebreu = f" + hébreu {hebreu}" if hebreu and hebreu != modele else ""
+    return f"{modele}{hebreu} + langue {get_settings().whisper_model_langue.split('/')[-1]}"
+
+
+def memoire_max_mo() -> float:
+    """Pic de mémoire de ce processus, en Mo (modèles de Whisper chargés compris : 13.1f1e2)."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        class Compteurs(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+                (nom, ctypes.c_size_t) for nom in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                                                   "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+                                                   "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+        c = Compteurs(cb=ctypes.sizeof(Compteurs))
+        k32 = ctypes.WinDLL("kernel32")
+        k32.GetCurrentProcess.restype = wintypes.HANDLE  # sinon le « handle » 64 bits est tronqué : 0 Mo lu
+        k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Compteurs), wintypes.DWORD]
+        k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+        return c.PeakWorkingSetSize / 2 ** 20
+    import resource
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024  # Ko sous Linux
 
 
 def fichier_son(modele: str) -> Path:
@@ -761,9 +786,12 @@ def _resume_son(m: dict) -> str:
 
 def rapport_son(ecoutes: list[dict]) -> str:
     """Ce que Whisper a entendu, scénario par scénario (gratuit : aucun appel à Claude)."""
+    s = get_settings()
+    hebreu = f" (passages en hébreu : `{s.whisper_model_hebreu}`)" if s.whisper_model_hebreu.strip() else ""
     lignes = ["# Vrai son : ce que Whisper a entendu\n",
               "Voix de synthèse de Windows (ou enregistrement) → paquets WebM de 30 s → vraie chaîne du serveur → "
-              f"Whisper `{get_settings().whisper_model}` sur ce PC. Aucun appel à Claude.\n",
+              f"Whisper `{s.whisper_model}`{hebreu}, {s.whisper_cpu_threads or 'défaut :'} cœurs, sur ce PC. "
+              f"Aucun appel à Claude. Pic de mémoire du processus : {memoire_max_mo():.0f} Mo.\n",
               "| Scénario | Son | Whisper (total · tour le plus long) | Mots mal entendus | Chiffres perdus | "
               "Chiffres en trop | Faits abîmés | Alertes |", "|---|---|---|---|---|---|---|---|"]
     for e in ecoutes:
@@ -807,6 +835,8 @@ if __name__ == "__main__":
                     help="avec --son ou --audio : seulement le son et Whisper, aucun appel à Claude (gratuit)")
     ap.add_argument("--whisper", help="modèle de Whisper de ce passage (défaut : WHISPER_MODEL), ex. "
                                       "ivrit-ai/whisper-large-v3-turbo-ct2")
+    ap.add_argument("--whisper-hebreu", help="modèle des passages en hébreu (défaut : WHISPER_MODEL_HEBREU ; \"\" = "
+                                             "aucun, le modèle général pour tout)")
     ap.add_argument("--comparer", action="store_true",
                     help="compare les modèles de Whisper déjà passés (evals/ecoute_son_*.json), sans rien appeler")
     args = ap.parse_args()
@@ -827,7 +857,7 @@ if __name__ == "__main__":
         if args.audio and len(choisis) != 1:
             raise SystemExit("--audio : un seul scénario, celui qui a été lu (--only <id>).")
         ecoutes, mesures = {}, []
-        with choisir_whisper(args.whisper) as modele_whisper:
+        with choisir_whisper(args.whisper, args.whisper_hebreu) as (modele_whisper, hebreu):
             for sc in choisis:
                 if not args.audio and (raison := son.manque(sc)):
                     print(f"{sc['id']} ignoré : {raison}")
@@ -841,11 +871,11 @@ if __name__ == "__main__":
             rapport = rapport_son(mesures)
         choisis = [sc for sc in choisis if sc["id"] in ecoutes]
         if not args.audio and args.bruit is None:  # même son pour tous les modèles : comparable (--comparer)
-            f = fichier_son(etiquette_son(modele_whisper))
+            f = fichier_son(etiquette_son(modele_whisper, hebreu))
             gardees = json.loads(f.read_text(encoding="utf-8"))["ecoutes"] if f.exists() else []
             gardees = [e for e in gardees if e["id"] not in ecoutes] + list(ecoutes.values())  # --only : on complète
-            f.write_text(json.dumps({"whisper": etiquette_son(modele_whisper), "ecoutes": gardees}, ensure_ascii=False,
-                                    indent=2),
+            f.write_text(json.dumps({"whisper": etiquette_son(modele_whisper, hebreu), "ecoutes": gardees},
+                                    ensure_ascii=False, indent=2),
                          encoding="utf-8")
             f.with_suffix(".md").write_text(rapport, encoding="utf-8")
         (HERE / "ecoute_son_rapport.md").write_text(rapport, encoding="utf-8")

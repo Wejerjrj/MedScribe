@@ -22,6 +22,9 @@ os.environ.update({
     "DEMO_MODE": "false",
     # Notes en direct (13.1d) éteintes : seuls les tests de tests/test_notes_direct.py les allument (faux Claude).
     "NOTES_DIRECT": "false",
+    # Whisper (13.1f1e2) : un seul modèle, sans détection de la langue d'un fichier ; tests/test_deux_modeles.py
+    # installe les deux (faux modèles).
+    "WHISPER_MODEL_HEBREU": "",
 })
 
 import pytest  # noqa: E402

@@ -59,11 +59,17 @@ class Settings(BaseSettings):
     notes_intervalle_s: int = Field(default=150, ge=0)
 
     # IA locale : transcription (faster-whisper)
-    whisper_model: str = "small"
+    # Deux modèles (choix du propriétaire, 13.1f1d / 13.1f1e2) : turbo pour tout ce qui n'est pas de l'hébreu,
+    # ivrit.ai (le meilleur en hébreu, inutilisable en arabe et en anglais) pour les passages en hébreu ; vide =
+    # le modèle général pour tout. Licences MIT / Apache-2.0 ; ~1,5 Go chacun, téléchargés au premier lancement.
+    whisper_model: str = "deepdml/faster-whisper-large-v3-turbo-ct2"
+    whisper_model_hebreu: str = "ivrit-ai/whisper-large-v3-turbo-ct2"
     # Langue de chaque passage de l'écoute en direct (13.1f1e1) : petit modèle rapide (turbo : 12 s par passage).
     whisper_model_langue: str = "Systran/faster-whisper-base"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
+    # Cœurs du processeur par calcul (0 = défaut de faster-whisper, 4) : 8 ≈ 15 % plus rapide pour turbo (13.1f1d).
+    whisper_cpu_threads: int = Field(default=8, ge=0)
     whisper_language: str = ""
     whisper_initial_prompt: str = ""
 

@@ -248,15 +248,27 @@ def test_windows_voices_really_speak_hebrew_and_russian(tmp_path):
 def test_whisper_model_is_chosen_for_the_run_then_restored(monkeypatch):
     from app.config import get_settings
     s = get_settings()
-    avant = s.whisper_model
-    monkeypatch.setattr(llm, "_whisper_model", object())  # modèle déjà chargé : il doit être rechargé
-    with ev.choisir_whisper("ivrit-ai/whisper-large-v3-turbo-ct2"):
-        assert s.whisper_model == "ivrit-ai/whisper-large-v3-turbo-ct2" and llm._whisper_model is None
-    assert s.whisper_model == avant and llm._whisper_model is None
+    avant, avant_hebreu = s.whisper_model, s.whisper_model_hebreu
+    monkeypatch.setattr(llm, "_modeles_whisper", {"small": object()})  # modèle déjà chargé : il doit être rechargé
+    with ev.choisir_whisper("ivrit-ai/whisper-large-v3-turbo-ct2", "") as choix:
+        assert choix == ("ivrit-ai/whisper-large-v3-turbo-ct2", "")
+        assert s.whisper_model == "ivrit-ai/whisper-large-v3-turbo-ct2" and s.whisper_model_hebreu == ""
+        assert llm._modeles_whisper == {}
+    assert (s.whisper_model, s.whisper_model_hebreu) == (avant, avant_hebreu) and llm._modeles_whisper == {}
+    with ev.choisir_whisper(None, None) as choix:  # rien de demandé : les réglages
+        assert choix == (avant, avant_hebreu)
     assert ev.fichier_son("ivrit-ai/whisper-large-v3-turbo-ct2").name == "ecoute_son_ivrit-ai-whisper-large-v3-turbo-ct2.json"
     # 13.1f1e1 : la langue reconnue passage par passage fait partie du nom (les écoutes d'avant ne sont pas écrasées).
     assert ev.etiquette_son("small") == "small + langue faster-whisper-base"
     assert ev.fichier_son(ev.etiquette_son("small")).name == "ecoute_son_small-langue-faster-whisper-base.json"
+    # 13.1f1e2 : le modèle des passages en hébreu aussi.
+    assert (ev.etiquette_son("deepdml/faster-whisper-large-v3-turbo-ct2", "ivrit-ai/whisper-large-v3-turbo-ct2")
+            == "deepdml/faster-whisper-large-v3-turbo-ct2 + hébreu ivrit-ai/whisper-large-v3-turbo-ct2 + langue "
+               "faster-whisper-base")
+
+
+def test_peak_memory_of_the_process_is_measured():
+    assert 10 < ev.memoire_max_mo() < 100_000
 
 
 def test_facts_heard_word_for_word_and_letters_of_a_language_never_spoken():

@@ -240,3 +240,41 @@ def test_windows_voices_really_speak_hebrew_and_russian(tmp_path):
     for f in (a, b):
         audio = son.lire(f)
         assert len(audio) / son.TAUX > 0.8 and np.abs(audio).max() > 0.05
+
+
+# ---------- Comparer les modèles de Whisper (13.1f1d) ----------
+
+def test_whisper_model_is_chosen_for_the_run_then_restored(monkeypatch):
+    from app.config import get_settings
+    s = get_settings()
+    avant = s.whisper_model
+    monkeypatch.setattr(llm, "_whisper_model", object())  # modèle déjà chargé : il doit être rechargé
+    with ev.choisir_whisper("ivrit-ai/whisper-large-v3-turbo-ct2"):
+        assert s.whisper_model == "ivrit-ai/whisper-large-v3-turbo-ct2" and llm._whisper_model is None
+    assert s.whisper_model == avant and llm._whisper_model is None
+    assert ev.fichier_son("ivrit-ai/whisper-large-v3-turbo-ct2").name == "ecoute_son_ivrit-ai-whisper-large-v3-turbo-ct2.json"
+
+
+def test_facts_heard_word_for_word_and_letters_of_a_language_never_spoken():
+    entendu = ev.transcription(MINI).replace("Acamol 500 mg", "a comal 500 mg")
+    m = ev.mesurer_son(MINI, {"transcription": entendu, "secondes_whisper": [1.0], "duree_s": 60.0, "alertes": []})
+    assert m["faits_entendus"] == ["fievre", "suivi"] and m["alphabet_etranger"] == 0
+    s = next(s for s in SCENARIOS if s["id"] == "russe-hebreu")
+    arabe = ev.transcription(s).replace("להפסיק את הנורווסק מהיום", "لفسيكة نوفسك مهيوم")
+    m = ev.mesurer_son(s, {"transcription": arabe, "secondes_whisper": [1.0], "duree_s": 60.0, "alertes": []})
+    assert m["alphabet_etranger"] > 0  # de l'hébreu écrit en lettres arabes : l'arabe n'est jamais parlé ici
+
+
+def test_models_are_compared_side_by_side_from_their_saved_listenings():
+    dit = ev.transcription(MINI)
+    def ecoute(texte, secondes):
+        return {"id": "mini", "transcription": texte, "secondes_whisper": secondes, "duree_s": 120.0, "alertes": [],
+                "tours": []}
+    resultats = [{"whisper": "small", "ecoutes": [ecoute(dit.replace("Acamol", "a comal"), [10.0, 45.0])]},
+                 {"whisper": "ivrit-ai/whisper-large-v3-turbo-ct2", "ecoutes": [ecoute(dit, [20.0, 25.0])]}]
+    md = ev.comparer(resultats, [MINI])
+    lignes = [x for x in md.splitlines() if x.startswith("| small") or x.startswith("| ivrit")]
+    assert len(lignes) == 4  # une ligne par modèle dans le tableau d'ensemble ET dans celui par scénario
+    ensemble = {x.split("|")[1].strip(): x for x in lignes[:2]}
+    assert "❌" in ensemble["small"] and "✅" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"]  # tour de 45 s
+    assert "0 %" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"] and "2/3" in ensemble["small"]

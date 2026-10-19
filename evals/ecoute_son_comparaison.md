@@ -1,0 +1,17 @@
+# Whisper : comparaison des modèles
+
+Même son (voix de synthèse de Windows, paquets WebM de 30 s, vraie chaîne du serveur), sur ce PC. Mots mal entendus : moyenne pondérée par le nombre de mots dits. Temps réel : ✅ si AUCUN tour n'a dépassé 30 s (sinon les paquets s'accumulent pendant la consultation).
+
+| Modèle | Scénarios | Son | Whisper / durée du son | Tour le plus long | Mots mal entendus | Faits entendus mot pour mot | Chiffres perdus · en trop | Alphabet jamais parlé |
+|---|---|---|---|---|---|---|---|---|
+| deepdml/faster-whisper-large-v3-turbo-ct2 | 7 | 34 min | 0.63 | 34 s ❌ | 16 % | 37/93 | 20 · 1 | aucun |
+| ivrit-ai/whisper-large-v3-turbo-ct2 | 7 | 34 min | 0.78 | 175 s ❌ | 33 % | 32/93 | 28 · 1 | arabe, anglais |
+| small | 7 | 34 min | 0.39 | 68 s ❌ | 21 % | 21/93 | 36 · 9 | russe-hebreu |
+
+Mots mal entendus, scénario par scénario (et le tour le plus long) :
+
+| Modèle | hebreu-simple | russe-hebreu | pieges | compte-fr-he | arabe | anglais | coupure-reprise |
+|---|---|---|---|---|---|---|---|
+| deepdml/faster-whisper-large-v3-turbo-ct2 | 10 % · 32 s | 40 % · 34 s | 13 % · 34 s | 15 % · 34 s | 24 % · 32 s | 1 % · 27 s | 12 % · 19 s |
+| ivrit-ai/whisper-large-v3-turbo-ct2 | 5 % · 35 s | 38 % · 33 s | 13 % · 33 s | 12 % · 38 s | 100 % · 175 s | 44 % · 30 s | 10 % · 33 s |
+| small | 18 % · 14 s | 31 % · 48 s | 18 % · 68 s | 25 % · 50 s | 35 % · 24 s | 4 % · 11 s | 24 % · 10 s |

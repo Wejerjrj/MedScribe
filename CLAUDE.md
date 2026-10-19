@@ -246,7 +246,8 @@ python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (vraie API, p
 python -m evals.document_eval --repeat 2                 # documents reçus (vraie API, payant)
 python -m evals.zikaron_eval --repeat 2                  # Zikaron, agent des archives (vraie API, payant)
 python -m evals.ecoute_eval [--modele claude-haiku-5-5]  # écoute en direct : notes + compte-rendu (vraie API, payant)
-python -m evals.ecoute_eval --son --sans-ia               # vrai son → vrai Whisper, sans Claude (gratuit, lent)
+python -m evals.ecoute_eval --son --sans-ia [--whisper <modèle>]  # vrai son → vrai Whisper, sans Claude (gratuit, lent)
+python -m evals.ecoute_eval --comparer                    # modèles de Whisper côte à côte (evals/ecoute_son_comparaison.md)
 python -m tools.demo [--reset] [--pays FR]              # démo complète du cabinet israélien (demo.db, IA simulée, :8001)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.

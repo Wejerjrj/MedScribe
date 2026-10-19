@@ -26,7 +26,8 @@ ce que Whisper a écrit, et le juge reçoit aussi ce qui a vraiment été dit. M
 entendus, chiffres perdus ou en trop, faits abîmés, alphabets, temps réel tenu ou non.
 
 Écrit evals/ecoute_results.json (tout) et evals/ecoute_rapport.md (en français simple), et affiche le tableau ; avec le
-vrai son, aussi evals/ecoute_son_results.json et evals/ecoute_son_rapport.md (ce que Whisper a entendu).
+vrai son, aussi evals/ecoute_son_<modèle>.json (écoutes gardées, relues par --comparer) et .md, et
+evals/ecoute_son_rapport.md (ce que Whisper a entendu au dernier passage).
 """
 
 import argparse
@@ -594,7 +595,13 @@ def mesurer_son(scenario: dict, ecoute: dict) -> dict:
     secondes = ecoute["secondes_whisper"]
     alphabets = {lg: [round(_part(dit, *bornes), 3), round(_part(entendu, *bornes), 3)]
                  for lg, bornes in son.ALPHABETS.items() if _part(dit, *bornes) > 0}
+    norme = f" {_norm(entendu)} "
     return {
+        "faits_entendus": [f["id"] for f in scenario["faits"] if f" {_norm(f['entendu'])} " in norme],
+        "faits_total": len(scenario["faits"]),
+        # Lettres d'un alphabet que personne ne parle ici (hébreu écrit en lettres arabes, 13.1f1c).
+        "alphabet_etranger": round(sum(_part(entendu, *bornes) for lg, bornes in son.ALPHABETS.items()
+                                       if lg not in alphabets), 3),
         "duree_s": ecoute["duree_s"], "mots_mal_entendus": round(taux_erreur(dit, entendu), 3),
         "chiffres_perdus": sorted(nombres(dit) - nombres(entendu)),
         "chiffres_en_trop": sorted(nombres(entendu) - nombres(dit)),
@@ -604,6 +611,62 @@ def mesurer_son(scenario: dict, ecoute: dict) -> dict:
         "whisper_tour_max_s": max(secondes, default=0), "temps_reel": max(secondes, default=0) <= MORCEAU_S,
         "alertes": ecoute["alertes"],
     }
+
+
+@contextmanager
+def choisir_whisper(modele: str | None):
+    """Le modèle de Whisper de ce passage (13.1f1d : comparaison) ; rechargé avant et après, réglage remis."""
+    s = get_settings()
+    avant = s.whisper_model
+    s.whisper_model = modele or avant
+    llm._whisper_model = None
+    try:
+        yield s.whisper_model
+    finally:
+        s.whisper_model = avant
+        llm._whisper_model = None
+
+
+def fichier_son(modele: str) -> Path:
+    """Les écoutes gardées d'un modèle de Whisper (transcriptions, tours, durées), relues par `comparer`."""
+    return HERE / f"ecoute_son_{re.sub(r'[^A-Za-z0-9.-]+', '-', modele)}.json"
+
+
+def comparer(resultats: list[dict], scenarios=None) -> str:
+    """Les modèles de Whisper côte à côte, à partir de leurs écoutes gardées ({whisper, ecoutes}) ; mesures refaites
+    ici pour que tous soient comptés de la même façon. Gratuit : ni Whisper ni Claude."""
+    par_id = {s["id"]: s for s in (scenarios or SCENARIOS)}
+    lignes = ["# Whisper : comparaison des modèles\n",
+              "Même son (voix de synthèse de Windows, paquets WebM de 30 s, vraie chaîne du serveur), sur ce PC. "
+              "Mots mal entendus : moyenne pondérée par le nombre de mots dits. Temps réel : ✅ si AUCUN tour n'a "
+              "dépassé 30 s (sinon les paquets s'accumulent pendant la consultation).\n",
+              "| Modèle | Scénarios | Son | Whisper / durée du son | Tour le plus long | Mots mal entendus | "
+              "Faits entendus mot pour mot | Chiffres perdus · en trop | Alphabet jamais parlé |",
+              "|---|---|---|---|---|---|---|---|---|"]
+    tableaux = []
+    for r in resultats:
+        mesures = [(par_id[e["id"]], mesurer_son(par_id[e["id"]], e)) for e in r["ecoutes"] if e["id"] in par_id]
+        mots = [len(_norm(transcription(s)).split()) for s, _ in mesures]
+        duree = sum(m["duree_s"] for _, m in mesures)
+        tour_max = max((m["whisper_tour_max_s"] for _, m in mesures), default=0)
+        erreur = sum(m["mots_mal_entendus"] * n for (_, m), n in zip(mesures, mots, strict=True)) / max(sum(mots), 1)
+        etrangers = [s["id"] for s, m in mesures if m["alphabet_etranger"] > 0]
+        lignes.append(
+            f"| {r['whisper']} | {len(mesures)} | {duree / 60:.0f} min | "
+            f"{sum(m['whisper_s'] for _, m in mesures) / max(duree, 1):.2f} | "
+            f"{tour_max:.0f} s {'✅' if tour_max <= MORCEAU_S else '❌'} | {_pourcent(erreur)} | "
+            f"{sum(len(m['faits_entendus']) for _, m in mesures)}/{sum(m['faits_total'] for _, m in mesures)} | "
+            f"{sum(len(m['chiffres_perdus']) for _, m in mesures)} · {sum(len(m['chiffres_en_trop']) for _, m in mesures)} | "
+            f"{', '.join(etrangers) or 'aucun'} |")
+        tableaux.append((r["whisper"], {s["id"]: m for s, m in mesures}))
+    ids = list(dict.fromkeys(i for _, t in tableaux for i in t))
+    lignes += ["", "Mots mal entendus, scénario par scénario (et le tour le plus long) :", "",
+               f"| Modèle | {' | '.join(ids)} |", f"|---|{'---|' * len(ids)}"]
+    for nom, t in tableaux:
+        cases = [f"{_pourcent(t[i]['mots_mal_entendus'])} · {t[i]['whisper_tour_max_s']:.0f} s" if i in t else "—"
+                 for i in ids]
+        lignes.append(f"| {nom} | {' | '.join(cases)} |")
+    return "\n".join(lignes)
 
 
 def run(repeat: int = 1, scenarios=None, juge: str | None = None, modele: str | None = None,
@@ -736,10 +799,20 @@ if __name__ == "__main__":
     ap.add_argument("--bruit", type=float, help="bruit de fond ajouté aux voix de synthèse, en dBFS (ex. -45)")
     ap.add_argument("--sans-ia", action="store_true",
                     help="avec --son ou --audio : seulement le son et Whisper, aucun appel à Claude (gratuit)")
+    ap.add_argument("--whisper", help="modèle de Whisper de ce passage (défaut : WHISPER_MODEL), ex. "
+                                      "ivrit-ai/whisper-large-v3-turbo-ct2")
+    ap.add_argument("--comparer", action="store_true",
+                    help="compare les modèles de Whisper déjà passés (evals/ecoute_son_*.json), sans rien appeler")
     args = ap.parse_args()
     choisis = [s for s in SCENARIOS if not args.only or s["id"] in args.only]
     if args.script:
         print(script(next(s for s in SCENARIOS if s["id"] == args.script)))
+        raise SystemExit(0)
+    if args.comparer:
+        resultats = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(HERE.glob("ecoute_son_*.json"))]
+        rapport = comparer([r for r in resultats if "whisper" in r])
+        (HERE / "ecoute_son_comparaison.md").write_text(rapport, encoding="utf-8")
+        print(rapport)
         raise SystemExit(0)
     if get_settings().llm_backend == "stub":
         raise SystemExit("LLM_BACKEND=stub : l'IA est simulée, l'évaluation n'aurait aucun sens. Passez à anthropic.")
@@ -748,19 +821,26 @@ if __name__ == "__main__":
         if args.audio and len(choisis) != 1:
             raise SystemExit("--audio : un seul scénario, celui qui a été lu (--only <id>).")
         ecoutes, mesures = {}, []
-        for sc in choisis:
-            if not args.audio and (raison := son.manque(sc)):
-                print(f"{sc['id']} ignoré : {raison}")
-                continue
-            enr = depuis_fichier(sc, Path(args.audio)) if args.audio else son.enregistrement(sc, PAUSE_S, args.bruit)
-            print(f"{sc['id']} : {sum(len(x) for x in enr.segments) / son.TAUX / 60:.1f} min de son → Whisper…",
-                  flush=True)
-            ecoutes[sc["id"]] = ecouter(sc, enr)
-            mesures.append({**ecoutes[sc["id"]], "mesures": mesurer_son(sc, ecoutes[sc["id"]])})
+        with choisir_whisper(args.whisper) as modele_whisper:
+            for sc in choisis:
+                if not args.audio and (raison := son.manque(sc)):
+                    print(f"{sc['id']} ignoré : {raison}")
+                    continue
+                enr = (depuis_fichier(sc, Path(args.audio)) if args.audio
+                       else son.enregistrement(sc, PAUSE_S, args.bruit))
+                print(f"{sc['id']} : {sum(len(x) for x in enr.segments) / son.TAUX / 60:.1f} min de son → Whisper "
+                      f"{modele_whisper}…", flush=True)
+                ecoutes[sc["id"]] = ecouter(sc, enr)
+                mesures.append({**ecoutes[sc["id"]], "mesures": mesurer_son(sc, ecoutes[sc["id"]])})
+            rapport = rapport_son(mesures)
         choisis = [sc for sc in choisis if sc["id"] in ecoutes]
-        (HERE / "ecoute_son_results.json").write_text(json.dumps(mesures, ensure_ascii=False, indent=2),
-                                                      encoding="utf-8")
-        rapport = rapport_son(mesures)
+        if not args.audio and args.bruit is None:  # même son pour tous les modèles : comparable (--comparer)
+            f = fichier_son(modele_whisper)
+            gardees = json.loads(f.read_text(encoding="utf-8"))["ecoutes"] if f.exists() else []
+            gardees = [e for e in gardees if e["id"] not in ecoutes] + list(ecoutes.values())  # --only : on complète
+            f.write_text(json.dumps({"whisper": modele_whisper, "ecoutes": gardees}, ensure_ascii=False, indent=2),
+                         encoding="utf-8")
+            f.with_suffix(".md").write_text(rapport, encoding="utf-8")
         (HERE / "ecoute_son_rapport.md").write_text(rapport, encoding="utf-8")
         if args.sans_ia:
             print(rapport)

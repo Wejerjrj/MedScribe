@@ -2,7 +2,7 @@
 
 Le faux rendez-vous que le propriétaire enregistre à voix haute (13.1f1c) : gastro-entérite. Rejoué ici en texte ; plus tard avec sa vraie voix.
 
-Lire naturellement, sans se presser, à deux voix (un micro, un peu de bruit autour, c'est bien). Les silences entre crochets : se taire vraiment (le médecin examine).
+Lire naturellement, sans se presser, à deux voix (un micro, un peu de bruit autour, c'est bien). Les silences entre crochets : se taire vraiment (le médecin examine). Enregistrer avec le magnétophone de Windows, pas avec l'application (elle efface le son dès qu'il est transcrit).
 
 **Patient** : Excusez-moi pour le retard, impossible de trouver où se garer dans la rue.
 

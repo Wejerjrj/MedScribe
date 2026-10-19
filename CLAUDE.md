@@ -190,7 +190,11 @@ Ce que fait l'application, et où :
   testé par `tests/test_document_eval.py`) ; `evals/ecoute_eval.py` (écoute en direct, 13.1f : scénarios
   `evals/ecoute_scenarios.py` (+ l'heure en hébreu `evals/ecoute_scenario_1h.py`) rejoués comme en direct avec les vraies notes et le vrai compte-rendu, contrôles exacts
   + juge IA ; `--modele claude-haiku-5-5` pour la mise au point ; vérificateur testé par `tests/test_ecoute_eval.py` ;
-  le texte du faux rendez-vous du propriétaire `docs/faux_rendez_vous.md` = `--script proprietaire-fr`). Historique des mesures : `ROADMAP_archive.md`. **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
+  le texte du faux rendez-vous du propriétaire `docs/faux_rendez_vous.md` = `--script proprietaire-fr` ; **vrai son**
+  (13.1f1c) : `--son` = voix de synthèse de Windows (`evals/ecoute_son.py` : pas de voix française ; sons gardés dans
+  `evals/son/`), `--audio <fichier>` = un enregistrement, découpés en paquets WebM comme le navigateur et passés par la
+  vraie chaîne `flux` + vrai Whisper (`ecouter`) ; `--sans-ia` = seulement Whisper, gratuit →
+  `evals/ecoute_son_rapport.md` ; tests `tests/test_ecoute_son.py`). Historique des mesures : `ROADMAP_archive.md`. **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur
   et navigateur, pour tourner à toute heure). **Design** (étape 12.12b, style « Indigo » choisi par le
   propriétaire) : toutes les couleurs qui suivent la teinte du site viennent de `app/couleurs.py` (`palette(teinte)`,
@@ -242,6 +246,7 @@ python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (vraie API, p
 python -m evals.document_eval --repeat 2                 # documents reçus (vraie API, payant)
 python -m evals.zikaron_eval --repeat 2                  # Zikaron, agent des archives (vraie API, payant)
 python -m evals.ecoute_eval [--modele claude-haiku-5-5]  # écoute en direct : notes + compte-rendu (vraie API, payant)
+python -m evals.ecoute_eval --son --sans-ia               # vrai son → vrai Whisper, sans Claude (gratuit, lent)
 python -m tools.demo [--reset] [--pays FR]              # démo complète du cabinet israélien (demo.db, IA simulée, :8001)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.

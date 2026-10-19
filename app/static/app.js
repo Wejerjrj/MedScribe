@@ -2435,6 +2435,31 @@ function textField(label, obj, key, locked, id) {
   return field(label, el, id);
 }
 
+// Poids et taille mesurés pendant la consultation (étape 13.1f2b) : à la validation, le serveur les met dans le
+// dossier du patient (choix du propriétaire) ; le médecin peut les corriger ou les vider avant.
+function mesuresField(mesures, locked) {
+  const champ = (cle, libelle, min, max, id) => h("div", { class: "mesure" },
+    h("label", { for: id }, libelle),
+    h("input", { type: "number", id, min, max, step: 0.1, disabled: locked, value: mesures[cle] == null ? "" : mesures[cle],
+      oninput: (e) => { const v = e.target.valueAsNumber; mesures[cle] = Number.isFinite(v) ? v : null; } }));
+  return h("div", { class: "mesures", id: "c-mesures" },
+    h("h4", {}, tr("consult.mesures")),
+    h("div", { class: "row" }, champ("poids_kg", tr("consult.poids_kg"), 0.1, 500, "c-poids"),
+      champ("taille_cm", tr("consult.taille_cm"), 20, 260, "c-taille")),
+    locked ? null : h("p", { class: "note" }, tr("consult.mesures_aide")));
+}
+
+// Message après la validation : ce que le serveur a changé dans le dossier (poids, taille : étape 13.1f2b).
+let annonceValidation = "";
+function annonceDossier(changements) {
+  const nombre = (x) => Number(x).toLocaleString(formatLocal());
+  return changements.map(({ champ, avant, apres }) => avant == null
+    ? (champ === "poids_kg" ? tr("consult.dossier_poids_nouveau", { apres: nombre(apres) })
+      : tr("consult.dossier_taille_nouvelle", { apres: nombre(apres) }))
+    : (champ === "poids_kg" ? tr("consult.dossier_poids", { avant: nombre(avant), apres: nombre(apres) })
+      : tr("consult.dossier_taille", { avant: nombre(avant), apres: nombre(apres) }))).join(" ");
+}
+
 function listField(label, arr, locked, id) {
   const box = h("div", {});
   const draw = () => {
@@ -2617,6 +2642,8 @@ function normaliserConsultation(c) {
   c.complements = c.complements || [];
   c.versions = c.versions || [];
   c.compte_rendu.symptomes = c.compte_rendu.symptomes || [];
+  c.compte_rendu.examen_clinique = c.compte_rendu.examen_clinique || []; // étape 13.1f2b : absente avant
+  c.compte_rendu.mesures = c.compte_rendu.mesures || { poids_kg: null, taille_cm: null };
   c.ordonnance.medicaments = c.ordonnance.medicaments || [];
   c.ordonnance.examens_a_realiser = c.ordonnance.examens_a_realiser || [];
   return c;
@@ -2677,8 +2704,10 @@ async function viewConsultation(main, id, modification = false, archive = false)
     dir: "auto", value: c.transcription || "" }) : null;
   const raison = corrige ? h("input", { type: "text", maxLength: 300, placeholder: tr("consult.raison_exemple") }) : null;
   const msg = h("p", { class: "msg", role: "status" });
+  if (annonceValidation) { flash(msg, annonceValidation, "ok"); annonceValidation = ""; }
   const clean = () => ({
-    compte_rendu: { ...cr, symptomes: cr.symptomes.map((s) => s.trim()).filter(Boolean) },
+    compte_rendu: { ...cr, symptomes: cr.symptomes.map((s) => s.trim()).filter(Boolean),
+      examen_clinique: cr.examen_clinique.map((s) => s.trim()).filter(Boolean) },
     ordonnance: { ...od, medicaments: od.medicaments.filter((m) => m.nom.trim()).map((m) => ({ nom: m.nom.trim(), posologie: m.posologie.trim() })),
       examens_a_realiser: od.examens_a_realiser.map((s) => s.trim()).filter(Boolean) },
     ...(manuel ? { transcription: notes.value } : {}),
@@ -2715,7 +2744,12 @@ async function viewConsultation(main, id, modification = false, archive = false)
     : [h("button", { class: "btn ghost", onclick: async () => { try { await save(); flash(msg, tr("consult.enregistre"), "ok"); } catch (e) { flash(msg, e.message, "err"); } } }, tr("commun.enregistrer")),
        h("button", { class: "btn", onclick: async () => {
          if (!confirm(tr("consult.valider_confirmation"))) return;
-         try { await save(); await api(`/consultations/${id}/validate`, { method: "POST" }); route(); } catch (e) { flash(msg, e.message, "err"); }
+         try {
+           await save();
+           const r = await api(`/consultations/${id}/validate`, { method: "POST" });
+           annonceValidation = annonceDossier(r.dossier_mis_a_jour || []); // affichée par la page redessinée
+           route();
+         } catch (e) { flash(msg, e.message, "err"); }
        } }, tr("consult.valider"))];
 
   const warnList = c.warnings || [];
@@ -2754,6 +2788,10 @@ async function viewConsultation(main, id, modification = false, archive = false)
         // Ancien champ (comptes-rendus d'avant l'étape 7.2) : affiché seulement s'il existe ; le dossier patient le remplace.
         cr.historique_medical && textField(tr("consult.ancien_antecedents"), cr, "historique_medical", locked, "c-hist"),
         listField(tr("consult.symptomes"), cr.symptomes, locked, "c-sympt"),
+        // Verrouillée sans examen (consultations d'avant l'étape 13.1f2b) : pas de section vide.
+        (!locked || cr.examen_clinique.length > 0) && listField(tr("consult.examen_clinique"), cr.examen_clinique,
+          locked, "c-examen-clinique"),
+        (!locked || cr.mesures.poids_kg != null || cr.mesures.taille_cm != null) && mesuresField(cr.mesures, locked),
         textField(tr("consult.diagnostic"), cr, "diagnostic_presume", locked, "c-diag"),
         h("h3", { class: "section" }, tr("consult.ordonnance")),
         medsField(od.medicaments, locked),
@@ -2792,6 +2830,7 @@ function historiqueVersions(c) {
         v.raison ? h("span", { dir: "auto" }, " · " + v.raison) : null),
       ligne(tr("consult.motif"), v.compte_rendu.motif_consultation),
       ligne(tr("consult.symptomes"), (v.compte_rendu.symptomes || []).join(", ")),
+      ligne(tr("consult.examen_clinique"), (v.compte_rendu.examen_clinique || []).join(", ")),
       ligne(tr("consult.diagnostic"), v.compte_rendu.diagnostic_presume),
       ligne(tr("consult.ordonnance"), (v.ordonnance.medicaments || []).map((m) => `${m.nom} (${m.posologie})`).join(" ; ")),
       ligne(tr("consult.examens"), (v.ordonnance.examens_a_realiser || []).join(", ")),

@@ -291,6 +291,12 @@ DIALOGUE = {"accueil": "— שלום {prenom}, מה מביא אותך היום?"
             "examen": "נעשה בדיקה.", "prescription": " אני רושמת לך {prescription}."}
 NON_SPECIFIE = "לא צוין"
 
+# Examen clinique (13.1f2b) : motif → (constatations dites par la médecin, poids mesuré ou None).
+EXAMENS_CLINIQUES = {
+    "ביקורת סוכרת וחידוש מרשמים": (["לחץ דם 130/80", "כפות רגליים: תחושה תקינה, ללא פצעים"], 72),
+    "שיעול וחום מזה שלושה ימים": (["חום 38.2", "חרחורים קלים בשני בסיסי הריאות", "גרון מעט אדום"], None),
+}
+
 
 def documents(maintenant: datetime) -> list[dict]:
     """Documents reçus : le PDF (en-tête en hébreu, résultats en lettres latines comme dans les laboratoires

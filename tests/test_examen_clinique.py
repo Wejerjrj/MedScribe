@@ -104,6 +104,33 @@ def test_jarvis_and_zikaron_read_the_exam():
     assert "Examen clinique : aucun" in llm._resume_consultation(consultation(ancien))
 
 
+# ---------- PDF (13.1f2b2) ----------
+
+def textes_pdf(monkeypatch, cr: dict) -> list[str]:
+    from app import pdf
+    from tests.test_pdf_langues import PATIENT, medecin
+
+    vus, original = [], pdf._p
+    monkeypatch.setattr(pdf, "_p", lambda text, style: vus.append(text) or original(text, style))
+    c = SimpleNamespace(validated_at=datetime(2026, 10, 19, 9, 30, tzinfo=UTC), created_at=None, complements=[],
+                        compte_rendu=cr, ordonnance={"medicaments": [], "examens_a_realiser": [],
+                                                     "recommandations_generales": ""})
+    pdf.render_pdf("cr", medecin("fr"), PATIENT, c)
+    return vus
+
+
+def test_report_pdf_has_the_exam_section_after_the_symptoms(monkeypatch):
+    vus = textes_pdf(monkeypatch, extraction().compte_rendu.model_dump())
+    i = vus.index("Examen clinique")
+    assert vus.index("Symptômes") < i < vus.index("Diagnostic présumé")
+    assert vus[i + 1:i + 5] == ["• Tension 150/85", "• Saturation 94 %", "• Crépitants aux deux bases", "Poids : 88 kg"]
+
+
+def test_old_report_pdf_has_no_empty_exam_section(monkeypatch):
+    vus = textes_pdf(monkeypatch, {"motif_consultation": "Toux", "symptomes": [], "diagnostic_presume": ""})
+    assert "Examen clinique" not in vus
+
+
 # ---------- Poids et taille au dossier, à la validation ----------
 
 @pytest.fixture

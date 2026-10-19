@@ -14,7 +14,7 @@ La petite démo de `app/demo.py` reste celle de l'aperçu de l'interface (`tools
 
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from io import BytesIO
 from zoneinfo import ZoneInfo
@@ -408,20 +408,28 @@ class Cabinet:
     jours_fermes: tuple[int, ...]  # lundi = 0 : pas de consultation ni de rendez-vous ces jours-là (sauf aujourd'hui)
     langue_latine: str  # langue d'un patient qui parle en lettres latines, sauf « parle » dans son dossier
     diagnostic_minuscule: bool  # diagnostic écrit en minuscules dans la phrase du médecin (français)
+    # Examen clinique (13.1f2b) : motif d'une consultation → (constatations, poids mesuré ou None).
+    examens_cliniques: dict = field(default_factory=dict)
 
     @property
     def fuseau(self) -> ZoneInfo:
         return ZoneInfo(pays_cabinet.PAYS[self.pays]["fuseau"])
 
 
+EXAMENS_CLINIQUES = {
+    "Contrôle du diabète et renouvellement": (["Tension 130/80", "Pieds : sensibilité normale, pas de plaie"], 78),
+    "Toux et fièvre depuis trois jours": (["Température 38,2", "Quelques râles bronchiques aux deux bases",
+                                           "Gorge un peu rouge"], None),
+}
+
 CABINETS = {
     "FR": Cabinet("FR", MEDECIN, PATIENTS, ARCHIVEE, BROUILLONS, AGENDA, TACHES, _documents, MANUELLE, CORRECTION,
                   RESULTATS, DIALOGUE, "Non spécifié", jours_fermes=(6,), langue_latine="fr",
-                  diagnostic_minuscule=True),
+                  diagnostic_minuscule=True, examens_cliniques=EXAMENS_CLINIQUES),
     "IL": Cabinet("IL", israel.MEDECIN, israel.PATIENTS, israel.ARCHIVEE, israel.BROUILLONS, israel.AGENDA,
                   israel.TACHES, israel.documents, israel.MANUELLE, israel.CORRECTION, israel.RESULTATS,
                   israel.DIALOGUE, israel.NON_SPECIFIE, jours_fermes=(4, 5), langue_latine="en",
-                  diagnostic_minuscule=False),  # vendredi et samedi (chabbat)
+                  diagnostic_minuscule=False, examens_cliniques=israel.EXAMENS_CLINIQUES),  # vendredi, samedi
 }
 
 
@@ -566,6 +574,7 @@ def _manuelle(db, cab, doc, p, debut, raison, notes, motif, symptomes, diagnosti
 def _consultation(db, cab, doc, p, debut, motif, symptomes, diagnostic, medicaments, examens, reco, plainte,
                   complement, statut="validated", langue="fr") -> Consultation:
     phrases = cab.dialogue
+    examen, poids = cab.examens_cliniques.get(motif, ([], None))
     prescription = ", ".join(n for n, _ in medicaments)
     dit = diagnostic.lower() if cab.diagnostic_minuscule else diagnostic
     fin = (phrases["diagnostic"].format(diagnostic=dit) if statut == "validated" else phrases["examen"]) + \
@@ -575,7 +584,8 @@ def _consultation(db, cab, doc, p, debut, motif, symptomes, diagnostic, medicame
         patient_id=p.id, source="audio", status=statut, created_at=debut,
         validated_at=debut + timedelta(minutes=20) if statut == "validated" else None,
         transcription=f"{accueil}\n— {plainte}\n— {fin}",
-        compte_rendu={"motif_consultation": motif, "symptomes": symptomes, "diagnostic_presume": diagnostic},
+        compte_rendu={"motif_consultation": motif, "symptomes": symptomes, "examen_clinique": list(examen),
+                      "diagnostic_presume": diagnostic, "mesures": {"poids_kg": poids, "taille_cm": None}},
         ordonnance={"medicaments": [{"nom": n, "posologie": po} for n, po in medicaments],
                     "examens_a_realiser": list(examens), "recommandations_generales": reco},
         warnings=[], model="demo", prompt_version=PROMPT_VERSION, langue_source=langue,

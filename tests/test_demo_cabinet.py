@@ -60,6 +60,16 @@ def hebreu(texte: str | None) -> bool:
 
 # ---------- Un cabinet crédible ----------
 
+def test_reports_show_a_clinical_exam(cabinet, pays):
+    """Section « examen clinique » (13.1f2b2) visible dans la démo : des consultations la remplissent, dans la langue
+    du cabinet, et une porte le poids mesuré."""
+    with SessionLocal() as db:
+        examens = [c.compte_rendu for c in db.query(Consultation) if (c.compte_rendu or {}).get("examen_clinique")]
+    assert len(examens) >= 2
+    assert all(hebreu(" ".join(cr["examen_clinique"])) == (pays == "IL") for cr in examens)
+    assert any((cr.get("mesures") or {}).get("poids_kg") for cr in examens)
+
+
 def test_a_busy_practice_is_created(cabinet):
     assert compter(Patient, Patient.archived_at.is_(None)) >= 15
     assert compter(Patient, Patient.archived_at.is_not(None)) == 1  # un patient parti (archivé)

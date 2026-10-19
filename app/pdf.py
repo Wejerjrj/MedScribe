@@ -344,6 +344,14 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
             story += [_p(t("pdf.antecedents", langue), h2), _p(cr["historique_medical"], body)]
         story.append(_p(t("pdf.symptomes", langue), h2))
         story += [_p(f"• {s}", body) for s in cr["symptomes"]] or [_p(t("pdf.non_specifie", langue), body)]
+        # Examen clinique (13.1f2b) : absent des comptes-rendus d'avant, donc pas de section vide pour eux.
+        mesures = cr.get("mesures") or {}
+        examen = [f"• {s}" for s in cr.get("examen_clinique") or []] + [
+            t(cle, langue, **{var: f"{v:g}"})
+            for cle, var, v in (("pdf.poids", "poids", mesures.get("poids_kg")),
+                                ("pdf.taille", "taille", mesures.get("taille_cm"))) if isinstance(v, int | float)]
+        if examen:
+            story += [_p(t("pdf.examen_clinique", langue), h2), *(_p(x, body) for x in examen)]
         story += [_p(t("pdf.diagnostic", langue), h2), _p(cr["diagnostic_presume"], body)]
         # Ajouts datés après validation : à la suite, sans toucher au texte validé (pas sur l'ordonnance, déjà remise).
         if c.complements:

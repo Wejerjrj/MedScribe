@@ -60,6 +60,8 @@ class Settings(BaseSettings):
 
     # IA locale : transcription (faster-whisper)
     whisper_model: str = "small"
+    # Langue de chaque passage de l'écoute en direct (13.1f1e1) : petit modèle rapide (turbo : 12 s par passage).
+    whisper_model_langue: str = "Systran/faster-whisper-base"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
     whisper_language: str = ""

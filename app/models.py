@@ -196,6 +196,8 @@ class FluxAudio(Base):
     notes: Mapped[list | None] = mapped_column(EncryptedJSON)
     notes_coupes: Mapped[list | None] = mapped_column(EncryptedJSON)
     notes_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Langues (13.1f1e1, app/flux.py) : celles entendues sûrement dans cette consultation et celle du dernier passage.
+    langues: Mapped[dict | None] = mapped_column(EncryptedJSON)
 
     consultation: Mapped[Consultation] = relationship(back_populates="flux")
     paquets: Mapped[list["PaquetAudio"]] = relationship(back_populates="flux", cascade="all, delete-orphan")

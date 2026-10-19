@@ -109,6 +109,15 @@ Ce que fait l'application, et où :
   Navigateur (13.1d2) : `listeNotes(notes)` (un `<details>` par point, phrase entendue en `dir="auto"`), section
   `notes-direct` sous l'enregistreur (`afficherNotes`, réponse des paquets et de la reprise), résumé replié sur le
   bandeau « interrompue » ; aperçu : étape `ecoute_notes`.
+  Langues (13.1f1e1) : la langue de CHAQUE passage (VAD) est reconnue par un petit modèle (`WHISPER_MODEL_LANGUE`,
+  `base` : 0,9 s par passage ; turbo en met 12, Whisper lit toujours 30 s), `llm.langues_probables`, choisie parmi
+  `flux.langues_attendues` (patient, médecin, hébreu) + langues entendues sûrement (2 passages sûrs à 90 % d'au
+  moins 3 s : UN seul a déjà ajouté l'arabe à tort pour toute une heure d'hébreu ; `flux_audio.langues`, avec la
+  langue du dernier passage) ; peu sûr → langue du passage d'avant (`flux.choisir_langues`). Régler ces seuils sur
+  de VRAIS passages du serveur (vraie chaîne `flux`), jamais sur les passages de synthèse seuls. Une seule langue →
+  le morceau entier en un appel, langue imposée ; plusieurs → un appel par langue (passages mis bout à bout) et
+  chaque mot remis à sa place (`transcrire_audio(..., mots=True)`). Dans les tests, remplacer AUSSI
+  `llm.langues_probables`.
   Fin (13.1e) : compte-rendu en UNE requête sur toute la transcription, envoyée en continu (`_ask_claude(en_continu=
   True)`, plafond `EXTRACTION_MAX_TOKENS` = 64 000 : le SDK refuse plus de ~21 000 sans continu) ; coupée → refaite
   une fois en effort `medium`. Transcription d'1 h ≤ `schemas.TRANSCRIPTION_MAX` (120 000 caractères) partout.

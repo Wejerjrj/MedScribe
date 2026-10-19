@@ -661,6 +661,23 @@ def _get_whisper():
     return _whisper_model
 
 
+_modele_langue = None
+
+
+def _get_whisper_langue():
+    """Petit modèle qui ne sert qu'à reconnaître la langue de chaque passage (étape 13.1f1e1 : `base`, 0,9 s par
+    passage sur le PC du propriétaire, contre 12 s pour turbo)."""
+    global _modele_langue
+    with _whisper_lock:
+        if _modele_langue is None:
+            from faster_whisper import WhisperModel
+            s = get_settings()
+            log.info("Chargement du modèle de langue '%s'...", s.whisper_model_langue)
+            _modele_langue = WhisperModel(s.whisper_model_langue, device=s.whisper_device,
+                                          compute_type=s.whisper_compute_type)
+    return _modele_langue
+
+
 def _cut(value, limit: int):
     return value[:limit] if isinstance(value, str) else value
 
@@ -766,11 +783,12 @@ class Transcription(NamedTuple):
     texte: str
     langue: str | None
     probabilite: float  # confiance de Whisper dans la langue détectée (1 si elle est imposée par la configuration)
+    mots: tuple = ()  # (début s, fin s, mot) si demandés : pour remettre chaque mot à la place de son passage
 
 
-def _whisper(source):
+def _whisper(source, langue: str | None = None, mots: bool = False):
     """Whisper EN LOCAL sur un fichier ou un audio déjà décodé (16 kHz) ; rien ne quitte la machine. Un seul calcul à
-    la fois (`_inference_lock`)."""
+    la fois (`_inference_lock`). `langue` : imposée (sinon celle de la configuration, sinon détectée)."""
     settings = get_settings()
     try:
         model = _get_whisper()
@@ -778,7 +796,7 @@ def _whisper(source):
         log.exception("Chargement de Whisper impossible.")
         raise LLMError(traduire("serveur.whisper_indisponible"), status=503) from e
 
-    language = settings.whisper_language.strip() or None
+    language = langue or settings.whisper_language.strip() or None
     prompt = settings.whisper_initial_prompt.strip() or (HEBREW_MEDICAL_HINT if language == "he" else None)
     try:
         with _inference_lock:
@@ -789,12 +807,16 @@ def _whisper(source):
                 initial_prompt=prompt,
                 condition_on_previous_text=False,
                 vad_filter=True,
+                word_timestamps=mots,  # +2 % de temps seulement (mesuré le 19/10)
             )
+            segments = list(segments)
             text = " ".join(seg.text.strip() for seg in segments).strip()
+            horodates = tuple((float(w.start), float(w.end), w.word) for seg in segments for w in (seg.words or ())
+                              ) if mots else ()
     except Exception as e:
         log.exception("La transcription locale a échoué.")
         raise LLMError(traduire("serveur.audio_illisible"), status=422) from e
-    return text, info
+    return text, info, horodates
 
 
 def transcrire(path: str) -> str:
@@ -802,17 +824,39 @@ def transcrire(path: str) -> str:
     if get_settings().llm_backend == "stub":
         return "[Mode démo] Ouvre l'agenda."
     log.info("Début de la transcription locale avec Faster-Whisper...")
-    text, info = _whisper(path)
+    text, info, _ = _whisper(path)
     log.info("Langue de l'audio : %s", info.language)
     log.info("Transcription terminée : %d caractères extraits.", len(text))
     return text
 
 
-def transcrire_audio(audio) -> Transcription:
-    """Morceau d'une consultation écoutée en direct (étape 13.1b, app/flux.py), déjà décodé : langue détectée sur CE
-    morceau ; une probabilité basse signale un morceau qui mêle sans doute deux langues (mesuré en 13.1a)."""
-    text, info = _whisper(audio)
-    return Transcription(text, info.language, info.language_probability)
+def transcrire_audio(audio, langue: str | None = None, mots: bool = False) -> Transcription:
+    """Morceau d'une consultation écoutée en direct (étape 13.1b, app/flux.py), déjà décodé, dans la `langue`
+    reconnue passage par passage (13.1f1e1) ; `mots` : chaque mot avec ses horaires dans ce morceau."""
+    text, info, horodates = _whisper(audio, langue, mots)
+    return Transcription(text, info.language, info.language_probability, horodates)
+
+
+def langues_probables(audio) -> dict[str, float]:
+    """Probabilité de chaque langue pour UN passage (audio 16 kHz), par le petit modèle de langue. Whisper lit
+    toujours une fenêtre de 30 s : le passage est complété par du silence (ou coupé à 30 s)."""
+    try:
+        model = _get_whisper_langue()
+    except Exception as e:
+        log.exception("Chargement du modèle de langue impossible.")
+        raise LLMError(traduire("serveur.whisper_indisponible"), status=503) from e
+    import numpy as np
+
+    try:
+        with _inference_lock:
+            fenetre = model.feature_extractor.nb_max_frames
+            traits = model.feature_extractor(audio)[:, :fenetre]
+            traits = np.pad(traits, ((0, 0), (0, fenetre - traits.shape[-1])))
+            resultats = model.model.detect_language(model.encode(traits))[0]
+    except Exception as e:
+        log.exception("La reconnaissance de la langue a échoué.")
+        raise LLMError(traduire("serveur.audio_illisible"), status=422) from e
+    return {jeton[2:-2]: float(p) for jeton, p in resultats}  # « <|he|> » → « he »
 
 
 # ---------- Documents médicaux reçus (étape 11.10) ----------

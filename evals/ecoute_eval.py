@@ -627,6 +627,12 @@ def choisir_whisper(modele: str | None):
         llm._whisper_model = None
 
 
+def etiquette_son(modele: str) -> str:
+    """Nom d'une façon de transcrire dans la comparaison : depuis 13.1f1e1, le modèle ET celui qui reconnaît la langue
+    de chaque passage (les écoutes d'avant, une langue par paquet, gardent le seul nom du modèle)."""
+    return f"{modele} + langue {get_settings().whisper_model_langue.split('/')[-1]}"
+
+
 def fichier_son(modele: str) -> Path:
     """Les écoutes gardées d'un modèle de Whisper (transcriptions, tours, durées), relues par `comparer`."""
     return HERE / f"ecoute_son_{re.sub(r'[^A-Za-z0-9.-]+', '-', modele)}.json"
@@ -835,10 +841,11 @@ if __name__ == "__main__":
             rapport = rapport_son(mesures)
         choisis = [sc for sc in choisis if sc["id"] in ecoutes]
         if not args.audio and args.bruit is None:  # même son pour tous les modèles : comparable (--comparer)
-            f = fichier_son(modele_whisper)
+            f = fichier_son(etiquette_son(modele_whisper))
             gardees = json.loads(f.read_text(encoding="utf-8"))["ecoutes"] if f.exists() else []
             gardees = [e for e in gardees if e["id"] not in ecoutes] + list(ecoutes.values())  # --only : on complète
-            f.write_text(json.dumps({"whisper": modele_whisper, "ecoutes": gardees}, ensure_ascii=False, indent=2),
+            f.write_text(json.dumps({"whisper": etiquette_son(modele_whisper), "ecoutes": gardees}, ensure_ascii=False,
+                                    indent=2),
                          encoding="utf-8")
             f.with_suffix(".md").write_text(rapport, encoding="utf-8")
         (HERE / "ecoute_son_rapport.md").write_text(rapport, encoding="utf-8")

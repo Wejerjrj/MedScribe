@@ -94,8 +94,9 @@ def heure_en_direct(monkeypatch):
     restants = list(blocs)
     monkeypatch.setattr(flux, "_decoder", decoder_factice)
     monkeypatch.setattr(flux, "_paroles", lambda audio: [(a, b) for a, b, _ in runs(np.where(audio != 0, 1.0, 0.0))])
-    monkeypatch.setattr(llm, "transcrire_audio", lambda audio: llm.Transcription(
+    monkeypatch.setattr(llm, "transcrire_audio", lambda audio, langue=None, mots=False: llm.Transcription(
         " ".join(restants.pop(0) for _ in runs(np.round(audio, 4))), "he", 0.99))
+    monkeypatch.setattr(llm, "langues_probables", lambda audio: {"he": 1.0})
     return len(blocs)
 
 

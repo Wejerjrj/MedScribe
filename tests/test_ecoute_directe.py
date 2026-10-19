@@ -15,7 +15,7 @@ import pytest
 from app import flux, llm
 from app.brouillon import expirer_si_bloquee
 from app.database import SessionLocal
-from app.models import Consultation, FluxAudio, PaquetAudio
+from app.models import Consultation, FluxAudio, PaquetAudio, Patient
 from tests.conftest import CONSENTEMENT, make_doctor
 
 TAUX = flux.TAUX
@@ -59,15 +59,21 @@ def runs(audio: np.ndarray) -> list[tuple[int, int, float]]:
 class FauxWhisper:
     def __init__(self):
         self.appels: list[np.ndarray] = []
-        self.probabilite = 0.99
+        self.langues_demandees: list[str | None] = []
+        self.langue_de: dict[int, str] = {}  # mot k → langue reconnue de son passage (hébreu sinon)
         self.panne = False
 
-    def __call__(self, audio: np.ndarray) -> llm.Transcription:
+    def __call__(self, audio: np.ndarray, langue: str | None = None, mots: bool = False) -> llm.Transcription:
         if self.panne:
             raise llm.LLMError("Whisper indisponible", status=503)
         self.appels.append(audio)
-        mots = [f"parole{round(v * 100)}" for _, _, v in runs(np.round(audio, 4))]
-        return llm.Transcription(" ".join(mots), "he", self.probabilite)
+        self.langues_demandees.append(langue)
+        trouves = [(a / TAUX, b / TAUX, f" parole{round(v * 100)}") for a, b, v in runs(np.round(audio, 4))]
+        return llm.Transcription("".join(m for _, _, m in trouves).strip(), langue, 1.0,
+                                 tuple(trouves) if mots else ())
+
+    def probables(self, audio: np.ndarray) -> dict[str, float]:
+        return {self.langue_de.get(round(float(np.max(np.abs(audio))) * 100), "he"): 0.99}
 
 
 @pytest.fixture
@@ -76,6 +82,7 @@ def whisper(monkeypatch, fake_llm):
     monkeypatch.setattr(flux, "_decoder", decoder_factice)
     monkeypatch.setattr(flux, "_paroles", lambda audio: [(a, b) for a, b, _ in runs(np.where(audio != 0, 1.0, 0.0))])
     monkeypatch.setattr(llm, "transcrire_audio", w)
+    monkeypatch.setattr(llm, "langues_probables", w.probables)
     return w
 
 
@@ -257,12 +264,24 @@ def test_silence_only_rounds_do_not_call_whisper(client, auth, direct, whisper):
     assert whisper.appels == []
 
 
-def test_mixed_language_chunk_is_transcribed_passage_by_passage(client, auth, direct, whisper):
-    whisper.probabilite = 0.6  # morceau qui mêle sans doute deux langues
+def test_mixed_language_chunk_one_whisper_call_per_language(client, auth, patient, direct, whisper):
+    """13.1f1e1 : la phrase russe du patient au milieu de l'hébreu est transcrite en russe, à sa place."""
+    with SessionLocal() as db:
+        db.get(Patient, patient["id"]).langue_messages = "ru"  # langue attendue : celle de ses messages
+        db.commit()
+    whisper.langue_de = {2: "ru"}
+    envoyer(client, auth, direct["id"], 0, webm([1, 0, 2, 0, 3, 0, 0]))
+    assert transcription(direct["id"]).split() == ["parole1", "parole2", "parole3"]
+    assert whisper.langues_demandees == ["he", "ru"]  # un appel par langue, pas un par passage
+    assert [len(a) // TAUX for a in whisper.appels] == [2, 1]  # seulement les passages de cette langue
+    with SessionLocal() as db:
+        assert db.query(FluxAudio).one().langues == {"entendues": [], "sures": {}, "derniere": "he"}
+
+
+def test_one_language_chunk_is_one_call_with_that_language(client, auth, direct, whisper):
     envoyer(client, auth, direct["id"], 0, webm([1, 0, 2, 0, 0]))
     assert transcription(direct["id"]).split() == ["parole1", "parole2"]
-    # Une fois le morceau entier, puis une fois par passage de parole.
-    assert [len(a) // TAUX for a in whisper.appels] == [4, 1, 1]
+    assert whisper.langues_demandees == ["he"] and [len(a) // TAUX for a in whisper.appels] == [4]  # le dernier Cluster attend
 
 
 def test_whisper_failure_keeps_the_audio_for_the_next_round(client, auth, direct, whisper):
@@ -551,7 +570,7 @@ def test_real_opus_stream_cut_anywhere_loses_nothing(client, auth, direct, fake_
     octets, _ = vrai_webm(12)
     entendu = []
 
-    def whisper(audio):
+    def whisper(audio, langue=None, mots=False):
         entendu.append(audio)
         return llm.Transcription("mot", "he", 0.99)
 
@@ -561,6 +580,7 @@ def test_real_opus_stream_cut_anywhere_loses_nothing(client, auth, direct, fake_
 
     monkeypatch.setattr(flux, "_paroles", paroles)
     monkeypatch.setattr(llm, "transcrire_audio", whisper)
+    monkeypatch.setattr(llm, "langues_probables", lambda audio: {"he": 1.0})
     taille = len(octets) // 5
     for n, p in enumerate(decouper(octets, [taille - 7, taille + 13, taille, taille - 31])):
         assert envoyer(client, auth, direct["id"], n, p).status_code == 202

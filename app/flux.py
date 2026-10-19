@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app import llm
 from app.config import get_settings
 from app.i18n import ErreurApi
-from app.models import Consultation, FluxAudio, PaquetAudio, utcnow
+from app.models import Consultation, Doctor, FluxAudio, PaquetAudio, utcnow
 
 log = logging.getLogger("medscribe.flux")
 
@@ -33,7 +33,14 @@ CLUSTER = b"\x1f\x43\xb6\x75"
 TIMECODE = 0xE7  # premier élément d'un Cluster
 SILENCE_FIN = int(0.6 * TAUX)  # audio qui finit par au moins ce silence : tout se transcrit
 RESTE_MAX = 90 * TAUX  # parole continue sans le moindre silence : on coupe quand même
-SEUIL_LANGUE = 0.9  # en dessous : morceau qui mêle sans doute deux langues (13.1a), transcrit passage par passage
+# Langue de chaque passage (13.1f1e1), réglages choisis sur 1 096 VRAIS passages du serveur (vrai son des 8 scénarios,
+# heure en hébreu comprise) : 1 094 justes. Une seule détection sûre ne suffit pas : `base` est parfois sûr à 99 %
+# qu'un passage d'hébreu de 2 à 3 s est de l'arabe (avec UN passage : l'arabe ajouté, 56 passages sur 715 faux).
+SEUIL_SURE = 0.9  # en dessous (parmi les langues possibles) : le passage prend la langue de celui d'avant
+SEUIL_ENTENDUE = 0.9  # langue non attendue mais reconnue aussi sûrement…
+DUREE_ENTENDUE = 3 * TAUX  # …sur un passage d'au moins 3 s (aucune fausse détection sûre mesurée au-delà)…
+FOIS_ENTENDUE = 2  # …et deux fois : possible pour le reste de la consultation
+JOINT = int(0.3 * TAUX)  # silence entre les passages d'une même langue transcrits ensemble
 PAQUET_MAX = 400  # numéros de paquet d'un enregistrement (400 × 30 s ≈ 3 h 20)
 SEGMENT_MAX = 50  # enregistreurs d'une même consultation (reprises après une coupure, 13.1c)
 DUREE_PAQUET_MAX_MS = 10 * 60 * 1000  # durée annoncée d'un paquet (~30 s d'habitude) : au-delà, valeur absurde
@@ -107,17 +114,68 @@ def point_de_coupe(paroles: list[tuple[int, int]], n: int, fin: bool) -> int:
     return n if n >= RESTE_MAX else 0
 
 
-def transcrire_passage(audio: np.ndarray, paroles: list[tuple[int, int]]) -> str:
-    """Langue détectée sur le morceau ; s'il en mêle sans doute deux, chaque passage est retranscrit seul (plus lent,
-    seulement pour ces morceaux-là). Pas de parole : Whisper n'est pas appelé."""
+# ---------- Langues ----------
+
+def langues_attendues(medecin, patient) -> list[str]:
+    """Langues dans lesquelles la consultation peut se dérouler : celle des messages du patient, celle du médecin,
+    l'hébreu (Israël). Une autre langue n'est retenue que si elle est entendue sûrement (`choisir_langues`)."""
+    return list(dict.fromkeys(x for x in (patient.langue_messages, medecin.langue, "he") if x))
+
+
+def choisir_langues(probas: list[dict[str, float]], durees: list[int], attendues: list[str], etat: dict) -> list[str]:
+    """Langue de chaque passage, choisie parmi les langues possibles (jamais l'arabe pour un passage d'hébreu mal
+    reconnu, 13.1f1c). `etat` (gardé sur `flux_audio`, mis à jour) : langues entendues sûrement, passages sûrs de
+    celles qui ne le sont pas encore, langue du dernier passage, d'un paquet à l'autre."""
+    entendues = list(etat.get("entendues", []))
+    sures = dict(etat.get("sures", {}))
+    derniere = etat.get("derniere")
+    choix = []
+    for p, duree in zip(probas, durees, strict=True):
+        libre = max(p, key=p.get)
+        if p[libre] >= SEUIL_ENTENDUE and duree >= DUREE_ENTENDUE and libre not in attendues + entendues:
+            sures[libre] = sures.get(libre, 0) + 1
+            if sures[libre] >= FOIS_ENTENDUE:
+                entendues.append(libre)
+                log.info("Langue entendue dans la consultation : %s.", libre)
+        possibles = list(dict.fromkeys(attendues + entendues))
+        langue = max(possibles, key=lambda x: p.get(x, 0))
+        total = sum(p.get(x, 0) for x in possibles)
+        if derniere and (not total or p.get(langue, 0) / total < SEUIL_SURE):
+            langue = derniere  # « כן », « Да » : trop court pour être sûr, c'est la même personne qui continue
+        choix.append(langue)
+        derniere = langue
+    etat.update(entendues=entendues, sures=sures, derniere=derniere)
+    return choix
+
+
+def transcrire_passage(audio: np.ndarray, paroles: list[tuple[int, int]], attendues: list[str], etat: dict) -> str:
+    """La langue de chaque passage d'abord (petit modèle), puis UN appel de Whisper par langue, langue imposée : le
+    morceau entier s'il n'y en a qu'une (cas courant), sinon les passages de chaque langue mis bout à bout, et chaque
+    mot remis à la place de son passage (horaires de Whisper). Pas de parole : Whisper n'est pas appelé."""
     if not paroles:
         return ""
-    t = llm.transcrire_audio(audio)
-    if t.probabilite >= SEUIL_LANGUE or len(paroles) < 2:
-        return t.texte
-    log.info("Morceau qui mêle sans doute plusieurs langues (%.2f) : transcription passage par passage.",
-             t.probabilite)
-    return " ".join(x for x in (llm.transcrire_audio(audio[a:b]).texte for a, b in paroles) if x)
+    langues = choisir_langues([llm.langues_probables(audio[a:b]) for a, b in paroles],
+                              [b - a for a, b in paroles], attendues, etat)
+    if len(set(langues)) == 1:
+        return llm.transcrire_audio(audio, langues[0]).texte
+    log.info("Morceau en plusieurs langues (%s) : un appel par langue.", ", ".join(dict.fromkeys(langues)))
+    textes: list[list[str]] = [[] for _ in paroles]
+    joint = np.zeros(JOINT, np.float32)
+    for langue in dict.fromkeys(langues):
+        lesquels = [i for i, x in enumerate(langues) if x == langue]
+        morceaux, places, debut = [], [], 0  # places : (début, fin) de chaque passage dans l'audio mis bout à bout
+        for i in lesquels:
+            a, b = paroles[i]
+            morceaux += [audio[a:b], joint]
+            places.append((debut, debut + b - a))
+            debut += b - a + JOINT
+        t = llm.transcrire_audio(np.concatenate(morceaux), langue, mots=True)
+        for debut_s, fin_s, mot in t.mots:
+            milieu = (debut_s + fin_s) / 2 * TAUX
+            k = min(range(len(places)), key=lambda j: 0 if places[j][0] <= milieu < places[j][1]
+                    else min(abs(milieu - places[j][0]), abs(milieu - places[j][1])))
+            textes[lesquels[k]].append(mot)
+    return " ".join(x for x in ("".join(m).strip() for m in textes) if x)
 
 
 def _vers_octets(audio: np.ndarray) -> bytes | None:
@@ -244,7 +302,10 @@ def _tour(db: Session, c: Consultation, f: FluxAudio) -> bool:
     audio = np.concatenate([_depuis_octets(f.audio), nouveau])
     paroles = _paroles(audio) if len(audio) else []
     coupe = point_de_coupe(paroles, len(audio), fini)
-    texte = transcrire_passage(audio[:coupe], [(a, min(b, coupe)) for a, b in paroles if a < coupe])
+    etat = dict(f.langues or {})
+    texte = transcrire_passage(audio[:coupe], [(a, min(b, coupe)) for a, b in paroles if a < coupe],
+                               langues_attendues(db.get(Doctor, c.patient.doctor_id), c.patient), etat)
+    f.langues = etat or None
     if texte:
         c.transcription = f"{c.transcription} {texte}" if c.transcription else texte
     f.audio = _vers_octets(audio[coupe:])

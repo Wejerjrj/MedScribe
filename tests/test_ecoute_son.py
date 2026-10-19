@@ -121,8 +121,9 @@ def paroles_par_energie(audio: np.ndarray) -> list[tuple[int, int]]:
 def faux_whisper(monkeypatch):
     """Un mot par passage de parole : on compte à la fin si un passage a été perdu ou transcrit deux fois."""
     monkeypatch.setattr(flux, "_paroles", paroles_par_energie)
-    monkeypatch.setattr(llm, "transcrire_audio",
-                        lambda audio: llm.Transcription(" ".join("mot" for _ in paroles_par_energie(audio)), "fr", 1.0))
+    monkeypatch.setattr(llm, "transcrire_audio", lambda audio, langue=None, mots=False: llm.Transcription(
+        " ".join("mot" for _ in paroles_par_energie(audio)), "fr", 1.0))
+    monkeypatch.setattr(llm, "langues_probables", lambda audio: {"fr": 1.0})
 
 
 def rafales(n: int) -> np.ndarray:
@@ -253,6 +254,9 @@ def test_whisper_model_is_chosen_for_the_run_then_restored(monkeypatch):
         assert s.whisper_model == "ivrit-ai/whisper-large-v3-turbo-ct2" and llm._whisper_model is None
     assert s.whisper_model == avant and llm._whisper_model is None
     assert ev.fichier_son("ivrit-ai/whisper-large-v3-turbo-ct2").name == "ecoute_son_ivrit-ai-whisper-large-v3-turbo-ct2.json"
+    # 13.1f1e1 : la langue reconnue passage par passage fait partie du nom (les écoutes d'avant ne sont pas écrasées).
+    assert ev.etiquette_son("small") == "small + langue faster-whisper-base"
+    assert ev.fichier_son(ev.etiquette_son("small")).name == "ecoute_son_small-langue-faster-whisper-base.json"
 
 
 def test_facts_heard_word_for_word_and_letters_of_a_language_never_spoken():

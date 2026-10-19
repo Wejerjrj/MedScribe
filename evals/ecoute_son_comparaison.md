@@ -6,6 +6,7 @@ Même son (voix de synthèse de Windows, paquets WebM de 30 s, vraie chaîne du 
 |---|---|---|---|---|---|---|---|---|
 | deepdml/faster-whisper-large-v3-turbo-ct2 | 7 | 34 min | 0.63 | 34 s ❌ | 16 % | 37/93 | 20 · 1 | aucun |
 | ivrit-ai/whisper-large-v3-turbo-ct2 | 7 | 34 min | 0.78 | 175 s ❌ | 33 % | 32/93 | 28 · 1 | arabe, anglais |
+| small + langue faster-whisper-base | 7 | 34 min | 0.45 | 27 s ✅ | 20 % | 23/93 | 38 · 6 | aucun |
 | small | 7 | 34 min | 0.39 | 68 s ❌ | 21 % | 21/93 | 36 · 9 | russe-hebreu |
 
 Mots mal entendus, scénario par scénario (et le tour le plus long) :
@@ -14,4 +15,5 @@ Mots mal entendus, scénario par scénario (et le tour le plus long) :
 |---|---|---|---|---|---|---|---|
 | deepdml/faster-whisper-large-v3-turbo-ct2 | 10 % · 32 s | 40 % · 34 s | 13 % · 34 s | 15 % · 34 s | 24 % · 32 s | 1 % · 27 s | 12 % · 19 s |
 | ivrit-ai/whisper-large-v3-turbo-ct2 | 5 % · 35 s | 38 % · 33 s | 13 % · 33 s | 12 % · 38 s | 100 % · 175 s | 44 % · 30 s | 10 % · 33 s |
+| small + langue faster-whisper-base | 18 % · 23 s | 22 % · 20 s | 19 % · 27 s | 27 % · 24 s | 36 % · 18 s | 4 % · 17 s | 23 % · 21 s |
 | small | 18 % · 14 s | 31 % · 48 s | 18 % · 68 s | 25 % · 50 s | 35 % · 24 s | 4 % · 11 s | 24 % · 10 s |

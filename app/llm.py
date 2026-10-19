@@ -312,7 +312,7 @@ def _arguments_invalides(nom: str, args, schemas: dict | None = None) -> str | N
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.14"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.15"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 
 # Mots donnés à Whisper avant chaque passage, dans la langue où il est transcrit (étape 13.1f1e3 ; avant : en hébreu
@@ -474,6 +474,16 @@ OUTPUT RULES
 - "symptomes": only symptoms the patient actually reports having. A symptom the patient denies or that the doctor
   rules out ("pas de fièvre", "no nausea", "Des nausées ? Non") is NEVER listed in "symptomes", not even worded as
   "absence de fièvre". If such a negative finding matters, mention it in "motif_consultation" instead.
+- "examen_clinique": what the doctor finds or measures TODAY during the visit, one finding per entry, with the
+  values exactly as said (blood pressure, pulse, temperature, oxygen saturation, weight, auscultation, palpation,
+  throat, ears, skin, an ECG or a strip test done in the office...). Never a number that was not said, never a finding
+  the doctor did not state. A normal finding stated by the doctor ("le ventre est souple", "lungs are clear") is a
+  finding. What the patient reports belongs to "symptomes"; exams to be done later belong to "examens_a_realiser".
+  Empty list if the doctor examines nothing aloud.
+- "mesures": the weight in kg ("poids_kg") and the height in cm ("taille_cm") measured TODAY in the office, as
+  numbers; null when not measured today. A weight or height the patient only remembers or reports from before ("I
+  weighed 84 kg a month ago", "my scale at home says 88") is NOT a measure of today: null. These values update the
+  patient's permanent file when the doctor validates the report.
 - "diagnostic_presume": only if the doctor states or suggests one in the transcription, otherwise "{ns}".
 - The report covers TODAY'S visit only. Permanent information (allergies, past medical history, long-term
   treatments) belongs to the patient's file, which the doctor keeps separately. If such information is said and
@@ -483,7 +493,8 @@ OUTPUT RULES
   Each entry must name a specific drug (brand or molecule). Advice without a named product ("des pastilles pour la
   gorge", "un sirop", "une crème hydratante") goes in "recommandations_generales", not in "medicaments".
 - "extraits": proof of grounding. Give one entry for the motif (champ "motif"), one for the diagnostic if any
-  (champ "diagnostic"), one per drug (champ "medicament:<name>") and one per exam (champ "examen:<name>").
+  (champ "diagnostic"), one for the clinical exam if any (champ "examen_clinique", a phrase where the doctor
+  states a finding), one per drug (champ "medicament:<name>") and one per exam (champ "examen:<name>").
   Each "citation" is a short phrase COPIED WORD FOR WORD from the transcription, in its ORIGINAL language, never translated.
 
 SPEECH-TO-TEXT NOISE (CRITICAL)
@@ -521,6 +532,15 @@ class LLMExtraction(BaseModel):
 EXTRACTION_SCHEMA = anthropic.transform_schema(LLMExtraction)
 EXTRACTION_SCHEMA["required"] = [*EXTRACTION_SCHEMA["required"], "langue_transcription"]
 EXTRACTION_SCHEMA["properties"]["langue_transcription"].pop("description", None)  # « {default: } » : sans objet ici
+# Examen clinique et mesures (13.1f2b) : facultatifs pour les anciens comptes-rendus, mais toujours remplis par l'IA
+# (liste vide, null) : sinon elle les oublie sans rien dire.
+for _nom, _champs in (("CompteRendu", ("examen_clinique", "mesures")), ("Mesures", ("poids_kg", "taille_cm"))):
+    _defn = EXTRACTION_SCHEMA["$defs"][_nom]
+    _defn["required"] = [*_defn.get("required", []), *(c for c in _champs if c not in _defn.get("required", []))]
+    for _c in _champs:
+        _defn["properties"][_c].pop("default", None)
+        if _nom == "Mesures":
+            _defn["properties"][_c].pop("description", None)  # « {default: None} »
 
 
 class LLMError(Exception):
@@ -610,6 +630,11 @@ def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
     diagnostic = _norm(ex.compte_rendu.diagnostic_presume)
     if diagnostic not in _non_specifies() and not any(e.champ.strip().casefold() == "diagnostic" for e in ex.extraits):
         warnings.append(traduire("serveur.alerte_diagnostic_sans_citation"))
+    # Examen clinique (13.1f2b) : une phrase du médecin le prouve, et aucun chiffre n'est inventé (tension, poids...).
+    if ex.compte_rendu.examen_clinique and not any(e.champ.strip().casefold() == "examen_clinique"
+                                                   for e in ex.extraits):
+        warnings.append(traduire("serveur.alerte_examen_sans_citation"))
+    warnings += [traduire("serveur.alerte_chiffre_examen_non_dit", chiffre=x) for x in chiffres_non_dits(ex)]
     for m in ex.ordonnance.medicaments:
         entendu = medicament_entendu(ex, m.nom)
         if not est_medicament_valide(m.nom, pays):
@@ -629,6 +654,25 @@ def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
             warnings.append(traduire("serveur.alerte_doublon_molecule", molecule=d.molecule, noms=doublons.noms_lies(d),
                                      total=doublons.ecrire_dose(d.total_mg, langue_courante.get())))
     return warnings
+
+
+def _nombres(texte: str) -> list[float]:
+    return [float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", texte or "")]
+
+
+def chiffres_non_dits(ex: Extraction) -> list[str]:
+    """Nombres de l'examen clinique et des mesures absents de la transcription (« 37,8 » = « 37.8 » ; une taille de
+    176 cm peut avoir été dite « 1,76 »). Les petits entiers sont ignorés : souvent dits en lettres (« deux bruits »)."""
+    dits = set(_nombres(ex.transcription))
+    m = ex.compte_rendu.mesures
+    ecrits = [*(x for e in ex.compte_rendu.examen_clinique for x in _nombres(e)),
+              *(x for x in (m.poids_kg, m.taille_cm) if x is not None)]
+    absents = []
+    for x in ecrits:
+        dit = x in dits or (x == m.taille_cm and round(x / 100, 2) in dits)
+        if not dit and (x != int(x) or x >= 10) and f"{x:g}" not in absents:
+            absents.append(f"{x:g}")
+    return absents
 
 
 def medicament_entendu(ex: Extraction, nom: str) -> bool:
@@ -732,8 +776,14 @@ def _clamp(data: dict) -> None:
     if isinstance(cr, dict):
         for key, limit in (("motif_consultation", 2000), ("diagnostic_presume", 2000)):
             cr[key] = _cut(cr.get(key), limit)
-        if isinstance(cr.get("symptomes"), list):
-            cr["symptomes"] = cr["symptomes"][:50]
+        for key in ("symptomes", "examen_clinique"):
+            if isinstance(cr.get(key), list):
+                cr[key] = cr[key][:50]
+        if isinstance(cr.get("mesures"), dict):  # hors des bornes du dossier : oubliée, jamais tout le compte-rendu
+            for key, dans_les_bornes in (("poids_kg", lambda v: 0 < v <= 500), ("taille_cm", lambda v: 20 <= v <= 260)):
+                v = cr["mesures"].get(key)
+                if not isinstance(v, int | float) or isinstance(v, bool) or not dans_les_bornes(v):
+                    cr["mesures"][key] = None
     od = data.get("ordonnance")
     if isinstance(od, dict):
         od["recommandations_generales"] = _cut(od.get("recommandations_generales"), 4000)
@@ -1102,6 +1152,9 @@ def _resume_consultation(c) -> str:
         f"Consultation du {date} (n°{c.id})",
         f"Motif : {cr.get('motif_consultation') or 'non renseigné'}",
         f"Symptômes : {', '.join(cr.get('symptomes', [])) or 'aucun'}",
+        f"Examen clinique : {', '.join(cr.get('examen_clinique', [])) or 'aucun'}",
+        *(f"{nom} : {v:g} {unite}" for cle, nom, unite in (("poids_kg", "Poids", "kg"), ("taille_cm", "Taille", "cm"))
+          if isinstance(v := (cr.get("mesures") or {}).get(cle), int | float)),
         f"Diagnostic : {cr.get('diagnostic_presume') or 'non renseigné'}",
         f"Traitement : {traitements or 'aucun'}",
         f"Examens : {', '.join(od.get('examens_a_realiser', [])) or 'aucun'}",

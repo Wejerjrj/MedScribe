@@ -79,6 +79,10 @@ Ce que fait l'application, et où :
   `TEXTES` (hébreu en Israël, français en France, étape 12.11), phrase donnée à l'écran par `/api/config`,
   PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
+  Examen clinique (13.1f2b) : `compte_rendu.examen_clinique` (constatations dites par le médecin) et `mesures`
+  (`poids_kg`, `taille_cm` mesurés ce jour, sinon null) ; alertes `chiffres_non_dits` ; à la VALIDATION seulement,
+  poids / taille remplacent ceux du dossier (`_mesures_au_dossier`, choix du propriétaire) ; enregistrer un
+  compte-rendu reçu par `CompteRenduOut.a_enregistrer()` (jamais `exclude_none` : les mesures vides comptent).
   **Écoute en direct** (étape 13.1b, `app/flux.py`, tables `flux_audio` / `paquets_audio`) : consultation créée au
   clic « Démarrer » (`POST .../consultations/direct`, consentement vérifié là), paquets WebM de ~30 s
   (`/direct/paquets`, segment + numéro, renvoi ignoré), `/direct/fin` → brouillon par `extract_from_text` comme

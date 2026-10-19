@@ -32,18 +32,32 @@ class Medicament(BaseModel):
     posologie: str = Field(max_length=500)
 
 
+class Mesures(BaseModel):
+    """Poids et taille mesurés PENDANT la consultation (étape 13.1f2b) : à la validation, ils remplacent ceux du dossier
+    permanent (choix du propriétaire). Mêmes bornes que le dossier (`PatientIn`)."""
+    poids_kg: float | None = Field(default=None, gt=0, le=500)
+    taille_cm: float | None = Field(default=None, ge=20, le=260)
+
+
 class CompteRendu(BaseModel):
     """La consultation du jour uniquement : allergies, antécédents et traitements de fond sont dans le dossier
-    patient (étape 7.2)."""
+    patient (étape 7.2). `examen_clinique` et `mesures` (13.1f2b) : vides pour les comptes-rendus d'avant."""
     motif_consultation: str = Field(max_length=2000)
     symptomes: list[str] = Field(max_length=50)
+    examen_clinique: list[str] = Field(default_factory=list, max_length=50)
     diagnostic_presume: str = Field(max_length=2000)
+    mesures: Mesures = Field(default_factory=Mesures)
 
 
 class CompteRenduOut(CompteRendu):
     # Ancien champ « antécédents » des comptes-rendus d'avant l'étape 7.2 : conservé tel qu'il a été validé
     # (affichage, PDF), jamais rempli pour une nouvelle consultation.
     historique_medical: str | None = Field(default=None, max_length=4000)
+
+    def a_enregistrer(self) -> dict:
+        """Le compte-rendu tel qu'il est gardé : sans champ « antécédents » vide, mais avec les mesures vides (null)
+        comme les écrit l'IA (13.1f2b), pour que « rien n'a changé » se voie (12.5)."""
+        return self.model_dump(exclude={"historique_medical"} if self.historique_medical is None else None)
 
 
 class Ordonnance(BaseModel):
@@ -472,6 +486,12 @@ class VersionConsultation(BaseModel):
     transcription: str | None = None
 
 
+class MesureChangee(BaseModel):
+    champ: Literal["poids_kg", "taille_cm"]
+    avant: float | None
+    apres: float
+
+
 class ConsultationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -487,6 +507,8 @@ class ConsultationOut(BaseModel):
     complements: list[Complement] = Field(default_factory=list)
     consentement_id: int | None = None  # PDF de consentement (étape 11.4) : GET /api/fichiers/{id}
     langue_source: str | None = None  # langue parlée pendant la consultation (étape 11.9)
+    # Réponse de la validation seulement (13.1f2b) : poids / taille du dossier remplacés par ceux mesurés ce jour.
+    dossier_mis_a_jour: list[MesureChangee] = Field(default_factory=list)
     model: str
     prompt_version: str
 

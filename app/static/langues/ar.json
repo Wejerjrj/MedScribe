@@ -640,6 +640,8 @@
   "serveur.alerte_aucune_citation": "لم يقدّم الذكاء الاصطناعي أي اقتباس: راجع المحتوى كله بعناية.",
   "serveur.alerte_citation_introuvable": "لم يُعثر على الاقتباس في النص ({champ}).",
   "serveur.alerte_diagnostic_sans_citation": "تشخيص مرجّح بلا اقتباس: تحقّق من أنه ذُكر فعلًا أثناء الاستشارة.",
+  "serveur.alerte_examen_sans_citation": "فحص سريري بلا اقتباس: تحقّق من أن هذه النتائج ذُكرت فعلًا أثناء الاستشارة.",
+  "serveur.alerte_chiffre_examen_non_dit": "رقم في الفحص السريري لم يُسمع أثناء الاستشارة: {chiffre}. تحقّق من القيمة.",
   "serveur.alerte_doublon_molecule": "{molecule} مذكور مرتين في الوصفة: {noms}، حتى {total} يوميًا في المجموع. يُرجى التحقق من الجرعة وحذف أحدهما عند الحاجة.",
   "serveur.alerte_doublon_molecule_sans_total": "{molecule} مذكور مرتين في الوصفة: {noms}. يُرجى التحقق من الجرعة اليومية الإجمالية وحذف أحدهما عند الحاجة.",
   "serveur.alerte_medicament_hors_base": "لم يُعثر على الدواء «{nom}» في القاعدة الرسمية: تحقّق من الاسم (الإملاء، منتج غير مرخّص أو نصيحة دون اسم منتج).",

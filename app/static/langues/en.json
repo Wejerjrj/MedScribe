@@ -616,6 +616,8 @@
   "serveur.alerte_aucune_citation": "The AI gave no quotation: review all the content carefully.",
   "serveur.alerte_citation_introuvable": "Quotation not found in the transcript ({champ}).",
   "serveur.alerte_diagnostic_sans_citation": "Presumed diagnosis without a quotation: check that it was really mentioned during the consultation.",
+  "serveur.alerte_examen_sans_citation": "Clinical examination without a quotation: check that these findings were really stated during the consultation.",
+  "serveur.alerte_chiffre_examen_non_dit": "Clinical examination figure never heard during the consultation: {chiffre}. Check the value.",
   "serveur.alerte_doublon_molecule": "{molecule} appears twice on the prescription: {noms}, up to {total} per day in total. Check the dose and remove one of them if needed.",
   "serveur.alerte_doublon_molecule_sans_total": "{molecule} appears twice on the prescription: {noms}. Check the total daily dose and remove one of them if needed.",
   "serveur.alerte_medicament_hors_base": "Medicine “{nom}” not found in the official database: check the name (spelling, unlicensed product or advice without a product name).",

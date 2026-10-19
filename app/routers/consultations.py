@@ -329,7 +329,7 @@ def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depend
         if c.source != "manuel":  # ce qui a été dit et transcrit ne se réécrit pas ici
             raise ErreurApi(422, "serveur.transcription_non_modifiable")
         c.transcription = body.transcription  # notes du médecin (consultation sans enregistrement, étape 12.4)
-    c.compte_rendu = body.compte_rendu.model_dump(exclude_none=True)  # pas de champ « antécédents » vide
+    c.compte_rendu = body.compte_rendu.a_enregistrer()  # pas de champ « antécédents » vide
     c.ordonnance = body.ordonnance.model_dump()
     # La validation passe uniquement par POST /consultations/{id}/validate (verrouillage + mémoire patient).
     audit.log(db, doctor.id, "update", "consultation", c.id)
@@ -348,7 +348,7 @@ def modify_consultation(cid: int, body: ModificationIn, db: Session = Depends(ge
         raise ErreurApi(409, "serveur.modification_brouillon")
     if not body.compte_rendu.motif_consultation.strip():
         raise ErreurApi(422, "serveur.motif_requis")
-    compte_rendu = body.compte_rendu.model_dump(exclude_none=True)
+    compte_rendu = body.compte_rendu.a_enregistrer()
     ordonnance = body.ordonnance.model_dump()
     transcription = c.transcription if body.transcription is None else body.transcription
     if (compte_rendu, ordonnance, transcription) == (c.compte_rendu, c.ordonnance, c.transcription):
@@ -376,8 +376,26 @@ def validate_consultation(cid: int, db: Session = Depends(get_db), doctor: Docto
         raise ErreurApi(422, "serveur.motif_requis")
     c.status, c.validated_at = "validated", datetime.now(UTC)
     audit.log(db, doctor.id, "validate", "consultation", c.id)
+    changements = _mesures_au_dossier(db, doctor, c)
     db.commit()
+    c.dossier_mis_a_jour = changements  # pas une colonne : seulement dans cette réponse (le message du médecin)
     return c
+
+
+def _mesures_au_dossier(db: Session, doctor: Doctor, c: Consultation) -> list[dict]:
+    """Poids et taille mesurés pendant la consultation → dossier permanent, à la validation (13.1f2b, choix du
+    propriétaire : « l'IA met toute seule le poids et la taille », le médecin a pu les corriger dans le brouillon).
+    Jamais à une correction après validation (12.5) : elle remettrait le poids d'une ancienne consultation."""
+    mesures, p = (c.compte_rendu or {}).get("mesures") or {}, c.patient
+    changements = []
+    for champ in ("poids_kg", "taille_cm"):
+        valeur = mesures.get(champ)
+        if isinstance(valeur, int | float) and valeur != getattr(p, champ):
+            changements.append({"champ": champ, "avant": getattr(p, champ), "apres": valeur})
+            setattr(p, champ, valeur)
+    if changements:
+        audit.log(db, doctor.id, "dossier_mesures", "patient", p.id)
+    return changements
 
 
 def ajouter_complement(c: Consultation, texte: str) -> str | None:

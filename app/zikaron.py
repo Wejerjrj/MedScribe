@@ -135,6 +135,7 @@ def _texte_cherche(c: Consultation) -> str:
     """Ce que les mots de la recherche peuvent trouver (déchiffré seulement pour les consultations candidates)."""
     cr, od = c.compte_rendu or {}, c.ordonnance or {}
     parties = [cr.get("motif_consultation", ""), cr.get("diagnostic_presume", ""), *cr.get("symptomes", []),
+               *cr.get("examen_clinique", []),
                *(f"{m.get('nom', '')} {m.get('posologie', '')}" for m in od.get("medicaments", [])),
                *od.get("examens_a_realiser", []), od.get("recommandations_generales", ""),
                *(x.get("texte", "") for x in c.complements or [])]

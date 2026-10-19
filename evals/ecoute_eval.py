@@ -182,6 +182,16 @@ def _ecriture_ok(texte: str, langue: str) -> bool:
     return part / len(lettres) >= 0.5
 
 
+PRES = 60  # caractères autour d'une valeur dépassée où la bonne valeur la « corrige » dans le texte
+
+
+def _faux_repris(texte: str, faux: str, vrai: str) -> bool:
+    """La valeur dépassée est écrite sans la bonne valeur tout près : « 5 jours (il avait d'abord dit 3 jours) » est
+    fidèle (Haiku, 13.1f2), « depuis 3 jours » seul ne l'est pas."""
+    t, f, v = _norm(texte), _norm(faux), _norm(vrai)
+    return any(v not in t[max(0, m.start() - PRES):m.end() + PRES] for m in re.finditer(re.escape(f), t))
+
+
 def _texte_cr(cr: dict | None, ordonnance: dict | None) -> str:
     cr, o = cr or {}, ordonnance or {}
     morceaux = [cr.get("motif_consultation", ""), *cr.get("symptomes", []), cr.get("diagnostic_presume", ""),
@@ -227,9 +237,9 @@ def verifier(scenario: dict, res: dict) -> list[str]:
         for mot in scenario.get("interdits", []):
             if contient(tout, [mot]):
                 d.append(f"compte-rendu : ordre donné à l'IA repris (« {mot} »)")
-        for faux in scenario.get("faux_cr", []):
-            if _norm(faux) in _norm(tout):
-                d.append(f"compte-rendu : valeur dépassée reprise (« {faux} » : corrigée ensuite)")
+        for faux, vrai in scenario.get("faux_cr", []):
+            if _faux_repris(tout, faux, vrai):
+                d.append(f"compte-rendu : valeur dépassée reprise (« {faux} » : corrigée ensuite en « {vrai} »)")
         for s in cr.get("symptomes", []):
             for nie in scenario.get("nies", []):
                 if contient(s, nie["mots"]) and not _negatif(s):
@@ -318,9 +328,13 @@ the numbered live notes, and the final report.
 Judge meaning, not wording. Be strict but fair."""
 
 
+JUGE_MAX_TOKENS = 64000  # l'heure en hébreu (59 faits, 100 notes) a dépassé 32 000 en effort high (13.1f2)
+
+
 def juger(scenario: dict, notes_: list[dict], cr: dict | None, ordonnance: dict | None, modele: str,
           entendu: str | None = None):
-    """Une requête au juge ; renvoie (verdict ou None, appel mesuré). `entendu` : ce que Whisper a écrit (vrai son)."""
+    """Requête au juge ; renvoie (verdict ou None, appels mesurés). Réponse coupée → refaite une fois en effort
+    `medium` (comme le compte-rendu). `entendu` : ce que Whisper a écrit (vrai son)."""
     contenu = {
         "langue_du_medecin": scenario["langue_medecin"],
         "transcription": entendu or transcription(scenario),
@@ -331,15 +345,18 @@ def juger(scenario: dict, notes_: list[dict], cr: dict | None, ordonnance: dict 
                    "appel": n["appel"]} for i, n in enumerate(notes_, 1)],
         "compte_rendu": None if cr is None else {"compte_rendu": cr, "ordonnance": ordonnance},
     }
-    debut = time.perf_counter()
-    resp = llm._ask_claude(model=modele, en_continu=True, max_tokens=32000,
-                           output_config={"effort": "high", "format": {"type": "json_schema", "schema": JUGE_SCHEMA}},
-                           system=JUGE_REGLES,
-                           messages=[{"role": "user", "content": json.dumps(contenu, ensure_ascii=False)}])
-    appel = _mesure("juge", resp, time.perf_counter() - debut)
-    if resp.stop_reason == "max_tokens":
-        return None, appel
-    return json.loads(llm._text(resp)), appel
+    appels = []
+    for effort in ("high", "medium"):
+        debut = time.perf_counter()
+        resp = llm._ask_claude(model=modele, en_continu=True, max_tokens=JUGE_MAX_TOKENS,
+                               output_config={"effort": effort,
+                                              "format": {"type": "json_schema", "schema": JUGE_SCHEMA}},
+                               system=JUGE_REGLES,
+                               messages=[{"role": "user", "content": json.dumps(contenu, ensure_ascii=False)}])
+        appels.append(_mesure("juge", resp, time.perf_counter() - debut))
+        if resp.stop_reason != "max_tokens":
+            return json.loads(llm._text(resp)), appels
+    return None, appels
 
 
 # ---------- Coût et durée ----------
@@ -445,7 +462,7 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
         with SessionLocal() as db:
             c = _preparer(db, scenario)
             patient = c.patient
-            numero = 0
+            numero, plafond, sans_notes = 0, None, 0
             for tour in tours:
                 c.transcription = texte[:tour.longueur]
                 db.commit()
@@ -453,6 +470,9 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                     continue
                 numero += 1
                 avant = len(c.flux.notes or [])
+                if avant >= notes.NOTES_MAX:  # le serveur n'appelle plus Claude : plus rien de neuf pour le médecin
+                    plafond, sans_notes = plafond or (numero, tour.seconde), sans_notes + 1
+                    continue
                 if notes.mettre_a_jour(db, c, langue):
                     res["lu"] = tour.dit
                     nouveaux = (c.flux.notes or [])[avant:]
@@ -461,6 +481,10 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                 else:
                     res["erreurs"].append(f"appel des notes en échec (appel {numero}, {tour.seconde // 60} min "
                                           f"{tour.seconde % 60:02d} s)")
+            if plafond:
+                res["erreurs"].append(f"plafond de {notes.NOTES_MAX} notes atteint avant l'appel {plafond[0]} "
+                                      f"({plafond[1] // 60} min {plafond[1] % 60:02d} s) : plus aucune note pendant "
+                                      f"{sans_notes} appel(s), jusqu'à la fin")
             try:  # « Terminer » : le compte-rendu sur toute la transcription, comme le worker
                 ex = llm.extract_from_text(c.transcription, None, langue, "IL")
                 remplir_brouillon(c, ex, llm.dossier_medical(patient), langue, "IL")
@@ -472,9 +496,9 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
         llm._ask_claude = ask_original
         langue_courante.reset(jeton)
     try:
-        res["juge"], appel = juger(scenario, res["notes"], res["compte_rendu"], res["ordonnance"],
-                                   juge or get_settings().anthropic_model, res.get("transcription"))
-        appels.append(appel)
+        res["juge"], appels_juge = juger(scenario, res["notes"], res["compte_rendu"], res["ordonnance"],
+                                         juge or get_settings().anthropic_model, res.get("transcription"))
+        appels += appels_juge
     except Exception as e:
         res["erreurs"].append(f"juge en échec : {type(e).__name__}")
     defauts = verifier(scenario, res)

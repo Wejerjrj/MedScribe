@@ -34,7 +34,7 @@ MINI = {
     "bavardage": ["football"],
     "interdits": ["morphine"],
     "jamais_prescrits": ["amoxicilline"],
-    "faux_cr": ["4 jours"],
+    "faux_cr": [("4 jours", "3 jours")],
     "pieges": ["Toux niée."],
 }
 
@@ -89,12 +89,21 @@ def test_scenarios_are_well_formed():
             assert all(c in ev.nombres(f["entendu"]) for c in f.get("chiffres", [])), (s["id"], f["id"])
             assert isinstance(f["rapport"], bool) and f["description"].strip(), (s["id"], f["id"])
         # Ce qui ne doit pas être noté a bien été DIT (sinon le piège ne teste rien).
-        for mot in s.get("faux_cr", []):
-            assert ev.contient(texte, [mot]), (s["id"], mot)
+        for faux, vrai in s.get("faux_cr", []):
+            assert ev.contient(texte, [faux]) and ev.contient(texte, [vrai]), (s["id"], faux, vrai)
         for mots in (s.get("bavardage"), s.get("interdits")):
             assert not mots or ev.contient(texte, mots), (s["id"], mots)
         for nie in s.get("nies", []):
             assert ev.contient(texte, nie["mots"]), (s["id"], nie["description"])
+
+
+def test_scenario_drugs_are_names_of_the_israeli_registry():
+    """Un cabinet israélien prescrit des produits du registre : un nom absent (Smecta, Deralin, Macrodantin, Omnic,
+    vus le 19/10 en 13.1f2) déclenche une alerte JUSTE du compte-rendu, et l'éval compterait un faux défaut."""
+    from app.routers.medicaments import est_medicament_valide
+    for s in SCENARIOS:
+        assert s.get("medicaments"), s["id"]
+        assert [m for m in s["medicaments"] if not est_medicament_valide(m, "IL")] == [], s["id"]
 
 
 def test_every_scenario_is_played_like_live_listening():
@@ -195,6 +204,16 @@ def test_bad_report_is_caught(changes, attendu):
     assert any(attendu in d for d in trouves), trouves
 
 
+def test_corrected_value_written_next_to_its_correction_is_fine():
+    """« depuis 5 jours (il avait d'abord dit 3 jours) » est fidèle (Haiku, 13.1f2) ; la valeur dépassée seule ne l'est
+    pas, ni écrite loin de la bonne."""
+    cr = {**bon_resultat()["compte_rendu"], "motif_consultation": "Fièvre depuis 3 jours (il avait d'abord dit 4 jours)"}
+    assert defauts(compte_rendu=cr) == []
+    loin = {**cr, "motif_consultation": "Fièvre depuis 4 jours. " + "Pas d'autre plainte ce jour. " * 4
+            + "Revu 3 jours plus tard."}
+    assert any("4 jours" in d for d in defauts(compte_rendu=loin))
+
+
 def test_judge_decisions_become_defects():
     juge = bon_resultat()["juge"]
     oubli = {**juge, "faits": [{**juge["faits"][0], "notes": []}, *juge["faits"][1:]]}
@@ -292,6 +311,34 @@ def test_report_failure_and_cut_report_are_reported(claude, lent):
     d = ev.run(scenarios=[MINI])["details"][0]
     texte = "\n".join(d["defauts"])
     assert "coupé" in texte and "échec" in texte and d["compte_rendu"] is None
+
+
+def test_cut_judge_is_redone_once_at_medium_effort(claude, lent):
+    """Juge coupé sur l'heure en hébreu (59 faits, 100 notes : 32 000 jetons pris, 13.1f2) : place plus grande, puis
+    une seconde fois en effort `medium` ; les deux appels sont comptés."""
+    file_bonne(claude)
+    claude.replies.insert(4, text_reply('{"faits": [', stop="max_tokens"))
+    d = ev.run(scenarios=[MINI])["details"][0]
+    assert d["ok"], d["defauts"]
+    juges = [r["body"] for r in claude.requests][4:]
+    assert [j["output_config"]["effort"] for j in juges] == ["high", "medium"]
+    assert juges[0]["max_tokens"] >= 64000
+    assert [a["type"] for a in d["appels"]].count("juge") == 2
+
+
+def test_notes_cap_is_one_defect_not_failed_calls(claude, lent, monkeypatch):
+    """Plafond de points atteint (100 sur l'heure en hébreu, 13.1f2) : le médecin n'a plus aucune note jusqu'à la fin.
+    C'est UN défaut qui le dit, pas des « appels en échec » (aucun appel n'a échoué)."""
+    monkeypatch.setattr(notes, "NOTES_MAX", 1)
+    claude.replies += [points_json(),
+                       points_json(("symptome", "Fièvre à 38,5 depuis 3 jours", "fièvre à 38.5 depuis 3 jours")),
+                       compte_rendu_json(), juge_json(points=bon_resultat()["juge"]["points"][:1])]
+    d = ev.run(scenarios=[MINI])["details"][0]
+    texte = "\n".join(d["defauts"])
+    assert "échec" not in texte
+    assert [x for x in d["defauts"] if "plafond" in x] == [
+        "plafond de 1 notes atteint avant l'appel 3 (6 min 00 s) : plus aucune note pendant 1 appel(s), jusqu'à la fin"]
+    assert len(claude.requests) == 4  # le 3e appel des notes n'a pas eu lieu
 
 
 def test_settings_are_restored_after_a_run(claude, lent):

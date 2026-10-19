@@ -215,6 +215,8 @@ Ce que fait l'application, et où :
   testé par `tests/test_document_eval.py`) ; `evals/ecoute_eval.py` (écoute en direct, 13.1f : scénarios
   `evals/ecoute_scenarios.py` (+ l'heure en hébreu `evals/ecoute_scenario_1h.py`) rejoués comme en direct avec les vraies notes et le vrai compte-rendu, contrôles exacts
   + juge IA ; `--modele claude-haiku-5-5` pour la mise au point ; vérificateur testé par `tests/test_ecoute_eval.py` ;
+  médicaments d'un scénario = noms du registre israélien (liste `medicaments`, test) ; `faux_cr` = paires (valeur
+  dépassée, valeur qui la corrige) ; juge coupé → refait en effort `medium` (13.1f2) ;
   le texte du faux rendez-vous du propriétaire `docs/faux_rendez_vous.md` = `--script proprietaire-fr` ; **vrai son**
   (13.1f1c) : `--son` = voix de synthèse de Windows (`evals/ecoute_son.py` : pas de voix française ; sons gardés dans
   `evals/son/`), `--audio <fichier>` = un enregistrement, découpés en paquets WebM comme le navigateur et passés par la

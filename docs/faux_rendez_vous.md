@@ -47,7 +47,7 @@ Lire naturellement, sans se presser, à deux voix (un micro, un peu de bruit aut
 
 **Patient** : Il faut des antibiotiques ?
 
-**Médecin** : Non, pas d'antibiotiques, ce n'est pas utile ici. Je vous prescris du Smecta, 3 sachets par jour pendant 3 jours, et du Pramin 10 mg contre la nausée, jusqu'à 3 fois par jour si besoin. Et de l'Acamol 500 mg si vous avez de la fièvre ou mal au ventre.
+**Médecin** : Non, pas d'antibiotiques, ce n'est pas utile ici. Je vous prescris de l'Imodium, 1 gélule après chaque selle liquide, pas plus de 6 par jour, et du Pramin 10 mg contre la nausée, jusqu'à 3 fois par jour si besoin. Et de l'Acamol 500 mg si vous avez de la fièvre ou mal au ventre.
 
 **Patient** : Et pour manger ?
 
@@ -59,7 +59,7 @@ Lire naturellement, sans se presser, à deux voix (un micro, un peu de bruit aut
 
 **Patient** : Merci docteur.
 
-**Médecin** : Et prenez bien l'Eltroxin le matin comme d'habitude, à distance du Smecta, au moins 2 heures.
+**Médecin** : Et prenez bien l'Eltroxin le matin comme d'habitude, à jeun, au moins 30 minutes avant de manger.
 
 **Patient** : D'accord, merci. Bonne journée.
 

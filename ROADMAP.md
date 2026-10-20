@@ -2065,7 +2065,7 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
   ET en hébreu (pour l'avocat).
   Fait : `docs/securite/carte_des_donnees_fr.md` et `_he.md` (même plan, mêmes tableaux, mêmes 12 questions :
   test `tests/test_docs_securite.py`, qui refuse aussi « conforme », « validé par un avocat »). Écrit à partir du
-  code, vérifié fichier par fichier : 26 sortes de données (où, protection, qui, combien de temps), ce qui part chez
+  code, vérifié fichier par fichier : 24 sortes de données (où, protection, qui, combien de temps), ce qui part chez
   Anthropic fonction par fonction, clés, durées, mesures en place, 13 risques avec l'étape qui les traite.
   **Constats importants** (déjà rangés dans 14.3 à 14.5) : **aucune sauvegarde** aujourd'hui ; nom, prénom, date de
   naissance et sexe du patient **en clair** dans la base (le reste du dossier est chiffré) ; clé de chiffrement sur

@@ -22,11 +22,11 @@ def test_accents_and_case_are_ignored():
 
 
 def test_invented_quote_and_drug_are_flagged():
-    ex = fake_extraction(extra_med="Amoxicilline")
+    ex = fake_extraction(extra_med="Moxypen")
     ex.extraits[0].citation = "Phrase que personne n'a dite"
     w = llm.check_grounding(ex)
     assert any("diagnostic" in x for x in w)
-    assert any("Amoxicilline" in x for x in w)
+    assert any("Moxypen" in x for x in w)
 
 
 def test_diagnosis_without_source_is_flagged():
@@ -199,14 +199,14 @@ def test_jarvis_api_error_is_reported_not_raised(claude):
 
 def test_pharmaco_alert_containing_ras_inside_a_word_is_kept(claude):
     claude.replies.append(text_reply("Risque grave : allergie croisée (bras gonflé lors d'une prise précédente)."))
-    alerte = llm.audit_pharmacologique({"medicaments": [{"nom": "Amoxicilline"}]}, "Allergie à la pénicilline")
+    alerte = llm.audit_pharmacologique({"medicaments": [{"nom": "Moxypen"}]}, "Allergie à la pénicilline")
     assert alerte and "ALERTE PHARMACOLOGIQUE" in alerte
     assert "temperature" not in claude.last["body"]
 
 
 def test_pharmaco_ras_means_no_alert(claude):
     claude.replies.append(text_reply("RAS."))
-    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Doliprane"}]}, "Asthme") is None
+    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "Asthme") is None
 
 
 def test_pharmaco_is_told_a_renewal_is_not_a_duplicate(claude):
@@ -221,13 +221,13 @@ def test_pharmaco_is_told_a_renewal_is_not_a_duplicate(claude):
 
 def test_pharmaco_skipped_without_drugs_or_history(claude):
     assert llm.audit_pharmacologique({"medicaments": []}, "Asthme") is None
-    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Doliprane"}]}, "RAS") is None
+    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "RAS") is None
     assert claude.requests == []
 
 
 def test_pharmaco_failure_never_blocks_the_consultation(claude):
     claude.replies.append(api_error(500, "api_error"))
-    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Doliprane"}]}, "Asthme") is None
+    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "Asthme") is None
 
 
 def test_extraction_reports_token_usage(claude):

@@ -22,7 +22,7 @@ SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(
 
 
 def creer(client, auth, **champs) -> dict:
-    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "06 12 34 56 78", **champs}
+    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "054-412-3456", "telephone_pays": "IL", **champs}
     r = client.post("/api/patients", json=corps, headers=auth)
     assert r.status_code == 201, r.text
     return r.json()
@@ -74,7 +74,7 @@ def test_simulated_sending_is_recorded_not_sent(client, auth):
     mid = envoyer(p["id"])
     with SessionLocal() as db:
         m = db.get(Message, mid)
-        assert m.statut == "simule" and m.destinataire == "+33612345678" and m.segments == 1
+        assert m.statut == "simule" and m.destinataire == "+972544123456" and m.segments == 1
         assert m.type == "rappel_rdv" and m.reference is None
         journal = db.query(AuditLog).filter(AuditLog.action == "sms_simule").all()
         assert [(a.entity, a.entity_id) for a in journal] == [("message", mid)]
@@ -83,7 +83,7 @@ def test_simulated_sending_is_recorded_not_sent(client, auth):
 @pytest.mark.parametrize("champs, cle", [
     ({"sms_accepte": False}, "serveur.sms_sans_accord"),
     ({"sms_accepte": True, "telephone": None}, "serveur.sms_numero_invalide"),
-    ({"sms_accepte": True, "telephone": "01 23 45 67 89"}, "serveur.sms_numero_fixe"),  # un fixe ne reçoit pas de SMS
+    ({"sms_accepte": True, "telephone": "03-555-1234"}, "serveur.sms_numero_fixe"),  # un fixe ne reçoit pas de SMS
 ])
 def test_sending_is_refused_without_agreement_or_mobile(client, auth, champs, cle):
     p = creer(client, auth, **champs)
@@ -96,7 +96,7 @@ def test_sending_is_refused_without_agreement_or_mobile(client, auth, champs, cl
 def test_old_number_without_country_code_is_refused(client, auth):
     p = creer(client, auth, sms_accepte=True)
     with SessionLocal() as db:  # numéro d'avant 11.5 : jamais deviné
-        db.get(Patient, p["id"]).telephone = "0612345678"
+        db.get(Patient, p["id"]).telephone = "0544123456"
         db.commit()
     with pytest.raises(sms.EnvoiRefuse, match=re.escape(t("serveur.sms_numero_invalide"))):
         envoyer(p["id"])
@@ -152,11 +152,11 @@ def test_history_is_encrypted_and_listed_newest_first(client, auth):
     second = envoyer(p["id"], "Second message", "resultats")
     with SessionLocal() as db:
         brut = db.execute(text("SELECT texte, destinataire FROM messages WHERE id = :i"), {"i": premier}).one()
-    assert "Premier" not in brut[0] and "612345678" not in brut[1]
+    assert "Premier" not in brut[0] and "544123456" not in brut[1]
     liste = client.get(f"/api/patients/{p['id']}/messages", headers=auth).json()
     assert [m["id"] for m in liste] == [second, premier]
     assert liste[0] | {"created_at": None} == {"id": second, "type": "resultats", "statut": "simule", "segments": 1,
-                                               "texte": "Second message", "destinataire": "+33 6 12 34 56 78",
+                                               "texte": "Second message", "destinataire": "+972 54-412-3456",
                                                "created_at": None, "document_id": None}
 
 

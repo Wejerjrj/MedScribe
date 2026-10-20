@@ -75,7 +75,7 @@ def test_document_pdf_has_letterhead_patient_and_ai_notice(client, auth, lea, te
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
     assert r.headers["content-type"] == "application/pdf"
     tout = "\n".join(textes)
-    for attendu in ("Dr Test Docteur", "12 rue des Lilas, 75011 Paris", "DURAND Léa", "02/03/2015",
+    for attendu in ("Dr Test Docteur", "12 rue Rothschild, 6688101 Tel-Aviv", "DURAND Léa", "02/03/2015",
                     "Certificat médical", "certifie avoir examiné Léa Durand", "assistance d'une IA"):
         assert attendu in tout
     assert "ordonnance" not in tout.lower()  # mention propre aux ordonnances

@@ -147,8 +147,8 @@ def test_israeli_pdf_without_recording_is_in_hebrew_and_tells_the_real_reason(cl
 
 def test_french_practice_keeps_its_french_pdf_whatever_the_interface_language(client, ecrits):
     """Cabinet parisien dont le médecin travaille en hébreu : le patient lit le français."""
-    from tests.conftest import PROFIL
-    assert inscrire(client, **PROFIL, langue="he").status_code == 201
+    from tests.conftest import PROFIL_FR
+    assert inscrire(client, **PROFIL_FR, langue="he").status_code == 201
     auth = connecter(client)
     pid = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth).json()["id"]
     assert client.post(f"/api/patients/{pid}/consentements", json={"consentement": "Jean Dupont"},

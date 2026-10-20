@@ -14,8 +14,8 @@ from app.security import hash_password
 from tests.conftest import PROFIL, TEXTE, texte_systeme
 from tests.test_jarvis import chat, jarvis_appelle, tour_texte
 
-PROFIL_COMPLET = {**PROFIL, "full_name": "Claire Martin", "specialty": "Pédiatrie", "rpps": "10101010101",
-                  "numero_am": "751234567"}
+# Cabinet israélien (13.4) : licence du ministère de la Santé ; le RPPS et le n° AM français disparaissent en 13.5b.
+PROFIL_COMPLET = {**PROFIL, "full_name": "Claire Martin", "specialty": "Pédiatrie", "numero_licence": "1-12345"}
 
 
 def inscrire(client, **modifs):
@@ -30,11 +30,11 @@ def modifier(client, auth, **modifs):
 # ---------- Inscription ----------
 
 def test_registration_stores_the_professional_profile(client):
-    assert inscrire(client, numero_am="751234567").status_code == 201
+    assert inscrire(client, numero_licence="1-12345").status_code == 201
     r = client.post("/api/auth/login", data={"username": "nouveau@example.com", "password": "motdepasse-solide"})
     me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
-    assert me["adresse_cabinet"] == "12 rue des Lilas" and me["code_postal"] == "75011" and me["ville"] == "Paris"
-    assert me["telephone"] == "+33123456789" and me["numero_am"] == "751234567" and me["profil_complet"]
+    assert me["adresse_cabinet"] == "12 rue Rothschild" and me["code_postal"] == "6688101" and me["ville"] == "Tel-Aviv"
+    assert me["telephone"] == "+97236091234" and me["numero_licence"] == "1-12345" and me["profil_complet"]
 
 
 @pytest.mark.parametrize("champ", ["adresse_cabinet", "code_postal", "ville", "telephone"])
@@ -43,14 +43,14 @@ def test_registration_requires_the_practice_details(client, champ):
 
 
 @pytest.mark.parametrize("champ,valeur", [
-    ("code_postal", "7501"), ("code_postal", "75 011"), ("telephone", "appelez-moi"), ("telephone", "12"),
+    ("code_postal", "75011"), ("code_postal", "668 8101"), ("telephone", "appelez-moi"), ("telephone", "12"),
     ("numero_am", "12345"), ("numero_am", "75123456a"), ("ville", ""), ("adresse_cabinet", "  "),
 ], ids=lambda v: str(v))
 def test_registration_checks_formats(client, champ, valeur):
     assert inscrire(client, **{champ: valeur}).status_code == 422
 
 
-@pytest.mark.parametrize("valeur", ["+33 1 23 45 67 89", "01.23.45.67.89", "0123456789"])
+@pytest.mark.parametrize("valeur", ["+972 3-609-1234", "03.609.1234", "036091234"])
 def test_usual_phone_formats_are_accepted(client, valeur):
     assert inscrire(client, telephone=valeur).status_code == 201
 
@@ -62,20 +62,19 @@ def test_corsican_am_number_is_accepted(client):
 # ---------- Mon compte ----------
 
 def test_profile_can_be_updated_and_is_traced(client, auth):
-    r = modifier(client, auth, ville="  Lyon  ")
+    r = modifier(client, auth, ville="  Haïfa  ")
     assert r.status_code == 200, r.text
     me = client.get("/api/auth/me", headers=auth).json()
-    assert me["full_name"] == "Claire Martin" and me["specialty"] == "Pédiatrie" and me["ville"] == "Lyon"
-    assert me["rpps"] == "10101010101" and me["email"] == "doc@example.com"  # l'e-mail ne change pas ici
+    assert me["full_name"] == "Claire Martin" and me["specialty"] == "Pédiatrie" and me["ville"] == "Haïfa"
+    assert me["numero_licence"] == "1-12345" and me["email"] == "doc@example.com"  # l'e-mail ne change pas ici
     actions = [a["action"] for a in client.get("/api/audit", headers=auth).json()]
     assert "update_profile" in actions
 
 
 def test_optional_numbers_can_be_removed(client, auth):
     modifier(client, auth)
-    modifier(client, auth, rpps=None, numero_am=None)
-    me = client.get("/api/auth/me", headers=auth).json()
-    assert me["rpps"] is None and me["numero_am"] is None
+    modifier(client, auth, numero_licence=None)
+    assert client.get("/api/auth/me", headers=auth).json()["numero_licence"] is None
 
 
 def test_profile_update_checks_formats(client, auth):
@@ -103,8 +102,8 @@ def test_jarvis_receives_the_doctor_profile_and_todays_date(client, auth, claude
     claude.replies.append(tour_texte("Voici le certificat."))
     chat(client, auth, "Rédige un certificat de non contre-indication au sport")
     systeme = texte_systeme(claude.last)
-    for attendu in ("Claire Martin", "Pédiatrie", "10101010101", "751234567", "12 rue des Lilas", "75011 Paris",
-                    "+33 1 23 45 67 89", datetime.now(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y")):
+    for attendu in ("Claire Martin", "Pédiatrie", "1-12345", "12 rue Rothschild", "6688101 Tel-Aviv",
+                    "+972 3-609-1234", datetime.now(ZoneInfo("Asia/Jerusalem")).strftime("%d/%m/%Y")):
         assert attendu in systeme
     assert "crochets" in systeme  # consigne : ne plus laisser de [champ à compléter] connu
 
@@ -112,7 +111,7 @@ def test_jarvis_receives_the_doctor_profile_and_todays_date(client, auth, claude
 def test_jarvis_is_told_which_doctor_fields_are_missing(client, auth, claude):
     claude.replies.append(tour_texte("OK"))
     chat(client, auth, "Bonjour")
-    assert "RPPS : non renseigné" in texte_systeme(claude.last)
+    assert "N° de licence (Israël) : non renseigné" in texte_systeme(claude.last)
 
 
 def test_doctor_profile_cannot_close_its_block_in_the_prompt(client, auth, claude):
@@ -151,6 +150,7 @@ def test_pdf_header_shows_the_practice_details(client, auth, patient, fake_llm, 
     monkeypatch.setattr(pdf, "_p", lambda text, style: textes.append(pdf._sans_marques(text)) or original(text, style))
     assert client.get(f"/api/consultations/{cid}/pdf?kind=ordonnance", headers=auth).status_code == 200
     tout = "\n".join(textes)
-    for attendu in ("Dr Claire Martin", "12 rue des Lilas, 75011 Paris", "Tél. +33 1 23 45 67 89", "RPPS 10101010101",
-                    "N° AM 751234567", f"Fait à Paris, le {datetime.fromisoformat(validee).strftime('%d/%m/%Y')}"):
+    for attendu in ("Dr Claire Martin", "12 rue Rothschild, 6688101 Tel-Aviv", "Tél. +972 3-609-1234",
+                    "Licence n° 1-12345",
+                    f"Fait à Tel-Aviv, le {datetime.fromisoformat(validee).strftime('%d/%m/%Y')}"):
         assert attendu in tout

@@ -104,7 +104,8 @@ def test_change_to_a_foreign_brand_is_refused_with_a_proposal(client, auth_il, b
         "content"] and "dose totale" in resultat["content"] and "Nurofen 200 mg +" not in resultat["content"]
 
 
-def test_israeli_brand_in_a_french_practice_gets_the_french_name(client, auth, claude):
+def test_israeli_brand_in_a_french_practice_gets_the_french_name(client, auth_fr, claude):
+    auth = auth_fr
     patient = client.post("/api/patients", json={"nom": "Martin", "prenom": "Paul"}, headers=auth).json()
     client.post(f"/api/patients/{patient['id']}/consultations/manuelle", json={"raison": "refus"}, headers=auth)
     jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Acamol 500 mg", posologie="3/j")

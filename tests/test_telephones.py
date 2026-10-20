@@ -137,7 +137,7 @@ def test_practice_phone_must_exist_for_the_country(client):
 def test_profile_shows_the_phone_description(client):
     auth = make_doctor(client)
     me = client.get("/api/auth/me", headers=auth).json()
-    assert me["telephone"] == "+33123456789" and me["telephone_infos"]["affiche"] == "+33 1 23 45 67 89"
+    assert me["telephone"] == "+97236091234" and me["telephone_infos"]["affiche"] == "+972 3-609-1234"
 
 
 def test_pdf_header_and_jarvis_show_the_readable_number(client):

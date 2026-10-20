@@ -13,12 +13,12 @@ from app import pays, rappels, sms
 from app.database import SessionLocal
 from app.i18n import t
 from app.models import Doctor, Message, Patient
-from tests.conftest import PROFIL
+from tests.conftest import PROFIL, PROFIL_FR
 
 SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
-# Cabinet israélien : code postal à 7 chiffres (מיקוד), fixe de Tel-Aviv.
-PROFIL_IL = {**PROFIL, "pays": "IL", "code_postal": "6473925", "ville": "Tel Aviv", "telephone": "03-555-1234",
-             "telephone_pays": "IL"}
+# Cabinet israélien : code postal à 7 chiffres (מיקוד), fixe de Tel-Aviv ; sans langue choisie (celle du pays).
+PROFIL_IL = {**{k: v for k, v in PROFIL.items() if k != "langue"}, "code_postal": "6473925", "ville": "Tel Aviv",
+             "telephone": "03-555-1234", "telephone_pays": "IL"}
 MOT_DE_PASSE = "motdepasse-solide"
 
 
@@ -60,14 +60,14 @@ def test_registration_screen_language_is_kept(client):
 
 
 def test_french_practice(client):
-    assert inscrire(client, "fr@example.com", **PROFIL).status_code == 201
+    assert inscrire(client, "fr@example.com", **PROFIL_FR).status_code == 201
     d = medecin("fr@example.com")
     assert (d.pays, d.fuseau, d.langue) == ("FR", "Europe/Paris", "fr")
     assert client.get("/api/auth/me", headers=connecter(client, "fr@example.com")).json()["pays"] == "FR"
 
 
 def test_unknown_country_is_refused(client):
-    assert inscrire(client, **{**PROFIL, "pays": "BE"}).status_code == 422
+    assert inscrire(client, **{**PROFIL_FR, "pays": "BE"}).status_code == 422
 
 
 @pytest.mark.parametrize("code_pays, code_postal, accepte", [
@@ -75,7 +75,7 @@ def test_unknown_country_is_refused(client):
     ("FR", "7501", False),
 ])
 def test_postal_code_follows_the_country(client, code_pays, code_postal, accepte):
-    base = PROFIL_IL if code_pays == "IL" else PROFIL
+    base = PROFIL_IL if code_pays == "IL" else PROFIL_FR
     r = inscrire(client, **{**base, "code_postal": code_postal})
     assert r.status_code == (201 if accepte else 422), r.text
     if not accepte:
@@ -102,7 +102,7 @@ def test_accounts_created_before_keep_france(client):
 def test_changing_country_changes_the_time_zone(client):
     assert inscrire(client, **PROFIL_IL).status_code == 201
     auth = connecter(client)
-    r = client.put("/api/auth/profil", headers=auth, json={**PROFIL, "pays": "FR"})
+    r = client.put("/api/auth/profil", headers=auth, json=PROFIL_FR)
     assert r.status_code == 200, r.text
     assert (r.json()["pays"], r.json()["fuseau"]) == ("FR", "Europe/Paris")
     assert (medecin().pays, medecin().fuseau) == ("FR", "Europe/Paris")
@@ -137,7 +137,7 @@ def envoyer(pid):
 
 @pytest.mark.parametrize("profil, telephone, telephone_pays, part", [
     (PROFIL_IL, "054-412-3456", "IL", True), (PROFIL_IL, "06 12 34 56 78", "FR", False),
-    (PROFIL, "06 12 34 56 78", "FR", True), (PROFIL, "054-412-3456", "IL", False),
+    (PROFIL_FR, "06 12 34 56 78", "FR", True), (PROFIL_FR, "054-412-3456", "IL", False),
 ])
 def test_sms_only_to_numbers_of_the_practice_country(client, profil, telephone, telephone_pays, part):
     assert inscrire(client, **profil).status_code == 201
@@ -152,7 +152,7 @@ def test_sms_only_to_numbers_of_the_practice_country(client, profil, telephone, 
 
 
 def test_results_preview_says_the_number_is_abroad(client):
-    assert inscrire(client, **PROFIL).status_code == 201
+    assert inscrire(client, **PROFIL_FR).status_code == 201
     auth = connecter(client)
     pid = patient(client, auth, "054-412-3456", "IL")
     r = client.post(f"/api/patients/{pid}/messages/resultats/apercu", headers=auth,
@@ -165,7 +165,7 @@ def test_no_reminder_to_a_number_abroad(client, monkeypatch):
 
     maintenant = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)
     monkeypatch.setattr(agenda, "maintenant", lambda fuseau: maintenant.astimezone(fuseau))
-    assert inscrire(client, **PROFIL).status_code == 201
+    assert inscrire(client, **PROFIL_FR).status_code == 201
     auth = connecter(client)
     pid = patient(client, auth, "054-412-3456", "IL")
     r = client.post("/api/rdv", headers=auth, json={"debut": (maintenant + timedelta(hours=20)).isoformat(),

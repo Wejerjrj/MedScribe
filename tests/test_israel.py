@@ -12,7 +12,7 @@ from app.database import SessionLocal
 from app.i18n import t
 from app.models import Doctor
 from app.schemas import tz_valide
-from tests.conftest import PROFIL, TEXTE
+from tests.conftest import PROFIL_FR, TEXTE
 from tests.test_pays import PROFIL_IL, connecter, inscrire
 
 SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
@@ -109,8 +109,9 @@ def test_israeli_pdf_shows_the_licence_and_the_patient_id(client, fake_llm, monk
     assert t("pdf.tz", "fr", numero="123456782") in resume and t("caisse.clalit", "fr") in resume
 
 
-def test_french_pdf_keeps_rpps_without_licence(client, auth, fake_llm, monkeypatch):
-    profil = {**PROFIL, "rpps": "10101010101", "numero_licence": "12345"}
+def test_french_pdf_keeps_rpps_without_licence(client, auth_fr, fake_llm, monkeypatch):
+    auth = auth_fr
+    profil = {**PROFIL_FR, "rpps": "10101010101", "numero_licence": "12345"}
     assert client.put("/api/auth/profil", headers=auth, json=profil).status_code == 200
     pid = creer(client, auth, nom="Dupont", prenom="Jean").json()["id"]
     cid = consultation_validee(client, auth, pid)
@@ -126,7 +127,7 @@ def test_jarvis_knows_the_licence_of_an_israeli_doctor(client):
     assert "N° de licence (Israël) : 12345" in bloc and "RPPS" not in bloc
 
 
-def test_jarvis_keeps_rpps_for_a_french_doctor(client, auth):
+def test_jarvis_keeps_rpps_for_a_french_doctor(client, auth_fr):
     with SessionLocal() as db:
         bloc = llm.bloc_medecin(db.query(Doctor).one())
     assert "RPPS" in bloc and "licence" not in bloc

@@ -67,12 +67,12 @@ CLES = list(json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_
 FR = json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8"))
 # Document reçu (étape 11.10) : le mode démo n'appelle pas l'IA ; la réponse du dépôt est complétée comme le ferait une
 # vraie lecture (valeurs telles qu'écrites, une alerte), pour voir la fenêtre de relecture remplie.
-LIGNES_BILAN = ["LABORATOIRE DU PARC - Biologie médicale", "Patient : EXEMPLE Camille", "Prélèvement du 12/10/2026",
+LIGNES_BILAN = ["LABORATOIRE DU PARC - Biologie médicale", "Patient : דוגמה שירה", "Prélèvement du 12/10/2026",
                 "Hémoglobine 12,9 g/dL (12,0 - 16,0)", "Leucocytes 6,4 G/L (4,0 - 10,0)",
                 "Glycémie à jeun 1,18 g/L (0,70 - 1,10)", "Cholestérol LDL 1,62 g/L (< 1,60)"]
 ANALYSE_DEMO = {
     "type_document": "biologie", "titre": "Bilan sanguin", "date_document": "2026-10-12",
-    "emetteur": "Laboratoire du Parc", "patient_nom": "EXEMPLE Camille", "conclusion": "",
+    "emetteur": "Laboratoire du Parc", "patient_nom": "דוגמה שירה", "conclusion": "",
     "resume": "Bilan sanguin du 12 octobre 2026 : numération, glycémie à jeun et cholestérol LDL.",
     "langue_document": "fr",
     "resultats": [{"nom": n, "valeur": v, "unite": u, "normes": r, "ligne": f"{n} {v} {u} ({r})"} for n, v, u, r in (
@@ -85,12 +85,19 @@ ALERTES_DEMO = [FR["serveur.document_ligne_introuvable"].format(nom="Cholestéro
 def _pdf_demo() -> bytes:
     from io import BytesIO
 
+    from bidi import get_display
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.pdfgen import canvas
 
+    # Police qui a l'hébreu (nom de la patiente de la démo israélienne, reconnu par le serveur sur le document),
+    # écrit dans l'ordre visuel comme beaucoup de PDF : en ordre logique, pypdf le relit à l'envers (défaut noté 13.6).
+    pdfmetrics.registerFont(TTFont("DejaVu", str(RACINE / "app" / "polices" / "DejaVuSans.ttf")))
     tampon = BytesIO()
     page = canvas.Canvas(tampon)
+    page.setFont("DejaVu", 11)
     for i, ligne in enumerate(LIGNES_BILAN):
-        page.drawString(60, 760 - 18 * i, ligne)
+        page.drawString(60, 760 - 18 * i, get_display(ligne))
     page.save()
     return tampon.getvalue()
 
@@ -193,7 +200,8 @@ def _parcours(page, url: str):
           const json = { ...auth, "Content-Type": "application/json" };
           if ((await (await fetch("/api/patients", { headers: auth })).json()).length <= 3)
             for (const [nom, prenom, sexe] of patients) await fetch("/api/patients", { method: "POST", headers: json,
-              body: JSON.stringify({ nom, prenom, sexe, date_naissance: "1980-05-12", telephone: "06 12 34 56 78" }) });
+              body: JSON.stringify({ nom, prenom, sexe, date_naissance: "1980-05-12", telephone: "054-765-4321",
+                                     telephone_pays: "IL" }) });
           // Rendez-vous autour de l'heure actuelle : un en cours, un « nouveau patient », d'autres plus tard.
           if ((await (await fetch("/api/rdv/prochains", { headers: auth })).json()).rendez_vous.length) return;
           const liste = await (await fetch("/api/patients", { headers: auth })).json();
@@ -203,7 +211,7 @@ def _parcours(page, url: str):
             return d.toISOString();
           };
           // Resserrés sur 1 h 30, autour de l'heure de la démo (HEURE_DEMO) : tous dans la journée.
-          const rdvs = [[-10, { patient_id: id("Exemple") }, "Contrôle tension artérielle"],
+          const rdvs = [[-10, { patient_id: id("דוגמה") }, "Contrôle tension artérielle"],
             [30, { nom_libre: "M. Leroy (nouveau patient)" }, "Première consultation"],
             [60, { patient_id: id("Bernard") }, "Résultats de prise de sang"],
             [90, { patient_id: id("Moreau") }, null]];
@@ -225,7 +233,7 @@ def _parcours(page, url: str):
         # L'accueil d'abord : sinon « Nouvelle consultation » peut être trouvé sur l'ANCIENNE fiche, encore affichée
         # pendant que la nouvelle se charge, et le clic suivant se perd quand elle la remplace (vu à l'étape 12.4).
         page.wait_for_selector("text=Prochains rendez-vous")
-        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.locator("#plist li button", has_text="דוגמה").first.evaluate("b => b.click()")
         page.wait_for_selector("text=Nouvelle consultation")
 
     def consentement():
@@ -234,24 +242,12 @@ def _parcours(page, url: str):
         champ = page.locator("#consent").bounding_box()
         if not (haut and champ and champ["y"] > haut["y"]):
             raise RuntimeError("le consentement n'est pas sous « Démarrer l'enregistrement »")
-        page.fill("#consent", "Camille Exemple")
-        page.wait_for_selector("text=✓ Consentement recueilli.")
-        page.locator("#consent").scroll_into_view_if_needed()
-
-    def consentement_israel():
-        """Étape 12.11 : cabinet israélien (pays changé dans le navigateur seulement), interface en français : la
-        phrase lue par le patient est le texte hébreu du pays, de droite à gauche."""
-        page.evaluate("me.pays = 'IL'; location.hash = '#/'")
-        page.wait_for_selector("text=Prochains rendez-vous")
-        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        # Étape 12.11 : cabinet israélien, interface en français : la phrase lue par le patient est le texte hébreu
+        # du pays, de droite à gauche.
         page.wait_for_selector('#consent-texte[dir="rtl"][lang="he"] >> text=אני מסכים/ה')
-        page.fill("#consent", "Camille Exemple")
+        page.fill("#consent", "שירה דוגמה")
         page.wait_for_selector("text=✓ Consentement recueilli.")
         page.locator("#consent").scroll_into_view_if_needed()
-
-    def consentement_israel_fin():
-        page.evaluate("me.pays = 'FR'")
-        return "ignorer"
 
     def modifier():
         page.locator("button", has_text="Modifier le dossier").first.evaluate("b => b.click()")
@@ -321,10 +317,7 @@ def _parcours(page, url: str):
         affiche l'accord daté et la section « Messages envoyés » (mode simulation : rien ne part)."""
         patient()
         modifier()
-        # Étape 12.8 : le cabinet de l'aperçu est en France, les SMS ne partent que vers un numéro français (le
-        # parcours précédent a mis un numéro israélien).
-        page.locator(".tel select").select_option("FR")
-        page.fill("#p-tel", "06 12 34 56 78")
+        # Étape 12.8 : les SMS ne partent que vers un numéro du pays du cabinet (Israël) : celui du parcours précédent.
         if not page.is_checked("#p-sms"):
             page.check("#p-sms")
         page.select_option("#p-langue-messages", "he")
@@ -333,12 +326,12 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=Mode simulation : aucun SMS")
 
     def rappel_sms():
-        """Étape 11.12 : rendez-vous demain pour Camille Exemple (SMS acceptés en hébreu à l'étape précédente) → passage
+        """Étape 11.12 : rendez-vous demain pour שירה דוגמה (SMS acceptés en hébreu à l'étape précédente) → passage
         des rappels (comme Celery beat chaque heure) → le rappel part, mais n'apparaît PAS sur la fiche (12.2)."""
         page.evaluate("""async () => {
           const t = sessionStorage.getItem("ms_token");
           const liste = await (await fetch("/api/patients", { headers: { Authorization: "Bearer " + t } })).json();
-          const id = liste.find((x) => x.nom === "Exemple").id;
+          const id = liste.find((x) => x.nom === "דוגמה").id;
           const demain = new Date(Date.now() + 22 * 3600000); demain.setMinutes(0, 0, 0);
           await fetch("/api/rdv", { method: "POST", headers: { Authorization: "Bearer " + t,
             "Content-Type": "application/json" }, body: JSON.stringify({ debut: demain.toISOString(),
@@ -349,7 +342,7 @@ def _parcours(page, url: str):
         page.reload()
         page.wait_for_selector("text=Messages envoyés")  # liste vide possible : le rappel n'y est pas
         # Étape 12.2 : le rappel est parti en arrière-plan, mais n'est pas montré au médecin.
-        if page.locator(".messages >> text=שלום Camille, תזכורת").count():
+        if page.locator(".messages >> text=שלום שירה, תזכורת").count():
             raise RuntimeError("rappel de rendez-vous affiché sur la fiche")
 
     def message_resultats():
@@ -623,7 +616,7 @@ def _parcours(page, url: str):
 
     def patient_hebreu():
         """Étape 11.8c : fiche patient en hébreu (identité, consultation, historique, dossier médical)."""
-        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.locator("#plist li button", has_text="דוגמה").first.evaluate("b => b.click()")
         page.wait_for_selector("text=ביקור חדש")
         page.wait_for_selector("text=היסטוריית ביקורים")
         if page.locator("text=Démarrer l'enregistrement").count():
@@ -635,21 +628,17 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=פרטים אישיים")
 
     def dossier_israel():
-        """Étape 12.9 : nouveau dossier dans un cabinet israélien (pays changé dans le navigateur seulement : le
-        cabinet de l'aperçu reste en France) → ת״ז et caisse maladie à la place du n° de sécurité sociale."""
-        page.evaluate("me.pays = 'IL'; location.hash = '#/new'")
+        """Étape 12.9 : nouveau dossier dans le cabinet israélien de l'aperçu → ת״ז et caisse maladie à la place du
+        n° de sécurité sociale."""
+        page.evaluate("location.hash = '#/new'")
         page.wait_for_selector("#p-tz")
         page.wait_for_selector("#p-caisse >> text=כללית", state="attached")
         if page.locator("#p-nir").count():
             raise RuntimeError("n° de sécurité sociale français proposé dans un cabinet israélien")
 
-    def dossier_israel_fin():
-        page.evaluate("me.pays = 'FR'")
-        return "ignorer"
-
     def consultation_hebreu():
         """Étape 11.8d : écran de consultation en hébreu (compte-rendu, ordonnance, contrôles de l'IA)."""
-        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.locator("#plist li button", has_text="דוגמה").first.evaluate("b => b.click()")
         page.wait_for_selector("text=היסטוריית ביקורים")
         page.locator(".clist button").first.click()
         page.wait_for_selector("text=בדיקות הבינה המלאכותית")
@@ -676,7 +665,7 @@ def _parcours(page, url: str):
     def document_hebreu():
         """Étape 11.10 : documents de la fiche en hébreu ; le bilan validé (écrit en français) s'affiche de droite à
         gauche sans que ses valeurs soient mélangées."""
-        page.locator("#plist li button", has_text="EXEMPLE").first.evaluate("b => b.click()")
+        page.locator("#plist li button", has_text="דוגמה").first.evaluate("b => b.click()")
         page.wait_for_selector("text=מסמכים ותוצאות")
         page.locator(".clist button:has-text('Bilan sanguin'):has(.tag.validated)").first.click()
         page.wait_for_selector("dialog.large >> text=אושר ב-")
@@ -856,7 +845,7 @@ def _parcours(page, url: str):
         carte = page.locator(".frise-item", has_text="Louise BERNARD")
         heure = carte.locator(".frise-heure strong").inner_text()
         page.locator("button", has_text="+ Rendez-vous").first.click()
-        page.fill("#rdv-patient", "fict")
+        page.fill("#rdv-patient", "בדוי")
         page.locator(".suggestions button").first.click()
         page.fill("#rdv-heure", heure)
         date_carte = page.evaluate("document.querySelector('#rdv-date').value")  # le jour affiché sur l'accueil
@@ -944,13 +933,14 @@ def _parcours(page, url: str):
         accueil_propre()
         pid = page.evaluate("""async () => {
           const auth = { Authorization: "Bearer " + sessionStorage.getItem("ms_token") };
-          return (await (await fetch("/api/patients?q=exemple", { headers: auth })).json())[0].id; }""")
+          const q = encodeURIComponent("דוגמה");
+          return (await (await fetch("/api/patients?q=" + q, { headers: auth })).json())[0].id; }""")
         page.evaluate(f"location.hash = '#/p/{pid}'")
         page.wait_for_selector(".allergies")
         reponse = {"status": "confirmation", "action": "modifier_dossier",
-                   "reply": "Confirmez-vous la modification de « Allergies » dans le dossier de Camille Exemple ?",
-                   "payload": {"patient_id": pid, "patient": "Camille Exemple", "champ": "allergies",
-                               "libelle": "Allergies", "avant": "Pénicilline (éruption cutanée)", "apres": None}}
+                   "reply": "Confirmez-vous la modification de « Allergies » dans le dossier de שירה דוגמה ?",
+                   "payload": {"patient_id": pid, "patient": "שירה דוגמה", "champ": "allergies",
+                               "libelle": "Allergies", "avant": "פניצילין (פריחה בעור)", "apres": None}}
         page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
                                                                       body=json.dumps(reponse)))
         if not page.is_visible(".jarvis-panel"):
@@ -968,7 +958,7 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=Allergies : non renseignées.")
         page.evaluate(f"""async () => fetch("/api/patients/{pid}/dossier", {{ method: "PATCH",
           headers: {{ Authorization: "Bearer " + sessionStorage.getItem("ms_token"), "Content-Type": "application/json" }},
-          body: JSON.stringify({{ champ: "allergies", valeur: "Pénicilline (éruption cutanée)" }}) }})""")  # remise en état
+          body: JSON.stringify({{ champ: "allergies", valeur: "פניצילין (פריחה בעור)" }}) }})""")  # remise en état
 
     def jarvis_ordonnance():
         """Brouillon ouvert + réponse de Jarvis simulée (examens ajoutés, recommandations écrites) : les champs de
@@ -978,11 +968,11 @@ def _parcours(page, url: str):
         accueil_propre()
         ids = page.evaluate("""async () => {
           const t = sessionStorage.getItem("ms_token"), auth = { Authorization: "Bearer " + t };
-          const p = (await (await fetch("/api/patients?q=fictif", { headers: auth })).json())[0];
+          const p = (await (await fetch("/api/patients?q=" + encodeURIComponent("בדוי"), { headers: auth })).json())[0];
           const c = await (await fetch(`/api/patients/${p.id}/consultations/text`, { method: "POST",
             headers: { ...auth, "Content-Type": "application/json" },
             body: JSON.stringify({ transcription: "Toux depuis deux jours, pas de fièvre. Repos conseillé.",
-                                   consentement: "Lucas Fictif" }) })).json();
+                                   consentement: "יונתן בדוי" }) })).json();
           return [p.id, c.id]; }""")
         page.evaluate(f"location.hash = '#/c/{ids[1]}'")
         page.wait_for_selector("#c-exam")
@@ -1016,7 +1006,7 @@ def _parcours(page, url: str):
         accueil_propre()
         ids = page.evaluate("""async () => {
           const t = sessionStorage.getItem("ms_token"), auth = { Authorization: "Bearer " + t };
-          const p = (await (await fetch("/api/patients?q=exemple", { headers: auth })).json())[0];
+          const p = (await (await fetch("/api/patients?q=" + encodeURIComponent("דוגמה"), { headers: auth })).json())[0];
           const c = (await (await fetch(`/api/patients/${p.id}`, { headers: auth })).json()).consultations
             .find((x) => x.status === "validated");
           return [p.id, c.id]; }""")
@@ -1200,7 +1190,7 @@ def _parcours(page, url: str):
         depot = re.compile(r".*/api/patients/\d+/documents$")
         page.route(depot, lu_par_ia)
         try:
-            page.locator(".jarvis-confirm button", has_text="EXEMPLE").last.click()
+            page.locator(".jarvis-confirm button", has_text="דוגמה").last.click()
             page.wait_for_selector("dialog.large >> text=Relire le document", timeout=15000)
             page.wait_for_selector(".jarvis-msgs >> text=Document rangé dans le dossier")
         finally:
@@ -1223,7 +1213,7 @@ def _parcours(page, url: str):
         if page.is_visible(".jarvis-panel"):  # ouvert par l'étape précédente : il couvre l'écran sur téléphone
             page.locator(".jarvis-fab").evaluate("b => b.click()")
         patient()
-        page.fill("#consent", "Camille Exemple")
+        page.fill("#consent", "שירה דוגמה")
         cliquer(page.locator("button", has_text="Démarrer l'enregistrement"))
         page.wait_for_selector("button:has-text('Terminer'):not([disabled])", timeout=10000)
         page.wait_for_timeout(2500)
@@ -1242,7 +1232,7 @@ def _parcours(page, url: str):
         """Étape 13.1c2 : la fiche quittée pendant l'enregistrement = une coupure ; de retour, la fiche propose
         « Reprendre l'enregistrement » (la MÊME consultation) ou « Terminer et rédiger le compte-rendu »."""
         patient()
-        page.fill("#consent", "Camille Exemple")
+        page.fill("#consent", "שירה דוגמה")
         page.locator("button", has_text="Démarrer l'enregistrement").evaluate("b => b.click()")
         page.wait_for_selector("button:has-text('Terminer'):not([disabled])", timeout=10000)
         page.wait_for_timeout(2500)
@@ -1287,8 +1277,7 @@ def _parcours(page, url: str):
         page.wait_for_selector(".jarvis-panel:not([hidden])")
 
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
-            ("patient", patient), ("consentement", consentement), ("consentement_israel", consentement_israel),
-            ("consentement_israel_fin", consentement_israel_fin), ("modifier", modifier),
+            ("patient", patient), ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
             ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("sms_accord", sms_accord),
             ("rappel_sms", rappel_sms), ("manuel", manuel), ("manuel_consultation", manuel_consultation),
@@ -1310,7 +1299,7 @@ def _parcours(page, url: str):
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
-            ("dossier_israel", dossier_israel), ("dossier_israel_fin", dossier_israel_fin),
+            ("dossier_israel", dossier_israel),
             ("consultation_hebreu", consultation_hebreu), ("consultation_langue_parlee", consultation_langue_parlee),
             ("document_hebreu", document_hebreu),
             ("document_hebreu_ferme", document_hebreu_ferme),

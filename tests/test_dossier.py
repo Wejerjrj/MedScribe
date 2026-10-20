@@ -121,7 +121,7 @@ def test_jarvis_sees_allergies_of_the_displayed_patient(client, auth, claude):
 def test_jarvis_search_and_history_include_the_record(client, auth, claude):
     pid = creer(client, auth).json()["id"]
     jarvis_appelle(claude, "rechercher_patient_par_nom", recherche="Paul Martin")
-    chat(client, auth, "Amoxicilline pour Paul Martin")
+    chat(client, auth, "Moxypen pour Paul Martin")
     assert "Allergies : Pénicilline" in claude.last["body"]["messages"][-1]["content"][0]["content"]
     jarvis_appelle(claude, "consulter_historique", patient_id=pid)
     chat(client, auth, "Historique ?")

@@ -17,15 +17,15 @@ TRANSCRIPTION_HE = "המטופלת משתעלת שלושה ימים עם חום.
 SORTIE = {
     "compte_rendu": {"motif_consultation": "Toux depuis trois jours avec fièvre.", "symptomes": ["toux", "fièvre"],
                      "diagnostic_presume": "Non spécifié"},
-    "ordonnance": {"medicaments": [{"nom": "Amoxicilline", "posologie": "1 g matin et soir"}],
+    "ordonnance": {"medicaments": [{"nom": "Amoxicillin", "posologie": "1 g matin et soir"}],
                    "examens_a_realiser": [], "recommandations_generales": ""},
     "extraits": [{"champ": "motif", "citation": "משתעלת שלושה ימים עם חום"},
-                 {"champ": "medicament:Amoxicilline", "citation": "אמוקסיצילין 1 גרם בבוקר ובערב"}],
+                 {"champ": "medicament:Amoxicillin", "citation": "אמוקסיצילין 1 גרם בבוקר ובערב"}],
     "langue_transcription": "he",
 }
 
 
-def extraction(medicaments=("Amoxicilline",), extraits=None, diagnostic="Non spécifié") -> Extraction:
+def extraction(medicaments=("Amoxicillin",), extraits=None, diagnostic="Non spécifié") -> Extraction:
     return Extraction(
         transcription=TRANSCRIPTION_HE,
         compte_rendu=CompteRendu(motif_consultation="Toux.", symptomes=["toux"], diagnostic_presume=diagnostic),
@@ -63,26 +63,26 @@ def test_spoken_language_is_required_from_the_ai_but_tolerated_if_missing():
 # ---------- Contrôles du brouillon ----------
 
 def test_medicine_named_in_another_language_is_proved_by_its_quotation():
-    """« Amoxicilline » dans un compte-rendu en français, « אמוקסיצילין » dans la transcription : la citation, copiée
+    """« Amoxicillin » dans un compte-rendu en français, « אמוקסיצילין » dans la transcription : la citation, copiée
     mot pour mot, prouve qu'il a été prescrit. Avant 11.9 : « ALERTE IA : invention probable »."""
-    assert llm.check_grounding(extraction()) == []
+    assert llm.check_grounding(extraction(), "IL") == []
 
 
 def test_medicine_without_quotation_is_still_flagged():
-    alertes = llm.check_grounding(extraction(extraits=[SORTIE["extraits"][0]]))
-    assert alertes == [t("serveur.alerte_medicament_non_entendu", nom="Amoxicilline")]
+    alertes = llm.check_grounding(extraction(extraits=[SORTIE["extraits"][0]]), "IL")
+    assert alertes == [t("serveur.alerte_medicament_non_entendu", nom="Amoxicillin")]
 
 
 def test_quotation_must_really_be_in_the_transcription():
-    faux = [SORTIE["extraits"][0], {"champ": "medicament:Amoxicilline", "citation": "פניצילין"}]
-    alertes = llm.check_grounding(extraction(extraits=faux))
-    assert t("serveur.alerte_medicament_non_entendu", nom="Amoxicilline") in alertes
+    faux = [SORTIE["extraits"][0], {"champ": "medicament:Amoxicillin", "citation": "פניצילין"}]
+    alertes = llm.check_grounding(extraction(extraits=faux), "IL")
+    assert t("serveur.alerte_medicament_non_entendu", nom="Amoxicillin") in alertes
 
 
 @pytest.mark.parametrize("code", ["he", "ar", "ru", "es", "en"])
 def test_unspecified_diagnosis_is_recognised_in_every_language(code):
     """Sans cela, un compte-rendu en hébreu sans diagnostic déclenchait « Diagnostic présumé sans citation »."""
-    assert llm.check_grounding(extraction(diagnostic=t("pdf.non_specifie", code))) == []
+    assert llm.check_grounding(extraction(diagnostic=t("pdf.non_specifie", code)), "IL") == []
 
 
 # ---------- Parcours complet ----------
@@ -109,7 +109,7 @@ def test_draft_warnings_are_written_in_the_doctor_language(client, auth, patient
     claude.replies.append(text_reply(json.dumps(sans_citation)))
     r = client.post(f"/api/patients/{patient['id']}/consultations/text",
                     json={"transcription": TRANSCRIPTION_HE, "consentement": CONSENTEMENT}, headers=auth)
-    assert r.json()["warnings"] == [t("serveur.alerte_medicament_non_entendu", "ru", nom="Amoxicilline")]
+    assert r.json()["warnings"] == [t("serveur.alerte_medicament_non_entendu", "ru", nom="Amoxicillin")]
 
 
 def test_drug_safety_alert_is_written_in_the_doctor_language(claude, monkeypatch):
@@ -117,7 +117,7 @@ def test_drug_safety_alert_is_written_in_the_doctor_language(claude, monkeypatch
 
     monkeypatch.setattr(get_settings(), "llm_backend", "anthropic")
     claude.replies.append(text_reply("Аллергия на пенициллин: амоксициллин противопоказан."))
-    alerte = llm.audit_pharmacologique({"medicaments": [{"nom": "Amoxicilline"}]}, "Allergies : pénicilline.", "ru")
+    alerte = llm.audit_pharmacologique({"medicaments": [{"nom": "Amoxicillin"}]}, "Allergies : pénicilline.", "ru")
     assert alerte == t("serveur.alerte_pharmaco", "ru", texte="Аллергия на пенициллин: амоксициллин противопоказан.")
     assert "en russe (Русский)" in claude.last["body"]["messages"][0]["content"]
 

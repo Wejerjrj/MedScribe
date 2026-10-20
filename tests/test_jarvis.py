@@ -5,7 +5,7 @@ import pytest
 from tests.conftest import TEXTE, THINK, make_doctor, texte_systeme
 
 ECRITURES = [
-    ("ajouter_medicament", {"nom": "Doliprane", "posologie": "1 g trois fois par jour"}),
+    ("ajouter_medicament", {"nom": "Nurofen", "posologie": "400 mg trois fois par jour"}),
     ("ajouter_symptome", {"description": "Vertiges"}),
     ("ajouter_examen_clinique", {"constatation": "Tension 150/85"}),
     ("modifier_diagnostic", {"nouveau_diagnostic": "Diagnostic écrit par un autre médecin"}),
@@ -124,7 +124,7 @@ def test_jarvis_cannot_modify_a_validated_consultation(client, auth, patient, br
     """Une consultation validée est verrouillée : ni le médecin ni Jarvis ne peuvent plus la modifier."""
     client.post(f"/api/consultations/{brouillon}/validate", headers=auth)
     avant = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
-    jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Doliprane", posologie="1 g")
+    jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Nurofen", posologie="400 mg")
     assert chat(client, auth)["status"] != "action"
     apres = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
     assert apres["ordonnance"] == avant["ordonnance"] and apres["status"] == "validated"
@@ -210,23 +210,23 @@ def test_jarvis_is_rate_limited(client, auth, claude, monkeypatch):
 # ---------- Étape 3.5 : la vraie boucle d'outils ----------
 
 def test_jarvis_chains_search_then_action_in_one_message(client, auth, patient, brouillon, claude):
-    """« Mets du Doliprane à Dupont » : Jarvis trouve le patient PUIS ajoute le médicament, sans faire reformuler."""
+    """« Mets du Nurofen à Dupont » : Jarvis trouve le patient PUIS ajoute le médicament, sans faire reformuler."""
     claude.replies += [
         tour_outils(appel_outil("rechercher_patient_par_nom", recherche="Dupont")),
-        tour_outils(appel_outil("ajouter_medicament", "tu_2", patient_id=patient["id"], nom="Doliprane", posologie="1 g")),
-        tour_texte("J'ai ajouté le Doliprane à l'ordonnance de Jean Dupont."),
+        tour_outils(appel_outil("ajouter_medicament", "tu_2", patient_id=patient["id"], nom="Nurofen", posologie="400 mg")),
+        tour_texte("J'ai ajouté le Nurofen à l'ordonnance de Jean Dupont."),
     ]
-    reponse = chat(client, auth, "Mets du Doliprane 1 g à Dupont")
-    assert reponse["status"] == "action" and "Doliprane" in reponse["reply"]
+    reponse = chat(client, auth, "Mets du Nurofen 400 à Dupont")
+    assert reponse["status"] == "action" and "Nurofen" in reponse["reply"]
     assert [a["action"] for a in reponse["actions"]] == ["ajouter_medicament"]
     noms = [m["nom"] for m in client.get(f"/api/consultations/{brouillon}", headers=auth).json()["ordonnance"]["medicaments"]]
-    assert "Doliprane" in noms and len(claude.requests) == 3
+    assert "Nurofen" in noms and len(claude.requests) == 3
 
 
 def test_jarvis_handles_parallel_tool_calls(client, auth, patient, brouillon, claude):
     """Deux outils dans le même tour : tous exécutés, tous les résultats renvoyés dans UN seul message."""
     claude.replies += [
-        tour_outils(appel_outil("ajouter_medicament", "tu_1", patient_id=patient["id"], nom="Doliprane", posologie="1 g"),
+        tour_outils(appel_outil("ajouter_medicament", "tu_1", patient_id=patient["id"], nom="Nurofen", posologie="400 mg"),
                     appel_outil("ajouter_symptome", "tu_2", patient_id=patient["id"], description="Vertiges")),
         tour_texte("Fait."),
     ]

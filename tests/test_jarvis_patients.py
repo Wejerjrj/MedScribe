@@ -84,7 +84,7 @@ def test_invalid_values_are_refused(client, auth, claude, modif):
 
 
 def test_created_patient_is_in_jarvis_context_for_the_next_action(client, auth, claude):
-    """Créer puis enchaîner (ex. « crée-le et ajoute du Doliprane ») : Claude reçoit l'ID du dossier créé."""
+    """Créer puis enchaîner (ex. « crée-le et ajoute de l'Acamol ») : Claude reçoit l'ID du dossier créé."""
     jarvis_appelle(claude, "creer_patient", **PAUL)
     chat(client, auth, "Crée Paul Martin")
     (cree,) = patients(client, auth)

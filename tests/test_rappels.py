@@ -17,11 +17,12 @@ from app.database import SessionLocal
 from app.models import Doctor, Message, RendezVous
 from tests.conftest import make_doctor
 
-MAINTENANT = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)  # jeudi 15 octobre 2026, 10 h à Paris
+MAINTENANT = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)  # jeudi 15 octobre 2026, 11 h à Tel-Aviv
 
 
 def creer_patient(client, auth, **champs) -> dict:
-    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "06 12 34 56 78", "sms_accepte": True, **champs}
+    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "054-412-3456", "telephone_pays": "IL", "sms_accepte": True,
+             **champs}
     r = client.post("/api/patients", json=corps, headers=auth)
     assert r.status_code == 201, r.text
     return r.json()
@@ -79,15 +80,15 @@ def test_hourly_runs_send_each_reminder_once(client, auth):
 
 def test_moved_appointment_gets_a_new_reminder_with_the_new_time(client, auth):
     p = creer_patient(client, auth)
-    rid = creer_rdv(client, auth, datetime(2026, 10, 16, 7, 30, tzinfo=UTC), p["id"])  # demain 9 h 30 à Paris
+    rid = creer_rdv(client, auth, datetime(2026, 10, 16, 7, 30, tzinfo=UTC), p["id"])  # demain 10 h 30 à Tel-Aviv
     lancer()
     r = client.put(f"/api/rdv/{rid}", headers=auth, json={"debut": "2026-10-16T12:00:00+00:00", "duree_minutes": 20,
                                                            "motif": None, "patient_id": p["id"]})
     assert r.status_code == 200, r.text
-    assert lancer(MAINTENANT + timedelta(hours=1))["envoyes"] == 0  # 14 h vendredi : pas encore dans les 24 h
+    assert lancer(MAINTENANT + timedelta(hours=1))["envoyes"] == 0  # 15 h vendredi : pas encore dans les 24 h
     assert lancer(MAINTENANT + timedelta(hours=4, minutes=5))["envoyes"] == 1
     premier, second = messages()
-    assert "09:30" in premier.texte and "14:00" in second.texte
+    assert "10:30" in premier.texte and "15:00" in second.texte
 
 
 def test_cancelled_appointment_gets_no_reminder(client, auth):
@@ -99,7 +100,7 @@ def test_cancelled_appointment_gets_no_reminder(client, auth):
 
 def test_people_without_record_or_agreement_are_skipped(client, auth):
     sans_accord = creer_patient(client, auth, nom="Martin", sms_accepte=False)
-    fixe = creer_patient(client, auth, nom="Durand", telephone="01 23 45 67 89")
+    fixe = creer_patient(client, auth, nom="Durand", telephone="03-555-1234")
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=20), sans_accord["id"])
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=21), fixe["id"])
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=22), nom_libre="M. Leroy (nouveau patient)")
@@ -178,8 +179,8 @@ def texte_du_rappel(client, auth, debut=datetime(2026, 10, 16, 7, 30, tzinfo=UTC
 def test_french_text_is_warm_professional_and_complete(client, auth):
     texte = texte_du_rappel(client, auth)
     assert texte.startswith("Bonjour Jean,")
-    assert "demain, vendredi 16 octobre à 09:30" in texte  # heure du cabinet (Paris), pas l'heure UTC
-    assert "Dr Test Docteur" in texte and "12 rue des Lilas, 75011 Paris" in texte and "+33 1 23 45 67 89" in texte
+    assert "demain, vendredi 16 octobre à 10:30" in texte  # heure du cabinet (Israël), pas l'heure UTC
+    assert "Dr Test Docteur" in texte and "12 rue Rothschild, 6688101 Tel-Aviv" in texte and "+972 3-609-1234" in texte
     assert "prise de sang" not in texte.lower()  # jamais le motif : aucune donnée médicale par SMS
     from app import sms
 
@@ -188,21 +189,21 @@ def test_french_text_is_warm_professional_and_complete(client, auth):
 
 def test_same_day_appointment_says_today(client, auth):
     texte = texte_du_rappel(client, auth, debut=MAINTENANT + timedelta(hours=5))
-    assert "aujourd'hui à 15:00" in texte
+    assert "aujourd'hui à 16:00" in texte
 
 
 def test_text_is_in_the_patient_language(client, auth):
     texte = texte_du_rappel(client, auth, langue_messages="he")
-    assert "שלום Jean" in texte and "09:30" in texte and "16" in texte
+    assert "שלום Jean" in texte and "10:30" in texte and "16" in texte
     assert "Bonjour" not in texte
 
 
 @pytest.mark.parametrize("langue, entoure", [("he", True), ("ar", True), ("fr", False), ("ru", False)])
 def test_phone_number_keeps_its_plus_sign_in_right_to_left_languages(client, auth, langue, entoure):
-    """« 33+ 1 23 45 67 89 » sur le téléphone d'un patient en hébreu : il rappellerait mal. Marques de gauche à droite."""
+    """« 972+ 3-609-1234 » sur le téléphone d'un patient en hébreu : il rappellerait mal. Marques de gauche à droite."""
     lrm = chr(0x200E)
     texte = texte_du_rappel(client, auth, langue_messages=langue)
-    assert (f"{lrm}+33 1 23 45 67 89{lrm}" in texte) is entoure and "+33 1 23 45 67 89" in texte
+    assert (f"{lrm}+972 3-609-1234{lrm}" in texte) is entoure and "+972 3-609-1234" in texte
 
 
 def test_without_patient_language_the_doctor_language_is_used(client, auth):
@@ -211,8 +212,8 @@ def test_without_patient_language_the_doctor_language_is_used(client, auth):
 
 
 def test_time_is_the_cabinet_time_zone(client, auth):
-    client.put("/api/auth/reglages", json={"fuseau": "Asia/Jerusalem"}, headers=auth)
-    assert "10:30" in texte_du_rappel(client, auth)  # 7 h 30 UTC = 10 h 30 à Jérusalem
+    client.put("/api/auth/reglages", json={"fuseau": "Europe/Paris"}, headers=auth)
+    assert "09:30" in texte_du_rappel(client, auth)  # 7 h 30 UTC = 9 h 30 à Paris (10 h 30 à Jérusalem)
 
 
 def test_missing_cabinet_details_are_left_out_not_written_as_none(client, auth):
@@ -221,7 +222,7 @@ def test_missing_cabinet_details_are_left_out_not_written_as_none(client, auth):
         d.adresse_cabinet = d.telephone = None
         db.commit()
     texte = texte_du_rappel(client, auth)
-    assert "None" not in texte and "+33" not in texte and "Dr Test Docteur" in texte
+    assert "None" not in texte and "+972" not in texte and "Dr Test Docteur" in texte
 
 
 @pytest.mark.parametrize("langue", ["fr", "en", "he", "ar", "ru", "es"])
@@ -236,10 +237,10 @@ def test_every_language_stays_within_the_sms_limit(client, auth, langue):
 
 def test_settings_have_reminders_and_time_zone(client, auth):
     me = client.get("/api/auth/me", headers=auth).json()
-    assert me["rappels_actifs"] is True and me["fuseau"] == "Europe/Paris"  # activés par défaut (choix du propriétaire)
+    assert me["rappels_actifs"] is True and me["fuseau"] == "Asia/Jerusalem"  # activés par défaut (choix du propriétaire)
     assert client.put("/api/auth/reglages", json={"fuseau": "Mars/Olympus"}, headers=auth).status_code == 422
-    assert client.put("/api/auth/reglages", json={"fuseau": "Asia/Jerusalem"}, headers=auth).json()["fuseau"] == \
-        "Asia/Jerusalem"
+    assert client.put("/api/auth/reglages", json={"fuseau": "Europe/Paris"}, headers=auth).json()["fuseau"] == \
+        "Europe/Paris"
     assert ZoneInfo("Asia/Jerusalem")
 
 

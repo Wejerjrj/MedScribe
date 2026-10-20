@@ -154,9 +154,9 @@ def test_search_uses_the_israeli_registry_in_an_israeli_practice(client, auth_il
     assert chercher(client, auth_il, "doli") == []
 
 
-def test_search_keeps_the_french_list_in_a_french_practice(client, auth):
-    assert chercher(client, auth, "acamol") == []
-    assert any("DOLIPRANE" in n for n in chercher(client, auth, "doli"))
+def test_search_keeps_the_french_list_in_a_french_practice(client, auth_fr):
+    assert chercher(client, auth_fr, "acamol") == []
+    assert any("DOLIPRANE" in n for n in chercher(client, auth_fr, "doli"))
 
 
 # ---------- Alertes du brouillon ----------

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from pypdf import PdfReader
 
+from app import consentement, pdf
 from app.database import SessionLocal
 from app.i18n import t
 from app.models import AuditLog, Consultation
@@ -29,22 +30,23 @@ def texte_pdf(client, auth, url) -> str:
     return " ".join(" ".join((p.extract_text() or "").split()) for p in PdfReader(BytesIO(r.content)).pages)
 
 
-@pytest.mark.parametrize("raison, attendu", [
-    ("refus", "le patient a refusé que la consultation soit enregistrée"),
-    ("technique", "un problème technique a empêché l'enregistrement"),
-])
-def test_manual_consultation_is_empty_and_its_pdf_tells_the_real_reason(client, auth, patient, claude, raison, attendu):
+@pytest.mark.parametrize("raison, autre", [("refus", "technique"), ("technique", "refus")])
+def test_manual_consultation_is_empty_and_its_pdf_tells_the_real_reason(client, auth, patient, claude, raison, autre,
+                                                                         monkeypatch):
+    """Cabinet israélien (13.4) : le PDF lu par le patient est en hébreu (paragraphes relus dans l'ordre logique)."""
+    ecrits, original = [], pdf._p
+    monkeypatch.setattr(pdf, "_p", lambda text, style: ecrits.append(pdf._sans_marques(text)) or original(text, style))
+    il = consentement.TEXTES["IL"].pdf
     r = manuelle(client, auth, patient["id"], raison)
     assert r.status_code == 201, r.text
     c = r.json()
     assert c["status"] == "draft" and c["source"] == "manuel" and c["transcription"] == ""
     assert c["compte_rendu"]["motif_consultation"] == "" and c["ordonnance"]["medicaments"] == []
     assert claude.requests == []  # rien n'est envoyé à l'IA
-    texte = texte_pdf(client, auth, f"/api/fichiers/{c['consentement_id']}")
-    assert "Consultation sans enregistrement" in texte and attendu in texte
-    assert "Aucun enregistrement audio n'a été réalisé" in texte
-    autre = "un problème technique" if raison == "refus" else "a refusé"
-    assert autre not in texte
+    assert texte_pdf(client, auth, f"/api/fichiers/{c['consentement_id']}")
+    texte = " ".join(ecrits)
+    assert il["sans_titre"] in ecrits and il[raison] in texte and il["sans_audio"] in ecrits
+    assert il[autre] not in texte
 
 
 def test_manual_consultation_is_traced(client, auth, patient):

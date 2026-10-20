@@ -154,7 +154,7 @@ Ce que fait l'application, et où :
   (le MÉDECIN décide, jamais Jarvis), aperçu modifiable, envoi au clic ; outil Jarvis `preparer_message_resultats`.
   Numéro dans un SMS : `sms.numero_dans_texte` (marques de gauche à droite en hébreu / arabe).
 - **Pays du cabinet** (étape 12.8, `app/pays.py`, `doctors.pays`) : « IL » (proposé à l'inscription) ou « FR »
-  (comptes d'avant, démo, évals, tests : `PROFIL` a `pays: FR`). Il fixe le fuseau (`pays.appliquer`), le format du
+  (comptes d'avant, évals ; les tests sont en Israël depuis 13.4). Il fixe le fuseau (`pays.appliquer`), le format du
   code postal, le pays proposé pour les téléphones (`paysDuCabinet()` dans `app.js`) et les SMS ne partent que vers
   les numéros de ce pays (`sms.verifier_destinataire(patient, doctor)`). Identifiants (12.9) : licence (מ.ר.) du
   médecin en Israël, RPPS / n° AM en France (PDF, Jarvis, profil) ; patient : ת״ז (`schemas.tz_valide`) et caisse
@@ -213,6 +213,11 @@ Ce que fait l'application, et où :
   compte de démo) ; `tools.presentation` y prend les captures des 3 PDF de vente (patiente `PATIENTE` = כהן מרים).
   Démo publique (`DEMO_MODE`, `app/demo.py`) : petit cabinet israélien, 2 patients.
 - **Tests** : `tests/conftest.py` (faux serveur Claude `claude`, `make_doctor`, `PROFIL`, `TEXTE`, `texte_systeme`),
+  cabinet ISRAÉLIEN par défaut (13.4) : `PROFIL` = Tel-Aviv, code postal à 7 chiffres, +972, médecin francophone
+  (`langue: fr`, textes attendus en français) ; patient de la fixture = portable +972 et ת״ז ; médicaments du
+  registre israélien (Acamol, Nurofen, Moxypen…). Ce qui n'existe encore que pour la France le dit : `PROFIL_FR` /
+  fixture `auth_fr` (cabinet de Paris), retirés avec le code français en 13.5. Le PDF de consentement est en hébreu :
+  relire ses paragraphes en remplaçant `pdf._p` (le texte extrait par `pypdf` est dans l'ordre visuel).
   Front : ne jamais passer `x && h(...)` ni `cond ? h(...) : null` directement à `append()` du navigateur (il écrit
   « null ») : le mettre dans un `h()` (qui ignore null) ; `tests/test_affichage_null.py` le vérifie.
   `tests/test_jarvis.py` (`appel_outil`, `tour_outils`, `tour_texte`, `jarvis_appelle`, `chat`, `journal`) ;

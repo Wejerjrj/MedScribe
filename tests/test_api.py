@@ -113,9 +113,9 @@ def test_consultation_workflow(client, auth, patient, fake_llm):
 
 
 def test_hallucinated_medication_is_flagged(client, auth, patient, fake_llm):
-    fake_llm["extra_med"] = "Amoxicilline"
+    fake_llm["extra_med"] = "Moxypen"
     r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
-    assert any("Amoxicilline" in w for w in r.json()["warnings"])
+    assert any("Moxypen" in w for w in r.json()["warnings"])
 
 
 def test_audio_upload_rules(client, auth, patient, fake_llm, monkeypatch):
@@ -234,9 +234,9 @@ def test_data_encrypted_at_rest(client, auth, patient, fake_llm):
     raw = sqlite3.connect(path)
     phone = raw.execute("select telephone from patients").fetchone()[0]
     transcription, cr = raw.execute("select transcription, compte_rendu from consultations").fetchone()
-    assert "0612345678" not in phone and "bronchite" not in transcription and "Bronchite" not in cr
+    assert "507654321" not in phone and "bronchite" not in transcription and "Bronchite" not in cr
     # ...mais l'API les relit en clair
-    assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["telephone"] == "+33612345678"
+    assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["telephone"] == "+972507654321"
 
 
 def test_audit_log_has_no_medical_content(client, auth, patient, fake_llm):
@@ -342,10 +342,10 @@ def test_patient_search_word_by_word(client, auth, patient, recherche, trouve):
 
 
 def test_drug_autocomplete(client, auth):
-    assert client.get("/api/medicaments/search", params={"q": "doli"}).status_code == 401  # réservé aux médecins
-    resultats = client.get("/api/medicaments/search", params={"q": "doli"}, headers=auth).json()["resultats"]
-    assert all(r.upper().startswith("DOLI") for r in resultats) and len(resultats) <= 10
-    assert "DOLIPRANE 1000 mg" in resultats
+    assert client.get("/api/medicaments/search", params={"q": "acam"}).status_code == 401  # réservé aux médecins
+    resultats = client.get("/api/medicaments/search", params={"q": "acam"}, headers=auth).json()["resultats"]
+    assert all(r.upper().startswith("ACAM") for r in resultats) and 0 < len(resultats) <= 10
+    assert any(r.startswith("ACAMOL") for r in resultats)  # registre israélien
     assert client.get("/api/medicaments/search", params={"q": "d"}, headers=auth).status_code == 422
 
 

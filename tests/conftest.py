@@ -89,13 +89,17 @@ def fake_llm(monkeypatch):
 
 
 # Informations professionnelles obligatoires à l'inscription (en-tête des PDF, documents rédigés par Jarvis).
-# Cabinet parisien : l'inscription propose Israël depuis l'étape 12.8, les tests écrits avant sont en France.
-PROFIL = {"full_name": "Test Docteur", "adresse_cabinet": "12 rue des Lilas", "code_postal": "75011", "ville": "Paris",
-          "telephone": "01 23 45 67 89", "pays": "FR"}
+# Cabinet israélien (étape 13.4 : le produit n'est vendu qu'en Israël) d'un médecin francophone : interface, PDF et
+# e-mails en français, comme le navigateur des aperçus. Un test qui vérifie encore la France le dit (`PROFIL_FR`) ;
+# il disparaît avec le code français (13.5).
+PROFIL = {"full_name": "Test Docteur", "adresse_cabinet": "12 rue Rothschild", "code_postal": "6688101",
+          "ville": "Tel-Aviv", "telephone": "03-609-1234", "pays": "IL", "langue": "fr"}
+PROFIL_FR = {"full_name": "Test Docteur", "adresse_cabinet": "12 rue des Lilas", "code_postal": "75011",
+             "ville": "Paris", "telephone": "01 23 45 67 89", "pays": "FR"}
 
 
-def make_doctor(client: TestClient, email: str = "doc@example.com") -> dict:
-    r = client.post("/api/auth/register", json={**PROFIL, "email": email, "password": "motdepasse-solide"})
+def make_doctor(client: TestClient, email: str = "doc@example.com", profil: dict = PROFIL) -> dict:
+    r = client.post("/api/auth/register", json={**profil, "email": email, "password": "motdepasse-solide"})
     assert r.status_code == 201, r.text
     r = client.post("/api/auth/login", data={"username": email, "password": "motdepasse-solide"})
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
@@ -107,8 +111,16 @@ def auth(client):
 
 
 @pytest.fixture
+def auth_fr(client):
+    """Cabinet de Paris : seulement pour les tests de ce qui n'existe encore que pour la France (retirés en 13.5)."""
+    return make_doctor(client, profil=PROFIL_FR)
+
+
+@pytest.fixture
 def patient(client, auth):
-    r = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean", "telephone": "0612345678"}, headers=auth)
+    # Patient francophone d'un cabinet israélien : portable +972, ת״ז.
+    r = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean", "telephone": "050-765-4321",
+                                           "telephone_pays": "IL", "numero_identite": "039337423"}, headers=auth)
     return r.json()
 
 

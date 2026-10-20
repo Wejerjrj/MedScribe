@@ -11,7 +11,7 @@ from io import BytesIO
 import pytest
 from pypdf import PdfReader
 
-from app import consentement, fichiers, llm
+from app import consentement, fichiers, llm, pdf
 from app.config import get_settings
 from app.database import SessionLocal
 from app.models import Fichier, Patient
@@ -19,7 +19,8 @@ from app.routers import agenda
 from tests.conftest import CONSENTEMENT, TEXTE, make_doctor
 from tests.test_fichiers import un_pdf
 
-INSTANT = datetime(2026, 10, 14, 13, 32, tzinfo=UTC)  # 15 h 32 à Paris, 16 h 32 à Jérusalem
+INSTANT = datetime(2026, 10, 14, 13, 32, tzinfo=UTC)  # 16 h 32 à Jérusalem, 15 h 32 à Paris
+IL = consentement.TEXTES["IL"]  # cabinet israélien (13.4) : le patient lit l'hébreu
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +28,20 @@ def horloge(monkeypatch):
     monkeypatch.setattr(agenda, "maintenant", lambda fuseau: INSTANT.astimezone(fuseau))
 
 
-def recueillir(client, auth, patient_id, saisie=CONSENTEMENT, fuseau="Europe/Paris"):
+@pytest.fixture(autouse=True)
+def ecrits(monkeypatch) -> list[str]:
+    """Paragraphes des PDF dans l'ordre logique (le texte extrait d'un PDF en hébreu est dans l'ordre visuel)."""
+    vus = []
+    original = pdf._p
+    monkeypatch.setattr(pdf, "_p", lambda text, style: vus.append(pdf._sans_marques(text)) or original(text, style))
+    return vus
+
+
+def moment(heure: str, fuseau: str = "Asia/Jerusalem") -> str:
+    return f"ההסכמה התקבלה בתאריך 14/10/2026 בשעה {heure} לפי שעון {fuseau}"
+
+
+def recueillir(client, auth, patient_id, saisie=CONSENTEMENT, fuseau="Asia/Jerusalem"):
     return client.post(f"/api/patients/{patient_id}/consentements?fuseau={fuseau}", json={"consentement": saisie},
                        headers=auth)
 
@@ -53,24 +67,25 @@ def consentements() -> list[Fichier]:
 
 # ---------- Recueil au démarrage de l'enregistrement ----------
 
-def test_starting_the_recording_creates_the_consent_pdf(client, auth, patient):
+def test_starting_the_recording_creates_the_consent_pdf(client, auth, patient, ecrits):
     r = recueillir(client, auth, patient["id"], saisie="  jean   DUPONT ")
     assert r.status_code == 201
     [f] = consentements()
     assert r.json()["id"] == f.id and f.consultation_id is None and f.patient_id == patient["id"]
-    contenu = texte_pdf(client, auth, f.id)
-    assert "Consentement à l'enregistrement" in contenu
-    assert consentement.TEXTES["FR"].phrase.format(medecin="Test Docteur") in contenu  # la phrase lue à l'écran
+    assert texte_pdf(client, auth, f.id)
+    contenu = " ".join(ecrits)
+    assert IL.pdf["titre"] in ecrits
+    assert IL.phrase.format(medecin="Test Docteur") in ecrits  # la phrase lue à l'écran
     assert "DUPONT Jean" in contenu  # identité du dossier
-    assert "« jean DUPONT »" in contenu  # le nom tel que le patient l'a écrit (espaces en trop retirés)
-    assert "14/10/2026 à 15:32" in contenu and "Europe/Paris" in contenu
-    assert "provisoire" in contenu  # tant que l'avocat n'a pas validé le texte
-    assert f.nom == "consentement_2026-10-14_1532.pdf"  # aucun nom de patient dans le nom du fichier
+    assert '"jean DUPONT"' in contenu  # le nom tel que le patient l'a écrit (espaces en trop retirés)
+    assert moment("16:32") in contenu
+    assert IL.version in contenu and "provisoire" in IL.version  # tant que l'avocat n'a pas validé le texte
+    assert f.nom == "consentement_2026-10-14_1632.pdf"  # aucun nom de patient dans le nom du fichier
 
 
-def test_time_is_the_doctors_device_time(client, auth, patient):
-    fid = recueillir(client, auth, patient["id"], fuseau="Asia/Jerusalem").json()["id"]
-    assert "14/10/2026 à 16:32" in texte_pdf(client, auth, fid)
+def test_time_is_the_doctors_device_time(client, auth, patient, ecrits):
+    assert recueillir(client, auth, patient["id"], fuseau="Europe/Paris").status_code == 201
+    assert moment("15:32", "Europe/Paris") in " ".join(ecrits)
 
 
 def test_unknown_time_zone_is_refused(client, auth, patient):
@@ -102,14 +117,14 @@ def test_recording_consent_is_attached_to_the_consultation(client, auth, patient
     assert f.consultation_id == c["id"]
 
 
-def test_imported_file_or_pasted_text_get_their_consent_pdf_at_creation(client, auth, patient, fake_llm):
+def test_imported_file_or_pasted_text_get_their_consent_pdf_at_creation(client, auth, patient, fake_llm, ecrits):
     a = audio(client, auth, patient["id"]).json()
     t = client.post(f"/api/patients/{patient['id']}/consultations/text?fuseau=Asia/Jerusalem", json=TEXTE,
                     headers=auth).json()
     f_audio, f_texte = consentements()
     assert (f_audio.consultation_id, f_texte.consultation_id) == (a["id"], t["id"])
     assert t["consentement_id"] == f_texte.id
-    assert "14/10/2026 à 16:32" in texte_pdf(client, auth, f_texte.id)
+    assert moment("16:32") in " ".join(ecrits)
 
 
 def test_failed_ai_on_text_leaves_no_consent_pdf(client, auth, patient, monkeypatch):

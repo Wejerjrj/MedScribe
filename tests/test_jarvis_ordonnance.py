@@ -58,7 +58,7 @@ def test_remove_a_medication(client, auth, patient, brouillon, claude):
 
 
 def test_unknown_medication_is_reported(client, auth, patient, brouillon, claude):
-    echec(client, auth, claude, "retirer_medicament", patient_id=patient["id"], nom="Amoxicilline")
+    echec(client, auth, claude, "retirer_medicament", patient_id=patient["id"], nom="Moxypen")
     assert len(ordonnance(client, auth, brouillon)["medicaments"]) == 1
     retour = resultat_outil(claude)
     assert retour["is_error"] and "Paracétamol 1 g" in retour["content"]  # Claude voit ce qu'il y a vraiment
@@ -85,13 +85,13 @@ def test_change_dosage_instructions(client, auth, patient, brouillon, claude):
 
 def test_change_product_is_checked_against_the_official_base(client, auth, patient, brouillon, claude):
     jarvis_appelle(claude, "modifier_medicament", patient_id=patient["id"], nom_actuel="paracétamol",
-                   nouveau_nom="Doliprane 500 mg", nouvelle_posologie="")
-    chat(client, auth, "Remplace par du Doliprane 500")
+                   nouveau_nom="Acamol 500 mg", nouvelle_posologie="")
+    chat(client, auth, "Remplace par de l'Acamol 500")
     assert ordonnance(client, auth, brouillon)["medicaments"] == [
-        {"nom": "Doliprane 500 mg", "posologie": "3 fois par jour"}]
-    echec(client, auth, claude, "modifier_medicament", patient_id=patient["id"], nom_actuel="doliprane",
+        {"nom": "Acamol 500 mg", "posologie": "3 fois par jour"}]
+    echec(client, auth, claude, "modifier_medicament", patient_id=patient["id"], nom_actuel="acamol",
           nouveau_nom="Médicamentinventé 20 mg", nouvelle_posologie="")
-    assert ordonnance(client, auth, brouillon)["medicaments"][0]["nom"] == "Doliprane 500 mg"
+    assert ordonnance(client, auth, brouillon)["medicaments"][0]["nom"] == "Acamol 500 mg"
     assert "base officielle" in resultat_outil(claude)["content"]
 
 

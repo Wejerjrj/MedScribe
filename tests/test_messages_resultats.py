@@ -20,7 +20,8 @@ SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(
 
 
 def creer(client, auth, **champs) -> dict:
-    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "06 12 34 56 78", "sms_accepte": True, **champs}
+    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "054-412-3456", "telephone_pays": "IL", "sms_accepte": True,
+             **champs}
     r = client.post("/api/patients", json=corps, headers=auth)
     assert r.status_code == 201, r.text
     return r.json()
@@ -55,7 +56,7 @@ def test_results_to_review_message_does_not_alarm(client, auth):
     texte = r.json()["texte"]
     assert texte == ("Bonjour Jean, nous avons bien reçu vos résultats de bilan thyroïdien. Le Dr Test Docteur "
                      "aimerait vous revoir cette semaine pour en parler. Vous pouvez joindre le cabinet au "
-                     "+33 1 23 45 67 89. Bien cordialement.")
+                     "+972 3-609-1234. Bien cordialement.")
     assert not any(m in texte.lower() for m in ("pas bon", "anormal", "inquiét", "mauvais"))
 
 
@@ -83,7 +84,7 @@ def test_message_is_in_the_patient_language(client, auth, langue, debut):
 def test_phone_number_is_kept_readable_in_hebrew(client, auth):
     p = creer(client, auth, langue_messages="he")
     texte = apercu(client, auth, p["id"], appreciation="a_revoir", conseil="לראות אותך").json()["texte"]
-    assert f"{chr(0x200E)}+33 1 23 45 67 89{chr(0x200E)}" in texte
+    assert f"{chr(0x200E)}+972 3-609-1234{chr(0x200E)}" in texte
 
 
 def test_preview_says_when_sending_is_impossible(client, auth):

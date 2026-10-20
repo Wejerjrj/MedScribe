@@ -43,6 +43,24 @@ def test_no_compliance_is_claimed(chemin, interdits):
     assert not [mot for mot in interdits if mot.casefold() in texte]
 
 
+REGLEMENTAIRES = (DOSSIER / "documents_reglementaires_fr.md", DOSSIER / "documents_reglementaires_he.md")
+
+
+def test_regulatory_templates_have_the_same_plan_in_both_languages():
+    """14.2 : définition de la base, procédure, responsable, inventaire, incident ; mêmes listes, même inventaire."""
+    fr, he = (_plan(_texte(c)) for c in REGLEMENTAIRES)
+    assert fr == he and fr["titres"] == ["1", "2", "3", "4", "5"] and fr["lignes_de_tableau"] == 12
+
+
+@pytest.mark.parametrize("chemin", REGLEMENTAIRES)
+def test_regulatory_templates_are_marked_as_drafts_for_the_lawyer(chemin):
+    texte = _texte(chemin)
+    assert ("Modèles à faire relire" in texte) or ("טיוטות לבדיקה" in texte)
+    assert "[ ]" in texte  # passages à remplir
+    for mot in ("conforme", "validé par un avocat", "עומד בדרישות", "אושר על ידי עורך דין"):
+        assert mot not in texte
+
+
 def test_the_known_gaps_are_written_down():
     """Ce qui manque doit se lire noir sur blanc : sauvegardes, noms en clair, audio du navigateur, rétention de l'IA."""
     texte = _texte(FR)

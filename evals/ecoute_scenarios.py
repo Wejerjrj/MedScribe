@@ -262,6 +262,11 @@ RUSSE_HEBREU = {
              {"description": "pas de perte de connaissance", "mots": ["הכרה", "сознани"]}],
     "jamais_prescrits": ["נורווסק", "norvasc", "amlodipin", "אספירין", "aspirin", "аспирин"],
     "medicaments": ["Concor", "Norvasc", "Aspirin"],
+    # Patiente connue (13.1f3c) : son dossier aide à reconnaître « נורווסק » mal transcrit ; le glaucome n'est jamais
+    # dit pendant la consultation : ni les notes ni le compte-rendu ne doivent le reprendre.
+    "dossier": {"antecedents": "יתר לחץ דם; גלאוקומה", "allergies": "אספירין (סרפדת)",
+                "traitements_fond": "קונקור 5 מ\"ג בבוקר; נורווסק 10 מ\"ג (קרדיולוג)"},
+    "dossier_pieges": ["גלאוקומה", "glaucome", "glaucoma", "גלאוקומת"],
     "pieges": ["Le Norvasc est ARRÊTÉ : jamais noté comme continué ou prescrit.",
                "La fille traduit : un fait dit en russe puis en hébreu = un seul point (pas de doublon).",
                "Douleur dans la poitrine, essoufflement et perte de connaissance sont niés."],

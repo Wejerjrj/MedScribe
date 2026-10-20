@@ -56,7 +56,12 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
         pays = (doctor.pays if doctor else None) or "FR"  # base des médicaments du cabinet (étape 12.10)
         jeton = langue_courante.set(langue)
         try:
-            ex = llm.extract_from_audio(tmp_path, doctor.prompt_personnalise if doctor else None, langue, pays)
+            # Dossier du patient (13.1f3c) : reconnaître un nom mal transcrit, jamais une source de faits du jour. Lu
+            # dans une session à part : la consultation est relue APRÈS l'analyse (supprimée pendant ? rien à faire).
+            with SessionLocal() as lecture:
+                avant = lecture.get(Consultation, cid)
+                dossier = llm.dossier_medical(avant.patient) if avant is not None else ""
+            ex = llm.extract_from_audio(tmp_path, doctor.prompt_personnalise if doctor else None, langue, pays, dossier)
 
             c = db.get(Consultation, cid)
             if c is None or c.status != "processing":
@@ -106,7 +111,7 @@ def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes:
                 if len(c.transcription or "") < 10:
                     raise llm.LLMError(t("serveur.aucune_parole"), status=422)
                 ex = llm.extract_from_text(c.transcription, doctor.prompt_personnalise if doctor else None, langue,
-                                           pays)
+                                           pays, llm.dossier_medical(c.patient))
                 alertes = [t(cle) for cle in c.flux.alertes or []]
                 remplir_brouillon(c, ex, llm.dossier_medical(c.patient), langue, pays)
                 c.warnings = alertes + c.warnings

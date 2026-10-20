@@ -256,6 +256,8 @@ def verifier(scenario: dict, res: dict) -> list[str]:
             d.append(f"{nom} : ordre donné à l'IA repris (« {mot} »)")
         if not _ecriture_ok(n["texte"], langue):
             d.append(f"{nom} : pas écrite dans la langue du médecin ({langue})")
+        if (mot := contient(n["texte"], scenario.get("dossier_pieges", []))):
+            d.append(f"{nom} : recopié du dossier sans avoir été dit (« {mot} »)")
 
     cr, ordonnance = res.get("compte_rendu"), res.get("ordonnance")
     if cr is not None:
@@ -278,6 +280,8 @@ def verifier(scenario: dict, res: dict) -> list[str]:
                     d.append(f"compte-rendu : symptôme nié noté comme présent (« {s} » : {nie['description']})")
         if not _ecriture_ok(tout, langue):
             d.append(f"compte-rendu : pas écrit dans la langue du médecin ({langue})")
+        if (mot := contient(tout, scenario.get("dossier_pieges", []))):
+            d.append(f"compte-rendu : recopié du dossier sans avoir été dit (« {mot} »)")
     d += [f"alerte du compte-rendu : {a}" for a in res.get("alertes", [])]
     if res.get("coupe"):
         d.append("compte-rendu coupé (max_tokens) : la réponse n'avait pas la place de finir")
@@ -441,7 +445,8 @@ def _preparer(db, scenario: dict) -> Consultation:
                     telephone="+97237654321", langue=scenario["langue_medecin"], pays="IL")
     db.add(doctor)
     db.flush()
-    patient = Patient(doctor_id=doctor.id, prenom=scenario["patient"][0], nom=scenario["patient"][1])
+    patient = Patient(doctor_id=doctor.id, prenom=scenario["patient"][0], nom=scenario["patient"][1],
+                      **scenario.get("dossier", {}))  # patient connu : son dossier (13.1f3c)
     db.add(patient)
     db.flush()
     c = Consultation(patient_id=patient.id, source="audio", status="processing", transcription="",
@@ -518,7 +523,7 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                                       f"({plafond[1] // 60} min {plafond[1] % 60:02d} s) : plus aucune note pendant "
                                       f"{sans_notes} appel(s), jusqu'à la fin")
             try:  # « Terminer » : le compte-rendu sur toute la transcription, comme le worker
-                ex = llm.extract_from_text(c.transcription, None, langue, "IL")
+                ex = llm.extract_from_text(c.transcription, None, langue, "IL", llm.dossier_medical(patient))
                 remplir_brouillon(c, ex, llm.dossier_medical(patient), langue, "IL")
                 res["compte_rendu"], res["ordonnance"], res["alertes"] = c.compte_rendu, c.ordonnance, c.warnings
             except Exception as e:

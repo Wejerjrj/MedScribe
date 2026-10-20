@@ -74,4 +74,4 @@ def test_no_block_without_a_brand_or_outside_israel(claude):
 
 
 def test_prompt_version_is_bumped():
-    assert llm.PROMPT_VERSION == "v3.16"
+    assert llm.PROMPT_VERSION == "v3.17"

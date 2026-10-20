@@ -29,7 +29,8 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   israélien : le prompt du compte-rendu (`CONSIGNE_MEDICAMENTS_ISRAEL`) et le bloc du médecin de Jarvis demandent
   les noms du registre en lettres latines (« Acamol », « Amoxicillin »). Marques dites en hébreu : leur forme latine exacte
   vient de `app/data/medicaments_il_marques.txt` (même fiche du registre, `marques_entendues`, bloc après la
-  transcription, étape 13.1f3b). Chaque ligne de ces listes porte aussi les
+  transcription, étape 13.1f3b). Le dossier du patient (`dossier_medical`) va aussi au compte-rendu et aux notes, APRÈS
+  la transcription (`bloc_dossier`, 13.1f3c) : reconnaître un nom déformé par Whisper, jamais une source de faits. Chaque ligne de ces listes porte aussi les
   molécules du médicament après une tabulation (étape 12.10c : `CIS_COMPO_bdpm.txt` en France, substances du
   registre en Israël) ; `medicaments.substances(nom, pays)` = molécules communes à TOUS les produits qui commencent
   par ce nom ; `app/doublons.py` signale la même molécule deux fois (alerte du brouillon, résultat des outils

@@ -318,7 +318,7 @@ def _arguments_invalides(nom: str, args, schemas: dict | None = None) -> str | N
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.16"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.17"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 
 # Mots donnés à Whisper avant chaque passage, dans la langue où il est transcrit (étape 13.1f1e3 ; avant : en hébreu
@@ -508,8 +508,21 @@ SPEECH-TO-TEXT NOISE (CRITICAL)
   especially in Hebrew (for example "מכי" sounds like "מקיא" = vomiting, "משתהל" sounds like "משתעל" = coughing,
   "קאקי" = stool). Sound the words out to work out the symptom that was really said before writing it up.
 - NEVER add a symptom (sweating, skin discoloration, ...) that is not really present in the speech.
+- Blood pressure in Hebrew is said "X על Y" (X over Y). Speech-to-text often loses the first number: "100 על 60"
+  becomes "מעל 60" ("above 60"). When a blood pressure is incomplete or odd, never guess the missing number: write
+  what was heard and add that the value must be checked (in the physician's language).
+- After the transcription you may receive a PATIENT FILE: what was known before this visit (allergies, history,
+  long-term treatments). Use it only to recognize a name the speech-to-text distorted (for example "וסק" when the
+  file says "נורווסק" / Norvasc: write Norvasc). Never copy anything from it into the report unless it is said in the
+  transcription: the report covers what was said today.
 """
     return base + (CONSIGNE_MEDICAMENTS_ISRAEL if pays == "IL" else "") + bloc_preferences(preferences)
+
+
+def bloc_dossier(dossier: str | None) -> str:
+    """Étape 13.1f3c : le dossier permanent après la transcription, pour reconnaître un nom que Whisper a déformé
+    (« וסק » pour Norvasc, vu sur le vrai son) ; il change à chaque patient : jamais dans les règles fixes."""
+    return f"\n\nPATIENT FILE (known before this visit, never a source of facts for today): {dossier}" if dossier else ""
 
 
 # Cabinet israélien (étape 12.10) : les noms sont vérifiés dans le registre du ministère de la Santé (lettres latines :
@@ -840,8 +853,8 @@ def _parse(raw: str, transcription: str) -> Extraction:
 EXTRACTION_MAX_TOKENS = 64000
 
 
-def _generate_json_claude(transcription: str, preferences: str | None = None,
-                          langue: str = LANGUE_DEFAUT, pays: str = "FR") -> tuple[str, str, dict]:
+def _generate_json_claude(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
+                          pays: str = "FR", dossier: str | None = None) -> tuple[str, str, dict]:
     """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli, tokens consommés).
     Réponse coupée (`max_tokens`) : refaite UNE fois en effort moyen (moins de réflexion, même rédaction), puis erreur."""
     usage = {"input_tokens": 0, "output_tokens": 0}  # les deux appels comptés : c'est le coût réel
@@ -857,7 +870,7 @@ def _generate_json_claude(transcription: str, preferences: str | None = None,
             },
             system=build_system_prompt(preferences, langue, pays),
             messages=[{"role": "user", "content": f"Transcription:\n{transcription}"
-                                                  + bloc_marques_entendues(transcription, pays)}],
+                                                  + bloc_marques_entendues(transcription, pays) + bloc_dossier(dossier)}],
         )
         usage["input_tokens"] += resp.usage.input_tokens
         usage["output_tokens"] += resp.usage.output_tokens  # réflexion incluse
@@ -868,14 +881,14 @@ def _generate_json_claude(transcription: str, preferences: str | None = None,
 
 
 def extract_from_text(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
-                      pays: str = "FR") -> Extraction:
+                      pays: str = "FR", dossier: str | None = None) -> Extraction:
     """Compte-rendu rédigé dans `langue` (celle du médecin), quelle que soit la langue de la transcription ;
     médicaments nommés selon le pays du cabinet (`pays`, étape 12.10)."""
     settings = get_settings()
     if settings.llm_backend == "stub":
         return _stub(transcription, langue)
 
-    raw, model, usage = _generate_json_claude(transcription, preferences, langue, pays)
+    raw, model, usage = _generate_json_claude(transcription, preferences, langue, pays, dossier)
     ex = _parse(raw, transcription)
     ex._model_used = model
     ex._usage = usage
@@ -886,13 +899,13 @@ TEXTE_DEMO_CONSULTATION = "[Mode démo] Le patient se plaint de maux de tête de
 
 
 def extract_from_audio(path: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
-                       pays: str = "FR") -> Extraction:
+                       pays: str = "FR", dossier: str | None = None) -> Extraction:
     if get_settings().llm_backend == "stub":
         return _stub(TEXTE_DEMO_CONSULTATION, langue)
     text = transcrire(path)
     if len(text) < 10:
         raise LLMError(traduire("serveur.aucune_parole"), status=422)
-    return extract_from_text(text, preferences, langue, pays)
+    return extract_from_text(text, preferences, langue, pays, dossier)
 
 
 class Transcription(NamedTuple):

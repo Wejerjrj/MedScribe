@@ -189,7 +189,7 @@ def test_extraction_prompt_asks_for_israeli_registry_names_in_an_israeli_practic
     france = llm.build_system_prompt(None, "fr", "FR")
     assert "Israeli Ministry of Health" not in france
     assert llm.build_system_prompt(None, "fr") == france  # France par défaut (évals, anciens appels)
-    assert llm.PROMPT_VERSION == "v3.16"
+    assert llm.PROMPT_VERSION == "v3.17"
 
 
 SORTIE = {
@@ -215,7 +215,7 @@ def test_israeli_consultation_end_to_end(client, auth_il, claude):
 def test_audio_worker_passes_the_practice_country(client, auth_il, monkeypatch):
     recu = []
 
-    def extraction_audio(path, prefs=None, langue="fr", pays="FR"):
+    def extraction_audio(path, prefs=None, langue="fr", pays="FR", dossier=None):
         recu.append(pays)
         return extraction("Acamol 500 mg")
 

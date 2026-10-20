@@ -214,6 +214,24 @@ def test_corrected_value_written_next_to_its_correction_is_fine():
     assert any("4 jours" in d for d in defauts(compte_rendu=loin))
 
 
+def test_patient_file_is_used_and_never_copied():
+    """13.1f3c : le dossier du patient est donné à l'IA (patient connu) ; ce qu'il contient sans avoir été dit
+    (`dossier_pieges`) ne doit apparaître ni dans les notes ni dans le compte-rendu."""
+    for s in SCENARIOS:
+        if s.get("dossier_pieges"):
+            texte = ev.transcription(s)
+            assert s.get("dossier") and not ev.contient(texte, s["dossier_pieges"]), s["id"]
+            assert ev.contient(" ".join(s["dossier"].values()), s["dossier_pieges"]), s["id"]
+    assert any(s.get("dossier_pieges") for s in SCENARIOS)
+    mini = {**MINI, "dossier": {"antecedents": "Glaucome"}, "dossier_pieges": ["glaucome"]}
+    bon = bon_resultat()
+    assert ev.verifier(mini, bon) == []
+    copie = bon_resultat(notes=[*bon["notes"], point("antecedent", "Glaucome connu", "fièvre à 38.5", 2)])
+    assert any("dossier" in d and "Glaucome" in d for d in ev.verifier(mini, copie))
+    cr = {**bon["compte_rendu"], "motif_consultation": "Fièvre depuis 3 jours chez un patient avec glaucome."}
+    assert any("dossier" in d for d in ev.verifier(mini, bon_resultat(compte_rendu=cr)))
+
+
 def test_denial_words_of_every_language_are_negations():
     """Vrai son sur Opus (13.1f3) : « מכחישה כאבים בחזה » (elle NIE des douleurs) était compté comme symptôme présent."""
     for texte in ("חולשה; מכחישה כאבים בחזה", "מכחיש חום", "She denied fever", "تنفي الحمى"):

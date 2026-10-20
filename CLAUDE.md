@@ -30,7 +30,11 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   jour ni d'autocomplétion) → `marque_etrangere(nom)` (« Doliprane » → Jarvis propose « Paracetamol »). Avant
   elle, `ETRANGERES["Israël"]` = marques RETIRÉES du registre (13.8b, `medicaments_il_retires.txt`, fiches annulées,
   même script) : « Prozac » → « Fluoxetine » ; texte du refus dans `PROVENANCES`. `maj_israel` refuse une liste trop
-  courte OU sans un `ESSENTIELS` (13.8a) et contrôle tout avant d'écrire ; fichiers écrits en fins de ligne Unix. Le prompt
+  courte OU sans un `ESSENTIELS` (13.8a) et contrôle tout avant d'écrire ; fichiers écrits en fins de ligne Unix.
+  Mise à jour automatique (13.8c) : tâche Celery `maj_registre_israel` (dimanche 1 h UTC) → `maj_israel.mettre_a_jour`
+  dans `MEDICAMENTS_MAJ_DIR` (volume Docker `medicaments`, API + worker) ; l'API lit la plus récente des listes
+  (`medicaments.plus_recente`, date de l'en-tête) et la relit seule (`rafraichir`, au plus toutes les 10 min ; dans un
+  test, `rafraichir(force=True)` et remettre la liste livrée à la fin). Ne jamais tenir une copie de `REGISTRE.index`. Le prompt
   du compte-rendu (`CONSIGNE_MEDICAMENTS_ISRAEL`) et la règle 15 de `JARVIS_REGLES` demandent les noms du registre
   en lettres latines (« Acamol », « Amoxicillin »). Marques dites en hébreu : leur forme latine exacte
   vient de `app/data/medicaments_il_marques.txt` (même fiche du registre, `marques_entendues`, bloc après la

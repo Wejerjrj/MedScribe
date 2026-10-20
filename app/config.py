@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     # Dossier des fichiers audio en attente d'analyse, partagé entre l'API et le worker (volume Docker).
     # Vide = dossier temporaire du système (suffisant quand API et worker tournent sur la même machine).
     audio_tmp_dir: str | None = None
+    # Étape 13.8c : dossier où le worker écrit chaque semaine la liste israélienne des médicaments mise à jour, lu par
+    # l'API (volume Docker partagé). Vide = pas de mise à jour automatique : la liste livrée avec l'application.
+    medicaments_maj_dir: str | None = None
     # Au-delà, une analyse audio toujours « en cours » est considérée perdue (worker arrêté) et passée en erreur.
     audio_processing_timeout_minutes: int = 60
     # Développement / démo sur un seul poste, sans Redis ni worker : l'audio est transcrit directement dans l'API

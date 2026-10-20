@@ -22,7 +22,11 @@ celery_app.conf.worker_concurrency = 1
 # Mode local (AUDIO_TRAITEMENT_LOCAL) : la tâche s'exécute immédiatement dans le processus de l'API, sans Redis.
 celery_app.conf.task_always_eager = get_settings().audio_traitement_local
 # Rappels SMS 24 h avant les rendez-vous (étape 11.12) : toutes les heures, à h 05 (service « beat » de docker-compose).
-celery_app.conf.beat_schedule = {"rappels-24h": {"task": "envoyer_rappels", "schedule": crontab(minute=5)}}
+celery_app.conf.beat_schedule = {
+    "rappels-24h": {"task": "envoyer_rappels", "schedule": crontab(minute=5)},
+    # Étape 13.8c : liste israélienne des médicaments remise à jour chaque dimanche à 1 h UTC (4 h en Israël).
+    "maj-registre-israel": {"task": "maj_registre_israel", "schedule": crontab(minute=0, hour=1, day_of_week=0)},
+}
 celery_app.conf.timezone = "UTC"
 
 
@@ -36,6 +40,21 @@ def precharger(**_) -> None:
         llm.precharger_whisper()
     except Exception:
         log.exception("Préchargement de Whisper impossible ; nouvel essai à la première transcription.")
+
+
+@celery_app.task(name="maj_registre_israel")
+def maj_registre_israel_celery() -> bool:
+    """Étape 13.8c : télécharge le registre israélien, le contrôle et écrit les listes dans le dossier partagé avec
+    l'API (`MEDICAMENTS_MAJ_DIR`), qui les relit d'elle-même. Liste refusée ou réseau en panne : listes inchangées."""
+    from pathlib import Path
+
+    from app.data import maj_israel
+
+    dossier = get_settings().medicaments_maj_dir
+    if not dossier:
+        log.info("MEDICAMENTS_MAJ_DIR vide : pas de mise à jour automatique de la liste des médicaments.")
+        return False
+    return maj_israel.mettre_a_jour(Path(dossier))
 
 
 @celery_app.task(name="envoyer_rappels")

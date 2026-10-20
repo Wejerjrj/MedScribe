@@ -10,8 +10,8 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 # Pas de paquet système ffmpeg (étape 5.2) : faster-whisper décode l'audio du navigateur (WebM/OGG/MP4) avec PyAV,
 # qui embarque ses propres bibliothèques FFmpeg (tests/test_image_docker.py).
 RUN useradd --create-home --uid 10001 medscribe \
- && mkdir -p /home/medscribe/.cache/whisper /home/medscribe/audio-tmp \
- && chown -R medscribe:medscribe /home/medscribe/.cache /home/medscribe/audio-tmp
+ && mkdir -p /home/medscribe/.cache/whisper /home/medscribe/audio-tmp /home/medscribe/medicaments \
+ && chown -R medscribe:medscribe /home/medscribe/.cache /home/medscribe/audio-tmp /home/medscribe/medicaments
 WORKDIR /app
 COPY --from=builder /install /usr/local
 COPY --chown=medscribe:medscribe app ./app

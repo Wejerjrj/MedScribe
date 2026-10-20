@@ -2,6 +2,7 @@ import functools
 import logging
 import os
 import re
+import time
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
@@ -100,9 +101,42 @@ class Base:
 
 
 DOSSIER_DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+# Étape 13.8c : le worker réécrit chaque semaine ces listes dans un dossier partagé (`MEDICAMENTS_MAJ_DIR`) ; on prend
+# la plus récente des deux (livrée avec l'application ou mise à jour), d'après la date de leur en-tête.
+FICHIERS_MAJ = ("medicaments_il.txt", "medicaments_il_retires.txt", "medicaments_il_marques.txt")
+REVERIFIER_S = 600  # l'API regarde au plus toutes les 10 minutes si une liste plus récente a été écrite
+_DATE_ENTETE = re.compile(r"mis à jour le (\d{2})/(\d{2})/(\d{4})")
+
+
+def dossier_maj() -> str | None:
+    from app.config import get_settings
+
+    return get_settings().medicaments_maj_dir
+
+
+def _date_entete(chemin: str) -> tuple[int, int, int] | None:
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            entete = "".join(next(f, "") for _ in range(3))
+    except OSError:
+        return None
+    m = _DATE_ENTETE.search(entete)
+    return (int(m[3]), int(m[2]), int(m[1])) if m else None
+
+
+def plus_recente(nom: str, dossier: str | None) -> str:
+    """Chemin de la liste `nom` à lire : celle du dossier mis à jour si sa date est au moins celle de la liste livrée
+    (une nouvelle version de l'application peut livrer une liste plus récente que la dernière mise à jour)."""
+    livree = os.path.join(DOSSIER_DATA, nom)
+    if not dossier or (date_maj := _date_entete(os.path.join(dossier, nom))) is None:
+        return livree
+    date_livree = _date_entete(livree)
+    return os.path.join(dossier, nom) if date_livree is None or date_maj >= date_livree else livree
+
+
 # Étape 13.5a (produit vendu en Israël seulement) : le registre du ministère de la Santé israélien est la SEULE base
 # (autocomplétion, alertes du brouillon, outils de Jarvis), pour tous les comptes.
-REGISTRE = Base(os.path.join(DOSSIER_DATA, "medicaments_il.txt"))
+REGISTRE = Base(plus_recente("medicaments_il.txt", dossier_maj()))
 # Marques d'autres pays, seulement RECONNUES (« Doliprane » dit par un médecin francophone → Jarvis propose la molécule
 # du registre) : jamais proposées ni acceptées. Liste française = BDPM figée le 18/10/2026 (choix du propriétaire en
 # 13.5a : plus de mise à jour). Clé = nom du pays tel que Jarvis le lit (« vendu en France »).
@@ -110,7 +144,7 @@ REGISTRE = Base(os.path.join(DOSSIER_DATA, "medicaments_il.txt"))
 # même façon (`python -m app.data.maj_israel`, fiches annulées) : un médecin israélien les dit encore.
 FICHIER_RETIRES = os.path.join(DOSSIER_DATA, "medicaments_il_retires.txt")
 ETRANGERES = {
-    "Israël": Base(FICHIER_RETIRES, autocompletion=False),
+    "Israël": Base(plus_recente("medicaments_il_retires.txt", dossier_maj()), autocompletion=False),
     "France": Base(os.path.join(DOSSIER_DATA, "marques_francaises.txt"), autocompletion=False),
 }
 # Ce que Jarvis lit dans le refus de l'outil : « c'est … ».
@@ -130,7 +164,7 @@ def lire_marques(chemin) -> dict[str, str]:
     with open(chemin, encoding="utf-8") as f:
         for ligne in f:
             if ligne.strip() and not ligne.startswith("#") and "\t" in ligne:
-                hebreu, latin = ligne.rstrip("\n").split("\t", 1)
+                hebreu, latin = ligne.rstrip("\r\n").split("\t", 1)
                 marques[hebreu] = latin
     return marques
 
@@ -138,10 +172,46 @@ def lire_marques(chemin) -> dict[str, str]:
 def marques_hebreu() -> dict[str, str]:
     """Seulement les noms latins que la base israélienne reconnaît : ceux que l'alerte du brouillon acceptera."""
     global _marques
+    rafraichir()
     if _marques is None:
-        lues = lire_marques(FICHIER_MARQUES) if os.path.exists(FICHIER_MARQUES) else {}
+        chemin = plus_recente("medicaments_il_marques.txt", dossier_maj())
+        lues = lire_marques(chemin) if os.path.exists(chemin) else {}
         _marques = {h: latin for h, latin in lues.items() if est_medicament_valide(latin)}
     return _marques
+
+
+def _etats() -> dict[str, tuple[str, float]]:
+    """Chaque liste à lire : son chemin et sa date de modification."""
+    etats = {}
+    for nom in FICHIERS_MAJ:
+        chemin = plus_recente(nom, dossier_maj())
+        etats[nom] = (chemin, os.path.getmtime(chemin) if os.path.exists(chemin) else 0.0)
+    return etats
+
+
+_lues = _etats()
+_prochaine_verification = 0.0
+
+
+def rafraichir(force: bool = False) -> None:
+    """Étape 13.8c : relit les listes si le worker en a écrit de plus récentes, sans redémarrer l'API. Regardé au plus
+    toutes les REVERIFIER_S secondes (`force` : tout de suite). Les bases sont remplacées sur place : tout le code qui
+    les tient (Jarvis, brouillon, autocomplétion) voit la nouvelle liste."""
+    global _marques, _prochaine_verification
+    maintenant = time.monotonic()
+    if not force and maintenant < _prochaine_verification:
+        return
+    _prochaine_verification = maintenant + REVERIFIER_S
+    etats = _etats()
+    if etats == _lues:
+        return
+    REGISTRE.__dict__.update(Base(etats["medicaments_il.txt"][0]).__dict__)
+    ETRANGERES["Israël"].__dict__.update(Base(etats["medicaments_il_retires.txt"][0], autocompletion=False).__dict__)
+    _marques = None
+    molecules_du_nom.cache_clear()
+    _lues.clear()
+    _lues.update(etats)
+    log.info("Liste israélienne des médicaments relue : %s", etats["medicaments_il.txt"][0])
 
 
 def _cle_hebreu(mot: str) -> str:
@@ -175,6 +245,7 @@ def est_medicament_valide(nom: str) -> bool:
     On retient le plus long début reconnu ; un premier mot générique (« acid ») ou trop court doit être suivi d'un
     second mot reconnu. Les mots en plus (« Ventolin spray ») sont tolérés.
     """
+    rafraichir()
     return _debut_reconnu(nom, REGISTRE) is not None
 
 
@@ -276,6 +347,7 @@ def marque_etrangere(nom: str) -> MarqueEtrangere | None:
 @router.get("/search")
 def search_medicaments(q: str = Query(..., min_length=2)):
     """Autocomplétion du médecin, dans le registre israélien : on ne fouille que le tiroir des 2 premières lettres."""
+    rafraichir()
     query_norm = _norm(q)
     resultats = []
     for nom_norm, nom_reel in REGISTRE.index.get(query_norm[:2], []):

@@ -18,11 +18,14 @@ liste (sinon tous les médicaments seraient signalés comme inventés).
 
 import argparse
 import json
+import logging
 import re
 import sys
 import urllib.request
 from datetime import date
 from pathlib import Path
+
+log = logging.getLogger("medscribe.maj_israel")
 
 URL_REGISTRE = "https://registries.health.gov.il/api/Medicines/GetMedicines"
 CIBLE = Path(__file__).parent / "medicaments_il.txt"
@@ -207,22 +210,43 @@ def main(argv: list[str] | None = None) -> int:
     contenu = args.fichier.read_bytes() if args.fichier else telecharger()
     avec_annules = args.fichier_annules.read_bytes() if args.fichier_annules else (
         None if args.fichier else telecharger(DEMANDE_AVEC_ANNULES))
-    try:  # tout est contrôlé AVANT d'écrire : une liste refusée ne remplace jamais la bonne
-        noms = extraire_noms(contenu)
-        retires = extraire_retires(avec_annules, set(noms)) if avec_annules is not None else None
+    try:
+        ecrire_tout(contenu, avec_annules, CIBLE.parent)
     except FichierInvalide as e:
         print(f"Liste du registre israélien refusée, listes inchangées : {e}", file=sys.stderr)
         return 1
+    return 0
+
+
+def ecrire_tout(contenu: bytes, avec_annules: bytes | None, dossier: Path) -> None:
+    """Contrôle tout AVANT d'écrire (une liste refusée ne remplace jamais la bonne), puis écrit les listes dans
+    `dossier` : celui de l'application (commande) ou le dossier partagé de la mise à jour automatique (13.8c)."""
+    noms = extraire_noms(contenu)
+    retires = extraire_retires(avec_annules, set(noms)) if avec_annules is not None else None
     compositions = extraire_compositions(contenu)
-    ecrire(noms, CIBLE, compositions)
-    ecrire_marques(extraire_marques(contenu))
-    print(f"{len(noms)} noms écrits dans {CIBLE} ({len(compositions)} avec leurs substances)")
+    dossier.mkdir(parents=True, exist_ok=True)
+    ecrire(noms, dossier / CIBLE.name, compositions)
+    ecrire_marques(extraire_marques(contenu), dossier / CIBLE_MARQUES.name)
+    print(f"{len(noms)} noms écrits dans {dossier / CIBLE.name} ({len(compositions)} avec leurs substances)")
     if retires is not None:
-        ecrire(list(retires), CIBLE_RETIRES, retires,
+        ecrire(list(retires), dossier / CIBLE_RETIRES.name, retires,
                quoi="Marques à usage humain retirées (fiches annulées du registre) : seulement reconnues, jamais "
                     "proposées ni acceptées")
-        print(f"{len(retires)} marques retirées écrites dans {CIBLE_RETIRES}")
-    return 0
+        print(f"{len(retires)} marques retirées écrites dans {dossier / CIBLE_RETIRES.name}")
+
+
+def mettre_a_jour(dossier: Path, telecharge=telecharger) -> bool:
+    """Mise à jour automatique (13.8c, tâche du worker) : télécharge le registre, le contrôle, écrit les listes dans
+    le dossier partagé. Ne lève jamais : une panne du réseau ou une liste refusée laisse les listes en place."""
+    try:
+        ecrire_tout(telecharge(DEMANDE), telecharge(DEMANDE_AVEC_ANNULES), Path(dossier))
+    except FichierInvalide as e:
+        log.warning("Registre israélien refusé, listes inchangées : %s", e)
+        return False
+    except Exception as e:  # réseau, site du ministère indisponible... : on réessaiera la semaine suivante
+        log.warning("Registre israélien injoignable, listes inchangées : %s", type(e).__name__)
+        return False
+    return True
 
 
 if __name__ == "__main__":

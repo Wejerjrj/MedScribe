@@ -48,9 +48,12 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       # Dossier partagé avec le worker : l'audio déposé par l'API doit être visible par le worker.
       AUDIO_TMP_DIR: /home/medscribe/audio-tmp
+      # Liste israélienne des médicaments réécrite chaque semaine par le worker, relue par l'API (étape 13.8c).
+      MEDICAMENTS_MAJ_DIR: /home/medscribe/medicaments
     volumes:
       - whispercache:/home/medscribe/.cache
       - audiotmp:/home/medscribe/audio-tmp
+      - medicaments:/home/medscribe/medicaments
     depends_on:
       db:
         condition: service_healthy
@@ -70,9 +73,12 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       # Dossier partagé avec le worker : l'audio déposé par l'API doit être visible par le worker.
       AUDIO_TMP_DIR: /home/medscribe/audio-tmp
+      # Liste israélienne des médicaments réécrite chaque semaine par le worker, relue par l'API (étape 13.8c).
+      MEDICAMENTS_MAJ_DIR: /home/medscribe/medicaments
     volumes:
       - whispercache:/home/medscribe/.cache
       - audiotmp:/home/medscribe/audio-tmp
+      - medicaments:/home/medscribe/medicaments
     depends_on:
       db:
         condition: service_healthy
@@ -102,3 +108,4 @@ volumes:
   pgdata:
   whispercache:
   audiotmp:
+  medicaments:

@@ -1,5 +1,5 @@
 # Source : registre des médicaments du ministère de la Santé israélien, https://registries.health.gov.il/api/Medicines/GetMedicines
-# Marque hébraïque -> la même marque en lettres latines (nom anglais de la même fiche), mise à jour le 20/10/2026 (2259 marques ; ambiguës retirées).
+# Marque hébraïque -> la même marque en lettres latines (nom anglais de la même fiche), mise à jour le 21/10/2026 (2259 marques ; ambiguës retirées).
 # Généré par : python -m app.data.maj_israel (ne pas modifier à la main)
 אאוקרבון	Eucarbon
 אבאמיס	Avamys

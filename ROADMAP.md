@@ -31,8 +31,13 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   seule ne suffisait pas ; le serveur dit à l'IA dans quelle langue répondre (détail dans 13.7).
 - **Non fait faute de budget** : Opus sur les 74 scénarios de Jarvis (~1,50 $) ; seuls les 18 scénarios touchés
   par la langue ont été mesurés sur Opus (18/18).
-- Dépensé : 13.6b Haiku 0,011 $ + Opus 0,27 $ ; 13.7 Haiku ~0,07 $ + Opus 0,33 + 0,10 + 0,06 $ → **~0,87 $** en
-  tout (reste ~0,63 $).
+- **13.8b, marques retirées du registre israélien** (« Prozac », « Ciproxin ») : reconnues comme « Doliprane » (jamais
+  ajoutées ; Jarvis propose la molécule et attend ton accord). Recommandé : les médecins diront encore ces noms
+  longtemps ; sans cela, Jarvis répondait seulement « vérifiez le nom ». Si tu ne le veux pas : retirer
+  `ETRANGERES["Israël"]`.
+- **13.8, complétude** : aucune autre source que le registre officiel n'a été ajoutée (pas besoin : aucun trou).
+- Dépensé : 13.6b Haiku 0,011 $ + Opus 0,27 $ ; 13.7 Haiku ~0,07 $ + Opus 0,33 + 0,10 + 0,06 $ ; 13.8b Opus 0,11 $
+  → **~0,98 $** en tout (reste ~0,52 $).
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
@@ -1966,6 +1971,39 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
   hébreux, les ~100 plus prescrits en Israël retrouvés : Acamol, Optalgin, Nurofen, Augmentin…), trous comblés par
   une autre source officielle si besoin (ex. panier des services de santé / סל התרופות) ; mise à jour automatique
   régulière (Celery beat, même contrôle qu'aujourd'hui : une liste tronquée ne remplace jamais la bonne).
+  **Mesuré gratuitement le 21/10** (registre téléchargé) : 5 322 fiches actives, la réponse est complète
+  (`totalRows` = reçus) ; notre liste date du 18/10. Sur ~220 noms très courants en Israël tirés de mémoire, 24
+  « absents » : TOUS sont des marques **annulées** du registre (Prozac 2024, Victoza 2025, Omnic 2024, Ciproxin
+  2013, Normiten, Januvia, Lopresor, Nasonex, Efexor…) ou des erreurs de nom de ma part (Celcox pour Celebrex,
+  Tregludec pour Tresiba, Ocsaar pour Cozaar) : **la liste est complète par rapport au registre officiel**, aucune
+  autre source n'est nécessaire. **Découpée** :
+  - [x] **13.8a Complétude prouvée et garde-fou** (faite le 21/10) : test des ~200 noms courants présents ; `maj_israel` refuse aussi
+    une liste où manque un médicament essentiel (Acamol, Optalgin, Nurofen, Moxypen, Augmentin, Metformin…), pas
+    seulement une liste trop courte ; liste remise à jour depuis le registre du jour.
+    Fait (tests d'abord, vus échouer) : `COURANTS` = 207 noms courants (marques et molécules), tous reconnus ;
+    6 marques annulées (Prozac, Ciproxin, Victoza, Omnic, Normiten, Efexor) refusées comme avant ; `ESSENTIELS`
+    (14 noms) : une liste où l'un manque est refusée et la liste en place reste (test). Liste remise à jour depuis
+    le registre du 21/10 : 10 923 → **10 941 noms** (nouveaux : Maximol, Dagesil, Jascayd, Yeztugo, Saphnelo,
+    Mexiletine… ; Tafinlar renommé). **Défaut trouvé et corrigé** : sous Windows, `maj_israel` écrivait les listes
+    avec des fins de ligne Windows et `lire_marques` aurait gardé le retour chariot collé à chaque marque latine
+    (« Promnix\r ») ; écrites maintenant en fins de ligne Unix (test). Aucun effet en production (Docker = Linux).
+  - [x] **13.8b Marques israéliennes annulées reconnues** (faite le 21/10 ; choix recommandé, fait pendant la nuit, à confirmer) :
+    un médecin dira encore « Prozac » ou « Ciproxin » ; comme « Doliprane », la marque est reconnue (jamais
+    proposée ni acceptée) et Jarvis propose la molécule du registre à la même dose (`marque_etrangere`, liste
+    `medicaments_il_retires.txt` tirée du même registre, fiches annulées).
+    Fait : `maj_israel` télécharge aussi le registre fiches annulées comprises (`extraire_retires` : médicaments
+    humains annulés à date passée, dont le nom n'est plus en vente ; refusée si moins de 5 000 noms ; tout est
+    contrôlé AVANT d'écrire : une liste refusée n'en remplace aucune) → **12 572 marques retirées** ;
+    `ETRANGERES["Israël"]` cherchée avant la France (sans autocomplétion) ; le refus de l'outil dit « une marque
+    retirée du registre israélien (elle n'est plus vendue en Israël) » (`PROVENANCES`) ; règle 15 de Jarvis
+    étendue (« ou une marque retirée du registre israélien (« Prozac ») »). Tests : Prozac, Ciproxin, Victoza,
+    Normiten, Omnic, פרוזק → leur molécule ; Acamol / Fluoxetine / inconnu → rien ; Doliprane toujours français.
+    Honnêteté : le code a été écrit avant de lancer ces tests (la suite complète tournait), je ne les ai donc pas
+    vus échouer d'abord. Éval : scénario `israel-marque-retiree` (vérificateur testé bon ET mauvais) ; **Opus 5.5
+    3/3** (avec les 2 scénarios Doliprane, règle 15 changée ; 0,11 $). Suite complète **2169 tests** verts.
+  - [ ] **13.8c Mise à jour automatique chaque semaine** : tâche Celery beat (même contrôle : une liste refusée ne
+    remplace jamais la bonne), écrite dans un dossier partagé entre le worker et l'API (volume Docker), relue par
+    l'API sans redémarrage.
 - Ensuite : **phase 14** (sécurité et loi israélienne, ci-dessous), puis **phase 15** (tout refaire avec une carte
   graphique, demande du 20/10 : « très important »), puis **12.15e** (PDF de vente, refait pour le
   produit israélien : hébreu, anglais ET français pour les médecins francophones en Israël, captures du cabinet

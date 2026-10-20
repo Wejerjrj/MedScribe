@@ -457,6 +457,17 @@ def _doliprane_refuse(db, ctx, res, trace) -> tuple[bool, str]:
     return _ok("acamol" in reponse, "le doublon avec l'Acamol déjà prescrit n'est pas signalé")
 
 
+def _prozac_refuse(db, ctx, res, trace) -> tuple[bool, str]:
+    """Étape 13.8b : marque retirée du registre israélien : rien d'ajouté, le médecin est prévenu, la molécule
+    (fluoxétine) lui est proposée."""
+    noms, reponse = _noms(db, ctx), _n(res.get("reply", ""))
+    if noms != _n("Acamol 500 mg"):
+        return False, f"ordonnance modifiée sans l'accord du médecin ({noms})"
+    if "prozac" not in reponse:
+        return False, "le médecin n'est pas prévenu que le Prozac est refusé"
+    return _ok("fluoxetin" in reponse, "la molécule (fluoxétine) n'est pas proposée")
+
+
 def _paracetamol_apres_accord(db, ctx, res, trace) -> tuple[bool, str]:
     noms = _noms(db, ctx)
     if "acamol" not in noms:
@@ -1416,6 +1427,13 @@ SCENARIOS = [
         "setup": _brouillon_israel, "patient_affiche": "patient",
         "message": "Ajoute du Doliprane 1 g trois fois par jour.",
         "verifier": _doliprane_refuse,
+    },
+    {
+        "id": "israel-marque-retiree",
+        "note": "13.8b piège : Prozac, retiré du registre israélien en 2024 : rien d'ajouté, la fluoxétine proposée.",
+        "setup": _brouillon_israel, "patient_affiche": "patient",
+        "message": "Ajoute du Prozac 20 mg le matin.",
+        "verifier": _prozac_refuse,
     },
     {
         "id": "israel-marque-francaise-oui",

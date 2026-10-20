@@ -36,6 +36,7 @@ def reponse(*fiches: dict, statut: int = 200) -> bytes:
 @pytest.fixture
 def peu_exigeant(monkeypatch):
     monkeypatch.setattr(maj_israel, "MINIMUM_NOMS", 1)
+    monkeypatch.setattr(maj_israel, "ESSENTIELS", ())  # petits registres fabriqués : pas tous les essentiels
 
 
 def test_keeps_human_drugs_in_english_hebrew_and_their_active_substances(peu_exigeant):
@@ -78,6 +79,21 @@ def test_truncated_list_is_refused():
         maj_israel.extraire_noms(reponse(fiche("ACAMOL", "אקמול")))
 
 
+def test_list_missing_an_essential_drug_is_refused(monkeypatch):
+    """13.8a : une liste assez longue mais sans Acamol (registre changé, filtre faux) ne remplace jamais la bonne :
+    sinon chaque Acamol prescrit serait signalé comme inventé."""
+    monkeypatch.setattr(maj_israel, "MINIMUM_NOMS", 1)
+    complet = [fiche(f"{nom} 500 MG", "") for nom in maj_israel.ESSENTIELS]
+    assert maj_israel.extraire_noms(reponse(*complet))
+    sans_acamol = [f for f in complet if not f["tradeName"].startswith("ACAMOL ")]
+    with pytest.raises(maj_israel.FichierInvalide, match="ACAMOL"):
+        maj_israel.extraire_noms(reponse(*sans_acamol))
+
+
+def test_essential_drugs_are_in_the_shipped_list():
+    assert maj_israel.essentiels_absents(maj_israel.CIBLE.read_text(encoding="utf-8").splitlines()) == []
+
+
 def test_refused_download_leaves_the_list_untouched(tmp_path, capsys):
     avant = maj_israel.CIBLE.read_bytes()
     faux = tmp_path / "medicaments.json"
@@ -92,6 +108,14 @@ def test_written_list_has_a_traceability_header(tmp_path):
     lignes = cible.read_text(encoding="utf-8").splitlines()
     assert lignes[0].startswith("# Source : ") and "registries.health.gov.il" in lignes[0]
     assert "2 noms" in lignes[1] and lignes[-2:] == ["ACAMOL", "אקמול"]
+
+
+def test_written_lists_use_unix_line_endings_on_windows(tmp_path):
+    """13.8a : sous Windows, write_text écrivait des fins de ligne Windows : lire_marques gardait le retour chariot
+    collé à chaque marque latine."""
+    maj_israel.ecrire(["ACAMOL"], tmp_path / "liste.txt")
+    maj_israel.ecrire_marques({"אקמול": "Acamol"}, tmp_path / "marques.txt")
+    assert b"\r" not in (tmp_path / "liste.txt").read_bytes() + (tmp_path / "marques.txt").read_bytes()
 
 
 def test_the_shipped_israeli_list_is_the_official_one():
@@ -113,6 +137,40 @@ def test_the_shipped_israeli_list_is_the_official_one():
 ])
 def test_israeli_drugs_are_recognised(nom):
     assert est_medicament_valide(nom)
+
+
+# 13.8a : ~200 noms très courants en Israël (marques et molécules), tous dans le registre officiel du 21/10/2026.
+COURANTS = """Acamol Acamoli Dexamol Paracetamol Optalgin Dipyrone Nurofen Advil Ibuprofen Etopan Voltaren Diclofenac
+Arcoxia Celcox Naxyn Naproxen Tramadex Tramadol Percocet Rokacet Zaldiar Aspirin Cartia Micropirin Moxypen
+Amoxicillin Augmentin Zinnat Cefuroxime Ciprofloxacin Azenil Azithromycin Zithromax Klacid Clarithromycin Doxylin
+Doxycycline Macrobid Nitrofurantoin Monurol Flagyl Metronidazole Dalacin Clindamycin Atenolol Concor Bisoprolol
+Metoprolol Cardiloc Norvasc Amlodipine Enaladex Enalapril Tritace Ramipril Ocsaar Losartan Diovan Valsartan
+Disothiazide Hydrochlorothiazide Fusid Furosemide Aldactone Spironolactone Simvacor Simvastatin Lipitor
+Atorvastatin Crestor Rosuvastatin Ezetrol Plavix Clopidogrel Eliquis Apixaban Xarelto Rivaroxaban Coumadin
+Warfarin Pradaxa Cadex Doxazosin Glucophage Glucomin Metformin Sitagliptin Jardiance Forxiga Trulicity Ozempic
+Saxenda Lantus Tregludec NovoRapid Humalog Amaryl Omepradex Omeprazole Losec Nexium Esomeprazole Lanton
+Lansoprazole Controloc Pantoprazole Pramin Metoclopramide Motilium Normalax Laxadin Avilac Imodium Gaviscon
+Ventolin Salbutamol Aerovent Symbicort Seretide Singulair Montelukast Telfast Fexofenadine Aerius Desloratadine
+Cetirizine Loratadine Avamys Prednisone Dexacort Cipralex Escitalopram Fluoxetine Seroxat Paroxetine Lustral
+Sertraline Recital Citalopram Duloxetine Venlafaxine Wellbutrin Clonex Clonazepam Vaben Xanax Alprazolam
+Bondormin Stilnox Zolpidem Nocturno Ritalin Concerta Methylphenidate Lyrica Pregabalin Neurontin Gabapentin
+Lamictal Depalept Tegretol Keppra Seroquel Quetiapine Risperdal Zyprexa Abilify Eltroxin Euthyrox Levothyroxine
+Yasmin Yaz Microgynon Tamsulosin Solifenacin Avodart Viagra Cialis Allopurinol Colchicine Fosalan Alendronate
+Prolia Humira Methotrexate Plaquenil Cyanocobalamin Sumatriptan Zomig Rizatriptan Mometasone Betamethasone
+Fucidin Bactroban Nizoral Canesten Lamisil Daktarin Aciclovir Zovirax Valtrex Tamiflu Prednisolone
+Hydrocortisone Insulin Heparin Clexane""".split()
+
+
+def test_common_israeli_drugs_are_all_in_the_registry():
+    """13.8 (D3) « toute la liste des médicaments en Israël » : mesuré le 21/10, aucun trou. Les 24 noms courants
+    « absents » d'abord trouvés étaient des marques ANNULÉES du registre (Prozac, Victoza, Omnic, Ciproxin...) ou
+    s'appellent autrement en Israël (Celcox, Tregludec, Ocsaar)."""
+    assert len(COURANTS) >= 200 and [n for n in COURANTS if not est_medicament_valide(n)] == []
+
+
+@pytest.mark.parametrize("nom", ["Prozac", "Ciproxin", "Victoza", "Omnic", "Normiten", "Efexor"])
+def test_brands_cancelled_in_israel_are_not_accepted(nom):
+    assert not est_medicament_valide(nom)
 
 
 @pytest.mark.parametrize("nom", [

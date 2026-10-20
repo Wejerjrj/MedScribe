@@ -22,6 +22,7 @@ from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
 from app.langues import LANGUE_DEFAUT, LANGUES, NOMS_EN_ANGLAIS, NOMS_POUR_JARVIS, langue_de_reponse
 from app.routers.medicaments import (
+    PROVENANCES,
     contient_molecules,
     est_medicament_valide,
     marque_etrangere,
@@ -1462,7 +1463,7 @@ def _refus_medicament(nom: str, posologie: str, autres: list[dict]) -> _Resultat
         return _ResultatOutil(f"Le médicament « {nom} » n'existe pas dans le registre israélien des médicaments : "
                               "demande au médecin de vérifier le nom.", erreur=True)
     texte = (f"Rien n'a été écrit : « {nom} » n'est pas dans le registre israélien des médicaments (base officielle "
-             f"du ministère de la Santé) ; c'est un médicament vendu en {marque.pays}")
+             f"du ministère de la Santé) ; c'est {PROVENANCES[marque.pays]}")
     if not marque.molecules:
         origine = ", ".join(marque.origine) or "inconnue"
         return _ResultatOutil(f"{texte}, dont la molécule ({origine}) n'a aucun équivalent dans ce registre. Dis-le "
@@ -2212,7 +2213,8 @@ JARVIS_REGLES = (
     "lettres latines, comme dans ce registre et sur une ordonnance israélienne : la marque dite par le médecin "
     "(« Acamol », « Optalgin », « Moxypen ») ou la molécule en anglais (« Paracetamol », « Amoxicillin »), même si le "
     "médecin l'a dite en hébreu ou en français (« amoxicilline » → « Amoxicillin »). Mais ne remplace jamais de "
-    "toi-même une marque d'un autre pays (« Doliprane », vendu en France) par sa molécule ou par une marque "
+    "toi-même une marque d'un autre pays (« Doliprane », vendu en France) ou une marque retirée du registre "
+    "israélien (« Prozac ») par sa molécule ou par une marque "
     "israélienne : appelle l'outil avec le nom dit par le médecin ; s'il le refuse, il te donne la molécule à "
     "proposer et un éventuel doublon. N'ajoute rien : dis au médecin que ce médicament n'est pas dans le registre "
     "israélien, propose-lui la molécule à la même dose en signalant le doublon, et attends son accord."

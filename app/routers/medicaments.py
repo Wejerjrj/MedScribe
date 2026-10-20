@@ -106,9 +106,16 @@ REGISTRE = Base(os.path.join(DOSSIER_DATA, "medicaments_il.txt"))
 # Marques d'autres pays, seulement RECONNUES (« Doliprane » dit par un médecin francophone → Jarvis propose la molécule
 # du registre) : jamais proposées ni acceptées. Liste française = BDPM figée le 18/10/2026 (choix du propriétaire en
 # 13.5a : plus de mise à jour). Clé = nom du pays tel que Jarvis le lit (« vendu en France »).
+# Étape 13.8b : en premier, les marques RETIRÉES du registre israélien (« Prozac », annulé en 2024), reconnues de la
+# même façon (`python -m app.data.maj_israel`, fiches annulées) : un médecin israélien les dit encore.
+FICHIER_RETIRES = os.path.join(DOSSIER_DATA, "medicaments_il_retires.txt")
 ETRANGERES = {
+    "Israël": Base(FICHIER_RETIRES, autocompletion=False),
     "France": Base(os.path.join(DOSSIER_DATA, "marques_francaises.txt"), autocompletion=False),
 }
+# Ce que Jarvis lit dans le refus de l'outil : « c'est … ».
+PROVENANCES = {"Israël": "une marque retirée du registre israélien (elle n'est plus vendue en Israël)",
+               "France": "un médicament vendu en France"}
 
 
 # Marques hébraïques du registre → leur forme latine (étape 13.1f3b, `python -m app.data.maj_israel`).
@@ -201,7 +208,7 @@ def nom_molecule(cle: str, b: Base = REGISTRE) -> str:
 
 @dataclass(frozen=True)
 class MarqueEtrangere:
-    pays: str  # pays dont la liste connaît ce nom : « France » pour « Doliprane »
+    pays: str  # liste qui connaît ce nom : « France » pour « Doliprane », « Israël » (retirée) pour « Prozac »
     molecules: list[str]  # ses molécules sous leur nom dans le registre (« Paracetamol »), [] s'il en manque une
     origine: list[str]  # ses molécules sous leur nom dans la liste de ce pays (« Paracétamol »)
 

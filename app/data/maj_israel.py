@@ -29,10 +29,19 @@ CIBLE = Path(__file__).parent / "medicaments_il.txt"
 CIBLE_MARQUES = Path(__file__).parent / "medicaments_il_marques.txt"  # marque hébraïque → latine (13.1f3b)
 SEPARATEUR = " + "  # entre les substances d'un médicament, dans la liste écrite (comme la liste française)
 MINIMUM_NOMS = 5000  # le registre donne ~4 900 médicaments humains, soit ~11 000 noms : en dessous, suspect
+# Étape 13.8a : une liste assez longue mais sans ces médicaments (registre changé, filtre faux) est refusée aussi :
+# sinon chaque Acamol prescrit serait signalé comme inventé. Premier mot d'un nom de la liste (marque ou molécule).
+ESSENTIELS = ("ACAMOL", "OPTALGIN", "NUROFEN", "MOXYPEN", "AUGMENTIN", "ELTROXIN", "GLUCOMIN", "VENTOLIN", "CONCOR",
+              "PARACETAMOL", "AMOXICILLIN", "IBUPROFEN", "METFORMIN", "אקמול")
 OUI = "כן"  # « oui » dans les champs du registre (veterinaryUse, canceled)
 # Même demande que le bouton « télécharger cette liste » du site : tous les enregistrements actifs, en une page.
 DEMANDE = {"sortBy": "tradeNameHeb", "sortDirection": "asc", "pageNumber": 0, "maxResult": 100000,
            "includeActive": True, "includeCanceled": False}
+# Étape 13.8b : marques RETIRÉES du registre (« Prozac » annulé en 2024), seulement reconnues (comme « Doliprane ») :
+# Jarvis propose leur molécule. Même service, fiches annulées comprises (~9 500 fiches humaines annulées le 21/10).
+CIBLE_RETIRES = Path(__file__).parent / "medicaments_il_retires.txt"
+DEMANDE_AVEC_ANNULES = {**DEMANDE, "includeCanceled": True}
+MINIMUM_RETIRES = 5000  # noms (anglais et hébreu) : ~17 000 le 21/10
 
 
 class FichierInvalide(ValueError):
@@ -104,11 +113,40 @@ def extraire_noms(contenu: bytes, aujourdhui: date | None = None) -> list[str]:
                 noms.add(nom)
     if len(noms) < MINIMUM_NOMS:
         raise FichierInvalide(f"seulement {len(noms)} noms (au moins {MINIMUM_NOMS} attendus)")
+    if absents := essentiels_absents(noms):
+        raise FichierInvalide(f"médicaments essentiels absents : {', '.join(absents)}")
     return sorted(noms)
+
+
+def extraire_retires(contenu: bytes, actifs: set[str], aujourdhui: date | None = None) -> dict[str, list[str]]:
+    """Étape 13.8b : nom -> substances des médicaments humains ANNULÉS (date passée) dont le nom n'est plus dans la
+    liste en vente (`actifs`). Réponse contrôlée comme l'autre : trop courte = refusée, l'ancienne liste reste."""
+    jour = aujourdhui or date.today()
+    retires: dict[str, set[str]] = {}
+    for fiche in _toutes_les_fiches(contenu):
+        if fiche.get("veterinaryUse") == OUI or not _annule(fiche, jour):
+            continue
+        substances = {s for c in fiche.get("components") or [] if (s := _propre(c.get("componentDesc")))}
+        for nom in {_propre(fiche.get("tradeName")), _propre(fiche.get("tradeNameHeb"))} - {""} - actifs:
+            retires[nom] = retires[nom] & substances if nom in retires else set(substances)
+    if len(retires) < MINIMUM_RETIRES:
+        raise FichierInvalide(f"seulement {len(retires)} marques retirées (au moins {MINIMUM_RETIRES} attendues)")
+    return {nom: sorted(s) for nom, s in sorted(retires.items())}
+
+
+def essentiels_absents(noms) -> list[str]:
+    """ESSENTIELS qui ne commencent aucun nom de la liste (lignes du fichier écrit acceptées : en-tête, tabulation)."""
+    premiers = {(ligne.split("\t")[0].split() or [""])[0].upper() for ligne in noms if not ligne.startswith("#")}
+    return [e for e in ESSENTIELS if e not in premiers]
 
 
 def _fiches_gardees(contenu: bytes, aujourdhui: date) -> list[dict]:
     """Fiches des médicaments humains non annulés, après contrôle de la réponse du registre."""
+    return [f for f in _toutes_les_fiches(contenu) if f.get("veterinaryUse") != OUI and not _annule(f, aujourdhui)]
+
+
+def _toutes_les_fiches(contenu: bytes) -> list[dict]:
+    """Toutes les fiches de la réponse du registre, après contrôle de la réponse."""
     texte = contenu.decode("utf-8", errors="replace").lstrip()
     if texte.lower().startswith(("<!doctype", "<html")):
         raise FichierInvalide("page HTML reçue au lieu de la liste (adresse changée ou erreur du serveur)")
@@ -122,19 +160,21 @@ def _fiches_gardees(contenu: bytes, aujourdhui: date) -> list[dict]:
     fiches = (reponse.get("returnObject") or {}).get("medicinesList")
     if not isinstance(fiches, list):
         raise FichierInvalide("champ returnObject.medicinesList absent : format du registre changé")
-    return [f for f in fiches if f.get("veterinaryUse") != OUI and not _annule(f, aujourdhui)]
+    return fiches
 
 
-def ecrire(noms: list[str], cible: Path = CIBLE, compositions: dict[str, list[str]] | None = None) -> None:
+def ecrire(noms: list[str], cible: Path = CIBLE, compositions: dict[str, list[str]] | None = None,
+           quoi: str = "Médicaments à usage humain non annulés") -> None:
     """Une ligne par nom, suivi de ses substances actives après une tabulation quand elles sont connues."""
     compositions = compositions or {}
     entete = (f"# Source : registre des médicaments du ministère de la Santé israélien, {URL_REGISTRE}\n"
-              f"# Médicaments à usage humain non annulés, mis à jour le {date.today():%d/%m/%Y} ({len(noms)} noms : "
+              f"# {quoi}, mis à jour le {date.today():%d/%m/%Y} ({len(noms)} noms : "
               "nom commercial anglais et hébreu, substances actives ; chacun suivi de ses substances).\n"
               "# Généré par : python -m app.data.maj_israel (ne pas modifier à la main)\n")
     lignes = [f"{nom}\t{SEPARATEUR.join(compositions[nom])}" if compositions.get(nom) else nom for nom in noms]
     temporaire = cible.with_suffix(".tmp")
-    temporaire.write_text(entete + "\n".join(lignes) + "\n", encoding="utf-8")
+    # newline : même fichier sous Windows et sous Linux (13.8a ; sinon lire_marques gardait le retour chariot)
+    temporaire.write_text(entete + "\n".join(lignes) + "\n", encoding="utf-8", newline="\n")
     temporaire.replace(cible)  # remplacement atomique : jamais de liste à moitié écrite
 
 
@@ -145,13 +185,14 @@ def ecrire_marques(marques: dict[str, str], cible: Path = CIBLE_MARQUES) -> None
               f"le {date.today():%d/%m/%Y} ({len(marques)} marques ; ambiguës retirées).\n"
               "# Généré par : python -m app.data.maj_israel (ne pas modifier à la main)\n")
     temporaire = cible.with_suffix(".tmp")
-    temporaire.write_text(entete + "".join(f"{h}\t{latin}\n" for h, latin in marques.items()), encoding="utf-8")
+    temporaire.write_text(entete + "".join(f"{h}\t{latin}\n" for h, latin in marques.items()), encoding="utf-8",
+                          newline="\n")
     temporaire.replace(cible)
 
 
-def telecharger() -> bytes:
+def telecharger(demande: dict = DEMANDE) -> bytes:
     requete = urllib.request.Request(  # noqa: S310 (adresse officielle fixe)
-        URL_REGISTRE, data=json.dumps(DEMANDE).encode(), method="POST",
+        URL_REGISTRE, data=json.dumps(demande).encode(), method="POST",
         headers={"Content-Type": "application/json", "Accept": "application/json"})
     with urllib.request.urlopen(requete, timeout=300) as reponse:  # noqa: S310
         return reponse.read()
@@ -160,17 +201,27 @@ def telecharger() -> bytes:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fichier", type=Path, help="réponse du registre déjà téléchargée (sinon téléchargement)")
+    ap.add_argument("--fichier-annules", type=Path,
+                    help="réponse fiches annulées comprises (13.8b) ; avec --fichier seul, marques retirées inchangées")
     args = ap.parse_args(argv)
     contenu = args.fichier.read_bytes() if args.fichier else telecharger()
-    try:
+    avec_annules = args.fichier_annules.read_bytes() if args.fichier_annules else (
+        None if args.fichier else telecharger(DEMANDE_AVEC_ANNULES))
+    try:  # tout est contrôlé AVANT d'écrire : une liste refusée ne remplace jamais la bonne
         noms = extraire_noms(contenu)
+        retires = extraire_retires(avec_annules, set(noms)) if avec_annules is not None else None
     except FichierInvalide as e:
-        print(f"Liste du registre israélien refusée, liste inchangée : {e}", file=sys.stderr)
+        print(f"Liste du registre israélien refusée, listes inchangées : {e}", file=sys.stderr)
         return 1
     compositions = extraire_compositions(contenu)
     ecrire(noms, CIBLE, compositions)
     ecrire_marques(extraire_marques(contenu))
     print(f"{len(noms)} noms écrits dans {CIBLE} ({len(compositions)} avec leurs substances)")
+    if retires is not None:
+        ecrire(list(retires), CIBLE_RETIRES, retires,
+               quoi="Marques à usage humain retirées (fiches annulées du registre) : seulement reconnues, jamais "
+                    "proposées ni acceptées")
+        print(f"{len(retires)} marques retirées écrites dans {CIBLE_RETIRES}")
     return 0
 
 

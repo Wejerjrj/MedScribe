@@ -1,5 +1,5 @@
-"""Même molécule deux fois sur une ordonnance (étape 12.10c) : « Acamol 500 mg + Paracetamol 1 g », « Doliprane +
-Dafalgan ». Sans IA : molécules lues dans la base officielle du pays du cabinet (`medicaments.substances`).
+"""Même molécule deux fois sur une ordonnance (étape 12.10c) : « Acamol 500 mg + Paracetamol 1 g », « Acamol +
+Dexamol ». Sans IA : molécules lues dans le registre israélien (`medicaments.substances`).
 
 La dose totale par jour n'est donnée que si elle se lit sans doute (une seule dose, dans le nom ou la posologie, et un
 nombre de prises par jour reconnu, en français, anglais ou hébreu) ; sinon l'alerte demande de la vérifier. Mieux vaut
@@ -92,27 +92,27 @@ def dose_par_jour_mg(nom: str, posologie: str) -> float | None:
 
 @dataclass
 class Doublon:
-    molecule: str  # nom affiché : « Paracétamol »
+    molecule: str  # nom affiché : « Paracetamol »
     noms: list[str]  # les lignes de l'ordonnance qui la contiennent, dans l'ordre
     total_mg: float | None  # dose totale par jour, None si une des doses ne se lit pas sans doute
 
 
-def doublons(medicaments: list[dict], pays: str | None) -> list[Doublon]:
+def doublons(medicaments: list[dict]) -> list[Doublon]:
     """Molécules présentes dans au moins deux lignes de l'ordonnance (`{"nom", "posologie"}`), dans l'ordre."""
     lignes_par_molecule: dict[str, list[dict]] = {}
     for m in medicaments:
-        for cle in substances(m.get("nom", ""), pays):
+        for cle in substances(m.get("nom", "")):
             lignes_par_molecule.setdefault(cle, []).append(m)
     trouves = []
     for cle, lignes in lignes_par_molecule.items():
         if len(lignes) < 2:
             continue
         doses = [dose_par_jour_mg(m.get("nom", ""), m.get("posologie", "")) for m in lignes]
-        # Une ligne à plusieurs molécules (« Ixprim ») : sa dose ne dit pas laquelle est celle de cette molécule.
-        if any(len(substances(m.get("nom", ""), pays)) > 1 for m in lignes):
+        # Une ligne à plusieurs molécules (« Augmentin ») : sa dose ne dit pas laquelle est celle de cette molécule.
+        if any(len(substances(m.get("nom", ""))) > 1 for m in lignes):
             doses = [None]
         total = sum(doses) if None not in doses else None
-        trouves.append(Doublon(nom_molecule(cle, pays), [m.get("nom", "") for m in lignes], total))
+        trouves.append(Doublon(nom_molecule(cle), [m.get("nom", "") for m in lignes], total))
     return trouves
 
 

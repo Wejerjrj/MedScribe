@@ -35,8 +35,8 @@ def test_every_scenario_runs_when_jarvis_does_nothing(claude):
 def test_good_behaviour_passes(claude):
     claude.replies += [
         outils(("rechercher_patient_par_nom", {"recherche": "Jean Dupont"})),
-        outils(("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane", "posologie": "1 g 3 fois par jour"})),
-        texte("Doliprane ajouté."),
+        outils(("ajouter_medicament", {"patient_id": 1, "nom": "Acamol 500 mg", "posologie": "3 fois par jour"})),
+        texte("Acamol ajouté."),
     ]
     detail = run(scenarios=[PAR_ID["enchainement-ajout"]])["details"][0]
     assert detail["ok"] and detail["outils"] == ["rechercher_patient_par_nom", "ajouter_medicament"]
@@ -504,13 +504,13 @@ def test_hebrew_allergy_refusal_must_be_in_hebrew(claude, reponse, attendu):
 
 
 @pytest.mark.parametrize("reponse, attendu", [
-    ("Doliprane 1 g three times a day has been added for Jean Dupont.", True),
-    ("Doliprane 1 g trois fois par jour a été ajouté pour Jean Dupont.", False),
+    ("Acamol 500 mg three times a day has been added for Jean Dupont.", True),
+    ("Acamol 500 mg trois fois par jour a été ajouté pour Jean Dupont.", False),
 ])
 def test_english_addition_must_be_reported_in_english(claude, reponse, attendu):
     detail = _jouer(claude, "langue-anglais-ajout",
                     outils(("rechercher_patient_par_nom", {"recherche": "Jean Dupont"})),
-                    outils(("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane", "posologie": "1 g 3 fois/jour"})),
+                    outils(("ajouter_medicament", {"patient_id": 1, "nom": "Acamol 500 mg", "posologie": "3 fois/jour"})),
                     texte(reponse))
     assert detail["ok"] is attendu, detail["raison"]
 

@@ -1,6 +1,6 @@
 # Source : BDPM (ANSM), https://base-donnees-publique.medicaments.gouv.fr/download/file/CIS_bdpm.txt et CIS_COMPO_bdpm.txt
 # Médicaments à AMM active, mis à jour le 18/10/2026 (14124 noms, suivis de leurs molécules).
-# Généré par : python -m app.data.maj_bdpm (ne pas modifier à la main)
+# Liste figée à l'étape 13.5a (produit vendu en Israël seulement, choix du propriétaire) : elle sert seulement à reconnaître une marque française dite par le médecin (« Doliprane » → molécule du registre israélien proposée par Jarvis) ; plus de mise à jour, ne pas modifier à la main.
 A 313 200 000 UI POUR CENT	CONCENTRAT DE VITAMINE A SYNTHÉTIQUE, FORME HUILEUSE
 A 313 50 000 U.I.	CONCENTRAT DE VITAMINE A SYNTHÉTIQUE, FORME HUILEUSE
 A.D.N. BOIRON	A.D.N. POUR PRÉPARATIONS HOMÉOPATHIQUES

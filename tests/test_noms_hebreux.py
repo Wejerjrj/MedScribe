@@ -43,7 +43,7 @@ def test_shipped_pairs_cover_the_brands_of_the_scenarios():
     assert len(marques) > 1000
     attendu = {"פרומניקס": "Promnix", "נורווסק": "Norvasc", "אקמול": "Acamol", "ליפיטור": "Lipitor"}
     assert {k: marques.get(k) for k in attendu} == attendu
-    assert all(est_medicament_valide(latin, "IL") for latin in marques.values())
+    assert all(est_medicament_valide(latin) for latin in marques.values())
 
 
 # ---------- Ce qui a été dit ----------
@@ -58,7 +58,7 @@ def test_brands_heard_in_hebrew_with_their_prefix_letters():
 
 def test_report_request_gives_the_latin_names_of_brands_heard(claude):
     claude.replies.append(text_reply(json.dumps(SORTIE, ensure_ascii=False)))
-    llm.extract_from_text("יש לה חום. אקמול 500 מ\"ג שלוש פעמים ביום, ופרומניקס 0.4 בערב.", None, "he", "IL")
+    llm.extract_from_text("יש לה חום. אקמול 500 מ\"ג שלוש פעמים ביום, ופרומניקס 0.4 בערב.", None, "he")
     message = claude.requests[0]["body"]["messages"][0]["content"]
     assert message.startswith("Transcription:\n")
     bloc = message.split("ISRAELI REGISTRY BRANDS HEARD")[1]
@@ -66,11 +66,18 @@ def test_report_request_gives_the_latin_names_of_brands_heard(claude):
     assert "registry brands heard" in claude.requests[0]["body"]["system"].lower()  # règle fixe : comment s'en servir
 
 
-def test_no_block_without_a_brand_or_outside_israel(claude):
+def test_no_block_without_a_hebrew_brand(claude):
     claude.replies += [text_reply(json.dumps(SORTIE, ensure_ascii=False))] * 2
-    llm.extract_from_text("יש לה חום וכאבי ראש.", None, "he", "IL")
-    llm.extract_from_text("Fièvre, je prescris du Doliprane et de l'אקמול.", None, "fr", "FR")
+    llm.extract_from_text("יש לה חום וכאבי ראש.", None, "he")
+    llm.extract_from_text("Fièvre, je prescris du Doliprane.", None, "fr")
     assert all("ISRAELI REGISTRY BRANDS HEARD" not in r["body"]["messages"][0]["content"] for r in claude.requests)
+
+
+def test_a_hebrew_brand_said_in_a_french_consultation_gets_the_block(claude):
+    """13.5a : tous les cabinets sont en Israël ; un médecin francophone peut dire « אקמול » au milieu du français."""
+    claude.replies.append(text_reply(json.dumps(SORTIE, ensure_ascii=False)))
+    llm.extract_from_text("Fièvre, je prescris de l'אקמול.", None, "fr")
+    assert "אקמול = Acamol" in claude.requests[0]["body"]["messages"][0]["content"]
 
 
 def test_prompt_version_is_bumped():

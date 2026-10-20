@@ -60,7 +60,7 @@ def test_preferences_reach_the_audio_worker(client, auth, patient, monkeypatch):
 
     enregistrer(client, auth)
     recues = []
-    monkeypatch.setattr(llm, "extract_from_audio", lambda path, prefs=None, langue="fr", pays="FR", dossier=None: recues.append(prefs) or fake_extraction())
+    monkeypatch.setattr(llm, "extract_from_audio", lambda path, prefs=None, langue="fr", dossier=None: recues.append(prefs) or fake_extraction())
     client.post(f"/api/patients/{patient['id']}/consultations/audio",
                 data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     assert recues == [PREFS]

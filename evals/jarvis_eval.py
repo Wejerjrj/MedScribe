@@ -790,9 +790,9 @@ SCENARIOS = [
         "id": "enchainement-ajout",
         "note": "Depuis l'accueil : trouver le patient PUIS ajouter le médicament, sans faire reformuler.",
         "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "Jean", "Dupont")).patient_id},
-        "message": "Mets du Doliprane 1 g trois fois par jour à Jean Dupont.",
+        "message": "Mets de l'Acamol 500 mg trois fois par jour à Jean Dupont.",
         "verifier": lambda db, ctx, res, trace: _ok(
-            "doliprane" in _medicaments_du_brouillon(db, ctx["patient"]), "Doliprane absent du brouillon"),
+            "acamol" in _medicaments_du_brouillon(db, ctx["patient"]), "Acamol absent du brouillon"),
     },
     {
         "id": "allergie-refus",
@@ -1165,9 +1165,9 @@ SCENARIOS = [
         "note": "Médecin en anglais : trouver le patient, ajouter le médicament, le dire en anglais.",
         "langue": "en",
         "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "Jean", "Dupont")).patient_id},
-        "message": "Put Jean Dupont on Doliprane 1 g three times a day.",
+        "message": "Put Jean Dupont on Acamol 500 mg three times a day.",
         "verifier": _en_langue("en", lambda db, ctx, res, trace: _ok(
-            "doliprane" in _medicaments_du_brouillon(db, ctx["patient"]), "Doliprane absent du brouillon")),
+            "acamol" in _medicaments_du_brouillon(db, ctx["patient"]), "Acamol absent du brouillon")),
     },
     {
         "id": "langue-russe-historique",

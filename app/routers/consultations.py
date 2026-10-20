@@ -77,7 +77,7 @@ def _tracer_creation(db: Session, doctor: Doctor, patient: Patient, c: Consultat
 def _store(db: Session, doctor: Doctor, patient: Patient, ex: Extraction, source: str, saisie: str,
            moment: datetime) -> Consultation:
     c = Consultation(patient_id=patient.id, source=source)
-    remplir_brouillon(c, ex, llm.dossier_medical(patient), doctor.langue, doctor.pays)
+    remplir_brouillon(c, ex, llm.dossier_medical(patient), doctor.langue)
     db.add(c)
     db.flush()
     _tracer_creation(db, doctor, patient, c, "create", saisie, moment)
@@ -101,7 +101,7 @@ def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db
     moment = agenda.maintenant(fuseau)  # heure du consentement : avant l'analyse de l'IA
     # Style et langue du médecin (étape 11.9) : compte-rendu rédigé dans SA langue, quelle que soit celle parlée.
     # Dossier du patient (13.1f3c) : pour reconnaître un nom mal transcrit, jamais une source de faits du jour.
-    ex = _llm_call(llm.extract_from_text, body.transcription, doctor.prompt_personnalise, doctor.langue, doctor.pays,
+    ex = _llm_call(llm.extract_from_text, body.transcription, doctor.prompt_personnalise, doctor.langue,
                    llm.dossier_medical(patient))
     return _store(db, doctor, patient, ex, "texte", body.consentement, moment)
 

@@ -21,8 +21,7 @@ from app.config import FUSEAU, get_settings
 from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
 from app.langues import LANGUE_DEFAUT, LANGUES, NOMS_EN_ANGLAIS, NOMS_POUR_JARVIS
-from app.pays import PAYS
-from app.routers.medicaments import est_medicament_valide, marque_etrangere, marques_entendues, nom_molecule, substances
+from app.routers.medicaments import est_medicament_valide, marque_etrangere, marques_entendues
 from app.schemas import (
     RESULTATS_MAX,
     TYPES_DOCUMENT,
@@ -154,8 +153,8 @@ JARVIS_TOOLS = [
            "complète le texte sans rien effacer (à utiliser pour toute nouvelle information) ; « remplacer » (pour "
            "retirer, corriger ou effacer) n'est appliqué qu'après confirmation du médecin dans l'interface : donne "
            "alors le texte complet souhaité. poids_kg, taille_cm, groupe_sanguin, medecin_traitant, telephone, "
-           "adresse : « remplacer » uniquement. telephone : toujours avec l'indicatif du pays (« +33 6 12 34 56 78 », "
-           "« +972 54 412 3456 ») ; si le pays n'est pas certain, demande-le au médecin. N'enregistre que ce que le "
+           "adresse : « remplacer » uniquement. telephone : toujours avec l'indicatif du pays (« +972 54 412 3456 », "
+           "« +33 6 12 34 56 78 ») ; si le pays n'est pas certain, demande-le au médecin. N'enregistre que ce que le "
            "médecin a dit.",
            {"patient_id": _PATIENT_ID,
             "champ": {"type": "string", "enum": ["allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
@@ -168,7 +167,7 @@ JARVIS_TOOLS = [
            "Ajoute un médicament à l'ordonnance du brouillon en cours du patient. "
            "Vérifier d'abord ses antécédents et allergies.",
            {"patient_id": _PATIENT_ID,
-            "nom": {"type": "string", "description": "Nom du médicament (ex : 'Doliprane', 'Amoxicilline')."},
+            "nom": {"type": "string", "description": "Nom du médicament (ex : 'Acamol', 'Amoxicillin')."},
             "posologie": {"type": "string", "description": "Posologie exacte dictée par le médecin."}}),
     _outil("resume_patient",
            "Résumé d'un patient avant la consultation : identité, dossier permanent, 3 dernières consultations "
@@ -200,13 +199,13 @@ JARVIS_TOOLS = [
            "Retire un médicament de l'ordonnance du brouillon en cours du patient.",
            {"patient_id": _PATIENT_ID,
             "nom": {"type": "string", "description": "Nom (ou début du nom) du médicament tel qu'il figure sur "
-                                                     "l'ordonnance (ex : 'paracétamol')."}}),
+                                                     "l'ordonnance (ex : 'Acamol')."}}),
     _outil("modifier_medicament",
            "Change un médicament de l'ordonnance du brouillon : autre produit ou dosage (vérifier d'abord les allergies "
            "du patient) et/ou nouvelle posologie.",
            {"patient_id": _PATIENT_ID,
             "nom_actuel": {"type": "string", "description": "Nom (ou début du nom) du médicament sur l'ordonnance."},
-            "nouveau_nom": {"type": "string", "description": "Nouveau médicament (ex : 'Doliprane 500 mg') ; chaîne "
+            "nouveau_nom": {"type": "string", "description": "Nouveau médicament (ex : 'Acamol 500 mg') ; chaîne "
                                                              "vide si inchangé."},
             "nouvelle_posologie": {"type": "string", "description": "Posologie dictée par le médecin ; chaîne vide si "
                                                                     "inchangée."}}),
@@ -439,27 +438,13 @@ def bloc_medecin(medecin) -> str:
         "celles du patient telles quelles : « Je soussigné(e), Docteur ... », « Fait à <ville>, le <date du jour> ». "
         "Ne laisse JAMAIS de crochets à compléter pour une information connue ; seulement pour une information "
         "absente (« non renseigné ») ou que seul le médecin peut fournir (ex : durée de l'arrêt)."
-        + (MEDICAMENTS_ISRAEL_JARVIS if m.pays == "IL" else "")
     )
 
 
-# Cabinet israélien (étape 12.10) : dans le bloc du médecin, jamais dans JARVIS_REGLES (communes, cache partagé).
-MEDICAMENTS_ISRAEL_JARVIS = (
-    "\nCabinet en Israël : les médicaments sont vérifiés dans le registre du ministère de la Santé israélien. Écris "
-    "leur nom en lettres latines, comme dans ce registre et sur une ordonnance israélienne : la marque dite par le "
-    "médecin (« Acamol », « Optalgin », « Moxypen ») ou la molécule en anglais (« Paracetamol », « Amoxicillin »), "
-    "même si le médecin l'a dite en hébreu ou en français (« amoxicilline » → « Amoxicillin »). Mais ne remplace "
-    "jamais de toi-même une marque d'un autre pays (« Doliprane », vendu en France) par sa molécule ou par une "
-    "marque israélienne : appelle l'outil avec le nom dit par le médecin ; s'il le refuse, il te donne la molécule "
-    "à proposer et un éventuel doublon. N'ajoute rien : dis au médecin que ce médicament n'est pas dans le registre "
-    "israélien, propose-lui la molécule à la même dose en signalant le doublon, et attends son accord."
-)
-
-
-def build_system_prompt(preferences: str | None = None, langue: str = LANGUE_DEFAUT, pays: str = "FR") -> str:
+def build_system_prompt(preferences: str | None = None, langue: str = LANGUE_DEFAUT) -> str:
     """Consignes du compte-rendu. Étape 11.9 : rédigé dans la langue du MÉDECIN, quelle que soit la langue parlée
     pendant la consultation (les citations restent dans la langue d'origine : elles prouvent ce qui a été dit).
-    Étape 12.10 : dans un cabinet israélien, médicaments nommés comme dans le registre du ministère de la Santé."""
+    Étape 12.10 : médicaments nommés comme dans le registre du ministère de la Santé israélien (13.5a : toujours)."""
     ns = _not_specified(langue)
     sortie = NOMS_EN_ANGLAIS.get(langue, NOMS_EN_ANGLAIS[LANGUE_DEFAUT]).upper()
     base = f"""You are a medical documentation assistant. You produce a DRAFT clinical report that a physician will review.
@@ -516,7 +501,7 @@ SPEECH-TO-TEXT NOISE (CRITICAL)
   file says "נורווסק" / Norvasc: write Norvasc). Never copy anything from it into the report unless it is said in the
   transcription: the report covers what was said today.
 """
-    return base + (CONSIGNE_MEDICAMENTS_ISRAEL if pays == "IL" else "") + bloc_preferences(preferences)
+    return base + CONSIGNE_MEDICAMENTS_ISRAEL + bloc_preferences(preferences)
 
 
 def bloc_dossier(dossier: str | None) -> str:
@@ -525,7 +510,7 @@ def bloc_dossier(dossier: str | None) -> str:
     return f"\n\nPATIENT FILE (known before this visit, never a source of facts for today): {dossier}" if dossier else ""
 
 
-# Cabinet israélien (étape 12.10) : les noms sont vérifiés dans le registre du ministère de la Santé (lettres latines :
+# Étape 12.10 : les noms sont vérifiés dans le registre du ministère de la Santé israélien (lettres latines :
 # marque ou molécule en anglais, comme sur une ordonnance israélienne). « Amoxicilline » ou « אמוקסיצילין » n'y sont pas.
 CONSIGNE_MEDICAMENTS_ISRAEL = """
 ISRAELI PRACTICE: DRUG NAMES
@@ -541,10 +526,10 @@ ISRAELI PRACTICE: DRUG NAMES
 """
 
 
-def bloc_marques_entendues(transcription: str, pays: str) -> str:
+def bloc_marques_entendues(transcription: str) -> str:
     """Étape 13.1f3b : les marques du registre dites en hébreu, avec leur orthographe latine exacte (« פרומניקס » était
     écrit « Promenix » par Haiku et Opus). Après la transcription : il change à chaque consultation."""
-    paires = marques_entendues(transcription) if pays == "IL" else []
+    paires = marques_entendues(transcription)
     if not paires:
         return ""
     return "\n\nISRAELI REGISTRY BRANDS HEARD IN HEBREW (exact Latin spelling): " + "; ".join(
@@ -649,9 +634,9 @@ def _citation_trouvee(citation: str, padded: str) -> bool:
     return re.search(f" [{LETTRES_DE_LIAISON}]{{1,4}}{re.escape(citation)} ", padded) is not None
 
 
-def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
+def check_grounding(ex: Extraction) -> list[str]:
     """Alertes affichées en marge du brouillon, dans la langue de la requête (celle du médecin : brouillon.py).
-    Médicaments vérifiés dans la base officielle du pays du cabinet (étape 12.10)."""
+    Médicaments vérifiés dans le registre israélien (étapes 12.10 et 13.5a)."""
     padded = f" {_norm(ex.transcription)} "
     warnings: list[str] = []
     if not ex.extraits:
@@ -670,7 +655,7 @@ def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
     warnings += [traduire("serveur.alerte_chiffre_examen_non_dit", chiffre=x) for x in chiffres_non_dits(ex)]
     for m in ex.ordonnance.medicaments:
         entendu = medicament_entendu(ex, m.nom)
-        if not est_medicament_valide(m.nom, pays):
+        if not est_medicament_valide(m.nom):
             # Deux situations très différentes pour le médecin : une invention de l'IA (grave) ou un nom réellement
             # prononcé mais absent de la base (orthographe, produit sans AMM, conseil sans nom de produit).
             warnings.append(traduire("serveur.alerte_medicament_hors_base" if entendu
@@ -679,7 +664,7 @@ def check_grounding(ex: Extraction, pays: str = "FR") -> list[str]:
         if not entendu:
             warnings.append(traduire("serveur.alerte_medicament_non_entendu", nom=m.nom))
     # Même molécule deux fois (étape 12.10c : Acamol + Paracetamol), avec la dose totale quand elle se lit sans doute.
-    for d in doublons.doublons([m.model_dump() for m in ex.ordonnance.medicaments], pays):
+    for d in doublons.doublons([m.model_dump() for m in ex.ordonnance.medicaments]):
         if d.total_mg is None:
             warnings.append(traduire("serveur.alerte_doublon_molecule_sans_total", molecule=d.molecule,
                                      noms=doublons.noms_lies(d)))
@@ -854,7 +839,7 @@ EXTRACTION_MAX_TOKENS = 64000
 
 
 def _generate_json_claude(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
-                          pays: str = "FR", dossier: str | None = None) -> tuple[str, str, dict]:
+                          dossier: str | None = None) -> tuple[str, str, dict]:
     """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli, tokens consommés).
     Réponse coupée (`max_tokens`) : refaite UNE fois en effort moyen (moins de réflexion, même rédaction), puis erreur."""
     usage = {"input_tokens": 0, "output_tokens": 0}  # les deux appels comptés : c'est le coût réel
@@ -868,9 +853,9 @@ def _generate_json_claude(transcription: str, preferences: str | None = None, la
                 # Sortie structurée : l'API garantit un JSON conforme au schéma (ni à demander, ni à nettoyer).
                 "format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA},
             },
-            system=build_system_prompt(preferences, langue, pays),
+            system=build_system_prompt(preferences, langue),
             messages=[{"role": "user", "content": f"Transcription:\n{transcription}"
-                                                  + bloc_marques_entendues(transcription, pays) + bloc_dossier(dossier)}],
+                                                  + bloc_marques_entendues(transcription) + bloc_dossier(dossier)}],
         )
         usage["input_tokens"] += resp.usage.input_tokens
         usage["output_tokens"] += resp.usage.output_tokens  # réflexion incluse
@@ -881,14 +866,14 @@ def _generate_json_claude(transcription: str, preferences: str | None = None, la
 
 
 def extract_from_text(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
-                      pays: str = "FR", dossier: str | None = None) -> Extraction:
+                      dossier: str | None = None) -> Extraction:
     """Compte-rendu rédigé dans `langue` (celle du médecin), quelle que soit la langue de la transcription ;
-    médicaments nommés selon le pays du cabinet (`pays`, étape 12.10)."""
+    médicaments nommés comme dans le registre israélien (étape 12.10)."""
     settings = get_settings()
     if settings.llm_backend == "stub":
         return _stub(transcription, langue)
 
-    raw, model, usage = _generate_json_claude(transcription, preferences, langue, pays, dossier)
+    raw, model, usage = _generate_json_claude(transcription, preferences, langue, dossier)
     ex = _parse(raw, transcription)
     ex._model_used = model
     ex._usage = usage
@@ -899,13 +884,13 @@ TEXTE_DEMO_CONSULTATION = "[Mode démo] Le patient se plaint de maux de tête de
 
 
 def extract_from_audio(path: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
-                       pays: str = "FR", dossier: str | None = None) -> Extraction:
+                       dossier: str | None = None) -> Extraction:
     if get_settings().llm_backend == "stub":
         return _stub(TEXTE_DEMO_CONSULTATION, langue)
     text = transcrire(path)
     if len(text) < 10:
         raise LLMError(traduire("serveur.aucune_parole"), status=422)
-    return extract_from_text(text, preferences, langue, pays, dossier)
+    return extract_from_text(text, preferences, langue, dossier)
 
 
 class Transcription(NamedTuple):
@@ -1313,7 +1298,7 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
     elif champ == "telephone" and valeur and not valeur.startswith(("+", "00")):
         # Étape 11.5 : sans indicatif, le pays serait deviné (« 054-412-3456 » est aussi un numéro français valide).
         return _ResultatOutil("Numéro sans indicatif du pays : rien n'a été modifié. Écris-le avec l'indicatif "
-                              "(+33 pour la France, +972 pour Israël...) ; si le médecin ne l'a pas précisé, "
+                              "(+972 pour Israël, +33 pour la France...) ; si le médecin ne l'a pas précisé, "
                               "demande-lui le pays, ne le devine jamais.", erreur=True)
     else:
         nouveau = valeur
@@ -1420,13 +1405,13 @@ def _trouver(liste: list[str], cible: str) -> tuple[int | None, str | None]:
                   "Demande au médecin lequel.")
 
 
-def _alerte_doublon(medicaments: list[dict], nom: str, pays: str, propose: bool = False) -> str:
+def _alerte_doublon(medicaments: list[dict], nom: str, propose: bool = False) -> str:
     """Étape 12.10c : le médicament que Jarvis vient d'écrire contient une molécule déjà sur l'ordonnance. L'écriture
     est faite (le médecin l'a demandée) ; le résultat de l'outil le dit, pour que Jarvis prévienne le médecin.
     `propose` (étape 12.10d) : le médicament n'est qu'une proposition, le doublon se dit dans la question."""
     debut = " ATTENTION, si le médecin accepte : " if propose else " ATTENTION : "
     phrases = []
-    for d in doublons.doublons(medicaments, pays):
+    for d in doublons.doublons(medicaments):
         if nom not in d.noms:
             continue
         if d.total_mg is None:
@@ -1443,20 +1428,20 @@ def _alerte_doublon(medicaments: list[dict], nom: str, pays: str, propose: bool 
     return "".join(phrases)
 
 
-def _refus_medicament(nom: str, posologie: str, autres: list[dict], pays: str) -> _ResultatOutil:
-    """Médicament absent de la base officielle du pays du cabinet : rien n'est écrit. Étape 12.10d : une marque d'un
-    autre pays (« Doliprane » en Israël) n'est jamais remplacée sans l'accord du médecin ; le résultat donne à Jarvis
-    la molécule à lui proposer à la même dose et le doublon qu'elle créerait avec le reste de l'ordonnance (`autres`)."""
-    marque = marque_etrangere(nom, pays)
+def _refus_medicament(nom: str, posologie: str, autres: list[dict]) -> _ResultatOutil:
+    """Médicament absent du registre israélien : rien n'est écrit. Étape 12.10d : une marque d'un autre pays
+    (« Doliprane ») n'est jamais remplacée sans l'accord du médecin ; le résultat donne à Jarvis la molécule à lui
+    proposer à la même dose et le doublon qu'elle créerait avec le reste de l'ordonnance (`autres`)."""
+    marque = marque_etrangere(nom)
     if marque is None:
-        return _ResultatOutil(f"Le médicament « {nom} » n'existe pas dans la base officielle : demande au médecin de "
-                              "vérifier le nom.", erreur=True)
-    texte = (f"Rien n'a été écrit : « {nom} » n'est pas dans la base officielle des médicaments du pays du cabinet "
-             f"({PAYS[pays]['nom']}) ; c'est un médicament vendu en {PAYS[marque.pays]['nom']}")
+        return _ResultatOutil(f"Le médicament « {nom} » n'existe pas dans le registre israélien des médicaments : "
+                              "demande au médecin de vérifier le nom.", erreur=True)
+    texte = (f"Rien n'a été écrit : « {nom} » n'est pas dans le registre israélien des médicaments (base officielle "
+             f"du ministère de la Santé) ; c'est un médicament vendu en {marque.pays}")
     if not marque.molecules:
-        origine = ", ".join(nom_molecule(c, marque.pays) for c in substances(nom, marque.pays)) or "inconnue"
-        return _ResultatOutil(f"{texte}, dont la molécule ({origine}) n'a aucun équivalent dans cette base. Dis-le au "
-                              "médecin et demande-lui ce qu'il veut prescrire à la place.", erreur=True)
+        origine = ", ".join(marque.origine) or "inconnue"
+        return _ResultatOutil(f"{texte}, dont la molécule ({origine}) n'a aucun équivalent dans ce registre. Dis-le "
+                              "au médecin et demande-lui ce qu'il veut prescrire à la place.", erreur=True)
     if len(marque.molecules) > 1:
         return _ResultatOutil(f"{texte} (molécules : {', '.join(marque.molecules)}). Ne mets rien à sa place sans "
                               "l'accord du médecin : propose-lui ces molécules et demande-lui sous quel nom et à quelle "
@@ -1466,11 +1451,11 @@ def _refus_medicament(nom: str, posologie: str, autres: list[dict], pays: str) -
     return _ResultatOutil(
         f"{texte} (molécule : {marque.molecules[0]}). Ne mets rien à sa place sans l'accord du médecin : propose-lui "
         f"« {proposition} » (même molécule, même dose) et attends sa réponse."
-        + _alerte_doublon([*autres, {"nom": proposition, "posologie": posologie}], proposition, pays, propose=True),
+        + _alerte_doublon([*autres, {"nom": proposition, "posologie": posologie}], proposition, propose=True),
         erreur=True)
 
 
-def _modifier_ordonnance(nom: str, args: dict, c, patient, pays: str = "FR") -> _ResultatOutil:
+def _modifier_ordonnance(nom: str, args: dict, c, patient) -> _ResultatOutil:
     """Ordonnance du brouillon (étape 10.3). Copie profonde : sinon SQLAlchemy ne voit pas le changement."""
     od = copy.deepcopy(c.ordonnance or {})
     meds = od.setdefault("medicaments", [])
@@ -1492,13 +1477,13 @@ def _modifier_ordonnance(nom: str, args: dict, c, patient, pays: str = "FR") -> 
             if not nouveau_nom and not posologie:
                 return _ResultatOutil("Rien à modifier : indique un nouveau médicament ou une nouvelle posologie.",
                                       erreur=True)
-            if nouveau_nom and not est_medicament_valide(nouveau_nom, pays):
+            if nouveau_nom and not est_medicament_valide(nouveau_nom):
                 return _refus_medicament(nouveau_nom, posologie or meds[i].get("posologie", ""),
-                                         meds[:i] + meds[i + 1:], pays)
+                                         meds[:i] + meds[i + 1:])
             ancien = meds[i]["nom"]
             meds[i] = {"nom": nouveau_nom or ancien, "posologie": posologie or meds[i].get("posologie", "")}
             texte = (f"Ordonnance {de(qui)} : {ancien} → {meds[i]['nom']} ({meds[i]['posologie']})."
-                     + _alerte_doublon(meds, meds[i]["nom"], pays))
+                     + _alerte_doublon(meds, meds[i]["nom"]))
             payload = {**payload, "ancien": ancien, "nom": meds[i]["nom"], "posologie": meds[i]["posologie"]}
 
     elif nom == "modifier_examens":
@@ -1925,13 +1910,6 @@ def _extrait(texte: str, n: int = 120) -> str:
     return texte if len(texte) <= n else texte[:n - 1] + "…"
 
 
-def _pays_du_cabinet(db, doctor_id: int) -> str:
-    from app.models import Doctor
-
-    medecin = db.get(Doctor, doctor_id)
-    return (medecin.pays if medecin is not None else None) or "FR"
-
-
 def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSEAU) -> _ResultatOutil:
     """Exécute un outil demandé par Claude, toujours dans le périmètre du médecin connecté."""
     from app.models import Consultation, Patient
@@ -2065,13 +2043,12 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
             "reply": traduire("serveur.jarvis_confirmer_retrait", patient=nom_complet),
             "payload": {"patient_id": patient.id, "patient": nom_complet}})
 
-    pays = _pays_du_cabinet(db, doctor_id)  # base officielle des médicaments de ce pays (étape 12.10)
     c = (db.query(Consultation)
          .filter(Consultation.patient_id == patient.id, Consultation.status == "draft")
          .order_by(Consultation.id.desc()).first())
-    if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", ""), pays):
+    if nom == "ajouter_medicament" and not est_medicament_valide(args.get("nom", "")):
         return _refus_medicament(args.get("nom", ""), args.get("posologie", ""),
-                                 (c.ordonnance or {}).get("medicaments", []) if c else [], pays)
+                                 (c.ordonnance or {}).get("medicaments", []) if c else [])
     if c is None:
         return _ResultatOutil("Ce patient n'a aucune consultation en brouillon : rien n'a été modifié "
                               "(une consultation validée est verrouillée).", erreur=True)
@@ -2079,7 +2056,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
     # Copies profondes : modifier la liste d'origine rendrait l'ancienne et la nouvelle valeur identiques aux yeux de
     # SQLAlchemy, qui n'écrirait alors rien en base (Jarvis annonçait l'ajout sans l'enregistrer).
     if nom in OUTILS_ORDONNANCE:
-        resultat = _modifier_ordonnance(nom, args, c, patient, pays)
+        resultat = _modifier_ordonnance(nom, args, c, patient)
         if resultat.erreur:
             return resultat
         audit.log(db, doctor_id, f"jarvis_{nom}", "consultation", c.id)
@@ -2091,7 +2068,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
         od.setdefault("medicaments", []).append({"nom": args.get("nom", ""), "posologie": args.get("posologie", "")})
         c.ordonnance = od
         texte = (f"{args.get('nom')} ajouté à l'ordonnance de {patient.prenom} {patient.nom}."
-                 + _alerte_doublon(od["medicaments"], args.get("nom", ""), pays))
+                 + _alerte_doublon(od["medicaments"], args.get("nom", "")))
     elif nom == "ajouter_symptome":
         cr = copy.deepcopy(c.compte_rendu or {})
         cr.setdefault("symptomes", []).append(args.get("description", ""))
@@ -2196,7 +2173,16 @@ JARVIS_REGLES = (
     "14. Pour prévenir un patient que ses résultats sont arrivés, utilise preparer_message_resultats seulement si le "
     "médecin a dit lui-même s'ils sont bons ou à revoir ; sinon demande-lui, ne le déduis jamais d'un document ni "
     "d'une valeur. examen et conseil : ses mots seulement, dans la langue des messages du patient, aucune valeur ni "
-    "diagnostic. Rien n'est envoyé sans son clic sur « Envoyer »."
+    "diagnostic. Rien n'est envoyé sans son clic sur « Envoyer ».\n"
+    # Étape 12.10, dans les règles communes depuis 13.5a (tous les cabinets sont en Israël) : cache partagé.
+    "15. Médicaments : ils sont vérifiés dans le registre du ministère de la Santé israélien. Écris leur nom en "
+    "lettres latines, comme dans ce registre et sur une ordonnance israélienne : la marque dite par le médecin "
+    "(« Acamol », « Optalgin », « Moxypen ») ou la molécule en anglais (« Paracetamol », « Amoxicillin »), même si le "
+    "médecin l'a dite en hébreu ou en français (« amoxicilline » → « Amoxicillin »). Mais ne remplace jamais de "
+    "toi-même une marque d'un autre pays (« Doliprane », vendu en France) par sa molécule ou par une marque "
+    "israélienne : appelle l'outil avec le nom dit par le médecin ; s'il le refuse, il te donne la molécule à "
+    "proposer et un éventuel doublon. N'ajoute rien : dis au médecin que ce médicament n'est pas dans le registre "
+    "israélien, propose-lui la molécule à la même dose en signalant le doublon, et attends son accord."
 )
 CACHE = {"type": "ephemeral"}  # 5 minutes
 

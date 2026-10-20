@@ -21,18 +21,20 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   « antécédents » dans le compte-rendu (`historique_medical` ne subsiste que pour les anciens comptes-rendus).
 - Mémoire patient de Jarvis : **pas de base vectorielle** (décision du 13/10/2026). L'historique est relu dans PostgreSQL
   (consultations validées, déjà chiffrées, isolées, effacées en cascade) et donné à Claude. Ne pas réintroduire ChromaDB/torch.
-- `app/routers/medicaments.py` : **une base par pays du cabinet** (étape 12.10, `BASES`) : France =
-  `app/data/medicaments.txt` (~14 000 médicaments à AMM active, BDPM, `python -m app.data.maj_bdpm`) ; Israël =
+- `app/routers/medicaments.py` : **le registre israélien est la seule base** (étape 13.5a, `REGISTRE`) :
   `app/data/medicaments_il.txt` (~11 000 noms : marques anglaises et hébraïques + substances actives du registre du
-  ministère de la Santé, `python -m app.data.maj_israel`) ; ne jamais les éditer à la main. Autocomplétion et
-  `est_medicament_valide(nom, pays)` : alertes du brouillon (`check_grounding(ex, pays)`), outils de Jarvis. Cabinet
-  israélien : le prompt du compte-rendu (`CONSIGNE_MEDICAMENTS_ISRAEL`) et le bloc du médecin de Jarvis demandent
-  les noms du registre en lettres latines (« Acamol », « Amoxicillin »). Marques dites en hébreu : leur forme latine exacte
+  ministère de la Santé, `python -m app.data.maj_israel`) ; ne jamais l'éditer à la main. Autocomplétion et
+  `est_medicament_valide(nom)` : alertes du brouillon (`check_grounding(ex)`), outils de Jarvis, pour TOUS les
+  comptes (plus de paramètre `pays`). `ETRANGERES` = listes d'autres pays seulement RECONNUES, jamais proposées ni
+  acceptées : `app/data/marques_francaises.txt` = BDPM figée le 18/10/2026 (choix du propriétaire, plus de mise à
+  jour ni d'autocomplétion) → `marque_etrangere(nom)` (« Doliprane » → Jarvis propose « Paracetamol »). Le prompt
+  du compte-rendu (`CONSIGNE_MEDICAMENTS_ISRAEL`) et la règle 15 de `JARVIS_REGLES` demandent les noms du registre
+  en lettres latines (« Acamol », « Amoxicillin »). Marques dites en hébreu : leur forme latine exacte
   vient de `app/data/medicaments_il_marques.txt` (même fiche du registre, `marques_entendues`, bloc après la
   transcription, étape 13.1f3b). Le dossier du patient (`dossier_medical`) va aussi au compte-rendu et aux notes, APRÈS
   la transcription (`bloc_dossier`, 13.1f3c) : reconnaître un nom déformé par Whisper, jamais une source de faits. Chaque ligne de ces listes porte aussi les
-  molécules du médicament après une tabulation (étape 12.10c : `CIS_COMPO_bdpm.txt` en France, substances du
-  registre en Israël) ; `medicaments.substances(nom, pays)` = molécules communes à TOUS les produits qui commencent
+  molécules du médicament après une tabulation (étape 12.10c : substances du registre ; `CIS_COMPO_bdpm.txt`
+  pour la liste française figée) ; `medicaments.substances(nom)` = molécules communes à TOUS les produits qui commencent
   par ce nom ; `app/doublons.py` signale la même molécule deux fois (alerte du brouillon, résultat des outils
   ajouter / modifier un médicament de Jarvis) avec la dose totale par jour seulement si elle se lit sans doute.
 - Cache de prompt de Jarvis (`llm.JARVIS_REGLES`, `JARVIS_TOOLS`) : **aucun contenu variable** (patient, médecin, date)
@@ -80,7 +82,7 @@ Ce que fait l'application, et où :
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, un texte juridique par pays du cabinet
   `TEXTES` (hébreu en Israël, français en France, étape 12.11), phrase donnée à l'écran par `/api/config`,
-  PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, BDPM,
+  PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, registre israélien,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
   Examen clinique (13.1f2b) : `compte_rendu.examen_clinique` (constatations dites par le médecin) et `mesures`
   (`poids_kg`, `taille_cm` mesurés ce jour, sinon null) ; alertes `chiffres_non_dits` ; à la VALIDATION seulement,

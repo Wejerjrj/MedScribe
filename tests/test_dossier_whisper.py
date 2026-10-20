@@ -16,8 +16,8 @@ DOSSIER = "Allergies : non renseignées. Antécédents : hypertension. Traitemen
 
 def test_report_request_gives_the_patient_file_after_the_transcription(claude):
     claude.replies += [text_reply(json.dumps(SORTIE, ensure_ascii=False))] * 2
-    llm.extract_from_text("וסק 10 מג נוסף לפני שבועיים.", None, "he", "IL", DOSSIER)
-    llm.extract_from_text("וסק 10 מג נוסף לפני שבועיים.", None, "he", "IL")
+    llm.extract_from_text("וסק 10 מג נוסף לפני שבועיים.", None, "he", DOSSIER)
+    llm.extract_from_text("וסק 10 מג נוסף לפני שבועיים.", None, "he")
     avec, sans = (r["body"]["messages"][0]["content"] for r in claude.requests)
     assert avec.startswith("Transcription:\n") and avec.index("PATIENT FILE") > avec.index("וסק")
     assert "Norvasc 10 mg" in avec.split("PATIENT FILE")[1]
@@ -25,7 +25,7 @@ def test_report_request_gives_the_patient_file_after_the_transcription(claude):
 
 
 def test_report_rules_say_how_to_use_the_file_and_the_misheard_blood_pressure():
-    regles = llm.build_system_prompt(None, "he", "IL")
+    regles = llm.build_system_prompt(None, "he")
     fichier = regles.split("PATIENT FILE")[1][:600].lower()
     assert "never" in fichier and "recognize" in fichier  # reconnaître un nom, jamais copier un fait
     assert "מעל 60" in regles and "100 על 60" in regles
@@ -38,7 +38,7 @@ def test_every_report_path_passes_the_patient_file(client, auth, patient, monkey
                                                          "traitements_fond": "Norvasc 10 mg"}, headers=auth)
     recus = []
 
-    def faux(texte_ou_chemin, prefs=None, langue="fr", pays="FR", dossier=None):
+    def faux(texte_ou_chemin, prefs=None, langue="fr", dossier=None):
         from tests.conftest import fake_extraction
         recus.append(dossier)
         return fake_extraction()

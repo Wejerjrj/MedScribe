@@ -523,8 +523,8 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                                       f"({plafond[1] // 60} min {plafond[1] % 60:02d} s) : plus aucune note pendant "
                                       f"{sans_notes} appel(s), jusqu'à la fin")
             try:  # « Terminer » : le compte-rendu sur toute la transcription, comme le worker
-                ex = llm.extract_from_text(c.transcription, None, langue, "IL", llm.dossier_medical(patient))
-                remplir_brouillon(c, ex, llm.dossier_medical(patient), langue, "IL")
+                ex = llm.extract_from_text(c.transcription, None, langue, llm.dossier_medical(patient))
+                remplir_brouillon(c, ex, llm.dossier_medical(patient), langue)
                 res["compte_rendu"], res["ordonnance"], res["alertes"] = c.compte_rendu, c.ordonnance, c.warnings
             except Exception as e:
                 res["erreurs"].append(f"compte-rendu en échec : {type(e).__name__} {e}")

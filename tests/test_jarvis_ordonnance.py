@@ -92,7 +92,7 @@ def test_change_product_is_checked_against_the_official_base(client, auth, patie
     echec(client, auth, claude, "modifier_medicament", patient_id=patient["id"], nom_actuel="acamol",
           nouveau_nom="Médicamentinventé 20 mg", nouvelle_posologie="")
     assert ordonnance(client, auth, brouillon)["medicaments"][0]["nom"] == "Acamol 500 mg"
-    assert "base officielle" in resultat_outil(claude)["content"]
+    assert "registre israélien" in resultat_outil(claude)["content"]
 
 
 def test_change_with_nothing_to_change_is_refused(client, auth, patient, brouillon, claude):

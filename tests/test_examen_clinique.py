@@ -55,7 +55,7 @@ def test_measures_keep_the_bounds_of_the_patient_record(mesures):
 
 def test_prompt_asks_for_the_exam_and_todays_measures():
     assert llm.PROMPT_VERSION == "v3.17"
-    p = llm.build_system_prompt(None, "fr", "IL")
+    p = llm.build_system_prompt(None, "fr")
     assert '"examen_clinique"' in p and '"mesures"' in p and "champ \"examen_clinique\"" in p
     assert "today" in p.split('"mesures"')[1][:400].lower()  # un poids d'il y a un mois ne va pas au dossier
 
@@ -63,18 +63,18 @@ def test_prompt_asks_for_the_exam_and_todays_measures():
 # ---------- Alertes du brouillon ----------
 
 def test_grounded_exam_has_no_alert():
-    assert llm.check_grounding(extraction(), "IL") == []
+    assert llm.check_grounding(extraction()) == []
 
 
 def test_exam_without_citation_is_flagged():
     sans = [Extrait(champ="diagnostic", citation="Je pense à une insuffisance cardiaque")]
-    assert traduire("serveur.alerte_examen_sans_citation") in llm.check_grounding(extraction(extraits=sans), "IL")
-    assert llm.check_grounding(extraction(examen=[], extraits=sans), "IL") == []  # rien constaté : rien à prouver
+    assert traduire("serveur.alerte_examen_sans_citation") in llm.check_grounding(extraction(extraits=sans))
+    assert llm.check_grounding(extraction(examen=[], extraits=sans)) == []  # rien constaté : rien à prouver
 
 
 def test_number_never_said_is_flagged_in_the_exam_and_the_measures():
     alertes = llm.check_grounding(extraction(examen=["Tension 160/85", "Pouls 7 régulier"],
-                                             mesures=Mesures(poids_kg=86.5, taille_cm=None)), "IL")
+                                             mesures=Mesures(poids_kg=86.5, taille_cm=None)))
     assert traduire("serveur.alerte_chiffre_examen_non_dit", chiffre="160") in alertes
     assert traduire("serveur.alerte_chiffre_examen_non_dit", chiffre="86.5") in alertes
     assert not any("85" in a or " 7" in a for a in alertes)  # dits, ou petits nombres souvent dits en lettres
@@ -82,7 +82,7 @@ def test_number_never_said_is_flagged_in_the_exam_and_the_measures():
 
 def test_number_written_with_a_comma_matches_the_spoken_one():
     ex = extraction(examen=["Température 37,8"], mesures=Mesures(), texte="Température 37.8 ce matin. " + TRANSCRIPTION)
-    assert llm.check_grounding(ex, "IL") == []
+    assert llm.check_grounding(ex) == []
     taille = extraction(examen=[], extraits=[], mesures=Mesures(taille_cm=176), texte="Vous mesurez 1,76 m.")
     assert llm.chiffres_non_dits(taille) == []  # 176 cm dits « 1,76 m »
 

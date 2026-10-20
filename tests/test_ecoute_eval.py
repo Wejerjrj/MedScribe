@@ -103,7 +103,7 @@ def test_scenario_drugs_are_names_of_the_israeli_registry():
     from app.routers.medicaments import est_medicament_valide
     for s in SCENARIOS:
         assert s.get("medicaments"), s["id"]
-        assert [m for m in s["medicaments"] if not est_medicament_valide(m, "IL")] == [], s["id"]
+        assert [m for m in s["medicaments"] if not est_medicament_valide(m)] == [], s["id"]
 
 
 def test_every_scenario_is_played_like_live_listening():

@@ -7,7 +7,6 @@ from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, Query
 
-from app.models import Doctor
 from app.security import current_doctor
 
 log = logging.getLogger("medscribe.medicaments")
@@ -58,8 +57,9 @@ MOTS_GENERIQUES = {
 class Base:
     """Liste officielle d'un pays, indexée pour la vérification (débuts de noms) et l'autocomplétion (tiroirs)."""
 
-    def __init__(self, fichier: str):
+    def __init__(self, fichier: str, autocompletion: bool = True):
         self.fichier = fichier
+        self.autocompletion = autocompletion
         # Tiroirs : les médicaments rangés par leurs 2 premières lettres (autocomplétion rapide).
         self.index = defaultdict(list)
         # Tous les débuts de noms de la base : « paracetamol », « paracetamol accord », « acide folique », ...
@@ -94,21 +94,20 @@ class Base:
             if (court := mots[i - 1].rstrip("0123456789")) != mots[i - 1] and court:
                 self.debuts_de_noms.add(" ".join([*mots[:i - 1], court]))
         nom_norm = _norm(nom)
-        if len(nom_norm) >= 2:
+        if self.autocompletion and len(nom_norm) >= 2:
             self.index[nom_norm[:2]].append((nom_norm, nom))
 
 
 DOSSIER_DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
-# Une base par pays du cabinet (étape 12.10) : BDPM de l'ANSM en France, registre du ministère de la Santé en Israël.
-BASES = {
-    "FR": Base(os.path.join(DOSSIER_DATA, "medicaments.txt")),
-    "IL": Base(os.path.join(DOSSIER_DATA, "medicaments_il.txt")),
+# Étape 13.5a (produit vendu en Israël seulement) : le registre du ministère de la Santé israélien est la SEULE base
+# (autocomplétion, alertes du brouillon, outils de Jarvis), pour tous les comptes.
+REGISTRE = Base(os.path.join(DOSSIER_DATA, "medicaments_il.txt"))
+# Marques d'autres pays, seulement RECONNUES (« Doliprane » dit par un médecin francophone → Jarvis propose la molécule
+# du registre) : jamais proposées ni acceptées. Liste française = BDPM figée le 18/10/2026 (choix du propriétaire en
+# 13.5a : plus de mise à jour). Clé = nom du pays tel que Jarvis le lit (« vendu en France »).
+ETRANGERES = {
+    "France": Base(os.path.join(DOSSIER_DATA, "marques_francaises.txt"), autocompletion=False),
 }
-PAYS_PAR_DEFAUT = "FR"  # comptes d'avant l'étape 12.8, évals, tests
-
-
-def base(pays: str | None) -> Base:
-    return BASES.get(pays or PAYS_PAR_DEFAUT, BASES[PAYS_PAR_DEFAUT])
 
 
 # Marques hébraïques du registre → leur forme latine (étape 13.1f3b, `python -m app.data.maj_israel`).
@@ -133,7 +132,7 @@ def marques_hebreu() -> dict[str, str]:
     global _marques
     if _marques is None:
         lues = lire_marques(FICHIER_MARQUES) if os.path.exists(FICHIER_MARQUES) else {}
-        _marques = {h: latin for h, latin in lues.items() if est_medicament_valide(latin, "IL")}
+        _marques = {h: latin for h, latin in lues.items() if est_medicament_valide(latin)}
     return _marques
 
 
@@ -159,16 +158,16 @@ def marques_entendues(texte: str) -> list[tuple[str, str]]:
     return vues
 
 
-def est_medicament_valide(nom: str, pays: str | None = PAYS_PAR_DEFAUT) -> bool:
-    """Le médicament existe-t-il dans la base officielle du pays du cabinet ? Sert à signaler les médicaments inventés
-    par l'IA (et, en Israël, un médicament qui n'y est pas vendu : « Doliprane »).
+def est_medicament_valide(nom: str) -> bool:
+    """Le médicament existe-t-il dans le registre israélien ? Sert à signaler les médicaments inventés par l'IA, et
+    un médicament qui n'est pas vendu en Israël (« Doliprane »).
 
-    La base contient des libellés complets (« DOLIPRANE 1000 mg », « PARACETAMOL ACCORD 500 mg ») alors que le médecin
-    dit « Doliprane » ou « paracétamol 1 g » : on compare donc le nom (sans dosage) au début des noms de la base.
-    On retient le plus long début reconnu ; un premier mot générique (« acide ») ou trop court doit être suivi d'un
-    second mot reconnu. Les mots en plus (« Ventoline spray ») sont tolérés.
+    Le registre contient des libellés complets (« ACAMOL », « MOXYPEN FORTE 250 MG/5 ML ») alors que le médecin dit
+    « Acamol » ou « paracétamol 1 g » : on compare donc le nom (sans dosage) au début des noms de la base.
+    On retient le plus long début reconnu ; un premier mot générique (« acid ») ou trop court doit être suivi d'un
+    second mot reconnu. Les mots en plus (« Ventolin spray ») sont tolérés.
     """
-    return _debut_reconnu(nom, base(pays)) is not None
+    return _debut_reconnu(nom, REGISTRE) is not None
 
 
 def _debut_reconnu(nom: str, b: Base) -> str | None:
@@ -186,24 +185,24 @@ def _debut_reconnu(nom: str, b: Base) -> str | None:
     return " ".join(mots[:reconnus])
 
 
-def substances(nom: str, pays: str | None = PAYS_PAR_DEFAUT) -> list[str]:
-    """Molécules (clés normalisées : « paracetamol ») que contient à coup sûr le médicament prescrit, d'après la base
-    du pays du cabinet : « Doliprane 1000 mg » -> ["paracetamol"], « Ixprim » -> ["paracetamol", "tramadol"].
+def substances(nom: str, b: Base = REGISTRE) -> list[str]:
+    """Molécules (clés normalisées : « paracetamol ») que contient à coup sûr le médicament prescrit, d'après le
+    registre : « Acamol 500 mg » -> ["paracetamol"], « Augmentin » -> ["amoxicillin", "clavulanic acid"].
     Liste vide si le nom est inconnu de la base ou sa composition non donnée (étape 12.10c)."""
-    b = base(pays)
     debut = _debut_reconnu(nom, b)
     return sorted(b.molecules_par_debut.get(debut, ())) if debut else []
 
 
-def nom_molecule(cle: str, pays: str | None = PAYS_PAR_DEFAUT) -> str:
-    """Nom affiché d'une molécule : « Paracétamol » (France), « Paracetamol » (Israël)."""
-    return base(pays).noms_molecules.get(cle, cle.capitalize())
+def nom_molecule(cle: str, b: Base = REGISTRE) -> str:
+    """Nom affiché d'une molécule : « Paracetamol » (registre israélien), « Paracétamol » (liste française)."""
+    return b.noms_molecules.get(cle, cle.capitalize())
 
 
 @dataclass(frozen=True)
 class MarqueEtrangere:
-    pays: str  # pays dont la base connaît ce nom : « FR » pour « Doliprane »
-    molecules: list[str]  # ses molécules sous leur nom dans la base du cabinet (« Paracetamol »), [] s'il en manque une
+    pays: str  # pays dont la liste connaît ce nom : « France » pour « Doliprane »
+    molecules: list[str]  # ses molécules sous leur nom dans le registre (« Paracetamol »), [] s'il en manque une
+    origine: list[str]  # ses molécules sous leur nom dans la liste de ce pays (« Paracétamol »)
 
 
 def _cle_dans(cle: str, b: Base) -> str | None:
@@ -217,29 +216,28 @@ def _cle_dans(cle: str, b: Base) -> str | None:
     return next((c for c in candidates if c in b.noms_molecules), None)
 
 
-def marque_etrangere(nom: str, pays: str | None = PAYS_PAR_DEFAUT) -> MarqueEtrangere | None:
-    """Étape 12.10d : nom absent de la base du cabinet mais connu de celle d'un autre pays (« Doliprane » dans un
-    cabinet israélien). Rien n'est ajouté à sa place sans l'accord du médecin : on dit seulement à Jarvis quelle
-    molécule lui proposer. None si le nom est vendu dans le pays du cabinet ou inconnu partout."""
-    pays = pays if pays in BASES else PAYS_PAR_DEFAUT
-    if est_medicament_valide(nom, pays):
+def marque_etrangere(nom: str) -> MarqueEtrangere | None:
+    """Étape 12.10d : nom absent du registre israélien mais connu de la liste d'un autre pays (« Doliprane »). Rien
+    n'est ajouté à sa place sans l'accord du médecin : on dit seulement à Jarvis quelle molécule lui proposer. None si
+    le nom est vendu en Israël ou inconnu partout."""
+    if est_medicament_valide(nom):
         return None
-    ici = BASES[pays]
-    for autre in BASES:
-        if autre == pays or not est_medicament_valide(nom, autre):
+    for pays, autre in ETRANGERES.items():
+        if _debut_reconnu(nom, autre) is None:
             continue
-        cles = [_cle_dans(cle, ici) for cle in substances(nom, autre)]
-        return MarqueEtrangere(autre, [ici.noms_molecules[c] for c in cles] if cles and None not in cles else [])
+        origine = substances(nom, autre)
+        cles = [_cle_dans(cle, REGISTRE) for cle in origine]
+        return MarqueEtrangere(pays, [REGISTRE.noms_molecules[c] for c in cles] if cles and None not in cles else [],
+                               [nom_molecule(c, autre) for c in origine])
     return None
 
 
 @router.get("/search")
-def search_medicaments(q: str = Query(..., min_length=2), doctor: Doctor = Depends(current_doctor)):
-    """Autocomplétion du médecin, dans la base du pays de son cabinet : on ne fouille que le tiroir des 2 premières
-    lettres."""
+def search_medicaments(q: str = Query(..., min_length=2)):
+    """Autocomplétion du médecin, dans le registre israélien : on ne fouille que le tiroir des 2 premières lettres."""
     query_norm = _norm(q)
     resultats = []
-    for nom_norm, nom_reel in base(doctor.pays).index.get(query_norm[:2], []):
+    for nom_norm, nom_reel in REGISTRE.index.get(query_norm[:2], []):
         if query_norm in nom_norm:
             resultats.append(nom_reel)
             if len(resultats) >= 10:

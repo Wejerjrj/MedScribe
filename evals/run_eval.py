@@ -42,10 +42,9 @@ def run(repeat: int = 1, extractor=None, only: list[str] | None = None) -> dict:
     for _ in range(repeat):
         for case in cases:
             try:
-                # Préférences de rédaction (la forme, jamais le contenu), langue du médecin (celle du compte-rendu,
-                # étape 11.9 ; français par défaut) et pays du cabinet (base des médicaments, étape 12.10).
-                ex = extractor(case["transcription"], case.get("preferences"), case.get("langue", "fr"),
-                               case.get("pays", "FR"))
+                # Préférences de rédaction (la forme, jamais le contenu) et langue du médecin (celle du compte-rendu,
+                # étape 11.9 ; français par défaut). Médicaments : registre israélien seul depuis 13.5a.
+                ex = extractor(case["transcription"], case.get("preferences"), case.get("langue", "fr"))
             except llm.LLMError as e:
                 failures += 1
                 details.append({"id": case["id"], "erreur": str(e)})
@@ -58,7 +57,7 @@ def run(repeat: int = 1, extractor=None, only: list[str] | None = None) -> dict:
             # Ce que l'IA a réellement écrit et ce que le médecin verrait en marge : pour comprendre un échec sans
             # devoir relancer (et repayer) l'évaluation.
             details.append({"id": case["id"], "ok": s.ok, "sortie": ex.model_dump(exclude={"transcription"}),
-                            "alertes": llm.check_grounding(ex, case.get("pays", "FR")), "tokens": usage})
+                            "alertes": llm.check_grounding(ex), "tokens": usage})
 
     model = get_settings().anthropic_model
     n = max(len(scores), 1)

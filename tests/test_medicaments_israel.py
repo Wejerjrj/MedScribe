@@ -1,7 +1,7 @@
-"""Étape 12.10 : base officielle des médicaments du ministère de la Santé israélien, pour un cabinet en Israël.
+"""Étape 12.10 : base officielle des médicaments du ministère de la Santé israélien.
 
-Une base par pays du cabinet : la liste française (BDPM) en France, le registre israélien en Israël. Elle sert aux
-alertes du brouillon (médicament inventé ou hors base), aux outils de Jarvis et à l'autocomplétion.
+Étape 13.5a : c'est la SEULE base (produit vendu en Israël seulement), quel que soit le compte. Elle sert aux alertes
+du brouillon (médicament inventé ou hors base), aux outils de Jarvis et à l'autocomplétion.
 """
 
 import json
@@ -101,7 +101,7 @@ def test_the_shipped_israeli_list_is_the_official_one():
     assert len(noms) >= maj_israel.MINIMUM_NOMS and noms == sorted(set(noms))
 
 
-# ---------- Une base par pays ----------
+# ---------- Le registre israélien, seule base ----------
 
 @pytest.mark.parametrize("nom", [
     # Marques israéliennes (lettres latines ou hébraïques), molécules en anglais, avec ou sans dosage
@@ -111,8 +111,8 @@ def test_the_shipped_israeli_list_is_the_official_one():
     "Paracetamol", "Amoxicillin 500 mg", "Ibuprofen", "Metformin 850 mg", "Salbutamol", "Levothyroxine",
     "Dipyrone", "Vitamin D3", "Vitamin D",
 ])
-def test_israeli_drugs_are_recognised_in_an_israeli_practice(nom):
-    assert est_medicament_valide(nom, "IL")
+def test_israeli_drugs_are_recognised(nom):
+    assert est_medicament_valide(nom)
 
 
 @pytest.mark.parametrize("nom", [
@@ -121,20 +121,11 @@ def test_israeli_drugs_are_recognised_in_an_israeli_practice(nom):
     "Sodium", "Vitamin", "Children", "Tablets", "Cream", "Syrup", "טבליות", "סירופ",  # trop vagues
     "", "500 mg",
 ])
-def test_unknown_or_vague_names_are_flagged_in_an_israeli_practice(nom):
-    assert not est_medicament_valide(nom, "IL")
+def test_unknown_or_vague_names_are_flagged(nom):
+    assert not est_medicament_valide(nom)
 
 
-def test_french_practice_keeps_the_french_list():
-    assert est_medicament_valide("Doliprane") and est_medicament_valide("Doliprane", "FR")
-    assert not est_medicament_valide("Acamol", "FR") and not est_medicament_valide("Optalgin", "FR")
-
-
-def test_unknown_country_falls_back_to_the_french_list():
-    assert est_medicament_valide("Doliprane", None) and est_medicament_valide("Doliprane", "XX")
-
-
-# ---------- Autocomplétion selon le pays du cabinet ----------
+# ---------- Autocomplétion : le registre seul ----------
 
 @pytest.fixture
 def auth_il(client):
@@ -154,9 +145,10 @@ def test_search_uses_the_israeli_registry_in_an_israeli_practice(client, auth_il
     assert chercher(client, auth_il, "doli") == []
 
 
-def test_search_keeps_the_french_list_in_a_french_practice(client, auth_fr):
-    assert chercher(client, auth_fr, "acamol") == []
-    assert any("DOLIPRANE" in n for n in chercher(client, auth_fr, "doli"))
+def test_search_never_offers_the_french_list_even_to_an_old_french_account(client, auth_fr):
+    """La liste française ne sert plus qu'à reconnaître une marque étrangère (choix du propriétaire, 13.5a)."""
+    assert chercher(client, auth_fr, "doli") == [] and chercher(client, auth_fr, "spasf") == []
+    assert any("ACAMOL" in n for n in chercher(client, auth_fr, "acamol"))
 
 
 # ---------- Alertes du brouillon ----------
@@ -175,21 +167,17 @@ def extraction(nom: str) -> Extraction:
                   Extrait(champ=f"medicament:{nom}", citation="אקמול 500 מ\"ג שלוש פעמים ביום")])
 
 
-def test_draft_checks_drugs_against_the_practice_country():
-    assert llm.check_grounding(extraction("Acamol 500 mg"), "IL") == []
-    assert llm.check_grounding(extraction("Doliprane 500 mg"), "IL") == [
+def test_draft_checks_drugs_against_the_israeli_registry():
+    assert llm.check_grounding(extraction("Acamol 500 mg")) == []
+    assert llm.check_grounding(extraction("Doliprane 500 mg")) == [
         t("serveur.alerte_medicament_hors_base", nom="Doliprane 500 mg")]
-    assert llm.check_grounding(extraction("Acamol 500 mg"), "FR") == [
-        t("serveur.alerte_medicament_hors_base", nom="Acamol 500 mg")]
 
 
-def test_extraction_prompt_asks_for_israeli_registry_names_in_an_israeli_practice():
-    israel = llm.build_system_prompt(None, "he", "IL")
-    assert "Israeli Ministry of Health" in israel and "Latin letters" in israel and "Acamol" in israel
-    france = llm.build_system_prompt(None, "fr", "FR")
-    assert "Israeli Ministry of Health" not in france
-    assert llm.build_system_prompt(None, "fr") == france  # France par défaut (évals, anciens appels)
-    assert llm.PROMPT_VERSION == "v3.17"
+@pytest.mark.parametrize("langue", ["he", "fr", "ru"])
+def test_extraction_prompt_always_asks_for_israeli_registry_names(langue):
+    consignes = llm.build_system_prompt(None, langue)
+    assert "Israeli Ministry of Health" in consignes and "Latin letters" in consignes and "Acamol" in consignes
+    assert llm.PROMPT_VERSION == "v3.17"  # texte inchangé pour un cabinet israélien : rien à remesurer
 
 
 SORTIE = {
@@ -212,19 +200,13 @@ def test_israeli_consultation_end_to_end(client, auth_il, claude):
     assert "Israeli Ministry of Health" in claude.requests[0]["body"]["system"]
 
 
-def test_audio_worker_passes_the_practice_country(client, auth_il, monkeypatch):
-    recu = []
-
-    def extraction_audio(path, prefs=None, langue="fr", pays="FR", dossier=None):
-        recu.append(pays)
-        return extraction("Acamol 500 mg")
-
-    monkeypatch.setattr(llm, "extract_from_audio", extraction_audio)
-    patient = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth_il).json()
+def test_audio_worker_checks_the_israeli_registry_even_for_an_old_french_account(client, auth_fr, monkeypatch):
+    monkeypatch.setattr(llm, "extract_from_audio", lambda *_, **__: extraction("Acamol 500 mg"))
+    patient = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth_fr).json()
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio", data={"consentement": CONSENTEMENT},
-                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth_il)
-    c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth_il).json()
-    assert recu == ["IL"] and c["status"] == "draft" and c["warnings"] == []
+                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth_fr)
+    c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth_fr).json()
+    assert c["status"] == "draft" and c["warnings"] == []
 
 
 # ---------- Jarvis ----------
@@ -247,17 +229,31 @@ def test_jarvis_adds_an_israeli_drug_and_refuses_a_french_brand(client, auth_il,
     jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Doliprane", posologie="1 g")
     chat(client, auth_il)
     resultat = claude.requests[-1]["body"]["messages"][-1]["content"][0]
-    assert resultat["is_error"] and "base officielle" in resultat["content"]
+    assert resultat["is_error"] and "registre israélien" in resultat["content"]
 
 
-def test_jarvis_is_told_how_drugs_are_named_in_an_israeli_practice(client, auth_il, claude):
+def test_jarvis_is_told_how_drugs_are_named_in_israel(client, auth_fr, claude):
     claude.replies.append(text_reply("Bonjour."))
-    chat(client, auth_il, "Bonjour")
-
+    chat(client, auth_fr, "Bonjour")
     assert "Acamol" in texte_systeme(claude.requests[0]) and "ministère de la Santé israélien" in texte_systeme(
         claude.requests[0])
 
 
-def test_jarvis_rules_stay_the_same_for_every_practice():
-    """Cache de prompt : la consigne israélienne vit dans le bloc du médecin, jamais dans les règles communes."""
-    assert "Acamol" not in llm.JARVIS_REGLES and "israélien" not in llm.JARVIS_REGLES
+def test_israeli_drug_rule_is_in_the_shared_cached_rules_not_in_the_doctor_block():
+    """13.5a : la même consigne pour tous les médecins → dans les règles communes (cache partagé par tous)."""
+    assert "Acamol" in llm.JARVIS_REGLES and "ministère de la Santé israélien" in llm.JARVIS_REGLES
+
+    class Medecin:
+        full_name, specialty, numero_licence, rpps, numero_am = "Barak", "MG", "12345", None, None
+        adresse_cabinet, code_postal, ville, telephone, pays = "Rothschild 12", "6688101", "Tel-Aviv", None, "IL"
+
+    assert "Acamol" not in llm.bloc_medecin(Medecin())
+
+
+def test_jarvis_tool_examples_are_israeli():
+    """Les exemples des outils sont lus à chaque message : ils doivent montrer des noms du registre israélien."""
+    descriptions = json.dumps(llm.JARVIS_TOOLS, ensure_ascii=False)
+    for francais in ("Doliprane", "Amoxicilline", "paracétamol"):
+        assert francais not in descriptions
+    assert "Acamol" in descriptions and "Amoxicillin" in descriptions
+    assert descriptions.index("+972") < descriptions.index("+33")  # Israël d'abord

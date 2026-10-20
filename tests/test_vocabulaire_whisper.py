@@ -83,7 +83,7 @@ def test_vocabulary_has_no_number_that_whisper_could_copy():
 @pytest.mark.parametrize("langue", ["en", "fr", "es", "he"])
 def test_drugs_given_to_whisper_are_in_the_israeli_registry(langue):
     for nom in llm.MEDICAMENTS_WHISPER[langue]:
-        assert est_medicament_valide(nom.replace("׳", "'"), "IL"), nom
+        assert est_medicament_valide(nom.replace("׳", "'")), nom
         assert nom in llm.VOCABULAIRE_WHISPER[langue]
 
 

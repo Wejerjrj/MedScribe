@@ -130,7 +130,7 @@ def test_israeli_reports_are_in_hebrew_with_drugs_of_the_israeli_registry(cabine
         assert all(hebreu(c.compte_rendu["motif_consultation"]) for c in consultations)
         medicaments = [m["nom"] for c in consultations for m in c.ordonnance["medicaments"]]
         assert len(medicaments) >= 25
-        assert [m for m in medicaments if not est_medicament_valide(m, "IL")] == []
+        assert [m for m in medicaments if not est_medicament_valide(m)] == []
         assert not [m for m in medicaments if hebreu(m)]
         assert {"he", "ar", "ru", "en", "fr"} <= {c.langue_source for c in consultations if c.source == "audio"}
         assert all(hebreu(c.transcription) for c in consultations)  # le médecin parle hébreu

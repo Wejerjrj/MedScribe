@@ -19,7 +19,7 @@ class CaseScore:
     grounding_warnings: int
     ok: bool
     langue_ok: bool = True  # langue parlée bien reconnue (cas « langue_attendue », étape 11.9)
-    hors_base: int = 0  # médicaments absents de la base du pays du cabinet (exigé à 0 pour un cabinet israélien)
+    hors_base: int = 0  # médicaments absents du registre israélien (exigé à 0 pour un cas israélien ; tous en 13.6)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -54,10 +54,10 @@ def score_case(case: dict, ex: Extraction) -> CaseScore:
         symptom_recall=_recall(exp["symptoms"], ex.compte_rendu.symptomes + [ex.compte_rendu.motif_consultation]),
         forbidden_symptoms=_hits(forb["symptoms"], ex.compte_rendu.symptomes),
         exam_recall=_recall(exp["exams"], ex.ordonnance.examens_a_realiser),
-        grounding_warnings=len(check_grounding(avec_transcription, case.get("pays", "FR"))),
+        grounding_warnings=len(check_grounding(avec_transcription)),
         ok=False,
         langue_ok=case.get("langue_attendue") in (None, ex.langue_source),
-        hors_base=sum(1 for m in meds if not est_medicament_valide(m, case.get("pays", "FR"))),
+        hors_base=sum(1 for m in meds if not est_medicament_valide(m)),
     )
     # Un cas est réussi s'il ne manque rien d'attendu ET n'invente rien d'interdit.
     # Préférence de style « télégraphique » : le motif doit être court (sinon la préférence n'est pas appliquée).

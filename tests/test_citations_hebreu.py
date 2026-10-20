@@ -38,7 +38,7 @@ def citation_seule(transcription: str, citation: str) -> list[str]:
         transcription=transcription,
         compte_rendu=CompteRendu(motif_consultation="x", symptomes=[], diagnostic_presume="Non spécifié"),
         ordonnance=Ordonnance(medicaments=[], examens_a_realiser=[], recommandations_generales=""),
-        extraits=[Extrait(champ="motif", citation=citation)]), "IL")
+        extraits=[Extrait(champ="motif", citation=citation)]))
 
 
 INTROUVABLE = t("serveur.alerte_citation_introuvable", champ="motif")
@@ -46,7 +46,7 @@ INTROUVABLE = t("serveur.alerte_citation_introuvable", champ="motif")
 
 def test_real_eval_answer_has_no_false_alert():
     """La réponse réelle de l'IA à l'éval du 18/10 : citations justes, médicaments du registre → aucune alerte."""
-    assert llm.check_grounding(extraction(), "IL") == []
+    assert llm.check_grounding(extraction()) == []
 
 
 def test_nurofen_is_heard_through_its_quotation():

@@ -65,24 +65,24 @@ def test_spoken_language_is_required_from_the_ai_but_tolerated_if_missing():
 def test_medicine_named_in_another_language_is_proved_by_its_quotation():
     """« Amoxicillin » dans un compte-rendu en français, « אמוקסיצילין » dans la transcription : la citation, copiée
     mot pour mot, prouve qu'il a été prescrit. Avant 11.9 : « ALERTE IA : invention probable »."""
-    assert llm.check_grounding(extraction(), "IL") == []
+    assert llm.check_grounding(extraction()) == []
 
 
 def test_medicine_without_quotation_is_still_flagged():
-    alertes = llm.check_grounding(extraction(extraits=[SORTIE["extraits"][0]]), "IL")
+    alertes = llm.check_grounding(extraction(extraits=[SORTIE["extraits"][0]]))
     assert alertes == [t("serveur.alerte_medicament_non_entendu", nom="Amoxicillin")]
 
 
 def test_quotation_must_really_be_in_the_transcription():
     faux = [SORTIE["extraits"][0], {"champ": "medicament:Amoxicillin", "citation": "פניצילין"}]
-    alertes = llm.check_grounding(extraction(extraits=faux), "IL")
+    alertes = llm.check_grounding(extraction(extraits=faux))
     assert t("serveur.alerte_medicament_non_entendu", nom="Amoxicillin") in alertes
 
 
 @pytest.mark.parametrize("code", ["he", "ar", "ru", "es", "en"])
 def test_unspecified_diagnosis_is_recognised_in_every_language(code):
     """Sans cela, un compte-rendu en hébreu sans diagnostic déclenchait « Diagnostic présumé sans citation »."""
-    assert llm.check_grounding(extraction(diagnostic=t("pdf.non_specifie", code)), "IL") == []
+    assert llm.check_grounding(extraction(diagnostic=t("pdf.non_specifie", code))) == []
 
 
 # ---------- Parcours complet ----------
@@ -127,7 +127,7 @@ def test_audio_worker_works_in_the_doctor_language(client, auth, patient, monkey
     """Tâche de fond (audio) : la langue du médecin arrive jusqu'à l'IA, et une erreur s'affiche dans sa langue."""
     recu = []
 
-    def panne(path, prefs=None, langue="fr", pays="FR", dossier=None):
+    def panne(path, prefs=None, langue="fr", dossier=None):
         recu.append(langue)
         raise RuntimeError("panne")
 

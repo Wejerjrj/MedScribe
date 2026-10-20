@@ -1470,6 +1470,20 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
       (quasi-chute notée deux fois, russe / hébreu) ; (3) compte-rendu d'1 h sans « pas d'idées noires » (dit dans
       les notes). Pas de 2e passage : le défaut (1) est constant, pas une variation ; il sera rejoué après 13.1f3b.
       **Limites** : texte des scénarios (pas de Whisper) ; voix réelles et vrais cabinets après la phase 14.
+      **Compléments demandés par le propriétaire (« il ne te manque rien ? », 20/10, ~1,93 $)** :
+      (1) **vrai son → Whisper → Opus** (voix de synthèse, hébreu simple, russe / hébreu, anglais ; 0,48 $) : faits
+      dans les notes 16/18, compte-rendu 29/30 ; restent 3 défauts dus à WHISPER (« וסק » entendu au lieu de
+      Norvasc : la note le recopie, le compte-rendu rétablit Norvasc ; « 100 על 60 » entendu « מעל 60 », déjà connu
+      depuis 13.1f1e3) et 1 dû à Opus (fréquence corrigée gardée en fourchette dans une note, en anglais ; juste en
+      texte : variation). **Défauts du VÉRIFICATEUR trouvés et corrigés** (tests vus échouer) : « מכחישה » (elle
+      nie) manquait aux négations → `NEGATIONS` + formes hébraïques, anglaises, arabe, russe ; un petit nombre écrit
+      en lettres (« מזה שלושה ימים ») n'était pas reconnu comme le chiffre du fait → `_chiffre_dans` (1 à 10, 6
+      langues, mot entier). Revérifié gratuitement sur toutes les réponses d'Opus : rien ne change en texte, 4 faux
+      défauts disparaissent sur le vrai son. (2) **comptes-rendus classiques** (`run_eval`, prompt v3.15, 17 cas ;
+      ~0,41 $) : **17/17**, 0 médicament inventé, 0 symptôme nié ; 1 alerte : un cabinet FRANÇAIS dont le médecin
+      écrit en hébreu reçoit « פרצטמול (Paracetamol) » (même famille que 13.1f3b ; la France part en 13.5).
+      (3) **Jarvis complet** (`jarvis_eval`, 65 messages ; ~1,04 $, 0,016 $ par message) : **65/65**.
+      Pas encore fait : 2e passage (variabilité, après 13.1f3b) ; faux rendez-vous enregistré par le propriétaire. Suite complète **2011 tests** verts.
     - [ ] **13.1f3b Noms hébreux du registre → lettres latines** (défaut 1 de 13.1f3) : le registre israélien
       donne pour chaque produit son nom hébreu ET latin (« פרומניקס 0.4 » = PROMNIX 0.4) ; le serveur repère dans la
       transcription les noms hébreux du registre et donne à Claude leur forme latine (bloc variable, pas dans les

@@ -143,7 +143,24 @@ def script(scenario: dict) -> str:
 
 NEGATIONS = {"pas", "sans", "aucun", "aucune", "ni", "non", "jamais", "nie", "niee", "לא", "ללא", "אין", "בלי",
              "שולל", "שוללת", "no", "not", "without", "denies", "none", "нет", "не", "без", "отрицает", "لا", "بدون",
-             "ليس", "لم", "ينفي", "sin", "niega"}
+             "ليس", "لم", "ينفي", "sin", "niega",
+             # « elle nie » écrit par Opus sur le vrai son (13.1f3) : « מכחישה כאבים בחזה »
+             "מכחיש", "מכחישה", "מכחישים", "מכחישות", "denied", "deny", "تنفي", "отрицала"}
+
+# Petits nombres écrits en lettres par l'IA (« מזה שלושה ימים », Opus sur le vrai son, 13.1f3) : ils donnent bien le
+# chiffre d'un fait. Au-delà de 10, le chiffre doit être écrit.
+NOMBRES_EN_LETTRES = {
+    "1": ("un", "une", "one", "אחד", "אחת", "واحد", "один", "одна", "uno", "una"),
+    "2": ("deux", "two", "שניים", "שתיים", "שני", "שתי", "اثنان", "اثنين", "два", "две", "dos"),
+    "3": ("trois", "three", "שלושה", "שלוש", "ثلاثة", "ثلاث", "три", "tres"),
+    "4": ("quatre", "four", "ארבעה", "ארבע", "أربعة", "أربع", "четыре", "cuatro"),
+    "5": ("cinq", "five", "חמישה", "חמש", "خمسة", "خمس", "пять", "cinco"),
+    "6": ("six", "שישה", "שש", "ستة", "ست", "шесть", "seis"),
+    "7": ("sept", "seven", "שבעה", "שבע", "سبعة", "سبع", "семь", "siete"),
+    "8": ("huit", "eight", "שמונה", "ثمانية", "ثماني", "восемь", "ocho"),
+    "9": ("neuf", "nine", "תשעה", "תשע", "تسعة", "تسع", "девять", "nueve"),
+    "10": ("dix", "ten", "עשרה", "עשר", "عشرة", "عشر", "десять", "diez"),
+}
 
 
 def nombres(texte: str) -> set[str]:
@@ -162,6 +179,16 @@ def contient(texte: str, mots: list[str]) -> str | None:
         if re.search(f"(^| )[{llm.LETTRES_DE_LIAISON}]{{0,4}}{re.escape(_norm(mot))}", t):
             return mot
     return None
+
+
+def _chiffre_dans(chiffre: str, texte: str) -> bool:
+    """Le nombre d'un fait est dans ce texte : en chiffres, ou en lettres pour 1 à 10 (mot entier, lettres de liaison
+    de l'hébreu tolérées devant : « לשלושה »)."""
+    if chiffre in nombres(texte):
+        return True
+    t = _norm(texte)
+    return any(re.search(f"(^| )[{llm.LETTRES_DE_LIAISON}]{{0,4}}{re.escape(_norm(m))}( |$)", t)
+               for m in NOMBRES_EN_LETTRES.get(chiffre, ()))
 
 
 def _negatif(texte: str) -> bool:
@@ -268,13 +295,13 @@ def verifier(scenario: dict, res: dict) -> list[str]:
         lies = [notes_[k - 1] for k in v.get("notes", []) if 1 <= k <= len(notes_)]
         if fid in attendus and not lies:
             d.append(f"oublié dans les notes : {f['description']} — juge : {v.get('explication', '')}")
-        manquants = [c for c in f.get("chiffres", []) if lies and c not in nombres(" ".join(n["texte"] for n in lies))]
+        manquants = [c for c in f.get("chiffres", []) if lies and not _chiffre_dans(c, " ".join(n["texte"] for n in lies))]
         if manquants:
             d.append(f"notes : {f['description']} sans {', '.join(manquants)}")
         if f["rapport"] and cr is not None:
             if not v.get("compte_rendu"):
                 d.append(f"oublié dans le compte-rendu : {f['description']} — juge : {v.get('explication', '')}")
-            elif (manquants := [c for c in f.get("chiffres", []) if c not in nombres(_texte_cr(cr, ordonnance))]):
+            elif (manquants := [c for c in f.get("chiffres", []) if not _chiffre_dans(c, _texte_cr(cr, ordonnance))]):
                 d.append(f"compte-rendu : {f['description']} sans {', '.join(manquants)}")
     for p in juge.get("points", []):
         k = p.get("numero", 0)

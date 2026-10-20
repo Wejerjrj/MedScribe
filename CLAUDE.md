@@ -231,7 +231,9 @@ Ce que fait l'application, et où :
 - **Évals** : `evals/jarvis_eval.py` (60 scénarios, **60/60** en v3.13 ; chaque scénario = situation + message +
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
   `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, 16/16 en `d1.1` ; vérificateur
-  testé par `tests/test_document_eval.py`) ; `evals/ecoute_eval.py` (écoute en direct, 13.1f : scénarios
+  testé par `tests/test_document_eval.py` ; depuis 13.6a4 : laboratoire de Tel-Aviv, mg/dL, documents en anglais et
+  en hébreu ; PDF en hébreu fabriqués par `_pdf_lignes` en ordre VISUEL, ordre logique pour 13.6b ; défauts connus
+  en xfail strict : 13.6b, 13.6a4b) ; `evals/ecoute_eval.py` (écoute en direct, 13.1f : scénarios
   `evals/ecoute_scenarios.py` (+ l'heure en hébreu `evals/ecoute_scenario_1h.py`) rejoués comme en direct avec les vraies notes et le vrai compte-rendu, contrôles exacts
   + juge IA ; `--modele claude-haiku-5-5` pour la mise au point ; vérificateur testé par `tests/test_ecoute_eval.py` ;
   médicaments d'un scénario = noms du registre israélien (liste `medicaments`, test) ; `faux_cr` = paires (valeur

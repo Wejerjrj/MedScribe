@@ -79,7 +79,8 @@ Ce que fait l'application, et où :
   résultat de la dernière recherche (`resultats`), jamais le texte de l'IA. Aucun outil commun avec Jarvis (test).
   Éval : `evals/zikaron_eval.py` (13 scénarios, 24/26 le 18/10 puis homonymes corrigé 2/2 ; ~0,01 $ par message ;
   vérificateur testé par `tests/test_zikaron_eval.py` ; cabinet de Tel-Aviv depuis 13.6a3 : patients `NOMS` en
-  lettres latines ou en hébreu selon la langue du médecin, médicaments du registre).
+  lettres latines ou en hébreu selon la langue du médecin, médicaments du registre, aucune consultation
+  vendredi ni samedi ; Opus 5.5 26/26 le 20/10).
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, UN texte juridique israélien en hébreu
   `TEXTE` (étape 12.11 ; le texte français est retiré en 13.5c), phrase donnée à l'écran par `/api/config`,

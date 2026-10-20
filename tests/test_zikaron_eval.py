@@ -142,6 +142,29 @@ def test_the_eval_practice_is_israeli():
     assert "Tel-Aviv" in source and "+972" in source
 
 
+@pytest.mark.parametrize("langue", ["fr", "he"])
+def test_no_consultation_on_friday_or_saturday(langue):
+    """Cabinet israélien : aucune consultation un vendredi ni un samedi (vu le 20/10 : Rivka Cohen un samedi)."""
+    from datetime import UTC
+
+    from app.config import FUSEAU
+    from app.database import Base, SessionLocal, engine
+    from app.models import Consultation, Doctor
+    from evals.zikaron_eval import _avec_cohen
+
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        d = Doctor(email="jours@medscribe.dev", password_hash="-", full_name="Test", langue=langue)
+        db.add(d)
+        db.flush()
+        _avec_cohen(db, d)
+        db.commit()
+        jours = [c.created_at.replace(tzinfo=c.created_at.tzinfo or UTC).astimezone(FUSEAU).weekday()
+                 for c in db.query(Consultation)]
+    assert len(jours) == 9 and not {4, 5} & set(jours), jours
+
+
 def test_archived_drugs_are_registry_names():
     """Médicaments des consultations archivées : noms du registre israélien, en lettres latines."""
     assert MEDICAMENTS

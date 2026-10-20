@@ -764,21 +764,15 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=البريد الإلكتروني أو كلمة المرور غير صحيحة")
 
     def inscription_pays():
-        """Étape 12.8 : inscription (en arabe) : pays du cabinet, Israël proposé ; code postal et pays du téléphone
-        suivent le pays choisi."""
+        """Étape 13.5b : inscription (en arabe) sans pays à choisir : code postal à 7 chiffres, téléphone en Israël,
+        licence seule (plus de RPPS ni de n° AM)."""
         page.evaluate("renderAuth('register')")
-        page.wait_for_selector("#pf-pays")
-
-        def etat():
-            return page.evaluate("[document.querySelector('#pf-pays').value, document.querySelector('#pf-cp').pattern,"
-                                 " document.querySelector('form.auth .tel-pays').value]")
-
-        if etat() != ["IL", "[0-9]{7}", "IL"]:
-            raise RuntimeError(f"inscription : Israël pas proposé par défaut ({etat()})")
-        page.select_option("#pf-pays", "FR")
-        if etat() != ["FR", "[0-9]{5}", "FR"]:
-            raise RuntimeError(f"inscription : le choix de la France ne suit pas ({etat()})")
-        page.select_option("#pf-pays", "IL")
+        page.wait_for_selector("#pf-cp")
+        etat = page.evaluate("[!!document.querySelector('#pf-pays'), document.querySelector('#pf-cp').pattern,"
+                             " document.querySelector('form.auth .tel-pays').value,"
+                             " !!document.querySelector('#pf-licence'), !!document.querySelector('#pf-rpps')]")
+        if etat != [False, "[0-9]{7}", "IL", True, False]:
+            raise RuntimeError(f"inscription : formulaire pas israélien ({etat})")
 
     def inscription_retour():
         """Retour à l'écran de connexion (identifiants de démo pré-remplis)."""

@@ -7,8 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, 
 from app import couleurs, telephones
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT, LANGUES
-from app.pays import CODES as PAYS_CABINET
-from app.pays import PAYS_ANCIENS_COMPTES, PAYS_DEFAUT, code_postal_valide
+from app.pays import PAYS_ANCIENS_COMPTES
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 # Transcription d'une consultation : 1 h de parole = 45 000 à 95 000 caractères selon la langue et le débit (13.1e).
@@ -88,23 +87,18 @@ class ProfilIn(BaseModel):
     « Fait à ... »). Demandées à l'inscription, modifiables dans « Mon compte »."""
     full_name: str = Field(min_length=2, max_length=120)
     specialty: str = Field(default="Médecine générale", min_length=2, max_length=80)
-    # Répertoire Partagé des Professionnels de Santé : identifiant national à 11 chiffres (imprimé sur les PDF).
-    rpps: str | None = Field(default=None, pattern=r"^\d{11}$")
-    # Identifiant Assurance Maladie : 9 caractères, dont le département en tête (2A / 2B pour la Corse).
-    numero_am: str | None = Field(default=None, pattern=r"^(\d{2}|2[AB])\d{7}$")
-    # Israël (étape 12.9) : licence du ministère de la Santé (מ.ר.), « 12345 » ou « 1-12345 ».
+    # Licence du ministère de la Santé (מ.ר., étape 12.9), « 12345 » ou « 1-12345 » : seul identifiant du médecin
+    # depuis 13.5b (RPPS et n° Assurance Maladie français retirés ; envoyés par un ancien écran, ils sont ignorés).
     numero_licence: str | None = Field(default=None, max_length=10)
     adresse_cabinet: str = Field(min_length=3, max_length=300)
-    code_postal: str = Field(max_length=7)  # 5 chiffres en France, 7 en Israël : vérifié avec le pays ci-dessous
+    code_postal: str = Field(max_length=20)  # מיקוד : 7 chiffres (vérifié ci-dessous, message lisible)
     ville: str = Field(min_length=1, max_length=100)
     telephone: str = Field(max_length=40)
     telephone_pays: str | None = PAYS_TELEPHONE
-    # Pays du cabinet (étape 12.8) : absent dans « Mon compte » = inchangé (le routeur vérifie alors le code postal
-    # avec le pays du compte).
-    pays: Literal[PAYS_CABINET] | None = None
+    # Plus de pays du cabinet à choisir (13.5b : produit vendu en Israël seulement ; un « pays » envoyé est ignoré).
 
-    @field_validator("full_name", "specialty", "rpps", "numero_am", "numero_licence", "adresse_cabinet", "code_postal",
-                     "ville", "telephone", mode="before")
+    @field_validator("full_name", "specialty", "numero_licence", "adresse_cabinet", "code_postal", "ville",
+                     "telephone", mode="before")
     @classmethod
     def _sans_espaces_autour(cls, v):
         """Espaces retirés champ par champ (pas via la config du modèle : RegisterIn en hérite, et le mot de passe ne
@@ -118,12 +112,17 @@ class ProfilIn(BaseModel):
             raise ValueError(t("serveur.licence_invalide"))
         return v
 
-    @model_validator(mode="after")
-    def _code_postal_et_telephone(self):
-        if self.pays and not code_postal_valide(self.code_postal, self.pays):
+    @field_validator("code_postal")
+    @classmethod
+    def _code_postal(cls, v):
+        if not re.fullmatch(r"\d{7}", v):
             raise ValueError(t("serveur.code_postal_invalide"))
-        # Numéro sans pays choisi : lu dans le pays du cabinet.
-        self.telephone = telephone_international(self.telephone, self.telephone_pays or self.pays)
+        return v
+
+    @model_validator(mode="after")
+    def _telephone(self):
+        # Numéro sans pays choisi : lu en Israël.
+        self.telephone = telephone_international(self.telephone, self.telephone_pays or "IL")
         return self
 
 
@@ -133,7 +132,7 @@ class ReglagesIn(BaseModel):
     theme: Literal["auto", "clair", "sombre"] | None = None
     langue: Literal[LANGUES] | None = None
     rappels_actifs: bool | None = None  # rappels SMS 24 h avant les rendez-vous (étape 11.12)
-    fuseau: str | None = Field(default=None, max_length=64)  # fuseau du cabinet (« Europe/Paris », « Asia/Jerusalem »)
+    fuseau: str | None = Field(default=None, max_length=64)  # fuseau du cabinet (« Asia/Jerusalem »)
     couleur: int | None = Field(default=None, ge=0, le=359)  # teinte du site, en degrés (étape 12.12c)
 
     @field_validator("fuseau")
@@ -155,8 +154,7 @@ class ReglagesIn(BaseModel):
 class RegisterIn(ProfilIn):
     email: str = Field(pattern=EMAIL_RE, max_length=255)
     password: str = Field(min_length=10, max_length=128)
-    pays: Literal[PAYS_CABINET] = PAYS_DEFAUT
-    # Celle de l'écran d'inscription (étape 11.7) ; absente : celle du pays (hébreu en Israël).
+    # Celle de l'écran d'inscription (étape 11.7) ; absente : l'hébreu.
     langue: Literal[LANGUES] | None = None
 
 
@@ -166,8 +164,6 @@ class DoctorOut(BaseModel):
     email: str
     full_name: str
     specialty: str
-    rpps: str | None
-    numero_am: str | None = None
     numero_licence: str | None = None  # étape 12.9
     adresse_cabinet: str | None = None
     code_postal: str | None = None
@@ -179,8 +175,8 @@ class DoctorOut(BaseModel):
     theme: str = "auto"  # Réglages (étape 11.6)
     langue: str = LANGUE_DEFAUT  # Réglages (étape 11.7)
     rappels_actifs: bool = True  # Réglages (étape 11.12)
-    fuseau: str = "Europe/Paris"
-    pays: str = PAYS_ANCIENS_COMPTES  # étape 12.8
+    fuseau: str = "Asia/Jerusalem"
+    pays: str = PAYS_ANCIENS_COMPTES  # étape 12.8 ; colonne retirée en 13.5d (téléphones, consentement, SMS : 13.5c)
     couleur: int | None = None  # Réglages (étape 12.12c) ; vide = couleur d'origine
 
     @computed_field

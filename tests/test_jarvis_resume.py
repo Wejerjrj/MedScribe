@@ -83,8 +83,8 @@ def test_summary_lists_what_is_pending(client, auth, claude, durand):
 
 
 def test_appointment_time_follows_the_doctors_time_zone(client, auth, claude, durand):
-    paris = resume(client, auth, claude, durand["patient"]["id"])
-    jerusalem = resume(client, auth, claude, durand["patient"]["id"], fuseau="Asia/Jerusalem")
+    paris = resume(client, auth, claude, durand["patient"]["id"], fuseau="Europe/Paris")
+    jerusalem = resume(client, auth, claude, durand["patient"]["id"])  # sans fuseau : heure d'Israël (13.5b)
     # 7 h 30 UTC dans 7 jours : heure attendue calculée avec le vrai fuseau (heure d'été ou d'hiver selon la date ;
     # « 09:30 » en dur échouait à partir du 25/10/2026, jour du passage à l'heure d'hiver).
     debut = datetime.combine(date.today() + timedelta(days=7), time(7, 30), tzinfo=UTC)

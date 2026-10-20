@@ -1,6 +1,6 @@
 """Étape 12.9 : Israël, patients et médecin. Carte d'identité du patient (ת״ז, 9 chiffres dont un chiffre de contrôle
-vérifié), caisse maladie (קופת חולים : Clalit, Maccabi, Meuhedet, Leumit), numéro de licence du médecin (מ.ר.) à la
-place du RPPS et du n° Assurance Maladie français. Les champs affichés suivent le pays du cabinet (étape 12.8)."""
+vérifié), caisse maladie (קופת חולים : Clalit, Maccabi, Meuhedet, Leumit), numéro de licence du médecin (מ.ר.),
+seul identifiant du médecin depuis 13.5b (RPPS et n° Assurance Maladie français retirés)."""
 
 from pathlib import Path
 
@@ -12,7 +12,7 @@ from app.database import SessionLocal
 from app.i18n import t
 from app.models import Doctor
 from app.schemas import tz_valide
-from tests.conftest import PROFIL_FR, TEXTE
+from tests.conftest import TEXTE
 from tests.test_pays import PROFIL_IL, connecter, inscrire
 
 SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
@@ -97,7 +97,7 @@ def consultation_validee(client, auth, pid) -> int:
 def test_israeli_pdf_shows_the_licence_and_the_patient_id(client, fake_llm, monkeypatch):
     """Cabinet israélien (ici en français pour lire le PDF) : licence, pas de RPPS ni de n° AM ; ת״ז et caisse du
     patient sous son nom."""
-    assert inscrire(client, **PROFIL_IL, langue="fr", numero_licence="1-12345", rpps="10101010101").status_code == 201
+    assert inscrire(client, **PROFIL_IL, langue="fr", numero_licence="1-12345").status_code == 201
     auth = connecter(client)
     pid = creer(client, auth, nom="Dupont", prenom="Jean", numero_identite="123456782",  # nom du consentement de TEXTE
                 caisse_maladie="clalit").json()["id"]
@@ -109,15 +109,33 @@ def test_israeli_pdf_shows_the_licence_and_the_patient_id(client, fake_llm, monk
     assert t("pdf.tz", "fr", numero="123456782") in resume and t("caisse.clalit", "fr") in resume
 
 
-def test_french_pdf_keeps_rpps_without_licence(client, auth_fr, fake_llm, monkeypatch):
-    auth = auth_fr
-    profil = {**PROFIL_FR, "rpps": "10101010101", "numero_licence": "12345"}
-    assert client.put("/api/auth/profil", headers=auth, json=profil).status_code == 200
-    pid = creer(client, auth, nom="Dupont", prenom="Jean").json()["id"]
-    cid = consultation_validee(client, auth, pid)
-    tout = textes_pdf(client, auth, f"/api/consultations/{cid}/pdf?kind=ordonnance", monkeypatch)
-    assert "RPPS 10101010101" in tout and t("pdf.licence", "fr", numero="12345") not in tout
+def anciens_numeros_francais(email="doc@example.com"):
+    """RPPS et n° AM restés sur un ancien compte (colonnes retirées en 13.5d) : plus jamais lus (13.5b)."""
+    with SessionLocal() as db:
+        db.execute(text("UPDATE doctors SET rpps = '10101010101', numero_am = '751234567', numero_licence = '12345' "
+                        "WHERE email = :e"), {"e": email})
+        db.commit()
+
+
+def test_an_old_french_account_pdf_shows_the_licence_never_rpps(client, auth_fr, fake_llm, monkeypatch):
+    anciens_numeros_francais()
+    pid = creer(client, auth_fr, nom="Dupont", prenom="Jean").json()["id"]
+    cid = consultation_validee(client, auth_fr, pid)
+    tout = textes_pdf(client, auth_fr, f"/api/consultations/{cid}/pdf?kind=ordonnance", monkeypatch)
+    assert t("pdf.licence", "fr", numero="12345") in tout
+    assert "RPPS" not in tout and "10101010101" not in tout and "751234567" not in tout
     assert t("pdf.tz", "fr", numero="").strip() not in tout  # patient sans ת״ז : rien d'écrit
+
+
+def test_rpps_and_am_number_are_no_longer_part_of_the_profile(client, auth_fr):
+    """Inscription / « Mon compte » : champs ignorés s'ils sont encore envoyés, jamais renvoyés par l'API."""
+    anciens_numeros_francais()
+    me = client.get("/api/auth/me", headers=auth_fr).json()
+    assert "rpps" not in me and "numero_am" not in me and me["numero_licence"] == "12345"
+    assert inscrire(client, **PROFIL_IL, rpps="10101010101", numero_am="751234567").status_code == 201
+    with SessionLocal() as db:
+        nouveau = db.query(Doctor).filter_by(email="il@example.com").one()
+        assert (nouveau.rpps, nouveau.numero_am) == (None, None)
 
 
 def test_jarvis_knows_the_licence_of_an_israeli_doctor(client):
@@ -127,10 +145,12 @@ def test_jarvis_knows_the_licence_of_an_israeli_doctor(client):
     assert "N° de licence (Israël) : 12345" in bloc and "RPPS" not in bloc
 
 
-def test_jarvis_keeps_rpps_for_a_french_doctor(client, auth_fr):
+def test_jarvis_is_given_the_licence_even_for_an_old_french_account(client, auth_fr):
+    anciens_numeros_francais()
     with SessionLocal() as db:
         bloc = llm.bloc_medecin(db.query(Doctor).one())
-    assert "RPPS" in bloc and "licence" not in bloc
+    assert "N° de licence (Israël) : 12345" in bloc
+    assert "RPPS" not in bloc and "Assurance Maladie" not in bloc and "751234567" not in bloc
 
 
 # ---------- Interface ----------
@@ -148,7 +168,7 @@ def test_patient_summary_shows_id_and_health_fund():
     assert "p.numero_identite" in resume and "p.caisse_maladie" in resume
 
 
-def test_profile_shows_licence_in_israel_rpps_in_france():
+def test_profile_asks_only_the_israeli_licence():
     champs = SOURCE[SOURCE.index("function champsProfil"):SOURCE.index("function profilPanel")]
     assert 'tr("profil.licence")' in champs and "numero_licence" in champs
-    assert "idFrance.hidden" in champs and "idIsrael.hidden" in champs
+    assert "rpps" not in champs and "numero_am" not in champs and "idFrance" not in champs

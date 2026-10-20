@@ -1,4 +1,4 @@
-"""Étape 7.4 : profil professionnel du médecin (cabinet, téléphone, n° Assurance Maladie), demandé à l'inscription,
+"""Étape 7.4 : profil professionnel du médecin (cabinet, téléphone, licence depuis 13.5b), demandé à l'inscription,
 modifiable dans « Mon compte », repris en en-tête des PDF et donné à Jarvis pour remplir les documents qu'il rédige
 (plus de « [Nom et prénom du médecin] » à compléter à la main)."""
 
@@ -14,7 +14,7 @@ from app.security import hash_password
 from tests.conftest import PROFIL, TEXTE, texte_systeme
 from tests.test_jarvis import chat, jarvis_appelle, tour_texte
 
-# Cabinet israélien (13.4) : licence du ministère de la Santé ; le RPPS et le n° AM français disparaissent en 13.5b.
+# Cabinet israélien (13.4) : licence du ministère de la Santé (le RPPS et le n° AM français ont disparu en 13.5b).
 PROFIL_COMPLET = {**PROFIL, "full_name": "Claire Martin", "specialty": "Pédiatrie", "numero_licence": "1-12345"}
 
 
@@ -44,7 +44,7 @@ def test_registration_requires_the_practice_details(client, champ):
 
 @pytest.mark.parametrize("champ,valeur", [
     ("code_postal", "75011"), ("code_postal", "668 8101"), ("telephone", "appelez-moi"), ("telephone", "12"),
-    ("numero_am", "12345"), ("numero_am", "75123456a"), ("ville", ""), ("adresse_cabinet", "  "),
+    ("numero_licence", "123"), ("ville", ""), ("adresse_cabinet", "  "),
 ], ids=lambda v: str(v))
 def test_registration_checks_formats(client, champ, valeur):
     assert inscrire(client, **{champ: valeur}).status_code == 422
@@ -53,10 +53,6 @@ def test_registration_checks_formats(client, champ, valeur):
 @pytest.mark.parametrize("valeur", ["+972 3-609-1234", "03.609.1234", "036091234"])
 def test_usual_phone_formats_are_accepted(client, valeur):
     assert inscrire(client, telephone=valeur).status_code == 201
-
-
-def test_corsican_am_number_is_accepted(client):
-    assert inscrire(client, numero_am="2A1234567").status_code == 201
 
 
 # ---------- Mon compte ----------

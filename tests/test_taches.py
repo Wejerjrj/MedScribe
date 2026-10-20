@@ -30,7 +30,7 @@ def liste(client, auth, **params):
 
 @pytest.fixture(autouse=True)
 def maintenant(monkeypatch):
-    """Mercredi 14/10/2026, 12 h à Paris (modifiable dans un test)."""
+    """Mercredi 14/10/2026, 12 h en Israël (modifiable dans un test)."""
     def regler(texte):
         instant = datetime.fromisoformat(texte).replace(tzinfo=FUSEAU)
         monkeypatch.setattr(agenda, "maintenant", lambda fuseau: instant.astimezone(fuseau))
@@ -87,10 +87,10 @@ def test_done_tasks_come_after_pending_ones(client, auth):
 
 
 def test_day_follows_the_doctors_time_zone(client, auth, maintenant):
-    maintenant("2026-10-14T23:30")  # 23 h 30 à Paris = 0 h 30 le 15 à Jérusalem
+    maintenant("2026-10-15T00:30")  # 0 h 30 le 15 à Jérusalem = 23 h 30 le 14 à Paris
     tache(client, auth, echeance="2026-10-14")
-    assert liste(client, auth)[0]["en_retard"] is False
-    assert liste(client, auth, fuseau="Asia/Jerusalem")[0]["en_retard"] is True
+    assert liste(client, auth)[0]["en_retard"] is True  # sans fuseau : heure d'Israël (13.5b)
+    assert liste(client, auth, fuseau="Europe/Paris")[0]["en_retard"] is False
     assert client.get("/api/taches", params={"fuseau": "Mars/Olympus"}, headers=auth).status_code == 422
 
 

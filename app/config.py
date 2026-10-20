@@ -6,7 +6,9 @@ from cryptography.fernet import Fernet
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-FUSEAU = ZoneInfo("Europe/Paris")  # marché France : date du jour des documents (« Fait à ..., le ... »)
+# Heure d'Israël (13.5b, produit vendu en Israël seulement) : date du jour des documents (« Fait à ..., le ... »),
+# agenda, Jarvis et Zikaron quand le navigateur n'envoie pas son fuseau.
+FUSEAU = ZoneInfo("Asia/Jerusalem")
 
 
 class Settings(BaseSettings):

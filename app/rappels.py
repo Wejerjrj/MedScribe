@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 
 from app import sms
+from app.config import FUSEAU
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT
 from app.models import Doctor, Patient, RendezVous
@@ -40,7 +41,7 @@ def _date(d, langue: str) -> str:
 
 def texte_rappel(rdv: RendezVous, doctor: Doctor, patient: Patient, maintenant: datetime) -> str:
     langue = patient.langue_messages or doctor.langue or LANGUE_DEFAUT
-    fuseau = ZoneInfo(doctor.fuseau or "Europe/Paris")
+    fuseau = ZoneInfo(doctor.fuseau) if doctor.fuseau else FUSEAU
     debut, aujourd_hui = _utc(rdv.debut).astimezone(fuseau), maintenant.astimezone(fuseau).date()
     quand = t("sms.aujourdhui", langue) if debut.date() == aujourd_hui else t("sms.demain", langue,
                                                                                 date=_date(debut, langue))

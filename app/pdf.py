@@ -238,14 +238,9 @@ def _styles(langue: str = "fr") -> dict:
 def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> list:
     """En-tête du cabinet (profil du médecin, étape 7.4) puis patient et date. Champs absents (anciens comptes) omis."""
     langue = st["langue"]
-    # Identifiants du pays du cabinet (étape 12.9) : licence en Israël, RPPS et n° AM en France.
-    if doctor.pays == "IL":
-        identifiants = [doctor.specialty and _iso(doctor.specialty),
-                        doctor.numero_licence and t("pdf.licence", langue, numero=_iso(doctor.numero_licence))]
-    else:
-        identifiants = [doctor.specialty and _iso(doctor.specialty),
-                        doctor.rpps and t("pdf.rpps", langue, numero=_iso(doctor.rpps)),
-                        doctor.numero_am and t("pdf.am", langue, numero=_iso(doctor.numero_am))]
+    # Licence du ministère de la Santé (étape 12.9), seul identifiant depuis 13.5b (plus de RPPS ni de n° AM).
+    identifiants = [doctor.specialty and _iso(doctor.specialty),
+                    doctor.numero_licence and t("pdf.licence", langue, numero=_iso(doctor.numero_licence))]
     adresse = (_iso(f"{doctor.adresse_cabinet}, {doctor.code_postal} {doctor.ville}")
                if doctor.adresse_cabinet and doctor.code_postal and doctor.ville else None)
     cabinet = [adresse, doctor.telephone and t("pdf.tel", langue, numero=_iso(telephones.affiche(doctor.telephone)))]

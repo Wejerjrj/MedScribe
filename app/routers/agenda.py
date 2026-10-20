@@ -1,6 +1,6 @@
 """Agenda des rendez-vous (phase 9) : saisis par le médecin, affichés dans SON fuseau horaire.
 
-Stockage en UTC (SQLite ne garde pas le fuseau horaire). Le navigateur indique son fuseau (`?fuseau=Europe/Paris`) :
+Stockage en UTC (SQLite ne garde pas le fuseau horaire). Le navigateur indique son fuseau (`?fuseau=Asia/Jerusalem`) :
 « aujourd'hui », « demain », les jours d'un mois et les heures affichées en dépendent (un médecin à l'étranger, ou un
 poste réglé sur un autre fuseau, verrait sinon des heures décalées). Sans précision : heure de Paris, de même pour une
 heure reçue sans fuseau. Deux rendez-vous du même médecin ne peuvent pas se chevaucher.
@@ -37,7 +37,7 @@ def maintenant(fuseau: ZoneInfo) -> datetime:
 
 
 def fuseau_medecin(fuseau: str | None = Query(None, max_length=64)) -> ZoneInfo:
-    """Fuseau horaire de l'appareil du médecin (nom IANA envoyé par le navigateur), Paris par défaut."""
+    """Fuseau horaire de l'appareil du médecin (nom IANA envoyé par le navigateur), Israël par défaut."""
     if fuseau is None:
         return FUSEAU
     try:
@@ -47,7 +47,7 @@ def fuseau_medecin(fuseau: str | None = Query(None, max_length=64)) -> ZoneInfo:
 
 
 def _depuis_saisie(dt: datetime) -> datetime:
-    """Heure reçue → UTC. Sans fuseau, c'est une heure de Paris (le médecin saisit l'heure de son cabinet)."""
+    """Heure reçue → UTC. Sans fuseau, c'est une heure d'Israël (le médecin saisit l'heure de son cabinet)."""
     return (dt if dt.tzinfo else dt.replace(tzinfo=FUSEAU)).astimezone(UTC)
 
 

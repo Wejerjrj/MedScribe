@@ -15,7 +15,7 @@ from tests.conftest import make_doctor, texte_systeme
 from tests.test_jarvis import chat, jarvis_appelle, journal, tour_texte
 from tests.test_jarvis_patients import resultat_outil
 
-# Mercredi 14/10/2026, 12 h à Paris : jeudi = 15/10.
+# Mercredi 14/10/2026, 12 h en Israël : jeudi = 15/10.
 RDV = {"patient_id": 0, "nom_libre": "", "date": "2026-10-15", "heure": "10:00", "duree_minutes": 20,
        "motif": "Renouvellement d'ordonnance"}
 MODIF = {"date": "", "heure": "", "duree_minutes": 0, "motif": ""}
@@ -64,7 +64,7 @@ def test_create_an_appointment_for_a_patient(client, auth, claude, patient):
     res, r = outil(client, auth, claude, "creer_rdv", **{**RDV, "patient_id": patient["id"]})
     assert not res.get("is_error") and "jeudi 15 octobre 2026 à 10:00" in res["content"]
     (cree,) = agenda_du(client, auth)
-    assert cree["patient_id"] == patient["id"] and cree["debut"] == "2026-10-15T10:00:00+02:00"
+    assert cree["patient_id"] == patient["id"] and cree["debut"] == "2026-10-15T10:00:00+03:00"
     assert cree["duree_minutes"] == 20 and cree["motif"] == "Renouvellement d'ordonnance"
     # Pas de patient_id dans l'action : le chat ne quitte pas l'accueil ou l'agenda pour un rendez-vous.
     assert r["action"] == "creer_rdv" and "patient_id" not in r["payload"]
@@ -78,8 +78,8 @@ def test_create_an_appointment_without_record(client, auth, claude):
 
 
 def test_time_is_the_doctors_local_time(client, auth, claude):
-    outil(client, auth, claude, "creer_rdv", fuseau="Asia/Jerusalem", **{**RDV, "nom_libre": "M. Leroy"})
-    assert agenda_du(client, auth)[0]["debut"] == "2026-10-15T09:00:00+02:00"  # 10 h à Jérusalem = 9 h à Paris
+    outil(client, auth, claude, "creer_rdv", fuseau="Europe/Paris", **{**RDV, "nom_libre": "M. Leroy"})
+    assert agenda_du(client, auth)[0]["debut"] == "2026-10-15T11:00:00+03:00"  # 10 h à Paris = 11 h en Israël
 
 
 def test_default_duration(client, auth, claude):
@@ -130,10 +130,10 @@ def test_list_appointments_of_a_patient(client, auth, claude, patient):
 
 
 def test_list_follows_the_doctors_time_zone(client, auth, claude):
-    rdv(client, auth, "2026-10-15T23:30", nom_libre="M. Leroy")  # 23 h 30 à Paris = 0 h 30 le 16 à Jérusalem
-    res, _ = outil(client, auth, claude, "lister_rdv", fuseau="Asia/Jerusalem", du="2026-10-16", au="2026-10-16",
+    rdv(client, auth, "2026-10-16T00:30", nom_libre="M. Leroy")  # 0 h 30 le 16 en Israël = 23 h 30 le 15 à Paris
+    res, _ = outil(client, auth, claude, "lister_rdv", fuseau="Europe/Paris", du="2026-10-15", au="2026-10-15",
                    patient_id=0)
-    assert "M. Leroy" in res["content"] and "00:30" in res["content"]
+    assert "M. Leroy" in res["content"] and "23:30" in res["content"]
 
 
 def test_no_appointment(client, auth, claude):
@@ -154,7 +154,7 @@ def test_move_an_appointment_to_another_time(client, auth, claude, patient):
     res, r = outil(client, auth, claude, "modifier_rdv", rdv_id=rid, **{**MODIF, "heure": "15:00"})
     assert not res.get("is_error") and "10:00" in res["content"] and "15:00" in res["content"]
     (deplace,) = agenda_du(client, auth)
-    assert deplace["debut"] == "2026-10-15T15:00:00+02:00" and deplace["motif"] == "Tension"  # le reste est inchangé
+    assert deplace["debut"] == "2026-10-15T15:00:00+03:00" and deplace["motif"] == "Tension"  # le reste est inchangé
     assert deplace["patient_id"] == patient["id"] and r["action"] == "modifier_rdv" and "patient_id" not in r["payload"]
 
 
@@ -162,7 +162,7 @@ def test_move_an_appointment_to_another_day(client, auth, claude):
     rid = rdv(client, auth, "2026-10-15T10:00", nom_libre="M. Leroy")
     outil(client, auth, claude, "modifier_rdv", rdv_id=rid, **{**MODIF, "date": "2026-10-19", "duree_minutes": 40})
     (deplace,) = agenda_du(client, auth)
-    assert deplace["debut"] == "2026-10-19T10:00:00+02:00" and deplace["duree_minutes"] == 40
+    assert deplace["debut"] == "2026-10-19T10:00:00+03:00" and deplace["duree_minutes"] == 40
 
 
 def test_move_onto_another_appointment_is_refused(client, auth, claude, patient):

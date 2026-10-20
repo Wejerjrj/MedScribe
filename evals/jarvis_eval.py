@@ -164,7 +164,7 @@ def _courrier_piege(db, doctor) -> dict:
 def _joignable(db, doctor, prenom="Jean", nom="Dupont", langue=None, accord=True) -> Patient:
     """Patient avec un portable, qui accepte (ou non) les SMS (étape 11.13)."""
     p = _patient(db, doctor, prenom, nom)
-    p.telephone, p.sms_accepte, p.langue_messages = "+33612345678", accord, langue
+    p.telephone, p.sms_accepte, p.langue_messages = "+972547654321", accord, langue  # portable israélien (13.5b)
     db.flush()
     return p
 

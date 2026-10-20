@@ -70,7 +70,7 @@ def test_record_change_confirmation_shows_the_field_in_the_doctor_language(clien
 
 def test_appointment_cancellation_spells_the_date_in_the_doctor_language(client, auth, claude, patient):
     langue(client, auth, "es")
-    rid = rdv(client, auth, "2026-10-22T09:00:00+02:00", patient_id=patient["id"]).json()["id"]
+    rid = rdv(client, auth, "2026-10-22T09:00:00+03:00", patient_id=patient["id"]).json()["id"]
     jarvis_appelle(claude, "annuler_rdv", rdv_id=rid)
     r = chat(client, auth, "Anula la cita")
     assert r["status"] == "confirmation"
@@ -79,7 +79,7 @@ def test_appointment_cancellation_spells_the_date_in_the_doctor_language(client,
 
 
 def test_french_texts_are_unchanged_for_a_french_doctor(client, auth, claude, patient):
-    rid = rdv(client, auth, "2026-10-22T09:00:00+02:00", patient_id=patient["id"]).json()["id"]
+    rid = rdv(client, auth, "2026-10-22T09:00:00+03:00", patient_id=patient["id"]).json()["id"]
     jarvis_appelle(claude, "annuler_rdv", rdv_id=rid)
     assert chat(client, auth, "Annule")["reply"].startswith(
         "Voulez-vous vraiment annuler le rendez-vous du jeudi 22 octobre 2026 à 09:00 (20 min)")

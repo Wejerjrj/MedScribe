@@ -43,7 +43,7 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - Front : `app/static/app.js`, JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte.
 - Agenda (`app/routers/agenda.py`) : rendez-vous stockés en **UTC** ; le navigateur envoie son fuseau (`?fuseau=`,
   le PC de dev est à l'heure d'Israël !) et des heures exactes (`toISOString`) ; « aujourd'hui » se calcule dans ce
-  fuseau (Paris par défaut). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par
+  fuseau (Israël par défaut : `config.FUSEAU` = Asia/Jerusalem depuis 13.5b, aussi pour la date des PDF). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par
   `agenda.maintenant(fuseau)` (agenda, tâches `app/routers/taches.py`, date du jour de Jarvis) : une seule horloge,
   fixée dans les tests.
 - Outils de Jarvis : le mode `strict` est réservé à `llm.OUTILS_STRICTS` (écriture de contenu médical). L'API
@@ -57,7 +57,7 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 ## Carte du projet (à jour le 14/10/2026 : phases 0 à 10 faites sauf 0.2, 5.2 à mesurer, 6.2, 6.3d)
 Ce que fait l'application, et où :
 - **Comptes** (`routers/auth.py`, `security.py`, `totp.py`, `emails.py`) : inscription avec profil professionnel
-  obligatoire (RPPS, adresse du cabinet...), 2FA TOTP, verrouillage, inactivité, mot de passe oublié, photo du
+  obligatoire (adresse du cabinet, code postal à 7 chiffres, licence...), 2FA TOTP, verrouillage, inactivité, mot de passe oublié, photo du
   médecin (`photos.py`, JPEG ré-encodé), préférences de rédaction de l'IA, journal d'audit consultable.
   Signature (étape 12.7, `signatures.py`) : dessinée (cadre `panneauSignature`) ou photographiée, fond retiré
   (seule l'encre, PNG transparent recadré), `doctors.signature` chiffrée et différée, demandée après l'inscription
@@ -155,12 +155,15 @@ Ce que fait l'application, et où :
   **Message de résultats** (11.13, `app/resultats.py`, `routers/messages.py`) : modèles fixes « bons » / « à revoir »
   (le MÉDECIN décide, jamais Jarvis), aperçu modifiable, envoi au clic ; outil Jarvis `preparer_message_resultats`.
   Numéro dans un SMS : `sms.numero_dans_texte` (marques de gauche à droite en hébreu / arabe).
-- **Pays du cabinet** (étape 12.8, `app/pays.py`, `doctors.pays`) : « IL » (proposé à l'inscription) ou « FR »
-  (comptes d'avant, évals ; les tests sont en Israël depuis 13.4). Il fixe le fuseau (`pays.appliquer`), le format du
-  code postal, le pays proposé pour les téléphones (`paysDuCabinet()` dans `app.js`) et les SMS ne partent que vers
-  les numéros de ce pays (`sms.verifier_destinataire(patient, doctor)`). Identifiants (12.9) : licence (מ.ר.) du
-  médecin en Israël, RPPS / n° AM en France (PDF, Jarvis, profil) ; patient : ת״ז (`schemas.tz_valide`) et caisse
-  maladie en Israël, NIR en France.
+- **Pays du cabinet** (étape 12.8, `app/pays.py`, `doctors.pays`) : depuis 13.5b, l'inscription et « Mon compte »
+  ne demandent plus de pays (un « pays » envoyé est ignoré) : tout nouveau compte est « IL » (valeurs Python par défaut
+  du modèle : `pays` IL, `fuseau` Asia/Jerusalem ; langue hébreu si l'écran n'en donne pas), code postal à 7 chiffres
+  (`ProfilIn._code_postal`), téléphone du cabinet lu en Israël. Seuls les comptes d'avant 12.8 restent « FR » dans la
+  base (valeur de la colonne) jusqu'à la migration de 13.5d ; pour eux, d'ici 13.5c : pays proposé pour les
+  téléphones (`paysDuCabinet()` dans `app.js`), consentement français, SMS seulement vers la France
+  (`sms.verifier_destinataire(patient, doctor)`). Médecin : licence (מ.ר.) = SEUL identifiant (PDF, Jarvis, profil ;
+  RPPS / n° AM plus lus ni renvoyés, colonnes retirées en 13.5d) ; patient : ת״ז (`schemas.tz_valide`) et caisse
+  maladie en Israël, NIR en France (13.5c).
 - **Téléphones** (`app/telephones.py`, `phonenumbers`) : pays choisi + numéro → E.164, refusé s'il n'existe pas
   pour ce pays ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
   jamais enregistré ; Jarvis doit écrire l'indicatif (+33, +972...).
@@ -217,8 +220,9 @@ Ce que fait l'application, et où :
 - **Tests** : `tests/conftest.py` (faux serveur Claude `claude`, `make_doctor`, `PROFIL`, `TEXTE`, `texte_systeme`),
   cabinet ISRAÉLIEN par défaut (13.4) : `PROFIL` = Tel-Aviv, code postal à 7 chiffres, +972, médecin francophone
   (`langue: fr`, textes attendus en français) ; patient de la fixture = portable +972 et ת״ז ; médicaments du
-  registre israélien (Acamol, Nurofen, Moxypen…). Ce qui n'existe encore que pour la France le dit : `PROFIL_FR` /
-  fixture `auth_fr` (cabinet de Paris), retirés avec le code français en 13.5. Le PDF de consentement est en hébreu :
+  registre israélien (Acamol, Nurofen, Moxypen…). Ce qui suit encore un ancien compte français le dit : fixture
+  `auth_fr` / `ancien_compte_francais(email)` (compte inscrit puis passé en France DANS LA BASE : l'inscription n'en
+  crée plus depuis 13.5b), retirés avec le code français en 13.5. Le PDF de consentement est en hébreu :
   relire ses paragraphes en remplaçant `pdf._p` (le texte extrait par `pypdf` est dans l'ordre visuel).
   Front : ne jamais passer `x && h(...)` ni `cond ? h(...) : null` directement à `append()` du navigateur (il écrit
   « null ») : le mettre dans un `h()` (qui ignore null) ; `tests/test_affichage_null.py` le vérifie.

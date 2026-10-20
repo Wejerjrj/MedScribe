@@ -496,17 +496,3 @@ def test_token_without_session_version_is_rejected(client, auth):
 
     ancien = jwt.encode({"sub": "1", "exp": datetime.now(UTC) + timedelta(minutes=5)}, "x" * 48, algorithm="HS256")
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {ancien}"}).status_code == 401
-
-
-def test_rpps_must_be_eleven_digits(client):
-    """Le RPPS (imprimé sur les PDF) est l'identifiant national à 11 chiffres ; il reste facultatif."""
-    def inscription(email, rpps):
-        corps = {**PROFIL, "email": email, "password": "motdepasse-solide"}
-        if rpps is not None:
-            corps["rpps"] = rpps
-        return client.post("/api/auth/register", json=corps).status_code
-
-    assert inscription("a@example.com", "10101010101") == 201
-    assert inscription("b@example.com", None) == 201
-    for invalide in ("1234", "1010101010a", "101010101010", "1010 1010 101"):
-        assert inscription(f"x{len(invalide)}{invalide[:2]}@example.com", invalide) == 422

@@ -253,14 +253,11 @@ function champTelephone(id, infos, brut, props = {}) {
     ? h("p", { class: "msg err", role: "note" }, tr("telephone.sans_indicatif"))
     : null;
   return { el: h("div", {}, h("div", { class: "tel" }, pays, numero), alerte), numero,
-    valeurs: () => ({ telephone: numero.value.trim() || null, telephone_pays: pays.value || null }),
-    // Pays du cabinet changé dans le formulaire : proposé pour un numéro pas encore saisi.
-    proposerPays: (code) => { if (!numero.value.trim()) pays.value = code; } };
+    valeurs: () => ({ telephone: numero.value.trim() || null, telephone_pays: pays.value || null }) };
 }
 
-// Pays du cabinet (étape 12.8) : Israël, proposé à l'inscription, ou France (comptes d'avant). Il donne le pays
-// proposé pour les téléphones et le format du code postal ; le serveur en tire le fuseau et le pays des SMS.
-const PAYS_CABINET = ["IL", "FR"];
+// Pays du cabinet (étape 12.8) : Israël pour tout nouveau compte (13.5b : plus de choix), France pour un compte
+// d'avant resté en France (jusqu'à 13.5d). Il donne le pays proposé pour les téléphones et le consentement lu.
 function paysDuCabinet() { return (me && me.pays) || "IL"; }
 
 // Informations professionnelles du médecin (en-tête des PDF, documents de Jarvis) : inscription et « Mon compte ».
@@ -270,49 +267,25 @@ function champsProfil(d) {
     full_name: input({ autocomplete: "name", required: true, maxLength: 120 }, d.full_name),
     specialty: input({ required: true, maxLength: 80 }, d.specialty || tr("profil.specialite_defaut")),
     adresse_cabinet: input({ autocomplete: "street-address", required: true, maxLength: 300 }, d.adresse_cabinet),
-    code_postal: input({ autocomplete: "postal-code", inputMode: "numeric", required: true }, d.code_postal),
+    // Code postal israélien (מיקוד) : 7 chiffres.
+    code_postal: input({ autocomplete: "postal-code", inputMode: "numeric", required: true, pattern: "[0-9]{7}",
+      maxLength: 7, title: tr("profil.code_postal_aide") }, d.code_postal),
     ville: input({ autocomplete: "address-level2", required: true, maxLength: 100 }, d.ville),
-    rpps: input({ inputMode: "numeric", pattern: "[0-9]{11}", maxLength: 11, title: tr("profil.rpps_aide") }, d.rpps),
-    numero_am: input({ pattern: "([0-9]{2}|2[ABab])[0-9]{7}", maxLength: 9, title: tr("profil.am_aide") }, d.numero_am),
+    // Licence du ministère de la Santé (מ.ר., étape 12.9) : seul identifiant du médecin (13.5b).
     numero_licence: input({ pattern: "([0-9]{1,2}-)?[0-9]{4,7}", maxLength: 10, title: tr("profil.licence_aide") },
       d.numero_licence),
   };
   const tel = champTelephone("pf-tel", d.telephone_infos, d.telephone, { required: true });
-  const pays = h("select", { required: true,
-    onchange: () => { suivrePays(); tel.proposerPays(pays.value); } },
-  PAYS_CABINET.map((code) => h("option", { value: code }, nomPays(code))));
-  pays.value = d.pays || paysDuCabinet();
-  // Identifiants du pays (étape 12.9) : licence (מ.ר.) en Israël, RPPS et n° AM en France. Ceux de l'autre pays sont
-  // cachés et désactivés (pas contrôlés par le navigateur), mais gardés tels quels sur le compte.
-  const idFrance = h("div", { class: "grid2" }, field(tr("profil.rpps"), inputs.rpps, "pf-rpps"),
-    field(tr("profil.am"), inputs.numero_am, "pf-am"));
-  const idIsrael = h("div", {}, field(tr("profil.licence"), inputs.numero_licence, "pf-licence"));
-  // Code postal : 7 chiffres en Israël (מיקוד), 5 en France.
-  const suivrePays = () => {
-    const israel = pays.value === "IL";
-    Object.assign(inputs.code_postal, { pattern: israel ? "[0-9]{7}" : "[0-9]{5}", maxLength: israel ? 7 : 5,
-      title: israel ? tr("profil.code_postal_aide_il") : tr("profil.code_postal_aide") });
-    idFrance.hidden = israel;
-    idIsrael.hidden = !israel;
-    inputs.rpps.disabled = inputs.numero_am.disabled = israel;
-    inputs.numero_licence.disabled = !israel;
-  };
-  suivrePays();
-  const valeurs = () => {
-    const v = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value.trim() || null]));
-    if (v.numero_am) v.numero_am = v.numero_am.toUpperCase(); // 2A / 2B (Corse)
-    return { ...v, ...tel.valeurs(), pays: pays.value };
-  };
+  const valeurs = () => ({
+    ...Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value.trim() || null])), ...tel.valeurs() });
   const champs = h("div", {},
     h("div", { class: "grid2" }, field(tr("profil.nom"), inputs.full_name, "pf-nom"),
       field(tr("profil.specialite"), inputs.specialty, "pf-spec")),
-    field(tr("profil.pays"), pays, "pf-pays"),
-    h("p", { class: "who" }, tr("profil.pays_aide")),
     field(tr("profil.adresse"), inputs.adresse_cabinet, "pf-adresse"),
     h("div", { class: "grid2" }, field(tr("profil.code_postal"), inputs.code_postal, "pf-cp"),
       field(tr("profil.ville"), inputs.ville, "pf-ville")),
     h("div", {}, h("label", { for: "pf-tel" }, tr("profil.telephone")), tel.el),
-    idFrance, idIsrael);
+    field(tr("profil.licence"), inputs.numero_licence, "pf-licence"));
   return { champs, valeurs };
 }
 

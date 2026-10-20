@@ -31,8 +31,9 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import llm  # noqa: E402
-from app.database import Base, engine  # noqa: E402
+from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import Doctor  # noqa: E402
 from app.schemas import CompteRendu, Extraction, Extrait, Medicament, Ordonnance  # noqa: E402
 from app.worker import celery_app  # noqa: E402
 
@@ -90,12 +91,20 @@ def fake_llm(monkeypatch):
 
 # Informations professionnelles obligatoires à l'inscription (en-tête des PDF, documents rédigés par Jarvis).
 # Cabinet israélien (étape 13.4 : le produit n'est vendu qu'en Israël) d'un médecin francophone : interface, PDF et
-# e-mails en français, comme le navigateur des aperçus. Un test qui vérifie encore la France le dit (`PROFIL_FR`) ;
-# il disparaît avec le code français (13.5).
+# e-mails en français, comme le navigateur des aperçus. Depuis 13.5b, l'inscription ne demande plus de pays : tout
+# nouveau compte est israélien.
 PROFIL = {"full_name": "Test Docteur", "adresse_cabinet": "12 rue Rothschild", "code_postal": "6688101",
-          "ville": "Tel-Aviv", "telephone": "03-609-1234", "pays": "IL", "langue": "fr"}
-PROFIL_FR = {"full_name": "Test Docteur", "adresse_cabinet": "12 rue des Lilas", "code_postal": "75011",
-             "ville": "Paris", "telephone": "01 23 45 67 89", "pays": "FR"}
+          "ville": "Tel-Aviv", "telephone": "03-609-1234", "langue": "fr"}
+
+
+def ancien_compte_francais(email: str = "doc@example.com") -> None:
+    """Compte d'avant 12.8, resté en France (colonne `doctors.pays`) : l'inscription n'en crée plus (13.5b), seule la
+    base en garde jusqu'à la migration de 13.5d. Seulement pour les tests de ce qui suit encore ce pays (13.5c)."""
+    with SessionLocal() as db:
+        d = db.query(Doctor).filter_by(email=email).one()
+        d.pays, d.fuseau, d.code_postal, d.ville = "FR", "Europe/Paris", "75011", "Paris"
+        d.telephone = "+33123456789"
+        db.commit()
 
 
 def make_doctor(client: TestClient, email: str = "doc@example.com", profil: dict = PROFIL) -> dict:
@@ -112,8 +121,10 @@ def auth(client):
 
 @pytest.fixture
 def auth_fr(client):
-    """Cabinet de Paris : seulement pour les tests de ce qui n'existe encore que pour la France (retirés en 13.5)."""
-    return make_doctor(client, profil=PROFIL_FR)
+    """Ancien compte resté en France : seulement pour les tests de ce qui suit encore ce pays (retirés en 13.5)."""
+    entetes = make_doctor(client)
+    ancien_compte_francais()
+    return entetes
 
 
 @pytest.fixture

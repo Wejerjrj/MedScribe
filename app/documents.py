@@ -18,9 +18,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from io import BytesIO
 
+from bidi.mirror import MIRRORED
 from pypdf import PdfReader, PdfWriter
 
-from app import llm
+from app import llm, pdf
 from app.i18n import langue_courante, t
 from app.schemas import RESULTATS_MAX, AnalyseDocument, tz_valide  # noqa: F401 (RESULTATS_MAX : limite exposée aux tests)
 
@@ -66,13 +67,105 @@ def lire_pdf(contenu: bytes) -> tuple[str, int, bytes]:
             raise PdfIllisible
         if pages > PAGES_MAX:
             return "", pages, pour_ia
-        texte = "\n".join(page.extract_text() or "" for page in lecteur.pages)
+        texte = "\n".join(_texte_page(page) for page in lecteur.pages)
     except (PdfProtege, PdfIllisible):
         raise
     except Exception as e:  # pypdf lève des erreurs très variées sur un fichier abîmé ou fabriqué
         log.warning("PDF illisible : %s", type(e).__name__)
         raise PdfIllisible from e
     return texte, pages, pour_ia
+
+
+# ---------- Hébreu et arabe : texte remis dans l'ordre de la lecture (étape 13.6b) ----------
+# Dans un PDF, les lettres d'une ligne de droite à gauche peuvent être rangées comme elles s'affichent (ordre visuel)
+# ou comme elles se lisent (ordre logique), et un tableau pose souvent chaque case à part. pypdf suit l'ordre du
+# fichier : nom relu à l'envers, colonnes déplacées (« Glucose132mg/dL105 - 7098 », même sur un PDF d'Edge). La page
+# AFFICHÉE, elle, est toujours la même : on la lit telle que l'œil la voit (mode « mise en page » de pypdf, de gauche
+# à droite), puis chaque ligne est remise dans l'ordre de la lecture.
+
+CASES = re.compile(r" {2,}")  # deux espaces ou plus dans la page affichée : on passe à une autre case d'un tableau
+ATOMES = re.compile(r"[^\W\d_]+|\d+|.", re.S)  # mots, nombres, autres signes un par un
+TEXTE_IA_MAX = 60_000  # caractères du texte donné à l'IA (20 pages d'un bilan chargé) ; le serveur vérifie tout
+
+
+def _r(c: str) -> bool:
+    return unicodedata.bidirectional(c) in ("R", "AL")
+
+
+def droite_a_gauche(texte: str) -> bool:
+    """Le texte contient-il de l'hébreu ou de l'arabe ?"""
+    return any(map(_r, texte))
+
+
+def _case_lue(affichee: str, sens: str) -> str:
+    """Une case (ou une ligne) telle qu'affichée → le texte qui s'affiche ainsi, dans l'ordre de la lecture.
+    Plusieurs textes peuvent s'afficher pareil (« 10^3/µL » et « µL/3^10 » donnent tous deux « µL/3^10 » de droite à
+    gauche) : on préfère celui qui se lit dans l'ordre des morceaux de droite à gauche, s'il redonne exactement cet
+    affichage ; sinon, l'algorithme Unicode appliqué à la ligne affichée (même que les PDF de MedScribe, signes
+    miroirs compris)."""
+    if sens == "L" and not droite_a_gauche(affichee):
+        return affichee
+    if sens == "R":
+        lu = "".join(m[::-1] if droite_a_gauche(m) else MIRRORED.get(m, m) for m in ATOMES.findall(affichee)[::-1])
+        if pdf._affichage(lu, "R") == affichee:
+            return lu
+    return pdf._affichage(affichee, sens)
+
+
+def _sens(cases: list[str], tableau: tuple[str, int] | None) -> str:
+    """Sens d'une ligne affichée. Ligne de tableau : de droite à gauche si sa case de droite contient de l'hébreu ou
+    de l'arabe (le nom de l'examen) ; sans hébreu ni arabe (« Glucose 132 mg/dL »), celui de la ligne de tableau
+    juste au-dessus si elle a à peu près autant de cases (`tableau` = son sens et son nombre de cases). Ligne de
+    texte : de droite à gauche si sa première lettre à gauche (la fin de la phrase) ou la plupart de ses lettres
+    sont en hébreu ou en arabe."""
+    if len(cases) > 1:
+        if droite_a_gauche(cases[-1]):
+            return "R"
+        if droite_a_gauche("".join(cases)) or not tableau:
+            return "L"
+        sens, n = tableau
+        return sens if min(n, len(cases)) >= 3 and abs(n - len(cases)) <= 1 else "L"  # une case vide est tolérée
+    lettres = [c for c in cases[0] if c.isalpha()]
+    if not droite_a_gauche(lettres):
+        return "L"
+    return "R" if _r(lettres[0]) or 2 * sum(map(_r, lettres)) > len(lettres) else "L"
+
+
+def ordre_de_lecture(page_affichee: str) -> str:
+    """Page lue de gauche à droite, ligne par ligne (mode « mise en page ») → texte dans l'ordre de la lecture :
+    cases d'un tableau de droite à gauche séparées par trois espaces, chaque case remise dans son ordre."""
+    lignes, tableau = [], None
+    for ligne in page_affichee.splitlines():
+        cases = CASES.split(ligne.strip())
+        if not cases[0]:
+            continue  # ligne vide : ne coupe pas un tableau
+        sens = _sens(cases, tableau)
+        tableau = (sens, len(cases)) if len(cases) > 1 else None
+        lues = [_case_lue(case, sens) for case in cases]
+        lignes.append("   ".join(lues[::-1] if sens == "R" else lues))
+    return "\n".join(lignes)
+
+
+def _texte_page(page) -> str:
+    """Texte d'une page. Sans hébreu ni arabe : la lecture habituelle de pypdf, inchangée. Avec : la page affichée,
+    remise dans l'ordre de la lecture (si le mode « mise en page » échoue, la lecture habituelle)."""
+    texte = page.extract_text() or ""
+    if not droite_a_gauche(texte):
+        return texte
+    try:
+        return ordre_de_lecture(page.extract_text(extraction_mode="layout"))
+    except Exception as e:  # mode plus récent de pypdf : un PDF inhabituel ne doit jamais empêcher la lecture
+        log.warning("Mise en page du PDF illisible : %s", type(e).__name__)
+        return texte
+
+
+def texte_pour_ia(texte: str) -> str:
+    """Texte du PDF donné à l'IA en plus du PDF : seulement s'il contient de l'hébreu ou de l'arabe (le texte qu'elle
+    tire elle-même du PDF peut alors être dans le désordre : « mg 2.5 Concor ») ; borné ; le bloc qui l'entoure ne
+    peut pas être refermé par le document."""
+    if not droite_a_gauche(texte):
+        return ""
+    return re.sub(r"</?\s*document_text\s*>", "", texte, flags=re.I)[:TEXTE_IA_MAX]
 
 
 def compact(s: str) -> str:
@@ -239,7 +332,7 @@ def _analyser(contenu: bytes, patient, langue: str) -> Lecture:
     if pages > PAGES_MAX:
         return Lecture(AnalyseDocument(), [t("serveur.document_trop_long", pages=pages, max=PAGES_MAX)])
     try:
-        lu = llm.analyser_document(pour_ia, langue)
+        lu = llm.analyser_document(pour_ia, langue, texte_pour_ia(texte))
     except llm.LLMError as e:
         return Lecture(AnalyseDocument(), [t("serveur.document_analyse_impossible", raison=str(e))])
     return Lecture(lu.analyse, verifier(lu.analyse, texte, patient, lu.consignes_cachees, lu.numero_identite),

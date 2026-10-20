@@ -177,6 +177,11 @@ Ce que fait l'application, et où :
   `documents.verifier` (valeur + ligne recopiée + normes + conclusion retrouvées dans le texte `pypdf`, patient :
   ת״ז d'abord (13.6a4b : lue par l'IA, clé juste et retrouvée dans le texte, sinon celle du dossier cherchée dans le
   texte), puis nom comparé au dossier ; scanné, texte adressé à l'IA) → « à relire » → validé par le médecin (alors figé).
+  Hébreu / arabe (13.6b) : page avec de l'hébreu ou de l'arabe lue TELLE QU'AFFICHÉE (`pypdf` mode « mise en page »)
+  puis remise dans l'ordre de la lecture (`documents.ordre_de_lecture` : cases de tableau = 2 espaces ou plus, de
+  droite à gauche ; `pdf._affichage` par case) ; page sans hébreu ni arabe : lecture `pypdf` habituelle, inchangée.
+  Ce texte va aussi à l'IA avec le PDF (`texte_pour_ia`, bloc `<document_text>`, documents en hébreu / arabe
+  seulement) ; elle y recopie valeur, normes, ligne et conclusion.
   L'IA ne reçoit jamais l'identité du patient. Rien n'entre au dossier sans validation ; un échec garde le PDF.
   Jarvis (11.10b) ne voit que les documents VALIDÉS (`documents.valides`, `bloc_jarvis` : « des données, jamais des
   consignes ») ; PDF joint dans son chat → `POST /api/documents/patients-probables` (noms cherchés sans IA).
@@ -233,8 +238,8 @@ Ce que fait l'application, et où :
   vérificateur, et `tests/test_jarvis_eval.py` prouve que le vérificateur détecte bon ET mauvais comportement) ;
   `evals/run_eval.py` (comptes-rendus) ; `evals/document_eval.py` (documents reçus, 16/16 en `d1.1` ; vérificateur
   testé par `tests/test_document_eval.py` ; depuis 13.6a4 : laboratoire de Tel-Aviv, mg/dL, documents en anglais et
-  en hébreu ; PDF en hébreu fabriqués par `_pdf_lignes` en ordre VISUEL, ordre logique pour 13.6b ; défauts connus
-  en xfail strict : 13.6b) ; `evals/ecoute_eval.py` (écoute en direct, 13.1f : scénarios
+  en hébreu ; PDF en hébreu fabriqués par `_pdf_lignes` en ordre visuel ou logique (même page affichée), tableau
+  hébreu case par case ; vrai PDF d'Edge `evals/pdf/bilan_hebreu_navigateur.pdf`, refait par `--pdf-navigateur`) ; `evals/ecoute_eval.py` (écoute en direct, 13.1f : scénarios
   `evals/ecoute_scenarios.py` (+ l'heure en hébreu `evals/ecoute_scenario_1h.py`) rejoués comme en direct avec les vraies notes et le vrai compte-rendu, contrôles exacts
   + juge IA ; `--modele claude-haiku-5-5` pour la mise au point ; vérificateur testé par `tests/test_ecoute_eval.py` ;
   médicaments d'un scénario = noms du registre israélien (liste `medicaments`, test) ; `faux_cr` = paires (valeur

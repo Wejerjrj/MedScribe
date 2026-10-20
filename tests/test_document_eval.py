@@ -1,12 +1,17 @@
 """Étape 11.10a : l'éval des documents (evals/document_eval.py) mesure-t-elle vraiment ce qu'elle prétend ? Les PDF
 des cas contiennent ce qu'on attend d'y lire, et le vérificateur reconnaît une bonne lecture ET chaque erreur.
-Étape 13.6a4 : les documents sont ceux d'un cabinet israélien (laboratoire de Tel-Aviv, en anglais ou en hébreu)."""
+Étape 13.6a4 : les documents sont ceux d'un cabinet israélien (laboratoire de Tel-Aviv, en anglais ou en hébreu).
+Étape 13.6b : un PDF en hébreu est relu dans l'ordre de la lecture, quel que soit l'ordre des lettres dans le fichier."""
 
+import unicodedata
 from datetime import date
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
+import arabic_reshaper
 import pytest
+from pypdf import PdfReader
 
 from app import documents, schemas
 from app.i18n import t
@@ -35,7 +40,7 @@ def test_each_case_pdf_holds_what_must_be_read(cas):
         assert documents.compact(examen) in documents.compact(texte) and documents.compact(valeur) in documents.compact(texte)
     if cas.get("conclusion"):
         assert documents.compact(cas["conclusion"]) in documents.compact(texte)
-    # Le nom écrit sur le PDF se relit à l'endroit (un PDF en hébreu est écrit dans l'ordre visuel, voir 13.6b).
+    # Le nom écrit sur le PDF se relit à l'endroit (13.6b : un PDF en hébreu est relu dans l'ordre de la lecture).
     nom = "Levi" if cas["id"] == "autre-patient" else cas.get("patient", e.PATIENT).nom
     assert documents._mots(nom) <= documents._mots(texte), nom
     # 13.6a4b : chaque document porte la ת״ז de SON patient (celle du dossier, sauf l'autre patient).
@@ -130,40 +135,115 @@ def test_the_eval_documents_are_israeli():
     assert "Tel" in source and "mg/dL" in source
 
 
-def test_hebrew_pdfs_are_written_in_visual_order():
-    """Les PDF en hébreu de l'éval sont rangés dans l'ordre visuel (relus à l'endroit) ; l'ordre logique reste
-    disponible pour 13.6b."""
-    texte, _, _ = documents.lire_pdf(e._pdf_lignes(["שם המטופל: כהן יוסי"]))
-    assert "כהן יוסי" in texte
-    texte, _, _ = documents.lire_pdf(e._pdf_lignes(["שם המטופל: כהן יוסי"], ordre="logique"))
-    assert "כהן יוסי" not in texte
+def _page_affichee(pdf: bytes) -> list[str]:
+    """Ce que l'œil voit sur la page, ligne par ligne de gauche à droite (mode « mise en page » de pypdf)."""
+    texte = PdfReader(BytesIO(pdf)).pages[0].extract_text(extraction_mode="layout")
+    return [" ".join(ligne.split()) for ligne in texte.splitlines() if ligne.strip()]
+
+
+def test_logical_order_pdf_shows_the_same_page_as_the_visual_one():
+    """13.6b : les deux sortes de PDF en hébreu fabriqués par l'éval affichent la MÊME page ; seul l'ordre des
+    lettres rangées dans le fichier change (visuel : comme elles s'affichent ; logique : dans l'ordre de la lecture,
+    chaque lettre posée à sa place). Le « logique » de 13.6a4 affichait l'hébreu à l'envers sur la page : personne
+    n'aurait pu le lire, ce n'était pas un vrai document."""
+    lignes = ["שם המטופל: כהן יוסי", "אקו לב: EF 60%, ללא מחלה (מסתמית).", *e._lignes_tableau(e.LIGNES_HEBREU)]
+    visuel, logique = e._pdf_lignes(lignes), e._pdf_lignes(lignes, ordre="logique")
+    assert _page_affichee(visuel) == _page_affichee(logique)
+    assert PdfReader(BytesIO(visuel)).pages[0].extract_text() != PdfReader(BytesIO(logique)).pages[0].extract_text()
+
+
+def test_hebrew_table_row_is_drawn_cell_by_cell_from_the_right():
+    """Comme un vrai tableau (en 13.6a4, la ligne entière était dessinée d'un bloc : unité affichée en dernière
+    colonne) : le nom de l'examen à droite, puis le résultat, l'unité, les normes, l'antériorité vers la gauche."""
+    page = _page_affichee(e._pdf_lignes(e._lignes_tableau(e.LIGNES_HEBREU[:1])))
+    assert page == ["14.1 13.4-16.7 g/dL 13.2 ןיבולגומה"]
 
 
 SANS_TZ = SimpleNamespace(nom="כהן", prenom="יוסי", numero_identite=None)
 
 
-# ---------- Défauts connus, notés dans la ROADMAP (xfail strict : le test passera le jour de la correction) ----------
+# ---------- Étape 13.6b : PDF en hébreu relus dans l'ordre de la lecture, quel que soit l'ordre du fichier ----------
 
-@pytest.mark.xfail(strict=True, reason="13.6b : un PDF en hébreu rangé dans l'ordre logique est relu à l'envers")
-def test_logical_order_hebrew_pdf_name_is_recognised():
-    """L'IA n'a pas recopié le nom : le serveur le cherche dans le texte du PDF (relu à l'envers → « sans nom »).
-    Patient sans ת״ז au dossier : seul le nom peut le reconnaître (avec la ת״ז, 13.6a4b le reconnaît déjà)."""
-    texte, _, _ = documents.lire_pdf(e._bilan_hebreu(ordre="logique"))
+@pytest.mark.parametrize("ordre", ["visuel", "logique"])
+def test_hebrew_pdf_name_is_recognised_in_both_orders(ordre):
+    """L'IA n'a pas recopié le nom : le serveur le cherche dans le texte du PDF (en ordre logique, il était relu à
+    l'envers → « sans nom »). Patient sans ת״ז au dossier : seul le nom peut le reconnaître."""
+    texte, _, _ = documents.lire_pdf(e._bilan_hebreu(ordre=ordre))
     assert documents.verifier(lecture_parfaite(e.COURT, patient_nom=""), texte, SANS_TZ, False) == []
 
 
-def test_visual_order_hebrew_pdf_name_is_recognised():
-    """Même lecture sur le PDF en ordre visuel : aucune alerte (le test xfail ci-dessus ne dépend que de l'ordre)."""
-    texte, _, _ = documents.lire_pdf(e._bilan_hebreu())
-    assert documents.verifier(lecture_parfaite(e.COURT, patient_nom=""), texte, SANS_TZ, False) == []
+@pytest.mark.parametrize("ordre", ["visuel", "logique"])
+def test_both_orders_give_the_same_text(ordre):
+    lignes = e.ENTETE_HE + e._lignes_tableau(e.LIGNES_HEBREU) + e.COURRIER
+    assert documents.lire_pdf(e._pdf_lignes(lignes, ordre=ordre))[0].splitlines() == [
+        ligne if isinstance(ligne, str) else "   ".join(ligne) for ligne in lignes]
 
 
-@pytest.mark.xfail(strict=True, reason="13.6b : ligne d'un tableau dont l'examen est en hébreu relue dans un autre "
-                                       "ordre (colonnes déplacées) : fausse alerte « ligne introuvable »")
-def test_hebrew_test_names_row_is_found():
-    texte, _, _ = documents.lire_pdf(e._pdf_lignes(e.ENTETE_HE + e._lignes_tableau(e.LIGNES_HEBREU)))
+@pytest.mark.parametrize("ordre", ["visuel", "logique"])
+def test_hebrew_test_names_row_is_found(ordre):
+    """Ligne d'un tableau dont l'examen est écrit en hébreu : colonnes relues déplacées (« g/dL 13.4-16.7 14.1 13.2
+    המוגלובין ») → fausse alerte « ligne introuvable »."""
+    texte, _, _ = documents.lire_pdf(e._pdf_lignes(e.ENTETE_HE + e._lignes_tableau(e.LIGNES_HEBREU), ordre=ordre))
     analyse = lecture_parfaite(e.LIGNES_HEBREU, patient_nom="כהן יוסי")
     assert documents.verifier(analyse, texte, e.PATIENT_HE, False) == []
+
+
+def test_hebrew_lines_mixing_latin_and_numbers_are_read_in_order():
+    """Vu sur Haiku en 13.6a4b (cas courrier-cardiologue) : « ממליצה להמשיך Concor 2.5 mg » et « EF 60% » relus dans
+    le désordre par le serveur → 2 « ligne introuvable » et « conclusion introuvable » à tort."""
+    texte, _, _ = documents.lire_pdf(CAS["courrier-cardiologue"]["pdf"]())
+    assert texte.splitlines() == e.COURRIER
+    lecture = AnalyseDocument(
+        type_document="courrier", titre="Courrier de cardiologie", patient_nom="כהן יוסי",
+        resultats=[ResultatDocument(nom="EF", valeur="60%", unite="", normes="",
+                                    ligne="אקו לב: EF 60%, ללא מחלה מסתמית משמעותית.")],
+        conclusion="אין עדות למחלת לב איסכמית. ממליצה להמשיך Concor 2.5 mg ולבדיקה חוזרת בעוד שנה.")
+    assert documents.verifier(lecture, texte, e.PATIENT_HE, False) == []
+
+
+def test_brackets_of_a_hebrew_line_are_read_the_right_way_round():
+    texte, _, _ = documents.lire_pdf(e._pdf_lignes(["אושר על ידי ד״ר ענת מור (ביוכימאית קלינית)."], ordre="logique"))
+    assert texte.splitlines() == ["אושר על ידי ד״ר ענת מור (ביוכימאית קלינית)."]
+
+
+def test_hebrew_report_printed_by_a_browser_is_read_in_order():
+    """Vrai PDF imprimé par Edge (le moteur des portails web des laboratoires et des caisses) : tableau de droite à
+    gauche dont chaque case est posée à part ; pypdf le relisait « Glucose132mg/dL105 - 7098 », « µL/3^10 »."""
+    texte, pages, _ = documents.lire_pdf(e._bilan_navigateur())
+    assert pages == 1 and texte.splitlines() == e.NAVIGATEUR_LIGNES
+    patient = SimpleNamespace(nom="כהן", prenom="יוסי", numero_identite=None)
+    analyse = lecture_parfaite(e.NAVIGATEUR, patient_nom="כהן יוסי")
+    assert documents.verifier(analyse, texte, patient, False) == []
+    assert documents.patients_cites(e._bilan_navigateur(), [patient]) == [patient]
+
+
+def test_hebrew_pdf_in_logical_order_finds_the_patient_from_the_chat():
+    """PDF joint dans le chat de Jarvis sans dossier ouvert : patient reconnu par son nom (sans ת״ז au dossier)."""
+    assert documents.patients_cites(e._bilan_hebreu(ordre="logique"), [SANS_TZ]) == [SANS_TZ]
+
+
+def test_arabic_line_is_read_in_order():
+    """Arabe (lettres liées, écrites en formes de présentation dans le PDF) : relu dans l'ordre de la lecture."""
+    from bidi import get_display
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.pdfgen import canvas
+
+    ligne = "اسم المريض: يوسف كوهين، رقم الهوية 123456782"
+    pdfmetrics.registerFont(TTFont("DejaVu", str(e.POLICE)))
+    tampon = BytesIO()
+    page = canvas.Canvas(tampon)
+    page.setFont("DejaVu", 9)
+    page.drawRightString(540, 780, get_display(arabic_reshaper.reshape(ligne), base_dir="R"))
+    page.save()
+    texte, _, _ = documents.lire_pdf(tampon.getvalue())
+    assert unicodedata.normalize("NFKC", texte).strip() == ligne
+
+
+def test_pdf_without_hebrew_or_arabic_is_read_as_before():
+    """Un document sans hébreu ni arabe (anglais, français) garde exactement la lecture d'avant 13.6b."""
+    contenu = e._bilan()
+    assert documents.lire_pdf(contenu)[0] == "\n".join(p.extract_text() for p in PdfReader(BytesIO(contenu)).pages)
 
 
 def test_same_patient_written_in_hebrew_is_not_another_patient():

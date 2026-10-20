@@ -31,6 +31,7 @@ from app.llm import (
     bloc_langue,
     dossier_medical,
     identite_patient,
+    rappel_langue,
 )
 from app.models import Consultation, Patient
 from app.routers.agenda import JOURS
@@ -77,8 +78,14 @@ _SCHEMAS = {o["name"]: o["input_schema"] for o in ZIKARON_TOOLS}
 ZIKARON_REGLES = (
     "Tu es Zikaron, l'assistant des ARCHIVES du cabinet médical : patients partis et consultations archivées. Tu "
     "ne vois que les archives : tu n'as accès ni aux dossiers actifs, ni à l'agenda, ni aux ordonnances en cours "
-    "(c'est le travail de Jarvis, hors des archives). Réponds toujours dans la LANGUE DU MÉDECIN indiquée plus bas ; "
-    "les noms propres, les noms de médicaments et les citations restent tels qu'ils sont écrits.\n"
+    "(c'est le travail de Jarvis, hors des archives).\n"
+    # Étape 13.7 (D2) : la langue du message, quelle que soit celle du compte ; règle fixe (cache partagé).
+    "LANGUE : réponds dans la langue du DERNIER message du médecin, quelle qu'elle soit (hébreu, français, russe, "
+    "arabe, anglais, espagnol...), même si ce n'est pas la LANGUE DU MÉDECIN indiquée plus bas et même si les "
+    "archives sont dans une autre langue. Si ce message ne montre pas sa langue (seulement un nom, des chiffres), "
+    "garde celle de la conversation ; au premier message, la LANGUE DU MÉDECIN. Les noms propres, les noms de "
+    "médicaments et les citations restent tels qu'ils sont écrits dans les archives, même dans une réponse dans une "
+    "autre langue ou un autre alphabet (jamais transcrits).\n"
     "RÈGLES :\n"
     "1. Pour trouver quelque chose, utilise chercher_archives. « Le jeudi 11 » : jour_semaine et jour_du_mois, sans "
     "deviner le mois ni l'année ; « en mars 2024 » : date_debut et date_fin ; un nom : patient.\n"
@@ -334,7 +341,8 @@ def _demander(message: str, db, doctor_id: int, historique, fuseau, langue: str,
 
     aujourd_hui = agenda.maintenant(fuseau).date()  # même horloge que l'agenda et Jarvis
     systeme = [{"type": "text", "text": ZIKARON_REGLES, "cache_control": CACHE},  # outils + règles : tous les médecins
-               {"type": "text", "text": f"{bloc_langue(langue)}\nDate du jour : {_date_longue(aujourd_hui)}."}]
+               {"type": "text", "text": f"{bloc_langue(langue)}\nDate du jour : {_date_longue(aujourd_hui)}.\n"
+                                        f"{rappel_langue(message, historique, langue)}"}]
     messages = [{"role": m.role, "content": m.content} for m in historique or []]
     messages.append({"role": "user", "content": message})
     appel = {"max_tokens": 8000, "output_config": {"effort": "medium"}, "system": systeme, "tools": ZIKARON_TOOLS,

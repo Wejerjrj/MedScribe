@@ -205,8 +205,13 @@ Ce que fait l'application, et où :
   dans une phrase toujours via `_iso()` (isolement refermé / rouvert quand la ligne est coupée) ; le PDF de
   consentement et celui « sans enregistrement » sont toujours en hébreu (texte lu par le patient), pas dans la langue
   du médecin. Signes miroirs (parenthèses, crochets, « ») retournés dans les passages de droite à gauche par
-  `_affichage` (étape 12.11b : python-bidi 0.6 ne le fait pas ; niveaux lus avec `debug=True`, garde-fou). **Jarvis** : langue du médecin dans le bloc qui lui est propre (`bloc_langue`),
+  `_affichage` (étape 12.11b : python-bidi 0.6 ne le fait pas ; niveaux lus avec `debug=True`, garde-fou). **Jarvis** : langue du COMPTE dans le bloc qui lui est propre (`bloc_langue`),
   jamais dans `JARVIS_REGLES` (communes à tous, cache partagé) ; textes affichés par le serveur via `traduire()`.
+  **Langue de la réponse** (13.7) : celle du MESSAGE (règle « LANGUE » de `JARVIS_REGLES` / `ZIKARON_REGLES`),
+  reconnue par le serveur (`langues.langue_de_reponse` : lettres pour hébreu / arabe / russe, petits mots pour
+  français / anglais / espagnol ; sinon conversation, sinon compte) et dite dans le DERNIER bloc du système
+  (`llm.rappel_langue`, après le cache). Documents de Jarvis : langue du compte sauf demande. Haiku suit mal la
+  règle seule (répond en français, la langue des règles) : mesurer la langue sur Opus.
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
 - **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par

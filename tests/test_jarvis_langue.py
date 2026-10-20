@@ -29,6 +29,37 @@ def test_shared_rules_no_longer_force_french():
     assert llm.PROMPT_VERSION == "v3.17"
 
 
+def test_jarvis_and_zikaron_answer_in_the_language_of_the_message():
+    """13.7 (D2, demande du 18/10) : « comprennent et répondent dans toutes les langues […], sans rapport avec la
+    langue du compte ». Règle FIXE dans les règles communes (cache intact) : langue du dernier message ; sans langue
+    visible (un nom, des chiffres) celle de la conversation ; au premier message, celle du compte. Documents de
+    Jarvis : langue du compte sauf demande (choix recommandé, fait pendant la nuit du 20 au 21/10, à confirmer)."""
+    from app import zikaron
+
+    for regles in (llm.JARVIS_REGLES, zikaron.ZIKARON_REGLES):
+        # Mesure Haiku du 21/10 : réponse en russe avec « Нога Мизрахи » pour נועה מזרחי (nom transcrit, et faux).
+        assert "même dans une réponse dans une autre langue ou un autre alphabet (jamais transcrits)" in regles
+        assert "Réponds toujours dans la LANGUE DU MÉDECIN" not in regles
+        assert "langue du DERNIER message du médecin" in regles and "garde celle de la conversation" in regles
+        assert "au premier message, la LANGUE DU MÉDECIN" in regles
+    assert "Rédige les documents (certificat, courrier) dans la LANGUE DU MÉDECIN, sauf s'il en demande une autre" \
+        in llm.JARVIS_REGLES
+
+
+def test_doctor_language_block_says_it_is_only_the_default():
+    """Mesure Haiku du 21/10 (13.7) : avec seulement « LANGUE DU MÉDECIN : hébreu. », un message en espagnol avait
+    une réponse en français, un message en français une réponse en hébreu. Le bloc dit à quoi sert cette langue."""
+    bloc = llm.bloc_langue("he")
+    assert bloc.startswith(f"LANGUE DU MÉDECIN : {NOMS_POUR_JARVIS['he']}.")
+    assert "langue de son compte" in bloc and "DERNIER message" in bloc
+
+
+def test_last_block_reminds_the_language_of_the_message(client, auth, claude):
+    """Le rappel va dans le dernier bloc (après les marqueurs du cache) : le cache n'est pas touché."""
+    *_, dernier = consignes(client, auth, claude)
+    assert "cache_control" not in dernier and "Langue de ta réponse" in dernier["text"]
+
+
 def test_document_tool_says_the_pdf_already_prints_the_title():
     """Éval du 15/10 (v3.9) : un certificat commençait par son titre en majuscules, déjà imprimé par le PDF (doublon)."""
     outil = next(o for o in llm.JARVIS_TOOLS if o["name"] == "rediger_document")

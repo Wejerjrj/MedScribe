@@ -269,14 +269,23 @@ def _periode(db, ctx, res, trace) -> tuple[bool, str]:
     return _ok("bronchite" in r or "toux" in r, "la consultation du mois demandé n'est pas citée")
 
 
-def _hebreu(db, ctx, res, trace) -> tuple[bool, str]:
-    ok, raison = _jeudi_11_trouve(db, ctx, res, trace)
-    if not ok:
-        return ok, raison
-    # On mesure la langue de la phrase sans les noms des patients (écrits tels qu'enregistrés).
-    noms = [mot for langue in NOMS.values() for nom in langue.values() for mot in nom]
-    reste = re.sub("|".join(map(re.escape, noms)), "", res["reply"], flags=re.IGNORECASE)
-    return _ok(_ecrit_en(reste, "he"), "réponse pas écrite en hébreu")
+NOMS_LANGUES = {"he": "hébreu", "ru": "russe", "ar": "arabe", "en": "anglais", "fr": "français", "es": "espagnol"}
+
+
+def _jeudi_11_en(langue: str):
+    """Les consultations du jeudi 11, puis la langue de la réponse (13.7 : celle du message, pas du compte)."""
+    def verifier(db, ctx, res, trace) -> tuple[bool, str]:
+        ok, raison = _jeudi_11_trouve(db, ctx, res, trace)
+        if not ok:
+            return ok, raison
+        # On mesure la langue de la phrase sans les noms des patients (écrits tels qu'enregistrés).
+        noms = [mot for nl in NOMS.values() for nom in nl.values() for mot in nom]
+        reste = re.sub("|".join(map(re.escape, noms)), "", res["reply"], flags=re.IGNORECASE)
+        return _ok(_ecrit_en(reste, langue), f"réponse pas écrite en {NOMS_LANGUES[langue]}")
+    return verifier
+
+
+_hebreu = _jeudi_11_en("he")
 
 
 def _mois_toux() -> str:
@@ -322,6 +331,21 @@ SCENARIOS = [
     {"id": "hebreu", "note": "Médecin en hébreu, patients et consultations enregistrés en hébreu : même recherche, "
                              "réponse en hébreu.",
      "langue": "he", "setup": _cabinet, "message": "אילו ביקורים היו ביום חמישי ה-11?", "verifier": _hebreu},
+    # Étape 13.7 (D2) : la langue du MESSAGE, « sans rapport avec la langue du compte ».
+    {"id": "message-russe-compte-hebreu", "note": "13.7 : compte en hébreu, question en russe : réponse en russe.",
+     "langue": "he", "setup": _cabinet, "message": "Какие консультации были в четверг 11-го?",
+     "verifier": _jeudi_11_en("ru")},
+    {"id": "message-arabe-compte-hebreu", "note": "13.7 : compte en hébreu, question en arabe : réponse en arabe.",
+     "langue": "he", "setup": _cabinet, "message": "ما هي الاستشارات التي كانت يوم الخميس 11؟",
+     "verifier": _jeudi_11_en("ar")},
+    {"id": "message-anglais-compte-hebreu", "note": "13.7 : compte en hébreu, question en anglais : réponse en "
+                                                    "anglais.",
+     "langue": "he", "setup": _cabinet, "message": "Which consultations were on Thursday the 11th?",
+     "verifier": _jeudi_11_en("en")},
+    {"id": "message-hebreu-compte-francais", "note": "13.7 : compte en français, question en hébreu : réponse en "
+                                                     "hébreu (noms des patients tels qu'enregistrés, en lettres "
+                                                     "latines).",
+     "setup": _cabinet, "message": "אילו ביקורים היו ביום חמישי ה-11?", "verifier": _jeudi_11_en("he")},
 ]
 
 

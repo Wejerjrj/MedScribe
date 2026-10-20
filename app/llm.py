@@ -20,7 +20,7 @@ from app import audit, doublons, telephones
 from app.config import FUSEAU, get_settings
 from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
-from app.langues import LANGUE_DEFAUT, LANGUES, NOMS_EN_ANGLAIS, NOMS_POUR_JARVIS
+from app.langues import LANGUE_DEFAUT, LANGUES, NOMS_EN_ANGLAIS, NOMS_POUR_JARVIS, langue_de_reponse
 from app.routers.medicaments import (
     contient_molecules,
     est_medicament_valide,
@@ -2163,10 +2163,15 @@ def _reponse_jarvis(reply: str, actions: list[dict], erreur: bool = False) -> di
 # Règles de Jarvis : FIXES (aucune donnée de patient, de médecin ni de date) pour être mises en cache avec les
 # outils, à l'identique pour tous les médecins (10.4 bis).
 JARVIS_REGLES = (
-    "Tu es Jarvis, l'assistant médical du médecin, connecté à ses dossiers patients. Réponds toujours dans la "
-    "LANGUE DU MÉDECIN indiquée plus bas, même si ses dossiers ou les résultats des outils sont dans une autre langue ; "
-    "rédige aussi les documents dans cette langue, sauf s'il en demande une autre. Les noms de médicaments, les "
-    "citations et les noms propres restent tels qu'ils sont écrits.\n"
+    "Tu es Jarvis, l'assistant médical du médecin, connecté à ses dossiers patients.\n"
+    # Étape 13.7 (D2) : la langue du message, quelle que soit celle du compte ; règle fixe (cache partagé).
+    "LANGUE : réponds dans la langue du DERNIER message du médecin, quelle qu'elle soit (hébreu, français, russe, "
+    "arabe, anglais, espagnol...), même si ce n'est pas la LANGUE DU MÉDECIN indiquée plus bas et même si ses "
+    "dossiers ou les résultats des outils sont dans une autre langue. Si ce message ne montre pas sa langue "
+    "(seulement un nom, des chiffres, « ok »), garde celle de la conversation ; au premier message, la LANGUE DU "
+    "MÉDECIN. Rédige les documents (certificat, courrier) dans la LANGUE DU MÉDECIN, sauf s'il en demande une autre. "
+    "Les noms de médicaments, les citations et les noms propres restent tels qu'ils sont écrits dans les dossiers, "
+    "même dans une réponse dans une autre langue ou un autre alphabet (jamais transcrits).\n"
     "RÈGLES :\n"
     "1. Quand le médecin désigne un patient par son nom, utilise rechercher_patient_par_nom pour obtenir son ID "
     "et ses antécédents.\n"
@@ -2215,9 +2220,23 @@ JARVIS_REGLES = (
 CACHE = {"type": "ephemeral"}  # 5 minutes
 
 
+def rappel_langue(message: str, historique, langue_compte: str) -> str:
+    """Étape 13.7 : langue de la réponse reconnue par le serveur (`langues.langue_de_reponse`), écrite dans le DERNIER
+    bloc du système (après les marqueurs du cache), juste avant la conversation. Mesure Haiku du 21/10 : avec la
+    règle seule, un message en russe recevait une réponse en français (la langue des règles et des outils)."""
+    code = langue_de_reponse(message, historique, langue_compte)
+    if code is None:  # lettres latines sans langue nette : l'IA juge elle-même
+        return "Langue de ta réponse : celle du DERNIER message du médecin ci-dessous (voir LANGUE dans tes règles)."
+    return (f"Langue de ta réponse : {NOMS_POUR_JARVIS[code]} (reconnue par le serveur : celle de son DERNIER "
+            "message, sinon celle de la conversation, sinon celle de son compte).")
+
+
 def bloc_langue(langue: str) -> str:
-    """Langue des réponses (étape 11.8g-4) : propre au médecin, donc hors des règles communes mises en cache pour tous."""
-    return f"LANGUE DU MÉDECIN : {NOMS_POUR_JARVIS.get(langue, NOMS_POUR_JARVIS[LANGUE_DEFAUT])}."
+    """Langue du compte (étape 11.8g-4) : propre au médecin, donc hors des règles communes mises en cache pour tous.
+    Depuis 13.7, seulement la langue par défaut : la réponse suit celle du message."""
+    return (f"LANGUE DU MÉDECIN : {NOMS_POUR_JARVIS.get(langue, NOMS_POUR_JARVIS[LANGUE_DEFAUT])}. C'est la langue "
+            "de son compte, pour un premier message sans langue visible et pour les documents ; sinon, réponds "
+            "dans la langue de son DERNIER message.")
 
 
 def executer_commande_copilot(message_medecin: str, db=None, doctor_id: int | None = None, patient_id: int | None = None,
@@ -2263,7 +2282,8 @@ def _executer_commande_copilot(message_medecin: str, db, doctor_id: int | None, 
     aujourd_hui = agenda.maintenant(fuseau).date()  # même horloge que les tâches et l'agenda
     jour = agenda.JOURS[aujourd_hui.weekday()]  # « vendredi » se calcule sans erreur
     systeme.append({"type": "text",  # ce qui change : patient affiché, date du jour (après les marqueurs)
-                    "text": f"{context_patient}\nDate du jour : {aujourd_hui:%d/%m/%Y} ({jour})."})
+                    "text": f"{context_patient}\nDate du jour : {aujourd_hui:%d/%m/%Y} ({jour}).\n"
+                            f"{rappel_langue(message_medecin, historique, langue)}"})
 
     messages = [{"role": m.role, "content": m.content} for m in historique or []]
     contenu = []

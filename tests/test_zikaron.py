@@ -276,6 +276,7 @@ def test_rules_and_tools_are_cached_and_identical_for_every_doctor(client, auth,
     assert un["system"][0]["cache_control"] == {"type": "ephemeral"} and "Zikaron" in un["system"][0]["text"]
     assert "cache_control" not in un["system"][-1] and "Date du jour" in un["system"][-1]["text"]
     assert un["cache_control"] == {"type": "ephemeral"}
+    assert "Langue de ta réponse" in un["system"][-1]["text"]  # 13.7 : langue du message, rappelée en dernier
 
 
 def test_zikaron_answers_in_the_doctors_language(client, auth, claude):

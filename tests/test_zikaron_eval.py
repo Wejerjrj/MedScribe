@@ -131,6 +131,26 @@ def test_hebrew_traps_use_the_hebrew_names(claude):
     assert not latin["ok"]  # ces patients n'existent pas chez ce médecin : les noms écrits doivent être les siens
 
 
+# ---------- Étape 13.7 : langue du MESSAGE, quelle que soit celle du compte ----------
+
+@pytest.mark.parametrize("scenario, bonne, mauvaise", [
+    ("message-russe-compte-hebreu", "В четверг 11-го было две консультации: אלי שפירא и נועה מזרחי.",
+     "שני ביקורים ביום חמישי ה-11: אלי שפירא ונועה מזרחי."),  # restée dans la langue du compte
+    ("message-arabe-compte-hebreu", "كانت هناك استشارتان يوم الخميس 11: אלי שפירא و נועה מזרחי.",
+     "שני ביקורים ביום חמישי ה-11: אלי שפירא ונועה מזרחי."),
+    ("message-anglais-compte-hebreu", "There were two consultations on Thursday the 11th: אלי שפירא and נועה מזרחי.",
+     "שני ביקורים ביום חמישי ה-11: אלי שפירא ונועה מזרחי."),
+    ("message-hebreu-compte-francais", "שני ביקורים ביום חמישי ה-11: Eli Shapira ו-Noa Mizrahi.",
+     "Deux consultations le jeudi 11 : Eli Shapira et Noa Mizrahi."),
+])
+def test_answer_is_in_the_language_of_the_message(claude, scenario, bonne, mauvaise):
+    recherche = outils(("chercher_archives", {"jour_semaine": "jeudi", "jour_du_mois": 11}))
+    bon = jouer(claude, scenario, recherche, texte(bonne))
+    assert bon["ok"], bon["raison"]
+    faux = jouer(claude, scenario, recherche, texte(mauvaise))
+    assert not faux["ok"] and "pas écrite" in faux["raison"]
+
+
 # ---------- Étape 13.6a3 : l'éval tourne dans un cabinet israélien ----------
 
 def test_the_eval_practice_is_israeli():

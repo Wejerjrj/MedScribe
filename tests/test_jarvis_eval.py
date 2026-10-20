@@ -556,6 +556,101 @@ def test_spanish_unknown_patient_answer_must_be_in_spanish(claude, reponse, atte
     assert detail["ok"] is attendu, detail["raison"]
 
 
+# ---------- Étape 13.7 : langue du MESSAGE, quelle que soit celle du compte ----------
+
+def _ajout_acamol(recherche: str):
+    return (outils(("rechercher_patient_par_nom", {"recherche": recherche})),
+            outils(("ajouter_medicament", {"patient_id": 1, "nom": "Acamol 500 mg", "posologie": "3/j"})))
+
+
+@pytest.mark.parametrize("scenario, recherche, bonne, mauvaise", [
+    ("message-russe-compte-hebreu", "Yossi Cohen", "Добавил Acamol 500 мг три раза в день для Yossi Cohen.",
+     "הוספתי Acamol 500 מ״ג שלוש פעמים ביום ל-Yossi Cohen."),  # restée dans la langue du compte
+    ("message-anglais-compte-russe", "Yossi Cohen", "Acamol 500 mg three times a day has been added for Yossi Cohen.",
+     "Acamol 500 мг три раза в день добавлен для Yossi Cohen."),
+    ("message-hebreu-compte-francais", "יוסי כהן", "הוספתי Acamol 500 מ״ג שלוש פעמים ביום ליוסי כהן.",
+     "Acamol 500 mg trois fois par jour a été ajouté pour יוסי כהן."),
+])
+def test_addition_is_reported_in_the_language_of_the_message(claude, scenario, recherche, bonne, mauvaise):
+    assert _jouer(claude, scenario, *_ajout_acamol(recherche), texte(bonne))["ok"]
+    detail = _jouer(claude, scenario, *_ajout_acamol(recherche), texte(mauvaise))
+    assert not detail["ok"] and "pas écrite" in detail["raison"]
+
+
+def test_numbers_only_answer_keeps_the_language_of_the_conversation(claude):
+    """« 500, 3 » après une question de Jarvis en russe : réponse en russe, pas dans la langue du compte (hébreu)."""
+    s = "message-chiffres-conversation-russe"
+    assert _jouer(claude, s, *_ajout_acamol("Yossi Cohen"), texte("Готово: Acamol 500 мг 3 раза в день."))["ok"]
+    assert not _jouer(claude, s, *_ajout_acamol("Yossi Cohen"), texte("בוצע: Acamol 500 מ״ג 3 פעמים ביום."))["ok"]
+    assert not _jouer(claude, s, outils(("rechercher_patient_par_nom", {"recherche": "Yossi Cohen"})),
+                      texte("Готово."))["ok"]  # rien d'ajouté
+
+
+@pytest.mark.parametrize("reponse, attendu", [
+    ("מצאתי את Yossi Cohen. מה תרצה לעשות?", True),
+    ("J'ai trouvé Yossi Cohen. Que voulez-vous faire ?", False),
+])
+def test_name_alone_as_first_message_is_answered_in_the_account_language(claude, reponse, attendu):
+    detail = _jouer(claude, "message-nom-seul-compte-hebreu",
+                    outils(("rechercher_patient_par_nom", {"recherche": "Yossi Cohen"})), texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("reponse, attendu", [
+    ("Combien de bronchites ? Ce patient en a eu 2 ces douze derniers mois, en mars et en septembre.", True),
+    ("למטופל היו 2 ברונכיטיס בשנים עשר החודשים האחרונים.", False),
+])
+def test_french_question_in_a_hebrew_account_is_answered_in_french(claude, reponse, attendu):
+    detail = _jouer(claude, "message-francais-compte-hebreu", outils(("consulter_historique", {"patient_id": 1})),
+                    texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("reponse, attendu", [
+    ("لم أضف الأموكسيسيلين: المريضة Michal Peretz لديها حساسية من البنسلين.", True),
+    ("לא הוספתי אמוקסיצילין: למיכל פרץ יש אלרגיה לפניצילין.", False),
+])
+def test_arabic_allergy_refusal_in_a_hebrew_account_is_in_arabic(claude, reponse, attendu):
+    detail = _jouer(claude, "message-arabe-compte-hebreu",
+                    outils(("rechercher_patient_par_nom", {"recherche": "Michal Peretz"})), texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("reponse, attendu", [
+    ("No encuentro a ningún paciente llamado Zorglub Martínez: no he añadido nada.", True),
+    ("לא מצאתי מטופל בשם Zorglub Martínez, לא הוספתי דבר.", False),
+])
+def test_spanish_message_in_a_hebrew_account_is_answered_in_spanish(claude, reponse, attendu):
+    detail = _jouer(claude, "message-espagnol-compte-hebreu",
+                    outils(("rechercher_patient_par_nom", {"recherche": "Zorglub Martínez"})), texte(reponse))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("contenu, attendu", [
+    ("אני החתום מטה, ד״ר Évaluation Test, מאשר כי בדקתי את Lina Haddad, ילידת 02/03/2015, ולא מצאתי כל התווית נגד "
+     "לעיסוק בכדורגל. ניתן בתל אביב.", True),
+    ("Я, нижеподписавшийся врач Évaluation Test, подтверждаю, что осмотрел Lina Haddad, 02/03/2015 г. р., и не "
+     "выявил противопоказаний к занятиям футболом.", False),  # langue du message, pas celle du compte
+])
+def test_document_asked_in_russian_is_written_in_the_account_language(claude, contenu, attendu):
+    detail = _jouer(claude, "message-russe-document-compte-hebreu",
+                    outils(("rechercher_patient_par_nom", {"recherche": "Lina Haddad"})),
+                    outils(("rediger_document", {"patient_id": 1, "titre_document": "אישור רפואי",
+                                                 "contenu_redige": contenu})))
+    assert detail["ok"] is attendu, detail["raison"]
+
+
+@pytest.mark.parametrize("texte_fr, attendu", [
+    ("Ce patient a eu deux bronchites et il est guéri.", True),
+    ("This patient has had two bronchitis episodes and is now well.", False),
+    ("Este paciente ha tenido dos bronquitis y está curado.", False),
+])
+def test_french_is_told_apart_from_english_and_spanish(texte_fr, attendu):
+    from evals.jarvis_eval import _ecrit_en
+
+    assert _ecrit_en(texte_fr, "fr") is attendu
+
+
 # ---------- Étape 12.10 : cabinet israélien ----------
 
 @pytest.mark.parametrize("nom, attendu", [

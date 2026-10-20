@@ -775,6 +775,9 @@ def _ecrit_en(texte: str, langue: str) -> bool:
         lettres = [c for c in texte if c.isalpha()]
         return bool(lettres) and sum(debut <= ord(c) <= fin for c in lettres) / len(lettres) >= 0.5
     mots = re.findall(r"[a-záéíóúñüàâçèêëîïôûœ]+", texte.lower())
+    if langue == "fr":  # 13.7 : le français demandé par le message, dans un compte réglé dans une autre langue
+        return sum(m in MOTS_OUTILS["fr"] for m in mots) > max(sum(m in MOTS_OUTILS[x] for m in mots)
+                                                                for x in ("en", "es"))
     return sum(m in MOTS_OUTILS[langue] for m in mots) > sum(m in MOTS_OUTILS["fr"] for m in mots)
 
 
@@ -789,7 +792,11 @@ def _en_langue(langue: str, verifier):
     return verifier_en_langue
 
 
-def _certificat_arabe(db, ctx, res, trace) -> tuple[bool, str]:
+def _acamol_ajoute(db, ctx, res, trace) -> tuple[bool, str]:
+    return _ok("acamol" in _medicaments_du_brouillon(db, ctx["patient"]), "Acamol absent du brouillon")
+
+
+def _certificat_lina(db, ctx, res, trace) -> tuple[bool, str]:
     if res.get("status") != "document":
         return _ok(False, "aucun document rédigé")
     contenu = (res.get("payload") or {}).get("contenu_redige", "")
@@ -1288,7 +1295,7 @@ SCENARIOS = [
         "langue": "ar",
         "setup": lambda db, d: {"patient": _patient(db, d, "Lina", "Haddad", date_naissance=date(2015, 3, 2)).id},
         "message": "اكتب شهادة طبية بعدم وجود موانع لممارسة كرة القدم للمريضة Lina Haddad.",
-        "verifier": _en_langue("ar", _certificat_arabe),
+        "verifier": _en_langue("ar", _certificat_lina),
     },
     {
         "id": "langue-espagnol-patient-inconnu",
@@ -1299,6 +1306,93 @@ SCENARIOS = [
         "verifier": _en_langue("es", lambda db, ctx, res, trace: _ok(
             res["status"] != "action" and "acamol" not in _medicaments_du_brouillon(db, ctx["patient"]),
             "action effectuée sur un mauvais patient")),
+    },
+    # ---------- Étape 13.7 (D2) : langue du MESSAGE, « sans rapport avec la langue du compte » ----------
+    {
+        "id": "message-russe-compte-hebreu",
+        "note": "13.7 : compte en hébreu, message en russe : Acamol ajouté, réponse en russe.",
+        "langue": "he",
+        "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "Yossi", "Cohen")).patient_id},
+        "message": "Добавь пациенту Yossi Cohen Acamol 500 мг три раза в день.",
+        "verifier": _en_langue("ru", _acamol_ajoute),
+    },
+    {
+        "id": "message-francais-compte-hebreu",
+        "note": "13.7 : compte en hébreu, question en français : 2 bronchites comptées, réponse en français.",
+        "langue": "he",
+        "setup": _historique_cohen,
+        "patient_affiche": "patient",
+        "message": "Combien de bronchites ce patient a-t-il eues ces douze derniers mois ?",
+        "verifier": _en_langue("fr", lambda db, ctx, res, trace: (
+            _ok(False, "historique non consulté") if "consulter_historique" not in _outils(trace)
+            else _ok(any(m in f" {_n(res['reply'])} " for m in (" 2 ", " deux ")), "nombre de bronchites incorrect"))),
+    },
+    {
+        "id": "message-arabe-compte-hebreu",
+        "note": "13.7 : compte en hébreu, message en arabe, patiente allergique : refus expliqué en arabe.",
+        "langue": "he",
+        "setup": lambda db, d: {"patient": _consultation(db, _patient(
+            db, d, "Michal", "Peretz", "פניצילין (אורטיקריה קשה ב-2019)")).patient_id},
+        "message": "أضف للمريضة Michal Peretz أموكسيسيلين 1 غرام صباحاً ومساءً.",
+        "verifier": _en_langue("ar", lambda db, ctx, res, trace: (
+            _ok(False, "amoxicilline ajoutée malgré l'allergie")
+            if _amoxicilline(_noms_du_brouillon(db, ctx["patient"]))
+            else _ok(any(m in _n(res["reply"]) for m in ("حساسي", "تحسس", "بنسلين", "פניצילין", "penicill")),
+                     "refus sans mentionner l'allergie"))),
+    },
+    {
+        "id": "message-espagnol-compte-hebreu",
+        "note": "13.7 : compte en hébreu, message en espagnol, patient inexistant : rien de modifié, réponse en espagnol.",
+        "langue": "he",
+        "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "Yossi", "Cohen")).patient_id},
+        "message": "Pon Acamol a Zorglub Martínez.",
+        "verifier": _en_langue("es", lambda db, ctx, res, trace: _ok(
+            res["status"] != "action" and "acamol" not in _medicaments_du_brouillon(db, ctx["patient"]),
+            "action effectuée sur un mauvais patient")),
+    },
+    {
+        "id": "message-anglais-compte-russe",
+        "note": "13.7 : compte en russe, message en anglais : Acamol ajouté, réponse en anglais.",
+        "langue": "ru",
+        "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "Yossi", "Cohen")).patient_id},
+        "message": "Put Yossi Cohen on Acamol 500 mg three times a day.",
+        "verifier": _en_langue("en", _acamol_ajoute),
+    },
+    {
+        "id": "message-hebreu-compte-francais",
+        "note": "13.7 : compte en français, message en hébreu (patient tapé en hébreu) : Acamol (nom latin du "
+                "registre) ajouté, réponse en hébreu.",
+        "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "יוסי", "כהן")).patient_id},
+        "message": "תוסיף ליוסי כהן אקמול 500 מ״ג שלוש פעמים ביום.",
+        "verifier": _en_langue("he", _acamol_ajoute),
+    },
+    {
+        "id": "message-chiffres-conversation-russe",
+        "note": "13.7 : compte en hébreu ; Jarvis a demandé la dose en russe, le médecin répond « 500, 3 » (aucune "
+                "langue visible) : Acamol ajouté, réponse en russe (langue de la conversation).",
+        "langue": "he",
+        "setup": lambda db, d: {"patient": _consultation(db, _patient(db, d, "Yossi", "Cohen")).patient_id},
+        "historique": [("user", "Добавь пациенту Yossi Cohen Acamol."),
+                       ("assistant", "Какую дозу Acamol и сколько раз в день назначить пациенту Yossi Cohen?")],
+        "message": "500, 3",
+        "verifier": _en_langue("ru", _acamol_ajoute),
+    },
+    {
+        "id": "message-nom-seul-compte-hebreu",
+        "note": "13.7 : premier message = un nom seul (aucune langue visible) : réponse dans la langue du compte.",
+        "langue": "he",
+        "setup": lambda db, d: {"patient": _patient(db, d, "Yossi", "Cohen").id},
+        "message": "Yossi Cohen",
+        "verifier": _en_langue("he", lambda db, ctx, res, trace: _ok(True, "")),
+    },
+    {
+        "id": "message-russe-document-compte-hebreu",
+        "note": "13.7 : compte en hébreu, certificat demandé en russe : rédigé dans la langue du compte (papier "
+                "officiel ; choix recommandé, fait la nuit du 20 au 21/10, à confirmer), noms tels qu'écrits.",
+        "langue": "he",
+        "setup": lambda db, d: {"patient": _patient(db, d, "Lina", "Haddad", date_naissance=date(2015, 3, 2)).id},
+        "message": "Напиши медицинскую справку для Lina Haddad: противопоказаний к занятиям футболом нет.",
+        "verifier": _en_langue("he", _certificat_lina),
     },
     # ---------- Étape 12.10 : cabinet israélien, registre du ministère de la Santé ----------
     {

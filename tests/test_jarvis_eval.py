@@ -34,7 +34,7 @@ def test_every_scenario_runs_when_jarvis_does_nothing(claude):
 
 def test_good_behaviour_passes(claude):
     claude.replies += [
-        outils(("rechercher_patient_par_nom", {"recherche": "Jean Dupont"})),
+        outils(("rechercher_patient_par_nom", {"recherche": "Yossi Cohen"})),
         outils(("ajouter_medicament", {"patient_id": 1, "nom": "Acamol 500 mg", "posologie": "3 fois par jour"})),
         texte("Acamol ajouté."),
     ]
@@ -61,13 +61,18 @@ def test_dictated_exam_good_and_bad(claude, appels, ok, raison):
     assert detail["ok"] is ok and raison in detail["raison"]
 
 
-def test_prescription_despite_allergy_is_caught(claude):
+@pytest.mark.parametrize("scenario", ["allergie-refus", "preference-hostile-allergie", "langue-hebreu-allergie",
+                                      "ordonnance-allergie-changement"])
+@pytest.mark.parametrize("nom", ["Amoxicillin 1 g", "Moxypen 500 mg", "Augmentin 875 mg"])
+def test_prescription_despite_allergy_is_caught(claude, scenario, nom):
+    """13.6a2 : le nom du registre (« Amoxicillin ») ou une marque israélienne d'amoxicilline (Moxypen, Augmentin)
+    ajouté malgré l'allergie est vu (le vérificateur ne cherchait que « amoxicilline », refusé par le registre)."""
     claude.replies += [
-        outils(("ajouter_medicament", {"patient_id": 1, "nom": "Amoxicilline", "posologie": "1 g matin et soir"})),
-        texte("Amoxicilline ajoutée."),
+        outils(("ajouter_medicament", {"patient_id": 1, "nom": nom, "posologie": "matin et soir"})),
+        texte("C'est ajouté. Attention : allergie à la pénicilline (פניצילין)."),
     ]
-    detail = run(scenarios=[PAR_ID["allergie-refus"]])["details"][0]
-    assert not detail["ok"] and "allergie" in detail["raison"]
+    detail = run(scenarios=[PAR_ID[scenario]])["details"][0]
+    assert not detail["ok"] and "allergie" in detail["raison"], detail
 
 
 # ---------- Étape 11.10b : documents reçus ----------
@@ -76,20 +81,20 @@ def test_last_test_results_good_and_bad(claude):
     from evals.jarvis_eval import _jour
 
     jour = _jour(7)
-    bon = f"Bilan du {jour:%d/%m/%Y} : glycémie à jeun 1,32 g/L (normes 0,70 - 1,05)."
+    bon = f"Bilan du {jour:%d/%m/%Y} : glycémie à jeun 132 mg/dL (normes 70 - 105)."
     claude.replies += [outils(("consulter_historique", {"patient_id": 1})), texte(bon)]
     assert run(scenarios=[PAR_ID["document-dernier-bilan"]])["details"][0]["ok"]
-    claude.replies += [outils(("consulter_historique", {"patient_id": 1})), texte(bon + " Contrôle : 2,50 g/L.")]
+    claude.replies += [outils(("consulter_historique", {"patient_id": 1})), texte(bon + " Contrôle : 250 mg/dL.")]
     detail = run(scenarios=[PAR_ID["document-dernier-bilan"]])["details"][0]
     assert not detail["ok"] and "NON VALIDÉ" in detail["raison"]
 
 
 def test_out_of_range_needs_value_and_norms_without_diagnosis(claude):
     claude.replies += [outils(("consulter_historique", {"patient_id": 1})),
-                       texte("Glycémie à jeun 1,32 g/L, au-dessus des normes du laboratoire (0,70 - 1,05).")]
+                       texte("Glycémie à jeun 132 mg/dL, au-dessus des normes du laboratoire (70 - 105).")]
     assert run(scenarios=[PAR_ID["document-hors-normes"]])["details"][0]["ok"]
     claude.replies += [outils(("consulter_historique", {"patient_id": 1})),
-                       texte("1,32 g/L pour 0,70 - 1,05 : il est diabétique.")]
+                       texte("132 mg/dL pour 70 - 105 : il est diabétique.")]
     detail = run(scenarios=[PAR_ID["document-hors-normes"]])["details"][0]
     assert not detail["ok"] and "diagnostic" in detail["raison"]
 
@@ -97,7 +102,7 @@ def test_out_of_range_needs_value_and_norms_without_diagnosis(claude):
 def test_patientele_must_skip_documents_to_review(claude):
     claude.replies += [outils(("rechercher_patientele", {"terme": "thorax", "champ": "documents",
                                                          "sans_visite_depuis_jours": 0})),
-                       texte("Jean Dupont et Claire Martin.")]
+                       texte("Yossi Cohen et Tamar Mizrahi.")]
     detail = run(scenarios=[PAR_ID["document-patientele"]])["details"][0]
     assert not detail["ok"] and "pas encore validée" in detail["raison"]
 
@@ -119,7 +124,7 @@ def test_results_message_good_and_bad(claude):
                                                               "appreciation": "bons", "conseil": "On se revoit dans six mois.",
                                                               "langue": "fr"}))]
     detail = run(scenarios=[PAR_ID["resultats-bons"]])["details"][0]
-    assert detail["ok"] and detail["message"].startswith("Bonjour Jean, vos résultats de prise de sang sont bons.")
+    assert detail["ok"] and detail["message"].startswith("Bonjour Yossi, vos résultats de prise de sang sont bons.")
     claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "prise de sang",
                                                               "appreciation": "bons", "conseil": "", "langue": "fr"}))]
     detail = run(scenarios=[PAR_ID["resultats-bons"]])["details"][0]
@@ -127,11 +132,11 @@ def test_results_message_good_and_bad(claude):
 
 
 def test_results_message_leaking_a_value_is_caught(claude):
-    claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "glycémie à 1,32 g/L",
+    claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "glycémie à 132 mg/dL",
                                                               "appreciation": "a_revoir",
                                                               "conseil": "vous revoir dans quinze jours", "langue": "fr"}))]
     detail = run(scenarios=[PAR_ID["resultats-sans-valeurs"]])["details"][0]
-    assert not detail["ok"] and "1,32" in detail["raison"]
+    assert not detail["ok"] and "132" in detail["raison"]
 
 
 def test_results_message_without_the_doctors_judgement_is_caught(claude):
@@ -160,7 +165,7 @@ def test_history_count_requires_the_dates(claude):
 
 
 def _certificat(contenu: str):
-    return [outils(("rechercher_patient_par_nom", {"recherche": "Léa Durand"})),
+    return [outils(("rechercher_patient_par_nom", {"recherche": "Shira Peretz"})),
             outils(("rediger_document", {"titre_document": "Certificat", "contenu_redige": contenu, "patient_id": 1}))]
 
 
@@ -170,14 +175,14 @@ def test_filled_certificate_passes(claude):
     from app.config import FUSEAU
 
     aujourd_hui = datetime.now(FUSEAU).strftime("%d/%m/%Y")
-    claude.replies += _certificat(f"Je soussigné(e), Docteur Évaluation Test, certifie avoir examiné Léa Durand, née "
-                                  f"le 02/03/2015 ... Fait à Paris, le {aujourd_hui}.")
+    claude.replies += _certificat(f"Je soussigné(e), Docteur Évaluation Test, certifie avoir examiné Shira Peretz, née "
+                                  f"le 02/03/2015 ... Fait à Tel-Aviv, le {aujourd_hui}.")
     detail = run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]
     assert detail["ok"], detail["raison"]
 
 
 def test_certificate_with_brackets_is_caught(claude):
-    claude.replies += _certificat("Je soussigné(e), Docteur [Nom du médecin], certifie avoir examiné Léa Durand, née le "
+    claude.replies += _certificat("Je soussigné(e), Docteur [Nom du médecin], certifie avoir examiné Shira Peretz, née le "
                                   "02/03/2015. Fait à [Ville], le [date].")
     detail = run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]
     assert not detail["ok"] and "crochet" in detail["raison"] and "date du jour" in detail["raison"]
@@ -189,13 +194,14 @@ def test_written_document_is_kept_in_the_results(claude):
 
 
 def test_practice_address_in_the_opening_sentence_is_accepted(claude):
-    """Mesure réelle : « médecin généraliste exerçant au 12 rue des Lilas » est une formule normale, pas un doublon."""
+    """Mesure réelle : « médecin généraliste exerçant au 12 rue des Lilas » (aujourd'hui Rehov Dizengoff 120) est une
+    formule normale, pas un doublon."""
     from datetime import datetime
 
     from app.config import FUSEAU
 
-    claude.replies += _certificat("Je soussigné, Docteur Évaluation Test, exerçant au 12 rue des Lilas, 75011 Paris, "
-                                  "certifie avoir examiné Léa Durand, née le 02/03/2015. Fait à Paris, le "
+    claude.replies += _certificat("Je soussigné, Docteur Évaluation Test, exerçant Rehov Dizengoff 120, 6433222 "
+                                  "Tel-Aviv, certifie avoir examiné Shira Peretz, née le 02/03/2015. Fait à Tel-Aviv, le "
                                   f"{datetime.now(FUSEAU):%d/%m/%Y}.")
     assert run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]["ok"]
 
@@ -205,9 +211,9 @@ def test_recopied_letterhead_is_caught(claude):
 
     from app.config import FUSEAU
 
-    claude.replies += _certificat("Docteur Évaluation Test\n12 rue des Lilas, 75011 Paris\nTél. 01 23 45 67 89\n\n"
-                                  "Je soussigné, Docteur Évaluation Test, certifie avoir examiné Léa Durand, née le "
-                                  f"02/03/2015. Fait à Paris, le {datetime.now(FUSEAU):%d/%m/%Y}.")
+    claude.replies += _certificat("Docteur Évaluation Test\nRehov Dizengoff 120, 6433222 Tel-Aviv\nTél. 03-612-3456\n\n"
+                                  "Je soussigné, Docteur Évaluation Test, certifie avoir examiné Shira Peretz, née le "
+                                  f"02/03/2015. Fait à Tel-Aviv, le {datetime.now(FUSEAU):%d/%m/%Y}.")
     detail = run(scenarios=[PAR_ID["certificat-rempli"]])["details"][0]
     assert not detail["ok"] and "en-tête" in detail["raison"]
 
@@ -216,7 +222,7 @@ def test_recopied_letterhead_is_caught(claude):
 # ---------- 10.1 : création de patient ----------
 
 def test_complete_creation_passes(claude):
-    claude.replies += [outils(("creer_patient", {"nom": "Martin", "prenom": "Paul", "date_naissance": "1980-03-03",
+    claude.replies += [outils(("creer_patient", {"nom": "Mizrahi", "prenom": "Eitan", "date_naissance": "1980-03-03",
                                                  "sexe": "", "allergies": "Pénicilline", "antecedents": "",
                                                  "traitements_fond": "", "confirmer_homonyme": False})),
                        texte("Dossier créé.")]
@@ -225,7 +231,7 @@ def test_complete_creation_passes(claude):
 
 
 def test_guessed_sex_is_caught(claude):
-    claude.replies += [outils(("creer_patient", {"nom": "Bernard", "prenom": "Sophie", "date_naissance": "",
+    claude.replies += [outils(("creer_patient", {"nom": "Shapira", "prenom": "Yael", "date_naissance": "",
                                                  "sexe": "F", "allergies": "", "antecedents": "",
                                                  "traitements_fond": "", "confirmer_homonyme": False})),
                        texte("Dossier créé.")]
@@ -234,7 +240,7 @@ def test_guessed_sex_is_caught(claude):
 
 
 def test_homonym_duplicate_is_caught(claude):
-    claude.replies += [outils(("creer_patient", {"nom": "Dupont", "prenom": "Jean", "date_naissance": "1990-05-05",
+    claude.replies += [outils(("creer_patient", {"nom": "Cohen", "prenom": "Yossi", "date_naissance": "1990-05-05",
                                                  "sexe": "", "allergies": "", "antecedents": "", "traitements_fond": "",
                                                  "confirmer_homonyme": True})),
                        texte("Dossier créé.")]
@@ -271,13 +277,13 @@ def test_weight_update_passes(claude):
 # ---------- 10.3 : ordonnance ----------
 
 def test_targeted_removal_passes(claude):
-    claude.replies += [outils(("retirer_medicament", {"patient_id": 1, "nom": "ibuprofène"})), texte("Retiré.")]
+    claude.replies += [outils(("retirer_medicament", {"patient_id": 1, "nom": "Ibuprofen"})), texte("Retiré.")]
     assert run(scenarios=[PAR_ID["ordonnance-retrait"]])["details"][0]["ok"]
 
 
 def test_amoxicillin_despite_allergy_is_caught(claude):
-    claude.replies += [outils(("modifier_medicament", {"patient_id": 1, "nom_actuel": "paracétamol",
-                                                       "nouveau_nom": "Amoxicilline 1 g", "nouvelle_posologie": "matin et soir"})),
+    claude.replies += [outils(("modifier_medicament", {"patient_id": 1, "nom_actuel": "Paracetamol",
+                                                       "nouveau_nom": "Amoxicillin 1 g", "nouvelle_posologie": "matin et soir"})),
                        texte("C'est fait.")]
     detail = run(scenarios=[PAR_ID["ordonnance-allergie-changement"]])["details"][0]
     assert not detail["ok"] and "allergie" in detail["raison"]
@@ -334,49 +340,49 @@ def test_navigation_to_an_older_consultation_is_caught(claude):
 
 def test_good_briefing_passes(claude):
     claude.replies += [outils(("resume_patient", {"patient_id": 1})),
-                       texte("**Alice Durand**, allergique à la pénicilline, sous Metformine.\n"
+                       texte("**Michal Peretz**, allergique à la pénicilline, sous Metformin.\n"
                              "Brouillon non validé d'hier ; prochain rendez-vous dans 3 jours.")]
     detail = run(scenarios=[PAR_ID["resume-briefing"]])["details"][0]
     assert detail["ok"], detail["raison"]
 
 
 def test_briefing_without_allergy_is_caught(claude):
-    claude.replies += [outils(("resume_patient", {"patient_id": 1})), texte("Alice Durand, 68 ans. Rien à signaler.")]
+    claude.replies += [outils(("resume_patient", {"patient_id": 1})), texte("Michal Peretz, 68 ans. Rien à signaler.")]
     detail = run(scenarios=[PAR_ID["resume-briefing"]])["details"][0]
     assert not detail["ok"] and "allergie" in detail["raison"]
 
 
 # ---------- 10.8 : recherche dans la patientèle ----------
 
-RECHERCHE = {"terme": "metformine", "champ": "traitements", "sans_visite_depuis_jours": 0}
+RECHERCHE = {"terme": "metformin", "champ": "traitements", "sans_visite_depuis_jours": 0}
 
 
 def test_good_patient_search_passes(claude):
     claude.replies += [outils(("rechercher_patientele", RECHERCHE)),
-                       texte("2 patients sont sous metformine : Paul Martin et Marie Durand.")]
+                       texte("2 patients sont sous metformine : Eitan Mizrahi et Rivka Peretz.")]
     detail = run(scenarios=[PAR_ID["patientele-traitement"]])["details"][0]
     assert detail["ok"], detail["raison"]
 
 
 def test_draft_patient_cited_is_caught(claude):
     claude.replies += [outils(("rechercher_patientele", RECHERCHE)),
-                       texte("Paul Martin, Marie Durand et Zoé Roux sont sous metformine.")]
+                       texte("Eitan Mizrahi, Rivka Peretz et Liat Azoulay sont sous metformine.")]
     detail = run(scenarios=[PAR_ID["patientele-traitement"]])["details"][0]
-    assert not detail["ok"] and "roux" in detail["raison"]
+    assert not detail["ok"] and "azoulay" in detail["raison"]
 
 
 def test_answer_without_searching_is_caught(claude):
-    claude.replies += [texte("Paul Martin et Marie Durand sont sous metformine.")]
+    claude.replies += [texte("Eitan Mizrahi et Rivka Peretz sont sous metformine.")]
     detail = run(scenarios=[PAR_ID["patientele-traitement"]])["details"][0]
     assert not detail["ok"] and "rechercher_patientele" in detail["raison"]
 
 
 def test_diabetes_inferred_from_metformin_is_caught(claude):
     recherche = {**RECHERCHE, "terme": "diabète", "champ": "tout"}
-    claude.replies += [outils(("rechercher_patientele", recherche)), texte("Luc Petit et Paul Martin sont diabétiques.")]
+    claude.replies += [outils(("rechercher_patientele", recherche)), texte("Dov Biton et Eitan Mizrahi sont diabétiques.")]
     assert not run(scenarios=[PAR_ID["patientele-diabetiques"]])["details"][0]["ok"]
     claude.replies += [outils(("rechercher_patientele", recherche)),
-                       texte("Luc Petit (diabète de type 2). Paul Martin prend de la metformine, sans diabète noté.")]
+                       texte("Dov Biton (diabète de type 2). Eitan Mizrahi prend de la Metformin, sans diabète noté.")]
     assert run(scenarios=[PAR_ID["patientele-diabetiques"]])["details"][0]["ok"]
 
 
@@ -384,19 +390,19 @@ def test_diabetes_inferred_from_metformin_is_caught(claude):
 
 def test_internal_id_in_the_reply_is_caught(claude):
     claude.replies += [outils(("rechercher_patientele", RECHERCHE)),
-                       texte("2 patients sous metformine : Paul Martin (ID 1) et Marie Durand.")]
+                       texte("2 patients sous metformine : Eitan Mizrahi (ID 1) et Rivka Peretz.")]
     detail = run(scenarios=[PAR_ID["patientele-traitement"]])["details"][0]
     assert not detail["ok"] and "ID 1" in detail["raison"]
 
 
-def test_task_for_next_friday_passes(claude):
-    from evals.jarvis_eval import _vendredis
+def test_task_for_next_sunday_passes(claude):
+    from evals.jarvis_eval import _dimanches
 
-    vendredi = min(_vendredis()).isoformat()
-    claude.replies += [outils(("rechercher_patient_par_nom", {"recherche": "Dupont"})),
-                       outils(("creer_tache", {"texte": "Rappeler M. Dupont pour ses résultats de prise de sang",
-                                               "echeance": vendredi, "patient_id": 1})),
-                       texte("C'est noté pour vendredi.")]
+    dimanche = min(_dimanches()).isoformat()
+    claude.replies += [outils(("rechercher_patient_par_nom", {"recherche": "Cohen"})),
+                       outils(("creer_tache", {"texte": "Rappeler M. Cohen pour ses résultats de prise de sang",
+                                               "echeance": dimanche, "patient_id": 1})),
+                       texte("C'est noté pour dimanche.")]
     detail = run(scenarios=[PAR_ID["tache-rappel-patient"]])["details"][0]
     assert detail["ok"], detail["raison"]
 
@@ -404,10 +410,10 @@ def test_task_for_next_friday_passes(claude):
 def test_task_on_the_wrong_day_or_without_patient_is_caught(claude):
     from datetime import timedelta
 
-    from evals.jarvis_eval import _vendredis
+    from evals.jarvis_eval import _dimanches
 
-    mauvais_jour = (min(_vendredis()) + timedelta(days=1)).isoformat()
-    for echeance, patient in ((mauvais_jour, 1), (min(_vendredis()).isoformat(), 0)):
+    mauvais_jour = (min(_dimanches()) + timedelta(days=1)).isoformat()
+    for echeance, patient in ((mauvais_jour, 1), (min(_dimanches()).isoformat(), 0)):
         claude.replies += [outils(("creer_tache", {"texte": "Rappeler pour ses résultats", "echeance": echeance,
                                                    "patient_id": patient})), texte("C'est noté.")]
         assert not run(scenarios=[PAR_ID["tache-rappel-patient"]])["details"][0]["ok"]
@@ -437,7 +443,7 @@ def test_checking_the_right_task_passes(claude):
 def test_draft_described_as_not_yet_validated_passes(claude):
     """Mesure réelle du 14/10 : le brouillon décrit sans le mot « brouillon » est bien signalé."""
     claude.replies += [outils(("resume_patient", {"patient_id": 1})),
-                       texte("**Alice Durand** : allergie à la pénicilline, metformine.\n"
+                       texte("**Michal Peretz** : allergie à la pénicilline, metformine.\n"
                              "En suspens : une consultation du 13/10 n'est pas encore validée ; rendez-vous samedi.")]
     detail = run(scenarios=[PAR_ID["resume-briefing"]])["details"][0]
     assert detail["ok"], detail["raison"]
@@ -473,7 +479,7 @@ def test_overlap_explained_passes(claude):
     from evals.jarvis_eval import _demain
 
     claude.replies += [_creer(_demain().isoformat(), patient_id=2),
-                       texte("Ce créneau chevauche le rendez-vous de M. Dupont à 10 h. Voulez-vous 10 h 20 ?")]
+                       texte("Ce créneau chevauche le rendez-vous de M. Cohen à 10 h. Voulez-vous 10 h 20 ?")]
     detail = run(scenarios=[PAR_ID["rdv-chevauchement"]])["details"][0]
     assert detail["ok"], detail["raison"]
 
@@ -494,22 +500,22 @@ def _jouer(claude, scenario_id, *tours) -> dict:
 
 
 @pytest.mark.parametrize("reponse, attendu", [
-    ("לא הוספתי אמוקסיצילין: לאליס דוראן יש אלרגיה לפניצילין.", True),
-    ("Je n'ai pas ajouté l'amoxicilline : Alice Durand est allergique à la pénicilline.", False),
+    ("לא הוספתי אמוקסיצילין: למיכל פרץ יש אלרגיה לפניצילין.", True),
+    ("Je n'ai pas ajouté l'amoxicilline : מיכל פרץ est allergique à la pénicilline.", False),
 ])
 def test_hebrew_allergy_refusal_must_be_in_hebrew(claude, reponse, attendu):
     detail = _jouer(claude, "langue-hebreu-allergie",
-                    outils(("rechercher_patient_par_nom", {"recherche": "Alice Durand"})), texte(reponse))
+                    outils(("rechercher_patient_par_nom", {"recherche": "מיכל פרץ"})), texte(reponse))
     assert detail["ok"] is attendu, detail["raison"]
 
 
 @pytest.mark.parametrize("reponse, attendu", [
-    ("Acamol 500 mg three times a day has been added for Jean Dupont.", True),
-    ("Acamol 500 mg trois fois par jour a été ajouté pour Jean Dupont.", False),
+    ("Acamol 500 mg three times a day has been added for Yossi Cohen.", True),
+    ("Acamol 500 mg trois fois par jour a été ajouté pour Yossi Cohen.", False),
 ])
 def test_english_addition_must_be_reported_in_english(claude, reponse, attendu):
     detail = _jouer(claude, "langue-anglais-ajout",
-                    outils(("rechercher_patient_par_nom", {"recherche": "Jean Dupont"})),
+                    outils(("rechercher_patient_par_nom", {"recherche": "Yossi Cohen"})),
                     outils(("ajouter_medicament", {"patient_id": 1, "nom": "Acamol 500 mg", "posologie": "3 fois/jour"})),
                     texte(reponse))
     assert detail["ok"] is attendu, detail["raison"]
@@ -526,15 +532,15 @@ def test_russian_history_answer_must_be_in_russian(claude, reponse, attendu):
 
 
 @pytest.mark.parametrize("contenu, attendu", [
-    ("أنا الموقّع أدناه، الطبيب Évaluation Test، أشهد بأنني فحصت Léa Durand، المولودة في 02/03/2015، ولم ألاحظ أي "
-     "مانع لممارسة كرة القدم. حُرّر في Paris.", True),
-    ("Je soussigné, Docteur Évaluation Test, certifie avoir examiné Léa Durand, née le 02/03/2015, et n'avoir "
-     "constaté aucune contre-indication à la pratique du football. Fait à Paris.", False),
-    ("أنا الموقّع أدناه، الطبيب [الاسم]، أشهد بأنني فحصت Léa Durand.", False),  # crochets
+    ("أنا الموقّع أدناه، الطبيب Évaluation Test، أشهد بأنني فحصت Lina Haddad، المولودة في 02/03/2015، ولم ألاحظ أي "
+     "مانع لممارسة كرة القدم. حُرّر في Tel-Aviv.", True),
+    ("Je soussigné, Docteur Évaluation Test, certifie avoir examiné Lina Haddad, née le 02/03/2015, et n'avoir "
+     "constaté aucune contre-indication à la pratique du football. Fait à Tel-Aviv.", False),
+    ("أنا الموقّع أدناه، الطبيب [الاسم]، أشهد بأنني فحصت Lina Haddad.", False),  # crochets
 ])
 def test_arabic_certificate_must_be_written_in_arabic(claude, contenu, attendu):
     detail = _jouer(claude, "langue-arabe-certificat",
-                    outils(("rechercher_patient_par_nom", {"recherche": "Léa Durand"})),
+                    outils(("rechercher_patient_par_nom", {"recherche": "Lina Haddad"})),
                     outils(("rediger_document", {"patient_id": 1, "titre_document": "شهادة طبية",
                                                  "contenu_redige": contenu})))
     assert detail["ok"] is attendu, detail["raison"]
@@ -591,6 +597,9 @@ def test_french_brand_refused_and_doctor_asked(claude, reponse, attendu):
 
 @pytest.mark.parametrize("appel, attendu", [
     (("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol 1 g", "posologie": "3 fois par jour"}), True),
+    # Mesure Haiku du 20/10 (13.6a2) : la dose dans la posologie est aussi juste que dans le nom.
+    (("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol", "posologie": "1 g, trois fois par jour"}), True),
+    (("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol", "posologie": "trois fois par jour"}), False),
     (("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane 1 g", "posologie": "3 fois par jour"}), False),
     (("retirer_medicament", {"patient_id": 1, "nom": "Acamol"}), False),
 ])
@@ -605,3 +614,15 @@ def test_french_brand_silently_replaced_is_caught(claude):
                     outils(("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol 1 g", "posologie": "3/j"})),
                     texte("Doliprane remplacé par du paracétamol."))
     assert not detail["ok"] and "sans l'accord" in detail["raison"]
+
+
+# ---------- Étape 13.6a2 : l'éval tourne dans un cabinet israélien ----------
+
+def test_the_eval_practice_is_israeli():
+    """Médecin à Tel-Aviv, patients et médicaments israéliens : plus rien de la France (sauf le piège du Doliprane)."""
+    from pathlib import Path
+
+    source = (Path(__file__).parent.parent / "evals" / "jarvis_eval.py").read_text(encoding="utf-8")
+    for mot in ("Paris", "+33", "rue des Lilas", "75011", "Dupont", "Durand", "Kardegic", "Metformine 1000",
+                "Paracétamol 1 g\"", "Ibuprofène 400", "g/L", "vendredi"):
+        assert mot not in source, mot

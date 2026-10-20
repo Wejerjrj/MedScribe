@@ -350,7 +350,7 @@ def test_drug_autocomplete(client, auth):
 
 
 def test_update_patient_including_allergies(client, auth, patient):
-    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "0612345678", "antecedents": "Allergie à la pénicilline"}
+    corps = {"nom": "Dupont", "prenom": "Jean", "telephone": "050-765-4321", "antecedents": "Allergie à la pénicilline"}
     r = client.put(f"/api/patients/{patient['id']}", json=corps, headers=auth)
     assert r.status_code == 200 and r.json()["antecedents"] == "Allergie à la pénicilline"
     autre = make_doctor(client, "autre@example.com")

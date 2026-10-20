@@ -36,7 +36,7 @@ def test_manual_consultation_is_empty_and_its_pdf_tells_the_real_reason(client, 
     """Cabinet israélien (13.4) : le PDF lu par le patient est en hébreu (paragraphes relus dans l'ordre logique)."""
     ecrits, original = [], pdf._p
     monkeypatch.setattr(pdf, "_p", lambda text, style: ecrits.append(pdf._sans_marques(text)) or original(text, style))
-    il = consentement.TEXTES["IL"].pdf
+    il = consentement.TEXTE.pdf
     r = manuelle(client, auth, patient["id"], raison)
     assert r.status_code == 201, r.text
     c = r.json()

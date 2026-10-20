@@ -199,9 +199,10 @@ def test_patient_form_has_the_permanent_record():
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     debut = source.index("function formulairePatient(")
     formulaire = source[debut:source.index("\n}\n", debut)]
-    for champ in ("sexe", "numero_secu", "allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
+    for champ in ("sexe", "numero_identite", "allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
                   "groupe_sanguin", "medecin_traitant"):
         assert f"{champ}:" in formulaire, champ
+    assert "numero_secu" not in source and "dossier.nir" not in source  # NIR retiré (13.5c)
     assert 'textField("Antécédents", cr' not in source
     assert "cr.historique_medical && textField(" in source
 

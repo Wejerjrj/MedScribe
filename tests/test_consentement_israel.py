@@ -1,9 +1,9 @@
 """Étape 12.11 : consentement d'un cabinet israélien en hébreu.
 
-Un texte juridique PROVISOIRE par pays du cabinet (`consentement.TEXTES`) : la phrase lue par le patient à l'écran,
-le PDF de consentement et le PDF « sans enregistrement » sont dans la langue de ce texte (hébreu en Israël, français
-en France), quelle que soit la langue de l'interface du médecin. Une seule source : le serveur donne la phrase à
-l'écran (`/api/config`), `app.js` n'en garde pas de copie."""
+Un texte juridique PROVISOIRE (`consentement.TEXTE`, le seul depuis 13.5c : le texte français est retiré) : la
+phrase lue par le patient à l'écran, le PDF de consentement et le PDF « sans enregistrement » sont en hébreu, quelle
+que soit la langue de l'interface du médecin. Une seule source : le serveur donne la phrase à l'écran
+(`/api/config`), `app.js` n'en garde pas de copie."""
 
 import re
 import unicodedata
@@ -14,7 +14,6 @@ import pytest
 from reportlab.lib.enums import TA_RIGHT
 
 from app import consentement, pdf
-from app.pays import PAYS
 from app.routers import agenda
 from tests.test_pays import PROFIL_IL, connecter, inscrire
 
@@ -58,45 +57,33 @@ def cabinet_israelien(client):
 
 # ---------- Les textes ----------
 
-def test_each_country_of_the_practice_has_its_legal_text():
-    assert set(consentement.TEXTES) == set(PAYS)
-    fr, il = consentement.TEXTES["FR"], consentement.TEXTES["IL"]
-    assert (fr.langue, il.langue) == ("fr", "he")
-    assert fr.version == "v1-provisoire" and il.version != fr.version and "provisoire" in il.version
-    assert fr.phrase == PHRASE_FR  # France : mot pour mot le texte d'avant
-    assert [titre for titre, _ in fr.details] == ["Pourquoi", "Quelles données", "Qui y a accès", "Combien de temps",
-                                                  "Vos droits"]
-    assert set(fr.pdf) == set(il.pdf)  # les mêmes rubriques dans le PDF
+def test_only_the_israeli_legal_text_remains():
+    """13.5c : le texte français (loi française) est retiré ; un seul texte, en hébreu, pour tous les comptes."""
+    il = consentement.TEXTE
+    assert not hasattr(consentement, "TEXTES") and il.langue == "he" and "provisoire" in il.version
+    assert PHRASE_FR[:20] not in Path(consentement.__file__).read_text(encoding="utf-8")
+    assert set(il.pdf) >= {"titre", "recueil", "nom_ecrit", "sans_titre", "refus", "technique"}
 
 
 def test_hebrew_text_says_the_same_true_things():
     """Ce que le texte affirme doit rester vrai dans le code : IA, audio effacé après la transcription, texte
     protégé ; refus sans conséquence ; et rien d'inventé (pas de durée chiffrée, que l'avocat fixera)."""
-    il = consentement.TEXTES["IL"]
+    il = consentement.TEXTE
     assert "{medecin}" in il.phrase and hebreu(il.phrase)
     assert "בינה מלאכותית" in il.phrase and "נמחקת" in il.phrase and "סודיות" in il.phrase
     assert "מסכים/ה" in il.phrase  # formulaire épicène : le patient peut être un homme ou une femme
-    assert len(il.details) == len(consentement.TEXTES["FR"].details)
+    assert len(il.details) == 5  # pourquoi, quelles données, qui y a accès, combien de temps, vos droits
     tout = il.phrase + " ".join(titre + texte for titre, texte in il.details) + " ".join(il.pdf.values())
     assert all(hebreu(titre) and hebreu(texte) for titre, texte in il.details)
     assert "לסרב" in tout and "העתק" in tout  # droit de refuser, droit d'obtenir une copie
     assert not re.search(r"\d", tout.replace("{version}", ""))  # aucun chiffre inventé (durée de conservation...)
 
 
-def test_text_follows_the_country_of_the_practice_not_the_interface_language():
-    class Medecin:
-        langue = "fr"
-        pays = "IL"
-    assert consentement.texte(Medecin()) is consentement.TEXTES["IL"]
-    Medecin.pays, Medecin.langue = "FR", "he"
-    assert consentement.texte(Medecin()) is consentement.TEXTES["FR"]
-
-
 # ---------- À l'écran : une seule source ----------
 
-def test_config_gives_the_sentence_of_each_country(client):
-    phrases = client.get("/api/config").json()["consentement"]
-    assert phrases == {code: {"phrase": t.phrase, "langue": t.langue} for code, t in consentement.TEXTES.items()}
+def test_config_gives_the_hebrew_sentence(client):
+    phrase = client.get("/api/config").json()["consentement"]
+    assert phrase == {"phrase": consentement.TEXTE.phrase, "langue": "he"}
 
 
 def test_screen_keeps_no_copy_of_the_legal_text():
@@ -105,7 +92,7 @@ def test_screen_keeps_no_copy_of_the_legal_text():
     assert "Je consens" not in SOURCE and "PHRASE_CONSENTEMENT" not in SOURCE
     debut = SOURCE.index("function phraseConsentement(")
     corps = SOURCE[debut:SOURCE.index("\n}\n", debut)]
-    assert "config.consentement" in corps and "paysDuCabinet()" in corps and "isoler(me.full_name)" in corps
+    assert "config.consentement" in corps and "paysDuCabinet" not in corps and "isoler(me.full_name)" in corps
     assert 'lang: phrase.langue, dir: sensDe(phrase.langue)' in SOURCE  # sens de la langue (12.15b : sensDe)
 
 
@@ -113,7 +100,7 @@ def test_screen_keeps_no_copy_of_the_legal_text():
 
 def test_israeli_consent_pdf_is_in_hebrew(client, cabinet_israelien, ecrits):
     auth, pid = cabinet_israelien
-    il = consentement.TEXTES["IL"]
+    il = consentement.TEXTE
     r = client.post(f"/api/patients/{pid}/consentements?fuseau=Asia/Jerusalem", json={"consentement": "Dana Cohen"},
                     headers=auth)
     assert r.status_code == 201, r.text
@@ -134,7 +121,7 @@ def test_israeli_consent_pdf_is_in_hebrew(client, cabinet_israelien, ecrits):
 def test_israeli_pdf_without_recording_is_in_hebrew_and_tells_the_real_reason(client, cabinet_israelien, ecrits,
                                                                              raison):
     auth, pid = cabinet_israelien
-    il = consentement.TEXTES["IL"]
+    il = consentement.TEXTE
     r = client.post(f"/api/patients/{pid}/consultations/manuelle?fuseau=Asia/Jerusalem", json={"raison": raison},
                     headers=auth)
     assert r.status_code == 201, r.text
@@ -145,16 +132,15 @@ def test_israeli_pdf_without_recording_is_in_hebrew_and_tells_the_real_reason(cl
     assert "Consultation sans enregistrement" not in tout and "Raison indiquée" not in tout
 
 
-def test_french_practice_keeps_its_french_pdf_whatever_the_interface_language(client, ecrits):
-    """Ancien cabinet parisien dont le médecin travaille en hébreu : le patient lit le français (jusqu'à 13.5c)."""
+def test_an_old_french_account_gets_the_hebrew_consent_too(client, ecrits):
+    """13.5c : ancien cabinet parisien resté « FR » dans la base, médecin francophone : le patient lit l'hébreu."""
     from tests.conftest import ancien_compte_francais
-    assert inscrire(client, **PROFIL_IL, langue="he").status_code == 201
+    assert inscrire(client, **PROFIL_IL, langue="fr").status_code == 201
     ancien_compte_francais("il@example.com")
     auth = connecter(client)
     pid = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth).json()["id"]
     assert client.post(f"/api/patients/{pid}/consentements", json={"consentement": "Jean Dupont"},
                        headers=auth).status_code == 201
     textes = [texte for texte, _ in ecrits]
-    assert PHRASE_FR.format(medecin="Test Docteur") in textes and "Recueil du consentement" in textes
-    assert any(texte.startswith("Patient : DUPONT Jean") for texte in textes)
-    assert not any(hebreu(texte) for texte in textes)
+    assert consentement.TEXTE.pdf["titre"] in textes and consentement.TEXTE.pdf["recueil"] in textes
+    assert PHRASE_FR.format(medecin="Test Docteur") not in textes and "Recueil du consentement" not in textes

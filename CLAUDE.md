@@ -16,7 +16,7 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - `app/worker.py` : Celery + Redis traite l'audio en arrière-plan (statut `processing` → `draft` | `error`).
 - `app/security.py` : scrypt, JWT HS256, limiteur de débit Redis (fail-open).
 - `app/crypto.py` : colonnes `EncryptedText` / `EncryptedJSON` (Fernet) pour toutes les données de santé.
-- Dossier patient **permanent** (allergies, antécédents, traitements de fond, mesures, NIR) ≠ consultation (le jour
+- Dossier patient **permanent** (allergies, antécédents, traitements de fond, mesures, ת״ז) ≠ consultation (le jour
   même). L'IA lit le dossier via `llm.dossier_medical(patient)` (audit pharmaco, Jarvis) ; ne pas remettre de champ
   « antécédents » dans le compte-rendu (`historique_medical` ne subsiste que pour les anciens comptes-rendus).
 - Mémoire patient de Jarvis : **pas de base vectorielle** (décision du 13/10/2026). L'historique est relu dans PostgreSQL
@@ -63,7 +63,7 @@ Ce que fait l'application, et où :
   (seule l'encre, PNG transparent recadré), `doctors.signature` chiffrée et différée, demandée après l'inscription
   (`#/signature`, « Plus tard »), apposée par `pdf._signature` sur compte-rendu, ordonnance, documents de Jarvis et
   résumé médical, jamais sur le consentement du patient.
-- **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, NIR...),
+- **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, ת״ז, caisse...),
   recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export RGPD
   (JSON, bouton dans les Archives ; patient actif OU archivé : `get_patient_or_404(archive=None)`), résumé médical en
   PDF pour le patient (`GET /patients/{id}/resume-medical`, `pdf.render_resume`, titres dans la langue du patient, 12.6).
@@ -80,8 +80,8 @@ Ce que fait l'application, et où :
   Éval : `evals/zikaron_eval.py` (13 scénarios, 24/26 le 18/10 puis homonymes corrigé 2/2 ; ~0,01 $ par message ;
   vérificateur testé par `tests/test_zikaron_eval.py`).
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
-  complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, un texte juridique par pays du cabinet
-  `TEXTES` (hébreu en Israël, français en France, étape 12.11), phrase donnée à l'écran par `/api/config`,
+  complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, UN texte juridique israélien en hébreu
+  `TEXTE` (étape 12.11 ; le texte français est retiré en 13.5c), phrase donnée à l'écran par `/api/config`,
   PDF de consentement créé au clic « Démarrer » puis rattaché à la consultation, texte PROVISOIRE à faire valider) ; audio (Celery) ou texte → brouillon (compte-rendu + ordonnance, registre israélien,
   audit pharmaco) → validation (verrou) → compléments datés → PDF (`pdf.py` : en-tête du cabinet, signature).
   Examen clinique (13.1f2b) : `compte_rendu.examen_clinique` (constatations dites par le médecin) et `mesures`
@@ -159,13 +159,13 @@ Ce que fait l'application, et où :
   ne demandent plus de pays (un « pays » envoyé est ignoré) : tout nouveau compte est « IL » (valeurs Python par défaut
   du modèle : `pays` IL, `fuseau` Asia/Jerusalem ; langue hébreu si l'écran n'en donne pas), code postal à 7 chiffres
   (`ProfilIn._code_postal`), téléphone du cabinet lu en Israël. Seuls les comptes d'avant 12.8 restent « FR » dans la
-  base (valeur de la colonne) jusqu'à la migration de 13.5d ; pour eux, d'ici 13.5c : pays proposé pour les
-  téléphones (`paysDuCabinet()` dans `app.js`), consentement français, SMS seulement vers la France
-  (`sms.verifier_destinataire(patient, doctor)`). Médecin : licence (מ.ר.) = SEUL identifiant (PDF, Jarvis, profil ;
-  RPPS / n° AM plus lus ni renvoyés, colonnes retirées en 13.5d) ; patient : ת״ז (`schemas.tz_valide`) et caisse
-  maladie en Israël, NIR en France (13.5c).
+  base (valeur de la colonne) jusqu'à la migration de 13.5d ; depuis 13.5c, plus rien ne le lit dans le produit
+  (`app/pays.py` ne sert plus qu'à `app/demo.py`) : consentement en hébreu et SMS seulement vers les portables
+  israéliens (+972, `sms._numero_mobile`) pour TOUS les comptes. Médecin : licence (מ.ר.) = SEUL identifiant (PDF,
+  Jarvis, profil ; RPPS / n° AM plus lus ni renvoyés, colonnes retirées en 13.5d) ; patient : ת״ז
+  (`schemas.tz_valide`) et caisse maladie toujours affichées (NIR plus demandé ni renvoyé depuis 13.5c).
 - **Téléphones** (`app/telephones.py`, `phonenumbers`) : pays choisi + numéro → E.164, refusé s'il n'existe pas
-  pour ce pays ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
+  pour ce pays ; sans pays choisi : Israël (`PAYS_DEFAUT`, 13.5c ; Israël proposé et en tête de `PAYS_TEL`) ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
   jamais enregistré ; Jarvis doit écrire l'indicatif (+33, +972...).
 - **Fichiers du dossier** (`app/fichiers.py`, `routers/fichiers.py`, table `fichiers`) : PDF chiffrés (contenu ET
   nom, `crypto.EncryptedBytes`, contenu différé), enregistrés uniquement par `fichiers.enregistrer` (vrai PDF,
@@ -196,7 +196,7 @@ Ce que fait l'application, et où :
   DejaVu fournie (`app/polices`), sens par paragraphe, lignes de droite à gauche (ou de gauche à droite contenant
   de l'hébreu / de l'arabe) découpées avant la remise en ordre (`python-bidi`, `arabic-reshaper`), données insérées
   dans une phrase toujours via `_iso()` (isolement refermé / rouvert quand la ligne est coupée) ; le PDF de
-  consentement et celui « sans enregistrement » suivent le PAYS du cabinet (texte lu par le patient), pas la langue
+  consentement et celui « sans enregistrement » sont toujours en hébreu (texte lu par le patient), pas dans la langue
   du médecin. Signes miroirs (parenthèses, crochets, « ») retournés dans les passages de droite à gauche par
   `_affichage` (étape 12.11b : python-bidi 0.6 ne le fait pas ; niveaux lus avec `debug=True`, garde-fou). **Jarvis** : langue du médecin dans le bloc qui lui est propre (`bloc_langue`),
   jamais dans `JARVIS_REGLES` (communes à tous, cache partagé) ; textes affichés par le serveur via `traduire()`.

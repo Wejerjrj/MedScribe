@@ -11,7 +11,7 @@ import phonenumbers
 
 from app.i18n import t
 
-PAYS_DEFAUT = "FR"  # marché principal : un numéro sans indicatif ni pays choisi est français
+PAYS_DEFAUT = "IL"  # produit vendu en Israël (13.5c) : un numéro sans indicatif ni pays choisi est israélien
 
 
 class TelephoneInvalide(ValueError):

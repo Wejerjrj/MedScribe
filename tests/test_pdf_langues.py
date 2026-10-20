@@ -12,7 +12,7 @@ from bidi import get_display
 from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 
 from app import pdf
-from app.consentement import TEXTES
+from app.consentement import TEXTE
 from app.i18n import t
 
 HEBREU = ("שיעול כבר שלושה ימים עם חום של 38.5 מעלות, כאבי גרון וקושי לבלוע. המטופלת מדווחת גם על עייפות כללית "
@@ -108,12 +108,12 @@ def test_russian_dates_use_dots(ecrits):
     assert any("14.10.2026" in pdf._sans_marques(texte) for texte, _ in ecrits)
 
 
-def test_consent_pdf_of_a_french_practice_stays_in_french_whatever_the_doctor_language(ecrits):
-    """Texte juridique provisoire : celui du pays du cabinet (étape 12.11), pas de la langue du médecin."""
+def test_consent_pdf_stays_in_hebrew_whatever_the_doctor_language(ecrits):
+    """Texte juridique provisoire israélien (le seul depuis 13.5c), pas dans la langue du médecin."""
     moment = datetime(2026, 10, 14, 9, 30, tzinfo=UTC)
-    pdf.render_consentement(medecin("he"), PATIENT, TEXTES["FR"], "Dana Cohen", moment)
+    pdf.render_consentement(medecin("fr"), PATIENT, TEXTE, "Dana Cohen", moment)
     textes = [pdf._sans_marques(texte) for texte, _ in ecrits]
-    assert "Dr Démo MedScribe" in textes and any(texte.startswith("Patient : COHEN Dana") for texte in textes)
+    assert TEXTE.pdf["titre"] in textes and not any(texte.startswith("Patient : ") for texte in textes)
 
 
 def test_parentheses_are_mirrored_in_right_to_left_lines():

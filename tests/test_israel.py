@@ -155,12 +155,13 @@ def test_jarvis_is_given_the_licence_even_for_an_old_french_account(client, auth
 
 # ---------- Interface ----------
 
-def test_patient_form_shows_the_identifiers_of_the_practice_country():
+def test_patient_form_always_shows_id_and_health_fund():
+    """13.5c : ת״ז et caisse maladie toujours affichées, plus de NIR, plus de choix selon le pays du cabinet."""
     form = SOURCE[SOURCE.index("function formulairePatient"):SOURCE.index("function viewNewPatient")]
     assert 'tr("dossier.tz")' in form and 'tr("dossier.caisse")' in form
     for caisse in ("clalit", "maccabi", "meuhedet", "leumit"):
         assert f'tr("caisse.{caisse}")' in SOURCE
-    assert "paysDuCabinet()" in form  # ת״ז et caisse en Israël, NIR en France (et toujours ce qui est déjà rempli)
+    assert "paysDuCabinet" not in form and "israel" not in form and "numero_secu" not in form
 
 
 def test_patient_summary_shows_id_and_health_fund():

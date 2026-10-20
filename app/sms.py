@@ -3,7 +3,7 @@ résultats (11.13).
 
 `envoyer_sms` est le SEUL point d'envoi. Il refuse : patient sans accord (case cochée par le médecin dans le dossier),
 numéro absent, ancien numéro sans indicatif (jamais deviné : un SMS au mauvais numéro est une fuite de données de
-santé), numéro fixe, numéro d'un autre pays que celui du cabinet (étape 12.8), texte vide ou trop long, médecin
+santé), numéro fixe, numéro d'un autre pays qu'Israël (étapes 12.8, 13.5c), texte vide ou trop long, médecin
 au-delà de sa limite sur 24 heures. Chaque message est gardé dans l'historique du patient (texte et numéro chiffrés)
 et journalisé sans contenu.
 
@@ -64,9 +64,9 @@ def _numero_mobile(patient, doctor) -> str:
     genre = phonenumbers.number_type(phonenumbers.parse(patient.telephone, None))
     if genre not in (phonenumbers.PhoneNumberType.MOBILE, phonenumbers.PhoneNumberType.FIXED_LINE_OR_MOBILE):
         raise EnvoiRefuse(t("serveur.sms_numero_fixe"))
-    # Seulement vers le pays du cabinet (remarque R9 du propriétaire). Strict : les départements d'outre-mer (+590,
-    # +262...) ne sont pas la France métropolitaine (+33) pour un opérateur.
-    if infos["pays"] != doctor.pays:
+    # Seulement vers les portables israéliens (remarque R9 du propriétaire ; 13.5c : produit vendu en Israël
+    # seulement, même pour un ancien compte resté en France).
+    if infos["pays"] != "IL":
         raise EnvoiRefuse(t("serveur.sms_hors_pays"))
     return patient.telephone
 

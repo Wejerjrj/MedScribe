@@ -20,7 +20,7 @@ from tests.test_jarvis_patients import resultat_outil
 
 @pytest.mark.parametrize("saisie, pays, attendu", [
     ("06 12 34 56 78", "FR", "+33612345678"),
-    ("06.12.34.56.78", None, "+33612345678"),  # sans pays : France
+    ("054.765.4321", None, "+972547654321"),  # sans pays : Israël (13.5c)
     ("054-412-3456", "IL", "+972544123456"),
     ("+972 54 412 3456", "FR", "+972544123456"),  # indicatif écrit : il l'emporte sur le pays choisi
     ("0033 6 12 34 56 78", "IL", "+33612345678"),  # « 00 » = préfixe international

@@ -88,9 +88,9 @@ class Patient(Base):
     adresse: Mapped[str | None] = mapped_column(EncryptedText)
     sexe: Mapped[str | None] = mapped_column(String(1))  # « F » | « M » (état civil)
     # Dossier médical permanent (étape 7.2) : tout est chiffré ; la consultation ne garde que le jour même.
-    numero_secu: Mapped[str | None] = mapped_column(EncryptedText)  # NIR, 15 caractères, clé vérifiée
+    numero_secu: Mapped[str | None] = mapped_column(EncryptedText)  # NIR : plus lu (13.5c), retiré en 13.5d
     # Israël (étape 12.9) : carte d'identité (ת״ז, 9 chiffres, chiffre de contrôle vérifié) et caisse maladie
-    # (קופת חולים : « clalit », « maccabi », « meuhedet », « leumit »), chiffrées comme le NIR.
+    # (קופת חולים : « clalit », « maccabi », « meuhedet », « leumit »), chiffrées.
     numero_identite: Mapped[str | None] = mapped_column(EncryptedText)
     caisse_maladie: Mapped[str | None] = mapped_column(EncryptedText)
     allergies: Mapped[str | None] = mapped_column(EncryptedText)

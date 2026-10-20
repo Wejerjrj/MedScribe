@@ -249,18 +249,6 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
-NIR_RE = re.compile(r"^[12378]\d{4}(\d{2}|2[AB])\d{6}\d{2}$")
-
-
-def nir_valide(nir: str) -> bool:
-    """N° de sécurité sociale (NIR) : 13 caractères + clé de contrôle = 97 - (nombre modulo 97), où les départements
-    corses 2A et 2B comptent pour 19 et 18. Le premier chiffre : 1/2 (homme/femme), 3/7/8 (numéros provisoires)."""
-    if not NIR_RE.match(nir):
-        return False
-    nombre = int(nir[:13].replace("2A", "19").replace("2B", "18"))
-    return 97 - nombre % 97 == int(nir[13:])
-
-
 def tz_valide(numero: str) -> bool:
     """Carte d'identité israélienne (ת״ז) : 9 chiffres (zéros de tête souvent omis), le dernier est un chiffre de
     contrôle : chiffres multipliés tour à tour par 1 et 2, chiffres des produits additionnés, total multiple de 10."""
@@ -280,7 +268,6 @@ class PatientIn(BaseModel):
     prenom: str = Field(min_length=1, max_length=100)
     date_naissance: date | None = None
     sexe: Literal["F", "M"] | None = None
-    numero_secu: str | None = None  # espaces acceptés à la saisie, retirés ; clé vérifiée
     numero_identite: str | None = None  # ת״ז (12.9) : espaces et tirets acceptés, complété à 9 chiffres, vérifié
     caisse_maladie: Literal[CAISSES_MALADIE] | None = None
     telephone: str | None = Field(default=None, max_length=40)  # enregistré au format international (11.5)
@@ -319,16 +306,6 @@ class PatientIn(BaseModel):
     def _caisse_vide(cls, v):
         return v or None  # « » du formulaire = non renseignée
 
-    @field_validator("numero_secu", mode="before")
-    @classmethod
-    def _nir(cls, v):
-        if v is None or not str(v).strip():
-            return None
-        nir = re.sub(r"\s+", "", str(v)).upper()
-        if not nir_valide(nir):
-            raise ValueError(t("serveur.nir_invalide"))
-        return nir
-
     # À la saisie seulement : PatientOut hérite de ce modèle, et un ancien numéro sans indicatif (avant 11.5) doit
     # rester lisible (signalé à vérifier), pas faire échouer l'ouverture du dossier.
     verifier_telephone: ClassVar[bool] = True
@@ -342,7 +319,7 @@ class PatientIn(BaseModel):
 
 class PatientResume(BaseModel):
     """Ligne du menu des patients : uniquement ce qui est affiché (minimisation des données, RGPD). Le dossier
-    complet (allergies, n° de sécurité sociale...) n'est envoyé qu'à l'ouverture de la fiche."""
+    complet (allergies, ת״ז...) n'est envoyé qu'à l'ouverture de la fiche."""
     model_config = ConfigDict(from_attributes=True)
     id: int
     nom: str
@@ -351,7 +328,7 @@ class PatientResume(BaseModel):
     sexe: str | None
 
 
-# Champs du dossier modifiables un par un (Jarvis, confirmation dans le chat) : pas l'identité (nom, prénom, NIR...).
+# Champs du dossier modifiables un par un (Jarvis, confirmation dans le chat) : pas l'identité (nom, prénom, ת״ז...).
 CHAMPS_DOSSIER = ("allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm", "groupe_sanguin",
                   "medecin_traitant", "telephone", "adresse")
 

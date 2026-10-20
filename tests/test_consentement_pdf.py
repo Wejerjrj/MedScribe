@@ -20,7 +20,7 @@ from tests.conftest import CONSENTEMENT, TEXTE, make_doctor
 from tests.test_fichiers import un_pdf
 
 INSTANT = datetime(2026, 10, 14, 13, 32, tzinfo=UTC)  # 16 h 32 à Jérusalem, 15 h 32 à Paris
-IL = consentement.TEXTES["IL"]  # cabinet israélien (13.4) : le patient lit l'hébreu
+IL = consentement.TEXTE  # le patient lit l'hébreu (seul texte depuis 13.5c)
 
 
 @pytest.fixture(autouse=True)

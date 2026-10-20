@@ -1,9 +1,8 @@
 """Pays du cabinet (étape 12.8) : Israël, ou France pour les comptes d'avant 12.8.
 
 Depuis 13.5b (produit vendu en Israël seulement), l'inscription et « Mon compte » ne demandent plus de pays : tout
-nouveau compte est israélien. Les comptes restés en France gardent, jusqu'à 13.5c, le pays proposé pour les téléphones,
-le consentement français et les SMS vers la France seulement (`sms.verifier_destinataire`). Ce module part avec la
-colonne `doctors.pays` en 13.5d.
+nouveau compte est israélien. Depuis 13.5c, plus rien ne lit le pays d'un compte (consentement en hébreu et SMS vers
+Israël pour tous) ; seules les démos se servent encore d'ici. Ce module part avec la colonne `doctors.pays` en 13.5d.
 """
 
 PAYS = {

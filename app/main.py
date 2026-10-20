@@ -181,7 +181,7 @@ def public_config():
     cfg = {"demo": s.demo_mode, "allow_registration": s.allow_registration, "llm_backend": s.llm_backend,
            "idle_minutes": s.session_idle_minutes, "code_a_jour": _code_a_jour(), "base_a_jour": base_a_jour(),
            "sms_simulation": s.sms_backend == "simulation",
-           "consentement": consentement.pour_l_ecran()}  # phrase lue par le patient, par pays (étape 12.11)
+           "consentement": consentement.pour_l_ecran()}  # phrase lue par le patient (étapes 12.11, 13.5c)
     if s.demo_mode:  # démo publique à données fictives : on affiche les identifiants pour faciliter la visite
         from app.demo import DEMO_EMAIL
 

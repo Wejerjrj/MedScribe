@@ -1,6 +1,6 @@
 """Étape 7.2 : le dossier patient (permanent) est séparé de la consultation (ponctuelle).
 
-Le dossier porte l'identité (dont le sexe et le n° de sécurité sociale) et les informations médicales durables :
+Le dossier porte l'identité (dont le sexe et la ת״ז ; plus de NIR français depuis 13.5c) et les informations médicales durables :
 allergies (séparées des antécédents), antécédents, traitements de fond, poids, taille, groupe sanguin, médecin traitant.
 Le compte-rendu ne garde que la consultation du jour (plus de champ « antécédents » en double). L'IA, l'audit
 pharmacologique et Jarvis lisent le dossier.
@@ -18,7 +18,7 @@ from tests.test_jarvis import chat, historique_renvoye, jarvis_appelle, tour_tex
 
 DOSSIER = {
     "nom": "Martin", "prenom": "Paul", "date_naissance": "1951-02-10", "sexe": "M",
-    "numero_secu": "1 51 02 46 102 043 25", "allergies": "Pénicilline (urticaire en 2019)",
+    "numero_identite": "039337423", "caisse_maladie": "clalit", "allergies": "Pénicilline (urticaire en 2019)",
     "antecedents": "Diabète de type 2", "traitements_fond": "Metformine 1000 mg matin et soir",
     "poids_kg": 82.5, "taille_cm": 176, "groupe_sanguin": "A+", "medecin_traitant": "Dr Lemoine (Paris 11e)",
 }
@@ -35,26 +35,22 @@ def test_full_record_is_stored_and_returned(client, auth):
     assert r.status_code == 201, r.text
     p = client.get(f"/api/patients/{r.json()['id']}", headers=auth).json()
     for champ, valeur in DOSSIER.items():
-        if champ != "numero_secu":
-            assert p[champ] == valeur, champ
-    assert p["numero_secu"] == "151024610204325"  # espaces retirés
+        assert p[champ] == valeur, champ
 
 
 def test_record_fields_are_optional(client, auth):
     p = client.post("/api/patients", json={"nom": "Petit", "prenom": "Zoé"}, headers=auth).json()
-    assert p["allergies"] is None and p["numero_secu"] is None and p["poids_kg"] is None
+    assert p["allergies"] is None and p["numero_identite"] is None and p["poids_kg"] is None
 
 
-@pytest.mark.parametrize("nir", ["255081416802538", "2 55 08 14 168 025 38", "185052A12345633"],
-                         ids=["valide", "avec_espaces", "corse"])
-def test_valid_social_security_numbers(client, auth, nir):
-    assert creer(client, auth, numero_secu=nir).status_code == 201
-
-
-@pytest.mark.parametrize("nir", ["151024610204326", "15102461020432", "1510246102043255", "51024610204325A",
-                                 "951024610204325"], ids=["mauvaise_cle", "trop_court", "trop_long", "lettre", "sexe"])
-def test_invalid_social_security_numbers_are_refused(client, auth, nir):
-    assert creer(client, auth, numero_secu=nir).status_code == 422
+def test_french_social_security_number_is_no_longer_kept(client, auth):
+    """13.5c : le NIR n'est plus demandé ni renvoyé ; envoyé par un ancien écran, il est ignoré (colonne retirée en
+    13.5d)."""
+    r = creer(client, auth, numero_secu="1 51 02 46 102 043 25")
+    assert r.status_code == 201 and "numero_secu" not in r.json()
+    with SessionLocal() as db:
+        from app.models import Patient
+        assert db.query(Patient).one().numero_secu is None
 
 
 @pytest.mark.parametrize("champ,valeur", [("sexe", "Z"), ("groupe_sanguin", "C+"), ("poids_kg", 0), ("poids_kg", 600),
@@ -77,9 +73,9 @@ def test_medical_record_is_encrypted_at_rest(client, auth):
     from app.database import engine
 
     ligne = sqlite3.connect(engine.url.database).execute(
-        "select numero_secu, allergies, traitements_fond, poids_kg, taille_cm, groupe_sanguin, medecin_traitant "
+        "select numero_identite, allergies, traitements_fond, poids_kg, taille_cm, groupe_sanguin, medecin_traitant "
         "from patients").fetchone()
-    for clair, stocke in zip(("151024610204325", "Pénicilline", "Metformine", "82.5", "176", "A+", "Lemoine"), ligne,
+    for clair, stocke in zip(("039337423", "Pénicilline", "Metformine", "82.5", "176", "A+", "Lemoine"), ligne,
                              strict=True):
         assert clair not in stocke
 
@@ -87,7 +83,8 @@ def test_medical_record_is_encrypted_at_rest(client, auth):
 def test_export_includes_the_full_record(client, auth):
     pid = creer(client, auth).json()["id"]
     exporte = client.get(f"/api/patients/{pid}/export", headers=auth).json()["patient"]
-    assert exporte["allergies"] == DOSSIER["allergies"] and exporte["numero_secu"] == "151024610204325"
+    assert exporte["allergies"] == DOSSIER["allergies"] and exporte["numero_identite"] == "039337423"
+    assert "numero_secu" not in exporte
 
 
 # ---------- L'IA lit le dossier ----------

@@ -1,8 +1,8 @@
 """Pays du cabinet. Étape 12.8 : Israël ou France, choisi à l'inscription. Étape 13.5b : le produit n'est vendu
 qu'en Israël, l'inscription et « Mon compte » ne demandent plus de pays — tout nouveau compte est israélien (heure
 d'Israël, code postal à 7 chiffres, téléphone lu en Israël). Les comptes d'avant 12.8 restés en France existent encore
-dans la base jusqu'à la migration de 13.5d : les SMS ne partent toujours que vers les numéros du pays du cabinet
-(remarque R9 du propriétaire ; +972 seulement en 13.5c)."""
+dans la base jusqu'à la migration de 13.5d. Étape 13.5c : les SMS ne partent que vers les portables israéliens
+(+972), pour tous les comptes (remarque R9 du propriétaire)."""
 
 import re
 from datetime import UTC, datetime, timedelta
@@ -131,9 +131,10 @@ def envoyer(pid):
 
 @pytest.mark.parametrize("francais, telephone, telephone_pays, part", [
     (False, "054-412-3456", "IL", True), (False, "06 12 34 56 78", "FR", False),
-    (True, "06 12 34 56 78", "FR", True), (True, "054-412-3456", "IL", False),
+    # 13.5c : un ancien compte resté en France n'envoie plus vers la France, seulement vers Israël
+    (True, "06 12 34 56 78", "FR", False), (True, "054-412-3456", "IL", True),
 ])
-def test_sms_only_to_numbers_of_the_practice_country(client, francais, telephone, telephone_pays, part):
+def test_sms_only_to_israeli_mobiles(client, francais, telephone, telephone_pays, part):
     assert inscrire(client, **PROFIL_IL).status_code == 201
     if francais:
         ancien_compte_francais("il@example.com")
@@ -147,21 +148,22 @@ def test_sms_only_to_numbers_of_the_practice_country(client, francais, telephone
         assert db.query(Message).count() == (1 if part else 0)
 
 
-def test_results_preview_says_the_number_is_abroad(client, auth_fr):
-    pid = patient(client, auth_fr, "054-412-3456", "IL")
-    r = client.post(f"/api/patients/{pid}/messages/resultats/apercu", headers=auth_fr,
+def test_results_preview_says_the_number_is_abroad(client, auth):
+    pid = patient(client, auth, "06 12 34 56 78", "FR")
+    r = client.post(f"/api/patients/{pid}/messages/resultats/apercu", headers=auth,
                     json={"examen": "prise de sang", "appreciation": "bons", "conseil": ""}).json()
     assert r["envoi_possible"] is False and r["raison"] == t("serveur.sms_hors_pays")
+    assert "+972" in r["raison"] and "France" not in r["raison"]
 
 
-def test_no_reminder_to_a_number_abroad(client, auth_fr, monkeypatch):
+def test_no_reminder_to_a_number_abroad(client, auth, monkeypatch):
     from app.routers import agenda
 
     maintenant = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)
     monkeypatch.setattr(agenda, "maintenant", lambda fuseau: maintenant.astimezone(fuseau))
-    pid = patient(client, auth_fr, "054-412-3456", "IL")
-    r = client.post("/api/rdv", headers=auth_fr, json={"debut": (maintenant + timedelta(hours=20)).isoformat(),
-                                                       "duree_minutes": 20, "motif": "Contrôle", "patient_id": pid})
+    pid = patient(client, auth, "06 12 34 56 78", "FR")
+    r = client.post("/api/rdv", headers=auth, json={"debut": (maintenant + timedelta(hours=20)).isoformat(),
+                                                    "duree_minutes": 20, "motif": "Contrôle", "patient_id": pid})
     assert r.status_code in (200, 201), r.text
     with SessionLocal() as db:
         assert rappels.envoyer_rappels(db, maintenant) == {"envoyes": 0, "ignores": 1}
@@ -175,7 +177,17 @@ def test_profile_form_asks_no_country_and_seven_digits():
     assert 'tr("profil.code_postal_aide")' in champs and 'pattern: "[0-9]{7}"' in champs and "[0-9]{5}" not in champs
 
 
-def test_phone_fields_propose_the_practice_country():
+def test_phone_fields_propose_israel_first():
+    """13.5c : Israël proposé pour un nouveau numéro et en tête de la liste ; plus de pays du cabinet dans l'écran."""
     tel = SOURCE[SOURCE.index("function champTelephone"):SOURCE.index("function champsProfil")]
-    assert "paysDuCabinet()" in tel and 'pays.value = !infos ? "FR"' not in tel
-    assert 'function paysDuCabinet() { return (me && me.pays) || "IL"; }' in SOURCE
+    assert 'pays.value = !infos ? "IL"' in tel
+    assert "paysDuCabinet" not in SOURCE and "me.pays" not in SOURCE
+    liste = SOURCE[SOURCE.index("const PAYS_TEL = ["):].split(chr(10))[1].lstrip()
+    assert liste.startswith('["IL", 972], ["FR", 33]')
+
+
+def test_number_without_country_is_israeli():
+    from app import telephones
+
+    assert telephones.PAYS_DEFAUT == "IL"
+    assert telephones.normaliser("054-765-4321", None) == "+972547654321"

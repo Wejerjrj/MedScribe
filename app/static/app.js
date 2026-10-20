@@ -225,7 +225,7 @@ function field(label, input, id) {
 // comme en Israël) : le pays reste donc toujours affiché à côté du numéro. Pas de drapeaux : Windows ne les dessine pas.
 // Noms des pays dans la langue de l'interface, fournis par le navigateur (Intl.DisplayNames, étape 11.7).
 const PAYS_TEL = [
-  ["FR", 33], ["IL", 972], ["BE", 32], ["CH", 41], ["LU", 352], ["MC", 377], ["GP", 590], ["MQ", 596], ["GF", 594],
+  ["IL", 972], ["FR", 33], ["BE", 32], ["CH", 41], ["LU", 352], ["MC", 377], ["GP", 590], ["MQ", 596], ["GF", 594],
   ["RE", 262], ["YT", 262], ["PM", 508], ["NC", 687], ["PF", 689], ["MA", 212], ["DZ", 213], ["TN", 216], ["SN", 221],
   ["CI", 225], ["DE", 49], ["ES", 34], ["IT", 39], ["PT", 351], ["NL", 31], ["GB", 44], ["US", 1], ["CA", 1], ["RU", 7],
   ["UA", 380],
@@ -244,7 +244,7 @@ function champTelephone(id, infos, brut, props = {}) {
     PAYS_TEL.map(([code, indicatif]) => h("option", { value: code }, `${nomPays(code)} (\u2066+${indicatif}\u2069)`)),
     h("option", { value: "" }, tr("telephone.autre_pays")));
   const connu = infos && PAYS_TEL.some(([code]) => code === infos.pays);
-  pays.value = !infos ? paysDuCabinet() : connu ? infos.pays : "";
+  pays.value = !infos ? "IL" : connu ? infos.pays : ""; // nouveau numéro : Israël (13.5c)
   // Pays de la liste : le numéro tel qu'on le compose dans ce pays ; autre pays : sa forme internationale ; ancien
   // numéro sans indicatif (avant 11.5) : tel quel, avec un avertissement.
   const numero = h("input", { type: "tel", id, autocomplete: "tel", maxLength: 40, ...props,
@@ -256,9 +256,6 @@ function champTelephone(id, infos, brut, props = {}) {
     valeurs: () => ({ telephone: numero.value.trim() || null, telephone_pays: pays.value || null }) };
 }
 
-// Pays du cabinet (étape 12.8) : Israël pour tout nouveau compte (13.5b : plus de choix), France pour un compte
-// d'avant resté en France (jusqu'à 13.5d). Il donne le pays proposé pour les téléphones et le consentement lu.
-function paysDuCabinet() { return (me && me.pays) || "IL"; }
 
 // Informations professionnelles du médecin (en-tête des PDF, documents de Jarvis) : inscription et « Mon compte ».
 function champsProfil(d) {
@@ -1314,8 +1311,6 @@ function formulairePatient(main, patient) {
     prenom: texte({ required: true, maxLength: 100 }, p.prenom),
     date_naissance: h("input", { type: "date", value: p.date_naissance || "" }),
     sexe: choix(sexes(), p.sexe),
-    numero_secu: texte({ maxLength: 21, inputMode: "numeric", placeholder: "1 85 05 78 006 084 91",
-      title: tr("dossier.nir_aide") }, p.numero_secu),
     numero_identite: texte({ maxLength: 12, inputMode: "numeric", title: tr("dossier.tz_aide") }, p.numero_identite),
     caisse_maladie: choix([["", tr("dossier.caisse_vide")], ...CAISSES_MALADIE.map((code) => [code, nomCaisse(code)])],
       p.caisse_maladie),
@@ -1337,15 +1332,9 @@ function formulairePatient(main, patient) {
     const v = el.value.trim();
     return [k, !v ? null : el.type === "number" ? Number(v) : v];
   })), ...tel.valeurs(), sms_accepte: sms.checked, langue_messages: langueMessages.value || null });
-  // Identifiants du pays du cabinet (étape 12.9) : ת״ז et caisse maladie en Israël, NIR en France ; un champ déjà
-  // rempli reste toujours affiché (les champs non affichés renvoient leur valeur telle quelle).
-  const israel = paysDuCabinet() === "IL";
-  const identifiants = [
-    ...(!israel || p.numero_secu ? [field(tr("dossier.nir"), f.numero_secu, "p-nir")] : []),
-    ...(israel || p.numero_identite || p.caisse_maladie ? [h("div", { class: "grid2" },
-      field(tr("dossier.tz"), f.numero_identite, "p-tz"), field(tr("dossier.caisse"), f.caisse_maladie, "p-caisse"))]
-      : []),
-  ];
+  // Identifiants du patient (étape 12.9) : ת״ז et caisse maladie, toujours affichés (13.5c : plus de NIR français).
+  const identifiants = [h("div", { class: "grid2" },
+    field(tr("dossier.tz"), f.numero_identite, "p-tz"), field(tr("dossier.caisse"), f.caisse_maladie, "p-caisse"))];
   const msg = h("p", { class: "msg", role: "alert" });
   const retour = patient ? "#/p/" + patient.id : "#/";
   // « Retour » seulement pour un dossier existant. Jamais « patient && h(...) » ici : append() écrirait « null ».
@@ -1423,7 +1412,7 @@ function resumeDossier(p) {
     [tr("dossier.poids_taille"), [p.poids_kg && tr("dossier.kg", { n: p.poids_kg }),
       p.taille_cm && tr("dossier.cm", { n: p.taille_cm }), imc && tr("dossier.imc", { n: imc })].filter(Boolean).join(" · ")],
     [tr("dossier.groupe"), p.groupe_sanguin], [tr("dossier.medecin_traitant"), p.medecin_traitant],
-    [tr("dossier.nir"), p.numero_secu], [tr("dossier.tz"), p.numero_identite],
+    [tr("dossier.tz"), p.numero_identite],
     [tr("dossier.caisse"), p.caisse_maladie && nomCaisse(p.caisse_maladie)],
     [tr("dossier.sms"), p.sms_accepte ? tr("dossier.sms_oui", { date: fmtJourInstant(p.sms_accepte_le),
       langue: nomLangue(p.langue_messages || langue) }) : tr("dossier.sms_non")],
@@ -1705,7 +1694,7 @@ function consentementValide(saisie, p) {
 // (`/api/config`, app/consentement.py) : la même que dans le PDF, jamais recopiée ici. ⚠️ Texte PROVISOIRE, à
 // faire valider par un avocat (6.3d).
 function phraseConsentement() {
-  const texte = (config.consentement || {})[paysDuCabinet()] || { phrase: "", langue: "fr" };
+  const texte = config.consentement || { phrase: "", langue: "he" }; // texte israélien, le seul (13.5c)
   return { langue: texte.langue, phrase: texte.phrase.replace("{medecin}", isoler(me.full_name)) };
 }
 

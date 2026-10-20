@@ -13,7 +13,7 @@ PAYS = {
 }
 CODES = tuple(PAYS)
 PAYS_DEFAUT = "IL"  # inscription
-PAYS_ANCIENS_COMPTES = "FR"  # colonne `doctors.pays` : comptes d'avant 12.8, démo (cabinet parisien)
+PAYS_ANCIENS_COMPTES = "FR"  # colonne `doctors.pays` : comptes d'avant 12.8 (passés en Israël en 13.5d)
 
 
 def code_postal_valide(code_postal: str | None, pays: str) -> bool:

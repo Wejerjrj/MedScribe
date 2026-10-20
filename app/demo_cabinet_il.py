@@ -1,12 +1,12 @@
 """Cabinet de démo israélien (étape 12.15c) : une médecin de famille à Tel-Aviv, en activité depuis 18 mois, interface
 et comptes-rendus en hébreu. Données 100 % fictives (noms, ת״ז, téléphones, adresses).
 
-Mêmes cas que le cabinet français de `app/demo_cabinet.py` (qui crée les deux avec `remplir(db, pays)`), adaptés à
-Israël : ת״ז valide et caisse maladie pour chaque patient, portables +972 (un fixe de Tel-Aviv, un ancien numéro sans
-indicatif, un numéro français : SMS refusé hors du pays du cabinet), noms du registre israélien des médicaments en
-lettres latines (comme le demande le prompt d'un cabinet israélien), consultations parlées en hébreu, arabe, russe,
-anglais et français (compte-rendu toujours en hébreu), pas de consultation le vendredi ni le samedi (chabbat).
-Ici, seulement les données : le remplissage est celui de `demo_cabinet`.
+Le seul cabinet de démo depuis l'étape 13.3 (le cabinet parisien, dont il reprenait les cas, est supprimé). ת״ז
+valide et caisse maladie pour chaque patient, portables +972 (un fixe de Tel-Aviv, un ancien numéro sans indicatif, un
+numéro français : SMS refusé hors du pays du cabinet), noms du registre israélien des médicaments en lettres latines
+(comme le demande le prompt d'un cabinet israélien), consultations parlées en hébreu, arabe, russe, anglais et
+français (compte-rendu toujours en hébreu), pas de consultation le vendredi ni le samedi (chabbat).
+Ici, seulement les données : le remplissage est `app/demo_cabinet.remplir(db)`.
 """
 
 from datetime import date, datetime, timedelta
@@ -289,7 +289,9 @@ RESULTATS = ("כהן", "בדיקות הדם", "לראות אותך כדי להת
 # Ce que dit le médecin dans la transcription (elle parle hébreu, quelle que soit la langue du patient).
 DIALOGUE = {"accueil": "— שלום {prenom}, מה מביא אותך היום?", "diagnostic": "נראה שמדובר ב{diagnostic}.",
             "examen": "נעשה בדיקה.", "prescription": " אני רושמת לך {prescription}."}
-NON_SPECIFIE = "לא צוין"
+NON_SPECIFIE = "לא צוין"  # diagnostic d'un brouillon
+JOURS_FERMES = (4, 5)  # lundi = 0 : pas de consultation ni de rendez-vous le vendredi et le samedi (sauf aujourd'hui)
+LANGUE_LATINE = "en"  # langue d'un patient qui parle en lettres latines, sauf « parle » dans son dossier
 
 # Examen clinique (13.1f2b) : motif → (constatations dites par la médecin, poids mesuré ou None).
 EXAMENS_CLINIQUES = {

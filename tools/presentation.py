@@ -6,8 +6,9 @@ en français, hébreu et anglais.
 
 Démo JETABLE (base temporaire, cabinet de `app/demo_cabinet.py`, IA simulée, horloge à 10 h comme l'aperçu de
 l'interface), pilotée par Chrome ou Edge déjà installés (Playwright). Gratuit : aucun appel à la vraie IA. Les captures
-montrent l'interface dans la langue du PDF (langue du compte changée comme dans les Réglages) ; les données du cabinet
-de démo restent celles d'un cabinet français. La réponse de Jarvis sur sa capture est une illustration (le chat est
+montrent l'interface dans la langue du PDF (langue du compte changée comme dans les Réglages) ; les données sont celles
+du cabinet israélien (étape 13.3, le seul : en hébreu, même dans le PDF en français, comme chez un médecin francophone
+en Israël). La réponse de Jarvis sur sa capture est une illustration (le chat est
 simulé dans la démo). Un PDF dont une page déborde n'est pas construit (`debordements`).
 """
 
@@ -42,29 +43,32 @@ from app.database import SessionLocal
 with SessionLocal() as db:
     demo_cabinet.remplir(db)
 """
+# Patiente des captures (nom de famille dans `app/demo_cabinet_il.py`), la consultation et le document ouverts.
+PATIENTE, CONSULTATION, DOCUMENT = "כהן", "ביקורת סוכרת וחידוש מרשמים", "בדיקות דם"
 # Question et réponse de Jarvis montrées sur la capture, dans la langue du médecin : ce que fait réellement l'outil
 # « résumé avant consultation » sur ce dossier de démo (allergie, maladies, traitements, dernier bilan, suivi). Les
-# valeurs sont citées telles qu'écrites dans le bilan (français), comme Jarvis le fait.
+# valeurs sont citées telles qu'écrites dans le bilan (laboratoire israélien : point décimal), comme Jarvis le fait ;
+# le nom reste écrit comme dans le dossier (`tests/test_presentation.py` le vérifie).
 JARVIS = {
-    "fr": ("Briefe-moi sur Mme Martin avant la consultation",
-           "**Élise Martin, 68 ans**\n"
+    "fr": ("Briefe-moi sur Mme Cohen avant la consultation",
+           "**מרים כהן, 68 ans**\n"
            "- **Allergie : pénicilline** (urticaire en 2015).\n"
-           "- Diabète de type 2 et hypertension : metformine 1000 mg matin et soir, amlodipine 10 mg.\n"
-           "- Dernier bilan (il y a 8 jours) : HbA1c **7,8 %** (normes du laboratoire 4,0 - 6,0), glycémie à jeun "
-           "1,32 g/L.\n"
-           "- Radio du genou droit : gonarthrose. Résultats déjà annoncés par SMS, elle vient pour en parler."),
-    "he": ("תדריך אותי על גב' מרטן לפני הביקור",
-           "**Élise Martin, בת 68**\n"
+           "- Diabète de type 2 et hypertension : Glucophage 850 mg matin et soir, Norvasc 10 mg le matin.\n"
+           "- Dernier bilan (il y a 8 jours) : HbA1c **7.8 %** (normes du laboratoire 4.0 - 6.0), glycémie à jeun "
+           "142 mg/dL.\n"
+           "- Radio du genou droit : arthrose confirmée. Bilan déjà annoncé par SMS, elle vient pour en parler."),
+    "he": ("תדריך אותי על מרים כהן לפני הביקור",
+           "**מרים כהן, בת 68**\n"
            "- **אלרגיה: פניצילין** (סרפדת ב-2015).\n"
-           "- סוכרת סוג 2 ויתר לחץ דם: מטפורמין 1000 מ\"ג בוקר וערב, אמלודיפין 10 מ\"ג.\n"
-           "- בדיקות דם אחרונות (לפני 8 ימים): HbA1c **7,8 %** (טווח המעבדה 4,0 - 6,0), סוכר בצום 1,32 g/L.\n"
-           "- צילום ברך ימין: שחיקת סחוס בברך. התוצאות כבר נמסרו לה ב-SMS, והיא מגיעה לדבר עליהן."),
-    "en": ("Brief me on Mrs Martin before the consultation",
-           "**Élise Martin, 68**\n"
+           "- סוכרת סוג 2 ויתר לחץ דם: Glucophage 850 mg בוקר וערב, Norvasc 10 mg בבוקר.\n"
+           "- בדיקות דם אחרונות (לפני 8 ימים): HbA1c **7.8 %** (טווח המעבדה 4.0 - 6.0), סוכר בצום 142 mg/dL.\n"
+           "- צילום ברך ימין: שחיקת סחוס אושרה. תוצאות הבדיקות כבר נמסרו לה ב-SMS, והיא מגיעה לדבר עליהן."),
+    "en": ("Brief me on Mrs Cohen before the consultation",
+           "**מרים כהן, 68**\n"
            "- **Allergy: penicillin** (hives in 2015).\n"
-           "- Type 2 diabetes and hypertension: metformin 1000 mg morning and evening, amlodipine 10 mg.\n"
-           "- Last blood test (8 days ago): HbA1c **7,8 %** (lab range 4,0 - 6,0), fasting glucose 1,32 g/L.\n"
-           "- Right knee X-ray: knee osteoarthritis. Results already sent by SMS; she is coming to discuss them."),
+           "- Type 2 diabetes and hypertension: Glucophage 850 mg morning and evening, Norvasc 10 mg in the morning.\n"
+           "- Last blood test (8 days ago): HbA1c **7.8 %** (lab range 4.0 - 6.0), fasting glucose 142 mg/dL.\n"
+           "- Right knee X-ray: cartilage wear confirmed. Results already sent by SMS; she is coming to discuss them."),
 }
 # Étape 12.15 : une page dont le contenu sort de la feuille, ou passe sous un élément posé en position absolue (le pied
 # de page, la capture de la couverture), est refusée. Vu en 12.10d : une ligne de plus poussait la capture sur le pied
@@ -167,16 +171,16 @@ def _captures(page, url: str, langue: str) -> None:
     page.wait_for_selector(f"html[lang={langue}] #plist li button")
     capture("accueil")
 
-    page.locator("#plist li button", has_text="MARTIN").first.click()
+    page.locator("#plist li button", has_text=PATIENTE).first.click()
     page.wait_for_selector(historique)
-    page.locator(".clist button", has_text="Contrôle du diabète").first.click()
+    page.locator(".clist button", has_text=CONSULTATION).first.click()
     page.wait_for_selector(".paper")
     # Sans le menu des patients : à gauche en français et en anglais, à droite en hébreu.
     capture("consultation", {"x": 0 if langue == "he" else 270, "y": 60, "width": 1170, "height": 840})
 
-    page.locator("#plist li button", has_text="MARTIN").first.click()
+    page.locator("#plist li button", has_text=PATIENTE).first.click()
     page.wait_for_selector(documents)
-    page.locator(".clist button", has_text="Bilan sanguin").first.click()
+    page.locator(".clist button", has_text=DOCUMENT).first.click()
     page.wait_for_selector(f"dialog.large >> text={textes['docs.valide_le'].split('{date}')[0].strip()}")
     masquer_demo(page, textes["messages.simulation"])
     page.locator("dialog.large").screenshot(path=str(dossier / "document.png"))  # la fenêtre du document
@@ -185,12 +189,12 @@ def _captures(page, url: str, langue: str) -> None:
     page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
                                                                   body=json.dumps({"status": "chat", "reply": reponse,
                                                                                    "action": None})))
-    page.locator("#plist li button", has_text="MARTIN").first.click()
+    page.locator("#plist li button", has_text=PATIENTE).first.click()
     page.wait_for_selector(historique)
     page.locator(".jarvis-fab").click()
     page.fill(".jarvis-input input[type=text]", question)
     page.keyboard.press("Enter")
-    page.wait_for_selector(".jarvis-msgs >> text=Élise Martin")
+    page.wait_for_selector(".jarvis-msgs >> text=מרים כהן")
     masquer_demo(page, textes["messages.simulation"])
     page.locator(".jarvis-msgs").screenshot(path=str(dossier / "jarvis.png"))  # la conversation seule
 

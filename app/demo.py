@@ -1,8 +1,12 @@
-"""Données 100 % synthétiques pour la démo publique. Aucun vrai patient."""
+"""Données 100 % synthétiques pour la démo publique (`DEMO_MODE`). Aucun vrai patient.
+
+Étape 13.3 (produit vendu en Israël seulement) : un cabinet israélien, en hébreu, comme celui que crée l'inscription.
+"""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import pays
 from app.config import get_settings
 from app.llm import PROMPT_VERSION
 from app.models import Consultation, Doctor, Patient, utcnow
@@ -17,30 +21,32 @@ def seed_demo(db: Session) -> None:
     doc = Doctor(
         email=DEMO_EMAIL,
         password_hash=hash_password(get_settings().demo_password),
-        full_name="Démo MedScribe",
-        specialty="Médecine générale",
-        rpps="00000000000",
-        adresse_cabinet="1 place de la Démonstration",
-        code_postal="75001",
-        ville="Paris",
-        telephone="+33100000000",
+        full_name="הדגמה MedScribe",
+        specialty="רפואת המשפחה",
+        numero_licence="00000",
+        adresse_cabinet="כיכר ההדגמה 1",
+        code_postal="6100000",
+        ville="תל אביב-יפו",
+        telephone="+97237654300",
+        langue="he",
     )
+    pays.appliquer(doc, "IL")
     db.add(doc)
     db.flush()
     p1 = Patient(
         doctor_id=doc.id,
-        nom="Exemple",
-        prenom="Camille",
-        telephone="+33600000000",
-        adresse="1 rue de l'Exemple, 75000 Paris",
+        nom="דוגמה",
+        prenom="שירה",
+        telephone="+972547654300",
+        adresse="רחוב הדוגמה 1, תל אביב",
         sexe="F",
-        allergies="Pénicilline (éruption cutanée)",
-        antecedents="Asthme léger",
-        traitements_fond="Salbutamol si besoin",
+        allergies="פניצילין (פריחה בעור)",
+        antecedents="אסתמה קלה",
+        traitements_fond="Ventolin לפי הצורך",
         poids_kg=62,
         taille_cm=168,
     )
-    p2 = Patient(doctor_id=doc.id, nom="Fictif", prenom="Lucas")
+    p2 = Patient(doctor_id=doc.id, nom="בדוי", prenom="יונתן")
     db.add_all([p1, p2])
     db.flush()
     db.add(Consultation(
@@ -49,21 +55,22 @@ def seed_demo(db: Session) -> None:
         status="validated",
         validated_at=utcnow(),
         transcription=(
-            "Bonjour, je tousse depuis trois jours avec un peu de fièvre. "
-            "C'est probablement une bronchite virale, je vous prescris du paracétamol 1 g trois fois par jour."
+            "שלום, אני משתעלת כבר שלושה ימים ויש לי קצת חום. "
+            "נראה שמדובר בברונכיטיס ויראלית, אני רושמת לך Acamol 500 mg, שתי טבליות שלוש פעמים ביום."
         ),
         compte_rendu={
-            "motif_consultation": "Toux depuis trois jours avec fièvre",
-            "symptomes": ["Toux", "Fièvre"],
-            "diagnostic_presume": "Bronchite virale probable",
+            "motif_consultation": "שיעול מזה שלושה ימים עם חום",
+            "symptomes": ["שיעול", "חום"],
+            "diagnostic_presume": "ברונכיטיס ויראלית אפשרית",
         },
         ordonnance={
-            "medicaments": [{"nom": "Paracétamol 1 g", "posologie": "3 fois par jour"}],
+            "medicaments": [{"nom": "Acamol 500 mg", "posologie": "2 טבליות 3 פעמים ביום"}],
             "examens_a_realiser": [],
-            "recommandations_generales": "Repos, hydratation.",
+            "recommandations_generales": "מנוחה ושתייה מרובה.",
         },
         warnings=[],
         model="demo",
         prompt_version=PROMPT_VERSION,
+        langue_source="he",
     ))
     db.commit()

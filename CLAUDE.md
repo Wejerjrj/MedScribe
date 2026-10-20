@@ -206,11 +206,12 @@ Ce que fait l'application, et où :
   (`status: "confirmation"`, gérée par `askConfirmation` dans `app.js`).
 - **Front** (`static/app.js`, un seul fichier) : routeur sur `location.hash` (`route()`), menu des patients à gauche,
   puce du compte en haut à droite, `viewAccueil`, `viewAgenda`, fiche patient, consultation, panneau Jarvis.
-- **Cabinets de démo** (étapes 12.1 et 12.15c, IA simulée) : `demo_cabinet.remplir(db, pays)` ; « FR » (par défaut :
-  tests, PDF de vente en français) = Dr Vasseur à Paris ; « IL » = Dr נועה ברק à Tel-Aviv, tout en hébreu, données
-  dans `app/demo_cabinet_il.py` (ת״ז valides, caisses, +972, médicaments du registre israélien, pas de rendez-vous
-  vendredi et samedi). Ce qui les distingue est dans `Cabinet` ; le remplissage est commun. `tools.demo` (12.15d)
-  ouvre le cabinet israélien (`--pays FR` : Paris) et recrée une `demo.db` qui contient le cabinet d'un autre pays.
+- **Cabinet de démo** (étapes 12.1, 12.15c et 13.3, IA simulée) : UN seul, israélien (le cabinet de Paris est
+  supprimé) : Dr נועה ברק à Tel-Aviv, tout en hébreu ; données dans `app/demo_cabinet_il.py` (ת״ז valides, caisses,
+  +972, médicaments du registre israélien, pas de rendez-vous vendredi et samedi), remplissage par
+  `demo_cabinet.remplir(db)`. `tools.demo` l'ouvre et recrée une ancienne `demo.db` de Paris (reconnue à la ville du
+  compte de démo) ; `tools.presentation` y prend les captures des 3 PDF de vente (patiente `PATIENTE` = כהן מרים).
+  Démo publique (`DEMO_MODE`, `app/demo.py`) : petit cabinet israélien, 2 patients.
 - **Tests** : `tests/conftest.py` (faux serveur Claude `claude`, `make_doctor`, `PROFIL`, `TEXTE`, `texte_systeme`),
   Front : ne jamais passer `x && h(...)` ni `cond ? h(...) : null` directement à `append()` du navigateur (il écrit
   « null ») : le mettre dans un `h()` (qui ignore null) ; `tests/test_affichage_null.py` le vérifie.
@@ -288,7 +289,7 @@ python -m evals.ecoute_eval [--modele claude-haiku-5-5]  # écoute en direct : n
 python -m evals.ecoute_eval --son --sans-ia [--whisper <modèle>]  # vrai son → vrai Whisper, sans Claude (gratuit, lent)
 python -m evals.ecoute_eval --comparer                    # modèles de Whisper côte à côte (evals/ecoute_son_comparaison.md)
 python -m app.modeles                                   # télécharge les modèles de Whisper (~3 Go, une fois)
-python -m tools.demo [--reset] [--pays FR]              # démo complète du cabinet israélien (demo.db, IA simulée, :8001)
+python -m tools.demo [--reset]                          # démo complète du cabinet israélien (demo.db, IA simulée, :8001)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.
 

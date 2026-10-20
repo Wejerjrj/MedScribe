@@ -3,6 +3,7 @@ propriétaire l'envoie à des médecins : il ne doit promettre que ce qui existe
 apparaître que dans « En préparation ». Les trois langues disent la même chose, et aucune page ne déborde."""
 
 import re
+from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -138,6 +139,27 @@ def test_translations_say_the_same_thing_as_the_french(langue):
     assert "Zikaron" in texte and "Zikaron" not in bientot and "Jarvis" in texte
     assert "ת״ז" in texte and "קופת חולים" in texte
     assert f'lang="{langue}"' in html and ('dir="rtl"' in html) == (langue == "he")
+
+
+@pytest.mark.parametrize("langue", LANGUES)
+def test_jarvis_illustration_tells_the_israeli_demo_record(langue):
+    """Étape 13.3 : les captures sont prises dans le cabinet israélien (le seul) ; la réponse de Jarvis montrée sur la
+    capture dit ce qu'il y a VRAIMENT dans le dossier de démo : nom, allergie, traitements, valeurs du dernier bilan
+    telles qu'écrites par le laboratoire."""
+    from app import demo_cabinet_il as israel
+    from tools.presentation import JARVIS, PATIENTE
+
+    patiente = next(p for p in israel.PATIENTS if p["nom"] == PATIENTE)
+    question, reponse = JARVIS[langue]
+    assert f"{patiente['prenom']} {patiente['nom']}" in reponse
+    bilan = next(d for d in israel.documents(datetime.now()) if d["patient"] == PATIENTE)
+    hba1c, glycemie = bilan["analyse"]["resultats"][:2]
+    assert f"{hba1c['valeur']} {hba1c['unite']}" in reponse and hba1c["normes"] in reponse
+    assert f"{glycemie['valeur']} {glycemie['unite']}" in reponse
+    for medicament in ("Glucophage 850 mg", "Norvasc 10 mg"):
+        assert medicament in patiente["traitements"] and medicament in reponse
+    assert "2015" in patiente["allergies"] and "2015" in reponse
+    assert not [mot for mot in ("Martin", "Élise", "metformine", "1,32") if mot in question + reponse]
 
 
 @pytest.mark.parametrize("langue", LANGUES)

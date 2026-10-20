@@ -380,7 +380,10 @@ def test_demo_mode_seeds_a_fictional_account(client, monkeypatch):
     token = client.post("/api/auth/login", data={"username": cfg["demo_email"], "password": cfg["demo_password"]}).json()
     h = {"Authorization": f"Bearer {token['access_token']}"}
     patients = client.get("/api/patients", headers=h).json()
-    assert {p["nom"] for p in patients} == {"Exemple", "Fictif"}
+    assert {p["nom"] for p in patients} == {"דוגמה", "בדוי"}  # étape 13.3 : un cabinet israélien, en hébreu
+    me = client.get("/api/auth/me", headers=h).json()
+    assert (me["pays"], me["fuseau"], me["langue"]) == ("IL", "Asia/Jerusalem", "he")
+    assert me["numero_licence"] and len(me["code_postal"]) == 7 and me["telephone"].startswith("+972")
 
 
 # ---------- Verrouillage du compte (force brute) ----------

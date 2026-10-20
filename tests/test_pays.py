@@ -89,7 +89,7 @@ def test_practice_phone_without_country_is_read_in_the_practice_country(client):
 
 
 def test_accounts_created_before_keep_france(client):
-    """Les comptes d'avant 12.8 (et la démo, un cabinet parisien) restent en France."""
+    """Les comptes d'avant 12.8 restent en France (jusqu'à 13.5d, qui les passe en Israël)."""
     with SessionLocal() as db:
         d = Doctor(email="ancien@example.com", password_hash="-", full_name="Ancien Compte")
         db.add(d)

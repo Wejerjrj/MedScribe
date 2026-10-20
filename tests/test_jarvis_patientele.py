@@ -129,3 +129,75 @@ def test_results_are_capped(client, auth, claude, monkeypatch):
 def test_search_is_traced(client, auth, claude, cabinet):
     rechercher(client, auth, claude, terme="asthme")
     assert "jarvis_recherche_patientele" in [a["action"] for a in journal(client, auth)]
+
+
+# ---------- Étape 13.6a2b : un médicament se cherche aussi par sa molécule ----------
+# Défaut vu en 13.6a2 : « sous metformine » (molécule dite en français) ne trouvait pas les dossiers du registre
+# israélien qui disent « Metformin » ; un médecin francophone en Israël oubliait de vrais patients.
+
+@pytest.mark.parametrize(("nom", "molecules"), [
+    ("metformine", {"metformin"}),  # molécule en français → nom du registre
+    ("Metformin", {"metformin"}),
+    ("Glucophage XR 1000 mg", {"metformin"}),  # marque du registre
+    ("מטפורמין טבע", {"metformin"}),  # nom hébreu du registre
+    ("ibuprofène", {"ibuprofen"}),
+    ("Acamol", {"paracetamol"}),
+    ("acide acétylsalicylique", {"acetylsalicylic acid"}),
+    ("aspirine", {"acetylsalicylic acid"}),  # molécule passée par la liste française figée
+    ("Doliprane 1 g", {"paracetamol"}),  # marque française
+    ("Augmentin", {"amoxicillin", "clavulanic acid"}),
+    ("diabète", set()), ("asthme", set()), ("sous", set()), ("matin", set()), ("", set()),  # pas des médicaments
+])
+def test_molecules_of_a_drug_name_said_any_way(nom, molecules):
+    from app.routers.medicaments import molecules_du_nom
+
+    assert molecules_du_nom(nom) == molecules
+
+
+@pytest.mark.parametrize(("texte", "terme", "attendu"), [
+    ("Metformin 1000 mg matin et soir", "metformine", True),
+    ("Diabète ; Metformine 850 mg x2", "Metformin", True),  # ancien dossier écrit en français
+    ("Glucophage XR 500 mg le soir", "metformine", True),
+    ("Acamol si douleur, Cartia 100 mg", "aspirine", True),  # milieu du texte
+    ("Augmentin 875 mg", "amoxicilline", True),  # contient l'amoxicilline
+    ("Moxypen 500 mg", "Augmentin", False),  # amoxicilline seule : pas tout l'Augmentin
+    ("Metformin 1000 mg matin et soir", "diabète", False),  # jamais une maladie déduite d'un traitement
+    ("Nurofen 400 mg", "paracétamol", False),
+])
+def test_text_cites_a_drug_containing_the_molecules(texte, terme, attendu):
+    from app.routers.medicaments import contient_molecules, molecules_du_nom
+
+    assert contient_molecules(texte, molecules_du_nom(terme)) is attendu
+
+
+@pytest.fixture
+def cabinet_israelien(client, auth, fake_llm) -> dict:
+    ids = {
+        "eitan": creer(client, auth, "Mizrahi", "Eitan", traitements_fond="Metformin 1000 mg matin et soir"),
+        "michal": creer(client, auth, "Peretz", "Michal", traitements_fond="מטפורמין טבע 850 מ\"ג"),
+        "rivka": creer(client, auth, "Levi", "Rivka"),
+        "dov": creer(client, auth, "Biton", "Dov", antecedents="Diabète de type 2"),
+        "liat": creer(client, auth, "Azoulay", "Liat", traitements_fond="Moxypen 500 mg"),
+    }
+    consultation(client, auth, ids["rivka"], "Rivka Levi", il_y_a_jours=200,
+                 medicaments=[{"nom": "Glucophage XR 500 mg", "posologie": "1 le soir"}])
+    return ids
+
+
+def test_search_a_french_molecule_finds_registry_names(client, auth, claude, cabinet_israelien):
+    texte, r = rechercher(client, auth, claude, terme="metformine", champ="traitements")
+    assert "Eitan MIZRAHI" in texte and "Michal PERETZ" in texte and "Rivka LEVI" in texte
+    assert "Dov BITON" not in texte and "Liat AZOULAY" not in texte
+    assert "Metformin" in texte  # Claude sait pourquoi « Glucophage » sort pour « metformine »
+    assert sorted(p["id"] for p in r["payload"]["patients"]) == sorted(
+        cabinet_israelien[k] for k in ("eitan", "michal", "rivka"))
+
+
+def test_search_a_registry_name_finds_a_record_written_in_french(client, auth, claude, cabinet):
+    texte, _ = rechercher(client, auth, claude, terme="Metformin", champ="traitements")
+    assert "Paul MARTIN" in texte and "Marie DURAND" in texte and "Zoé ROUX" not in texte  # brouillon ignoré
+
+
+def test_a_disease_is_never_found_through_a_treatment(client, auth, claude, cabinet_israelien):
+    texte, _ = rechercher(client, auth, claude, terme="diabète")
+    assert "Dov BITON" in texte and "Eitan MIZRAHI" not in texte and "Rivka LEVI" not in texte

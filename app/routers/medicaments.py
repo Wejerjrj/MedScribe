@@ -1,3 +1,4 @@
+import functools
 import logging
 import os
 import re
@@ -214,6 +215,39 @@ def _cle_dans(cle: str, b: Base) -> str | None:
     if cle.endswith("ic acid"):
         candidates.append(f"acide {cle[:-6]}que")
     return next((c for c in candidates if c in b.noms_molecules), None)
+
+
+@functools.lru_cache(maxsize=8192)  # la recherche dans la patientèle repasse les mêmes morceaux de texte
+def molecules_du_nom(nom: str) -> frozenset[str]:
+    """Étape 13.6a2b : molécules (clés du registre : « metformin ») d'un médicament nommé de n'importe quelle façon :
+    nom du registre (« Metformin », « Glucophage », « מטפורמין »), molécule dite en français (« metformine »,
+    « acide acétylsalicylique ») ou marque d'un autre pays (« Doliprane », « aspirine »). Vide si ce n'est pas un
+    médicament reconnu (« diabète »), ou si une de ses molécules manque au registre."""
+    if _debut_reconnu(nom, REGISTRE) is not None:
+        return frozenset(substances(nom))
+    mots = _mots_du_nom(nom)
+    for i in range(len(mots), 0, -1):  # le plus long d'abord : « acide acetylsalicylique », pas « acide »
+        if i == 1 and (mots[0] in MOTS_GENERIQUES or len(mots[0]) < 3):
+            break
+        if cle := _cle_dans(" ".join(mots[:i]), REGISTRE):
+            return frozenset({cle})
+    for autre in ETRANGERES.values():
+        if _debut_reconnu(nom, autre) is not None:
+            cles = [_cle_dans(cle, REGISTRE) for cle in substances(nom, autre)]
+            return frozenset(cles) if cles and None not in cles else frozenset()
+    return frozenset()
+
+
+def contient_molecules(texte: str | None, molecules: frozenset[str]) -> bool:
+    """Le texte cite-t-il un médicament qui contient TOUTES ces molécules, où qu'il soit dans le texte et quel que
+    soit son nom ? « Acamol si douleur, Cartia 100 mg » cite l'acide acétylsalicylique (Cartia) ; « Moxypen » ne
+    cite pas tout l'Augmentin (amoxicilline sans acide clavulanique)."""
+    if not molecules or not texte:
+        return False
+    mots = re.sub(r"[\W_]+", " ", _GERESH.sub("", _norm(texte))).split()
+    # 4 mots suffisent pour le plus long nom de molécule utile (« acide acetylsalicylique ») ; un chiffre l'arrête.
+    return any(not mot[0].isdigit() and molecules <= molecules_du_nom(" ".join(mots[i:i + 4]))
+               for i, mot in enumerate(mots))
 
 
 def marque_etrangere(nom: str) -> MarqueEtrangere | None:

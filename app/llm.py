@@ -21,7 +21,14 @@ from app.config import FUSEAU, get_settings
 from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
 from app.langues import LANGUE_DEFAUT, LANGUES, NOMS_EN_ANGLAIS, NOMS_POUR_JARVIS
-from app.routers.medicaments import est_medicament_valide, marque_etrangere, marques_entendues
+from app.routers.medicaments import (
+    contient_molecules,
+    est_medicament_valide,
+    marque_etrangere,
+    marques_entendues,
+    molecules_du_nom,
+    nom_molecule,
+)
 from app.schemas import (
     RESULTATS_MAX,
     TYPES_DOCUMENT,
@@ -79,7 +86,9 @@ JARVIS_TOOLS = [
            "dossiers permanents, les consultations validées et les documents reçus validés (accents et majuscules "
            "ignorés) ; renvoie les patients trouvés et où le terme "
            "figure. Recherche textuelle : un mot court et distinctif marche le mieux (« metformine », « diabète », "
-           "« pénicilline ») ; ne déduis jamais une maladie d'un traitement. Donne un terme, une durée, ou les deux.",
+           "« pénicilline ») ; un médicament est aussi trouvé sous tout nom de même molécule (« metformine » trouve "
+           "Metformin et Glucophage). Ne déduis jamais une maladie d'un traitement. Donne un terme, une durée, ou "
+           "les deux.",
            {"terme": {"type": "string",
                       "description": "Mot à chercher (médicament, maladie, allergie...) ; chaîne vide pour ne "
                                      "chercher que par durée sans visite."},
@@ -1618,11 +1627,13 @@ def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatO
                     and (derniere[p.id] if derniere[p.id].tzinfo else derniere[p.id].replace(tzinfo=UTC)) < limite]
 
     trouves: dict[int, list[str]] = {}
+    # Étape 13.6a2b : un médicament se cherche aussi par ses molécules (« metformine » → Metformin, Glucophage).
+    molecules = molecules_du_nom(terme)
     if _norm(terme):
         cherche = f" {_norm(terme)} "
 
         def contient(texte) -> bool:
-            return bool(texte) and cherche.strip() in f" {_norm(texte)} "
+            return bool(texte) and (cherche.strip() in f" {_norm(texte)} " or contient_molecules(texte, molecules))
 
         for p in patients:
             for champ, libelle in (("allergies", "allergies"), ("antecedents", "antécédents"),
@@ -1662,7 +1673,8 @@ def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatO
     audit.log(db, doctor_id, "jarvis_recherche_patientele", "patient")
     db.commit()
 
-    criteres = " et ".join(filter(None, [f"« {terme} » ({args.get('champ') or 'tout'})" if _norm(terme) else "",
+    meme = ", même molécule : " + " + ".join(sorted(nom_molecule(m) for m in molecules)) if molecules else ""
+    criteres = " et ".join(filter(None, [f"« {terme} » ({args.get('champ') or 'tout'}{meme})" if _norm(terme) else "",
                                          f"pas de consultation validée depuis {jours} jours" if jours else ""]))
     if not patients:
         return _ResultatOutil(f"Aucun patient trouvé pour : {criteres}.")

@@ -313,11 +313,12 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
   (faux serveur Claude : fixture `claude` de `tests/conftest.py`).
 - Toute modification du prompt d'extraction → incrémenter `PROMPT_VERSION` puis re-mesurer.
 - **PDF de vente** (`docs/presentation/presentation_{fr,he,en}.html` + `presentation.css` →
-  `python -m tools.presentation [fr|he|en]`, étapes 12.3 et 12.15) : à chaque étape qui change ce que voit ou fait le
-  médecin, mettre à jour **les trois langues** (le propriétaire les envoie aux médecins ; un test exige le même plan
-  et les mêmes listes). N'y écrire que ce qui est vrai ; une fonction terminée passe de « En préparation » à sa
-  section (et de `PAS_ENCORE` dans `tests/test_presentation.py`), puis reconstruire les PDF. Une page qui déborde
-  (sous le pied de page, hors de la feuille, image introuvable) est refusée à la construction et par les tests.
+  `python -m tools.presentation [fr|he|en]`, étapes 12.3 et 12.15) : **GELÉS jusqu'à 12.15e** (décision du
+  propriétaire, 20/10 : « finir le projet et après construire le PDF de vente », trop de changements d'ici là). Ne
+  plus les modifier ni les reconstruire à chaque étape ; ne pas réparer `tools.presentation` s'il casse, ni ses
+  tests liés aux données de la démo : tout est refait en une fois en 12.15e. Ils décrivent encore l'ancien produit
+  (France comprise) : à ne pas envoyer aux médecins d'ici là. En 12.15e : les trois langues, n'y écrire que ce qui
+  est vrai, même plan et mêmes listes (test), une page qui déborde est refusée à la construction et par les tests.
 - Nouvelle colonne → migration Alembic écrite à la main, testée en montée/descente + `alembic check` sur une base
   jetable, puis appliquée à la base locale (`alembic upgrade head`).
 - Front : `tests/test_frontend.py` vérifie la syntaxe d'`app.js` ; **après toute modification de l'interface, lancer

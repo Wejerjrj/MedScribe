@@ -685,7 +685,11 @@ en français d'abord, puis hébreu, avec un prix ; rien de faux sur l'avocat) ·
     → jeudi 15. Suite complète : **1749 tests** verts. La `demo.db` déjà créée garde l'ancienne date : « Remettre la
     démo à zéro.bat » la refait.
   - [ ] **12.15e PDF de vente en hébreu et en anglais** (→ faite APRÈS la phase 13, voir sa fin) : captures prises dans le cabinet israélien, réponse de
-    Jarvis de la capture réécrite pour une patiente israélienne, PDF reconstruits et regardés.
+    Jarvis de la capture réécrite pour une patiente israélienne, PDF reconstruits et regardés (captures + Jarvis déjà
+    faits en 13.3). **PDF gelés jusque-là** (propriétaire, 20/10 : « finir le projet et après construire le PDF de
+    vente ») : aucune mise à jour étape par étape ; en 12.15e, TOUT ce qui a changé depuis 12.15 est décrit en une
+    fois (écoute en direct d'1 h, examen clinique, Israël seulement, sécurité de la phase 14…), `tools.presentation`
+    et ses tests réparés s'ils ont cassé entre-temps.
 - [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** (demande du propriétaire, 18/10/2026 :
   « repasser le projet entier et faire en sorte qu'il possède une architecture solide et parfaite, qu'aucun fichier ou
   fonction ne soit en trop, qu'aucune chose n'ait un algorithme lent ou un algorithme qui pompe l'espace… je veux que

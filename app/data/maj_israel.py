@@ -18,6 +18,7 @@ liste (sinon tous les médicaments seraient signalés comme inventés).
 
 import argparse
 import json
+import re
 import sys
 import urllib.request
 from datetime import date
@@ -25,6 +26,7 @@ from pathlib import Path
 
 URL_REGISTRE = "https://registries.health.gov.il/api/Medicines/GetMedicines"
 CIBLE = Path(__file__).parent / "medicaments_il.txt"
+CIBLE_MARQUES = Path(__file__).parent / "medicaments_il_marques.txt"  # marque hébraïque → latine (13.1f3b)
 SEPARATEUR = " + "  # entre les substances d'un médicament, dans la liste écrite (comme la liste française)
 MINIMUM_NOMS = 5000  # le registre donne ~4 900 médicaments humains, soit ~11 000 noms : en dessous, suspect
 OUI = "כן"  # « oui » dans les champs du registre (veterinaryUse, canceled)
@@ -63,6 +65,33 @@ def extraire_compositions(contenu: bytes, aujourdhui: date | None = None) -> dic
         for substance in substances:
             compositions[substance] = {substance}
     return {nom: sorted(s) for nom, s in sorted(compositions.items()) if s}
+
+
+# Lettres latines par lesquelles peut commencer la transcription d'une marque qui commence par cette lettre hébraïque.
+PREMIERES_LETTRES = {"א": "AEIOUY", "ע": "AEIOUY", "ב": "BV", "ג": "GJ", "ד": "D", "ה": "HAEIOU", "ו": "VWOU",
+                     "ז": "ZJ", "ח": "HCK", "ט": "T", "י": "YIJE", "כ": "KCH", "ל": "L", "מ": "M", "נ": "N", "ס": "SCX",
+                     "פ": "PF", "צ": "TZCS", "ק": "KQC", "ר": "R", "ש": "SC", "ת": "T"}
+
+
+def _premier_mot(nom: str, lettres: str) -> str:
+    """Marque = premier mot du nom (« PROMNIX 0.4 » → « PROMNIX », « פרומניקס 0.4 » → « פרומניקס »), sans ® ni
+    ponctuation ; vide s'il n'est pas fait de ces lettres (au moins 3)."""
+    mot = (_propre(nom).replace("®", " ").split() or [""])[0]
+    return mot if re.fullmatch(f"[{lettres}]{{3,}}", mot) else ""
+
+
+def extraire_marques(contenu: bytes, aujourdhui: date | None = None) -> dict[str, str]:
+    """Marque hébraïque → la même marque en lettres latines, lue sur chaque fiche du registre (étape 13.1f3b :
+    « פרומניקס » était écrit « Promenix » au lieu de PROMNIX). Une marque hébraïque portée par deux marques latines
+    différentes est ambiguë : jamais devinée."""
+    paires: dict[str, set[str]] = {}
+    for fiche in _fiches_gardees(contenu, aujourdhui or date.today()):
+        hebreu = _premier_mot(fiche.get("tradeNameHeb"), "א-ת'\"׳״")
+        latin = _premier_mot(fiche.get("tradeName"), "A-Za-z")
+        # Même son au début, sinon les mots ne sont pas dans le même ordre (« חמצן רפואי » / « MEDICAL OXYGEN »).
+        if hebreu and latin and latin[0].upper() in PREMIERES_LETTRES.get(hebreu[0], ""):
+            paires.setdefault(hebreu, set()).add(latin.title())
+    return {h: latins.pop() for h, latins in sorted(paires.items()) if len(latins) == 1}
 
 
 def extraire_noms(contenu: bytes, aujourdhui: date | None = None) -> list[str]:
@@ -109,6 +138,17 @@ def ecrire(noms: list[str], cible: Path = CIBLE, compositions: dict[str, list[st
     temporaire.replace(cible)  # remplacement atomique : jamais de liste à moitié écrite
 
 
+def ecrire_marques(marques: dict[str, str], cible: Path = CIBLE_MARQUES) -> None:
+    """Une ligne par marque : le nom hébreu, une tabulation, le même nom en lettres latines."""
+    entete = (f"# Source : registre des médicaments du ministère de la Santé israélien, {URL_REGISTRE}\n"
+              f"# Marque hébraïque -> la même marque en lettres latines (nom anglais de la même fiche), mise à jour "
+              f"le {date.today():%d/%m/%Y} ({len(marques)} marques ; ambiguës retirées).\n"
+              "# Généré par : python -m app.data.maj_israel (ne pas modifier à la main)\n")
+    temporaire = cible.with_suffix(".tmp")
+    temporaire.write_text(entete + "".join(f"{h}\t{latin}\n" for h, latin in marques.items()), encoding="utf-8")
+    temporaire.replace(cible)
+
+
 def telecharger() -> bytes:
     requete = urllib.request.Request(  # noqa: S310 (adresse officielle fixe)
         URL_REGISTRE, data=json.dumps(DEMANDE).encode(), method="POST",
@@ -129,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     compositions = extraire_compositions(contenu)
     ecrire(noms, CIBLE, compositions)
+    ecrire_marques(extraire_marques(contenu))
     print(f"{len(noms)} noms écrits dans {CIBLE} ({len(compositions)} avec leurs substances)")
     return 0
 

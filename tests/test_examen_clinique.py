@@ -54,7 +54,7 @@ def test_measures_keep_the_bounds_of_the_patient_record(mesures):
 
 
 def test_prompt_asks_for_the_exam_and_todays_measures():
-    assert llm.PROMPT_VERSION == "v3.15"
+    assert llm.PROMPT_VERSION == "v3.16"
     p = llm.build_system_prompt(None, "fr", "IL")
     assert '"examen_clinique"' in p and '"mesures"' in p and "champ \"examen_clinique\"" in p
     assert "today" in p.split('"mesures"')[1][:400].lower()  # un poids d'il y a un mois ne va pas au dossier

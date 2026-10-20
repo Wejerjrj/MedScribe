@@ -22,7 +22,7 @@ from app.i18n import langue_courante
 from app.i18n import t as traduire  # « t » sert déjà de variable de boucle ici
 from app.langues import LANGUE_DEFAUT, LANGUES, NOMS_EN_ANGLAIS, NOMS_POUR_JARVIS
 from app.pays import PAYS
-from app.routers.medicaments import est_medicament_valide, marque_etrangere, nom_molecule, substances
+from app.routers.medicaments import est_medicament_valide, marque_etrangere, marques_entendues, nom_molecule, substances
 from app.schemas import (
     RESULTATS_MAX,
     TYPES_DOCUMENT,
@@ -318,7 +318,7 @@ def _arguments_invalides(nom: str, args, schemas: dict | None = None) -> str | N
 
 log = logging.getLogger("medscribe.llm")
 
-PROMPT_VERSION = "v3.15"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.16"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
 STUB_MODEL = "stub"
 
 # Mots donnés à Whisper avant chaque passage, dans la langue où il est transcrit (étape 13.1f1e3 ; avant : en hébreu
@@ -521,7 +521,21 @@ ISRAELI PRACTICE: DRUG NAMES
   "Optalgin", "Moxypen", "Augmentin") or, if only the molecule was said, its English international name
   ("Paracetamol", "Amoxicillin", "Ibuprofen"). Do this even when the report is written in Hebrew, French or another
   language, and even when the drug was said in Hebrew. Never translate a brand into a molecule or the reverse.
+- After the transcription you may receive "ISRAELI REGISTRY BRANDS HEARD IN HEBREW": registry brands whose Hebrew
+  name appears in the transcription, with their exact Latin spelling from the registry. When one of these drugs goes
+  in "medicaments", write it with exactly that Latin name (then its dose). Some entries may be ordinary Hebrew words
+  that are not drugs here: ignore them. This list never adds a drug: only what the doctor prescribes is written.
 """
+
+
+def bloc_marques_entendues(transcription: str, pays: str) -> str:
+    """Étape 13.1f3b : les marques du registre dites en hébreu, avec leur orthographe latine exacte (« פרומניקס » était
+    écrit « Promenix » par Haiku et Opus). Après la transcription : il change à chaque consultation."""
+    paires = marques_entendues(transcription) if pays == "IL" else []
+    if not paires:
+        return ""
+    return "\n\nISRAELI REGISTRY BRANDS HEARD IN HEBREW (exact Latin spelling): " + "; ".join(
+        f"{hebreu} = {latin}" for hebreu, latin in paires)
 
 
 class LLMExtraction(BaseModel):
@@ -842,7 +856,8 @@ def _generate_json_claude(transcription: str, preferences: str | None = None,
                 "format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA},
             },
             system=build_system_prompt(preferences, langue, pays),
-            messages=[{"role": "user", "content": f"Transcription:\n{transcription}"}],
+            messages=[{"role": "user", "content": f"Transcription:\n{transcription}"
+                                                  + bloc_marques_entendues(transcription, pays)}],
         )
         usage["input_tokens"] += resp.usage.input_tokens
         usage["output_tokens"] += resp.usage.output_tokens  # réflexion incluse

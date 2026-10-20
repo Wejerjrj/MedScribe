@@ -210,6 +210,13 @@ def test_points_are_grouped_by_topic_so_one_hour_fits(monkeypatch):
     assert "cache_control" not in contenu[-1] and "cache_control" in contenu[-2]
 
 
+def test_notes_have_room_to_think_on_a_long_consultation():
+    """13.1f3b : sur l'heure en hébreu, Haiku a été coupé deux fois à 8 000 jetons (réflexion comprise, points plus
+    longs depuis 13.1f2c) : 5 min sans notes nouvelles. Seuls les jetons utilisés sont payés ; sans envoi en continu,
+    le SDK refuse plus de ~21 000."""
+    assert 16000 <= notes.requete(["parole1"], [], "fr")["max_tokens"] <= 21000
+
+
 def test_model_override_reaches_the_api(claude):
     claude.replies.append(text_reply("ok"))
     llm._ask_claude(model="claude-haiku-5-5", max_tokens=10, messages=[{"role": "user", "content": "x"}])

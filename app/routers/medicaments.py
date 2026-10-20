@@ -111,6 +111,54 @@ def base(pays: str | None) -> Base:
     return BASES.get(pays or PAYS_PAR_DEFAUT, BASES[PAYS_PAR_DEFAUT])
 
 
+# Marques hébraïques du registre → leur forme latine (étape 13.1f3b, `python -m app.data.maj_israel`).
+FICHIER_MARQUES = os.path.join(DOSSIER_DATA, "medicaments_il_marques.txt")
+MARQUE_MIN = 5  # lettres : « שלוש » (trois), « טבע », « אלה » sont des mots courants qui commencent aussi des marques
+_LIAISON = "ובהלמשכ"  # lettres collées devant un mot hébreu (« ופרומניקס » = « et Promnix »), comme llm
+_marques: dict[str, str] | None = None
+
+
+def lire_marques(chemin) -> dict[str, str]:
+    marques = {}
+    with open(chemin, encoding="utf-8") as f:
+        for ligne in f:
+            if ligne.strip() and not ligne.startswith("#") and "\t" in ligne:
+                hebreu, latin = ligne.rstrip("\n").split("\t", 1)
+                marques[hebreu] = latin
+    return marques
+
+
+def marques_hebreu() -> dict[str, str]:
+    """Seulement les noms latins que la base israélienne reconnaît : ceux que l'alerte du brouillon acceptera."""
+    global _marques
+    if _marques is None:
+        lues = lire_marques(FICHIER_MARQUES) if os.path.exists(FICHIER_MARQUES) else {}
+        _marques = {h: latin for h, latin in lues.items() if est_medicament_valide(latin, "IL")}
+    return _marques
+
+
+def _cle_hebreu(mot: str) -> str:
+    return re.sub(r"[^א-ת]", "", _GERESH.sub("", _norm(mot)))
+
+
+def marques_entendues(texte: str) -> list[tuple[str, str]]:
+    """Marques du registre dites en hébreu dans ce texte, dans l'ordre, une fois chacune : (nom hébreu, nom latin).
+    Jusqu'à 3 lettres de liaison tolérées devant (« ופרומניקס »)."""
+    index = {_cle_hebreu(h): (h, latin) for h, latin in marques_hebreu().items()}
+    vues: list[tuple[str, str]] = []
+    for mot in re.findall(r"[א-ת'\"׳״]+", texte or ""):
+        cle = _cle_hebreu(mot)
+        for i in range(min(4, len(cle))):
+            if i and cle[i - 1] not in _LIAISON:
+                break
+            trouvee = index.get(cle[i:]) if len(cle) - i >= MARQUE_MIN else None
+            if trouvee:
+                if trouvee not in vues:
+                    vues.append(trouvee)
+                break
+    return vues
+
+
 def est_medicament_valide(nom: str, pays: str | None = PAYS_PAR_DEFAUT) -> bool:
     """Le médicament existe-t-il dans la base officielle du pays du cabinet ? Sert à signaler les médicaments inventés
     par l'IA (et, en Israël, un médicament qui n'y est pas vendu : « Doliprane »).

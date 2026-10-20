@@ -189,7 +189,7 @@ def test_extraction_prompt_asks_for_israeli_registry_names_in_an_israeli_practic
     france = llm.build_system_prompt(None, "fr", "FR")
     assert "Israeli Ministry of Health" not in france
     assert llm.build_system_prompt(None, "fr") == france  # France par défaut (évals, anciens appels)
-    assert llm.PROMPT_VERSION == "v3.15"
+    assert llm.PROMPT_VERSION == "v3.16"
 
 
 SORTIE = {

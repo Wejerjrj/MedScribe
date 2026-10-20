@@ -33,7 +33,7 @@ CATEGORIES = ("motif", "symptome", "antecedent", "medicament", "allergie", "exam
 TEXTE_MAX = 300  # caractères d'un point
 CITATION_MAX = 300  # une citation plus longue n'est pas « une courte phrase » : point jeté
 NOTES_MAX = 150  # points par consultation : au-delà, plus d'appel (coût borné) ; 1 h ≈ 22 appels (13.1f2c)
-MAX_TOKENS = 8000  # réflexion comprise ; la réponse ne contient que les nouveaux points
+MAX_TOKENS = 16000  # réflexion comprise (8 000 coupaient Haiku sur l'heure en hébreu, 13.1f3b) ; sans continu : ≤ ~21 000
 
 # IA simulée (démo, étape 13.1d2) : un point par paquet reçu, appuyé sur le texte que la démo donnera à la fin.
 NOTES_DEMO = (("motif", "serveur.note_demo_motif", "se plaint de maux de tête"),

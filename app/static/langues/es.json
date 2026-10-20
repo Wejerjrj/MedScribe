@@ -670,6 +670,7 @@
   "serveur.document_valide": "Este documento está validado: forma parte del historial médico y ya no puede modificarse ni eliminarse.",
   "serveur.document_consignes": "🚨 Este documento contiene un texto dirigido a una IA: puede haber sido manipulado. La IA no le ha obedecido; compruebe todo su contenido y su procedencia antes de validar.",
   "serveur.document_autre_patient": "Atención: el documento parece corresponder a «{nom}», no a este paciente. Compruébelo antes de validar.",
+  "serveur.document_autre_tz": "Atención: el documento lleva el número de identidad (ת״ז) {tz}, que no es el de este paciente. Compruébelo antes de validar.",
   "serveur.document_sans_nom": "No se ha encontrado el nombre del paciente en el documento: compruebe que realmente le corresponde.",
   "serveur.document_scanne": "Documento escaneado (imagen): los valores no se han podido comprobar automáticamente. Compare cada uno con el PDF.",
   "serveur.document_valeur_introuvable": "{nom}: el valor «{valeur}» no aparece en el documento. Compruébelo en el PDF.",

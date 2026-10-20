@@ -179,6 +179,13 @@ def test_no_known_name_or_scanned_gives_no_patient(client, auth, patient):
     assert probables(client, auth, pdf_scanne()) == []
 
 
+def test_tz_on_the_pdf_points_to_the_patient(client, auth, patient):
+    """13.6a4b : nom écrit en hébreu par le laboratoire, tapé en lettres latines au dossier : la ת״ז le retrouve."""
+    assert probables(client, auth, pdf(["Bilan sanguin", "Patient ID 039337423"])) == [
+        {"id": patient["id"], "nom": "Jean DUPONT"}]
+    assert probables(client, auth, pdf(["Bilan sanguin", "Sample 5039337423"])) == []
+
+
 def test_same_surname_with_another_first_name_is_not_proposed(client, auth, patient):
     """Bilan de « DUPONT Jeanne » : Jean Dupont n'est pas proposé (le nom ET le prénom doivent figurer)."""
     assert probables(client, auth, pdf(["Bilan sanguin", "Patient : DUPONT Jeanne"])) == []

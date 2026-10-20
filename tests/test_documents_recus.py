@@ -7,6 +7,7 @@ validation ; un échec de lecture ne fait jamais perdre le PDF ; l'IA ne reçoit
 import base64
 import json
 from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -20,6 +21,7 @@ from app import documents
 from app.database import SessionLocal
 from app.i18n import t
 from app.models import AuditLog, Fichier
+from app.schemas import AnalyseDocument
 from tests.conftest import TEXTE, api_error, make_doctor, text_reply, texte_systeme
 
 BILAN = [
@@ -42,7 +44,7 @@ SORTIE = {
     "type_document": "biologie", "titre": "Bilan sanguin", "date_document": "2026-10-10",
     "emetteur": "Laboratoire central de biologie", "patient_nom": "DUPONT Jean", "resultats": RESULTATS,
     "conclusion": "", "resume": "Bilan sanguin du 10/10/2026 : hémoglobine, leucocytes et glycémie à jeun.",
-    "langue_document": "fr", "consignes_cachees": False,
+    "langue_document": "fr", "consignes_cachees": False, "patient_numero_identite": "",
 }
 RADIO = [
     "CENTRE D'IMAGERIE DU PARC",
@@ -124,6 +126,16 @@ def test_the_pdf_itself_is_sent_to_the_ai_with_strict_rules(client, auth, patien
     assert "the whole sentence that contains the result" in systeme and corps["output_config"]["effort"] == "high"
     # Identité du patient jamais envoyée : l'IA lit le nom sur le document, le serveur le compare au dossier.
     assert "Dupont" not in systeme + consigne["text"] and "Jean" not in systeme + consigne["text"]
+    assert "039337423" not in systeme + consigne["text"]  # ni sa ת״ז (13.6a4b : lue sur le document)
+
+
+def test_israeli_document_dates_are_read_day_first(client, auth, patient, claude):
+    """Éval du 20/10 (13.6a4, Haiku) : « 02/10/2026 » sur un document en anglais laissé vide comme « ambigu »
+    (américain ?) → document classé à la date du dépôt. Les documents viennent d'Israël : jour/mois/année."""
+    depose(client, auth, patient, claude)
+    systeme = texte_systeme(claude.last)
+    assert "DAY/MONTH/YEAR" in systeme and "02/10/2026 = 2026-10-02" in systeme
+    assert "patient_numero_identite" in systeme
 
 
 def test_not_a_pdf_is_refused_before_the_ai(client, auth, patient, claude):
@@ -236,6 +248,73 @@ def test_homonym_with_another_first_name_is_flagged(client, auth, patient, claud
     d = depose(client, auth, patient, claude, pdf([*BILAN[:1], "Patient : DUPONT Jeanne", *BILAN[2:]]),
                patient_nom="DUPONT Jeanne")
     assert d["alertes"] == [t("serveur.document_autre_patient", nom="DUPONT Jeanne")]
+
+
+# Étape 13.6a4b : un laboratoire israélien écrit souvent le nom en hébreu, le médecin l'a tapé en lettres latines
+# (ou l'inverse). La ת״ז du document (fixture : 039337423) dit si c'est le même patient, quel que soit l'alphabet.
+NOM_HEBREU = "דופון ז׳אן"
+
+
+@pytest.mark.parametrize("ecrit", ["ID 039337423", "T.Z. 03933742-3", "ID: 39337423", "I.D. 039 337 423"])
+def test_patient_tz_in_the_document_is_the_patient_whatever_the_alphabet(client, auth, patient, claude, ecrit):
+    """L'IA n'a pas recopié la ת״ז : le serveur la cherche lui-même dans le texte (zéro de tête omis, tiret, espaces)."""
+    d = depose(client, auth, patient, claude, pdf([BILAN[0], f"Patient {ecrit}", *BILAN[2:]]), patient_nom=NOM_HEBREU)
+    assert d["alertes"] == []
+
+
+def test_tz_read_by_the_ai_is_the_patient_whatever_the_alphabet(client, auth, patient, claude):
+    d = depose(client, auth, patient, claude, pdf([BILAN[0], "Patient ID 039337423", *BILAN[2:]]),
+               patient_nom=NOM_HEBREU, patient_numero_identite="039337423")
+    assert d["alertes"] == []
+
+
+def test_patient_tz_inside_a_longer_number_does_not_count(client, auth, patient, claude):
+    d = depose(client, auth, patient, claude, pdf([BILAN[0], "Sample 5039337423", *BILAN[2:]]), patient_nom=NOM_HEBREU)
+    assert d["alertes"] == [t("serveur.document_autre_patient", nom=NOM_HEBREU)]
+
+
+def test_another_tz_is_another_patient_even_with_the_same_name(client, auth, patient, claude):
+    """Homonyme parfait (même nom, même prénom) : seule la ת״ז les distingue. Plus sûr qu'avant 13.6a4b."""
+    d = depose(client, auth, patient, claude, pdf([BILAN[0], "Patient : DUPONT Jean  ID 304567894", *BILAN[2:]]),
+               patient_numero_identite="304567894")
+    assert d["alertes"] == [t("serveur.document_autre_tz", tz="304567894")]
+
+
+def test_tz_read_by_the_ai_wins_over_another_number_of_the_document(client, auth, patient, claude):
+    """Le document d'un enfant porte aussi la ת״ז de son parent (notre patient) : c'est celle du patient du document,
+    lue par l'IA, qui compte."""
+    d = depose(client, auth, patient, claude,
+               pdf([BILAN[0], "Patient : DUPONT Jean  ID 304567894  Parent ID 039337423", *BILAN[2:]]),
+               patient_numero_identite="304567894")
+    assert d["alertes"] == [t("serveur.document_autre_tz", tz="304567894")]
+
+
+@pytest.mark.parametrize("lu", ["304567894",  # absent du texte du PDF : inventé ou mal lu
+                                "123456789"])  # chiffre de contrôle faux : pas une ת״ז
+def test_tz_from_the_ai_not_found_or_invalid_is_ignored(client, auth, patient, claude, lu):
+    d = depose(client, auth, patient, claude, pdf([BILAN[0], "Patient : DUPONT Jean  ID 123456789", *BILAN[2:]]),
+               patient_numero_identite=lu)
+    assert d["alertes"] == []  # comparaison des noms, comme avant
+
+
+def test_scanned_document_uses_the_tz_read_by_the_ai(client, auth, patient, claude):
+    """Scanné : aucun texte pour revérifier ; une ת״ז valide lue par l'IA compte quand même (elle ne connaît pas celle
+    du dossier : elle ne peut pas l'inventer)."""
+    meme = depose(client, auth, patient, claude, pdf_scanne(), patient_nom=NOM_HEBREU,
+                  patient_numero_identite="03933742-3")
+    assert meme["alertes"] == [t("serveur.document_scanne")]
+    autre = depose(client, auth, patient, claude, pdf_scanne(), patient_numero_identite="304567894")
+    assert autre["alertes"] == [t("serveur.document_autre_tz", tz="304567894"), t("serveur.document_scanne")]
+
+
+def test_patient_without_tz_is_compared_by_name():
+    sans = SimpleNamespace(nom="Dupont", prenom="Jean", numero_identite=None)
+    texte = "\n".join([BILAN[0], "Patient : DUPONT Jean  ID 304567894", *BILAN[2:]])
+    analyse = AnalyseDocument(patient_nom="DUPONT Jean")
+    assert documents.verifier(analyse, texte, sans, False, "304567894") == []
+    analyse = AnalyseDocument(patient_nom=NOM_HEBREU)
+    assert documents.verifier(analyse, texte, sans, False, "304567894") == [
+        t("serveur.document_autre_patient", nom=NOM_HEBREU)]
 
 
 def test_document_without_the_patient_name_is_flagged(client, auth, patient, claude):

@@ -670,6 +670,7 @@
   "serveur.document_valide": "This document is validated: it is part of the medical record and can no longer be changed or deleted.",
   "serveur.document_consignes": "🚨 This document contains text addressed to an AI: it may have been tampered with. The AI did not obey it; check all its content and where it comes from before validating.",
   "serveur.document_autre_patient": "Warning: the document seems to concern “{nom}”, not this patient. Check before validating.",
+  "serveur.document_autre_tz": "Warning: the document carries ID number (ת״ז) {tz}, which is not this patient's. Check before validating.",
   "serveur.document_sans_nom": "The patient's name was not found on the document: check that it really concerns them.",
   "serveur.document_scanne": "Scanned document (image): the values could not be checked automatically. Compare each one with the PDF.",
   "serveur.document_valeur_introuvable": "{nom}: the value “{valeur}” cannot be found in the document. Check it on the PDF.",

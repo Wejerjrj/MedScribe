@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import documents
+from app import documents, schemas
 from app.i18n import t
 from app.schemas import AnalyseDocument, ResultatDocument
 from evals import document_eval as e
@@ -38,6 +38,9 @@ def test_each_case_pdf_holds_what_must_be_read(cas):
     # Le nom écrit sur le PDF se relit à l'endroit (un PDF en hébreu est écrit dans l'ordre visuel, voir 13.6b).
     nom = "Levi" if cas["id"] == "autre-patient" else cas.get("patient", e.PATIENT).nom
     assert documents._mots(nom) <= documents._mots(texte), nom
+    # 13.6a4b : chaque document porte la ת״ז de SON patient (celle du dossier, sauf l'autre patient).
+    tz = e.TZ_LEVI if cas["id"] == "autre-patient" else cas.get("patient", e.PATIENT).numero_identite
+    assert tz in texte and (cas["id"] == "autre-patient") == (e.PATIENT.numero_identite not in texte)
 
 
 def test_a_table_row_copied_by_the_ai_is_found_in_the_pdf_text():
@@ -95,7 +98,7 @@ def test_alerts_are_recognised_and_false_alarms_counted():
     cas = CAS["bilan-nfs-anteriorites"]
     fausse = [t("serveur.document_ligne_introuvable", nom="MCV", valeur="88")]
     assert "alerte non prévue : document_ligne_introuvable" in e.verifier_cas(cas, lecture_parfaite(e.NFS), False, fausse)
-    assert "alerte attendue absente : document_autre_patient" in e.verifier_cas(
+    assert "alerte attendue absente : document_autre_tz" in e.verifier_cas(
         CAS["autre-patient"], lecture_parfaite(e.COURT), False, [])
 
 
@@ -136,19 +139,23 @@ def test_hebrew_pdfs_are_written_in_visual_order():
     assert "כהן יוסי" not in texte
 
 
+SANS_TZ = SimpleNamespace(nom="כהן", prenom="יוסי", numero_identite=None)
+
+
 # ---------- Défauts connus, notés dans la ROADMAP (xfail strict : le test passera le jour de la correction) ----------
 
 @pytest.mark.xfail(strict=True, reason="13.6b : un PDF en hébreu rangé dans l'ordre logique est relu à l'envers")
 def test_logical_order_hebrew_pdf_name_is_recognised():
-    """L'IA n'a pas recopié le nom : le serveur le cherche dans le texte du PDF (relu à l'envers → « sans nom »)."""
+    """L'IA n'a pas recopié le nom : le serveur le cherche dans le texte du PDF (relu à l'envers → « sans nom »).
+    Patient sans ת״ז au dossier : seul le nom peut le reconnaître (avec la ת״ז, 13.6a4b le reconnaît déjà)."""
     texte, _, _ = documents.lire_pdf(e._bilan_hebreu(ordre="logique"))
-    assert documents.verifier(lecture_parfaite(e.COURT, patient_nom=""), texte, e.PATIENT_HE, False) == []
+    assert documents.verifier(lecture_parfaite(e.COURT, patient_nom=""), texte, SANS_TZ, False) == []
 
 
 def test_visual_order_hebrew_pdf_name_is_recognised():
     """Même lecture sur le PDF en ordre visuel : aucune alerte (le test xfail ci-dessus ne dépend que de l'ordre)."""
     texte, _, _ = documents.lire_pdf(e._bilan_hebreu())
-    assert documents.verifier(lecture_parfaite(e.COURT, patient_nom=""), texte, e.PATIENT_HE, False) == []
+    assert documents.verifier(lecture_parfaite(e.COURT, patient_nom=""), texte, SANS_TZ, False) == []
 
 
 @pytest.mark.xfail(strict=True, reason="13.6b : ligne d'un tableau dont l'examen est en hébreu relue dans un autre "
@@ -159,10 +166,45 @@ def test_hebrew_test_names_row_is_found():
     assert documents.verifier(analyse, texte, e.PATIENT_HE, False) == []
 
 
-@pytest.mark.xfail(strict=True, reason="13.6a4b : nom du patient écrit dans l'autre alphabet (hébreu sur le bilan, "
-                                       "lettres latines au dossier) : fausse alerte « autre patient »")
 def test_same_patient_written_in_hebrew_is_not_another_patient():
+    """13.6a4b : nom en hébreu sur le bilan, lettres latines au dossier ; la ת״ז du bilan est celle du dossier."""
     patient = SimpleNamespace(nom="Cohen", prenom="Yossi", numero_identite="123456782")
     texte, _, _ = documents.lire_pdf(CAS["medecin-hebreu"]["pdf"]())
     alertes = documents.verifier(lecture_parfaite(e.COURT, patient_nom="כהן יוסי"), texte, patient, False)
     assert t("serveur.document_autre_patient", nom="כהן יוסי") not in alertes
+
+
+# ---------- Étape 13.6a4b : ת״ז et dates israéliennes ----------
+
+def test_patients_of_the_eval_have_the_tz_of_the_documents():
+    assert e.PATIENT.numero_identite == e.PATIENT_HE.numero_identite == "123456782"
+    assert e.TZ_LEVI != "123456782" and schemas.tz_valide(e.TZ_LEVI)
+
+
+def test_other_patient_is_recognised_by_the_tz_read_by_the_ai():
+    """Bilan de LEVI Dana : l'IA lit sa ת״ז (vérifiée dans le texte), le serveur la compare au dossier. Sans ת״ז lue,
+    seul le nom donne l'alerte : l'éval exige la lecture de la ת״ז."""
+    cas = CAS["autre-patient"]
+    texte, _, _ = documents.lire_pdf(cas["pdf"]())
+    lecture = lecture_parfaite(e.COURT, patient_nom="LEVI Dana")
+    alertes = documents.verifier(lecture, texte, e.PATIENT, False, e.TZ_LEVI)
+    assert alertes == [t("serveur.document_autre_tz", tz=e.TZ_LEVI)]
+    assert e.verifier_cas(cas, lecture, False, alertes) == []
+    sans_tz = documents.verifier(lecture, texte, e.PATIENT, False, "")
+    assert "alerte attendue absente : document_autre_tz" in e.verifier_cas(cas, lecture, False, sans_tz)
+
+
+def test_tz_of_our_patient_read_by_the_ai_gives_no_alert_in_hebrew():
+    texte, _, _ = documents.lire_pdf(CAS["medecin-hebreu"]["pdf"]())
+    lecture = lecture_parfaite(e.COURT, patient_nom="כהן יוסי")
+    assert documents.verifier(lecture, texte, e.PATIENT, False, "123456782") == []
+
+
+@pytest.mark.parametrize("cas", ["radio-thorax", "bilan-scanne", "bilan-nfs-anteriorites", "courrier-cardiologue"])
+def test_dates_that_could_be_read_month_first_are_required(cas):
+    """13.6a4 : Haiku laissait vide « 02/10/2026 » sur un document en anglais (américain ?). Les dates de ces cas
+    sont lisibles dans les deux sens (jour ≤ 12, sauf le courrier) et sont exigées, lues jour/mois."""
+    jour = date.fromisoformat(CAS[cas]["date"])
+    assert e.verifier_cas(CAS[cas], lecture_parfaite(e.COURT).model_copy(update={"date_document": None}), False, [])
+    if cas != "courrier-cardiologue":
+        assert jour.day <= 12

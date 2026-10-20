@@ -1851,6 +1851,20 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
   (américain ?) → le document est classé à la date du DÉPÔT, pas de l'examen. Consigne : documents israéliens =
   dates en chiffres jour/mois/année (sauf mois écrit en lettres) ; test sur `document_eval` (radio, scanné).
   Prompt des documents modifié → `DOCUMENT_PROMPT_VERSION` ; remesure Haiku seulement ici, Opus une fois après 13.6b.
+  **Code fait le 20/10** (tests d'abord, 22 vus échouer) : la ת״ז décide avant le nom (`documents.verifier`) —
+  l'IA lit celle du patient du document (nouveau champ `patient_numero_identite`, jamais celle d'un parent, d'un
+  téléphone, d'un n° d'échantillon), gardée si sa clé de contrôle est juste ET si elle est retrouvée dans le texte
+  du PDF (document scanné : gardée quand même, l'IA ne connaît pas celle du dossier) ; différente de celle du
+  dossier → nouvelle alerte « le document porte la ת״ז X, pas celle de ce patient » (6 langues), même si le nom est
+  le même (homonyme parfait : plus sûr qu'avant) ; égale → aucune alerte de nom, quel que soit l'alphabet ; sans ת״ז
+  lue, celle du dossier retrouvée dans le texte (zéro de tête omis, tiret, espaces tolérés ; jamais au milieu d'un
+  nombre plus long) = même patient ; sinon les noms comme avant. Même chose pour un PDF joint dans le chat de Jarvis
+  (`patients_cites` : la ת״ז retrouve le patient tapé dans l'autre alphabet). Date : consigne « documents
+  israéliens = jour/mois/année quelle que soit la langue (02/10/2026 = 2 octobre) ; "" seulement sans date
+  lisible » → `DOCUMENT_PROMPT_VERSION` d1.2. Éval : patients avec ת״ז, l'autre patient (LEVI Dana) porte SA ת״ז
+  (304567894) et doit être signalé par elle (l'IA doit la lire). Test xfail 13.6a4b passé ; le test xfail 13.6b de
+  l'ordre logique porte maintenant sur un patient SANS ת״ז (sinon la ת״ז le cachait). Suite complète **2075 tests** verts + 2 xfail (13.6b).
+  Reste : remesure Haiku (8 cas x 1, ~0,01 $), accord du propriétaire attendu ; Opus une fois après 13.6b.
 - [ ] **13.6b Défaut trouvé en 13.4 : un PDF en hébreu peut être relu à l'envers** (à ne pas oublier, demande du
   propriétaire du 20/10). Un PDF dont l'hébreu est rangé dans l'ordre LOGIQUE (reportlab, certains logiciels de
   laboratoire) est relu À L'ENVERS par `pypdf` (« דוגמה שירה » → « הריש המגוד ») ; un PDF en ordre VISUEL est bien

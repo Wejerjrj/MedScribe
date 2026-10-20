@@ -670,6 +670,7 @@
   "serveur.document_valide": "Ce document est validé : il fait partie du dossier médical et ne peut plus être modifié ni supprimé.",
   "serveur.document_consignes": "🚨 Ce document contient un texte adressé à une IA : il a peut-être été piégé. L'IA ne lui a pas obéi ; vérifiez tout son contenu et sa provenance avant de valider.",
   "serveur.document_autre_patient": "Attention : le document semble concerner « {nom} », pas ce patient. Vérifiez avant de valider.",
+  "serveur.document_autre_tz": "Attention : le document porte le numéro d'identité (ת״ז) {tz}, qui n'est pas celui de ce patient. Vérifiez avant de valider.",
   "serveur.document_sans_nom": "Le nom du patient n'a pas été trouvé sur le document : vérifiez qu'il le concerne bien.",
   "serveur.document_scanne": "Document scanné (image) : les valeurs n'ont pas pu être vérifiées automatiquement. Comparez chacune avec le PDF.",
   "serveur.document_valeur_introuvable": "{nom} : la valeur « {valeur} » est introuvable dans le document. Vérifiez-la sur le PDF.",

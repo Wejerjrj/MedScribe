@@ -1037,7 +1037,7 @@ def langues_probables(audio) -> dict[str, float]:
 
 # ---------- Documents médicaux reçus (étape 11.10) ----------
 
-DOCUMENT_PROMPT_VERSION = "d1.1"  # à incrémenter à chaque modification de consignes_document, puis re-mesurer
+DOCUMENT_PROMPT_VERSION = "d1.2"  # à incrémenter à chaque modification de consignes_document, puis re-mesurer
 
 
 class LLMResultat(BaseModel):
@@ -1054,6 +1054,7 @@ class LLMDocument(BaseModel):
     date_document: str
     emetteur: str
     patient_nom: str
+    patient_numero_identite: str
     resultats: list[LLMResultat]
     conclusion: str
     resume: str
@@ -1096,10 +1097,14 @@ COPY, NEVER INTERPRET OR CALCULATE
 - Never judge whether a result is normal or abnormal, and never write a diagnosis that the document does not state.
 - "conclusion": the document's own conclusion or impression (imaging report, letter), copied word for word in its
   original language; "" if there is none.
-- "date_document": date of the examination, of the sample or of the letter, as YYYY-MM-DD; "" if absent or
-  uncertain.
+- "date_document": date of the examination, of the sample or of the letter, as YYYY-MM-DD. The documents come from
+  Israel: a date written in digits is DAY/MONTH/YEAR whatever the language of the document, never month/day
+  (02/10/2026 = 2026-10-02, 2 October). "" only if there is no date or it cannot be read.
 - "emetteur": the laboratory, hospital, imaging centre or physician who issued the document, as written; "" if absent.
 - "patient_nom": the patient's name exactly as printed on the document; "" if absent. Never guess it.
+- "patient_numero_identite": the patient's identity number as printed on the document (Israeli ID: ת.ז., ת״ז,
+  מס' זהות, "ID", "I.D."), digits only; "" if absent or not readable with certainty. Never a phone, sample, file or
+  licence number, nor the number of another person (parent, physician).
 - "type_document": "biologie" (laboratory results), "imagerie" (X-ray, ultrasound, CT, MRI, ...), "courrier" (letter,
   hospital or specialist report), otherwise "autre".
 - "langue_document": the ISO 639-1 code (two lowercase letters) of the document's main language.
@@ -1118,9 +1123,10 @@ class LectureDocument:
     consignes_cachees: bool  # le document contient un texte adressé à l'IA (PDF piégé ?)
     model: str
     usage: dict
+    numero_identite: str = ""  # ת״ז du patient écrite sur le document (comparée au dossier par documents.verifier)
 
 
-def _analyse_document(raw: str) -> tuple[AnalyseDocument, bool]:
+def _analyse_document(raw: str) -> tuple[AnalyseDocument, bool, str]:
     try:
         lu = LLMDocument.model_validate_json(raw)
     except ValueError as e:
@@ -1139,7 +1145,7 @@ def _analyse_document(raw: str) -> tuple[AnalyseDocument, bool]:
                    for r in lu.resultats[:RESULTATS_MAX]],
         langue_document=code if re.fullmatch(r"[a-z]{2,3}", code) else None,
     )
-    return analyse, lu.consignes_cachees
+    return analyse, lu.consignes_cachees, lu.patient_numero_identite.strip()[:20]
 
 
 def analyser_document(pdf: bytes, langue: str = LANGUE_DEFAUT) -> LectureDocument:
@@ -1160,9 +1166,9 @@ def analyser_document(pdf: bytes, langue: str = LANGUE_DEFAUT) -> LectureDocumen
     )
     if resp.stop_reason == "max_tokens":
         raise LLMError(traduire("serveur.document_reponse_invalide"))
-    analyse, consignes = _analyse_document(_text(resp))
+    analyse, consignes, tz = _analyse_document(_text(resp))
     usage = {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}
-    return LectureDocument(analyse, consignes, resp.model, usage)
+    return LectureDocument(analyse, consignes, resp.model, usage, tz)
 
 
 JARVIS_MAX_TOURS = 6  # appels à Claude par message du médecin (rechercher, vérifier, agir... puis répondre)

@@ -4,13 +4,15 @@ Dépôt (`routers/documents.py`) → lecture locale du texte (pypdf) → lecture
 contrôles (`verifier`) → relecture, correction et validation par le médecin. Garde-fous :
 - rien n'entre dans le dossier sans la validation du médecin : l'IA ne fait que proposer ;
 - chaque valeur (avec sa ligne recopiée), ses normes et la conclusion doivent se retrouver dans le texte du PDF ;
-- le nom écrit sur le document est comparé au dossier ici : l'IA ne reçoit jamais l'identité du patient ;
+- le nom écrit sur le document est comparé au dossier ici : l'IA ne reçoit jamais l'identité du patient ; la ת״ז
+  écrite sur le document, quand il y en a une, décide avant le nom (même patient quel que soit l'alphabet) ;
 - PDF piégé : un texte adressé à l'IA est ignoré par elle et signalé au médecin ; un PDF protégé par mot de passe,
   illisible ou trop long n'est pas envoyé ;
 - un échec de lecture ne fait jamais perdre le PDF : il est rangé, à remplir à la main.
 """
 
 import logging
+import re
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
@@ -20,7 +22,7 @@ from pypdf import PdfReader, PdfWriter
 
 from app import llm
 from app.i18n import langue_courante, t
-from app.schemas import RESULTATS_MAX, AnalyseDocument  # noqa: F401 (RESULTATS_MAX : limite exposée aux tests)
+from app.schemas import RESULTATS_MAX, AnalyseDocument, tz_valide  # noqa: F401 (RESULTATS_MAX : limite exposée aux tests)
 
 log = logging.getLogger("medscribe.documents")
 
@@ -96,11 +98,39 @@ def meme_patient(ecrit: str, patient) -> bool:
             or any(len(m) == 1 and any(p.startswith(m) for p in prenom) for m in reste))
 
 
-def verifier(a: AnalyseDocument, texte: str, patient, consignes_cachees: bool) -> list[str]:
-    """Alertes affichées au médecin pendant la relecture (langue de la requête : voir `analyser`)."""
+def tz_ecrite(ecrit: str) -> str:
+    """ת״ז lue par l'IA (« 03933742-3 », « 39337423 ») → 9 chiffres ; « » si ce n'est pas une ת״ז valide."""
+    chiffres = re.sub(r"\D", "", unicodedata.normalize("NFKC", ecrit or ""))
+    return chiffres.zfill(9) if tz_valide(chiffres) else ""
+
+
+def tz_dans_texte(tz: str, texte: str) -> bool:
+    """La ת״ז (9 chiffres) est-elle écrite dans le texte du PDF ? Zéros de tête omis, chiffres séparés par un espace ou
+    un tiret tolérés ; jamais au milieu d'un nombre plus long (n° d'échantillon, téléphone)."""
+    texte = "".join("-" if c in TIRETS else c for c in unicodedata.normalize("NFKC", texte or ""))
+    motif = r"(?<!\d)(?:0[ \-]?)*" + r"[ \-]?".join(tz.lstrip("0")) + r"(?!\d)"
+    return bool(tz.strip("0")) and re.search(motif, texte) is not None
+
+
+def verifier(a: AnalyseDocument, texte: str, patient, consignes_cachees: bool, tz_lue: str = "") -> list[str]:
+    """Alertes affichées au médecin pendant la relecture (langue de la requête : voir `analyser`).
+    Patient (étape 13.6a4b) : un laboratoire israélien écrit souvent le nom en hébreu quand le dossier est en lettres
+    latines (ou l'inverse) ; la ת״ז décide donc avant le nom. `tz_lue` = ת״ז du patient du document lue par l'IA,
+    gardée si elle est valide et retrouvée dans le texte (document scanné : rien pour la revérifier, gardée quand même :
+    l'IA ne connaît pas celle du dossier). Différente de celle du dossier = autre patient, même avec le même nom ; sans
+    ת״ז lue, celle du dossier retrouvée dans le texte = même patient ; sinon, comparaison des noms."""
     alertes = [t("serveur.document_consignes")] if consignes_cachees else []
     lisible = len(compact(texte)) >= TEXTE_MIN
-    if a.patient_nom.strip():
+    tz_dossier = patient.numero_identite or ""
+    lue = tz_ecrite(tz_lue)
+    if lue and lisible and not tz_dans_texte(lue, texte):
+        lue = ""  # inventée ou mal lue
+    if tz_dossier and lue:
+        if lue != tz_dossier:
+            alertes.append(t("serveur.document_autre_tz", tz=lue))
+    elif tz_dossier and lisible and tz_dans_texte(tz_dossier, texte):
+        pass  # même patient, quel que soit l'alphabet du nom écrit
+    elif a.patient_nom.strip():
         if not meme_patient(a.patient_nom, patient):
             alertes.append(t("serveur.document_autre_patient", nom=a.patient_nom.strip()))
     elif not (lisible and _mots(patient.nom) and _mots(patient.nom) <= _mots(texte)):
@@ -176,15 +206,17 @@ def bloc_jarvis(docs: list, limite: int) -> str:
 
 
 def patients_cites(contenu: bytes, patients: list) -> list:
-    """Dépôt depuis le chat sans dossier ouvert : les patients dont le nom ET le prénom figurent dans le texte du PDF
-    (sans IA). Document scanné, protégé ou illisible : aucun. Le médecin choisit toujours le dossier lui-même."""
+    """Dépôt depuis le chat sans dossier ouvert : les patients dont le nom ET le prénom, ou la ת״ז, figurent dans le
+    texte du PDF (sans IA). Document scanné, protégé ou illisible : aucun. Le médecin choisit toujours le dossier
+    lui-même."""
     try:
         texte = lire_pdf(contenu)[0]
     except (PdfProtege, PdfIllisible):
         return []
     mots = _mots(texte)
     return [p for p in patients
-            if _mots(p.nom) and _mots(p.nom) <= mots and (not _mots(p.prenom) or _mots(p.prenom) & mots)]
+            if (_mots(p.nom) and _mots(p.nom) <= mots and (not _mots(p.prenom) or _mots(p.prenom) & mots))
+            or (p.numero_identite and tz_dans_texte(p.numero_identite, texte))]  # nom dans l'autre alphabet (13.6a4b)
 
 
 def analyser(contenu: bytes, patient, langue: str) -> Lecture:
@@ -210,5 +242,6 @@ def _analyser(contenu: bytes, patient, langue: str) -> Lecture:
         lu = llm.analyser_document(pour_ia, langue)
     except llm.LLMError as e:
         return Lecture(AnalyseDocument(), [t("serveur.document_analyse_impossible", raison=str(e))])
-    return Lecture(lu.analyse, verifier(lu.analyse, texte, patient, lu.consignes_cachees), lu.model[:60],
+    return Lecture(lu.analyse, verifier(lu.analyse, texte, patient, lu.consignes_cachees, lu.numero_identite),
+                   lu.model[:60],
                    llm.DOCUMENT_PROMPT_VERSION)

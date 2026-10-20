@@ -209,6 +209,16 @@ def test_pharmaco_ras_means_no_alert(claude):
     assert llm.audit_pharmacologique({"medicaments": [{"nom": "Doliprane"}]}, "Asthme") is None
 
 
+def test_pharmaco_is_told_a_renewal_is_not_a_duplicate(claude):
+    """13.1f3d : patiente avec Concor au dossier, le médecin le renouvelle → Haiku alertait « duplication
+    thérapeutique ». La règle dit qu'un renouvellement ou la poursuite d'un traitement de fond n'est pas un danger."""
+    claude.replies.append(text_reply("RAS"))
+    llm.audit_pharmacologique({"medicaments": [{"nom": "Concor", "posologie": "5 mg le matin, continuer"}]},
+                              "Traitements de fond : Concor 5 mg le matin.")
+    consigne = claude.last["body"]["messages"][0]["content"].lower()
+    assert "renouvel" in consigne and "doublon" in consigne
+
+
 def test_pharmaco_skipped_without_drugs_or_history(claude):
     assert llm.audit_pharmacologique({"medicaments": []}, "Asthme") is None
     assert llm.audit_pharmacologique({"medicaments": [{"nom": "Doliprane"}]}, "RAS") is None

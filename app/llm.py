@@ -2306,6 +2306,10 @@ def audit_pharmacologique(ordonnance_json: dict, dossier: str, langue: str = LAN
         f"avec le dossier de ce patient (allergies, antécédents, traitements de fond) : [{dossier}]. "
         "Détecte UNIQUEMENT les interactions mortelles (y compris avec les traitements de fond), allergies, ou "
         "contre-indications majeures. "
+        # Étape 13.1f3d : Haiku alertait « duplication thérapeutique » quand le médecin renouvelait le Concor du dossier.
+        "Renouveler ou poursuivre un traitement de fond déjà au dossier (même médicament, même dose, ou dose ajustée "
+        "par le médecin) n'est ni un doublon ni un danger : ne le signale pas. Un médicament que le médecin arrête "
+        "n'est pas non plus un danger. "
         f"S'il y a un danger grave, explique-le en une phrase courte, en {NOMS_POUR_JARVIS.get(langue, 'français')}. "
         "S'il n'y a aucun danger majeur, réponds STRICTEMENT 'RAS'."
     )

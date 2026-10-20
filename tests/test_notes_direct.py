@@ -197,6 +197,19 @@ def test_rules_are_the_same_for_every_doctor():
     assert systeme[0]["text"] == notes.NOTES_REGLES
 
 
+def test_points_are_grouped_by_topic_so_one_hour_fits(monkeypatch):
+    """13.1f2c : Haiku notait très finement (7 points sur les escaliers) et atteignait les 100 points vers 40 min,
+    puis plus rien pour le médecin. Règles : un point par sujet, regroupé ; la place restante est dite à chaque
+    appel, APRÈS le cache (elle change) ; le plafond tient une heure (~22 appels, ~5 points chacun)."""
+    assert notes.NOTES_MAX >= 150
+    regles = notes.NOTES_REGLES.lower()
+    assert "one point per topic" in regles and "group" in regles
+    deja = [{"categorie": "symptome", "texte": f"point {k}"} for k in range(40)]
+    contenu = notes.requete(["parole1"], deja, "fr")["messages"][0]["content"]
+    assert f"POINTS YOU CAN STILL ADD: {notes.NOTES_MAX - 40}" in contenu[-1]["text"]
+    assert "cache_control" not in contenu[-1] and "cache_control" in contenu[-2]
+
+
 def test_model_override_reaches_the_api(claude):
     claude.replies.append(text_reply("ok"))
     llm._ask_claude(model="claude-haiku-5-5", max_tokens=10, messages=[{"role": "user", "content": "x"}])

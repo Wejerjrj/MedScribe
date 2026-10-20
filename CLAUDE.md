@@ -106,7 +106,8 @@ Ce que fait l'application, et où :
   Notes en direct (13.1d, `app/notes.py`) : `notes.mettre_a_jour` après un tour de transcription (worker), si texte
   nouveau et `NOTES_INTERVALLE_S` passé ; UNE requête (pas de conversation à rejouer) : transcription en blocs figés
   aux fins des appels précédents (`flux_audio.notes_coupes`), cache sur le dernier, langue + points déjà notés APRÈS ;
-  `NOTES_REGLES` fixes ; point gardé seulement si sa citation est retrouvée (`notes.verifier`). Notes chiffrées sur
+  `NOTES_REGLES` fixes ; point gardé seulement si sa citation est retrouvée (`notes.verifier`). Un point par sujet sans
+  perdre un chiffre, place restante dite après le cache, `NOTES_MAX` 150 (13.1f2c : 100 étaient atteints vers 40 min). Notes chiffrées sur
   `flux_audio` (effacées avec lui), dans `direct.notes` et `PaquetOut.notes`. Un échec ne touche jamais la
   transcription. Réglages `NOTES_MODEL` / `NOTES_EFFORT` / `NOTES_DIRECT` (éteint dans `tests/conftest.py`, allumé
   par la fixture `actives` de `tests/test_notes_direct.py`). Démo : `notes.NOTES_DEMO` (un point par paquet, sans IA).

@@ -32,7 +32,7 @@ log = logging.getLogger("medscribe.notes")
 CATEGORIES = ("motif", "symptome", "antecedent", "medicament", "allergie", "examen", "decision")
 TEXTE_MAX = 300  # caractères d'un point
 CITATION_MAX = 300  # une citation plus longue n'est pas « une courte phrase » : point jeté
-NOTES_MAX = 100  # points par consultation : au-delà, plus d'appel (coût borné)
+NOTES_MAX = 150  # points par consultation : au-delà, plus d'appel (coût borné) ; 1 h ≈ 22 appels (13.1f2c)
 MAX_TOKENS = 8000  # réflexion comprise ; la réponse ne contient que les nouveaux points
 
 # IA simulée (démo, étape 13.1d2) : un point par paquet reçu, appuyé sur le texte que la démo donnera à la fin.
@@ -58,6 +58,10 @@ consultation so far (it keeps growing), the points already noted, and the physic
 
 WHAT TO RETURN
 - "points": ONLY the important points that are not already noted. An empty list if nothing new and important was said.
+- One point per topic: group the details said about the same thing into ONE point (all the details about the
+  breathlessness on exertion in one point, not one point per detail), and keep every number, dose, duration and
+  context inside that point: grouping must never lose a detail. A consultation can last an hour: keep room for what
+  will be said later (the number of points you can still add is given with the points already noted).
 - Never repeat a point already noted, even in other words. If something said later changes a noted point (the
   patient corrects a duration, the doctor changes a dose), write a new point with the update.
 - "categorie":
@@ -69,7 +73,7 @@ WHAT TO RETURN
   - "allergie": an allergy or intolerance.
   - "examen": an exam or test asked for, or a result that was said.
   - "decision": what the doctor decides or suggests: presumed diagnosis, treatment, follow-up, sick leave, referral.
-- "texte": one short note (at most 15 words) written in the physician's language, whatever language was spoken.
+- "texte": one note (at most 25 words) written in the physician's language, whatever language was spoken.
   Keep numbers, doses and durations exactly as said. Write drug names as they were said.
 - "citation": a short phrase COPIED WORD FOR WORD from the transcription, in its ORIGINAL language, never translated
   or corrected. It proves the point; a point whose citation is not found in the transcription is thrown away.
@@ -94,6 +98,7 @@ def requete(morceaux: list[str], deja: list[dict], langue: str = LANGUE_DEFAUT) 
     notes = "\n".join(f"- [{n.get('categorie', '')}] {n.get('texte', '')}" for n in deja) or "(none yet)"
     langue_ = NOMS_EN_ANGLAIS.get(langue, NOMS_EN_ANGLAIS[LANGUE_DEFAUT])
     contenu.append({"type": "text", "text": f"\n\nPHYSICIAN'S LANGUAGE: {langue_}.\n\nPOINTS ALREADY NOTED:\n{notes}\n\n"
+                                            f"POINTS YOU CAN STILL ADD: {max(0, NOTES_MAX - len(deja))}.\n\n"
                                             "Return only the important points not already noted."})
     return {
         "max_tokens": MAX_TOKENS,

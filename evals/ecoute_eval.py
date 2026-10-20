@@ -442,7 +442,7 @@ def _preparer(db, scenario: dict) -> Consultation:
     Base.metadata.create_all(engine)
     doctor = Doctor(email="eval@medscribe.dev", password_hash="-", full_name="Évaluation Test",
                     adresse_cabinet="רחוב הרצל 12", code_postal="6100000", ville="תל אביב",
-                    telephone="+97237654321", langue=scenario["langue_medecin"], pays="IL")
+                    telephone="+97237654321", langue=scenario["langue_medecin"])
     db.add(doctor)
     db.flush()
     patient = Patient(doctor_id=doctor.id, prenom=scenario["patient"][0], nom=scenario["patient"][1],

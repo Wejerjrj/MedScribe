@@ -15,7 +15,6 @@ La petite démo de `app/demo.py` reste celle de la démo publique (`DEMO_MODE`).
 import unicodedata
 from datetime import UTC, datetime, time, timedelta
 from io import BytesIO
-from zoneinfo import ZoneInfo
 
 from reportlab.pdfgen import canvas
 from sqlalchemy import select
@@ -23,8 +22,7 @@ from sqlalchemy.orm import Session
 
 from app import consentement, fichiers, rappels, resultats, sms
 from app import demo_cabinet_il as israel
-from app import pays as pays_cabinet
-from app.config import get_settings
+from app.config import FUSEAU, get_settings
 from app.demo import DEMO_EMAIL
 from app.llm import PROMPT_VERSION
 from app.models import Consultation, Doctor, Patient, RendezVous, Tache
@@ -49,9 +47,6 @@ def _pdf(lignes: list[str]) -> bytes:
     return tampon.getvalue()
 
 
-FUSEAU = ZoneInfo(pays_cabinet.PAYS["IL"]["fuseau"])
-
-
 def remplir(db: Session) -> None:
     """Crée le cabinet de démo (une seule fois)."""
     if db.scalar(select(Doctor).where(Doctor.email == DEMO_EMAIL)):
@@ -69,7 +64,6 @@ def remplir(db: Session) -> None:
 
     doc = Doctor(email=DEMO_EMAIL, password_hash=hash_password(get_settings().demo_password), **israel.MEDECIN,
                  created_at=instant(560, 8))
-    pays_cabinet.appliquer(doc, "IL")
     db.add(doc)
     db.flush()
 

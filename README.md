@@ -1,6 +1,6 @@
 # 🩺 MedScribe
 
-Assistant de documentation médicale : le praticien enregistre (ou dicte) sa consultation, une IA la transcrit et rédige un **brouillon** de compte-rendu et d'ordonnance, le praticien **relit, corrige et valide**, puis exporte des PDF. Un copilote conversationnel, **Jarvis**, l'assiste dans son travail : il enchaîne les actions (« mets du Doliprane à Dupont » : recherche du patient, vérification des allergies, ajout à l'ordonnance), répond aux questions sur l'historique du patient en citant les dates des consultations, et rédige courriers et certificats. Les suppressions demandent toujours la confirmation du médecin, et chaque action de Jarvis est tracée.
+Assistant de documentation médicale pour les cabinets en Israël (interface en hébreu, arabe, russe, anglais, français et espagnol) : le praticien enregistre (ou dicte) sa consultation, une IA la transcrit et rédige un **brouillon** de compte-rendu et d'ordonnance, le praticien **relit, corrige et valide**, puis exporte des PDF. Un copilote conversationnel, **Jarvis**, l'assiste dans son travail : il enchaîne les actions (« mets de l'Acamol à Levi » : recherche du patient, vérification des allergies, ajout à l'ordonnance), répond aux questions sur l'historique du patient en citant les dates des consultations, et rédige courriers et certificats. Les suppressions demandent toujours la confirmation du médecin, et chaque action de Jarvis est tracée.
 
 > ⚠️ **Produit en développement, pas encore utilisable avec de vrais patients.** Ne saisissez jamais de vraies données de santé dans une instance non conforme (voir [Conformité](#conformité-et-limites)). L'IA produit un brouillon : le praticien reste responsable de tout contenu validé. Le plan de travail est dans [ROADMAP.md](ROADMAP.md).
 
@@ -10,7 +10,7 @@ Assistant de documentation médicale : le praticien enregistre (ou dicte) sa con
 - **L'audio ne quitte pas le serveur** : la transcription est faite en local par Whisper ; seul le texte est envoyé à l'IA.
 - **IA contrôlée, pas crue sur parole** : le modèle doit citer *mot pour mot* la phrase qui justifie le motif, le diagnostic et chaque médicament. Le code vérifie ces citations ; tout médicament absent de la transcription ou du registre officiel des médicaments du ministère de la Santé israélien (un médicament annulé ou une marque étrangère est signalé) est signalé en marge du dossier. Un audit pharmacologique compare la prescription aux antécédents du patient.
 - **Évalué** : un jeu de consultations synthétiques (avec des *pièges* : aucune prescription, traitement habituel du patient, symptôme nié) mesure les hallucinations à chaque changement de prompt ou de modèle.
-- **Sécurité by design** : isolation par médecin, données de santé chiffrées au repos, journal d'audit sans contenu médical, limitation de débit, CSP stricte, droit à l'effacement et à la portabilité.
+- **Sécurité by design** : isolation par médecin, données de santé chiffrées au repos, journal d'audit sans contenu médical, limitation de débit, CSP stricte, effacement de ce qui n'a pas été validé et export complet du dossier du patient.
 
 ## Architecture
 
@@ -151,12 +151,12 @@ Documentation interactive : `/docs`.
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | Compte praticien, jeton JWT |
 | GET | `/api/auth/me` | Praticien connecté |
-| PUT | `/api/auth/profil` | Profil professionnel (cabinet, téléphone, RPPS, n° AM) : en-tête des PDF, documents de Jarvis |
+| PUT | `/api/auth/profil` | Profil professionnel (cabinet, téléphone, licence du ministère de la Santé) : en-tête des PDF, documents de Jarvis |
 | GET/POST | `/api/patients` | Liste (recherche `?q=`) / création |
 | GET/PUT/DELETE | `/api/patients/{id}` | Fiche / modification (dont antécédents) / retrait : **archivé** s'il a des consultations validées, effacé sinon |
 | GET | `/api/patients/archives` | Patients et consultations archivés |
 | POST | `/api/patients/{id}/restore`, `/api/consultations/{id}/restore` | Restauration |
-| GET | `/api/patients/{id}/export` | Portabilité (RGPD art. 20) |
+| GET | `/api/patients/{id}/export` | Export complet du dossier du patient (JSON, patient actif ou archivé) |
 | POST | `/api/patients/{id}/consultations/text` | Génère un brouillon depuis un texte (201) ; `consentement` = nom complet écrit par le patient (vérifié, journalisé) |
 | POST | `/api/patients/{id}/consultations/audio` | Analyse en arrière-plan (202, statut `processing` puis `draft` ou `error`) ; même champ `consentement` |
 | GET/PATCH/DELETE | `/api/consultations/{id}` | Lecture / correction par le praticien / retrait (validée : archivée ; brouillon : supprimé) |
@@ -173,19 +173,17 @@ Documentation interactive : `/docs`.
 
 ## Conformité et limites
 
-Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, portabilité, conservation du dossier médical (ce qui a été validé est archivé, jamais effacé ; effacement réel de ce qui n'a pas été validé), consentement affiché avant enregistrement, transcription locale (l'audio n'est jamais envoyé à un tiers et le fichier temporaire est supprimé après analyse), pas de contenu médical dans les logs.
+Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, export complet du dossier, conservation du dossier médical (ce qui a été validé est archivé, jamais effacé ; effacement réel de ce qui n'a pas été validé), consentement affiché avant enregistrement, transcription locale (l'audio n'est jamais envoyé à un tiers et le fichier temporaire est supprimé après analyse), pas de contenu médical dans les logs.
 
 Ce qu'il **ne fait pas encore** (à traiter avant tout usage réel, voir [ROADMAP.md](ROADMAP.md)) :
 
-- **Hébergement HDS** et contrat de sous-traitance avec le fournisseur d'IA (rétention nulle, accord de traitement des données). Le texte des consultations est envoyé à l'API Claude.
-- **Jarvis** est en cours de sécurisation : il peut aujourd'hui supprimer un patient sans confirmation, et ses écritures ne vérifient pas encore toutes l'appartenance du patient au médecin (phase 3).
+- **Sécurité au niveau exigé par la loi israélienne** (amendement 13 de la loi sur la protection de la vie privée, règlements de 2017 sur la sécurité des données, circulaires du ministère de la Santé) : hébergement, contrat avec le fournisseur d'IA (rétention, accord de traitement des données ; le texte des consultations est envoyé à l'API Claude). C'est la phase 14 de la ROADMAP : aucun vrai patient avant sa fin.
 - **Nom et prénom du patient sont en clair** en base (pour la recherche) ; chiffrement du disque/base et *blind index* nécessaires en production.
 - **Clés** : pas de rotation automatique (voir `app/crypto.py`), pas de gestionnaire de secrets.
-- **Pas de double authentification**, pas de réinitialisation de mot de passe, pas de verrouillage de compte.
 - **Statut réglementaire** : un « diagnostic présumé » et une ordonnance générés par IA peuvent relever de la réglementation des dispositifs médicaux. À faire valider par un juriste/consultant réglementaire.
 - **Disponibilité de l'IA** : le SDK réessaie automatiquement en cas de surcharge ; si un filtre de sécurité de Claude refuse par erreur une demande médicale, l'API la rejoue sur un modèle de repli. En dernier recours, le message « service surchargé » s'affiche et le praticien peut relancer sans réenregistrer.
 - Le PDF n'est **pas une ordonnance légale** (pas de signature électronique, pas de logiciel d'aide à la prescription certifié).
 
 ## Pistes d'évolution
 
-Diarisation (médecin/patient) · double authentification · intégration aux logiciels métiers · application mobile.
+Diarisation (médecin/patient) · intégration aux logiciels métiers · application mobile.

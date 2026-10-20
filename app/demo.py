@@ -6,7 +6,6 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import pays
 from app.config import get_settings
 from app.llm import PROMPT_VERSION
 from app.models import Consultation, Doctor, Patient, utcnow
@@ -30,7 +29,6 @@ def seed_demo(db: Session) -> None:
         telephone="+97237654300",
         langue="he",
     )
-    pays.appliquer(doc, "IL")
     db.add(doc)
     db.flush()
     p1 = Patient(

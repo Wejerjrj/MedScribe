@@ -44,13 +44,13 @@ def test_record_fields_are_optional(client, auth):
 
 
 def test_french_social_security_number_is_no_longer_kept(client, auth):
-    """13.5c : le NIR n'est plus demandé ni renvoyé ; envoyé par un ancien écran, il est ignoré (colonne retirée en
-    13.5d)."""
+    """13.5c : le NIR n'est plus demandé ni renvoyé ; envoyé par un ancien écran, il est ignoré. 13.5d : plus de
+    colonne où le garder."""
+    from app.models import Patient
+
     r = creer(client, auth, numero_secu="1 51 02 46 102 043 25")
     assert r.status_code == 201 and "numero_secu" not in r.json()
-    with SessionLocal() as db:
-        from app.models import Patient
-        assert db.query(Patient).one().numero_secu is None
+    assert "numero_secu" not in Patient.__table__.columns
 
 
 @pytest.mark.parametrize("champ,valeur", [("sexe", "Z"), ("groupe_sanguin", "C+"), ("poids_kg", 0), ("poids_kg", 600),

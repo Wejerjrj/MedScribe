@@ -132,11 +132,10 @@ def test_israeli_pdf_without_recording_is_in_hebrew_and_tells_the_real_reason(cl
     assert "Consultation sans enregistrement" not in tout and "Raison indiquée" not in tout
 
 
-def test_an_old_french_account_gets_the_hebrew_consent_too(client, ecrits):
-    """13.5c : ancien cabinet parisien resté « FR » dans la base, médecin francophone : le patient lit l'hébreu."""
-    from tests.conftest import ancien_compte_francais
+def test_a_french_speaking_doctor_gets_the_hebrew_consent_too(client, ecrits):
+    """13.5c : médecin francophone (ancien cabinet parisien passé en Israël en 13.5d, ou nouveau compte en français) :
+    le patient lit l'hébreu."""
     assert inscrire(client, **PROFIL_IL, langue="fr").status_code == 201
-    ancien_compte_francais("il@example.com")
     auth = connecter(client)
     pid = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth).json()["id"]
     assert client.post(f"/api/patients/{pid}/consentements", json={"consentement": "Jean Dupont"},

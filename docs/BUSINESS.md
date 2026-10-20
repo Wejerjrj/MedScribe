@@ -1,5 +1,9 @@
 # MedScribe — volet business
 
+> **Ancien document (écrit pour le marché français, avant la décision du 18/10/2026 : produit vendu en Israël
+> seulement).** HDS, RGPD, AIPD et prix en euros ne s'appliquent plus tels quels ; la sécurité et le cadre légal
+> israéliens sont la phase 14 de la ROADMAP, le prix (349 ₪ / mois) et la présentation l'étape 12.15e.
+
 ## Constat honnête
 Le marché des « scribes médicaux IA » est occupé par des acteurs bien financés (par exemple Nabla, Heidi, Tandem, Abridge — à vérifier avant tout pitch). Un énième scribe pour généralistes aura du mal à se faire une place. Il faut une **niche** et une **promesse** précises.
 

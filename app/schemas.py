@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, 
 from app import couleurs, telephones
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT, LANGUES
-from app.pays import PAYS_ANCIENS_COMPTES
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 # Transcription d'une consultation : 1 h de parole = 45 000 à 95 000 caractères selon la langue et le débit (13.1e).
@@ -176,7 +175,6 @@ class DoctorOut(BaseModel):
     langue: str = LANGUE_DEFAUT  # Réglages (étape 11.7)
     rappels_actifs: bool = True  # Réglages (étape 11.12)
     fuseau: str = "Asia/Jerusalem"
-    pays: str = PAYS_ANCIENS_COMPTES  # étape 12.8 ; colonne retirée en 13.5d (téléphones, consentement, SMS : 13.5c)
     couleur: int | None = None  # Réglages (étape 12.12c) ; vide = couleur d'origine
 
     @computed_field
@@ -318,7 +316,7 @@ class PatientIn(BaseModel):
 
 
 class PatientResume(BaseModel):
-    """Ligne du menu des patients : uniquement ce qui est affiché (minimisation des données, RGPD). Le dossier
+    """Ligne du menu des patients : uniquement ce qui est affiché (minimisation des données). Le dossier
     complet (allergies, ת״ז...) n'est envoyé qu'à l'ouverture de la fiche."""
     model_config = ConfigDict(from_attributes=True)
     id: int

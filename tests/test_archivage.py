@@ -95,7 +95,7 @@ def test_archives_are_private_to_each_doctor(client, auth, patient, fake_llm):
 
 
 def test_portability_export_includes_archived_consultations(client, auth, patient, fake_llm):
-    """RGPD art. 20 : l'export du dossier contient aussi les consultations archivées (elles restent ses données)."""
+    """Export complet : il contient aussi les consultations archivées (elles restent les données du patient)."""
     cid = consultation(client, auth, patient["id"])
     client.delete(f"/api/consultations/{cid}", headers=auth)
     export = client.get(f"/api/patients/{patient['id']}/export", headers=auth).json()

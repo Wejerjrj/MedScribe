@@ -101,15 +101,14 @@ def test_israeli_practice_is_set_in_israel(cabinet):
     """Étape 12.15c : un cabinet de Tel-Aviv, comme l'inscription d'un médecin israélien le crée."""
     with SessionLocal() as db:
         doctor = db.query(Doctor).filter(Doctor.email == DEMO_EMAIL).one()
-        assert (doctor.pays, doctor.fuseau, doctor.langue) == ("IL", "Asia/Jerusalem", "he")
-        assert doctor.numero_licence and not doctor.rpps and len(doctor.code_postal) == 7
+        assert (doctor.fuseau, doctor.langue) == ("Asia/Jerusalem", "he")
+        assert doctor.numero_licence and len(doctor.code_postal) == 7
         assert hebreu(doctor.full_name) and hebreu(doctor.prompt_personnalise)  # préférences de rédaction
         assert doctor.telephone.startswith("+972")
         actifs = db.query(Patient).filter(Patient.archived_at.is_(None)).all()
         tous = db.query(Patient).all()
         assert all(hebreu(p.nom) and hebreu(p.prenom) for p in tous)
         assert all(tz_valide(p.numero_identite) and p.caisse_maladie in CAISSES_MALADIE for p in tous)
-        assert not any(p.numero_secu for p in tous)
         assert len({p.numero_identite for p in tous}) == len(tous)  # jamais deux fois la même ת״ז
         telephones = [p.telephone or "" for p in actifs]
         assert sum(n.startswith("+9725") for n in telephones) >= 12  # des portables israéliens
@@ -271,7 +270,7 @@ def test_launcher_has_no_country_choice_any_more():
 def test_launcher_replaces_an_old_french_demo(tmp_path):
     """Une demo.db créée avant 12.15d (ou avec `--pays FR`) contient le cabinet français : `remplir` ne la toucherait
     pas (une seule fois), le propriétaire verrait encore Paris. Le lanceur la reconnaît à la ville du compte de démo
-    (la colonne `pays` disparaîtra en 13.5d) et la recrée ; la démo israélienne est gardée."""
+    (la colonne `pays` a disparu en 13.5d) et la recrée ; la démo israélienne est gardée."""
     import sqlite3
     from contextlib import closing
 

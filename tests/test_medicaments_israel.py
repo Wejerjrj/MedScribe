@@ -145,10 +145,11 @@ def test_search_uses_the_israeli_registry_in_an_israeli_practice(client, auth_il
     assert chercher(client, auth_il, "doli") == []
 
 
-def test_search_never_offers_the_french_list_even_to_an_old_french_account(client, auth_fr):
-    """La liste française ne sert plus qu'à reconnaître une marque étrangère (choix du propriétaire, 13.5a)."""
-    assert chercher(client, auth_fr, "doli") == [] and chercher(client, auth_fr, "spasf") == []
-    assert any("ACAMOL" in n for n in chercher(client, auth_fr, "acamol"))
+def test_search_never_offers_the_french_list_to_a_french_speaking_doctor(client, auth):
+    """La liste française ne sert plus qu'à reconnaître une marque étrangère (choix du propriétaire, 13.5a), même
+    pour un médecin francophone (compte en français)."""
+    assert chercher(client, auth, "doli") == [] and chercher(client, auth, "spasf") == []
+    assert any("ACAMOL" in n for n in chercher(client, auth, "acamol"))
 
 
 # ---------- Alertes du brouillon ----------
@@ -200,12 +201,12 @@ def test_israeli_consultation_end_to_end(client, auth_il, claude):
     assert "Israeli Ministry of Health" in claude.requests[0]["body"]["system"]
 
 
-def test_audio_worker_checks_the_israeli_registry_even_for_an_old_french_account(client, auth_fr, monkeypatch):
+def test_audio_worker_checks_the_israeli_registry_for_a_french_speaking_doctor(client, auth, monkeypatch):
     monkeypatch.setattr(llm, "extract_from_audio", lambda *_, **__: extraction("Acamol 500 mg"))
-    patient = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth_fr).json()
+    patient = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth).json()
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio", data={"consentement": CONSENTEMENT},
-                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth_fr)
-    c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth_fr).json()
+                    files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
+    c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
     assert c["status"] == "draft" and c["warnings"] == []
 
 
@@ -232,9 +233,9 @@ def test_jarvis_adds_an_israeli_drug_and_refuses_a_french_brand(client, auth_il,
     assert resultat["is_error"] and "registre israélien" in resultat["content"]
 
 
-def test_jarvis_is_told_how_drugs_are_named_in_israel(client, auth_fr, claude):
+def test_jarvis_is_told_how_drugs_are_named_in_israel(client, auth, claude):
     claude.replies.append(text_reply("Bonjour."))
-    chat(client, auth_fr, "Bonjour")
+    chat(client, auth, "Bonjour")
     assert "Acamol" in texte_systeme(claude.requests[0]) and "ministère de la Santé israélien" in texte_systeme(
         claude.requests[0])
 
@@ -244,8 +245,8 @@ def test_israeli_drug_rule_is_in_the_shared_cached_rules_not_in_the_doctor_block
     assert "Acamol" in llm.JARVIS_REGLES and "ministère de la Santé israélien" in llm.JARVIS_REGLES
 
     class Medecin:
-        full_name, specialty, numero_licence, rpps, numero_am = "Barak", "MG", "12345", None, None
-        adresse_cabinet, code_postal, ville, telephone, pays = "Rothschild 12", "6688101", "Tel-Aviv", None, "IL"
+        full_name, specialty, numero_licence = "Barak", "MG", "12345"
+        adresse_cabinet, code_postal, ville, telephone = "Rothschild 12", "6688101", "Tel-Aviv", None
 
     assert "Acamol" not in llm.bloc_medecin(Medecin())
 

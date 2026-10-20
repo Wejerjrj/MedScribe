@@ -1,8 +1,8 @@
 """Pays du cabinet. Étape 12.8 : Israël ou France, choisi à l'inscription. Étape 13.5b : le produit n'est vendu
-qu'en Israël, l'inscription et « Mon compte » ne demandent plus de pays — tout nouveau compte est israélien (heure
-d'Israël, code postal à 7 chiffres, téléphone lu en Israël). Les comptes d'avant 12.8 restés en France existent encore
-dans la base jusqu'à la migration de 13.5d. Étape 13.5c : les SMS ne partent que vers les portables israéliens
-(+972), pour tous les comptes (remarque R9 du propriétaire)."""
+qu'en Israël, l'inscription et « Mon compte » ne demandent plus de pays — tout compte est israélien (heure d'Israël,
+code postal à 7 chiffres, téléphone lu en Israël). Étape 13.5c : les SMS ne partent que vers les portables israéliens
+(+972) (remarque R9 du propriétaire). Étape 13.5d : la colonne `doctors.pays` est retirée, les anciens comptes de
+France sont passés en Israël par la migration (tests/test_migration_israel.py)."""
 
 import re
 from datetime import UTC, datetime, timedelta
@@ -14,7 +14,7 @@ from app import rappels, sms
 from app.database import SessionLocal
 from app.i18n import t
 from app.models import Doctor, Message, Patient
-from tests.conftest import PROFIL, ancien_compte_francais
+from tests.conftest import PROFIL
 
 SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
 # Cabinet israélien : code postal à 7 chiffres (מיקוד), fixe de Tel-Aviv ; sans langue choisie (l'hébreu).
@@ -43,9 +43,9 @@ def medecin(email="il@example.com") -> Doctor:
 def test_registration_is_an_israeli_practice_in_hebrew(client):
     assert inscrire(client, **PROFIL_IL).status_code == 201
     d = medecin()
-    assert (d.pays, d.fuseau, d.langue) == ("IL", "Asia/Jerusalem", "he")
+    assert (d.fuseau, d.langue) == ("Asia/Jerusalem", "he")
     me = client.get("/api/auth/me", headers=connecter(client)).json()
-    assert (me["pays"], me["fuseau"]) == ("IL", "Asia/Jerusalem")
+    assert me["fuseau"] == "Asia/Jerusalem" and "pays" not in me  # plus de pays du cabinet (13.5d)
 
 
 def test_registration_screen_language_is_kept(client):
@@ -53,13 +53,13 @@ def test_registration_screen_language_is_kept(client):
     Israël garde le français)."""
     assert inscrire(client, **PROFIL_IL, langue="fr").status_code == 201
     d = medecin()
-    assert (d.pays, d.fuseau, d.langue) == ("IL", "Asia/Jerusalem", "fr")
+    assert (d.fuseau, d.langue) == ("Asia/Jerusalem", "fr")
 
 
 def test_a_country_sent_by_an_old_screen_is_ignored(client):
     """Un ancien écran resté ouvert peut encore envoyer « pays » : le compte est israélien quand même."""
     assert inscrire(client, **PROFIL_IL, pays="FR").status_code == 201
-    assert (medecin().pays, medecin().fuseau) == ("IL", "Asia/Jerusalem")
+    assert medecin().fuseau == "Asia/Jerusalem"
 
 
 @pytest.mark.parametrize("code_postal, accepte", [
@@ -79,13 +79,13 @@ def test_practice_phone_without_country_is_read_in_israel(client):
 
 
 def test_a_new_doctor_row_is_israeli():
-    """Médecin créé sans pays par le code (évals, outils) : Israël et son heure. Les comptes d'avant 12.8 gardent
-    « FR » dans la base (valeur par défaut de la colonne) jusqu'à 13.5d."""
+    """Médecin créé par le code (évals, outils) : heure d'Israël ; plus de colonne du pays (13.5d)."""
     with SessionLocal() as db:
         d = Doctor(email="nouveau@example.com", password_hash="-", full_name="Nouveau Compte")
         db.add(d)
         db.commit()
-        assert (d.pays, d.fuseau) == ("IL", "Asia/Jerusalem")
+        assert d.fuseau == "Asia/Jerusalem"
+    assert not {"pays", "rpps", "numero_am"} & set(Doctor.__table__.columns.keys())
 
 
 # ---------- « Mon compte » ----------
@@ -94,7 +94,7 @@ def test_profile_never_changes_the_country(client):
     assert inscrire(client, **PROFIL_IL).status_code == 201
     r = client.put("/api/auth/profil", headers=connecter(client), json={**PROFIL_IL, "pays": "FR"})
     assert r.status_code == 200, r.text
-    assert (medecin().pays, medecin().fuseau) == ("IL", "Asia/Jerusalem")
+    assert medecin().fuseau == "Asia/Jerusalem"
 
 
 def test_profile_checks_the_seven_digit_postal_code(client):
@@ -104,16 +104,19 @@ def test_profile_checks_the_seven_digit_postal_code(client):
     assert medecin().code_postal == "6473925"
 
 
-def test_an_old_french_account_must_fix_its_postal_code_to_save_its_profile(client, auth_fr):
-    """Ancien compte de Paris (code postal à 5 chiffres) : gardé tel quel, mais à corriger à la prochaine
-    modification du profil (plan de 13.2)."""
+def test_an_old_french_account_must_fix_its_postal_code_to_save_its_profile(client, auth):
+    """Ancien compte de Paris passé en Israël par la migration (13.5d) : son code postal à 5 chiffres est gardé tel
+    quel, mais à corriger à la prochaine modification du profil (plan de 13.2)."""
+    with SessionLocal() as db:
+        db.query(Doctor).one().code_postal = "75011"
+        db.commit()
     profil = {**PROFIL_IL, "code_postal": "75011", "ville": "Paris"}
-    assert client.put("/api/auth/profil", headers=auth_fr, json=profil).status_code == 422
-    assert client.get("/api/auth/me", headers=auth_fr).json()["code_postal"] == "75011"
-    assert client.put("/api/auth/profil", headers=auth_fr, json=PROFIL_IL).status_code == 200
+    assert client.put("/api/auth/profil", headers=auth, json=profil).status_code == 422
+    assert client.get("/api/auth/me", headers=auth).json()["code_postal"] == "75011"
+    assert client.put("/api/auth/profil", headers=auth, json=PROFIL_IL).status_code == 200
 
 
-# ---------- SMS seulement vers les numéros du pays du cabinet (ancien compte français : jusqu'à 13.5c) ----------
+# ---------- SMS seulement vers les portables israéliens (13.5c) ----------
 
 def patient(client, auth, telephone, telephone_pays) -> int:
     r = client.post("/api/patients", headers=auth, json={"nom": "Levi", "prenom": "Noa", "telephone": telephone,
@@ -129,15 +132,11 @@ def envoyer(pid):
         db.commit()
 
 
-@pytest.mark.parametrize("francais, telephone, telephone_pays, part", [
-    (False, "054-412-3456", "IL", True), (False, "06 12 34 56 78", "FR", False),
-    # 13.5c : un ancien compte resté en France n'envoie plus vers la France, seulement vers Israël
-    (True, "06 12 34 56 78", "FR", False), (True, "054-412-3456", "IL", True),
+@pytest.mark.parametrize("telephone, telephone_pays, part", [
+    ("054-412-3456", "IL", True), ("06 12 34 56 78", "FR", False),
 ])
-def test_sms_only_to_israeli_mobiles(client, francais, telephone, telephone_pays, part):
+def test_sms_only_to_israeli_mobiles(client, telephone, telephone_pays, part):
     assert inscrire(client, **PROFIL_IL).status_code == 201
-    if francais:
-        ancien_compte_francais("il@example.com")
     pid = patient(client, connecter(client), telephone, telephone_pays)
     if part:
         envoyer(pid)

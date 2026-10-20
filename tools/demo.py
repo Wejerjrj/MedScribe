@@ -48,7 +48,7 @@ def arguments(args: list[str] | None = None) -> argparse.Namespace:
 def cabinet_a_remplacer(base: Path) -> bool:
     """Vrai si `base` contient déjà le compte de démo, mais d'un ancien cabinet (Paris, supprimé en 13.3) :
     `demo_cabinet.remplir` ne remplit qu'une fois, la démo resterait donc l'ancienne. Reconnu à la ville du cabinet
-    (pas au pays : la colonne disparaît en 13.5d). Lu avec sqlite3 (l'application n'est pas encore importée : elle
+    (pas au pays : la colonne a disparu en 13.5d). Lu avec sqlite3 (l'application n'est pas encore importée : elle
     lit sa configuration à l'import), en lecture seule, sur une base déjà migrée."""
     if not base.exists():
         return False

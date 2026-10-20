@@ -382,7 +382,7 @@ def test_demo_mode_seeds_a_fictional_account(client, monkeypatch):
     patients = client.get("/api/patients", headers=h).json()
     assert {p["nom"] for p in patients} == {"דוגמה", "בדוי"}  # étape 13.3 : un cabinet israélien, en hébreu
     me = client.get("/api/auth/me", headers=h).json()
-    assert (me["pays"], me["fuseau"], me["langue"]) == ("IL", "Asia/Jerusalem", "he")
+    assert (me["fuseau"], me["langue"]) == ("Asia/Jerusalem", "he") and "pays" not in me
     assert me["numero_licence"] and len(me["code_postal"]) == 7 and me["telephone"].startswith("+972")
 
 

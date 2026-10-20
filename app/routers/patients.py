@@ -115,7 +115,7 @@ def resume_medical(patient_id: int, db: Session = Depends(get_db), doctor: Docto
 
 @router.get("/{patient_id}/export")
 def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Portabilité des données (RGPD art. 20) et demandes légales : tout le dossier du patient en JSON, qu'il soit
+    """Export complet (demande d'accès du patient à ses données, demandes légales) : tout le dossier en JSON, qu'il soit
     actif ou archivé (bouton « Export complet » de l'espace « Archives », étape 12.13)."""
     from app.config import FUSEAU
     from app.routers.agenda import maintenant, rdv_out  # import local : agenda importe déjà ce module
@@ -192,9 +192,9 @@ def update_patient(patient_id: int, body: PatientIn, db: Session = Depends(get_d
 def delete_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Retire un patient de la liste du médecin.
 
-    Conservation du dossier médical (20 ans en principe en France) : s'il a des consultations ou des documents reçus
-    VALIDÉS (étape 11.10), il est archivé (masqué, restaurable). Sinon rien n'est à conserver et il est effacé (RGPD
-    art. 17). Règle à faire valider par un juriste (ROADMAP 6.5).
+    Conservation du dossier médical : s'il a des consultations ou des documents reçus VALIDÉS (étape 11.10), il est
+    archivé (masqué, restaurable). Sinon rien n'est à conserver et il est effacé (droit à l'effacement). Durée de
+    conservation et règle à faire valider par un juriste au regard de la loi israélienne (phase 14).
     """
     p = get_patient_or_404(db, doctor, patient_id)
     if any(c.status == "validated" for c in p.consultations) or any(f.statut == "valide" for f in p.fichiers):

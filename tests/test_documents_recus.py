@@ -438,7 +438,7 @@ def test_unvalidated_document_does_not_keep_the_patient(client, auth, patient, c
     assert client.delete(f"/api/patients/{patient['id']}", headers=auth).json()["resultat"] == "supprime"
 
 
-def test_rgpd_export_contains_the_analysis(client, auth, patient, claude):
+def test_full_export_contains_the_analysis(client, auth, patient, claude):
     d = depose(client, auth, patient, claude)
     [f] = client.get(f"/api/patients/{patient['id']}/export", headers=auth).json()["fichiers"]
     assert f["id"] == d["id"] and f["statut"] == "a_relire"

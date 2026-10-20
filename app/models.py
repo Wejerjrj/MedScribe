@@ -19,14 +19,12 @@ class Doctor(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(120))
     specialty: Mapped[str] = mapped_column(String(80), default="Médecine générale")
-    rpps: Mapped[str | None] = mapped_column(String(20))  # plus lu depuis 13.5b, colonne retirée en 13.5d
     # Coordonnées professionnelles (publiques, imprimées sur les PDF et les documents de Jarvis) : non chiffrées.
     # Nulles pour les comptes créés avant l'étape 7.4 : l'interface leur demande de compléter le profil.
     adresse_cabinet: Mapped[str | None] = mapped_column(String(300))
     code_postal: Mapped[str | None] = mapped_column(String(7))  # 7 chiffres (anciens comptes de France : 5)
     ville: Mapped[str | None] = mapped_column(String(100))
     telephone: Mapped[str | None] = mapped_column(String(30))
-    numero_am: Mapped[str | None] = mapped_column(String(9))  # plus lu depuis 13.5b, colonne retirée en 13.5d
     # Numéro de licence du ministère de la Santé (מ.ר., étape 12.9) : seul identifiant du médecin (13.5b).
     numero_licence: Mapped[str | None] = mapped_column(String(10))
     # Photo de profil : JPEG 256 px ré-encodé par app/photos.py (jamais le fichier envoyé tel quel).
@@ -42,14 +40,11 @@ class Doctor(Base):
     # Rappels SMS 24 h avant les rendez-vous (étape 11.12) : activés par défaut (choix du propriétaire), à l'heure du
     # cabinet (nom IANA : l'agenda, lui, suit l'appareil du médecin).
     rappels_actifs: Mapped[bool] = mapped_column(default=True, server_default=true())
-    # Heure d'Israël pour un nouveau compte (13.5b) ; les comptes d'avant gardent la valeur de la colonne jusqu'à 13.5d.
-    fuseau: Mapped[str] = mapped_column(String(64), default="Asia/Jerusalem", server_default="Europe/Paris")
+    # Heure d'Israël (13.5b ; les anciens comptes de France y sont passés par la migration de 13.5d).
+    fuseau: Mapped[str] = mapped_column(String(64), default="Asia/Jerusalem", server_default="Asia/Jerusalem")
     # Couleur du site (étape 12.12c) : teinte de 0 à 359° choisie dans la barre arc-en-ciel des Réglages ; vide =
     # couleur d'origine (indigo). Toutes les couleurs en découlent (app/couleurs.py).
     couleur: Mapped[int | None] = mapped_column(SmallInteger)
-    # Pays du cabinet (étape 12.8, app/pays.py) : « IL » pour tout nouveau compte (13.5b : plus de choix) ; les
-    # comptes d'avant 12.8 sont « FR » (valeur de la colonne) jusqu'à la migration de 13.5d, qui la retire.
-    pays: Mapped[str] = mapped_column(String(2), default="IL", server_default="FR")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
@@ -88,7 +83,6 @@ class Patient(Base):
     adresse: Mapped[str | None] = mapped_column(EncryptedText)
     sexe: Mapped[str | None] = mapped_column(String(1))  # « F » | « M » (état civil)
     # Dossier médical permanent (étape 7.2) : tout est chiffré ; la consultation ne garde que le jour même.
-    numero_secu: Mapped[str | None] = mapped_column(EncryptedText)  # NIR : plus lu (13.5c), retiré en 13.5d
     # Israël (étape 12.9) : carte d'identité (ת״ז, 9 chiffres, chiffre de contrôle vérifié) et caisse maladie
     # (קופת חולים : « clalit », « maccabi », « meuhedet », « leumit »), chiffrées.
     numero_identite: Mapped[str | None] = mapped_column(EncryptedText)

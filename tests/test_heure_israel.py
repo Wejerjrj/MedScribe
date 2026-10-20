@@ -52,12 +52,9 @@ def test_agenda_without_browser_time_zone_is_on_israeli_time():
     assert agenda._depuis_saisie(datetime(2026, 10, 21, 9, 0)) == datetime(2026, 10, 21, 6, 0, tzinfo=UTC)
 
 
-def test_paris_time_is_left_only_in_the_country_table():
-    """Plus aucune heure de Paris cachée (rappels SMS d'un compte sans fuseau, valeurs par défaut...) ; la table des
-    pays (`app/pays.py`) part avec la colonne `doctors.pays` en 13.5d, et la valeur de la colonne `doctors.fuseau` des
-    comptes d'avant (`server_default`) change avec la même migration."""
+def test_paris_time_is_gone_from_the_application():
+    """Plus aucune heure de Paris cachée (rappels SMS d'un compte sans fuseau, valeurs par défaut...) ; depuis 13.5d,
+    ni table des pays (`app/pays.py` supprimé) ni valeur de colonne `doctors.fuseau` des anciens comptes."""
     app = Path(__file__).parent.parent / "app"
-    restes = sorted(f.name for f in app.rglob("*.py") if "Europe/Paris" in f.read_text(encoding="utf-8"))
-    assert restes == ["models.py", "pays.py"]
-    modele = [ligne for ligne in (app / "models.py").read_text(encoding="utf-8").splitlines() if "Europe/Paris" in ligne]
-    assert len(modele) == 1 and 'server_default="Europe/Paris"' in modele[0] and 'default="Asia/Jerusalem"' in modele[0]
+    assert not (app / "pays.py").exists()
+    assert not sorted(f.name for f in app.rglob("*.py") if "Europe/Paris" in f.read_text(encoding="utf-8"))

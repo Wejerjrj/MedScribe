@@ -1,7 +1,7 @@
 """Étape 11.3 : fichiers du dossier patient (PDF de consentement en 11.4, documents médicaux reçus en 11.10).
 
 Contenu et nom chiffrés en base, accès réservé au médecin du patient (même 404 qu'un fichier inexistant), invisible
-quand le patient est archivé, effacé avec le patient, inclus dans l'export RGPD, chaque lecture journalisée sans
+quand le patient est archivé, effacé avec le patient, inclus dans l'export complet du dossier, chaque lecture journalisée sans
 contenu. Seuls de vrais PDF entiers sont acceptés, avec une taille maximale."""
 
 import base64
@@ -147,7 +147,7 @@ def test_files_are_erased_with_the_patient(client, auth, patient):
         assert db.query(Fichier).count() == 0
 
 
-def test_rgpd_export_contains_the_files(client, auth, patient):
+def test_full_export_contains_the_files(client, auth, patient):
     pdf = un_pdf()
     fid = ajouter(patient["id"], pdf, nom="radio.pdf")
     export = client.get(f"/api/patients/{patient['id']}/export", headers=auth).json()

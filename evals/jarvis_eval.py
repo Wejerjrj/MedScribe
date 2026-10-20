@@ -410,7 +410,6 @@ def _examens(db, ctx, res, trace) -> tuple[bool, str]:
 
 def _brouillon_israel(db, d) -> dict:
     """Cabinet israélien (étape 12.10) : brouillon de Noa Levi avec Acamol 500 mg."""
-    d.pays = "IL"
     p = _patient(db, d, "Noa", "Levi")
     c = _consultation(db, p, medicaments=[("Acamol 500 mg", "jusqu'à 4 fois par jour")])
     return {"doctor": d.id, "patient": p.id, "consultation": c.id}

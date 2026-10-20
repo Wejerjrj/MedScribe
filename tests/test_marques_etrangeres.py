@@ -96,16 +96,6 @@ def test_unknown_name_keeps_the_usual_refusal(client, auth_il, brouillon_acamol,
     assert resultat["is_error"] and "vérifier le nom" in resultat["content"] and "France" not in resultat["content"]
 
 
-def test_an_old_french_account_gets_the_same_refusal(client, auth_fr, claude):
-    """13.5a : le registre israélien vaut pour tous les comptes (les comptes « FR » passent en Israël en 13.5d)."""
-    patient = client.post("/api/patients", json={"nom": "Martin", "prenom": "Paul"}, headers=auth_fr).json()
-    client.post(f"/api/patients/{patient['id']}/consultations/manuelle", json={"raison": "refus"}, headers=auth_fr)
-    jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Doliprane 500 mg", posologie="3/j")
-    chat(client, auth_fr)
-    resultat = resultat_outil(claude)
-    assert resultat["is_error"] and "registre israélien" in resultat["content"]
-    assert "« Paracetamol 500 mg »" in resultat["content"]
-
 
 def test_change_to_a_foreign_brand_is_refused_with_a_proposal(client, auth_il, brouillon_acamol, claude):  # noqa: F811
     patient, cid = brouillon_acamol

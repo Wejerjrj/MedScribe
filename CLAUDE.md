@@ -64,7 +64,7 @@ Ce que fait l'application, et où :
   (`#/signature`, « Plus tard »), apposée par `pdf._signature` sur compte-rendu, ordonnance, documents de Jarvis et
   résumé médical, jamais sur le consentement du patient.
 - **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, ת״ז, caisse...),
-  recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export RGPD
+  recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export complet
   (JSON, bouton dans les Archives ; patient actif OU archivé : `get_patient_or_404(archive=None)`), résumé médical en
   PDF pour le patient (`GET /patients/{id}/resume-medical`, `pdf.render_resume`, titres dans la langue du patient, 12.6).
 - **Archives** (étape 12.13, `routers/archives.py`, `#/archives`, entrée par les Réglages) : patients partis et
@@ -155,22 +155,21 @@ Ce que fait l'application, et où :
   **Message de résultats** (11.13, `app/resultats.py`, `routers/messages.py`) : modèles fixes « bons » / « à revoir »
   (le MÉDECIN décide, jamais Jarvis), aperçu modifiable, envoi au clic ; outil Jarvis `preparer_message_resultats`.
   Numéro dans un SMS : `sms.numero_dans_texte` (marques de gauche à droite en hébreu / arabe).
-- **Pays du cabinet** (étape 12.8, `app/pays.py`, `doctors.pays`) : depuis 13.5b, l'inscription et « Mon compte »
-  ne demandent plus de pays (un « pays » envoyé est ignoré) : tout nouveau compte est « IL » (valeurs Python par défaut
-  du modèle : `pays` IL, `fuseau` Asia/Jerusalem ; langue hébreu si l'écran n'en donne pas), code postal à 7 chiffres
-  (`ProfilIn._code_postal`), téléphone du cabinet lu en Israël. Seuls les comptes d'avant 12.8 restent « FR » dans la
-  base (valeur de la colonne) jusqu'à la migration de 13.5d ; depuis 13.5c, plus rien ne le lit dans le produit
-  (`app/pays.py` ne sert plus qu'à `app/demo.py`) : consentement en hébreu et SMS seulement vers les portables
-  israéliens (+972, `sms._numero_mobile`) pour TOUS les comptes. Médecin : licence (מ.ר.) = SEUL identifiant (PDF,
-  Jarvis, profil ; RPPS / n° AM plus lus ni renvoyés, colonnes retirées en 13.5d) ; patient : ת״ז
-  (`schemas.tz_valide`) et caisse maladie toujours affichées (NIR plus demandé ni renvoyé depuis 13.5c).
+- **Israël seulement** (étapes 13.5a à 13.5d) : plus de pays du cabinet (colonne `doctors.pays` et `app/pays.py`
+  supprimés en 13.5d ; un « pays » envoyé par un ancien écran est ignoré). Tout compte est israélien : `fuseau`
+  Asia/Jerusalem (valeur Python ET de colonne ; les anciens comptes de France y sont passés par la migration
+  `f0a1b2c3d4e5`, `tests/test_migration_israel.py`), langue hébreu si l'écran d'inscription n'en donne pas, code postal
+  à 7 chiffres (`ProfilIn._code_postal` ; un ancien code à 5 chiffres reste affiché, à corriger à la prochaine
+  modification du profil), téléphone du cabinet lu en Israël, consentement en hébreu, SMS seulement vers les
+  portables israéliens (+972, `sms._numero_mobile`). Médecin : licence (מ.ר.) = SEUL identifiant (colonnes `rpps`,
+  `numero_am` supprimées) ; patient : ת״ז (`schemas.tz_valide`) et caisse maladie (colonne `numero_secu` supprimée).
 - **Téléphones** (`app/telephones.py`, `phonenumbers`) : pays choisi + numéro → E.164, refusé s'il n'existe pas
   pour ce pays ; sans pays choisi : Israël (`PAYS_DEFAUT`, 13.5c ; Israël proposé et en tête de `PAYS_TEL`) ; anciens numéros sans indicatif jamais devinés (affichés « pays à vérifier ») ; `telephone_pays` n'est
   jamais enregistré ; Jarvis doit écrire l'indicatif (+33, +972...).
 - **Fichiers du dossier** (`app/fichiers.py`, `routers/fichiers.py`, table `fichiers`) : PDF chiffrés (contenu ET
   nom, `crypto.EncryptedBytes`, contenu différé), enregistrés uniquement par `fichiers.enregistrer` (vrai PDF,
   taille, nom nettoyé, journal), lus par `GET /api/fichiers/{id}` (même 404 pour un autre médecin ou un patient
-  archivé), effacés avec le patient, dans l'export RGPD.
+  archivé), effacés avec le patient, dans l'export complet.
 - **Documents reçus** (étape 11.10, `app/documents.py`, `routers/documents.py`) : PDF déposés sur la fiche (bilans,
   radios, courriers), lus par Claude (`llm.analyser_document`, `DOCUMENT_PROMPT_VERSION`), contrôlés par
   `documents.verifier` (valeur + ligne recopiée + normes + conclusion retrouvées dans le texte `pypdf`, nom du
@@ -220,9 +219,7 @@ Ce que fait l'application, et où :
 - **Tests** : `tests/conftest.py` (faux serveur Claude `claude`, `make_doctor`, `PROFIL`, `TEXTE`, `texte_systeme`),
   cabinet ISRAÉLIEN par défaut (13.4) : `PROFIL` = Tel-Aviv, code postal à 7 chiffres, +972, médecin francophone
   (`langue: fr`, textes attendus en français) ; patient de la fixture = portable +972 et ת״ז ; médicaments du
-  registre israélien (Acamol, Nurofen, Moxypen…). Ce qui suit encore un ancien compte français le dit : fixture
-  `auth_fr` / `ancien_compte_francais(email)` (compte inscrit puis passé en France DANS LA BASE : l'inscription n'en
-  crée plus depuis 13.5b), retirés avec le code français en 13.5. Le PDF de consentement est en hébreu :
+  registre israélien (Acamol, Nurofen, Moxypen…). Le PDF de consentement est en hébreu :
   relire ses paragraphes en remplaçant `pdf._p` (le texte extrait par `pypdf` est dans l'ordre visuel).
   Front : ne jamais passer `x && h(...)` ni `cond ? h(...) : null` directement à `append()` du navigateur (il écrit
   « null ») : le mettre dans un `h()` (qui ignore null) ; `tests/test_affichage_null.py` le vérifie.
@@ -254,8 +251,8 @@ Ce que fait l'application, et où :
 
 ## Nouvelles demandes du propriétaire
 **Décision du 18/10/2026 (phase 13 de la ROADMAP)** : le produit est vendu en **Israël seulement** ; la France
-(cabinet de démo, BDPM, RPPS, NIR, consentement français…) sera retirée étape par étape (13.2 à 13.6) : ne plus
-rien ajouter pour la France. Les **6 langues** de l'interface restent (médecins israéliens francophones,
+(cabinet de démo, RPPS, NIR, consentement français, colonne du pays…) est retirée du produit (13.2 à 13.5d ; les
+évals en 13.6) : ne plus rien ajouter pour la France. Les **6 langues** de l'interface restent (médecins israéliens francophones,
 russophones, arabophones…). Évals : accord du propriétaire quel que soit le coût, mais **toujours le prévenir
 du coût AVANT** (il vérifie le solde du compte).
 **Modèles d'IA (choix du 18/10)** : pour la vente, le MEILLEUR modèle quel que soit le coût (il augmentera le prix) ;

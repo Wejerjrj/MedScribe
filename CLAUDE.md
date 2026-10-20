@@ -78,7 +78,8 @@ Ce que fait l'application, et où :
   voit que les archives de CE médecin, n'écrit rien ; règles `ZIKARON_REGLES` fixes (cache) ; cartes cliquables =
   résultat de la dernière recherche (`resultats`), jamais le texte de l'IA. Aucun outil commun avec Jarvis (test).
   Éval : `evals/zikaron_eval.py` (13 scénarios, 24/26 le 18/10 puis homonymes corrigé 2/2 ; ~0,01 $ par message ;
-  vérificateur testé par `tests/test_zikaron_eval.py`).
+  vérificateur testé par `tests/test_zikaron_eval.py` ; cabinet de Tel-Aviv depuis 13.6a3 : patients `NOMS` en
+  lettres latines ou en hébreu selon la langue du médecin, médicaments du registre).
 - **Consultations** (`routers/consultations.py`, `worker.py`, `brouillon.py`) : consentement du patient = son nom
   complet **tapé** et vérifié côté serveur (`app/consentement.py` : règle, UN texte juridique israélien en hébreu
   `TEXTE` (étape 12.11 ; le texte français est retiré en 13.5c), phrase donnée à l'écran par `/api/config`,

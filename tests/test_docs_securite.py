@@ -1,0 +1,51 @@
+"""Étape 14.1 : carte des données et analyse des risques, en français ET en hébreu (pour l'avocat).
+
+Les deux versions gardent le même plan, les mêmes lignes de tableaux et les mêmes questions ; aucune n'affirme que
+le produit est « conforme » ou « validé » (CLAUDE.md : jamais tant que ce n'est pas vrai)."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+DOSSIER = Path(__file__).parent.parent / "docs" / "securite"
+FR, HE = (DOSSIER / f"carte_des_donnees_{code}.md" for code in ("fr", "he"))
+
+
+def _texte(chemin: Path) -> str:
+    return chemin.read_text(encoding="utf-8")
+
+
+def _plan(texte: str) -> dict:
+    return {"titres": re.findall(r"^## (\d+)\.", texte, re.M),
+            "lignes_de_tableau": len(re.findall(r"^\|", texte, re.M)),
+            "questions": re.findall(r"^(\d+)\. ", texte, re.M),
+            "risques": re.findall(r"^\| (R\d+) \|", texte, re.M)}
+
+
+def test_french_and_hebrew_versions_have_the_same_plan():
+    assert _plan(_texte(FR)) == _plan(_texte(HE))
+    assert len(_plan(_texte(FR))["titres"]) == 11 and len(_plan(_texte(FR))["questions"]) == 12
+
+
+def test_hebrew_version_is_written_in_hebrew_from_right_to_left():
+    texte = _texte(HE)
+    lettres = [c for c in texte if c.isalpha()]
+    assert texte.startswith('<div dir="rtl">') and sum("֐" <= c <= "׿" for c in lettres) / len(lettres) > 0.7
+
+
+@pytest.mark.parametrize("chemin, interdits", [
+    (FR, ("conforme", "validé par un avocat", "certifié")),
+    (HE, ("עומד בדרישות", "אושר על ידי עורך דין", "מוסמך")),
+])
+def test_no_compliance_is_claimed(chemin, interdits):
+    texte = _texte(chemin).casefold()
+    assert not [mot for mot in interdits if mot.casefold() in texte]
+
+
+def test_the_known_gaps_are_written_down():
+    """Ce qui manque doit se lire noir sur blanc : sauvegardes, noms en clair, audio du navigateur, rétention de l'IA."""
+    texte = _texte(FR)
+    for mot in ("aucune aujourd'hui", "**en clair** (sert à la recherche)", "**non chiffré**", "non réglés aujourd'hui",
+                "pas obligatoire", "pas un avis juridique"):
+        assert mot in texte, mot

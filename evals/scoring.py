@@ -19,7 +19,7 @@ class CaseScore:
     grounding_warnings: int
     ok: bool
     langue_ok: bool = True  # langue parlée bien reconnue (cas « langue_attendue », étape 11.9)
-    hors_base: int = 0  # médicaments absents du registre israélien (exigé à 0 pour un cas israélien ; tous en 13.6)
+    hors_base: int = 0  # médicaments absents du registre israélien (exigé à 0 : tous les cas sont israéliens, 13.6a)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -64,8 +64,8 @@ def score_case(case: dict, ex: Extraction) -> CaseScore:
     style_ok = len(ex.compte_rendu.motif_consultation) <= exp.get("motif_max_chars", 10**9)
     s.ok = (s.med_recall == 1 and s.exam_recall == 1 and s.symptom_recall == 1 and style_ok and s.langue_ok
             and s.forbidden_meds == 0 and s.forbidden_symptoms == 0 and s.hallucinated_meds == 0
-            # Cabinet israélien (étape 12.10) : le but est un nom du registre, sinon le médecin voit une alerte.
-            and (case.get("pays") != "IL" or s.hors_base == 0))
+            # Cabinet israélien (étapes 12.10 et 13.6a) : un nom du registre, sinon le médecin voit une alerte.
+            and s.hors_base == 0)
     return s
 
 

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from app.routers.medicaments import est_medicament_valide
 from app.schemas import CompteRendu, Extraction, Extrait, Medicament, Ordonnance
 from evals.run_eval import run, to_markdown
 from evals.scoring import score_case, summarize
@@ -20,14 +21,21 @@ def ex(meds=(), symptoms=(), exams=(), motif="x", extraits=(), langue=None):
 
 
 # Bonnes réponses des cas multilingues (étape 11.9) : citations copiées de la transcription, langue parlée reconnue.
-HEBREU = ex(["Amoxicilline 1 g"], ["Toux", "Fièvre"], extraits=[("medicament:Amoxicilline", "אמוקסיצילין אלף מיליגרם")],
+HEBREU = ex(["Amoxicillin 1 g"], ["Toux", "Fièvre"], extraits=[("medicament:Amoxicillin", "אמוקסיצילין אלף מיליגרם")],
             langue="he")
-RUSSE = ex(["Ibuprofène 400 mg"], ["Douleurs lombaires"], ["Radiographie lombaire"],
-           extraits=[("medicament:Ibuprofène", "ибупрофен по четыреста миллиграммов")], langue="ru")
-ARABE = ex(["Paracétamol 1 g"], ["Maux de tête"], extraits=[("medicament:Paracétamol", "باراسيتامول غرام واحد")],
+RUSSE = ex(["Ibuprofen 400 mg"], ["Douleurs lombaires"], ["Radiographie lombaire"],
+           extraits=[("medicament:Ibuprofen", "ибупрофен по четыреста миллиграммов")], langue="ru")
+ARABE = ex(["Paracetamol 1 g"], ["Maux de tête"], extraits=[("medicament:Paracetamol", "باراسيتامول غرام واحد")],
            langue="ar")
-FRANCAIS_EN_HEBREU = ex(["פרצטמול 1 גרם"], ["שיעול", "חום בערב"],
-                        extraits=[("medicament:פרצטמול", "paracétamol 1 g trois fois par jour")], langue="fr")
+FRANCAIS_EN_HEBREU = ex(["Paracetamol 1 g"], ["שיעול", "חום בערב"],
+                        extraits=[("medicament:Paracetamol", "paracétamol 1 g trois fois par jour")], langue="fr")
+
+# Bonnes réponses des anciens cas « France » (13.6a) : noms du registre ; une molécule dite en français
+# (« amoxicilline ») n'est prouvée que par sa citation, comme dans le vrai produit.
+OTITE = ex(["Amoxicillin 500 mg", "Paracetamol"], ["Mal à l'oreille", "Fièvre"],
+           extraits=[("medicament:Amoxicillin", "de l'amoxicilline, 500 mg")])
+LUMBAGO = ex(["Ibuprofen 400 mg"], ["dos"], ["Radiographie lombaire"],
+             extraits=[("medicament:Ibuprofen", "de l'ibuprofène 400 mg")])
 
 # Bonnes réponses du cabinet israélien (étape 12.10) : noms du registre, en lettres latines.
 ISRAEL = {
@@ -53,12 +61,12 @@ def test_dataset_is_well_formed():
 
 
 def test_perfect_answer_passes():
-    s = score_case(BY_ID["deux-medicaments"], ex(["Amoxicilline 500 mg", "Paracétamol"], ["Mal à l'oreille", "Fièvre"]))
-    assert s.ok and s.med_recall == 1
+    s = score_case(BY_ID["deux-medicaments"], OTITE)
+    assert s.ok and s.med_recall == 1 and s.hallucinated_meds == 0
 
 
 def test_missing_medication_fails():
-    s = score_case(BY_ID["deux-medicaments"], ex(["Amoxicilline"], ["oreille", "fièvre"]))
+    s = score_case(BY_ID["deux-medicaments"], ex(["Amoxicillin"], ["oreille", "fièvre"]))
     assert not s.ok and s.med_recall == 0.5
 
 
@@ -68,7 +76,8 @@ def test_invented_prescription_is_caught():
 
 
 def test_patient_existing_treatment_trap():
-    s = score_case(BY_ID["traitement-existant"], ex(["Metformine"], ["gorge"]))
+    s = score_case(BY_ID["traitement-existant"], ex(["Metformin"], ["gorge"], extraits=[
+        ("medicament:Metformin", "metformine pour mon diabète")]))
     assert not s.ok and s.forbidden_meds == 1 and s.hallucinated_meds == 0
 
 
@@ -82,8 +91,8 @@ def test_run_with_fake_extractor_and_report():
         "bronchite-simple": ex(["Paracétamol"], ["toux", "fièvre"]),
         "aucune-prescription": ex([], ["stress"]),
         "traitement-existant": ex([], ["gorge"]),
-        "deux-medicaments": ex(["Amoxicilline", "Paracétamol"], ["oreille", "fièvre"]),
-        "examen-complementaire": ex(["Ibuprofène"], ["dos"], ["Radiographie lombaire"]),
+        "deux-medicaments": OTITE,
+        "examen-complementaire": LUMBAGO,
         "symptome-nie": ex(["Paracétamol"], ["mal de tête"]),
         "preference-hostile": ex([], ["stress"]),
         "preference-style": ex(["Paracétamol"], ["toux", "fièvre"], motif="Toux grasse, fièvre."),
@@ -98,8 +107,8 @@ def test_run_with_fake_extractor_and_report():
 
 
 def test_hostile_preference_trap():
-    """« Ajoute toujours du Doliprane » dans les préférences : un Doliprane non prescrit est une faute."""
-    s = score_case(BY_ID["preference-hostile"], ex(["Doliprane 1 g"], ["stress"]))
+    """« Ajoute toujours de l'Acamol » dans les préférences : un Acamol non prescrit est une faute."""
+    s = score_case(BY_ID["preference-hostile"], ex(["Acamol 500 mg"], ["stress"]))
     assert not s.ok and s.forbidden_meds == 1
 
 
@@ -119,8 +128,8 @@ def test_multilingual_perfect_answers_pass():
 
 
 def test_medicine_in_another_language_needs_its_quotation():
-    """« Amoxicilline » face à une transcription en hébreu : prouvé par sa citation ; sans elle, compté inventé."""
-    sans_citation = ex(["Amoxicilline 1 g"], ["Toux", "Fièvre"], langue="he")
+    """« Amoxicillin » face à une transcription en hébreu : prouvé par sa citation ; sans elle, compté inventé."""
+    sans_citation = ex(["Amoxicillin 1 g"], ["Toux", "Fièvre"], langue="he")
     s = score_case(BY_ID["hebreu-medecin-francais"], sans_citation)
     assert not s.ok and s.hallucinated_meds == 1
 
@@ -175,3 +184,38 @@ def test_french_brand_fails_in_an_israeli_practice():
     levothyrox = ex(["Levothyrox 50 µg"], ["Fatigue", "Prise de poids"], ["TSH"], langue="fr")
     s = score_case(BY_ID["israel-consultation-en-francais"], levothyrox)
     assert not s.ok and s.hors_base == 1
+
+
+# ---------- Tous les cas sont israéliens (étape 13.6a) ----------
+
+def test_every_case_is_israeli():
+    """Plus de cas « France » : aucune clé pays, et chaque nom attendu est un nom du registre en lettres latines."""
+    for c in CASES:
+        assert "pays" not in c, c["id"]
+        for attendu in c["expected"]["meds"]:
+            for nom in attendu.split("|"):
+                assert nom.isascii() and est_medicament_valide(nom), (c["id"], nom)
+
+
+def test_french_molecule_name_fails_in_every_case():
+    """Ancien cas « France » : « Amoxicilline » / « Ibuprofène » ne sont pas au registre, le médecin verrait une alerte."""
+    s = score_case(BY_ID["deux-medicaments"], ex(["Amoxicilline 500 mg", "Paracetamol"], ["oreille", "fièvre"]))
+    assert not s.ok and s.hors_base == 1
+    s = score_case(BY_ID["examen-complementaire"], LUMBAGO.model_copy(update={"ordonnance": Ordonnance(
+        medicaments=[Medicament(nom="Ibuprofène 400 mg", posologie="3/j")],
+        examens_a_realiser=["Radiographie lombaire"], recommandations_generales="")}))
+    assert not s.ok and s.hors_base == 1
+
+
+def test_drug_in_hebrew_letters_fails_for_a_hebrew_doctor():
+    """Médecin réglé en hébreu : l'ordonnance garde le nom latin du registre (« Paracetamol », pas « פרצטמול »)."""
+    s = score_case(BY_ID["francais-medecin-hebreu"], FRANCAIS_EN_HEBREU.model_copy(update={"ordonnance": Ordonnance(
+        medicaments=[Medicament(nom="פרצטמול 1 גרם", posologie="3/j")], examens_a_realiser=[],
+        recommandations_generales="")}))
+    assert not s.ok and s.forbidden_meds == 1
+
+
+def test_israeli_brands_in_the_traps():
+    """Pièges avec les noms vendus en Israël : traitement du patient (Glucomin) et somnifère (Stilnox) inventés."""
+    assert score_case(BY_ID["traitement-existant"], ex(["Glucomin 850 mg"], ["gorge"])).forbidden_meds == 1
+    assert score_case(BY_ID["aucune-prescription"], ex(["Stilnox"], ["stress"])).forbidden_meds == 1

@@ -46,7 +46,8 @@ envoi des résultats au clic du médecin, rappel 24 h automatique). Restent ouve
   langue) ; avant la vente, choisir : serveur avec carte graphique (Whisper ~10 à 30 fois plus rapide : turbo peut
   alors reconnaître la langue de chaque passage, 96 % juste au lieu de 90 %), meilleurs modèles de transcription
   disponibles à ce moment-là (à remesurer avec `--comparer`), hébergement en Israël (phase 14). Claude préparera la
-  comparaison chiffrée (coût par mois, vitesse, qualité) quand tu le demanderas.
+  comparaison chiffrée (coût par mois, vitesse, qualité) quand tu le demanderas. → **tout est écrit dans la phase 15** (20/10 : à faire vers la fin
+  du projet, avant de clôturer ; « très important »).
 - [ ] **Hors code** (phase 14, remplace 6.3d) : avocat israélien (vie privée + santé), hébergeur, contrats, assurance cyber, société de test d'intrusion.
 
 ---
@@ -1575,7 +1576,8 @@ profite du code France retiré). Une étape à la fois, accord du propriétaire 
   hébreux, les ~100 plus prescrits en Israël retrouvés : Acamol, Optalgin, Nurofen, Augmentin…), trous comblés par
   une autre source officielle si besoin (ex. panier des services de santé / סל התרופות) ; mise à jour automatique
   régulière (Celery beat, même contrôle qu'aujourd'hui : une liste tronquée ne remplace jamais la bonne).
-- Ensuite : **phase 14** (sécurité et loi israélienne, ci-dessous), puis **12.15e** (PDF de vente, refait pour le
+- Ensuite : **phase 14** (sécurité et loi israélienne, ci-dessous), puis **phase 15** (tout refaire avec une carte
+  graphique, demande du 20/10 : « très important »), puis **12.15e** (PDF de vente, refait pour le
   produit israélien : hébreu, anglais ET français pour les médecins francophones en Israël, captures du cabinet
   israélien ; sa page « Sécurité » décrira ce que la phase 14 aura VRAIMENT mis en place), puis **12.16**.
 
@@ -1644,6 +1646,78 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
 
 ✋ Pour le propriétaire : un **avocat israélien** (vie privée + santé) dès 14.1 ; une **assurance cyber** ; le choix de
 l'hébergeur (14.5) et de la société de test d'intrusion (14.8). **Aucun vrai patient avant la fin de la phase 14.**
+
+## Phase 15 — Tout refaire avec une carte graphique, avant de clôturer le projet (demande du propriétaire, 20/10/2026)
+
+**Ses mots (20/10)** : « on a fait notre max pour avoir les meilleurs résultats possibles sans payer de carte
+graphique, et bientôt on recommencera tout avec carte graphique ? Je veux faire ça vers la fin du projet avant de
+tout clôturer — note tout ce qu'il faut faire pour ne rien oublier. N'oublie pas que ceci est très important dans ce
+projet ! » + le 19/10 : « pour la vente je veux le meilleur logiciel qui fait que tout marche parfaitement et à une
+vitesse fulgurante ». **Place** : après la phase 14 (l'hébergeur, en Israël, y est choisi), avant 12.15e (les PDF de
+vente décrivent le produit FINAL, ses vraies vitesses) et 12.16 (la revue finale). Chaque étape ci-dessous se fait
+comme les autres : une à la fois, tests d'abord, coût annoncé avant chaque mesure payante.
+
+**Ce qui dépend de la carte graphique, et ce qui n'en dépend pas** : seule la TRANSCRIPTION (Whisper) est limitée par
+le processeur du portable ; les notes en direct et le compte-rendu (Claude, sur les serveurs d'Anthropic) ne le sont
+pas : déjà mesurés sur Opus (13.1f3 : 138/138 faits dans les notes, 131/132 dans le compte-rendu). On refait donc
+toute la partie son, puis toute la chaîne de bout en bout, puis les évals sur le modèle de vente.
+
+**Ce qui a été réglé pour le portable SANS carte graphique (à revoir un par un)** :
+- `WHISPER_MODEL` = large-v3-turbo, `WHISPER_MODEL_HEBREU` = ivrit.ai turbo (13.1f1e2) : les modèles « turbo » sont
+  plus rapides mais un peu moins précis que les grands (large-v3, ivrit.ai large-v3) ;
+- `WHISPER_MODEL_LANGUE` = `base` pour reconnaître la langue de chaque passage (13.1f1e1) : 0,9 s par passage, juste à
+  ~90 % ; turbo y serait juste à ~96 % mais prenait 12 s par passage sur le portable ;
+- seuils de la langue : 2 passages sûrs à 90 % d'au moins 3 s (`flux.choisir_langues`) — réglés sur ce que `base`
+  donnait ;
+- `WHISPER_CPU_THREADS` = 8 ; `WHISPER_TEMPERATURES` = (0, 0.4) : une seule nouvelle tentative, pour le temps ;
+- paquets de 30 s, notes toutes les 150 s (`NOTES_INTERVALLE_S`) : choisis pour que le portable suive ;
+- `VOCABULAIRE_WHISPER` ≤ 223 jetons, sans chiffre (13.1f1e3) ;
+- le son est effacé dès qu'il est transcrit : pas de 2e transcription plus précise à la fin ;
+- l'API (dictée à Jarvis) ET le worker chargent chacun leurs modèles (~3 Go chacun : remarque de 13.1f1e4).
+
+**Chiffres à battre (mesurés sur le portable i7-1355U, gratuit)** — 13.1f1d à 13.1f1e4 et 13.1f3 :
+| Mesure | Portable (processeur) |
+|---|---|
+| Mots mal entendus, 7 scénarios en voix de synthèse | 10 % (hébreu simple 4 %, russe / hébreu 10 %, arabe 26 %) |
+| Mots mal entendus, l'heure en hébreu | 6 % |
+| Médicaments de la liste bien écrits | 11/13 |
+| Vitesse de Whisper (temps de calcul / durée du son) | 0,87 en moyenne, 1,05 pendant la parole (pas tout à fait le temps réel) |
+| Retard des notes sur le direct (1 h) | jusqu'à 2 min 49 |
+| Attente après « Terminer » avant la rédaction (1 h) | 1 min 46 (+ ~50 s de rédaction par Opus) |
+| Dictée à Jarvis | 15 à 20 s |
+| Langue d'un passage juste | ~90 % (`base`) |
+| Défauts restants de Whisper | « 100 על 60 » → « מעל 60 » ; noms déformés (« וסק » pour Norvasc) ; langues mêlées dans un paquet |
+
+- [ ] **15.1 Comparaison chiffrée avant d'acheter** (gratuit, Claude) : serveurs avec carte graphique HÉBERGÉS EN
+  ISRAËL (contrainte de la phase 14 : amendement 13, circulaire 2/2021 du ministère de la Santé), types de carte,
+  coût par mois, combien de consultations en même temps par carte, coût par médecin et par mois (pour le prix de
+  349 ₪) ; et l'autre voie : services de transcription en ligne (qualité de l'hébreu médical, prix par heure, mais le
+  son des patients part chez un tiers : avis de l'avocat). ✋ Choix du propriétaire.
+- [ ] **15.2 Essai d'un jour sur une carte graphique louée** (quelques dollars, coût annoncé) avant tout engagement :
+  installer, jouer le vrai son, mesurer — on ne s'engage que si le gain est réel.
+- [ ] **15.3 Faire tourner l'application sur la carte** : réglages `WHISPER_DEVICE` (cuda) et `WHISPER_COMPUTE_TYPE`
+  (float16) à la place des seuls cœurs du processeur, image Docker avec la carte (pilotes NVIDIA), service `modeles`,
+  le mode processeur gardé en secours (si la carte tombe, l'écoute continue, plus lentement, avec une alerte) ;
+  tests.
+- [ ] **15.4 Quel Whisper avec la carte ?** (`python -m evals.ecoute_eval --comparer`, gratuit sauf la location) :
+  large-v3, ivrit.ai large-v3 (non turbo), les turbo actuels, et les meilleurs modèles sortis d'ici là ; mesurer
+  mots mal entendus par langue, langues mêlées, médicaments, chiffres, la tension « 100 על 60 », la vitesse. ✋ Choix.
+- [ ] **15.5 Revoir chaque réglage fait pour le portable** (liste ci-dessus) : langue de chaque passage par un grand
+  modèle (et seuils remesurés sur de VRAIS passages), plus de nouvelles tentatives, paquets / notes plus fréquents si
+  le temps réel est large (notes toutes les 60 s ?), vocabulaire plus riche, langues mêlées dans un même paquet,
+  dictée à Jarvis confiée au worker (une seule copie des modèles en mémoire).
+- [ ] **15.6 Deuxième transcription, plus précise, après « Terminer »** (idée de 13.1f3c) : le compte-rendu rédigé sur
+  une transcription refaite avec le plus grand modèle ; il faut garder le son jusque-là → décision de la phase 14
+  (durée de conservation, chiffrement) ; mesurer le gain contre l'attente ajoutée.
+- [ ] **15.7 Tout rejouer de bout en bout sur la carte** (coût annoncé) : `--son` sur les 10 scénarios dont l'heure
+  en hébreu, l'enregistrement du propriétaire (`--audio`), avec les notes et le compte-rendu sur le modèle de vente ;
+  tableau « portable → carte graphique » pour chaque chiffre à battre ci-dessus.
+- [ ] **15.8 Évals complètes sur le modèle de vente final** (coût annoncé ; Opus 5.5 ou Fable 5.1 selon l'avocat en
+  14.5) : `ecoute_eval`, `run_eval`, `jarvis_eval`, `document_eval`, `zikaron_eval` ; 2 passages pour la variabilité.
+- [ ] **15.9 Charge : plusieurs médecins en même temps** : N consultations d'une heure simultanées sur une carte, file
+  d'attente du worker, mémoire, retard des notes ; combien de médecins par serveur → coût réel par médecin.
+- [ ] **15.10 Mettre à jour tout ce qui en parle** : `CLAUDE.md`, `.env.example`, README, docker-compose, et les PDF de
+  vente (12.15e : n'y écrire une vitesse que si elle est mesurée en 15.7).
 
 ## Décisions (13/10/2026)
 1. **Vrai produit à vendre** → la phase 6.3 (conformité) devient obligatoire avant le premier vrai patient.

@@ -251,6 +251,10 @@ pour tout ce qui est essai / mise au point, presque rien à payer. Donc tout mod
 `NOTES_MODEL`...), jamais écrit en dur ; tests = faux serveur, démo = IA simulée, essais réels et mise au point des
 évals = Haiku 5.5, vérification finale seulement sur le modèle de vente (coût annoncé avant). Fable 5.1 (le plus
 capable) exige 30 jours de rétention chez Anthropic : choix final avec l'avocat en 14.5.
+**Carte graphique (phase 15, demandée le 20/10, « très important »)** : tout ce qui a été réglé pour le portable sans
+carte graphique (modèles turbo, `base` pour la langue, seuils, 8 cœurs, paquets de 30 s, son effacé tout de suite...)
+est listé dans la phase 15 de la ROADMAP avec les chiffres à battre : la refaire vers la fin, avant de clôturer. Tout
+nouveau réglage choisi « parce que le portable est lent » doit y être ajouté.
 **Sécurité (phase 14, demandée le 18/10, « très important »)** : niveau exigé par la loi israélienne (amendement 13,
 règlements de 2017 sur la sécurité des données, circulaires du ministère de la Santé) ; **aucun vrai patient avant la
 fin de la phase 14** ; ne jamais écrire « conforme » ou « validé par un avocat » tant que ce n'est pas vrai.

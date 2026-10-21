@@ -36,6 +36,10 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   longtemps ; sans cela, Jarvis répondait seulement « vérifiez le nom ». Si tu ne le veux pas : retirer
   `ETRANGERES["Israël"]`.
 - **13.8, complétude** : aucune autre source que le registre officiel n'a été ajoutée (pas besoin : aucun trou).
+- **14.3b, audio d'une écoute coupée gardé dans le navigateur** : déconnexion par le menu = question puis effacement
+  (annuler le garde pour « Reprendre ») ; déconnexion automatique = gardé pour reprendre ; tout est effacé au bout de
+  48 h. Recommandé : ne jamais perdre en silence l'audio d'une consultation, ne jamais le laisser traîner sur un
+  poste. Autre choix possible : effacer aussi à la déconnexion automatique (perte possible de minutes d'audio).
 - **14.1, niveau de sécurité visé** : j'ai recommandé dans le document de viser le niveau **élevé** des règlements
   de 2017 (un logiciel pour beaucoup de cabinets, hébergé au même endroit, peut en dépasser les seuils). C'est à
   confirmer par l'avocat ; rien n'est codé pour l'instant.
@@ -2099,8 +2103,19 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
     sont essayés sur une photo ou une signature envoyée (test, vu échouer sur l'ancien code). Après : **aucune
     faille connue** dans `requirements.txt` ni `requirements-dev.txt`. `pip-audit` ajouté aux outils de
     développement et à la liste des commandes (CLAUDE.md) : à relancer à chaque mise à jour. Suite complète **2193 tests** verts.
-  - [ ] **14.3b Audio gardé dans le navigateur** : effacé à la déconnexion et après envoi, jamais gardé plus que
+  - [x] **14.3b Audio gardé dans le navigateur** (faite le 21/10 ; choix fait pendant la nuit, à confirmer) : effacé à la déconnexion et après envoi, jamais gardé plus que
     nécessaire ; chiffré sur le poste si possible.
+    Fait (test d'abord, vu échouer) : chaque seconde gardée porte sa date ; au chargement de la page, l'audio de
+    plus de **48 h** est effacé (`AUDIO_GARDE_MAX_MS`, `purgerAnciens`) ; **déconnexion voulue** (menu) : s'il
+    reste de l'audio pas encore arrivé au serveur, le médecin confirme (« … il sera effacé de cet ordinateur, ce que
+    le serveur a déjà reçu est gardé »), puis tout est effacé du poste ; annuler = gardé pour « Reprendre » ;
+    **déconnexion automatique** (inactivité, session expirée) : gardé, pour reprendre après la reconnexion. 6
+    langues. Vérifié dans un vrai navigateur (Edge, démo) : 49 h → effacé, 1 min → gardé ; refus → gardé ;
+    accord → effacé ; rien en attente → aucune question ; aucune erreur JS ; aperçu sans anomalie. Après envoi,
+    l'audio était déjà effacé (13.1c2). Suite complète **2194 tests** verts.
+  - [ ] **14.3b2 Audio du navigateur chiffré sur le poste** : clé donnée par le serveur au médecin connecté
+    (WebCrypto AES-GCM) ; un ordinateur volé ne laisse rien lire sans le mot de passe ; reprise après plantage
+    vérifiée dans un vrai navigateur.
   - [ ] **14.3c Audio d'une écoute coupée jamais reprise** : effacé au bout d'un délai (la transcription reste).
   - [ ] **14.3d Isolation et droits** : chaque route qui prend un identifiant (patient, consultation, fichier,
     rendez-vous, tâche, message) refuse celui d'un autre médecin (test systématique sur TOUTES les routes).

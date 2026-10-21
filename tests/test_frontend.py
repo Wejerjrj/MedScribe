@@ -106,6 +106,24 @@ def test_live_recording_survives_a_cut():
     assert "c.direct" in consultation
 
 
+def test_audio_kept_in_the_browser_does_not_outlive_its_use():
+    """Étape 14.3b : l'audio gardé sur le poste (IndexedDB, non chiffré) n'y reste pas plus que nécessaire. Déconnexion
+    voulue : s'il reste de l'audio pas encore envoyé, le médecin confirme, puis tout est effacé de ce poste ;
+    déconnexion automatique (inactivité, session expirée) : gardé pour « Reprendre » après la reconnexion ; dans tous
+    les cas, effacé au bout de 48 h (choix recommandé, fait pendant la nuit du 20 au 21/10, à confirmer)."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert 'onclick: () => deconnexionVoulue()' in source and 'onclick: () => logout()' not in source
+    debut = source.index("async function deconnexionVoulue(")
+    voulue = source[debut:source.index("\n}\n", debut)]
+    assert voulue.index("paquetsGardes.consultations()") < voulue.index('confirm(tr("direct.deconnexion_audio"))')
+    assert voulue.index('confirm(tr("direct.deconnexion_audio"))') < voulue.index("paquetsGardes.toutEffacer()")
+    assert voulue.index("paquetsGardes.toutEffacer()") < voulue.index("logout()")
+    debut = source.index("function logout(")
+    assert "toutEffacer" not in source[debut:source.index("\n}\n", debut)]  # inactivité : gardé pour la reprise
+    assert "le: Date.now()" in source and "const AUDIO_GARDE_MAX_MS = 48 * 3600 * 1000;" in source
+    assert "paquetsGardes.purgerAnciens();" in source  # au chargement de la page
+
+
 def test_live_notes_are_shown_while_recording_and_on_the_interrupted_banner():
     """Étape 13.1d2 : les notes de l'IA arrivent avec la réponse de chaque paquet (et de la reprise) et s'affichent
     sous l'enregistreur, les dernières en haut ; chaque point se déplie pour montrer la phrase entendue ; le bandeau

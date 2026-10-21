@@ -357,6 +357,7 @@
   "serveur.note_demo_symptome": "Headache for two days",
   "direct.relancer_texte": "⚠️ The report for the consultation of {date} could not be written. Nothing is lost: the recording is kept.",
   "direct.relancer": "Restart writing",
+  "direct.deconnexion_audio": "A consultation recorded on this computer still has audio that has not reached the server. If you log out, it will be erased from this computer (what the server has already received is kept). Log out anyway?",
   "consult.direct_titre": "Consultation being recorded",
   "consult.direct_texte": "Recording in progress or interrupted: nothing is lost. Resume or end it from the patient's record.",
   "commun.ajouter": "Add",

@@ -357,6 +357,7 @@
   "serveur.note_demo_symptome": "Maux de tête depuis deux jours",
   "direct.relancer_texte": "⚠️ La rédaction de la consultation du {date} n'a pas abouti. Rien n'est perdu : l'enregistrement est gardé.",
   "direct.relancer": "Relancer la rédaction",
+  "direct.deconnexion_audio": "Une consultation enregistrée sur cet ordinateur a encore de l'audio qui n'est pas arrivé au serveur. Si vous vous déconnectez, il sera effacé de cet ordinateur (ce que le serveur a déjà reçu est gardé). Se déconnecter quand même ?",
   "consult.direct_titre": "Consultation en cours d'enregistrement",
   "consult.direct_texte": "Enregistrement en cours ou interrompu : rien n'est perdu. Reprenez-le ou terminez-le depuis la fiche du patient.",
   "commun.ajouter": "Ajouter",

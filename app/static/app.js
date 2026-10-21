@@ -521,6 +521,15 @@ function logout(notice = "", revoke = true) {
   renderAuth("login", notice);
 }
 
+// Étape 14.3b : déconnexion voulue par le médecin. L'audio pas encore reçu par le serveur (écoute coupée) est gardé
+// sur ce poste, non chiffré : s'il y en a, le médecin confirme, puis tout est effacé de ce poste. La déconnexion
+// automatique (inactivité, session expirée) le garde : le médecin le reprendra après s'être reconnecté (48 h au plus).
+async function deconnexionVoulue() {
+  if ((await paquetsGardes.consultations()).length && !confirm(tr("direct.deconnexion_audio"))) return;
+  await paquetsGardes.toutEffacer();
+  logout();
+}
+
 // ---------- Coque de l'application ----------
 function renderShell() {
   const search = h("input", { type: "search", placeholder: tr("menu.rechercher"), "aria-label": tr("menu.rechercher"),
@@ -573,7 +582,7 @@ function compteMenu() {
       h("p", { class: "compte-id" }, h("strong", { class: "compte-nom" }), h("span", { class: "compte-spec" })),
       h("button", { type: "button", onclick: () => { location.hash = "#/securite"; } }, tr("menu.mon_compte")),
       h("button", { type: "button", onclick: () => { location.hash = "#/reglages"; } }, tr("menu.reglages")),
-      h("button", { type: "button", onclick: () => logout() }, tr("menu.deconnexion"))));
+      h("button", { type: "button", onclick: () => deconnexionVoulue() }, tr("menu.deconnexion"))));
 }
 
 // Photo du médecin si elle existe, sinon ses initiales (pastille du compte, page « Mon compte »).
@@ -1936,6 +1945,8 @@ const DUREE_MAX_S = 3600; // une consultation s'enregistre 1 h au plus (13.1c2) 
 const PREVENIR_S = 300;
 const VEILLE_MS = 10000; // plus de 10 s sans données du micro : l'ordinateur était en veille
 const VERROU_DIRECT = "medscribe-direct-"; // + id : un seul onglet enregistre une consultation (navigator.locks)
+// Étape 14.3b : audio pas encore reçu par le serveur, gardé au plus 48 h sur le poste (non chiffré), puis effacé.
+const AUDIO_GARDE_MAX_MS = 48 * 3600 * 1000;
 
 const dureeLue = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -1959,9 +1970,23 @@ const paquetsGardes = (() => {
   const plage = (...debut) => IDBKeyRange.bound(debut, [...debut, []]); // [] se classe après tous les nombres
   return {
     garder: (cid, segment, numero, morceau, blob, duree) =>
-      faire("readwrite", (s) => s.put({ segment, numero, blob, duree }, [cid, segment, numero, morceau])).catch(() => {}),
+      faire("readwrite", (s) => s.put({ segment, numero, blob, duree, le: Date.now() },
+                                      [cid, segment, numero, morceau])).catch(() => {}),
     oublier: (cid, segment, numero) => faire("readwrite", (s) => s.delete(plage(cid, segment, numero))).catch(() => {}),
     effacer: (cid) => faire("readwrite", (s) => s.delete(plage(cid))).catch(() => {}),
+    // Étape 14.3b : cet audio n'est pas chiffré sur le poste ; il n'y reste pas plus que nécessaire.
+    toutEffacer: () => faire("readwrite", (s) => s.clear()).catch(() => {}),
+    async consultations() {
+      try { return [...new Set((await faire("readonly", (s) => s.getAllKeys())).map((k) => k[0]))]; } catch { return []; }
+    },
+    async purgerAnciens() {
+      let cles, morceaux;
+      try { [cles, morceaux] = await Promise.all([faire("readonly", (s) => s.getAllKeys()), faire("readonly", (s) => s.getAll())]); }
+      catch { return; }
+      const limite = Date.now() - AUDIO_GARDE_MAX_MS;
+      const vieux = cles.filter((_, i) => !(morceaux[i].le > limite)); // sans date (avant 14.3b) : effacé aussi
+      for (const cle of vieux) faire("readwrite", (s) => s.delete(cle)).catch(() => {});
+    },
     // Fiche ouverte : l'audio gardé d'une de ses consultations qui n'attend plus de reprise (terminée sur un autre
     // poste...) ne sert plus et ne reste pas sur cet ordinateur.
     async nettoyer(consultations) {
@@ -1984,6 +2009,7 @@ const paquetsGardes = (() => {
     },
   };
 })();
+paquetsGardes.purgerAnciens(); // 14.3b : au chargement de la page, l'audio de plus de 48 h ne reste pas sur le poste
 
 // Verrou d'une consultation enregistrée (étape 13.1c2) : la fonction qui le libère, ou null si un autre onglet l'a.
 // Navigateur sans navigator.locks : toujours accordé.

@@ -27,7 +27,9 @@ def ouvrir(contenu: bytes) -> Image.Image:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)  # alerte de Pillow = refus, pas un log
-            img = Image.open(BytesIO(contenu))  # lecture de l'en-tête seulement : rien n'est encore décodé
+            # Lecture de l'en-tête seulement, et par les seuls lecteurs JPEG / PNG / WEBP (14.3a : les failles de Pillow
+            # se trouvent souvent dans les autres formats, TIFF, GIF, EPS... qui ne lisent ainsi jamais un octet).
+            img = Image.open(BytesIO(contenu), formats=sorted(FORMATS))
         with img:
             if img.format not in FORMATS:
                 raise PhotoInvalide(t("serveur.photo_format"))

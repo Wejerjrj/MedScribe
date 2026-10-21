@@ -19,7 +19,7 @@ pyotp==2.10.0
 qrcode==8.2
 cryptography==50.0.2
 reportlab==4.5.1
-pillow==12.3.0  # photo du médecin (app/photos.py) ; déjà requise par reportlab
+pillow==13.0.0  # photo du médecin (app/photos.py) ; déjà requise par reportlab ; 13.0 : 8 failles de la 12.3 corrigées (14.3a)
 phonenumbers==9.0.41  # numéros de téléphone par pays (app/telephones.py)
 python-bidi==0.6.11  # PDF en hébreu et en arabe : ordre d'affichage de droite à gauche (app/pdf.py)
 arabic-reshaper==3.0.1  # PDF en arabe : lettres reliées entre elles (app/pdf.py)

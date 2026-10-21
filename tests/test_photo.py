@@ -57,6 +57,31 @@ def test_other_files_are_refused(client, auth, contenu):
     assert client.get("/api/auth/me", headers=auth).json()["a_photo"] is False
 
 
+@pytest.mark.parametrize("fmt", ["TIFF", "GIF", "PPM", "BMP"])
+def test_other_image_formats_are_never_parsed(client, auth, monkeypatch, fmt):
+    """14.3a : Pillow 12.3 avait 8 failles (TIFF, GIF, PPM, EPS...). Seuls les lecteurs JPEG, PNG et WEBP sont
+    essayés sur un fichier envoyé (photo, signature photographiée) : les autres ne lisent jamais un octet (défense en
+    profondeur, en plus de la mise à jour de Pillow ; la route refuse déjà ces fichiers, 415)."""
+    from app import photos
+
+    vus = []
+    ouvrir_original = photos.Image.open
+    monkeypatch.setattr(photos.Image, "open", lambda fp, *a, **k: vus.append(k.get("formats")) or ouvrir_original(
+        fp, *a, **k))
+    with pytest.raises(photos.PhotoInvalide):
+        photos.ouvrir(image(fmt))
+    assert vus and set(vus[0]) == {"JPEG", "PNG", "WEBP"}
+    assert envoyer(client, auth, image(fmt), nom=f"x.{fmt.lower()}").status_code in (400, 415)
+
+
+def test_pillow_has_no_known_vulnerability():
+    """14.3a : version de Pillow sans faille connue le 21/10/2026 (pip-audit : 8 failles en 12.3.0, corrigées en
+    13.0.0). À revérifier à chaque mise à jour (`python -m pip_audit -r requirements.txt`)."""
+    import PIL
+
+    assert tuple(int(x) for x in PIL.__version__.split(".")[:2]) >= (13, 0)
+
+
 def test_oversized_file_is_refused(client, auth):
     assert envoyer(client, auth, b"\x89PNG" + b"0" * (5 * 1024 * 1024)).status_code == 413
 

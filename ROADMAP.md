@@ -2089,6 +2089,26 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
   correction. Défauts déjà notés à y traiter : audio gardé dans le navigateur (IndexedDB, 13.1c2) non chiffré et
   conservé après la déconnexion ; audio d'une écoute coupée jamais reprise gardé sans fin (13.1c) ; verrou « un tour
   à la fois » valable pour un seul processus (13.1b) ; `.env` (durée du jeton, mot de passe Redis).
+  **Découpée le 21/10** (une sous-étape à la fois, chaque faille = test qui échoue puis correction) :
+  - [x] **14.3a Dépendances** (faite le 21/10) : failles connues des bibliothèques (`pip-audit`, base publique des failles), mises à
+    jour qui les corrigent, vérification ajoutée aux outils de développement.
+    Fait : `pip-audit` sur `requirements.txt` → **8 failles connues, toutes dans Pillow 12.3.0** (lecteurs TIFF,
+    GIF, PPM, EPS : lecture hors limites, mémoire du serveur recopiée dans l'image, « bombes ») ; notre code
+    vérifiait déjà le format (JPEG, PNG, WEBP) AVANT de décoder, mais Pillow essayait tous ses lecteurs pour
+    reconnaître le fichier. Corrigé : **Pillow 13.0.0** (test : version ≥ 13) ET seuls les lecteurs JPEG / PNG / WEBP
+    sont essayés sur une photo ou une signature envoyée (test, vu échouer sur l'ancien code). Après : **aucune
+    faille connue** dans `requirements.txt` ni `requirements-dev.txt`. `pip-audit` ajouté aux outils de
+    développement et à la liste des commandes (CLAUDE.md) : à relancer à chaque mise à jour. Suite complète **2193 tests** verts.
+  - [ ] **14.3b Audio gardé dans le navigateur** : effacé à la déconnexion et après envoi, jamais gardé plus que
+    nécessaire ; chiffré sur le poste si possible.
+  - [ ] **14.3c Audio d'une écoute coupée jamais reprise** : effacé au bout d'un délai (la transcription reste).
+  - [ ] **14.3d Isolation et droits** : chaque route qui prend un identifiant (patient, consultation, fichier,
+    rendez-vous, tâche, message) refuse celui d'un autre médecin (test systématique sur TOUTES les routes).
+  - [ ] **14.3e Authentification, sessions, en-têtes, TLS** : revue (jeton, durée, révocation, cookies, CSP, HSTS,
+    limites de débit) ; `.env` (durée du jeton, mot de passe Redis).
+  - [ ] **14.3f Chiffrement et clés** : rotation de la clé possible sans perte (plusieurs clés), copie de secours
+    de la clé documentée ; journaux et Redis sans donnée médicale (vérifié).
+  - [ ] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** (13.1b).
 - [ ] **14.4 Journal des accès, conservation et effacement** : qui a lu / modifié quoi et quand (exigé par les
   règlements), gardé la durée légale, inaltérable ; durée de conservation de chaque donnée et effacement automatique
   de ce qui n'a plus à être gardé ; sauvegardes chiffrées ET restauration testée.

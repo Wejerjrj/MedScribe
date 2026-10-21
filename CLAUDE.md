@@ -309,6 +309,7 @@ méthode ci-dessous. Il veut un résultat soigné (« parfait ») plutôt que ra
 pip install -r requirements-dev.txt
 ruff check .
 pytest --cov=app
+python -m pip_audit -r requirements.txt -r requirements-dev.txt   # failles connues des bibliothèques (14.3a)
 alembic upgrade head && uvicorn app.main:app --reload
 docker compose up --build          # api + worker + postgres + redis
 python -m evals.run_eval --repeat 3                     # comptes-rendus (vraie API, payant)

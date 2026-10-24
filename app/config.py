@@ -104,6 +104,17 @@ class Settings(BaseSettings):
     # Développement / démo sur un seul poste, sans Redis ni worker : l'audio est transcrit directement dans l'API
     # (la requête attend la fin de l'analyse). En production, laisser à false et lancer le worker Celery.
     audio_traitement_local: bool = False
+    # Étape 14.4a : durée de conservation du journal des accès (✋ à confirmer avec l'avocat), puis effacement.
+    audit_conservation_ans: int = 7
+    # Étape 14.4c : dossier des sauvegardes chiffrées de la base (autre disque / autre serveur que la base) et nombre
+    # de copies gardées. Vide = pas de sauvegarde automatique.
+    backup_dir: str | None = None
+    backup_keep: int = 14
+    # Étape 14.6 : adresse qui reçoit les alertes de sécurité (message JSON sans donnée médicale ; Slack, Teams, ntfy...).
+    alert_webhook_url: str | None = None
+    # Étape 14.3e2 : double authentification obligatoire pour un vrai compte (démo exemptée) : sans elle, le compte ne
+    # peut que l'activer. Éteint seulement dans les tests.
+    double_auth_obligatoire: bool = True
     allow_registration: bool = True
     demo_mode: bool = False
     demo_password: str = "demo-medscribe"

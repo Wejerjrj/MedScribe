@@ -169,6 +169,7 @@ class DoctorOut(BaseModel):
     ville: str | None = None
     telephone: str | None = None
     totp_enabled: bool = False
+    double_auth_requise: bool = False  # 14.3e2 : exigée et pas encore activée → l'écran d'activation seul
     a_photo: bool = False  # la photo elle-même : GET /api/auth/photo
     a_signature: bool = False  # étape 12.7 ; l'image elle-même : GET /api/auth/signature
     theme: str = "auto"  # Réglages (étape 11.6)

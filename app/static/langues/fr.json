@@ -791,5 +791,8 @@
   "pdf.normes": "normes : {normes}",
   "pdf.conclusion": "Conclusion : {texte}",
   "pdf.aucun_resultat": "Aucun résultat validé.",
-  "pdf.mention_resume": "Résumé établi d'après le dossier médical tenu par le praticien, à la date indiquée."
+  "pdf.mention_resume": "Résumé établi d'après le dossier médical tenu par le praticien, à la date indiquée.",
+  "serveur.double_auth_requise": "L'authentification à deux facteurs est obligatoire : activez-la pour continuer.",
+  "double_auth.obligatoire_titre": "Activez la double authentification",
+  "double_auth.obligatoire_texte": "Pour protéger les dossiers de vos patients, la double authentification est obligatoire. Installez une application d'authentification sur votre téléphone, scannez le code, puis saisissez le code à 6 chiffres. Vous pourrez ensuite utiliser MedScribe."
 }

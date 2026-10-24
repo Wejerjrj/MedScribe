@@ -6,7 +6,7 @@ from celery import Celery
 from celery.schedules import crontab
 from celery.signals import worker_process_init
 
-from app import audit, crypto, flux, llm, notes
+from app import alertes, audit, crypto, flux, llm, notes, retention, sauvegarde
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
@@ -28,6 +28,14 @@ celery_app.conf.beat_schedule = {
     # Étape 13.8c : liste israélienne des médicaments remise à jour chaque dimanche à 1 h UTC (4 h en Israël).
     "maj-registre-israel": {"task": "maj_registre_israel", "schedule": crontab(minute=0, hour=1, day_of_week=0)},
     # Étape 14.3c : audio des écoutes coupées jamais reprises (7 jours), transcrit puis effacé, chaque nuit.
+    # Étape 14.4a : journal des accès scellé chaque heure ; effacé après sa durée de conservation, vérifié à chaque passage.
+    "sceller-journal": {"task": "sceller_journal", "schedule": crontab(minute=15)},
+    # Étape 14.4b : audio chiffré oublié dans AUDIO_TMP_DIR (worker arrêté en pleine analyse), 24 h, chaque nuit.
+    "purger-audio-orphelin": {"task": "purger_audio_orphelin", "schedule": crontab(minute=45, hour=2)},
+    # Étape 14.4c : sauvegarde chiffrée de la base puis relecture de la copie (si BACKUP_DIR est renseigné), chaque nuit.
+    "sauvegarde-nocturne": {"task": "sauvegarde_nocturne", "schedule": crontab(minute=15, hour=3)},
+    # Étape 14.6 : détection d'incidents de sécurité (accès en masse, rafale de connexions échouées, journal altéré).
+    "detecter-incidents": {"task": "detecter_incidents", "schedule": crontab(minute="*/15")},
     "purger-audio-abandonne": {"task": "purger_audio_abandonne", "schedule": crontab(minute=30, hour=2)},
 }
 celery_app.conf.timezone = "UTC"
@@ -54,6 +62,61 @@ def purger_audio_abandonne_celery() -> int:
     except Exception:
         log.exception("Effacement de l'audio des écoutes abandonnées impossible ; nouvel essai la nuit prochaine.")
         return 0
+
+
+@celery_app.task(name="purger_audio_orphelin")
+def purger_audio_orphelin_celery() -> int:
+    """Étape 14.4b : voir `retention.purger_audio_orphelin`. Ne lève jamais."""
+    try:
+        return retention.purger_audio_orphelin(get_settings().audio_tmp_dir)
+    except Exception:
+        log.exception("Effacement de l'audio oublié impossible ; nouvel essai la nuit prochaine.")
+        return 0
+
+
+@celery_app.task(name="sauvegarde_nocturne")
+def sauvegarde_nocturne_celery() -> bool:
+    """Étape 14.4c : copie chiffrée de la base dans `BACKUP_DIR`, aussitôt rouverte et relue. False = rien d'écrit
+    (dossier non réglé) ou copie illisible (erreur dans les journaux, à surveiller). Ne lève jamais."""
+    dossier = get_settings().backup_dir
+    if not dossier:
+        return False
+    try:
+        copie = sauvegarde.sauvegarder(dossier)
+        sauvegarde.controler(copie)
+        return True
+    except Exception:
+        log.exception("Sauvegarde de la base impossible ou illisible ; nouvel essai la nuit prochaine.")
+        return False
+
+
+@celery_app.task(name="detecter_incidents")
+def detecter_incidents_celery() -> int:
+    """Étape 14.6 : voir `alertes.detecter`. Renvoie le nombre de nouvelles alertes. Ne lève jamais."""
+    try:
+        with SessionLocal() as db:
+            return len(alertes.detecter(db))
+    except Exception:
+        log.exception("Détection d'incidents impossible ; nouvel essai dans 15 minutes.")
+        return 0
+
+
+@celery_app.task(name="sceller_journal")
+def sceller_journal_celery() -> bool:
+    """Étape 14.4a : scelle le journal des accès, efface ce qui a dépassé sa durée de conservation et vérifie la chaîne
+    (une ligne altérée ou manquante = erreur dans les journaux, à surveiller). Ne lève jamais."""
+    try:
+        with SessionLocal() as db:
+            audit.sceller(db)
+            audit.purger(db)
+            r = audit.verifier(db)
+        if r["alterees"] or r["manquantes"]:
+            log.error("Journal des accès altéré : lignes modifiées %s, lignes manquantes %s", r["alterees"], r["manquantes"])
+            return False
+        return True
+    except Exception:
+        log.exception("Scellé du journal des accès impossible ; nouvel essai dans une heure.")
+        return False
 
 
 @celery_app.task(name="maj_registre_israel")

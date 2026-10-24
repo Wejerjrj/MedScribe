@@ -56,6 +56,12 @@ class Doctor(Base):
     # Double authentification (voir app/totp.py). Secret chiffré ; codes de secours stockés en empreintes SHA-256.
     totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
     totp_secret: Mapped[str | None] = mapped_column(EncryptedText)
+    @property
+    def double_auth_requise(self) -> bool:
+        from app.security import double_auth_exigee
+
+        return double_auth_exigee(self)
+
     totp_last_step: Mapped[int | None]  # dernier code accepté : un code ne peut pas servir deux fois
     totp_recovery_codes: Mapped[list | None] = mapped_column(EncryptedJSON)
     # Version de session portée par chaque jeton : l'incrémenter révoque toutes les sessions (security.revoquer_sessions).
@@ -323,3 +329,5 @@ class AuditLog(Base):
     entity: Mapped[str] = mapped_column(String(30))
     entity_id: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Étape 14.4a : empreinte de scellé (chaîne HMAC, voir app/audit.py) ; vide tant que la ligne n'est pas scellée.
+    empreinte: Mapped[str | None] = mapped_column(String(64))

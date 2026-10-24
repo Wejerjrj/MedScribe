@@ -6,10 +6,10 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 ## Où on en est (mis à jour le 25/10/2026)
 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
-  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
+  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Prochaine étape** : **14.4** (journal des accès, conservation, effacement, sauvegardes) 🤖 Opus ; 14.3e2 attend ton choix (2FA obligatoire).
-- **Ensuite** : 14.4 à 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
+- **Prochaine étape** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
+- **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
 - **En attente de toi** : la liste ✋ plus bas, et les choix faits pour toi (24/10 et nuit du 20/10) à confirmer.
 
@@ -18,6 +18,27 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire choisit le modèle (`/model sonnet` ou
 `/model opus`) avant de lancer l'étape. Toute nouvelle étape écrite ici reçoit sa marque (règle dans `CLAUDE.md`,
 « Méthode de travail »).
+
+## 🌙 Nuit du 25 au 26/10 : choix faits pour toi (à relire et confirmer)
+Tes consignes (25/10 au soir) : enchaîner les étapes sans t'attendre (« oui » à chaque étape), t'arrêter à la phase 15,
+budget des évals **0,48 $** au total ; une question → l'option recommandée, écrite ici. Je ne peux pas changer de modèle
+moi-même : tout tourne sur Sonnet, y compris les étapes marquées Opus (à relire en priorité).
+- 14.3g : verrou Redis ajouté au verrou local ; si Redis tombe, le verrou local suffit (comme le limiteur de débit).
+- 14.4 (marquée Opus, faite sur Sonnet) : **durée de conservation du journal = 7 ans** (loi israélienne sur les dossiers
+  médicaux : 7 ans minimum, à confirmer par l'avocat, réglable) ; journal **scellé toutes les heures** plutôt qu'à chaque
+  écriture (évite que deux écritures simultanées cassent la chaîne) ; sauvegardes chiffrées avec la clé existante
+  (`ENCRYPTION_KEY`) plutôt qu'une 2e clé à perdre ; 14 copies gardées ; audio oublié effacé après 24 h.
+- 14.5 : aucun hébergeur choisi (c'est à toi et à l'avocat) ; recherche web courte, deux points restent contradictoires
+  ou non vérifiés (rétention par défaut d'Anthropic, existence d'Azure Israël) et sont écrits comme tels.
+- 14.6 : seuils choisis par moi : **30 dossiers différents en 15 min** par médecin (un médecin chargé en ouvre ~10) et
+  **20 échecs de connexion en 15 min** ; réglables dans `app/alertes.py`. Alerte envoyée par webhook (pas d'e-mail :
+  aucun fournisseur choisi, 14.5).
+- 14.7 : textes **en brouillon seulement** (pas de texte juridique inventé : tout point de droit = « [ ] ») ; hébreu = version
+  de référence ; durée de conservation du dossier médical, délais d'incident et responsabilité laissés à l'avocat.
+- 14.3e2 : **2FA obligatoire pour tous les vrais comptes**, comme recommandé (données de santé). Tu as dit « je te fais confiance » ;
+  si tu préfères la laisser facultative : `DOUBLE_AUTH_OBLIGATOIRE=false` dans `.env`. Pas de récupération automatique d'un
+  compte dont le téléphone ET les codes de secours sont perdus (volontaire : c'est la faille que visent les attaquants).
+- Évals payantes lancées : aucune (0 $).
 
 ## 🕐 Pendant ton absence du 24/10 (« continue sans mon accord ») : choix faits pour toi (à confirmer)
 - **14.3b2, clé de l'audio gardé sur le poste** : une clé tirée au hasard par médecin, gardée chiffrée en base
@@ -155,8 +176,12 @@ Résumé de la loi, rôles et 14.1 / 14.2 faites : dans `ROADMAP_archive.md` et 
   à la fois » valable pour un seul processus (13.1b) ; `.env` (durée du jeton, mot de passe Redis).
   **Découpée le 21/10** (une sous-étape à la fois, chaque faille = test qui échoue puis correction) :
   - [x] 14.3a à 14.3e faites (21/10 et 24/10) : détail dans `ROADMAP_archive.md`.
-  - [ ] **14.3e2 Double authentification obligatoire** 🤖 Sonnet (si tu le confirmes ; recommandé) : un vrai compte ne peut
-    rien ouvrir tant que la 2FA n'est pas activée (démo et tests exceptés).
+  - [x] **14.3e2 Double authentification obligatoire** (25/10, Sonnet, nuit ; ton choix recommandé, pris à ta place) : un compte sans
+    2FA ne peut rien ouvrir (403 `serveur.double_auth_requise`) sauf s'y mettre (`/auth/me`, `/auth/2fa/setup`, `/auth/2fa/enable`,
+    déconnexion, renouvellement) ; l'écran d'activation seul s'affiche à la connexion (6 langues) ; démo et tests exemptés
+    (`DOUBLE_AUTH_OBLIGATOIRE=false` dans les tests) ; essayé dans un vrai Chrome : connexion → écran → QR → code →
+    codes de secours → application ; 7 tests. Un médecin qui perd son téléphone et ses codes de secours : à toi de le
+    débloquer (aucune procédure de récupération automatique : à décider en 14.7 / avec l'avocat).
   - [x] **14.3f Chiffrement et clés** (24/10) : clé changeable sans perte (`ENCRYPTION_OLD_KEYS`,
     `python -m app.rotation_cles`), copie de secours (`docs/securite/cles_fr.md` + he), journaux sans recherche ni
     message d'erreur, Redis vérifié ; détail dans `ROADMAP_archive.md`.
@@ -167,19 +192,12 @@ Résumé de la loi, rôles et 14.1 / 14.2 faites : dans `ROADMAP_archive.md` et 
   - [x] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** (25/10) : `flux.verrou` ajoute un verrou
     Redis partagé (20 min au plus, rendu seulement s'il est le nôtre) au verrou local ; Redis injoignable = verrou local
     seul (comme le limiteur) ; 9 tests (`test_verrou_direct.py`).
-- [ ] **14.4 Journal des accès, conservation et effacement** 🤖 Opus : qui a lu / modifié quoi et quand (exigé par les
-  règlements), gardé la durée légale, inaltérable ; durée de conservation de chaque donnée et effacement automatique
-  de ce qui n'a plus à être gardé (dont un audio chiffré resté dans `AUDIO_TMP_DIR` si le worker s'arrête en pleine
-  analyse, vu en 14.3f2) ; sauvegardes chiffrées ET restauration testée.
-- [ ] **14.5 Hébergement et sous-traitants** 🤖 Sonnet : hébergeur (de préférence des serveurs en Israël : AWS Tel-Aviv,
-  Google Cloud, Azure Israël… à comparer), contrats ; Anthropic : accord de traitement des données et rétention
-  zéro (⇒ choix final du modèle de vente, voir 13.1d : Fable 5.1 exige 30 jours de rétention) ; fournisseurs SMS et
-  e-mails ; ✋ choix du propriétaire avec l'avocat.
-- [ ] **14.6 Incident et fuite de données** 🤖 Sonnet : détection (alertes), procédure de signalement à l'Autorité et aux
-  patients, un exercice.
-- [ ] **14.7 Textes pour les clients** 🤖 Opus : politique de confidentialité, conditions d'utilisation, accord de traitement
-  médecin ↔ MedScribe (hébreu d'abord) ; ✋ relus par l'avocat.
-- [ ] **14.8 Test d'intrusion par une société extérieure** 🤖 Opus avant le premier vrai patient, failles corrigées puis
+- [x] **14.4 à 14.7 faites la nuit du 25/10 (Sonnet ; texte complet dans `ROADMAP_archive.md`, à relire)** : 14.4a journal des accès
+  scellé (chaîne HMAC, 7 ans), 14.4b audio oublié effacé après 24 h, 14.4c sauvegardes chiffrées relues chaque nuit
+  (PostgreSQL à essayer pour de vrai) ; 14.5 aide à la décision hébergeur / Anthropic (`docs/securite/hebergement_*.md`,
+  ✋ à toi) ; 14.6 alertes de sécurité + procédure d'incident + exercice (`ALERT_WEBHOOK_URL`) ; 14.7 brouillons juridiques
+  hébreu / français (`docs/clients/`, ✋ avocat).
+- [ ] **14.8 Test d'intrusion par une société extérieure** (dossier de préparation prêt le 25/10 : `docs/securite/test_intrusion_fr.md` ; reste ✋ à toi : société et contrat) 🤖 Opus avant le premier vrai patient, failles corrigées puis
   retestées ; ✋ société choisie par le propriétaire. Plus tard, si des cliniques ou des caisses le demandent :
   certification ISO 27001 / 27799.
 

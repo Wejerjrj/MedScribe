@@ -791,5 +791,8 @@
   "pdf.normes": "normal range: {normes}",
   "pdf.conclusion": "Conclusion: {texte}",
   "pdf.aucun_resultat": "No validated result.",
-  "pdf.mention_resume": "Summary drawn from the medical record kept by the physician, as of the date shown."
+  "pdf.mention_resume": "Summary drawn from the medical record kept by the physician, as of the date shown.",
+  "serveur.double_auth_requise": "Two-factor authentication is required: turn it on to continue.",
+  "double_auth.obligatoire_titre": "Turn on two-factor authentication",
+  "double_auth.obligatoire_texte": "To protect your patients' records, two-factor authentication is required. Install an authenticator app on your phone, scan the code, then enter the 6-digit code. You can then use MedScribe."
 }

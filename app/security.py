@@ -56,7 +56,16 @@ def revoquer_sessions(doctor: Doctor) -> None:
     doctor.session_version = (doctor.session_version or 0) + 1
 
 
-def current_doctor(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Doctor:
+# Étape 14.3e2 : seules routes ouvertes à un compte dont la double authentification est exigée mais pas encore activée.
+ROUTES_SANS_2FA = {"/api/auth/me", "/api/auth/2fa/setup", "/api/auth/2fa/enable", "/api/auth/logout", "/api/auth/refresh"}
+
+
+def double_auth_exigee(doctor: Doctor) -> bool:
+    s = get_settings()
+    return s.double_auth_obligatoire and not s.demo_mode and not doctor.totp_enabled
+
+
+def current_doctor(request: Request, token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Doctor:
     unauthorized = ErreurApi(status.HTTP_401_UNAUTHORIZED, "serveur.session_invalide",
                              headers={"WWW-Authenticate": "Bearer"})
     try:
@@ -70,6 +79,8 @@ def current_doctor(token: str = Depends(oauth2_scheme), db: Session = Depends(ge
         raise unauthorized
     if datetime.now(UTC) - connexion > timedelta(hours=s.session_max_heures):  # 14.3e : nouvelle connexion
         raise unauthorized
+    if double_auth_exigee(doctor) and request.url.path not in ROUTES_SANS_2FA:
+        raise ErreurApi(status.HTTP_403_FORBIDDEN, "serveur.double_auth_requise")
     return doctor
 
 

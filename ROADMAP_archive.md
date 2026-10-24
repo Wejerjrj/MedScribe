@@ -3307,3 +3307,38 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
     serveur et jamais avec les sauvegardes, rotation pas à pas, `SECRET_KEY`), carte des données mise à jour,
     `.env.example`. Défaut noté pour la suite : audio envoyé en clair sur le disque en attendant le worker (14.3f2).
     Suite complète **2321 tests** verts, `ruff` vert. Pas d'écran modifié.
+
+
+## Archivé le 25/10/2026 (nuit) : étapes 14.4 à 14.7 (texte complet)
+
+- [x] **14.4 Journal des accès, conservation et effacement** (25/10, fait sur Sonnet pendant la nuit : à relire) :
+  qui a lu / modifié quoi et quand (exigé par les règlements), gardé la durée légale, inaltérable ; effacement
+  automatique de ce qui n'a plus à être gardé ; sauvegardes chiffrées ET restauration testée. Découpée :
+  - [x] **14.4a Journal scellé** : chaîne d'empreintes HMAC posée chaque heure (`audit.sceller`), une ligne modifiée,
+    remplacée ou supprimée au milieu se voit (`audit.verifier`, `python -m app.audit`, alarme dans les journaux du
+    worker) ; 7 ans (`AUDIT_CONSERVATION_ANS`) puis effacement des lignes scellées ; aucune route ne l'efface ; 12 tests.
+    Limites écrites dans `app/audit.py` (qui connaît `SECRET_KEY` recalcule la chaîne ; l'hébergeur doit retirer à
+    l'application le droit de modifier / effacer la table, voir 14.5).
+  - [x] **14.4b Audio oublié effacé** : `.audio` chiffrés de plus de 24 h dans `AUDIO_TMP_DIR`, chaque nuit ; 5 tests.
+  - [x] **14.4c Sauvegardes** : copie chiffrée (même chiffrement que l'audio en attente) chaque nuit si `BACKUP_DIR`,
+    aussitôt rouverte dans une base temporaire et relue (intégrité + donnée chiffrée déchiffrée), 14 copies gardées,
+    restauration qui n'écrase jamais ; `python -m app.sauvegarde`. SQLite testé pour de vrai ; PostgreSQL (`pg_dump` /
+    `pg_restore`) testé seulement sur les commandes : **à essayer en vrai chez l'hébergeur (14.5)**, et l'image du
+    worker n'a pas `pg_dump` 16 (non ajouté : non testable ici) ; 7 tests.
+- [x] **14.5 Hébergement et sous-traitants** (25/10, Sonnet, nuit) : aide à la décision écrite, aucun choix fait à ta place :
+  `docs/securite/hebergement_fr.md` + `_he.md` (options AWS / Google Tel-Aviv / Azure / local avec ce qui est vérifié
+  et ce qui ne l'est pas, Anthropic : sous-traitant, rétention zéro sur demande, 7 ou 30 jours par défaut selon les
+  sources, SMS / e-mail / sauvegardes, 5 questions pour l'avocat). ✋ **À toi** : choisir l'hébergeur et obtenir le
+  contrat de traitement + la rétention zéro d'Anthropic avec l'avocat ; essayer la sauvegarde PostgreSQL pour de vrai.
+- [x] **14.6 Incident et fuite de données** (25/10, Sonnet, nuit) : `app/alertes.py` surveille toutes les 15 min (un médecin
+  qui ouvre ≥ 30 dossiers différents en 15 min, ≥ 20 connexions échouées en 15 min, journal des accès altéré) → ligne
+  « ALERTE SÉCURITÉ » dans les journaux + journal des accès + message JSON sans donnée à `ALERT_WEBHOOK_URL` ; pas
+  deux fois la même en 1 h ; canal en panne = détection intacte ; `python -m app.alertes exercice` pour s'entraîner sans
+  trace ; procédure `docs/securite/incident_fr.md` + `_he.md` (premières heures, qui prévenir, message type) ; 12 tests.
+  ✋ **À toi** : régler `ALERT_WEBHOOK_URL` (un canal lu sur ton téléphone), faire relire délais et destinataires par
+  l'avocat, souscrire l'assurance cyber.
+- [x] **14.7 Textes pour les clients** (25/10, fait sur Sonnet pendant la nuit : à relire) : brouillons en hébreu (référence) et
+  en français dans `docs/clients/` : accord de traitement des données médecin ↔ MedScribe, conditions d'utilisation,
+  politique de confidentialité ; décrivent ce que le code fait vraiment (chiffrement, journal scellé 7 ans, audio effacé,
+  sous-traitants) ; tous les points juridiques et commerciaux sont des « [ ] » pour l'avocat. ✋ **À toi** : avocat,
+  prix, société, niveau de service. Pas encore dans l'application (acceptation à l'inscription) : après l'avocat.

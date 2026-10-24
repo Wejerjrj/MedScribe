@@ -64,8 +64,8 @@ def test_regulatory_templates_are_marked_as_drafts_for_the_lawyer(chemin):
 def test_the_known_gaps_are_written_down():
     """Ce qui manque doit se lire noir sur blanc : sauvegardes, noms en clair, audio du navigateur, rétention de l'IA."""
     texte = _texte(FR)
-    for mot in ("aucune aujourd'hui", "**en clair** (sert à la recherche)", "non réglés aujourd'hui",
-                "pas obligatoire", "pas un avis juridique"):
+    for mot in ("copie chiffrée de la base chaque nuit", "**en clair** (sert à la recherche)", "non réglés aujourd'hui",
+                "obligatoire depuis 14.3e2", "pas un avis juridique"):
         assert mot in texte, mot
     assert "**non chiffré**" not in texte  # l'audio envoyé d'un bloc l'était encore sur le disque jusqu'à 14.3f2
 

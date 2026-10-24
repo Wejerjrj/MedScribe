@@ -21,6 +21,8 @@ os.environ.update({
     "RATE_LIMIT_ENABLED": "false",
     "ALLOW_REGISTRATION": "true",
     "DEMO_MODE": "false",
+    # 14.3e2 : la double authentification obligatoire est éteinte ; seuls les tests de tests/test_2fa_obligatoire.py l'allument.
+    "DOUBLE_AUTH_OBLIGATOIRE": "false",
     # Notes en direct (13.1d) éteintes : seuls les tests de tests/test_notes_direct.py les allument (faux Claude).
     "NOTES_DIRECT": "false",
     # Whisper (13.1f1e2) : un seul modèle, sans détection de la langue d'un fichier ; tests/test_deux_modeles.py

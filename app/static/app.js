@@ -533,7 +533,16 @@ async function deconnexionVoulue() {
 }
 
 // ---------- Coque de l'application ----------
+// Étape 14.3e2 : double authentification exigée et pas encore activée → ce seul écran (le serveur refuse tout le reste).
+function renderDoubleAuthObligatoire() {
+  $app.replaceChildren(h("main", { class: "main", style: "max-width:640px;margin:2rem auto;padding:0 16px" },
+    h("h1", {}, tr("double_auth.obligatoire_titre")), h("p", {}, tr("double_auth.obligatoire_texte")),
+    panneau2FA(),
+    h("button", { class: "btn ghost", type: "button", onclick: () => deconnexionVoulue() }, tr("menu.deconnexion"))));
+}
+
 function renderShell() {
+  if (me.double_auth_requise) { renderDoubleAuthObligatoire(); return; }
   const search = h("input", { type: "search", placeholder: tr("menu.rechercher"), "aria-label": tr("menu.rechercher"),
     oninput: () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadPatients(search.value), 250); } });
 
@@ -1231,7 +1240,7 @@ function panneau2FA() {
         h("button", { class: "btn ghost", type: "button",
           onclick: () => download(new Blob([texte], { type: "text/plain" }), tr("double_auth.fichier_nom")) },
           tr("double_auth.telecharger")),
-        h("button", { class: "btn", type: "button", onclick: () => route() }, tr("double_auth.conserves"))));
+        h("button", { class: "btn", type: "button", onclick: () => (me.double_auth_requise ? boot() : route()) }, tr("double_auth.conserves"))));
   };
 
   const showSetup = async () => {
@@ -1258,7 +1267,7 @@ function panneau2FA() {
         msg,
         h("div", { class: "row" },
           h("button", { class: "btn", type: "submit" }, tr("double_auth.activer")),
-          h("button", { class: "btn ghost", type: "button", onclick: () => route() }, tr("commun.annuler")))));
+          h("button", { class: "btn ghost", type: "button", onclick: () => (me.double_auth_requise ? renderDoubleAuthObligatoire() : route()) }, tr("commun.annuler")))));
     code.focus();
   };
 

@@ -46,7 +46,7 @@ Ce que fait l'application, et où :
   **Écoute en direct** (étape 13.1b, `app/flux.py`, tables `flux_audio` / `paquets_audio`) : consultation créée au
   clic « Démarrer » (`POST .../consultations/direct`, consentement vérifié là), paquets WebM de ~30 s
   (`/direct/paquets`, segment + numéro, renvoi ignoré), `/direct/fin` → brouillon par `extract_from_text` comme
-  avant. Tâche `worker.transcrire_flux_celery`, un tour à la fois, tous processus confondus (`flux.verrou` : verrou local + verrou Redis `verrou_flux:<id>` de 20 min au plus ; Redis injoignable = verrou local seul) : on ne décode QUE des Clusters
+  avant. Journal des accès scellé (14.4a, `app/audit.py` : chaîne HMAC posée chaque heure par `worker.sceller_journal`, `python -m app.audit` vérifie, 7 ans puis effacé) ; audio oublié dans `AUDIO_TMP_DIR` effacé après 24 h (14.4b, `app/retention.py`) ; sauvegardes chiffrées de la base + relecture chaque nuit (14.4c, `app/sauvegarde.py`, `BACKUP_DIR`). Détection d'incidents toutes les 15 min (14.6, `app/alertes.py`, `ALERT_WEBHOOK_URL`, exercice `python -m app.alertes exercice`). Tâche `worker.transcrire_flux_celery`, un tour à la fois, tous processus confondus (`flux.verrou` : verrou local + verrou Redis `verrou_flux:<id>` de 20 min au plus ; Redis injoignable = verrou local seul) : on ne décode QUE des Clusters
   WebM complets avec l'en-tête remis devant (coupé ailleurs = audio perdu, vu le 18/10), puis on transcrit jusqu'au
   dernier silence (VAD) ; texte ajouté et paquets effacés dans la même transaction. Tests : faux Clusters qui portent
   chacun un mot (`tests/test_ecoute_directe.py`) ; `flux._decoder`, `flux._paroles`, `llm.transcrire_audio` se

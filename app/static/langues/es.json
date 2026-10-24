@@ -791,5 +791,8 @@
   "pdf.normes": "valores normales: {normes}",
   "pdf.conclusion": "Conclusión: {texte}",
   "pdf.aucun_resultat": "Ningún resultado validado.",
-  "pdf.mention_resume": "Resumen elaborado a partir de la historia clínica que lleva el médico, en la fecha indicada."
+  "pdf.mention_resume": "Resumen elaborado a partir de la historia clínica que lleva el médico, en la fecha indicada.",
+  "serveur.double_auth_requise": "La autenticación en dos pasos es obligatoria: actívela para continuar.",
+  "double_auth.obligatoire_titre": "Active la autenticación en dos pasos",
+  "double_auth.obligatoire_texte": "Para proteger los historiales de sus pacientes, la autenticación en dos pasos es obligatoria. Instale una aplicación de autenticación en su teléfono, escanee el código e introduzca el código de 6 dígitos. Después podrá usar MedScribe."
 }

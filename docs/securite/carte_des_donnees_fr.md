@@ -62,7 +62,7 @@ lit la base.
 | PDF du compte-rendu, de l'ordonnance, des certificats | fabriqués à la demande | — | le médecin | **pas gardés** par le serveur ; le téléchargement est noté au journal |
 | Export complet d'un patient (JSON) | téléchargé chez le médecin | — | le médecin | hors du système dès le téléchargement |
 | Liste des médicaments israéliens | serveur | publique | tous | mise à jour chaque semaine |
-| **Sauvegardes** | **aucune aujourd'hui** | — | — | à mettre en place (14.4) |
+| **Sauvegardes** | copie chiffrée de la base chaque nuit, relue aussitôt (14.4c), 14 copies | chiffrée (clé du serveur) | `BACKUP_DIR` | dossier sur un autre serveur que la base, `pg_dump` 16 dans l'image du worker à vérifier chez l'hébergeur (14.5) |
 
 Isolation : chaque médecin ne voit que ses patients (même réponse « introuvable » pour le patient d'un autre médecin
 que pour un patient qui n'existe pas). Il n'y a pas encore de compte de secrétaire ni d'assistant.
@@ -103,7 +103,7 @@ de conservation chez Anthropic : choix final avec l'avocat.
 ## 7. Mesures déjà en place
 
 Mots de passe scrypt ; verrouillage après des échecs ; déconnexion après inactivité ; révocation des sessions ;
-double authentification **proposée mais pas obligatoire** ; données médicales chiffrées dans la base ; isolation
+double authentification **obligatoire depuis 14.3e2 (25/10)** ; données médicales chiffrées dans la base ; isolation
 par médecin ; journal d'audit des actions et des lectures (dossier, consultation, document, archives) ; politique
 de sécurité du navigateur stricte (CSP) ; limites de débit ; consentement du patient vérifié par le serveur et gardé
 en PDF ; l'IA ne fait que proposer (rien n'entre au dossier sans validation du médecin) ; texte venu de documents
@@ -116,10 +116,10 @@ daté du patient ; aucun vrai patient tant que la phase 14 n'est pas finie.
 |---|---|---|---|
 | R1 | Vol de la base de données | champs médicaux chiffrés | noms et dates de naissance en clair ; clé sur le même serveur (14.3, 14.5) |
 | R2 | Vol du serveur entier ou de ses secrets | — | clé de chiffrement gardée à part (coffre de clés de l'hébergeur), rotation (14.3, 14.5) |
-| R3 | Compte d'un médecin volé (mot de passe deviné, hameçonnage) | verrouillage, sessions révocables, 2FA possible | 2FA obligatoire ? alertes de connexion inhabituelle (14.3) |
+| R3 | Compte d'un médecin volé (mot de passe deviné, hameçonnage) | verrouillage, sessions révocables, 2FA obligatoire (14.3e2) ; alertes d'accès en masse et de rafale d'échecs (14.6) | alerte de connexion depuis un lieu inhabituel ; récupération d'un compte sans téléphone ni codes |
 | R4 | Poste du médecin perdu ou partagé | session d'onglet, inactivité ; audio en attente chiffré sur le poste, 48 h au plus (14.3b, 14.3b2) | un onglet resté ouvert sur un poste non verrouillé donne accès à tout : consigne au médecin de verrouiller son poste (14.5) |
 | R5 | Sous-traitant IA aux États-Unis | rien d'identifiant envoyé à part ; l'IA n'agit pas seule | accord de traitement, durée de conservation, transfert hors d'Israël (14.5, question 10.6) |
-| R6 | Perte des données (panne, erreur, rançongiciel) | — | **aucune sauvegarde** ; sauvegardes chiffrées et restauration testée (14.4) |
+| R6 | Perte des données (panne, erreur, rançongiciel) | sauvegarde chiffrée nocturne, relue aussitôt (14.4c) ; journal des accès scellé, 7 ans (14.4a) ; audio oublié effacé après 24 h (14.4b) | copies sur un autre serveur, restauration à l'échelle réelle chez l'hébergeur (14.5) |
 | R7 | Accès abusif par quelqu'un de MedScribe (administrateur) | aucun écran d'administration | procédure d'accès, journal des accès techniques, séparation des rôles (14.2, 14.4) |
 | R8 | Journal d'audit modifié ou effacé | — | journal inaltérable et durée de conservation (14.4) |
 | R9 | Document piégé (texte caché adressé à l'IA) | ignoré par l'IA, signalé au médecin (testé) | test d'intrusion extérieur (14.8) |
@@ -154,7 +154,7 @@ l'avocat confirme qu'il n'est pas exigé.
 7. Faut-il un responsable de la sécurité des données chez MedScribe, chez chaque médecin, ou les deux ?
 8. Les noms, prénoms et dates de naissance des patients peuvent-ils rester en clair dans la base (pour la recherche)
    si le reste est chiffré, ou faut-il tout chiffrer ?
-9. La double authentification doit-elle être obligatoire pour un médecin ?
+9. La double authentification est obligatoire depuis le 25/10 (14.3e2) : confirmer ce choix et la procédure de récupération d'un compte sans téléphone ni codes de secours.
 10. Que doit contenir l'accord entre le médecin et MedScribe, et les textes donnés au patient (politique de
     confidentialité) ?
 11. En cas de fuite : délais et destinataires du signalement (Autorité, patients, ministère de la Santé) ?

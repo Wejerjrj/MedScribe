@@ -124,6 +124,22 @@ def test_audio_kept_in_the_browser_does_not_outlive_its_use():
     assert "paquetsGardes.purgerAnciens();" in source  # au chargement de la page
 
 
+def test_interrupted_banner_counts_the_audio_kept_on_this_computer():
+    """Étape 14.3b3 (défaut vu en 14.3b2) : réseau coupé puis plantage, rien n'est arrivé au serveur ; le bandeau disait
+    « interrompue après 0:00 d'enregistrement » alors que des secondes étaient gardées sur ce poste. La durée affichée
+    = reçue par le serveur + gardée ici (durée de chaque morceau, lisible sans la clé)."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("const paquetsGardes = (() => {")
+    gardes = source[debut:source.index("\n})();\n", debut)]
+    debut = gardes.index("async secondes(cid)")
+    secondes = gardes[debut:gardes.index("\n    },", debut)]
+    assert "m.duree" in secondes and "/ 1000" in secondes and "decrypt" not in secondes
+    debut = source.index("async function bandeauxDirect(")
+    bandeaux = source[debut:source.index("\n}\n", debut)]
+    assert "await paquetsGardes.secondes(s.id)" in bandeaux
+    assert bandeaux.index("await paquetsGardes.secondes(s.id)") < bandeaux.index('tr("direct.interrompue"')
+
+
 def test_audio_kept_in_the_browser_is_encrypted():
     """Étape 14.3b2 : chaque seconde gardée sur le poste est chiffrée (AES-GCM, WebCrypto) avec la clé du médecin,
     donnée par le serveur au médecin connecté (`/auth/cle-audio`), gardée en mémoire seulement (non exportable) et

@@ -2028,6 +2028,15 @@ const paquetsGardes = (() => {
       const gardees = new Set(cles.map((k) => k[0]));
       for (const c of consultations) if (!c.en_direct && gardees.has(c.id)) paquetsGardes.effacer(c.id);
     },
+    // Secondes gardées ici pour une consultation, pas encore reçues par le serveur (bandeau « interrompue », 14.3b3).
+    // Un paquet reçu juste avant une coupure, pas encore oublié ici, peut être compté deux fois (30 s au plus).
+    async secondes(cid) {
+      try {
+        await suite;
+        const morceaux = await faire("readonly", (s) => s.getAll(plage(cid)));
+        return morceaux.reduce((total, m) => total + (m.chiffre ? m.duree : 0), 0) / 1000;
+      } catch { return 0; }
+    },
     // Paquets gardés d'une consultation, déchiffrés, dans l'ordre d'envoi : [{ segment, numero, duree, blob }].
     async lister(cid) {
       let morceaux;
@@ -2419,7 +2428,8 @@ async function bandeauxDirect(p, rec, finDirect) {
       }) }, tr("direct.relancer")));
     } else {
       const c = await api(`/consultations/${s.id}`).catch(() => null); // la durée déjà reçue
-      const duree = dureeLue(c && c.direct ? c.direct.secondes : 0);
+      // + celle gardée sur ce poste (14.3b3) : réseau coupé puis plantage, le serveur n'a peut-être rien reçu.
+      const duree = dureeLue((c && c.direct ? c.direct.secondes : 0) + await paquetsGardes.secondes(s.id));
       bandeau.append(h("p", {}, tr("direct.interrompue", { date, duree })), boutons, msg);
       const notes = (c && c.direct && c.direct.notes) || []; // ce que l'IA avait déjà noté (13.1d2)
       if (notes.length) {

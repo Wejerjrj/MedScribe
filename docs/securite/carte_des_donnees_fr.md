@@ -86,8 +86,8 @@ de conservation chez Anthropic : choix final avec l'avocat.
 
 - Deux secrets dans le fichier `.env` du serveur : la clé de signature des sessions et la **clé de chiffrement** de
   la base. Ils sont sur le **même serveur** que la base : qui vole le serveur entier peut lire les données.
-- Pas encore de rotation de la clé de chiffrement (prévue : chiffrement à plusieurs clés), ni de copie de secours
-  de la clé (perdue = données illisibles).
+- Changement de la clé de chiffrement sans perte (anciennes clés en lecture seule, rechiffrement de la base) et
+  copie de secours de la clé (perdue = données illisibles) : procédure dans `cles_fr.md` (14.3f).
 - Les secrets ne sont jamais écrits dans le code ni dans les journaux.
 
 ## 6. Durées de conservation et effacement (aujourd'hui)

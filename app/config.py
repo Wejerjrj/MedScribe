@@ -14,13 +14,18 @@ FUSEAU = ZoneInfo("Asia/Jerusalem")
 class Settings(BaseSettings):
     """Configuration 12-factor : tout vient de l'environnement (ou du .env)."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # hide_input_in_errors (14.3f) : un réglage refusé au démarrage n'écrit jamais sa valeur (clé, secret) au journal.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     database_url: str = "sqlite:///./medscribe.db"
     redis_url: str = "redis://localhost:6379/0"
     
     secret_key: str = Field(min_length=32)
+    # Clé des données de santé chiffrées en base (app/crypto.py) : chiffre tout ce qui s'écrit. Étape 14.3f :
+    # pour la changer sans rien perdre, l'ancienne passe dans ENCRYPTION_OLD_KEYS (lecture seule, séparées par des
+    # virgules) le temps de `python -m app.rotation_cles` (docs/securite/cles_fr.md).
     encryption_key: str
+    encryption_old_keys: str = ""
     # Session glissante : jeton court, renouvelé par le front tant que le médecin est actif (/api/auth/refresh).
     # Sans activité, la session meurt au plus tard après access_token_minutes, même si le front est contourné.
     access_token_minutes: int = 20
@@ -115,6 +120,27 @@ class Settings(BaseSettings):
                 'python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'
             ) from e
         return v
+
+    @field_validator("encryption_old_keys")
+    @classmethod
+    def _check_old_keys(cls, v: str, info) -> str:
+        for cle in _liste(v):
+            try:
+                Fernet(cle.encode())
+            except Exception as e:
+                raise ValueError("ENCRYPTION_OLD_KEYS : une des anciennes clés est invalide.") from e
+            if cle == info.data.get("encryption_key"):
+                raise ValueError("ENCRYPTION_OLD_KEYS : la clé actuelle (ENCRYPTION_KEY) n'est pas une ancienne clé.")
+        return v
+
+    def cles_chiffrement(self) -> list[str]:
+        """Clé actuelle d'abord (elle chiffre), puis les anciennes (elles ne servent qu'à relire)."""
+        return [self.encryption_key, *_liste(self.encryption_old_keys)]
+
+
+def _liste(cles: str) -> list[str]:
+    return [c.strip() for c in cles.split(",") if c.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:

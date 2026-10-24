@@ -6,9 +6,9 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 ## Où on en est (mis à jour le 24/10/2026)
 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
-  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3e. ~2000 tests gratuits, `ruff` vert. Le détail de tout ce qui est
+  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3f. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Prochaine étape** : **14.3f** (chiffrement et clés), puis 14.3g ; 14.3e2 attend ton choix (2FA obligatoire).
+- **Prochaine étape** : **14.3f2** (audio en attente chiffré sur le disque), puis 14.3g ; 14.3e2 attend ton choix (2FA obligatoire).
 - **Ensuite** : 14.4 à 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
 - **En attente de toi** : la liste ✋ plus bas, et les choix faits pour toi (24/10 et nuit du 20/10) à confirmer.
@@ -64,6 +64,9 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [ ] **Choix (14.3e2)** : double authentification **obligatoire** pour les vrais comptes ? (recommandé : oui)
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
+- [ ] **Copie de secours de la clé** (14.3f) : recopier `ENCRYPTION_KEY` de ton `.env` en deux lieux hors de
+  l'ordinateur (gestionnaire de mots de passe + papier sous enveloppe), jamais avec une sauvegarde de la base :
+  `docs/securite/cles_fr.md`, section 2. Perdue = toutes les données illisibles.
 - [ ] **GitHub** (0.2) : créer un dépôt **privé** vide, puis donner son adresse à Claude pour le relier et pousser.
 - [ ] **Docker Desktop** : le relancer (il ne démarrait plus ; son processus a été arrêté par erreur le 13/10).
   Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
@@ -154,8 +157,12 @@ Résumé de la loi, rôles et 14.1 / 14.2 faites : dans `ROADMAP_archive.md` et 
   - [x] 14.3a à 14.3e faites (21/10 et 24/10) : détail dans `ROADMAP_archive.md`.
   - [ ] **14.3e2 Double authentification obligatoire** 🤖 Sonnet (si tu le confirmes ; recommandé) : un vrai compte ne peut
     rien ouvrir tant que la 2FA n'est pas activée (démo et tests exceptés).
-  - [ ] **14.3f Chiffrement et clés** 🤖 Opus : rotation de la clé possible sans perte (plusieurs clés), copie de secours
-    de la clé documentée ; journaux et Redis sans donnée médicale (vérifié).
+  - [x] **14.3f Chiffrement et clés** (24/10) : clé changeable sans perte (`ENCRYPTION_OLD_KEYS`,
+    `python -m app.rotation_cles`), copie de secours (`docs/securite/cles_fr.md` + he), journaux sans recherche ni
+    message d'erreur, Redis vérifié ; détail dans `ROADMAP_archive.md`.
+  - [ ] **14.3f2 Audio envoyé chiffré sur le disque en attendant le worker** 🤖 Opus (défaut vu en 14.3f) : le
+    fichier audio d'une consultation enregistrée attend son analyse en clair dans `AUDIO_TMP_DIR` (volume Docker
+    partagé) ; le chiffrer avec la clé du serveur, le déchiffrer seulement pour Whisper.
   - [ ] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** 🤖 Sonnet (13.1b).
 - [ ] **14.4 Journal des accès, conservation et effacement** 🤖 Opus : qui a lu / modifié quoi et quand (exigé par les
   règlements), gardé la durée légale, inaltérable ; durée de conservation de chaque donnée et effacement automatique

@@ -3282,3 +3282,28 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
     **2297 tests** verts ; aperçu sans anomalie (un aléa de minutage vu une fois sur deux passages, écran
     `modifier_consultation` sur téléphone, le second passage est propre : à surveiller). Reste pour toi : ton
     `.env` (`ACCESS_TOKEN_MINUTES=20`, `REDIS_PASSWORD`) — ✋ plus haut.
+
+  - [x] **14.3f Chiffrement et clés** 🤖 Opus : rotation de la clé possible sans perte (plusieurs clés), copie de secours
+    de la clé documentée ; journaux et Redis sans donnée médicale (vérifié). Plan (24/10) : `ENCRYPTION_KEY` = clé
+    actuelle, `ENCRYPTION_OLD_KEYS` = anciennes (lecture seule) ; `python -m app.rotation_cles [--verifier]`
+    rechiffre toutes les colonnes chiffrées par lots, sans écraser une valeur modifiée entre-temps, et dit quand
+    l'ancienne clé peut partir ; journaux : plus d'adresse avec sa recherche (`?q=` d'uvicorn), plus de message
+    d'exception ni de paramètre SQL ; Redis : seulement des numéros et des compteurs (vérifié par tests) ;
+    procédure `docs/securite/cles_fr.md` + hébreu.
+    Fait (24/10, tests d'abord, vus échouer, `tests/test_cles_chiffrement.py` + 3 dans `test_docs_securite.py`) :
+    (1) `ENCRYPTION_KEY` chiffre, `ENCRYPTION_OLD_KEYS` (virgules) relit seulement (`crypto.cles()`, MultiFernet) ;
+    clé invalide ou égale à l'actuelle → refus au démarrage ; (2) `app/rotation_cles.py` : toutes les colonnes
+    `Encrypted*` trouvées d'office, jetons rechiffrés tels quels (`MultiFernet.rotate`), lots de 200 (5 pour les
+    fichiers et l'audio), une transaction par lot, remplacement seulement si la valeur n'a pas changé depuis sa
+    lecture, valeur illisible jamais touchée ; `--verifier` (code 0 = l'ancienne clé peut partir) ; essayé dans un
+    vrai processus sur une base jetable ; (3) journaux : `app/journaux.py` (installé par `app/__init__.py`) garde le
+    type et l'endroit des exceptions, jamais leur message (y compris les échecs de tâches Celery) ; l'adresse écrite
+    par uvicorn perd ses paramètres (`/api/patients?q=Cohen` était écrit en clair : **défaut corrigé**) ; erreurs
+    SQL sans paramètres (`hide_parameters`) ; un réglage refusé au démarrage n'écrit plus sa valeur (la clé
+    apparaissait dans le message de Pydantic : **défaut trouvé en essayant, corrigé**, `hide_input_in_errors`) ;
+    parcours complet (patient, recherche, consultation, PDF) vérifié sans donnée au journal ; (4) Redis : seulement
+    des numéros, le chemin d'un fichier temporaire et les compteurs « route + IP », aucun résultat de tâche
+    (vérifié) ; (5) procédure `docs/securite/cles_fr.md` / `cles_he.md` (copie de secours en deux lieux hors du
+    serveur et jamais avec les sauvegardes, rotation pas à pas, `SECRET_KEY`), carte des données mise à jour,
+    `.env.example`. Défaut noté pour la suite : audio envoyé en clair sur le disque en attendant le worker (14.3f2).
+    Suite complète **2321 tests** verts, `ruff` vert. Pas d'écran modifié.

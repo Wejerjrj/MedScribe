@@ -4,6 +4,10 @@ Ne pas lire en entier : y chercher (grep) le module ou l'écran concerné.
 
 ## Carte du projet (à jour le 14/10/2026 : phases 0 à 10 faites sauf 0.2, 5.2 à mesurer, 6.2, 6.3d)
 Ce que fait l'application, et où :
+- **Clés et journaux** (étape 14.3f) : `crypto.py` (clé actuelle `ENCRYPTION_KEY` + anciennes `ENCRYPTION_OLD_KEYS`,
+  MultiFernet), `rotation_cles.py` (`python -m app.rotation_cles [--verifier]`, rechiffre la base), `journaux.py`
+  (installé par `app/__init__.py` : jamais de message d'exception ni de paramètre d'adresse au journal) ; procédure
+  `docs/securite/cles_fr.md` / `cles_he.md`.
 - **Comptes** (`routers/auth.py`, `security.py`, `totp.py`, `emails.py`) : inscription avec profil professionnel
   obligatoire (adresse du cabinet, code postal à 7 chiffres, licence...), 2FA TOTP, verrouillage, inactivité, mot de passe oublié, photo du
   médecin (`photos.py`, JPEG ré-encodé), préférences de rédaction de l'IA, journal d'audit consultable.

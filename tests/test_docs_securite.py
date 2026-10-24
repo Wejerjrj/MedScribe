@@ -67,3 +67,27 @@ def test_the_known_gaps_are_written_down():
     for mot in ("aucune aujourd'hui", "**en clair** (sert à la recherche)", "**non chiffré**", "non réglés aujourd'hui",
                 "pas obligatoire", "pas un avis juridique"):
         assert mot in texte, mot
+
+
+CLES = (DOSSIER / "cles_fr.md", DOSSIER / "cles_he.md")
+
+
+def test_key_procedure_has_the_same_plan_in_both_languages():
+    """14.3f : copie de secours et rotation des clés, en français et en hébreu (même plan, mêmes étapes)."""
+    fr, he = (_plan(_texte(c)) for c in CLES)
+    assert fr == he and fr["titres"] == ["1", "2", "3", "4", "5", "6"] and len(fr["questions"]) >= 6
+
+
+@pytest.mark.parametrize("chemin", CLES)
+def test_key_procedure_names_the_real_settings_and_command(chemin):
+    texte = _texte(chemin)
+    for mot in ("ENCRYPTION_KEY", "ENCRYPTION_OLD_KEYS", "SECRET_KEY", "python -m app.rotation_cles --verifier"):
+        assert mot in texte, mot
+    for mot in ("conforme", "validé par un avocat", "עומד בדרישות", "אושר על ידי עורך דין"):
+        assert mot not in texte
+
+
+def test_hebrew_key_procedure_is_written_from_right_to_left():
+    texte = _texte(CLES[1])
+    lettres = [c for c in re.sub(r"`[^`]*`|```.*?```", "", texte, flags=re.S) if c.isalpha()]
+    assert texte.startswith('<div dir="rtl">') and sum("֐" <= c <= "׿" for c in lettres) / len(lettres) > 0.7

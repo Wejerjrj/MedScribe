@@ -167,7 +167,8 @@ Résumé de la loi, rôles et 14.1 / 14.2 faites : dans `ROADMAP_archive.md` et 
   - [ ] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** 🤖 Sonnet (13.1b).
 - [ ] **14.4 Journal des accès, conservation et effacement** 🤖 Opus : qui a lu / modifié quoi et quand (exigé par les
   règlements), gardé la durée légale, inaltérable ; durée de conservation de chaque donnée et effacement automatique
-  de ce qui n'a plus à être gardé ; sauvegardes chiffrées ET restauration testée.
+  de ce qui n'a plus à être gardé (dont un audio chiffré resté dans `AUDIO_TMP_DIR` si le worker s'arrête en pleine
+  analyse, vu en 14.3f2) ; sauvegardes chiffrées ET restauration testée.
 - [ ] **14.5 Hébergement et sous-traitants** 🤖 Sonnet : hébergeur (de préférence des serveurs en Israël : AWS Tel-Aviv,
   Google Cloud, Azure Israël… à comparer), contrats ; Anthropic : accord de traitement des données et rétention
   zéro (⇒ choix final du modèle de vente, voir 13.1d : Fable 5.1 exige 30 jours de rétention) ; fournisseurs SMS et

@@ -1877,7 +1877,7 @@ def _creer_rdv(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
 def _lister_rdv(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
     from datetime import date, timedelta
 
-    from app.models import RendezVous
+    from app.models import Patient, RendezVous
     from app.routers.agenda import PERIODE_MAX_JOURS, _minuit, _visibles
 
     try:
@@ -1889,6 +1889,11 @@ def _lister_rdv(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
     requete = _visibles(doctor_id).where(RendezVous.debut >= _minuit(du, fuseau),
                                          RendezVous.debut < _minuit(au + timedelta(days=1), fuseau))
     if args.get("patient_id"):
+        # Patient d'un autre médecin (ou inexistant) : « introuvable », comme tous les outils (14.3d), jamais
+        # « aucun rendez-vous » (faux pour ce médecin, qui croirait le patient sans rendez-vous).
+        if db.query(Patient.id).filter(Patient.id == args["patient_id"], Patient.doctor_id == doctor_id,
+                                       Patient.archived_at.is_(None)).first() is None:
+            return _ResultatOutil("Patient introuvable dans les dossiers de ce médecin.", erreur=True)
         requete = requete.where(RendezVous.patient_id == args["patient_id"])
     rdvs = list(db.scalars(requete.order_by(RendezVous.debut).limit(100)))
     audit.log(db, doctor_id, "jarvis_lister_rdv", "rendez_vous")

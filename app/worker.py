@@ -26,6 +26,8 @@ celery_app.conf.beat_schedule = {
     "rappels-24h": {"task": "envoyer_rappels", "schedule": crontab(minute=5)},
     # Étape 13.8c : liste israélienne des médicaments remise à jour chaque dimanche à 1 h UTC (4 h en Israël).
     "maj-registre-israel": {"task": "maj_registre_israel", "schedule": crontab(minute=0, hour=1, day_of_week=0)},
+    # Étape 14.3c : audio des écoutes coupées jamais reprises (7 jours), transcrit puis effacé, chaque nuit.
+    "purger-audio-abandonne": {"task": "purger_audio_abandonne", "schedule": crontab(minute=30, hour=2)},
 }
 celery_app.conf.timezone = "UTC"
 
@@ -40,6 +42,17 @@ def precharger(**_) -> None:
         llm.precharger_whisper()
     except Exception:
         log.exception("Préchargement de Whisper impossible ; nouvel essai à la première transcription.")
+
+
+@celery_app.task(name="purger_audio_abandonne")
+def purger_audio_abandonne_celery() -> int:
+    """Étape 14.3c : voir `flux.purger_abandonnes`. Ne lève jamais : un échec se retente la nuit suivante."""
+    try:
+        with SessionLocal() as db:
+            return flux.purger_abandonnes(db)
+    except Exception:
+        log.exception("Effacement de l'audio des écoutes abandonnées impossible ; nouvel essai la nuit prochaine.")
+        return 0
 
 
 @celery_app.task(name="maj_registre_israel")

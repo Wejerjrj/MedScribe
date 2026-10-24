@@ -45,6 +45,9 @@ PAQUET_MAX = 400  # numéros de paquet d'un enregistrement (400 × 30 s ≈ 3 h 
 SEGMENT_MAX = 50  # enregistreurs d'une même consultation (reprises après une coupure, 13.1c)
 DUREE_PAQUET_MAX_MS = 10 * 60 * 1000  # durée annoncée d'un paquet (~30 s d'habitude) : au-delà, valeur absurde
 
+# Étape 14.3c : audio d'une écoute coupée et jamais reprise, effacé après ce délai sans paquet ni reprise (une fois
+# tout transcrit) ; une consultation interrompue se reprend en général le jour même.
+ABANDON_JOURS = 7
 MANQUANT = "serveur.direct_passage_manquant"
 ILLISIBLE = "serveur.direct_passage_illisible"
 
@@ -251,6 +254,46 @@ def avancer(db: Session, c: Consultation) -> bool:
     while _tour(db, c, f):
         db.commit()
     return f.termine
+
+
+def _garde_de_l_audio(db: Session, f: FluxAudio) -> bool:
+    return bool(f.en_tete or f.octets or f.audio or db.query(PaquetAudio).filter(PaquetAudio.flux_id == f.id).count())
+
+
+def purger_abandonnes(db: Session) -> int:
+    """Étape 14.3c : écoutes en direct sans paquet ni reprise depuis ABANDON_JOURS. Comme « Terminer » pour l'audio :
+    tout ce qui reste est transcrit (rien d'entendu n'est perdu), puis l'audio est effacé ; la consultation propose
+    « Relancer la rédaction » à partir du texte. Whisper en échec : rien n'est effacé, nouvel essai la fois suivante.
+    Renvoie le nombre de consultations dont l'audio a été effacé."""
+    from datetime import UTC, datetime, timedelta
+
+    from app import audit
+    from app.i18n import t
+
+    limite = datetime.now(UTC) - timedelta(days=ABANDON_JOURS)
+    effaces = 0
+    for f in db.query(FluxAudio).filter(FluxAudio.mis_a_jour < limite).all():
+        c = f.consultation
+        if c is None or not _garde_de_l_audio(db, f):
+            continue
+        with verrou(c.id, attendre=True):
+            f.termine = True
+            try:
+                avancer(db, c)
+            except Exception:  # Whisper indisponible : l'audio reste, on réessaiera
+                db.rollback()
+                log.warning("Écoute abandonnée %s : transcription impossible, audio gardé", c.id)
+                continue
+            db.query(PaquetAudio).filter(PaquetAudio.flux_id == f.id).delete()
+            f.en_tete = f.octets = f.audio = None
+            if c.status == "processing":
+                c.status = "error"
+            if c.status == "error":
+                c.warnings = [t("serveur.direct_relancer")]
+            audit.log(db, c.patient.doctor_id, "audio_efface", "consultation", c.id)
+            db.commit()
+            effaces += 1
+    return effaces
 
 
 def _tour(db: Session, c: Consultation, f: FluxAudio) -> bool:

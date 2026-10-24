@@ -32,6 +32,10 @@ class Doctor(Base):
     # Signature (étape 12.7) : PNG transparent nettoyé par app/signatures.py, chiffré, apposé sur ses PDF. Différée :
     # pas lue (ni déchiffrée) à chaque requête, seulement pour un PDF ou « Mon compte ».
     signature: Mapped[bytes | None] = mapped_column(EncryptedBytes, deferred=True)
+    # Clé de l'audio gardé sur le poste (étape 14.3b2) : 32 octets tirés au hasard à la première demande, jamais
+    # remplacés (l'audio déjà chiffré deviendrait illisible), donnés seulement au médecin connecté (AES-GCM dans le
+    # navigateur). Différée : lue seulement par GET /api/auth/cle-audio.
+    cle_audio: Mapped[bytes | None] = mapped_column(EncryptedBytes, deferred=True)
     prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
     # Réglages (étape 11.6) : « auto » (comme l'appareil) | « clair » | « sombre ».
     theme: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")

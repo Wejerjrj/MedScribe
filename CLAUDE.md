@@ -115,7 +115,10 @@ Ce que fait l'application, et où :
   Navigateur (13.1c2) : `paquetsGardes` (IndexedDB `medscribe-direct`, un morceau par seconde, effacé quand le paquet
   est reçu) ; micro coupé / fiche quittée = COUPURE (jamais « Terminer ») ; `bandeauxDirect` sur la fiche (Reprendre :
   paquets gardés d'abord, puis nouvel enregistreur) ; `navigator.locks` (un onglet par consultation), Wake Lock,
-  `DUREE_MAX_S` = 1 h. Dans `tools.apercu_ui`, viser `div.alerte-direct` (le `p.alerte-direct` caché de
+  `DUREE_MAX_S` = 1 h. Chiffré sur le poste (14.3b2) : AES-GCM (WebCrypto), clé du médecin `doctors.cle_audio`
+  (tirée une fois, jamais remplacée) donnée par `GET /api/auth/cle-audio` au médecin connecté, gardée en mémoire
+  seulement (`cleAudioPoste`, non exportable, oubliée par `logout`) ; sans clé, rien n'est écrit sur le poste ; jamais
+  d'audio en clair dans IndexedDB (test). 48 h au plus, effacé à la déconnexion voulue (14.3b). Dans `tools.apercu_ui`, viser `div.alerte-direct` (le `p.alerte-direct` caché de
   l'enregistreur porte la même classe).
   Notes en direct (13.1d, `app/notes.py`) : `notes.mettre_a_jour` après un tour de transcription (worker), si texte
   nouveau et `NOTES_INTERVALLE_S` passé ; UNE requête (pas de conversation à rejouer) : transcription en blocs figés

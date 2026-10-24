@@ -242,6 +242,10 @@ class SignatureOut(BaseModel):
     signature: str  # « data:image/png;base64,... » (étape 12.7)
 
 
+class CleAudioOut(BaseModel):
+    cle: str  # 32 octets en base64 : clé AES-GCM de l'audio gardé sur le poste (étape 14.3b2)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

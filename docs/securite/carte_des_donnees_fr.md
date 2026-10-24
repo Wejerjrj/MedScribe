@@ -48,7 +48,7 @@ lit la base.
 | Consultation : transcription, compte-rendu, ordonnance, alertes, compléments datés, anciennes versions | base | chiffré | le médecin du patient | jamais effacée, sauf avec le patient |
 | Consentement du patient (PDF signé de son nom tapé) | base | chiffré (contenu et nom du fichier) | le médecin | avec la consultation / le patient |
 | Audio de l'écoute en direct : paquets de 30 s | base | chiffré | personne (le serveur seulement) | **effacé dès qu'il est transcrit** ; écoute jamais reprise : tout transcrit puis effacé au bout de 7 jours (14.3c) |
-| Audio de l'écoute en direct : en attente d'envoi | **navigateur du médecin** (IndexedDB) | **non chiffré** | qui utilise ce poste | jusqu'à sa réception par le serveur ; **48 h au plus** ; effacé à la déconnexion voulue, après accord (14.3b) |
+| Audio de l'écoute en direct : en attente d'envoi | **navigateur du médecin** (IndexedDB) | chiffré (AES-GCM ; clé propre au médecin, donnée seulement au médecin connecté, jamais écrite sur le poste ; 14.3b2) | le médecin connecté | jusqu'à sa réception par le serveur ; **48 h au plus** ; effacé à la déconnexion voulue, après accord (14.3b) |
 | Audio envoyé d'un bloc (ancien navigateur) | **disque du serveur** (fichier temporaire) | **non chiffré** | personne (le serveur seulement) | effacé après la transcription |
 | Notes prises en direct par l'IA | base | chiffré | le médecin | effacées avec l'audio de la consultation |
 | Documents reçus (PDF), lecture faite par l'IA | base | chiffré | le médecin du patient | tant que le patient existe |
@@ -117,7 +117,7 @@ daté du patient ; aucun vrai patient tant que la phase 14 n'est pas finie.
 | R1 | Vol de la base de données | champs médicaux chiffrés | noms et dates de naissance en clair ; clé sur le même serveur (14.3, 14.5) |
 | R2 | Vol du serveur entier ou de ses secrets | — | clé de chiffrement gardée à part (coffre de clés de l'hébergeur), rotation (14.3, 14.5) |
 | R3 | Compte d'un médecin volé (mot de passe deviné, hameçonnage) | verrouillage, sessions révocables, 2FA possible | 2FA obligatoire ? alertes de connexion inhabituelle (14.3) |
-| R4 | Poste du médecin perdu ou partagé | session d'onglet, inactivité | audio en attente non chiffré dans le navigateur (48 h au plus depuis 14.3b) ; chiffrement sur le poste (14.3b2) |
+| R4 | Poste du médecin perdu ou partagé | session d'onglet, inactivité ; audio en attente chiffré sur le poste, 48 h au plus (14.3b, 14.3b2) | un onglet resté ouvert sur un poste non verrouillé donne accès à tout : consigne au médecin de verrouiller son poste (14.5) |
 | R5 | Sous-traitant IA aux États-Unis | rien d'identifiant envoyé à part ; l'IA n'agit pas seule | accord de traitement, durée de conservation, transfert hors d'Israël (14.5, question 10.6) |
 | R6 | Perte des données (panne, erreur, rançongiciel) | — | **aucune sauvegarde** ; sauvegardes chiffrées et restauration testée (14.4) |
 | R7 | Accès abusif par quelqu'un de MedScribe (administrateur) | aucun écran d'administration | procédure d'accès, journal des accès techniques, séparation des rôles (14.2, 14.4) |

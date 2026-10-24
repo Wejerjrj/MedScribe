@@ -6,6 +6,7 @@ const $app = document.getElementById("app");
 const $banner = document.getElementById("banner");
 let token = sessionStorage.getItem("ms_token");
 let me = null, config = {}, activePatient = null, searchTimer = null;
+let cleAudio = null; // clé de l'audio gardé sur le poste (14.3b2) : en mémoire seulement, oubliée à la déconnexion
 let rdvARattacher = null; // rendez-vous « nouveau patient » à rattacher au dossier en cours de création (9.4)
 let photoMedecin = null; // photo du médecin connecté (« data:image/jpeg... »), chargée une fois par session
 let recordingNow = false; // un enregistrement compte comme une activité : pas de déconnexion en pleine consultation
@@ -511,6 +512,7 @@ function logout(notice = "", revoke = true) {
   if (token && revoke) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + token } }).catch(() => {});
   routeSeq++; clearTimeout(pollTimer); releaseMic();
   token = null; me = null; activePatient = null; photoMedecin = null; sessionStorage.removeItem("ms_token");
+  cleAudio = null;
   if (location.hash) location.hash = ""; // sinon le médecin suivant retomberait sur la fiche du précédent
   // Le chat de Jarvis (hors de #app) contient la conversation et des noms de patients : il disparaît avec la session,
   // sinon le médecin suivant sur un poste partagé lirait la conversation du précédent.
@@ -522,7 +524,7 @@ function logout(notice = "", revoke = true) {
 }
 
 // Étape 14.3b : déconnexion voulue par le médecin. L'audio pas encore reçu par le serveur (écoute coupée) est gardé
-// sur ce poste, non chiffré : s'il y en a, le médecin confirme, puis tout est effacé de ce poste. La déconnexion
+// sur ce poste (chiffré depuis 14.3b2) : s'il y en a, le médecin confirme, puis tout est effacé de ce poste. La déconnexion
 // automatique (inactivité, session expirée) le garde : le médecin le reprendra après s'être reconnecté (48 h au plus).
 async function deconnexionVoulue() {
   if ((await paquetsGardes.consultations()).length && !confirm(tr("direct.deconnexion_audio"))) return;
@@ -1945,14 +1947,33 @@ const DUREE_MAX_S = 3600; // une consultation s'enregistre 1 h au plus (13.1c2) 
 const PREVENIR_S = 300;
 const VEILLE_MS = 10000; // plus de 10 s sans données du micro : l'ordinateur était en veille
 const VERROU_DIRECT = "medscribe-direct-"; // + id : un seul onglet enregistre une consultation (navigator.locks)
-// Étape 14.3b : audio pas encore reçu par le serveur, gardé au plus 48 h sur le poste (non chiffré), puis effacé.
+// Étape 14.3b : audio pas encore reçu par le serveur, gardé au plus 48 h sur le poste (chiffré : 14.3b2), puis effacé.
 const AUDIO_GARDE_MAX_MS = 48 * 3600 * 1000;
+
+// Étape 14.3b2 : clé AES-GCM du médecin, donnée par le serveur au médecin connecté. Jamais écrite sur le poste (ni
+// IndexedDB ni sessionStorage) et non exportable : un ordinateur volé ne laisse rien lire de l'audio gardé sans le mot
+// de passe du médecin. La même à chaque connexion : l'audio gardé se reprend après une reconnexion. null = pas de clé
+// (hors connexion, page non sécurisée sans WebCrypto) : alors rien n'est gardé sur le poste.
+function cleAudioPoste() {
+  if (!cleAudio) {
+    const demande = cleAudio = (async () => {
+      const r = await api("/auth/cle-audio");
+      const brute = Uint8Array.from(atob(r.cle), (c) => c.charCodeAt(0));
+      return crypto.subtle.importKey("raw", brute, "AES-GCM", false, ["encrypt", "decrypt"]);
+    })().catch(() => {
+      if (cleAudio === demande) cleAudio = null; // redemandée la prochaine fois
+      return null;
+    });
+  }
+  return cleAudio;
+}
 
 const dureeLue = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // Morceaux d'une seconde gardés sur ce poste jusqu'à l'accord du serveur (étape 13.1c2). Clé : [consultation,
-// enregistreur, paquet, morceau]. Sans IndexedDB (navigation privée de certains navigateurs...), tout reste en mémoire
-// comme avant : aucune de ces fonctions n'échoue.
+// enregistreur, paquet, morceau]. Sans IndexedDB (navigation privée de certains navigateurs...) ou sans clé (14.3b2),
+// tout reste en mémoire comme avant : aucune de ces fonctions n'échoue. Chaque morceau est chiffré (AES-GCM, vecteur
+// neuf) et lié à sa place (additionalData) : il ne peut pas être déplacé à la place d'un autre.
 const paquetsGardes = (() => {
   let base = null;
   const ouvrir = () => base || (base = new Promise((ok, ko) => {
@@ -1968,14 +1989,25 @@ const paquetsGardes = (() => {
     tx.onerror = tx.onabort = () => ko(tx.error);
   }));
   const plage = (...debut) => IDBKeyRange.bound(debut, [...debut, []]); // [] se classe après tous les nombres
+  const place = (cid, segment, numero, morceau) => new TextEncoder().encode(`${cid}/${segment}/${numero}/${morceau}`);
+  // Écritures et effacements dans l'ordre des appels : le chiffrement prend un instant, un « oublier » ne doit jamais
+  // passer avant l'écriture du morceau qu'il efface (sinon ce morceau resterait sur le poste).
+  let suite = Promise.resolve();
+  const enOrdre = (action) => (suite = suite.then(action).catch(() => {}));
   return {
-    garder: (cid, segment, numero, morceau, blob, duree) =>
-      faire("readwrite", (s) => s.put({ segment, numero, blob, duree, le: Date.now() },
-                                      [cid, segment, numero, morceau])).catch(() => {}),
-    oublier: (cid, segment, numero) => faire("readwrite", (s) => s.delete(plage(cid, segment, numero))).catch(() => {}),
-    effacer: (cid) => faire("readwrite", (s) => s.delete(plage(cid))).catch(() => {}),
-    // Étape 14.3b : cet audio n'est pas chiffré sur le poste ; il n'y reste pas plus que nécessaire.
-    toutEffacer: () => faire("readwrite", (s) => s.clear()).catch(() => {}),
+    garder: (cid, segment, numero, morceau, blob, duree) => enOrdre(async () => {
+      const cle = await cleAudioPoste();
+      if (!cle) return; // jamais d'audio en clair sur le poste : il reste en mémoire et part au serveur
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const chiffre = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: place(cid, segment, numero, morceau) },
+                                                 cle, await blob.arrayBuffer());
+      await faire("readwrite", (s) => s.put({ segment, numero, morceau, iv, chiffre, duree, le: Date.now() },
+                                            [cid, segment, numero, morceau]));
+    }),
+    oublier: (cid, segment, numero) => enOrdre(() => faire("readwrite", (s) => s.delete(plage(cid, segment, numero)))),
+    effacer: (cid) => enOrdre(() => faire("readwrite", (s) => s.delete(plage(cid)))),
+    // Étape 14.3b : cet audio ne reste pas sur le poste plus que nécessaire.
+    toutEffacer: () => enOrdre(() => faire("readwrite", (s) => s.clear())),
     async consultations() {
       try { return [...new Set((await faire("readonly", (s) => s.getAllKeys())).map((k) => k[0]))]; } catch { return []; }
     },
@@ -1984,8 +2016,9 @@ const paquetsGardes = (() => {
       try { [cles, morceaux] = await Promise.all([faire("readonly", (s) => s.getAllKeys()), faire("readonly", (s) => s.getAll())]); }
       catch { return; }
       const limite = Date.now() - AUDIO_GARDE_MAX_MS;
-      const vieux = cles.filter((_, i) => !(morceaux[i].le > limite)); // sans date (avant 14.3b) : effacé aussi
-      for (const cle of vieux) faire("readwrite", (s) => s.delete(cle)).catch(() => {});
+      // Sans date (avant 14.3b) ou en clair (avant 14.3b2, aucun vrai patient alors) : effacé aussi.
+      const vieux = cles.filter((_, i) => { const m = morceaux[i]; return !(m.le > limite) || !m.chiffre; });
+      for (const cle of vieux) enOrdre(() => faire("readwrite", (s) => s.delete(cle)));
     },
     // Fiche ouverte : l'audio gardé d'une de ses consultations qui n'attend plus de reprise (terminée sur un autre
     // poste...) ne sert plus et ne reste pas sur cet ordinateur.
@@ -1995,15 +2028,22 @@ const paquetsGardes = (() => {
       const gardees = new Set(cles.map((k) => k[0]));
       for (const c of consultations) if (!c.en_direct && gardees.has(c.id)) paquetsGardes.effacer(c.id);
     },
-    // Paquets gardés d'une consultation, dans l'ordre d'envoi : [{ segment, numero, duree, blob }].
+    // Paquets gardés d'une consultation, déchiffrés, dans l'ordre d'envoi : [{ segment, numero, duree, blob }].
     async lister(cid) {
       let morceaux;
-      try { morceaux = await faire("readonly", (s) => s.getAll(plage(cid))); } catch { return []; }
+      try { await suite; morceaux = await faire("readonly", (s) => s.getAll(plage(cid))); } catch { return []; }
+      const cle = morceaux.length ? await cleAudioPoste() : null;
+      if (!cle) return [];
       const paquets = [];
       for (const m of morceaux) {
+        let audio;
+        try {
+          audio = await crypto.subtle.decrypt({ name: "AES-GCM", iv: m.iv, additionalData: place(cid, m.segment, m.numero, m.morceau) },
+                                              cle, m.chiffre);
+        } catch { continue; } // en clair (avant 14.3b2), autre clé (autre médecin sur ce poste) ou morceau abîmé
         const p = paquets[paquets.length - 1];
-        if (p && p.segment === m.segment && p.numero === m.numero) { p.parts.push(m.blob); p.duree += m.duree; }
-        else paquets.push({ segment: m.segment, numero: m.numero, duree: m.duree, parts: [m.blob] });
+        if (p && p.segment === m.segment && p.numero === m.numero) { p.parts.push(audio); p.duree += m.duree; }
+        else paquets.push({ segment: m.segment, numero: m.numero, duree: m.duree, parts: [audio] });
       }
       return paquets.map(({ parts, ...p }) => ({ ...p, blob: new Blob(parts, { type: "audio/webm" }) }));
     },

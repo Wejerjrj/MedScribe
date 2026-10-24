@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from app.i18n import ErreurApi, t
 from app.models import AuditLog, Doctor
 from app.schemas import (
     AuditOut,
+    CleAudioOut,
     DoctorOut,
     PasswordChangeIn,
     PasswordForgotIn,
@@ -251,6 +252,21 @@ def delete_signature(db: Session = Depends(get_db), doctor: Doctor = Depends(cur
     audit.log(db, doctor.id, "delete_signature", "auth", doctor.id)
     db.commit()
     return doctor
+
+
+@router.get("/auth/cle-audio", response_model=CleAudioOut)
+def cle_audio(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Étape 14.3b2 : clé qui chiffre, dans le navigateur, l'audio d'une écoute en direct gardé sur le poste (IndexedDB)
+    jusqu'à son arrivée au serveur. Donnée seulement au médecin connecté et jamais écrite sur le poste : un ordinateur
+    volé ne laisse rien lire sans le mot de passe. La même à chaque connexion (reprise après une déconnexion)."""
+    if doctor.cle_audio is None:
+        # Écrite seulement si le médecin n'en a pas encore : deux onglets qui la demandent en même temps reçoivent la
+        # même (la seconde clé tirée rendrait illisible l'audio chiffré avec la première).
+        db.execute(update(Doctor).where(Doctor.id == doctor.id, Doctor.cle_audio.is_(None))
+                   .values(cle_audio=secrets.token_bytes(32)))
+        db.commit()
+        db.refresh(doctor, ["cle_audio"])
+    return CleAudioOut(cle=base64.b64encode(doctor.cle_audio).decode())
 
 
 @router.post("/auth/logout", status_code=204)

@@ -73,7 +73,7 @@ hébreu officiel. Les passages entre « [ ] » sont à remplir. Ils reposent sur
 | Worker | transcription Whisper, tâches planifiées | [hébergeur, pays] | audio, transcriptions | Whisper sur le serveur |
 | Base PostgreSQL | stockage | [hébergeur, pays] | toutes (champs médicaux chiffrés) | sauvegardes à mettre en place |
 | Redis | file des tâches, limites de débit | [hébergeur, pays] | numéros de tâches, pas de contenu médical | à vérifier en 14.3 |
-| Navigateur du médecin | utilisation | poste du médecin | jeton de session, audio en attente | audio non chiffré (14.3) |
+| Navigateur du médecin | utilisation | poste du médecin | jeton de session, audio en attente | audio en attente chiffré (14.3b2) |
 | Anthropic | IA (rédaction, lecture des documents, assistants) | États-Unis | textes et PDF médicaux | accord de traitement et durée de conservation à régler (10.6) |
 | Fournisseur de SMS | rappels, résultats | [à choisir] | numéro, texte du SMS | aujourd'hui en simulation |
 | Fournisseur d'e-mails | lien de nouveau mot de passe | [à choisir] | e-mail du médecin | pas de donnée de patient |

@@ -107,7 +107,7 @@ def test_live_recording_survives_a_cut():
 
 
 def test_audio_kept_in_the_browser_does_not_outlive_its_use():
-    """Étape 14.3b : l'audio gardé sur le poste (IndexedDB, non chiffré) n'y reste pas plus que nécessaire. Déconnexion
+    """Étape 14.3b : l'audio gardé sur le poste (IndexedDB, chiffré depuis 14.3b2) n'y reste pas plus que nécessaire. Déconnexion
     voulue : s'il reste de l'audio pas encore envoyé, le médecin confirme, puis tout est effacé de ce poste ;
     déconnexion automatique (inactivité, session expirée) : gardé pour « Reprendre » après la reconnexion ; dans tous
     les cas, effacé au bout de 48 h (choix recommandé, fait pendant la nuit du 20 au 21/10, à confirmer)."""
@@ -122,6 +122,31 @@ def test_audio_kept_in_the_browser_does_not_outlive_its_use():
     assert "toutEffacer" not in source[debut:source.index("\n}\n", debut)]  # inactivité : gardé pour la reprise
     assert "le: Date.now()" in source and "const AUDIO_GARDE_MAX_MS = 48 * 3600 * 1000;" in source
     assert "paquetsGardes.purgerAnciens();" in source  # au chargement de la page
+
+
+def test_audio_kept_in_the_browser_is_encrypted():
+    """Étape 14.3b2 : chaque seconde gardée sur le poste est chiffrée (AES-GCM, WebCrypto) avec la clé du médecin,
+    donnée par le serveur au médecin connecté (`/auth/cle-audio`), gardée en mémoire seulement (non exportable) et
+    oubliée à la déconnexion. Jamais d'audio en clair dans IndexedDB : sans clé, rien n'est écrit (l'audio reste en
+    mémoire et part au serveur comme avant) ; un morceau en clair d'avant 14.3b2 est effacé au chargement."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("const paquetsGardes = (() => {")
+    gardes = source[debut:source.index("\n})();\n", debut)]
+    assert "s.put({ segment, numero, blob" not in gardes  # l'ancien morceau en clair
+    assert "crypto.subtle.encrypt(" in gardes and "crypto.subtle.decrypt(" in gardes and '"AES-GCM"' in gardes
+    assert "crypto.getRandomValues(new Uint8Array(12))" in gardes  # un vecteur neuf par morceau
+    assert "additionalData" in gardes  # un morceau chiffré ne peut pas être déplacé à la place d'un autre
+    debut = gardes.index("garder:")
+    garder = gardes[debut:gardes.index("oublier:", debut)]
+    assert garder.index("if (!cle) return;") < garder.index("s.put(")
+    debut = source.index("function cleAudioPoste(")
+    cle = source[debut:source.index("\n}\n", debut)]
+    assert 'api("/auth/cle-audio")' in cle and '"raw"' in cle and "false" in cle  # non exportable
+    assert "indexedDB" not in cle and "localStorage" not in cle and "sessionStorage" not in cle
+    debut = source.index("function logout(")
+    assert "cleAudio = null;" in source[debut:source.index("\n}\n", debut)]
+    debut = gardes.index("async purgerAnciens(")
+    assert "!m.chiffre" in gardes[debut:gardes.index("\n    },", debut)]
 
 
 def test_live_notes_are_shown_while_recording_and_on_the_interrupted_banner():

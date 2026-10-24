@@ -6,9 +6,9 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 ## Où on en est (mis à jour le 25/10/2026)
 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
-  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3f2. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
+  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Prochaine étape** : **14.3g** (verrou de l'écoute en direct pour plusieurs processus) ; 14.3e2 attend ton choix (2FA obligatoire).
+- **Prochaine étape** : **14.4** (journal des accès, conservation, effacement, sauvegardes) 🤖 Opus ; 14.3e2 attend ton choix (2FA obligatoire).
 - **Ensuite** : 14.4 à 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
 - **En attente de toi** : la liste ✋ plus bas, et les choix faits pour toi (24/10 et nuit du 20/10) à confirmer.
@@ -164,7 +164,9 @@ Résumé de la loi, rôles et 14.1 / 14.2 faites : dans `ROADMAP_archive.md` et 
     AES-256 neuve par fichier, chiffrée par `ENCRYPTION_KEY`, morceaux AES-GCM numérotés : modifié / coupé / déplacé
     = refusé, consultation en erreur), relu en mémoire par le worker ; dictée à Jarvis plus jamais sur le disque ;
     vrai son vérifié identique au décodage ; 19 tests (`test_audio_chiffre.py`), docs fr/he à jour.
-  - [ ] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** 🤖 Sonnet (13.1b).
+  - [x] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** (25/10) : `flux.verrou` ajoute un verrou
+    Redis partagé (20 min au plus, rendu seulement s'il est le nôtre) au verrou local ; Redis injoignable = verrou local
+    seul (comme le limiteur) ; 9 tests (`test_verrou_direct.py`).
 - [ ] **14.4 Journal des accès, conservation et effacement** 🤖 Opus : qui a lu / modifié quoi et quand (exigé par les
   règlements), gardé la durée légale, inaltérable ; durée de conservation de chaque donnée et effacement automatique
   de ce qui n'a plus à être gardé (dont un audio chiffré resté dans `AUDIO_TMP_DIR` si le worker s'arrête en pleine

@@ -15,15 +15,19 @@ transcription soit enregistrée, dans la même transaction. Un tour à la fois p
 import io
 import logging
 import threading
+import time
+import uuid
 from contextlib import contextmanager
 
 import numpy as np
+import redis
 from sqlalchemy.orm import Session
 
 from app import llm
 from app.config import get_settings
 from app.i18n import ErreurApi
 from app.models import Consultation, Doctor, FluxAudio, PaquetAudio, utcnow
+from app.security import redis_client
 
 log = logging.getLogger("medscribe.flux")
 
@@ -225,19 +229,61 @@ def signaler_manquants(db: Session, f: FluxAudio, segment: int, envoyes: int) ->
 _verrous: dict[int, threading.Lock] = {}
 _verrous_garde = threading.Lock()
 
+# Étape 14.3g : le verrou local ne vaut que pour UN processus ; un second worker (ou l'API) pourrait transcrire le
+# même paquet en même temps. Un verrou Redis, partagé, s'y ajoute. Durée de vie bornée : un processus tué en plein
+# tour ne bloque pas la consultation pour toujours (le tour le plus long, Whisper sur une heure, reste en dessous).
+DUREE_VERROU_S = 20 * 60
+ATTENTE_VERROU_S = 0.5
+_LIBERER = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
+
+
+def cle_verrou(cid: int) -> str:
+    return f"verrou_flux:{cid}"
+
+
+def _prendre_redis(cid: int, jeton: str, attendre: bool) -> bool | None:
+    """True si le verrou partagé est à nous, False s'il est pris ailleurs. Redis injoignable : None, on passe (le
+    verrou local reste), comme le limiteur."""
+    while True:
+        try:
+            if redis_client.set(cle_verrou(cid), jeton, nx=True, ex=DUREE_VERROU_S):
+                return True
+        except redis.RedisError:
+            log.warning("Verrou partagé indisponible (Redis) : verrou local seulement")
+            return None
+        if not attendre:
+            return False
+        time.sleep(ATTENTE_VERROU_S)
+
+
+def _rendre_redis(cid: int, jeton: str) -> None:
+    try:  # seulement s'il est encore à nous (expiré puis repris par un autre : on n'y touche pas)
+        redis_client.eval(_LIBERER, 1, cle_verrou(cid), jeton)
+    except redis.RedisError:
+        pass  # il expirera tout seul
+
 
 @contextmanager
 def verrou(cid: int, attendre: bool):
-    """Un seul tour à la fois par consultation. Un paquet qui arrive pendant un tour n'attend pas (le paquet suivant
-    ou la fin le reprendra) ; la fin, elle, attend : elle doit tout transcrire. (Vaut pour un processus : en Docker,
-    le worker n'exécute qu'une tâche à la fois.)"""
+    """Un seul tour à la fois par consultation, tous processus confondus. Un paquet qui arrive pendant un tour
+    n'attend pas (le paquet suivant ou la fin le reprendra) ; la fin, elle, attend : elle doit tout transcrire."""
     with _verrous_garde:
         v = _verrous.setdefault(cid, threading.Lock())
     pris = v.acquire(blocking=attendre)
+    jeton = uuid.uuid4().hex
+    if pris:
+        partage = _prendre_redis(cid, jeton, attendre)
+        if partage is False:
+            v.release()
+            pris = False
+        if not partage:
+            jeton = ""  # rien à rendre sur Redis
     try:
         yield pris
     finally:
         if pris:
+            if jeton:
+                _rendre_redis(cid, jeton)
             v.release()
 
 

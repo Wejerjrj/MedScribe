@@ -4,6 +4,7 @@ import tempfile
 
 import anthropic
 import httpx2
+import redis
 from cryptography.fernet import Fernet
 
 # L'environnement de test doit être posé AVANT l'import de l'application.
@@ -64,6 +65,22 @@ def fake_extraction(text: str = TRANSCRIPTION, extra_med: str | None = None) -> 
             Extrait(champ="medicament:Paracétamol", citation="Je vous prescris du paracétamol 1 g trois fois par jour"),
         ],
     )
+
+
+class _RedisInjoignable:
+    """Redis du verrou de l'écoute en direct (14.3g) : injoignable tout de suite (sous Windows, une vraie connexion
+    refusée coûte ~2 s). Les tests du verrou installent un faux Redis qui marche."""
+
+    def set(self, *a, **k):
+        raise redis.ConnectionError("injoignable")
+
+    eval = set
+
+
+@pytest.fixture(autouse=True)
+def verrou_sans_redis(monkeypatch):
+    from app import flux
+    monkeypatch.setattr(flux, "redis_client", _RedisInjoignable())
 
 
 @pytest.fixture(autouse=True)

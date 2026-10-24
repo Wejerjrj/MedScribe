@@ -34,12 +34,21 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 # ---------- JWT ----------
-def create_token(doctor: Doctor) -> str:
-    """Le jeton porte la version de session du médecin : l'incrémenter révoque tous ses jetons d'un coup."""
+def create_token(doctor: Doctor, connexion: int | None = None) -> str:
+    """Le jeton porte la version de session du médecin : l'incrémenter révoque tous ses jetons d'un coup. `auth` =
+    heure de la connexion (secondes), gardée quand le jeton est renouvelé : la session finit au plus tard
+    `session_max_heures` après (étape 14.3e). None = nouvelle connexion (mot de passe vérifié maintenant)."""
     s = get_settings()
-    exp = datetime.now(UTC) + timedelta(minutes=s.access_token_minutes)
-    return jwt.encode({"sub": str(doctor.id), "ver": doctor.session_version or 0, "exp": exp}, s.secret_key,
-                      algorithm="HS256")
+    maintenant = datetime.now(UTC)
+    exp = maintenant + timedelta(minutes=s.access_token_minutes)
+    auth = connexion if connexion is not None else int(maintenant.timestamp())
+    return jwt.encode({"sub": str(doctor.id), "ver": doctor.session_version or 0, "auth": auth, "exp": exp},
+                      s.secret_key, algorithm="HS256")
+
+
+def connexion_du_jeton(token: str) -> int:
+    """Heure de la connexion d'un jeton déjà vérifié par `current_doctor`."""
+    return jwt.decode(token, get_settings().secret_key, algorithms=["HS256"])["auth"]
 
 
 def revoquer_sessions(doctor: Doctor) -> None:
@@ -51,12 +60,15 @@ def current_doctor(token: str = Depends(oauth2_scheme), db: Session = Depends(ge
     unauthorized = ErreurApi(status.HTTP_401_UNAUTHORIZED, "serveur.session_invalide",
                              headers={"WWW-Authenticate": "Bearer"})
     try:
-        payload = jwt.decode(token, get_settings().secret_key, algorithms=["HS256"],
-                             options={"require": ["exp", "sub", "ver"]})
+        s = get_settings()
+        payload = jwt.decode(token, s.secret_key, algorithms=["HS256"], options={"require": ["exp", "sub", "ver", "auth"]})
         doctor = db.get(Doctor, int(payload["sub"]))
-    except (jwt.PyJWTError, KeyError, ValueError):
+        connexion = datetime.fromtimestamp(int(payload["auth"]), UTC)
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError, OverflowError, OSError):
         raise unauthorized from None
     if doctor is None or payload["ver"] != (doctor.session_version or 0):  # session révoquée
+        raise unauthorized
+    if datetime.now(UTC) - connexion > timedelta(hours=s.session_max_heures):  # 14.3e : nouvelle connexion
         raise unauthorized
     return doctor
 

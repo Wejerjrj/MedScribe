@@ -34,10 +34,12 @@ from app.schemas import (
     TotpSetupOut,
 )
 from app.security import (
+    connexion_du_jeton,
     create_token,
     current_doctor,
     hash_password,
     login_limiter,
+    oauth2_scheme,
     revoquer_sessions,
     verify_password,
 )
@@ -356,9 +358,10 @@ def reset_password(body: PasswordResetIn, db: Session = Depends(get_db)):
 
 
 @router.post("/auth/refresh", response_model=TokenOut)
-def refresh_token(doctor: Doctor = Depends(current_doctor)):
-    """Session glissante : le front l'appelle tant que le médecin est actif. Un jeton expiré ne peut pas être renouvelé."""
-    return TokenOut(access_token=create_token(doctor))
+def refresh_token(token: str = Depends(oauth2_scheme), doctor: Doctor = Depends(current_doctor)):
+    """Session glissante : le front l'appelle tant que le médecin est actif. Un jeton expiré ne peut pas être renouvelé.
+    L'heure de la connexion est gardée : 12 h après, il faut se reconnecter (14.3e)."""
+    return TokenOut(access_token=create_token(doctor, connexion=connexion_du_jeton(token)))
 
 
 @router.get("/auth/me", response_model=DoctorOut)

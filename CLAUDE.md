@@ -14,7 +14,11 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   et le texte se lit avec `_text()` (jamais `content[0]` : les réponses commencent par des blocs de réflexion).
   SDK `anthropic` 1.x : pas de `temperature`/`top_p`/`top_k`.
 - `app/worker.py` : Celery + Redis traite l'audio en arrière-plan (statut `processing` → `draft` | `error`).
-- `app/security.py` : scrypt, JWT HS256, limiteur de débit Redis (fail-open).
+- `app/security.py` : scrypt, JWT HS256, limiteur de débit Redis (fail-open). Jeton (14.3e) : `ver` (révocation),
+  `auth` = heure de la connexion, gardée au renouvellement (`/auth/refresh`) → session de `SESSION_MAX_HEURES` (12)
+  au plus ; un jeton sans `auth` est refusé. Documentation de l'API fermée sauf `DOCS_API=true` ; derrière un
+  proxy, `FORWARDED_ALLOW_IPS` (sinon HSTS jamais envoyé, limites de débit pour une seule adresse). En-têtes dans
+  `main.security_and_logging` (CSP, COOP / CORP same-origin).
 - `app/crypto.py` : colonnes `EncryptedText` / `EncryptedJSON` (Fernet) pour toutes les données de santé.
 - Dossier patient **permanent** (allergies, antécédents, traitements de fond, mesures, ת״ז) ≠ consultation (le jour
   même). L'IA lit le dossier via `llm.dossier_medical(patient)` (audit pharmaco, Jarvis) ; ne pas remettre de champ

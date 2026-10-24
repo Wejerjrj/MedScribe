@@ -58,7 +58,7 @@ lit la base.
 | Journal d'audit : qui, quelle action, sur quoi, quand | base | en clair, **sans contenu médical** | le médecin (le sien) | **aucune durée fixée, rien d'effacé** |
 | Journaux techniques du serveur | disque / console | sans donnée médicale (règle du code) | administrateur du serveur | selon l'hébergeur (non réglé) |
 | Conversation avec Jarvis ou Zikaron | **page du navigateur** seulement | — | le médecin | perdue à la fermeture de la page ; rien gardé sur le serveur |
-| Jeton de session | navigateur (onglet) | expire (20 à 60 min) | le médecin | jusqu'à la fermeture de l'onglet |
+| Jeton de session | navigateur (onglet) | expire (20 min, renouvelé si le médecin est actif ; 12 h au plus depuis la connexion, 14.3e) | le médecin | jusqu'à la fermeture de l'onglet |
 | PDF du compte-rendu, de l'ordonnance, des certificats | fabriqués à la demande | — | le médecin | **pas gardés** par le serveur ; le téléchargement est noté au journal |
 | Export complet d'un patient (JSON) | téléchargé chez le médecin | — | le médecin | hors du système dès le téléchargement |
 | Liste des médicaments israéliens | serveur | publique | tous | mise à jour chaque semaine |

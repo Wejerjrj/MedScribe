@@ -104,7 +104,9 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="MedScribe API", version="2.0.0", lifespan=lifespan)
+_DOCS = get_settings().docs_api  # étape 14.3e : documentation de l'API fermée en production
+app = FastAPI(title="MedScribe API", version="2.0.0", lifespan=lifespan, docs_url="/docs" if _DOCS else None,
+              redoc_url="/redoc" if _DOCS else None, openapi_url="/openapi.json" if _DOCS else None)
 app.include_router(auth.router)
 app.include_router(patients.router)
 app.include_router(consultations.router)
@@ -118,7 +120,8 @@ app.include_router(messages.router)
 app.include_router(archives.router)
 app.include_router(zikaron.router)
 
-CSP = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
+CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; form-action 'self'; "
+       "frame-ancestors 'none'; base-uri 'none'")
 # La documentation interactive (/docs, /redoc) charge ses scripts depuis un CDN : CSP assouplie sur ces seules pages.
 DOCS_CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -146,6 +149,9 @@ async def security_and_logging(request: Request, call_next):
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "no-referrer",
         "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
+        # Étape 14.3e : aucune autre fenêtre ne garde de lien avec la nôtre, aucun autre site ne charge nos réponses.
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": "same-origin",
     })
     if request.url.scheme == "https":  # visible derrière un proxy grâce à --proxy-headers
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"

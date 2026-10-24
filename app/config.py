@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     access_token_minutes: int = 20
     # Le front ferme la session après ce délai sans clavier/souris (écran laissé ouvert dans le cabinet).
     session_idle_minutes: int = 15
+    # Durée maximale d'une session depuis la connexion, même renouvelée sans cesse (étape 14.3e : une journée de
+    # travail ; choix fait pendant l'absence du propriétaire le 24/10, à confirmer). Puis nouvelle connexion.
+    session_max_heures: int = Field(default=12, ge=1)
+    # Documentation interactive de l'API (/docs, /redoc, /openapi.json) : fermée par défaut (14.3e), elle décrit
+    # toutes les routes à n'importe qui ; DOCS_API=true en développement seulement.
+    docs_api: bool = False
     # Verrouillage du compte après N mots de passe faux d'affilée, pendant M minutes.
     login_max_attempts: int = 5
     login_lock_minutes: int = 15

@@ -5,11 +5,17 @@ et déchiffrées à la lecture : un dump de la base ne révèle pas leur contenu
 
 Rotation (étape 14.3f) : la clé actuelle (ENCRYPTION_KEY) chiffre, les anciennes (ENCRYPTION_OLD_KEYS) relisent
 encore ce qu'elles ont chiffré, jusqu'au rechiffrement de la base par `python -m app.rotation_cles`.
+
+Fichiers (étape 14.3f2) : `FichierChiffre` / `lire_chiffre` pour l'audio qui attend le worker sur le disque.
 """
 
 import json
+import os
+from typing import BinaryIO
 
-from cryptography.fernet import Fernet, MultiFernet
+from cryptography.exceptions import InvalidTag
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from sqlalchemy.types import LargeBinary, Text, TypeDecorator
 
 from app.config import get_settings
@@ -67,3 +73,85 @@ class EncryptedJSON(TypeDecorator):
 
     def process_result_value(self, value, dialect):
         return None if value is None else json.loads(_f().decrypt(value.encode()).decode())
+
+
+# ---------- Fichiers chiffrés sur le disque (étape 14.3f2) ----------
+#
+# L'audio d'une consultation envoyée en un seul fichier attend le worker dans `AUDIO_TMP_DIR` (volume partagé par
+# deux conteneurs). Format : `ENTETE_AUDIO`, puis une clé AES-256 tirée au hasard pour CE fichier, chiffrée par la clé
+# du serveur (Fernet : les anciennes clés la relisent encore pendant une rotation), puis l'audio en morceaux AES-GCM
+# (4 octets de longueur + morceau chiffré). Le nonce de chaque morceau = son numéro + « dernier ou non » : un morceau
+# changé, retiré, déplacé ou ajouté après le dernier rend tout le fichier illisible. La clé ne sert qu'une fois, le
+# numéro suffit donc comme nonce. Écrit et relu par morceaux : jamais un octet de son en clair sur le disque.
+
+ENTETE_AUDIO = b"MSA\x01"  # « MedScribe audio », version 1
+MORCEAU_AUDIO = 1024 * 1024
+
+
+class FichierIllisible(ValueError):
+    """Fichier chiffré modifié, coupé, en clair, ou dont la clé n'est plus connue du serveur."""
+
+
+def _nonce(numero: int, dernier: bool) -> bytes:
+    return numero.to_bytes(11, "big") + (b"\x01" if dernier else b"\x00")
+
+
+class FichierChiffre:
+    """Chiffre ce qui est écrit dans `f`, morceau par morceau ; `close()` écrit le dernier morceau (même vide) puis
+    ferme `f`. Sans `close()`, le fichier reste illisible (coupé) : il ne doit alors qu'être effacé."""
+
+    def __init__(self, f: BinaryIO):
+        cle = AESGCM.generate_key(bit_length=256)
+        self._f, self._aead, self._tampon, self._numero, self._ferme = f, AESGCM(cle), b"", 0, False
+        enveloppe = _f().encrypt(cle)
+        f.write(ENTETE_AUDIO + len(enveloppe).to_bytes(2, "big") + enveloppe)
+
+    def _morceau(self, donnees: bytes, dernier: bool) -> None:
+        chiffre = self._aead.encrypt(_nonce(self._numero, dernier), donnees, ENTETE_AUDIO)
+        self._f.write(len(chiffre).to_bytes(4, "big") + chiffre)
+        self._numero += 1
+
+    def write(self, donnees: bytes) -> None:
+        self._tampon += donnees
+        # Strictement plus d'un morceau : il en reste toujours un (même vide) pour être marqué « dernier » à la fin.
+        while len(self._tampon) > MORCEAU_AUDIO:
+            self._morceau(self._tampon[:MORCEAU_AUDIO], dernier=False)
+            self._tampon = self._tampon[MORCEAU_AUDIO:]
+
+    def close(self) -> None:
+        if not self._ferme:
+            self._ferme = True
+            self._morceau(self._tampon, dernier=True)
+            self._tampon = b""
+        self._f.close()
+
+
+def lire_chiffre(chemin: str | os.PathLike) -> bytes:
+    """Contenu d'un fichier écrit par `FichierChiffre`, déchiffré en mémoire seulement. `FichierIllisible` sinon."""
+    with open(chemin, "rb") as f:
+        brut = f.read()
+    if not brut.startswith(ENTETE_AUDIO) or len(brut) < len(ENTETE_AUDIO) + 2:
+        raise FichierIllisible("format inconnu")
+    pos = len(ENTETE_AUDIO) + 2
+    fin_cle = pos + int.from_bytes(brut[pos - 2:pos], "big")
+    try:
+        cle = _f().decrypt(brut[pos:fin_cle])
+    except InvalidToken:
+        raise FichierIllisible("clé du fichier illisible") from None
+    if len(cle) != 32 or fin_cle > len(brut):
+        raise FichierIllisible("clé du fichier illisible")
+    aead, pos, numero, morceaux = AESGCM(cle), fin_cle, 0, []
+    while True:
+        if pos + 4 > len(brut):
+            raise FichierIllisible("fichier coupé")
+        fin = pos + 4 + int.from_bytes(brut[pos:pos + 4], "big")
+        if fin > len(brut):
+            raise FichierIllisible("fichier coupé")
+        dernier = fin == len(brut)
+        try:
+            morceaux.append(aead.decrypt(_nonce(numero, dernier), brut[pos + 4:fin], ENTETE_AUDIO))
+        except InvalidTag:
+            raise FichierIllisible("morceau modifié, déplacé ou en trop") from None
+        if dernier:
+            return b"".join(morceaux)
+        pos, numero = fin, numero + 1

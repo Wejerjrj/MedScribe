@@ -1,6 +1,6 @@
+import io
 import logging
 import os
-import tempfile
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
@@ -81,7 +81,7 @@ FORMATS_DICTEE = {".webm", ".ogg", ".mp4", ".m4a", ".wav", ".mp3"}
 @router.post("/transcrire", dependencies=[Depends(copilot_limiter)])
 def transcrire_dictee(audio: UploadFile = File(...), doctor: Doctor = Depends(current_doctor)):
     """Parler à Jarvis (étape 10.6) : transcription locale (Whisper), puis le texte revient au navigateur, qui
-    l'envoie à Jarvis. L'audio est supprimé dès la transcription faite (ou échouée) : rien n'est conservé."""
+    l'envoie à Jarvis. L'audio n'est jamais écrit sur le disque (étape 14.3f2) : rien n'est conservé."""
     ext = os.path.splitext(audio.filename or "")[1].lower()
     if ext not in FORMATS_DICTEE:
         raise ErreurApi(415, "serveur.dictee_format")
@@ -90,17 +90,10 @@ def transcrire_dictee(audio: UploadFile = File(...), doctor: Doctor = Depends(cu
         raise ErreurApi(413, "serveur.dictee_longue")
     if not contenu:
         raise ErreurApi(400, "serveur.dictee_vide")
-    fichier = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
     try:
-        fichier.write(contenu)
-        fichier.close()
-        texte = llm.transcrire(fichier.name)
+        texte = llm.transcrire(io.BytesIO(contenu))
     except llm.LLMError as e:
         raise HTTPException(e.status, str(e)) from None
-    finally:
-        fichier.close()
-        if os.path.exists(fichier.name):
-            os.remove(fichier.name)
     if not texte.strip():
         raise ErreurApi(422, "serveur.dictee_rien")
     return {"texte": texte.strip()}

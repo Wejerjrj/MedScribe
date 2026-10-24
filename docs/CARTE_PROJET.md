@@ -7,7 +7,8 @@ Ce que fait l'application, et où :
 - **Clés et journaux** (étape 14.3f) : `crypto.py` (clé actuelle `ENCRYPTION_KEY` + anciennes `ENCRYPTION_OLD_KEYS`,
   MultiFernet), `rotation_cles.py` (`python -m app.rotation_cles [--verifier]`, rechiffre la base), `journaux.py`
   (installé par `app/__init__.py` : jamais de message d'exception ni de paramètre d'adresse au journal) ; procédure
-  `docs/securite/cles_fr.md` / `cles_he.md`.
+  `docs/securite/cles_fr.md` / `cles_he.md`. Audio d'une consultation envoyée d'un bloc (14.3f2) : écrit chiffré
+  dans `AUDIO_TMP_DIR` par `crypto.FichierChiffre` (API), relu en mémoire par `crypto.lire_chiffre` (worker).
 - **Comptes** (`routers/auth.py`, `security.py`, `totp.py`, `emails.py`) : inscription avec profil professionnel
   obligatoire (adresse du cabinet, code postal à 7 chiffres, licence...), 2FA TOTP, verrouillage, inactivité, mot de passe oublié, photo du
   médecin (`photos.py`, JPEG ré-encodé), préférences de rédaction de l'IA, journal d'audit consultable.

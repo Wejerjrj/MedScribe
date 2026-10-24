@@ -1,8 +1,6 @@
 """Étape 10.6 : parler à Jarvis. Le navigateur enregistre une courte dictée, le serveur la transcrit avec Whisper EN
-LOCAL (comme les consultations) et renvoie le texte ; l'audio est supprimé aussitôt, rien n'est conservé.
+LOCAL (comme les consultations) et renvoie le texte ; l'audio reste en mémoire (14.3f2), rien n'est conservé.
 """
-
-import os
 
 import pytest
 
@@ -24,29 +22,20 @@ def test_dictation_is_transcribed(client, auth, whisper):  # noqa: F811
     assert modele.appels and modele.appels[0]["vad_filter"] is True  # mêmes réglages que les consultations
 
 
-def test_audio_file_is_deleted_after_transcription(client, auth, monkeypatch):
-    chemins = []
-
-    def espion(path):
-        chemins.append(path)
-        assert os.path.exists(path)
-        return "Ouvre l'agenda."
-
-    monkeypatch.setattr(llm, "transcrire", espion)
-    assert dicter(client, auth).status_code == 200
-    assert chemins and not os.path.exists(chemins[0])
+def test_the_dictation_is_transcribed_from_memory(client, auth, monkeypatch):
+    """Jamais écrite sur le disque (étape 14.3f2, voir aussi test_audio_chiffre.py)."""
+    recu = []
+    monkeypatch.setattr(llm, "transcrire", lambda source: recu.append(source.read()) or "Ouvre l'agenda.")
+    assert dicter(client, auth).status_code == 200 and recu == [b"fake-audio"]
 
 
-def test_audio_is_deleted_even_when_transcription_fails(client, auth, monkeypatch):
-    chemins = []
-
-    def echec(path):
-        chemins.append(path)
+def test_a_failed_transcription_gives_its_error(client, auth, monkeypatch):
+    def echec(source):
         raise llm.LLMError("Impossible d'extraire la voix de ce fichier audio (format illisible ?).", status=422)
 
     monkeypatch.setattr(llm, "transcrire", echec)
     r = dicter(client, auth)
-    assert r.status_code == 422 and "illisible" in r.json()["detail"] and not os.path.exists(chemins[0])
+    assert r.status_code == 422 and "illisible" in r.json()["detail"]
 
 
 def test_silence_is_reported(client, auth, whisper):  # noqa: F811

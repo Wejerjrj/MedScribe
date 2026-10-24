@@ -1,3 +1,4 @@
+import io
 import logging
 import os
 
@@ -5,7 +6,7 @@ from celery import Celery
 from celery.schedules import crontab
 from celery.signals import worker_process_init
 
-from app import audit, flux, llm, notes
+from app import audit, crypto, flux, llm, notes
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
@@ -92,8 +93,9 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
             with SessionLocal() as lecture:
                 avant = lecture.get(Consultation, cid)
                 dossier = llm.dossier_medical(avant.patient) if avant is not None else ""
-            ex = llm.extract_from_audio(tmp_path, doctor.prompt_personnalise if doctor else None, langue,
-                                        dossier)
+            # Audio chiffré sur le disque (14.3f2) : déchiffré en mémoire seulement ; modifié ou illisible → erreur.
+            audio = io.BytesIO(crypto.lire_chiffre(tmp_path))
+            ex = llm.extract_from_audio(audio, doctor.prompt_personnalise if doctor else None, langue, dossier)
 
             c = db.get(Consultation, cid)
             if c is None or c.status != "processing":

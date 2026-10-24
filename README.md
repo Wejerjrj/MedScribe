@@ -173,7 +173,7 @@ Documentation interactive : `/docs`.
 
 ## Conformité et limites
 
-Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, export complet du dossier, conservation du dossier médical (ce qui a été validé est archivé, jamais effacé ; effacement réel de ce qui n'a pas été validé), consentement affiché avant enregistrement, transcription locale (l'audio n'est jamais envoyé à un tiers et le fichier temporaire est supprimé après analyse), pas de contenu médical dans les logs.
+Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, export complet du dossier, conservation du dossier médical (ce qui a été validé est archivé, jamais effacé ; effacement réel de ce qui n'a pas été validé), consentement affiché avant enregistrement, transcription locale (l'audio n'est jamais envoyé à un tiers ; le fichier temporaire est chiffré, déchiffré en mémoire seulement, et supprimé après analyse), pas de contenu médical dans les logs.
 
 Ce qu'il **ne fait pas encore** (à traiter avant tout usage réel, voir [ROADMAP.md](ROADMAP.md)) :
 

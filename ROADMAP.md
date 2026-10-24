@@ -3,12 +3,12 @@
 On coche au fur et à mesure. Une étape = un commit propre. **Ce fichier est la source de vérité de l'avancement** :
 une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de travail).
 
-## Où on en est (mis à jour le 24/10/2026)
+## Où on en est (mis à jour le 25/10/2026)
 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
-  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3f. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
+  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3f2. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Prochaine étape** : **14.3f2** (audio en attente chiffré sur le disque), puis 14.3g ; 14.3e2 attend ton choix (2FA obligatoire).
+- **Prochaine étape** : **14.3g** (verrou de l'écoute en direct pour plusieurs processus) ; 14.3e2 attend ton choix (2FA obligatoire).
 - **Ensuite** : 14.4 à 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
 - **En attente de toi** : la liste ✋ plus bas, et les choix faits pour toi (24/10 et nuit du 20/10) à confirmer.
@@ -160,9 +160,10 @@ Résumé de la loi, rôles et 14.1 / 14.2 faites : dans `ROADMAP_archive.md` et 
   - [x] **14.3f Chiffrement et clés** (24/10) : clé changeable sans perte (`ENCRYPTION_OLD_KEYS`,
     `python -m app.rotation_cles`), copie de secours (`docs/securite/cles_fr.md` + he), journaux sans recherche ni
     message d'erreur, Redis vérifié ; détail dans `ROADMAP_archive.md`.
-  - [ ] **14.3f2 Audio envoyé chiffré sur le disque en attendant le worker** 🤖 Opus (défaut vu en 14.3f) : le
-    fichier audio d'une consultation enregistrée attend son analyse en clair dans `AUDIO_TMP_DIR` (volume Docker
-    partagé) ; le chiffrer avec la clé du serveur, le déchiffrer seulement pour Whisper.
+  - [x] **14.3f2 Audio envoyé chiffré sur le disque en attendant le worker** (25/10) : `crypto.FichierChiffre` (clé
+    AES-256 neuve par fichier, chiffrée par `ENCRYPTION_KEY`, morceaux AES-GCM numérotés : modifié / coupé / déplacé
+    = refusé, consultation en erreur), relu en mémoire par le worker ; dictée à Jarvis plus jamais sur le disque ;
+    vrai son vérifié identique au décodage ; 19 tests (`test_audio_chiffre.py`), docs fr/he à jour.
   - [ ] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** 🤖 Sonnet (13.1b).
 - [ ] **14.4 Journal des accès, conservation et effacement** 🤖 Opus : qui a lu / modifié quoi et quand (exigé par les
   règlements), gardé la durée légale, inaltérable ; durée de conservation de chaque donnée et effacement automatique

@@ -49,7 +49,7 @@ lit la base.
 | Consentement du patient (PDF signé de son nom tapé) | base | chiffré (contenu et nom du fichier) | le médecin | avec la consultation / le patient |
 | Audio de l'écoute en direct : paquets de 30 s | base | chiffré | personne (le serveur seulement) | **effacé dès qu'il est transcrit** ; écoute jamais reprise : tout transcrit puis effacé au bout de 7 jours (14.3c) |
 | Audio de l'écoute en direct : en attente d'envoi | **navigateur du médecin** (IndexedDB) | chiffré (AES-GCM ; clé propre au médecin, donnée seulement au médecin connecté, jamais écrite sur le poste ; 14.3b2) | le médecin connecté | jusqu'à sa réception par le serveur ; **48 h au plus** ; effacé à la déconnexion voulue, après accord (14.3b) |
-| Audio envoyé d'un bloc (ancien navigateur) | **disque du serveur** (fichier temporaire) | **non chiffré** | personne (le serveur seulement) | effacé après la transcription |
+| Audio envoyé d'un bloc (ancien navigateur) | **disque du serveur** (fichier temporaire) | chiffré (clé tirée au hasard pour chaque fichier, chiffrée par la clé du serveur ; 14.3f2) ; déchiffré en mémoire seulement, pour Whisper | personne (le serveur seulement) | effacé après la transcription |
 | Notes prises en direct par l'IA | base | chiffré | le médecin | effacées avec l'audio de la consultation |
 | Documents reçus (PDF), lecture faite par l'IA | base | chiffré | le médecin du patient | tant que le patient existe |
 | Rendez-vous : heure | base | en clair | le médecin | tant que le compte existe |

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app import audit, consentement, flux, llm
 from app.brouillon import expirer_si_bloquee, remplir_brouillon
 from app.config import get_settings
+from app.crypto import FichierChiffre
 from app.database import get_db
 from app.i18n import ErreurApi, t
 from app.models import Consultation, Doctor, Fichier, FluxAudio, Patient
@@ -167,17 +168,19 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     max_mb = settings.max_audio_mb
     limit = max_mb * 1024 * 1024
     # Le worker tourne dans un autre conteneur : l'audio doit être écrit dans un dossier qu'il voit aussi (AUDIO_TMP_DIR).
+    # Il y attend chiffré (étape 14.3f2) : le worker ne le déchiffre qu'en mémoire, pour Whisper.
     if settings.audio_tmp_dir:
         os.makedirs(settings.audio_tmp_dir, exist_ok=True)
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext, dir=settings.audio_tmp_dir or None)
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".audio", dir=settings.audio_tmp_dir or None)
     try:
+        chiffre = FichierChiffre(tmp)
         size = 0
         while chunk := audio.file.read(1024 * 1024):
             size += len(chunk)
             if size > limit:
                 raise ErreurApi(413, "serveur.audio_trop_gros", max=max_mb)
-            tmp.write(chunk)
-        tmp.close()
+            chiffre.write(chunk)
+        chiffre.close()
         if size == 0:
             raise ErreurApi(400, "serveur.audio_vide")
 

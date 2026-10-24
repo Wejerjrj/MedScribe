@@ -11,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 from functools import lru_cache
-from typing import Literal, NamedTuple
+from typing import BinaryIO, Literal, NamedTuple
 
 import anthropic
 from pydantic import BaseModel
@@ -891,11 +891,12 @@ def extract_from_text(transcription: str, preferences: str | None = None, langue
 TEXTE_DEMO_CONSULTATION = "[Mode démo] Le patient se plaint de maux de tête depuis deux jours."
 
 
-def extract_from_audio(path: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
+def extract_from_audio(source: str | BinaryIO, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
                        dossier: str | None = None) -> Extraction:
+    """`source` : chemin ou audio déjà en mémoire (fichier déchiffré par le worker, étape 14.3f2)."""
     if get_settings().llm_backend == "stub":
         return _stub(TEXTE_DEMO_CONSULTATION, langue)
-    text = transcrire(path)
+    text = transcrire(source)
     if len(text) < 10:
         raise LLMError(traduire("serveur.aucune_parole"), status=422)
     return extract_from_text(text, preferences, langue, dossier)
@@ -975,15 +976,15 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
 SEUIL_LANGUE_FICHIER = 0.5
 
 
-def _lire_fichier_audio(path: str):
+def _lire_fichier_audio(path: str | BinaryIO):
     from faster_whisper import decode_audio
     return decode_audio(path)
 
 
-def transcrire(path: str) -> str:
-    """Texte d'un fichier audio (consultation envoyée en un seul fichier, dictée à Jarvis). Avec deux modèles, la
-    langue est d'abord reconnue par le petit modèle de langue pour choisir celui qui transcrit (UNE langue pour tout
-    le fichier)."""
+def transcrire(path: str | BinaryIO) -> str:
+    """Texte d'un fichier audio (consultation envoyée en un seul fichier, dictée à Jarvis), donné par son chemin ou
+    déjà en mémoire (14.3f2 : jamais en clair sur le disque). Avec deux modèles, la langue est d'abord reconnue par le
+    petit modèle de langue pour choisir celui qui transcrit (UNE langue pour tout le fichier)."""
     s = get_settings()
     if s.llm_backend == "stub":
         return "[Mode démo] Ouvre l'agenda."

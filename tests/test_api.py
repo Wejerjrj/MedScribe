@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import security
+from app import crypto, security
 from app.database import SessionLocal
 from app.models import AuditLog
 from tests.conftest import AUDIO, PROFIL, TEXTE, make_doctor
@@ -182,7 +182,8 @@ def test_audio_is_written_to_the_shared_folder(client, auth, patient, fake_llm, 
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio",
                     data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     assert r.status_code == 202
-    assert chemins and Path(chemins[0]).parent == partage and Path(chemins[0]).read_bytes() == b"fake-audio"
+    assert chemins and Path(chemins[0]).parent == partage
+    assert crypto.lire_chiffre(chemins[0]) == b"fake-audio"  # chiffré sur le disque (14.3f2, test_audio_chiffre.py)
 
 
 def test_audio_queue_down_leaves_no_orphan_file(client, auth, patient, monkeypatch, tmp_path):

@@ -21,7 +21,8 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   `main.security_and_logging` (CSP, COOP / CORP same-origin).
 - `app/crypto.py` : colonnes `EncryptedText` / `EncryptedBytes` / `EncryptedJSON` (Fernet) pour toutes les données
   de santé. Rotation (14.3f) : `ENCRYPTION_KEY` chiffre, `ENCRYPTION_OLD_KEYS` relit ; `python -m app.rotation_cles`
-  rechiffre (toute nouvelle colonne chiffrée est prise d'office). Journaux : `app/journaux.py` (installé par
+  rechiffre (toute nouvelle colonne chiffrée est prise d'office). Audio en attente du worker (14.3f2) : chiffré sur le
+  disque (`FichierChiffre` / `lire_chiffre`), déchiffré en mémoire seulement ; jamais de son en clair sur le disque. Journaux : `app/journaux.py` (installé par
   `app/__init__.py`) retire les messages d'exception et les paramètres d'adresse : ne jamais journaliser une donnée.
 - Dossier patient **permanent** (allergies, antécédents, traitements de fond, mesures, ת״ז) ≠ consultation (le jour
   même). L'IA lit le dossier via `llm.dossier_medical(patient)` (audit pharmaco, Jarvis) ; ne pas remettre de champ

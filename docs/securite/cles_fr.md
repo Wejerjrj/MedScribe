@@ -47,7 +47,9 @@ le code, dans git, dans un e-mail ou une messagerie, ni dans les journaux.
    risque (une valeur modifiée entre-temps n'est jamais écrasée).
 5. Lancer `python -m app.rotation_cles --verifier` : il doit répondre que l'ancienne clé « peut être retirée »
    (code de sortie 0). Sinon, suivre ce qu'il écrit ; s'il signale des valeurs **illisibles**, ne retirer aucune clé.
-6. Retirer l'ancienne clé de `ENCRYPTION_OLD_KEYS`, redémarrer l'API et le worker, relancer `--verifier`.
+6. Attendre que les analyses audio en cours soient finies (quelques minutes : un audio qui attend le worker est
+   chiffré avec la clé du moment, 14.3f2), puis retirer l'ancienne clé de `ENCRYPTION_OLD_KEYS`, redémarrer l'API et
+   le worker, relancer `--verifier`.
 7. Garder l'ancienne clé dans la copie de secours tant qu'il existe des sauvegardes faites avant le changement
    (durée de conservation des sauvegardes : 14.4) ; ensuite, détruire ses copies et le noter.
 
@@ -70,5 +72,7 @@ le code, dans git, dans un e-mail ou une messagerie, ni dans les journaux.
 - **Redis** (non chiffré) : seulement des numéros (consultation, médecin), le chemin d'un fichier audio temporaire au
   nom tiré au hasard, et des compteurs « route + adresse IP » pour les limites de débit ; aucun résultat de tâche
   n'y est gardé.
-- Reste à faire : l'audio d'une consultation enregistrée attend son analyse dans un fichier temporaire **non
-  chiffré** sur le disque du serveur (étape 14.3f2).
+- **Audio** d'une consultation envoyée en un seul fichier : il attend le worker **chiffré** sur le disque du
+  serveur (une clé tirée au hasard pour chaque fichier, elle-même chiffrée par `ENCRYPTION_KEY` ; AES-GCM par
+  morceaux : un fichier modifié ou coupé est refusé), n'est déchiffré qu'en mémoire, pour Whisper, puis il est
+  effacé. Une dictée à Jarvis n'est jamais écrite sur le disque (14.3f2). Tests : `tests/test_audio_chiffre.py`.

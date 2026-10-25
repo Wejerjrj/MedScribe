@@ -84,7 +84,22 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
 
 ## 🆕 Demandes du 26/10/2026 (à préciser avec toi AVANT toute étape ; rien n'est commencé)
 
-Ordre proposé : 16.1 → 16.2 → 16.3 → 16.4 → 16.5 → 16.6 (une à la fois, ton « oui » à chaque étape ; décisions dans les questions du 26/10).
+**Réponses du propriétaire (26/10) = décisions** :
+- Entrée des données (16.1) : il ne connaît pas les logiciels des cabinets privés israéliens → **Claude cherche** lesquels sont les plus
+  utilisés en Israël ; but : qu'un cabinet transfère ses dossiers « sans rien perdre » ; toutes les pistes sont permises,
+  même une IA qui lit un site / une fiche avec l'accord du médecin. Sortie : Claude cherche la meilleure solution
+  (recommandé au départ : ZIP du cabinet entier = PDF lisible par patient + fichier de données).
+- Pas d'export automatique mensuel. Import : **toute** l'information que MedScribe sait héberger ; ce qui n'a pas de place dans
+  MedScribe sera montré au médecin (« peut-on s'en passer ? »).
+- Messagerie (16.5) : **deux modes** : (a) adresse MedScribe (patients : rendez-vous, PDF ; collègues) = simple boîte, Jarvis n'y touche
+  pas ; (b) boîte privée du médecin (Gmail / Outlook) = Jarvis trie et montre ce qui concerne le cabinet. Le mode (b) est
+  possible mais lourd (autorisation Google / Microsoft, loi, texte envoyé à Anthropic) : d'abord l'avocat. Messagerie entre
+  médecins de MedScribe : **idée gardée pour plus tard**, rien à faire maintenant.
+- Archives (16.3) : message « Bienvenue dans les archives ! » ; recherche manuelle d'un patient ET robot Zikaron (tête différente
+  de Jarvis, en bas à droite, aucun lien avec lui) ; Zikaron peut toujours proposer une restauration (confirmée d'un clic) ;
+  la liste des archives ne s'affiche plus.
+- Jarvis (16.4) : propose la suite seulement quand c'est vraiment utile.
+- Ordre : au choix de Claude : d'abord les étapes Sonnet (16.3, 16.4), puis Opus (16.1, 16.2, 16.5).
 - [ ] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus (ta demande n° 3, « décisive » : on avance doucement) : options pour un
   médecin qui arrive avec un ancien logiciel (import) et qui part (export complet, lisible ailleurs) ; ce qui existe déjà
   (`/patients/{id}/export`, JSON d'UN patient) ne suffit pas ; étude écrite, choix à deux, AUCUN code avant ton accord.

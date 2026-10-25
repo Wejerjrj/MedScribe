@@ -496,6 +496,29 @@ def _parcours(page, url: str):
             raise RuntimeError("« Couleur d'origine » ne remet pas l'indigo")
         return "ignorer"
 
+    def import_patients():
+        """Étape 16.2b : Réglages → « Importer des patients » : le fichier exemple donne un aperçu (rien de créé), puis
+        « Importer » crée les dossiers."""
+        page.evaluate("location.hash = '#/reglages'")
+        page.wait_for_selector("#import-fichier")
+        exemple = page.evaluate("fetch('/api/import/patients/exemple.csv', {headers: {Authorization: 'Bearer ' + token}})"
+                                ".then(r => r.text())")
+        DEMO["import_nom"] = f"Essai{int(time.time()) % 100000}"  # un nom neuf par largeur : la démo garde ses patients
+        exemple = exemple.replace("Exemple", DEMO["import_nom"])
+        page.set_input_files("#import-fichier", files=[{"name": "exemple.csv", "mimeType": "text/csv",
+                                                        "buffer": exemple.encode("utf-8")}])
+        page.wait_for_selector("text=Patients prêts à importer")
+        page.locator("#import-confirmer").scroll_into_view_if_needed()
+        if page.evaluate("api('/patients?q=" + DEMO["import_nom"] + "').then(l => l.length)"):
+            raise RuntimeError("l'aperçu a déjà créé un patient")
+
+    def import_patients_fait():
+        page.locator("#import-confirmer").click()
+        page.wait_for_selector("text=Import terminé")
+        if not page.evaluate("api('/patients?q=" + DEMO["import_nom"] + "').then(l => l.length)"):
+            raise RuntimeError("l'import n'a créé aucun patient")
+        return "ignorer"
+
     def archives():
         """Étape 12.13 : une consultation validée archivée depuis sa page → Réglages → « Entrer dans les archives » :
         espace marron clair, lecture seule, Jarvis caché, la consultation archivée listée."""
@@ -1291,6 +1314,7 @@ def _parcours(page, url: str):
             ("signature_page", signature_page), ("signature_dessinee", signature_dessinee),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("signature_changer", signature_changer),
             ("reglages", reglages),
+            ("import_patients", import_patients), ("import_patients_fait", import_patients_fait),
             ("couleur_site", couleur_site), ("couleur_retour", couleur_retour),
             ("archives", archives), ("archives_zikaron", archives_zikaron),
             ("archives_zikaron_confirmation", archives_zikaron_confirmation),

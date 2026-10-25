@@ -518,6 +518,8 @@ function logout(notice = "", revoke = true) {
   // sinon le médecin suivant sur un poste partagé lirait la conversation du précédent.
   const jarvis = document.getElementById("jarvis-widget");
   if (jarvis) jarvis.remove();
+  document.querySelectorAll(".zikaron-robot").forEach((r) => r.remove()); // idem pour Zikaron (archives)
+  Object.assign(zikaronEtat, { echanges: [], resultats: [], ouvert: false });
   // Même raison pour une fenêtre restée ouverte (rendez-vous : nom du patient, motif), ex. déconnexion après inactivité.
   document.querySelectorAll("dialog.fenetre").forEach((d) => d.remove());
   renderAuth("login", notice);
@@ -670,6 +672,7 @@ async function route() {
   const seq = ++routeSeq;
   appliquerCouleurs(me.palette); // Réglages quittés pendant un aperçu de couleur : la couleur retenue revient
   clearTimeout(pollTimer);
+  document.querySelectorAll(".zikaron-robot").forEach((r) => r.remove()); // celui des archives est reposé par leur page
   releaseMic(); // coupe le micro si le praticien quitte une fiche pendant un enregistrement
   
   // Nettoyage de la mémoire du Copilot
@@ -1138,8 +1141,69 @@ function panneauDonnees() {
     } catch (e) { flash(msg, e.message, "err"); }
     finally { bouton.disabled = false; }
   });
-  return h("section", { class: "panel" }, h("h3", {}, tr("donnees.titre")),
-    h("p", { class: "who" }, tr("donnees.aide")), bouton, msg);
+  return h("div", {}, h("section", { class: "panel" }, h("h3", {}, tr("donnees.titre")),
+    h("p", { class: "who" }, tr("donnees.aide")), bouton, msg), panneauImport());
+}
+
+// Import de patients depuis un CSV (étape 16.2b) : fichier → aperçu (rien n'est créé : colonnes ignorées, valeurs
+// refusées, doublons) → confirmation du médecin → import. Le fichier est renvoyé à la confirmation (le serveur ne le garde pas).
+function panneauImport() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const champ = h("input", { type: "file", id: "import-fichier", accept: ".csv,.txt,text/csv",
+    "aria-label": tr("donnees.import_choisir") });
+  const resume = h("div", { class: "import-apercu" });
+  const confirmer = h("button", { class: "btn", type: "button", id: "import-confirmer" }, tr("donnees.import_confirmer"));
+  confirmer.hidden = true;
+  const libelleChamp = (c) => ({ nom: tr("dossier.nom"), prenom: tr("dossier.prenom"), date_naissance: tr("dossier.naissance"),
+    sexe: tr("dossier.sexe"), telephone: tr("dossier.telephone"), adresse: tr("dossier.adresse"),
+    numero_identite: tr("dossier.tz"), caisse_maladie: tr("dossier.caisse"), allergies: tr("dossier.allergies"),
+    antecedents: tr("dossier.antecedents"), traitements_fond: tr("dossier.traitements"), poids_kg: tr("dossier.poids"),
+    taille_cm: tr("dossier.taille"), groupe_sanguin: tr("dossier.groupe"), medecin_traitant: tr("dossier.medecin_traitant") }[c] || c);
+  const raison = (r) => ({ nom_manquant: tr("donnees.import_raison_nom_manquant"),
+    prenom_manquant: tr("donnees.import_raison_prenom_manquant"), nom_invalide: tr("donnees.import_raison_nom_invalide"),
+    ligne_invalide: tr("donnees.import_raison_ligne_invalide") }[r] || r);
+  const motif = (m) => (m === "existant" ? tr("donnees.import_motif_existant") : tr("donnees.import_motif_fichier"));
+  const liste = (lignes) => lignes.length ? h("ul", { class: "who" }, lignes.map((t) => h("li", {}, t))) : null;
+  const envoi = (chemin) => {
+    const fd = new FormData(); fd.append("fichier", champ.files[0], champ.files[0].name);
+    return api(chemin, { method: "POST", form: fd });
+  };
+  const vider = () => { resume.replaceChildren(); confirmer.hidden = true; confirmer.disabled = true; };
+  champ.addEventListener("change", async () => {
+    vider();
+    if (!champ.files.length) return;
+    try {
+      const a = await envoi("/import/patients/apercu");
+      resume.replaceChildren(...[ // replaceChildren écrirait « null » pour une valeur vide : on les écarte
+        h("p", {}, h("strong", {}, tr("donnees.import_prets", { n: a.importables }))),
+        a.doublons ? h("p", { class: "who" }, tr("donnees.import_doublons", { n: a.doublons })) : null,
+        liste(a.doublons_liste.map((d) => tr("donnees.import_ligne_doublon", { ligne: d.ligne, nom: isoler(d.nom), motif: motif(d.motif) }))),
+        a.invalides ? h("p", { class: "who" }, tr("donnees.import_invalides", { n: a.invalides })) : null,
+        liste(a.lignes_invalides.map((l) => tr("donnees.import_ligne_invalide", { ligne: l.ligne, raison: raison(l.raison) }))),
+        a.colonnes_ignorees.length ? h("p", { class: "msg err", role: "note" },
+          tr("donnees.import_ignorees", { liste: a.colonnes_ignorees.map(isoler).join(", ") })) : null,
+        a.nb_valeurs_non_reprises ? h("p", { class: "who" }, tr("donnees.import_non_reprises", { n: a.nb_valeurs_non_reprises })) : null,
+        liste(a.valeurs_non_reprises.map((v) => tr("donnees.import_ligne_valeur", { ligne: v.ligne, champ: libelleChamp(v.champ), valeur: isoler(v.valeur) })))].filter(Boolean));
+      if (a.importables) { confirmer.hidden = false; confirmer.disabled = false; }
+      else flash(msg, tr("donnees.import_rien"), "err");
+    } catch (e) { flash(msg, e.message, "err"); }
+  });
+  confirmer.addEventListener("click", async () => {
+    confirmer.disabled = true;
+    try {
+      const r = await envoi("/import/patients");
+      flash(msg, tr("donnees.import_fait", r), "ok");
+      vider(); champ.value = "";
+      loadPatients(); // les nouveaux dossiers apparaissent dans le menu
+    } catch (e) { flash(msg, e.message, "err"); confirmer.disabled = false; }
+  });
+  const exemple = h("button", { class: "btn ghost small", type: "button" }, tr("donnees.import_exemple"));
+  exemple.addEventListener("click", async () => {
+    try { download(await api("/import/patients/exemple.csv", { blob: true }), "medscribe_exemple_patients.csv"); }
+    catch (e) { flash(msg, e.message, "err"); }
+  });
+  return h("section", { class: "panel" }, h("h3", {}, tr("donnees.import_titre")),
+    h("p", { class: "who" }, tr("donnees.import_aide")), exemple, h("div", { class: "row" }, champ), resume, confirmer, msg);
 }
 
 function panneauApparence() {
@@ -2912,7 +2976,8 @@ async function viewArchives(main, sous, id) {
   main.append(h("div", { class: "bandeau-archives", role: "note" },
     h("span", {}, "🗄️ " + tr("archives.lecture_seule")),
     h("button", { class: "btn ghost small", type: "button", onclick: () => { location.hash = "#/"; } },
-      tr("archives.quitter"))), robotZikaron());
+      tr("archives.quitter"))));
+  document.body.append(robotZikaron()); // hors de la page (comme Jarvis) : toujours en bas de l'écran
   if (sous === "p") await archivePatient(main, +id);
   else if (sous === "c") await viewConsultation(main, +id, false, true);
   else {

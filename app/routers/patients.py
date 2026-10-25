@@ -1,4 +1,3 @@
-import base64
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -7,15 +6,13 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app import audit
+from app.cabinet_export import dossier_complet
 from app.database import get_db
 from app.i18n import ErreurApi
 from app.models import Doctor, Patient
 from app.pdf import render_resume
 from app.schemas import (
-    ConsultationOut,
-    DocumentOut,
     DossierChampIn,
-    FichierOut,
     MessageOut,
     PatientDetail,
     PatientIn,
@@ -117,33 +114,11 @@ def resume_medical(patient_id: int, db: Session = Depends(get_db), doctor: Docto
 def export_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Export complet (demande d'accès du patient à ses données, demandes légales) : tout le dossier en JSON, qu'il soit
     actif ou archivé (bouton « Export complet » de l'espace « Archives », étape 12.13)."""
-    from app.config import FUSEAU
-    from app.routers.agenda import maintenant, rdv_out  # import local : agenda importe déjà ce module
-    from app.routers.taches import tache_out
-
     p = get_patient_or_404(db, doctor, patient_id, archive=None)
     audit.log(db, doctor.id, "export", "patient", p.id)
     db.commit()
-    return {
-        "patient": PatientOut.model_validate(p).model_dump(mode="json"),
-        # Les analyses « processing » / « error » n'ont pas encore de contenu valide : on ne les exporte pas.
-        "consultations": [
-            ConsultationOut.model_validate(c).model_dump(mode="json")
-            for c in p.consultations if c.status in ("draft", "validated")
-        ],
-        "rendez_vous": [rdv_out(r).model_dump(mode="json") for r in sorted(p.rendez_vous, key=lambda r: r.debut)],
-        "taches": [tache_out(t, maintenant(FUSEAU).date()).model_dump(mode="json")
-                   for t in sorted(p.taches, key=lambda t: (t.echeance, t.id))],
-        # PDF de consentement et documents reçus (étape 11.3), avec leur contenu : le dossier doit être complet.
-        # SMS envoyés ou simulés (étape 11.11).
-        "messages": [MessageOut.model_validate(m).model_dump(mode="json") for m in p.messages],
-        # Document reçu : aussi ce qui en a été relu et validé (étape 11.10).
-        "fichiers": [{**FichierOut.model_validate(f).model_dump(mode="json"), "type_mime": f.type_mime,
-                      **(DocumentOut.model_validate(f).model_dump(
-                          mode="json", include={"statut", "valide_le", "analyse", "alertes"})
-                         if f.categorie == "document" else {}),
-                      "contenu_base64": base64.b64encode(f.contenu).decode()} for f in p.fichiers],
-    }
+    return dossier_complet(p)
+
 
 def valeur_validee(p: Patient, champ: str, valeur):
     """Valeur d'un champ du dossier contrôlée avec les règles du formulaire (PatientIn) ; lève ValidationError."""

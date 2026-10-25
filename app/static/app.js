@@ -1111,7 +1111,7 @@ async function viewSecurity(main) {
 async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
   main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
-    panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(),
+    panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
     h("p", { class: "who" }, tr("reglages.ailleurs")));
 }
@@ -1123,6 +1123,23 @@ function panneauArchives() {
     h("p", { class: "who" }, tr("reglages.archives_aide")),
     h("button", { class: "btn ghost", type: "button", id: "entrer-archives",
       onclick: () => { location.hash = "#/archives"; } }, "🗄️ " + tr("archives.entrer")));
+}
+
+// « Mes données » (étape 16.2a) : copie de tout le cabinet en ZIP (données, CSV pour Excel, PDF des consultations).
+function panneauDonnees() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const bouton = h("button", { class: "btn ghost", type: "button", id: "export-cabinet" }, "📦 " + tr("donnees.exporter"));
+  bouton.addEventListener("click", async () => {
+    bouton.disabled = true;
+    flash(msg, tr("donnees.export_en_cours"), "ok");
+    try {
+      download(await api("/export/cabinet", { blob: true }), `medscribe_cabinet_${new Date().toISOString().slice(0, 10)}.zip`);
+      flash(msg, tr("donnees.export_fait"), "ok");
+    } catch (e) { flash(msg, e.message, "err"); }
+    finally { bouton.disabled = false; }
+  });
+  return h("section", { class: "panel" }, h("h3", {}, tr("donnees.titre")),
+    h("p", { class: "who" }, tr("donnees.aide")), bouton, msg);
 }
 
 function panneauApparence() {

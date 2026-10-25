@@ -180,7 +180,7 @@ def test_every_key_used_exists_and_every_key_is_used():
 ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function renderReset(", "function choixLangueConnexion(",
                    "function champsProfil(", "function champTelephone(", "function renderShell(", "function compteMenu(",
                    "async function loadPatients(", "function age(", "async function viewReglages(",
-                   "function panneauApparence(", "function panneauLangue(", "function panneau2FA(", "function passwordPanel(",
+                   "function panneauApparence(", "function panneauDonnees(", "function panneauLangue(", "function panneau2FA(", "function passwordPanel(",
                    "function afficherBandeau(",
                    "function libelleJour(", "function dansCombien(", "function panneauTaches(", "async function viewAccueil(",
                    "function fenetreRdv(", "async function viewAgenda(",

@@ -24,6 +24,7 @@ from app.routers import (
     consultations,
     copilot,
     documents,
+    export,
     fichiers,
     medicaments,
     messages,
@@ -118,6 +119,7 @@ app.include_router(fichiers.router)
 app.include_router(documents.router)
 app.include_router(messages.router)
 app.include_router(archives.router)
+app.include_router(export.router)
 app.include_router(zikaron.router)
 
 CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; form-action 'self'; "

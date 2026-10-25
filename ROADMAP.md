@@ -29,6 +29,10 @@ Tes consignes (26/10 au soir) : enchaîner toutes les étapes, une par une, sur 
 - 16.5e2 : la **confirmation** de rendez-vous part seulement quand tu cliques (jamais toute seule à la création : un patient
   ne doit pas recevoir un e-mail pour un rendez-vous noté par erreur) ; le **rappel** de la veille part par e-mail
   **seulement si le SMS ne peut pas partir** (jamais deux rappels) ; un rappel par e-mail en échec est retenté l'heure suivante.
+- 16.5e3 : le patient doit avoir son **ת״ז dans le dossier** (sinon pas d'envoi, message clair) ; l'e-mail ne dit même pas
+  quel document (ni « ordonnance » ni « compte-rendu ») ; le lien gardé dans « Envoyés » est **masqué** (seule son
+  empreinte est en base) ; au-delà de 5 numéros faux le lien est bloqué pour toujours (le cabinet renvoie un nouveau
+  lien) ; 20 essais par appareil et par 15 min, tous liens confondus ; un e-mail en échec révoque son lien.
 - Défaut trouvé et corrigé (tests seulement) : des tests de la messagerie échouaient au hasard sous Windows (deux e-mails de
   test reçus dans la même milliseconde avaient le même identifiant) ; l'application, elle, était juste.
 
@@ -146,7 +150,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
       `repondre` (16.5d) passe par lui. Migration (genre, référence, empreinte du destinataire).
     - [x] **16.5e2 Rendez-vous par e-mail** 🤖 Opus (fait le 26/10, nuit ; `app/courriels_patients.py`, `POST /api/rdv/{id}/confirmation`, 14 tests) : confirmation (bouton de l'agenda) et rappel 24 h avant (par e-mail si le SMS
       ne peut pas partir), textes sans donnée médicale en 6 langues, accord e-mail du patient exigé.
-    - [ ] **16.5e3 PDF par lien sécurisé** 🤖 Opus : lien de 14 jours (jeton gardé haché), page publique, ת״ז demandée, 5 essais
+    - [x] **16.5e3 PDF par lien sécurisé** 🤖 Opus (fait le 26/10, nuit ; `app/liens.py`, page `/document/…`, migration `b2d3f4a5c6e7`, 24 tests) : lien de 14 jours (jeton gardé haché), page publique, ת״ז demandée, 5 essais
       puis lien bloqué, révocable, chaque ouverture et chaque échec au journal ; le PDF n'est jamais dans l'e-mail.
     - [ ] **16.5e4 Écrans** 🤖 Sonnet : boutons (agenda, consultation validée), liens envoyés et révocation, état des envois
       dans « Envoyés », aperçu.

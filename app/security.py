@@ -91,9 +91,12 @@ redis_client = redis.from_url(get_settings().redis_url, decode_responses=True,
                               socket_connect_timeout=1, socket_timeout=1)
 
 class RateLimiter:
-    def __init__(self, max_calls: int, per_seconds: int):
+    def __init__(self, max_calls: int, per_seconds: int, nom: str | None = None):
+        """`nom` : un seul compteur par adresse IP pour toutes les adresses de la route (16.5e3 : liens des documents,
+        dont le jeton change à chaque lien) ; sinon un compteur par chemin."""
         self.max_calls = max_calls
         self.per_seconds = per_seconds
+        self.nom = nom
 
     def __call__(self, request: Request) -> None:
         if not get_settings().rate_limit_enabled:
@@ -102,7 +105,7 @@ class RateLimiter:
         # Récupération de l'IP (gérer les reverse proxy en production avec FORWARDED_ALLOW_IPS)
         ip = request.client.host if request.client else "unknown"
         # Clé unique par route et par IP
-        key = f"rate_limit:{request.url.path}:{ip}"
+        key = f"rate_limit:{self.nom or request.url.path}:{ip}"
         
         try:
             # Incrémente le compteur atomiquement dans Redis

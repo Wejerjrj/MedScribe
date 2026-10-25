@@ -10,6 +10,7 @@ pour tous les journaux, quels que soient les gestionnaires posés ensuite par uv
 """
 
 import logging
+import re
 import traceback
 
 _installe = False
@@ -36,6 +37,14 @@ def trace_sans_message(exc: BaseException) -> str:
     return "".join(parties).rstrip("\n")
 
 
+_JETONS = re.compile(r"(/document/)[^/?#\s]+")
+
+
+def masquer_jetons(chemin: str) -> str:
+    """« /document/<jeton> » → « /document/… » (16.5e3) : le jeton d'un lien vers un PDF ouvre ce PDF à qui le lit."""
+    return _JETONS.sub(r"\1…", chemin)
+
+
 def _nettoyer(record: logging.LogRecord) -> None:
     if isinstance(record.msg, BaseException):
         record.msg = _nom(record.msg)
@@ -54,7 +63,7 @@ def _nettoyer(record: logging.LogRecord) -> None:
     elif isinstance(args, tuple):
         args = tuple(_nom(a) if isinstance(a, BaseException) else a for a in args)
         if record.name == "uvicorn.access" and len(args) >= 3 and isinstance(args[2], str):
-            args = (*args[:2], args[2].split("?", 1)[0], *args[3:])  # client, méthode, chemin ?paramètres...
+            args = (*args[:2], masquer_jetons(args[2].split("?", 1)[0]), *args[3:])  # client, méthode, chemin ?..
         record.args = args
 
 

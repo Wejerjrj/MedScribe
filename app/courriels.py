@@ -392,12 +392,13 @@ def _transmettre(msg: EmailMessage, expediteur: str, destinataire: str) -> tuple
 
 def envoyer(db: Session, doctor: Doctor, *, destinataire: str, sujet: str, texte: str, genre: str,
             patient_id: int | None = None, reponse_a_id: int | None = None, langue: str | None = None,
-            automatique: bool = False) -> Courriel:
+            automatique: bool = False, texte_garde: str | None = None) -> Courriel:
     """SEUL point d'envoi d'un e-mail depuis la boîte du médecin (le commit est fait par l'appelant). L'appelant a
     vérifié que le patient est à lui et qu'il a le droit d'écrire à cette adresse (réponse : expéditeur vérifié ;
     patient : son accord). Lève EnvoiRefuse sans rien enregistrer ; sinon l'e-mail est gardé (chiffré), envoyé, simulé
     ou en échec, et journalisé sans contenu. `automatique` (rappel, confirmation) : « Auto-Submitted » pour que les
-    répondeurs automatiques ne répondent pas."""
+    répondeurs automatiques ne répondent pas. `texte_garde` : le texte gardé dans l'historique, quand celui qui part
+    contient un secret (lien vers un document, 16.5e3)."""
     if genre not in GENRES:
         raise ValueError(f"Genre d'e-mail inconnu : {genre}")
     s = get_settings()
@@ -431,7 +432,8 @@ def envoyer(db: Session, doctor: Doctor, *, destinataire: str, sujet: str, texte
     c = Courriel(
         doctor_id=doctor.id, patient_id=patient_id, sens="envoye", genre=genre, reponse_a_id=reponse_a_id,
         empreinte_message=hashlib.sha256(msg["Message-ID"].encode()).hexdigest(), expediteur=mon_adresse,
-        destinataire=a, expediteur_verifie=True, sujet=sujet, texte=texte, alertes=[], recu_le=maintenant,
+        destinataire=a, expediteur_verifie=True, sujet=sujet, alertes=[], recu_le=maintenant,
+        texte=texte if texte_garde is None else _corps(texte_garde).strip()[:REPONSE_MAX],
         lu_le=maintenant, created_at=maintenant, envoi="en_cours")
     db.add(c)
     db.flush()

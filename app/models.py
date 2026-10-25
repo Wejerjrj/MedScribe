@@ -131,6 +131,8 @@ class Patient(Base):
                                                      order_by="Message.id.desc()")
     # E-mails reçus de lui (16.5c) : effacés avec lui (droit à l'effacement), gardés s'il est archivé.
     courriels: Mapped[list["Courriel"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
+    # Liens vers ses PDF (16.5e3) : effacés avec lui (SQLite n'applique pas les ON DELETE sans PRAGMA).
+    liens_documents: Mapped[list["LienDocument"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
 
 
 class Consultation(Base):
@@ -414,6 +416,33 @@ class PieceJointeCourriel(Base):
     fichier_id: Mapped[int | None] = mapped_column(ForeignKey("fichiers.id", ondelete="SET NULL"))
 
     courriel: Mapped[Courriel] = relationship(back_populates="pieces")
+
+
+class LienDocument(Base):
+    """Lien sécurisé vers le PDF d'une consultation validée, envoyé au patient par e-mail (étape 16.5e3, app/liens.py).
+    Seule l'empreinte SHA-256 du jeton est gardée : une copie de la base ne permet pas d'ouvrir les liens. Le PDF est
+    refait à chaque ouverture (jamais stocké) ; le patient tape son ת״ז, `essais_rates` faux au plus puis bloqué."""
+
+    __tablename__ = "liens_documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    consultation_id: Mapped[int] = mapped_column(ForeignKey("consultations.id", ondelete="CASCADE"), index=True)
+    genre: Mapped[str] = mapped_column(String(12))  # « cr » | « ordonnance » (comme /consultations/{id}/pdf)
+    jeton_empreinte: Mapped[str] = mapped_column(String(64), unique=True)
+    courriel_id: Mapped[int | None] = mapped_column(ForeignKey("courriels.id", ondelete="SET NULL"))
+    expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoque_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bloque_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    essais_rates: Mapped[int] = mapped_column(default=0, server_default="0")
+    ouvertures: Mapped[int] = mapped_column(default=0, server_default="0")
+    derniere_ouverture: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    patient: Mapped[Patient] = relationship(back_populates="liens_documents")
+    consultation: Mapped["Consultation"] = relationship()
+    courriel: Mapped[Courriel | None] = relationship()
 
 
 class AuditLog(Base):

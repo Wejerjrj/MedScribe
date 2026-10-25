@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import Engine, inspect, text
 
-from app import consentement, couleurs
+from app import consentement, couleurs, journaux
 from app.brouillon import expirer_si_bloquee
 from app.config import get_settings
 from app.database import SessionLocal, engine
@@ -27,6 +27,7 @@ from app.routers import (
     export,
     fichiers,
     import_donnees,
+    liens,
     medicaments,
     messagerie,
     messages,
@@ -125,6 +126,7 @@ app.include_router(export.router)
 app.include_router(import_donnees.router)
 app.include_router(zikaron.router)
 app.include_router(messagerie.router)
+app.include_router(liens.router)
 
 CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; form-action 'self'; "
        "frame-ancestors 'none'; base-uri 'none'")
@@ -165,7 +167,7 @@ async def security_and_logging(request: Request, call_next):
         response.headers["Cache-Control"] = "no-store"  # jamais de données médicales en cache
     # On journalise méthode, chemin, statut, durée — jamais le corps ni les paramètres de requête.
     if path != "/api/health":  # le HEALTHCHECK Docker l'appelle toutes les 30 s : on évite le bruit
-        log.info("%s %s -> %s (%.0f ms)", request.method, path, response.status_code,
+        log.info("%s %s -> %s (%.0f ms)", request.method, journaux.masquer_jetons(path), response.status_code,
                  (time.perf_counter() - start) * 1000)
     return response
 

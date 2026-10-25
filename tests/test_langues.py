@@ -14,6 +14,8 @@ from tests.test_jarvis import journal
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
 SOURCE = (STATIC / "app.js").read_text(encoding="utf-8")
+# Page publique du lien vers un document (16.5e3) : elle a son propre tr(), mêmes dictionnaires.
+PAGE_DOCUMENT = (STATIC / "document.js").read_text(encoding="utf-8")
 CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 
 
@@ -166,7 +168,8 @@ def test_every_key_used_exists_and_every_key_is_used():
     appels = re.findall(r"(?<![\w.$\"])tr\(", SOURCE)
     utilisees = set(re.findall(r"(?<![\w.$\"])tr\(\"([^\"]+)\"", SOURCE))
     assert len(appels) == len(re.findall(r"(?<![\w.$\"])tr\(\"", SOURCE)) + 1  # + la définition de tr()
-    assert not utilisees - FR.keys(), "clé utilisée dans app.js mais absente des dictionnaires"
+    utilisees |= set(re.findall(r"(?<![\w.$\"])tr\(\"([^\"]+)\"", PAGE_DOCUMENT))
+    assert not utilisees - FR.keys(), "clé utilisée dans app.js (ou document.js) mais absente des dictionnaires"
     # Clés utilisées par le serveur (messages d'erreur, e-mails : test_langues_serveur.py) : écrites dans le code Python.
     python = chr(10).join(p.read_text(encoding="utf-8") for p in (STATIC.parent).rglob("*.py"))
     cles_python = {cle for cle in re.findall(r"\"([a-z0-9_]+\.[a-z0-9_]+)\"", python) if cle in FR}

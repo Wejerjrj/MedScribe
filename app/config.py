@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     ses_secret_access_key: str | None = None
     courriels_envoyes_par_jour: int = Field(default=200, ge=1)  # par médecin, sur 24 heures glissantes
     courriels_envoyes_par_destinataire: int = Field(default=10, ge=1)  # par médecin et par adresse, sur 24 heures
+    # PDF au patient par lien sécurisé (16.5e3, app/liens.py ; choix du propriétaire du 25/10) : durée du lien et
+    # nombre de ת״ז faux avant blocage.
+    lien_document_jours: int = Field(default=14, ge=1, le=90)
+    lien_document_essais: int = Field(default=5, ge=1, le=10)
 
     # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
     llm_backend: Literal["anthropic", "stub"] = "anthropic"

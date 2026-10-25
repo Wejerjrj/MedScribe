@@ -8,7 +8,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
   en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie, découpée en 16.5a à 16.5g ; prochaine : **16.5a** 🤖 Opus) et 16.7 (page de rendez-vous, Opus).
+- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie : 16.5a faite ; prochaine : **16.5b** 🤖 Opus) et 16.7 (page de rendez-vous, Opus).
 - **Prochaine étape (sécurité)** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
 - **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
@@ -114,11 +114,10 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   **adresse MedScribe par médecin** (patients : rendez-vous, PDF ; collègues), simple boîte que Jarvis ne trie pas mais lit et
   résume quand le médecin le lui demande. Tant que le domaine et le fournisseur ne sont pas choisis (✋), tout marche en
   **simulation** (comme les SMS) : rien ne part, rien n'arrive de l'extérieur, mais tout est testé.
-  - [ ] **16.5a Étude courte** 🤖 Opus : `docs/etude_messagerie.md` : comment un e-mail arrive (domaine, MX, fournisseur qui
-    reçoit et appelle MedScribe), les dangers et leurs parades (faux expéditeur → SPF / DKIM / DMARC ; hameçonnage ; pièce
-    jointe piégée ; HTML jamais affiché ; pourriel ; texte d'e-mail qui donne des ordres à Jarvis), questions fermées pour
-    l'avocat (santé par e-mail, PDF au patient, conservation, mode b). Comparaison chiffrée de 2 ou 3 fournisseurs (Brevo,
-    Postmark, Amazon SES), sans en choisir un (✋). Pas de code.
+  - [x] **16.5a Étude courte** 🤖 Opus : fait le 25/10 → `docs/etude_messagerie.md` : chemin d'un e-mail, 3 fournisseurs
+    (recommandé : **Amazon SES à Tel-Aviv**, réception en Israël avec antivirus et contrôles d'expéditeur, si l'hébergeur est AWS
+    Tel-Aviv ; sinon Brevo), 9 dangers et leurs parades, 6 questions pour l'avocat. Change le découpage : 16.5c vérifie une
+    notification signée ; 16.5e doit envoyer par l'API de SES (pas d'SMTP à Tel-Aviv). Prix et lieux non vérifiés = « à vérifier ».
   - [ ] **16.5b Adresse e-mail du patient** 🤖 Opus (chiffrement) : nouveau champ chiffré + empreinte HMAC pour le retrouver
     sans le déchiffrer (savoir qui écrit) ; accord daté du patient pour les e-mails (comme les SMS, coché par le médecin,
     jamais par Jarvis) ; formulaire, import CSV (colonne e-mail, aujourd'hui « sans place »), export ZIP ; migration.
@@ -130,7 +129,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   - [ ] **16.5d Écran « Messagerie »** 🤖 Sonnet : boîte (non lus, patient, inconnus), lire, répondre en texte, rattacher à un
     patient, pièce jointe → « documents reçus » (11.10, relecture par le médecin) ; 6 langues, hébreu / arabe ; aperçu.
   - [ ] **16.5e Envoyer aux patients** 🤖 Opus : confirmation / rappel de rendez-vous et PDF d'une consultation validée, depuis
-    l'adresse MedScribe du médecin, seulement avec l'accord e-mail du patient ; PDF selon ta réponse à la question ❓ ci-dessous ;
+    l'adresse MedScribe du médecin, seulement avec l'accord e-mail du patient ; PDF par lien sécurisé (✔️ ci-dessous) ; 2e façon d'envoyer par l'API de SES ;
     limites d'envoi ; historique chiffré ; journal.
   - [ ] **16.5f Jarvis lit la boîte** 🤖 Opus (prompt de Jarvis) : outils en lecture seule (« montre-moi les messages de Mme
     Cohen », « résume les e-mails de ce matin ») ; le texte d'un e-mail = des données, jamais des ordres (comme les documents
@@ -140,10 +139,8 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     données et textes clients (`docs/clients/`) mis à jour, relecture de 16.5b à 16.5f.
   - ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat (autorisation Google /
     Microsoft, texte des e-mails envoyé à Anthropic) ; étude à écrire ensuite. Messagerie entre médecins : plus tard.
-  - ❓ **Question pour toi (avant 16.5e)** : comment le patient reçoit-il son PDF ? **Recommandé : un lien sécurisé** (le
-    patient tape sa ת״ז, 5 essais, lien valable 14 jours, révocable, chaque ouverture au journal ; le PDF ne reste jamais
-    dans sa boîte e-mail). Autre choix : le PDF joint, protégé par la ת״ז (habitude des caisses maladie, mais une ת״ז se
-    devine vite par ordinateur une fois le fichier volé). Autre : PDF joint sans protection (déconseillé, données de santé).
+  - ✔️ **PDF au patient : lien sécurisé** (ta réponse du 25/10 : « ce que tu recommandes est bien ») : ת״ז demandée, 5 essais,
+    14 jours, révocable, ouvertures au journal ; la page publique servira aussi à 16.7.
 - [ ] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix) : lien partageable, créneaux libres de l'agenda,
   confirmation par e-mail / SMS, anti-abus ; à détailler après 16.5.
 - [ ] **16.6 Vérifications** 🤖 Sonnet (demande n° 5) : 5a faite le 26/10 (registre du ministère de la Santé israélien, 10 941 noms, du 21/10) ;
@@ -181,7 +178,7 @@ Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de 
   Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
 - [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
 - [ ] **Messagerie (16.5)** : acheter le domaine des adresses des médecins et choisir le fournisseur qui REÇOIT les e-mails
-  (comparaison prête en 16.5a) ; répondre à la question ❓ du PDF envoyé au patient (avant 16.5e).
+  (recommandé : Amazon SES à Tel-Aviv, voir `docs/etude_messagerie.md`) ; donner à l'avocat ses 6 questions (§5).
 - [ ] **Phase 11** : choisir le fournisseur SMS (Brevo recommandé : le même compte que les e-mails ; sinon
   Twilio) puis ouvrir un compte : d'ici là, tout fonctionne en simulation (rien n'est envoyé) ; faire relire par
   un avocat le texte de consentement (11.4) et par des locuteurs natifs les traductions (11.8) et les PDF de vente en hébreu et en anglais (12.15).

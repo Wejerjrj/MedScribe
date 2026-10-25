@@ -503,6 +503,17 @@ def _parcours(page, url: str):
             raise RuntimeError("« Couleur d'origine » ne remet pas l'indigo")
         return "ignorer"
 
+    def messagerie_adresse():
+        """Étape 16.5c : Réglages → « Ma boîte MedScribe » : adresse choisie (mise en minuscules), affichée avec le
+        domaine ; mode simulation annoncé. Le même médecin reprend la même adresse à chaque largeur."""
+        page.evaluate("location.hash = '#/reglages'")
+        page.wait_for_selector("#alias-messagerie")
+        page.fill("#alias-messagerie", "Dr.Demo")
+        page.locator(".panneau-messagerie button", has_text="Enregistrer l'adresse").click()
+        page.wait_for_selector("text=Adresse actuelle : dr.demo@messagerie.medscribe.local")
+        page.wait_for_selector("text=Mode simulation : aucun e-mail")
+        page.locator(".panneau-messagerie").scroll_into_view_if_needed()
+
     def import_patients():
         """Étape 16.2b : Réglages → « Importer des patients » : le fichier exemple donne un aperçu (rien de créé), puis
         « Importer » crée les dossiers."""
@@ -1342,6 +1353,7 @@ def _parcours(page, url: str):
             ("signature_page", signature_page), ("signature_dessinee", signature_dessinee),
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("signature_changer", signature_changer),
             ("reglages", reglages),
+            ("messagerie_adresse", messagerie_adresse),
             ("import_patients", import_patients), ("import_patients_fait", import_patients_fait),
             ("import_cabinet", import_cabinet),
             ("couleur_site", couleur_site), ("couleur_retour", couleur_retour),

@@ -3,7 +3,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from cryptography.fernet import Fernet
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Heure d'Israël (13.5b, produit vendu en Israël seulement) : date du jour des documents (« Fait à ..., le ... »),
@@ -56,6 +56,19 @@ class Settings(BaseSettings):
     sms_backend: Literal["simulation"] = "simulation"
     sms_expediteur: str = Field(default="MedScribe", min_length=1, max_length=11)  # nom affiché (norme : 11 car.)
     sms_max_par_jour: int = Field(default=200, ge=1)  # par médecin, sur 24 heures glissantes
+
+    # Boîte MedScribe du médecin (étape 16.5c, app/courriels.py, docs/etude_messagerie.md). « simulation » : rien n'arrive
+    # de l'extérieur (point d'entrée fermé) ; « webhook » : le fournisseur (ou son adaptateur) envoie chaque e-mail reçu,
+    # signé avec COURRIEL_SECRET (HMAC-SHA256 + horodatage).
+    courriel_backend: Literal["simulation", "webhook"] = "simulation"
+    courriel_secret: str | None = None
+    messagerie_domaine: str = "messagerie.medscribe.local"  # sous-domaine des adresses des médecins (MX chez le fournisseur)
+    courriel_max_mb: int = Field(default=25, ge=1)  # notification entière (pièces jointes en base64 comprises)
+    courriels_par_expediteur_heure: int = Field(default=20, ge=1)  # par médecin
+    courriels_par_jour: int = Field(default=500, ge=1)  # par médecin, sur 24 heures glissantes
+    # E-mails non rattachés à un patient et pourriels effacés après ces durées (à faire valider par l'avocat, 16.5a §5).
+    courriels_inconnus_jours: int = Field(default=90, ge=1)
+    courriels_indesirables_jours: int = Field(default=30, ge=1)
 
     # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
     llm_backend: Literal["anthropic", "stub"] = "anthropic"
@@ -143,6 +156,12 @@ class Settings(BaseSettings):
             if cle == info.data.get("encryption_key"):
                 raise ValueError("ENCRYPTION_OLD_KEYS : la clé actuelle (ENCRYPTION_KEY) n'est pas une ancienne clé.")
         return v
+
+    @model_validator(mode="after")
+    def _secret_courriel(self):
+        if self.courriel_backend == "webhook" and len(self.courriel_secret or "") < 32:
+            raise ValueError("COURRIEL_SECRET : 32 caractères au moins quand COURRIEL_BACKEND=webhook.")
+        return self
 
     def cles_chiffrement(self) -> list[str]:
         """Clé actuelle d'abord (elle chiffre), puis les anciennes (elles ne servent qu'à relire)."""

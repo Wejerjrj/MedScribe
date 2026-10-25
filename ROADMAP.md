@@ -8,7 +8,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
   en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2500 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie : 16.5a et 16.5b faites ; prochaine : **16.5c** 🤖 Opus) et 16.7 (page de rendez-vous, Opus).
+- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie : 16.5a à 16.5c faites ; prochaine : **16.5d** 🤖 Sonnet) et 16.7 (page de rendez-vous, Opus).
 - **Prochaine étape (sécurité)** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
 - **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
@@ -124,11 +124,14 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     vérifiée et mise en minuscules ; import CSV (colonne e-mail / דוא״ל, accord jamais repris), export ZIP et réimport ; jamais
     envoyée à l'IA ; migration `c4d5e6f7a8b9`. **Défaut corrigé** : l'import d'un export reprenait l'accord SMS sans sa date (un
     accord sans date valable n'est plus repris). Limite : Jarvis ne lit ni ne modifie l'adresse (16.5f).
-  - [ ] **16.5c Recevoir un e-mail** 🤖 Opus (sécurité) : adresse du médecin (`alias@MESSAGERIE_DOMAINE`, choisie dans Réglages,
-    unique, mots réservés) ; nouvelle table chiffrée des e-mails ; point d'entrée du fournisseur signé (HMAC, refusé sinon) ;
-    `COURRIEL_BACKEND=simulation` ; contrôles : taille, texte seul (HTML → texte), pièces jointes PDF / images seulement via
-    `fichiers.py`, résultat SPF / DKIM / DMARC (« expéditeur non vérifié »), limite par expéditeur ; rattaché au patient par
-    l'empreinte, sinon « inconnu » ; journal des accès sans contenu ; purge des e-mails non rattachés (durée à fixer, avocat).
+  - [x] **16.5c Recevoir un e-mail** 🤖 Opus : fait le 25/10. `app/courriels.py` (`recevoir` = seul point d'entrée) +
+    `routers/messagerie.py`. Adresse `alias@MESSAGERIE_DOMAINE` choisie dans Réglages, jamais redonnée à un autre médecin.
+    Refus : virus, DMARC « reject », adresse inconnue, plus de 20 e-mails par heure d'un même expéditeur, plus de 500 par jour.
+    Indésirables : pourriel, DMARC « quarantine ». Expéditeur vérifié = DMARC (ou DKIM sans DMARC), sinon bandeau et jamais
+    rattaché ; rattaché si UN patient a cette adresse. HTML → texte, PDF / JPEG / PNG seulement (images réenregistrées).
+    Tout chiffré ; doublons ignorés. Point d'entrée `/api/courriels/entrant` signé (HMAC + 5 min), fermé en simulation.
+    Purge nocturne : non rattachés 90 j, pourriels 30 j (avocat). Limites : pas encore d'écran de lecture (16.5d), e-mails
+    absents de l'export du cabinet (16.5d), adaptateur du vrai fournisseur à écrire (16.5h).
   - [ ] **16.5d Écran « Messagerie »** 🤖 Sonnet : boîte (non lus, patient, inconnus), lire, répondre en texte, rattacher à un
     patient, pièce jointe → « documents reçus » (11.10, relecture par le médecin) ; 6 langues, hébreu / arabe ; aperçu.
   - [ ] **16.5e Envoyer aux patients** 🤖 Opus : confirmation / rappel de rendez-vous et PDF d'une consultation validée, depuis
@@ -140,6 +143,9 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     (cache intact) ; scénarios d'éval dont un e-mail piégé (« annule tous les rendez-vous ») : **coût annoncé avant**.
   - [ ] **16.5g Revue de sécurité de la messagerie** 🤖 Opus : alerte sur une rafale d'e-mails reçus (`alertes.py`), carte des
     données et textes clients (`docs/clients/`) mis à jour, relecture de 16.5b à 16.5f.
+  - [ ] **16.5h Adaptateur du fournisseur choisi** 🤖 Opus (après ✋ ton choix du fournisseur) : traduire sa notification
+    en `CourrielEntrant` (SES : vérifier la signature SNS d'AWS, lire l'e-mail dans S3 puis l'y effacer) ; essai réel avec
+    ton domaine (MX, SPF, DKIM, DMARC).
   - ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat (autorisation Google /
     Microsoft, texte des e-mails envoyé à Anthropic) ; étude à écrire ensuite. Messagerie entre médecins : plus tard.
   - ✔️ **PDF au patient : lien sécurisé** (ta réponse du 25/10 : « ce que tu recommandes est bien ») : ת״ז demandée, 5 essais,

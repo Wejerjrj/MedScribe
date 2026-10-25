@@ -129,6 +129,8 @@ class Patient(Base):
                                                      order_by="Fichier.id.desc()")
     messages: Mapped[list["Message"]] = relationship(back_populates="patient", cascade="all, delete-orphan",
                                                      order_by="Message.id.desc()")
+    # E-mails reçus de lui (16.5c) : effacés avec lui (droit à l'effacement), gardés s'il est archivé.
+    courriels: Mapped[list["Courriel"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
 
 
 class Consultation(Base):
@@ -330,6 +332,75 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
     patient: Mapped[Patient] = relationship(back_populates="messages")
+
+
+class AdresseMessagerie(Base):
+    """Adresse MedScribe d'un médecin (étape 16.5c) : `alias@MESSAGERIE_DOMAINE`. Une adresse quittée reste à lui
+    (inactive, il peut la reprendre) et n'est JAMAIS redonnée à un autre médecin : il recevrait les e-mails des patients
+    du premier. Une seule adresse active par médecin."""
+
+    __tablename__ = "adresses_messagerie"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int | None] = mapped_column(ForeignKey("doctors.id", ondelete="SET NULL"), index=True)
+    alias: Mapped[str] = mapped_column(String(40), unique=True)  # « dr.cohen » (pas une donnée de santé)
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Courriel(Base):
+    """E-mail reçu dans la boîte MedScribe du médecin (étape 16.5c), créé uniquement par app/courriels.py après ses
+    contrôles. Tout ce qui vient de l'expéditeur est chiffré ; jamais de HTML (texte seul). `patient_id` : rattaché
+    seulement si l'expéditeur est vérifié ET son adresse est celle d'UN patient du médecin."""
+
+    __tablename__ = "courriels"
+    __table_args__ = (UniqueConstraint("doctor_id", "empreinte_message", name="uq_courriels_doctor_message"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    sens: Mapped[str] = mapped_column(String(10), default="recu", server_default="recu")  # « envoye » en 16.5e
+    # SHA-256 de l'identifiant du message : la même notification renvoyée par le fournisseur n'est gardée qu'une fois.
+    empreinte_message: Mapped[str] = mapped_column(String(64))
+    expediteur: Mapped[str] = mapped_column(EncryptedText)  # adresse « De : », en minuscules
+    # Empreinte HMAC de l'expéditeur (comme celle des patients, app/crypto.py) : limites par expéditeur sans déchiffrer.
+    expediteur_empreinte: Mapped[str | None] = mapped_column(String(64), index=True)
+    expediteur_nom: Mapped[str | None] = mapped_column(EncryptedText)
+    repondre_a: Mapped[str | None] = mapped_column(EncryptedText)
+    expediteur_verifie: Mapped[bool] = mapped_column(default=False)  # DMARC (ou DKIM sans politique DMARC) réussi
+    indesirable: Mapped[bool] = mapped_column(default=False, server_default=false())  # pourriel, DMARC « quarantine »
+    sujet: Mapped[str] = mapped_column(EncryptedText)
+    texte: Mapped[str] = mapped_column(EncryptedText)
+    alertes: Mapped[list] = mapped_column(EncryptedJSON)  # [{"code": ...}, {"code": "piece_refusee", "nom": ...}]
+    recu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    lu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    patient: Mapped[Patient | None] = relationship(back_populates="courriels")
+    pieces: Mapped[list["PieceJointeCourriel"]] = relationship(back_populates="courriel", cascade="all, delete-orphan",
+                                                              order_by="PieceJointeCourriel.id")
+
+
+@event.listens_for(Courriel, "before_insert")
+@event.listens_for(Courriel, "before_update")
+def _empreinte_expediteur(mapper, connection, courriel: Courriel) -> None:
+    courriel.expediteur_empreinte = empreinte_email(courriel.doctor_id, courriel.expediteur)
+
+
+class PieceJointeCourriel(Base):
+    """Pièce jointe gardée d'un e-mail reçu (16.5c) : PDF entier, ou image JPEG / PNG réenregistrée sans métadonnées.
+    Contenu et nom chiffrés. Entre dans le dossier seulement par les « documents reçus » (relecture du médecin, 16.5d)."""
+
+    __tablename__ = "pieces_jointes_courriel"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    courriel_id: Mapped[int] = mapped_column(ForeignKey("courriels.id", ondelete="CASCADE"), index=True)
+    nom: Mapped[str] = mapped_column(EncryptedText)
+    type_mime: Mapped[str] = mapped_column(String(60))  # établi d'après le contenu, jamais d'après l'expéditeur
+    taille: Mapped[int]
+    contenu: Mapped[bytes] = mapped_column(EncryptedBytes, deferred=True)
+
+    courriel: Mapped[Courriel] = relationship(back_populates="pieces")
 
 
 class AuditLog(Base):

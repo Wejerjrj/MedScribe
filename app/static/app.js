@@ -1114,9 +1114,39 @@ async function viewSecurity(main) {
 async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
   main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
-    panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(),
+    panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(), panneauMessagerie(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
     h("p", { class: "who" }, tr("reglages.ailleurs")));
+}
+
+// Boîte MedScribe (étape 16.5c) : le médecin choisit son adresse ; l'ancienne ne reçoit plus rien (elle lui reste,
+// jamais redonnée à un autre médecin). Adresse écrite de gauche à droite, même en hébreu / arabe.
+function panneauMessagerie() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const actuelle = h("p", { class: "who" });
+  const champ = h("input", { type: "text", id: "alias-messagerie", maxLength: 40, dir: "ltr", autocomplete: "off",
+    spellcheck: false, placeholder: "dr.cohen" });
+  const domaine = h("span", { class: "alias-domaine" });
+  const simulation = h("p", { class: "who", hidden: true }, tr("messagerie.simulation"));
+  const montrer = (r) => {
+    champ.value = r.alias || "";
+    domaine.textContent = "@" + r.domaine;
+    actuelle.textContent = r.adresse ? tr("messagerie.actuelle", { adresse: r.adresse }) : tr("messagerie.aucune");
+    simulation.hidden = !r.simulation;
+  };
+  const form = h("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      montrer(await api("/messagerie/adresse", { method: "PUT", json: { alias: champ.value } }));
+      flash(msg, tr("messagerie.enregistree"), "ok");
+    } catch (err) { flash(msg, err.message, "err"); }
+  } },
+  h("label", { for: "alias-messagerie" }, tr("messagerie.alias")),
+  h("div", { class: "alias-ligne", dir: "ltr" }, champ, domaine),
+  h("button", { class: "btn", type: "submit" }, tr("messagerie.enregistrer")));
+  api("/messagerie/adresse").then(montrer).catch((err) => flash(msg, err.message, "err"));
+  return h("section", { class: "panel panneau-messagerie" }, h("h3", {}, tr("messagerie.titre")),
+    h("p", { class: "who" }, tr("messagerie.aide")), actuelle, form, simulation, msg);
 }
 
 // Porte de l'espace « Archives » (étape 12.13, demande du propriétaire : « un bloc Archives dans les Réglages qui fait

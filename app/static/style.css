@@ -586,3 +586,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 }
 .zikaron-fenetre[hidden] { display: none; }
 .zikaron-fenetre .zikaron { margin: 0; border: none; background: transparent; }
+/* Boîte MedScribe dans les Réglages (16.5c) : « dr.cohen » + « @domaine » sur une ligne, sans déborder sur téléphone. */
+.alias-ligne { display: flex; gap: .4rem; align-items: center; margin-bottom: .75rem; }
+.alias-ligne input { flex: 1; min-width: 0; }
+.alias-domaine { color: var(--muted); overflow-wrap: anywhere; min-width: 0; }

@@ -105,6 +105,11 @@ Ce que fait l'application, et où :
   Fin (13.1e) : compte-rendu en UNE requête sur toute la transcription, envoyée en continu (`_ask_claude(en_continu=
   True)`, plafond `EXTRACTION_MAX_TOKENS` = 64 000 : le SDK refuse plus de ~21 000 sans continu) ; coupée → refaite
   une fois en effort `medium`. Transcription d'1 h ≤ `schemas.TRANSCRIPTION_MAX` (120 000 caractères) partout.
+- **Boîte MedScribe du médecin** (16.5, `app/courriels.py`, `routers/messagerie.py`, tables `adresses_messagerie`,
+  `courriels`, `pieces_jointes_courriel`) : adresse `alias@MESSAGERIE_DOMAINE` choisie dans Réglages (jamais redonnée à un
+  autre médecin) ; `courriels.recevoir` = SEUL point d'entrée d'un e-mail (contrôles : docstring du module) ; point
+  d'entrée HTTP `/api/courriels/entrant` signé, fermé en simulation ; purge nocturne `purger_courriels`. E-mail du patient
+  + empreinte : 16.5b (`patients_par_email`). Étude : `docs/etude_messagerie.md`.
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

@@ -28,6 +28,7 @@ from app.routers import (
     fichiers,
     import_donnees,
     medicaments,
+    messagerie,
     messages,
     patients,
     taches,
@@ -123,6 +124,7 @@ app.include_router(archives.router)
 app.include_router(export.router)
 app.include_router(import_donnees.router)
 app.include_router(zikaron.router)
+app.include_router(messagerie.router)
 
 CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; form-action 'self'; "
        "frame-ancestors 'none'; base-uri 'none'")

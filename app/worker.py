@@ -6,7 +6,7 @@ from celery import Celery
 from celery.schedules import crontab
 from celery.signals import worker_process_init
 
-from app import alertes, audit, crypto, flux, llm, notes, retention, sauvegarde
+from app import alertes, audit, courriels, crypto, flux, llm, notes, retention, sauvegarde
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
@@ -37,6 +37,8 @@ celery_app.conf.beat_schedule = {
     # Étape 14.6 : détection d'incidents de sécurité (accès en masse, rafale de connexions échouées, journal altéré).
     "detecter-incidents": {"task": "detecter_incidents", "schedule": crontab(minute="*/15")},
     "purger-audio-abandonne": {"task": "purger_audio_abandonne", "schedule": crontab(minute=30, hour=2)},
+    # Étape 16.5c : e-mails jamais rattachés à un patient (90 jours) et pourriels (30 jours), effacés chaque nuit.
+    "purger-courriels": {"task": "purger_courriels", "schedule": crontab(minute=50, hour=2)},
 }
 celery_app.conf.timezone = "UTC"
 
@@ -61,6 +63,19 @@ def purger_audio_abandonne_celery() -> int:
             return flux.purger_abandonnes(db)
     except Exception:
         log.exception("Effacement de l'audio des écoutes abandonnées impossible ; nouvel essai la nuit prochaine.")
+        return 0
+
+
+@celery_app.task(name="purger_courriels")
+def purger_courriels_celery() -> int:
+    """Étape 16.5c : voir `courriels.purger`. Ne lève jamais : un échec se retente la nuit suivante."""
+    try:
+        with SessionLocal() as db:
+            n = courriels.purger(db)
+            db.commit()
+            return n
+    except Exception:
+        log.exception("Effacement des e-mails non rattachés impossible ; nouvel essai la nuit prochaine.")
         return 0
 
 

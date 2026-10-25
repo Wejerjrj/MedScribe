@@ -567,6 +567,10 @@ class RdvOut(BaseModel):
     patient_id: int | None
     patient: str  # « Jean DUPONT » ou le nom libre
     motif: str | None
+    # Pris par le patient sur la page publique (16.7c) : ses coordonnées, pour le joindre ou lui créer un dossier.
+    en_ligne: bool = False
+    contact_telephone: str | None = None
+    contact_email: str | None = None
 
 
 class ProchainsOut(BaseModel):

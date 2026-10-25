@@ -2,14 +2,18 @@
 
 16.7a : réglages du médecin (lire, enregistrer, changer de lien).
 16.7b : API publique des créneaux libres (sans compte) : le nom du médecin, son adresse, son message, et des HEURES ;
-jamais un nom de patient ni un rendez-vous. Lien inconnu, ancien ou page éteinte : la même réponse 404."""
+jamais un nom de patient ni un rendez-vous. Lien inconnu, ancien ou page éteinte : la même réponse 404.
+16.7c : demande (code envoyé, créneau tenu), confirmation par le code, annulation par le lien reçu ; pages publiques
+`/rdv/<lien>` et `/rdv/annuler/<jeton>` (une seule page, `static/rdv.html`)."""
 
-from datetime import UTC
+from datetime import UTC, datetime
 from itertools import groupby
+from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,11 +21,14 @@ from app import audit, prise_rdv
 from app.config import get_settings
 from app.database import get_db
 from app.i18n import ErreurApi, t
+from app.langues import LANGUE_DEFAUT, LANGUES
 from app.models import Doctor, PageRendezVous
+from app.schemas import EMAIL_PATIENT_RE
 from app.security import RateLimiter, current_doctor
 
 router = APIRouter(tags=["prise-rdv"])
 LIEN_MAX = 32
+PAGE = Path(__file__).resolve().parent.parent / "static" / "rdv.html"
 etat_limiter = RateLimiter(120, 15 * 60, nom="prise_rdv_page")  # par adresse IP, toutes pages confondues
 
 
@@ -126,4 +133,114 @@ def creneaux_publics(lien: str, db: Session = Depends(get_db)):
     return JSONResponse({"medecin": doctor.full_name, "specialite": doctor.specialty,
                          "adresse": ", ".join(x for x in (doctor.adresse_cabinet, ville) if x),
                          "telephone": doctor.telephone, "message": page.message or "", "langue": doctor.langue,
-                         "duree_minutes": page.duree_minutes, "jours": jours})
+                         "duree_minutes": page.duree_minutes, "jours": jours,
+                         "canaux": prise_rdv.canaux(db, doctor)}, headers={"Cache-Control": "no-store"})
+
+
+# ---------- Réserver (16.7c) ----------
+
+class DemandeIn(BaseModel):
+    debut: datetime
+    prenom: str = Field(min_length=1, max_length=100)
+    nom: str = Field(min_length=1, max_length=100)
+    telephone: str = Field(max_length=30)
+    email: str = Field(default="", max_length=254)
+    canal: Literal["sms", "email"] = "sms"
+    site_web: str = Field(default="", max_length=500)  # champ caché : seul un robot le remplit
+    langue: str = Field(default="he", max_length=5)
+
+    @field_validator("prenom", "nom")
+    @classmethod
+    def _nom(cls, v: str) -> str:
+        v = " ".join("".join(c for c in v if c.isprintable()).split())
+        if not v:
+            raise ValueError("vide")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = (v or "").strip().lower()
+        if v and not EMAIL_PATIENT_RE.fullmatch(v):
+            raise ValueError(t("serveur.email_invalide"))
+        return v
+
+    @field_validator("langue")
+    @classmethod
+    def _langue(cls, v: str) -> str:
+        return v if v in LANGUES else LANGUE_DEFAUT
+
+    @model_validator(mode="after")
+    def _canal(self):
+        if self.canal == "email" and not self.email:
+            raise ValueError(t("serveur.prise_rdv_email_requis"))
+        return self
+
+
+class CodeIn(BaseModel):
+    code: str = Field(max_length=12)
+
+
+demande_limiter = RateLimiter(10, 60 * 60, nom="prise_rdv_demande")  # par adresse IP, toutes pages confondues
+code_limiter = RateLimiter(30, 60 * 60, nom="prise_rdv_code")
+annulation_limiter = RateLimiter(30, 60 * 60, nom="prise_rdv_annulation")
+
+
+def _refus(e: ErreurApi, langue: str) -> JSONResponse:
+    corps = {"detail": t(e.code, langue), "code": e.code}
+    if getattr(e, "essais_restants", None) is not None:
+        corps["essais_restants"] = e.essais_restants
+    return JSONResponse(corps, status_code=e.status_code)
+
+
+@router.post("/api/public/rdv/{lien}/demandes", status_code=201, include_in_schema=False,
+             dependencies=[Depends(demande_limiter)])
+def demander(lien: str, body: DemandeIn, db: Session = Depends(get_db)):
+    page, doctor = page_publique(db, lien)
+    if body.site_web:
+        raise ErreurApi(400, "serveur.prise_rdv_refusee")
+    demande, jeton, code = prise_rdv.demander(db, page, doctor, debut=body.debut, prenom=body.prenom, nom=body.nom,
+                                              telephone=body.telephone, email=body.email or None, canal=body.canal,
+                                              langue=body.langue)
+    db.commit()
+    reponse = {"jeton": jeton, "canal": demande.canal, "expire_le": prise_rdv._utc(demande.expire_le).isoformat()}
+    if get_settings().demo_mode:  # démo publique, données fictives : aucun SMS ne part, le code s'affiche
+        reponse["code_demo"] = code
+    return JSONResponse(reponse, status_code=201)
+
+
+@router.post("/api/public/rdv/{lien}/demandes/{jeton}/confirmer", status_code=201, include_in_schema=False,
+             dependencies=[Depends(code_limiter)])
+def confirmer(lien: str, jeton: str, body: CodeIn, db: Session = Depends(get_db)):
+    page, doctor = page_publique(db, lien)
+    try:
+        rdv = prise_rdv.confirmer(db, page, doctor, jeton, body.code)
+    except prise_rdv.Refus as e:
+        db.commit()  # l'essai faux est compté
+        return _refus(e, doctor.langue)
+    db.commit()
+    debut = prise_rdv._utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
+    return JSONResponse({"debut": debut.isoformat(), "duree_minutes": rdv.duree_minutes}, status_code=201)
+
+
+@router.get("/api/public/rdv-annulation/{jeton}", include_in_schema=False, dependencies=[Depends(annulation_limiter)])
+def rdv_a_annuler(jeton: str, db: Session = Depends(get_db)):
+    """L'heure du rendez-vous et le médecin, rien d'autre (le lien circule dans un SMS ou un e-mail)."""
+    rdv, doctor, annulable = prise_rdv.rdv_a_annuler(db, jeton)
+    debut = prise_rdv._utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
+    return {"debut": debut.isoformat(), "medecin": doctor.full_name, "telephone": doctor.telephone,
+            "langue": doctor.langue, "annulable": annulable}
+
+
+@router.post("/api/public/rdv-annulation/{jeton}", include_in_schema=False, dependencies=[Depends(annulation_limiter)])
+def annuler(jeton: str, db: Session = Depends(get_db)):
+    prise_rdv.annuler(db, jeton)
+    db.commit()
+    return {"annule": True}
+
+
+@router.get("/rdv/{lien}", include_in_schema=False)
+@router.get("/rdv/annuler/{jeton}", include_in_schema=False)
+def page_patient():
+    """Même page pour tous les liens : elle lit l'adresse et demande le reste à l'API."""
+    return FileResponse(PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})

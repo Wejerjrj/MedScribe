@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import audit, courriels_patients
+from app import audit, courriels_patients, telephones
 from app.config import FUSEAU
 from app.database import get_db
 from app.i18n import ErreurApi
@@ -65,7 +65,8 @@ def rdv_out(r: RendezVous, fuseau: ZoneInfo = FUSEAU) -> RdvOut:
     debut = _depuis_base(r.debut).astimezone(fuseau)
     nom = f"{r.patient.prenom} {r.patient.nom.upper()}" if r.patient else r.nom_libre
     return RdvOut(id=r.id, debut=debut, fin=debut + timedelta(minutes=r.duree_minutes), duree_minutes=r.duree_minutes,
-                  patient_id=r.patient_id, patient=nom, motif=r.motif)
+                  patient_id=r.patient_id, patient=nom, motif=r.motif, en_ligne=r.source == "en_ligne",
+                  contact_telephone=telephones.affiche(r.contact_telephone), contact_email=r.contact_email)
 
 
 def _visibles(doctor_id: int):

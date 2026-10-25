@@ -95,3 +95,30 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .message { margin-top: 16px; padding: 12px 14px; border-radius: 10px; }
 .message.erreur { background: var(--alerte-fond); color: var(--alerte); }
 .message.reussi { background: var(--ok-fond); color: var(--ok); }
+
+/* Page publique de prise de rendez-vous (étape 16.7c). */
+.carte-large { max-width: 560px; }
+.haut { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.haut .marque { margin: 0; }
+.choix-langue { width: auto; padding: 6px 10px; border: 1px solid var(--bord); border-radius: 8px; background: var(--carte);
+  color: var(--texte); font: inherit; font-size: 0.9rem; }
+h2 { margin: 22px 0 8px; font-size: 1.1rem; }
+h3 { margin: 18px 0 8px; font-size: 0.98rem; }
+h3::first-letter { text-transform: uppercase; }
+.jour + .jour { border-top: 1px solid var(--bord); }
+.creneaux { display: flex; flex-wrap: wrap; gap: 8px; }
+button.creneau { display: inline-block; width: auto; margin: 0; padding: 9px 14px; background: transparent;
+  color: var(--accent); border: 1px solid var(--accent); font-variant-numeric: tabular-nums; }
+button.creneau:hover { background: var(--accent); color: var(--accent-texte); }
+button.lien { display: inline; width: auto; margin: 0; padding: 0; background: none; color: var(--accent);
+  text-decoration: underline; font-weight: 400; }
+button.danger { background: var(--alerte); color: var(--carte); }
+.resume { font-weight: 600; }
+.message.info { background: var(--fond); color: var(--texte); border: 1px solid var(--bord); }
+fieldset.canal { border: 0; padding: 0; margin: 16px 0 0; }
+fieldset.canal legend { font-weight: 600; margin-bottom: 6px; }
+fieldset.canal label, label.accord { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-weight: 400; }
+fieldset.canal input, label.accord input { width: auto; }
+label.accord { margin-top: 16px; }
+.piege { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.carte-large input:not(#code) { text-align: start; letter-spacing: normal; font-size: 1rem; }

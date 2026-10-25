@@ -37,11 +37,13 @@ def trace_sans_message(exc: BaseException) -> str:
     return "".join(parties).rstrip("\n")
 
 
-_JETONS = re.compile(r"(/document/)[^/?#\s]+")
+# Liens vers un PDF (16.5e3), demande de rendez-vous et lien d'annulation (16.7c).
+_JETONS = re.compile(r"(/document/|/rdv/annuler/|/rdv-annulation/|/demandes/)[^/?#\s]+")
 
 
 def masquer_jetons(chemin: str) -> str:
-    """« /document/<jeton> » → « /document/… » (16.5e3) : le jeton d'un lien vers un PDF ouvre ce PDF à qui le lit."""
+    """« /document/<jeton> » → « /document/… » : un jeton (lien vers un PDF, demande ou annulation de rendez-vous)
+    donne un pouvoir à qui le lit."""
     return _JETONS.sub(r"\1…", chemin)
 
 

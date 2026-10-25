@@ -268,6 +268,12 @@ class RendezVous(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Horaire pour lequel le rappel SMS est parti (étape 11.12) : différent de `debut` = rendez-vous déplacé depuis.
     rappel_pour: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Pris par le patient sur la page publique (16.7c) : « en_ligne » ; ses coordonnées, chiffrées ; empreinte SHA-256 du
+    # jeton de son lien d'annulation (jamais le jeton).
+    source: Mapped[str | None] = mapped_column(String(10))
+    contact_telephone: Mapped[str | None] = mapped_column(EncryptedText)
+    contact_email: Mapped[str | None] = mapped_column(EncryptedText)
+    annulation_empreinte: Mapped[str | None] = mapped_column(String(64), unique=True)
 
     patient: Mapped[Patient | None] = relationship(back_populates="rendez_vous")
 
@@ -475,6 +481,33 @@ class PageRendezVous(Base):
     delai_heures: Mapped[int] = mapped_column(default=2, server_default="2")
     message: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DemandeRendezVous(Base):
+    """Demande faite sur la page publique (16.7c, app/prise_rdv.py) : le créneau est TENU jusqu'à `expire_le` pendant
+    que le patient tape le code reçu. Coordonnées chiffrées ; empreinte HMAC du téléphone (limites sans déchiffrer,
+    comme les e-mails : rotation des clés comprise) ; seulement l'empreinte du jeton de la demande et celle du code."""
+
+    __tablename__ = "demandes_rdv"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    jeton_empreinte: Mapped[str] = mapped_column(String(64), unique=True)
+    code_empreinte: Mapped[str] = mapped_column(String(64))
+    debut: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    duree_minutes: Mapped[int]
+    prenom: Mapped[str] = mapped_column(EncryptedText)
+    nom: Mapped[str] = mapped_column(EncryptedText)
+    telephone: Mapped[str] = mapped_column(EncryptedText)
+    telephone_empreinte: Mapped[str] = mapped_column(String(64), index=True)
+    email: Mapped[str | None] = mapped_column(EncryptedText)
+    canal: Mapped[str] = mapped_column(String(6))  # « sms » | « email » : par où sont partis le code et la confirmation
+    langue: Mapped[str] = mapped_column(String(5))
+    essais: Mapped[int] = mapped_column(default=0, server_default="0")
+    expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    confirmee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rdv_id: Mapped[int | None] = mapped_column(ForeignKey("rendez_vous.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
 class AuditLog(Base):

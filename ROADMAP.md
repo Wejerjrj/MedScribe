@@ -190,7 +190,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     écran dans Réglages ; migration.
   - [x] **16.7b Créneaux libres** 🤖 Opus (fait le 27/10, nuit ; `prise_rdv.creneaux_libres`, `GET /api/public/rdv/{lien}`, 14 tests dont le changement d'heure du 25/10) : heures d'ouverture moins les rendez-vous, le passé et le délai minimum, à l'heure du
     cabinet (changement d'heure compris) ; API publique sans aucun nom (seulement des heures).
-  - [ ] **16.7c Réserver** 🤖 Opus : prénom, nom, portable, e-mail facultatif, **aucun motif** (pas de donnée médicale sur une page
+  - [x] **16.7c Réserver** 🤖 Opus (fait le 27/10, nuit ; page `/rdv/<lien>` + `/rdv/annuler/<jeton>`, migration `d4f5a6b7c8e9`, 32 tests ; captures fr / he, 1440 et 390 px) : prénom, nom, portable, e-mail facultatif, **aucun motif** (pas de donnée médicale sur une page
     publique) ; code à 6 chiffres par SMS ou e-mail (en démo : affiché à l'écran), créneau tenu 10 min, 5 essais ; limites par
     adresse IP et par téléphone ; rendez-vous « pris en ligne » (jamais rattaché seul à un dossier) ; confirmation au patient
     avec un lien d'annulation ; page publique en 6 langues.

@@ -24,7 +24,7 @@ from app import crypto
 from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText
 from app.database import Base
 from app.database import engine as engine_app
-from app.models import Courriel, Patient
+from app.models import Courriel, DemandeRendezVous, Patient
 
 LOT = 200
 LOT_BINAIRE = 5  # fichiers du dossier et audio : jusqu'à ~20 Mo par valeur
@@ -106,8 +106,10 @@ def rechiffrer(engine: Engine | None = None, verifier: bool = False, lot: int | 
 
 # (table, colonne de l'adresse chiffrée, colonne de son empreinte) : app/crypto.py, `empreinte_email`.
 EMPREINTES = (("patients", "email", "email_empreinte"), ("courriels", "expediteur", "expediteur_empreinte"),
-              ("courriels", "destinataire", "destinataire_empreinte"))
-_TABLES = {"patients": Patient.__table__, "courriels": Courriel.__table__}
+              ("courriels", "destinataire", "destinataire_empreinte"),
+              ("demandes_rdv", "telephone", "telephone_empreinte"))  # 16.7c
+_TABLES = {"patients": Patient.__table__, "courriels": Courriel.__table__,
+           "demandes_rdv": DemandeRendezVous.__table__}
 
 
 def _empreintes(engine: Engine, verifier: bool, bilan: Bilan) -> None:

@@ -14,8 +14,8 @@ from tests.test_jarvis import journal
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
 SOURCE = (STATIC / "app.js").read_text(encoding="utf-8")
-# Page publique du lien vers un document (16.5e3) : elle a son propre tr(), mêmes dictionnaires.
-PAGE_DOCUMENT = (STATIC / "document.js").read_text(encoding="utf-8")
+# Pages publiques (lien vers un document, 16.5e3 ; prise de rendez-vous, 16.7c) : leur propre tr(), mêmes dictionnaires.
+PAGE_DOCUMENT = chr(10).join((STATIC / f).read_text(encoding="utf-8") for f in ("document.js", "rdv.js"))
 CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 
 
@@ -38,6 +38,7 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
                      ("en", "date.longue"), ("ar", "date.longue"),
                      ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre"), ("en", "docs.champ_type"),
                      ("he", "dossier.sms"), ("ru", "dossier.sms"), ("es", "dossier.sms"),
+                     ("en", "rdvpub.canal_email"), ("he", "rdvpub.canal_sms"),
                      ("en", "sms.date"), ("ar", "sms.date"), ("en", "pdf.allergies")} | {
     (code, "donnees.cabinet_invalide_ligne") for code in ("en", "es", "ar", "ru", "he")} | {  # « {nom} — {raison} »
     (code, f"caisse.{nom}") for code in ("en", "es") for nom in ("clalit", "maccabi", "meuhedet", "leumit")} | {  # noms

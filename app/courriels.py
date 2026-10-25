@@ -368,7 +368,7 @@ def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
 # ---------- Envoi (16.5e1) ----------
 
 REPONSE_MAX = 10_000
-GENRES = ("reponse", "confirmation_rdv", "rappel_rdv", "document")
+GENRES = ("reponse", "confirmation_rdv", "rappel_rdv", "document", "rdv_en_ligne")  # rdv_en_ligne : 16.7c
 
 
 class EnvoiRefuse(ErreurApi):

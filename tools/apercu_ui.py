@@ -519,6 +519,24 @@ def _parcours(page, url: str):
             raise RuntimeError("l'import n'a créé aucun patient")
         return "ignorer"
 
+    def import_cabinet():
+        """Étape 16.2c : le ZIP exporté du même cabinet est proposé à l'import : tous les patients sont déjà là, l'aperçu
+        les montre comme doublons ignorés et ne propose rien à créer."""
+        page.evaluate("location.hash = '#/reglages'")
+        page.wait_for_selector("#import-cabinet-fichier")
+        zip64 = page.evaluate("""fetch('/api/export/cabinet', {headers: {Authorization: 'Bearer ' + token}})
+            .then(r => r.arrayBuffer()).then(b => { let s = ''; const u = new Uint8Array(b);
+              for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192));
+              return btoa(s); })""")
+        import base64
+        page.set_input_files("#import-cabinet-fichier", files=[{"name": "cabinet.zip", "mimeType": "application/zip",
+                                                                "buffer": base64.b64decode(zip64)}])
+        page.wait_for_selector("text=Patients déjà présents, ignorés")
+        page.locator("#import-cabinet-fichier").scroll_into_view_if_needed()
+        # Les patients d'essai de l'import CSV sont retirés : les étapes suivantes retrouvent la démo d'origine.
+        page.evaluate("""nom => api('/patients?q=' + nom + '&limit=20').then(l => Promise.all(
+            l.map(p => api('/patients/' + p.id, { method: 'DELETE' }))))""", DEMO["import_nom"])
+
     def archives():
         """Étape 12.13 : une consultation validée archivée depuis sa page → Réglages → « Entrer dans les archives » :
         espace marron clair, lecture seule, Jarvis caché, la consultation archivée listée."""
@@ -584,6 +602,9 @@ def _parcours(page, url: str):
 
     def archives_consultation():
         """La consultation archivée s'ouvre en lecture seule (rien de modifiable), avec « Restaurer cette consultation »."""
+        if page.is_visible("#zikaron-question"):
+            page.locator(".zikaron-fab").click()  # sur petit écran, la fenêtre de Zikaron couvrirait la liste
+        page.fill("#archives-filtre", "a")  # la liste n'apparaît qu'une fois quelque chose tapé (16.3)
         page.locator(".clist button", has_text="Archivée le").first.click()
         page.wait_for_selector("#c-restaurer")
         modifiable = ":not([readonly]):not([disabled])"
@@ -1315,6 +1336,7 @@ def _parcours(page, url: str):
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("signature_changer", signature_changer),
             ("reglages", reglages),
             ("import_patients", import_patients), ("import_patients_fait", import_patients_fait),
+            ("import_cabinet", import_cabinet),
             ("couleur_site", couleur_site), ("couleur_retour", couleur_retour),
             ("archives", archives), ("archives_zikaron", archives_zikaron),
             ("archives_zikaron_confirmation", archives_zikaron_confirmation),

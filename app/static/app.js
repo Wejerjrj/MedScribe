@@ -1142,7 +1142,7 @@ function panneauDonnees() {
     finally { bouton.disabled = false; }
   });
   return h("div", {}, h("section", { class: "panel" }, h("h3", {}, tr("donnees.titre")),
-    h("p", { class: "who" }, tr("donnees.aide")), bouton, msg), panneauImport());
+    h("p", { class: "who" }, tr("donnees.aide")), bouton, msg), panneauImport(), panneauImportCabinet());
 }
 
 // Import de patients depuis un CSV (étape 16.2b) : fichier → aperçu (rien n'est créé : colonnes ignorées, valeurs
@@ -1204,6 +1204,53 @@ function panneauImport() {
   });
   return h("section", { class: "panel" }, h("h3", {}, tr("donnees.import_titre")),
     h("p", { class: "who" }, tr("donnees.import_aide")), exemple, h("div", { class: "row" }, champ), resume, confirmer, msg);
+}
+
+// Import d'un export MedScribe (étape 16.2c) : même parcours (aperçu sans rien écrire, puis confirmation).
+function panneauImportCabinet() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const champ = h("input", { type: "file", id: "import-cabinet-fichier", accept: ".zip,.json,application/zip,application/json",
+    "aria-label": tr("donnees.cabinet_choisir") });
+  const resume = h("div", { class: "import-apercu" });
+  const confirmer = h("button", { class: "btn", type: "button", id: "import-cabinet-confirmer" }, tr("donnees.cabinet_confirmer"));
+  confirmer.hidden = true;
+  const raison = (r) => ({ patient_invalide: tr("donnees.cabinet_raison_patient_invalide"),
+    consultation_invalide: tr("donnees.cabinet_raison_consultation_invalide"),
+    agenda_invalide: tr("donnees.cabinet_raison_agenda_invalide"),
+    fichier_invalide: tr("donnees.cabinet_raison_fichier_invalide") }[r] || r);
+  const envoi = (chemin) => {
+    const fd = new FormData(); fd.append("fichier", champ.files[0], champ.files[0].name);
+    return api(chemin, { method: "POST", form: fd });
+  };
+  const vider = () => { resume.replaceChildren(); confirmer.hidden = true; confirmer.disabled = true; };
+  champ.addEventListener("change", async () => {
+    vider();
+    if (!champ.files.length) return;
+    try {
+      const a = await envoi("/import/cabinet/apercu");
+      resume.replaceChildren(...[
+        h("p", {}, h("strong", {}, tr("donnees.cabinet_prets", a))),
+        a.doublons ? h("p", { class: "who" }, tr("donnees.cabinet_doublons", { n: a.doublons })) : null,
+        a.nb_invalides ? h("p", { class: "msg err", role: "note" }, tr("donnees.cabinet_invalides", { n: a.nb_invalides })) : null,
+        a.invalides.length ? h("ul", { class: "who" }, a.invalides.map((i) => h("li", {},
+          tr("donnees.cabinet_invalide_ligne", { nom: isoler(i.nom || "?"), raison: raison(i.raison) })))) : null,
+        a.messages_ignores ? h("p", { class: "msg err", role: "note" }, tr("donnees.cabinet_messages", { n: a.messages_ignores })) : null,
+      ].filter(Boolean));
+      if (a.patients) { confirmer.hidden = false; confirmer.disabled = false; }
+      else flash(msg, tr("donnees.import_rien"), "err");
+    } catch (e) { flash(msg, e.message, "err"); }
+  });
+  confirmer.addEventListener("click", async () => {
+    confirmer.disabled = true;
+    try {
+      const r = await envoi("/import/cabinet");
+      flash(msg, tr("donnees.cabinet_fait", r), "ok");
+      vider(); champ.value = "";
+      loadPatients();
+    } catch (e) { flash(msg, e.message, "err"); confirmer.disabled = false; }
+  });
+  return h("section", { class: "panel" }, h("h3", {}, tr("donnees.cabinet_titre")),
+    h("p", { class: "who" }, tr("donnees.cabinet_aide")), h("div", { class: "row" }, champ), resume, confirmer, msg);
 }
 
 function panneauApparence() {
@@ -3082,8 +3129,8 @@ function panneauZikaron() {
           h("span", {}, isoler(r.patient) + " — ", isoler(r.motif || tr("accueil.sans_motif")))),
         h("span", { class: "who" }, r.a_part ? tr("archives.a_part") : tr("zikaron.patient_parti"))];
       return h("li", {}, h("button", { type: "button", class: r.type === "patient" ? "carte-patient" : null,
-        onclick: () => { location.hash = lien; } }, contenu));
-    })));
+        onclick: () => { if (innerWidth <= 800) zikaronEtat.ouvert = false; location.hash = lien; } }, contenu));
+    })));  // petit écran : la fenêtre se ferme pour montrer la page ouverte
   };
   const noter = (role, texte, affiche = texte) => {
     zikaronEtat.echanges.push({ role, content: texte, affiche }); // content : pour Zikaron ; affiche : à l'écran

@@ -8,7 +8,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
   en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Phase 16 (nouvelles demandes)** : 16.3 et 16.4 faites ; ensuite Opus : 16.1 (étude, AUCUN code avant ton accord), 16.2, 16.5, 16.7.
+- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste Opus : 16.5 (messagerie, à découper : gros sujet de sécurité et de loi), 16.7 (page de rendez-vous).
 - **Prochaine étape (sécurité)** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
 - **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
@@ -110,7 +110,13 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   confirmer)** : sortie = ZIP du cabinet (PDF par consultation + `donnees.json` + `patients.csv`) ; entrée = 3 portes (ZIP
   MedScribe, CSV/Excel de patients avec aperçu, PDF via « documents reçus ») ; pas d'IA sur les anciens dossiers (avocat).
   Recherche web : aucun classement fiable des logiciels israéliens trouvé (je ne l'invente pas).
-- [ ] **16.2 Exemples, import et export complet** 🤖 Opus : réalisation du choix de 16.1 (tests d'abord), en 3 sous-étapes : **16.2a FAIT 25/10** (`GET /api/export/cabinet`, `app/cabinet_export.py`, bouton Réglages → « Mes données » ; CSV anti-formule, noms de dossiers sûrs, journal `export_cabinet`, ZIP en fichier temporaire ; limite : pas d'alerte de sécurité propre à l'export de masse), **16.2b FAIT 25/10** (`app/import_patients.py`, `/api/import/patients[/apercu|/exemple.csv]`, Réglages → « Importer des patients » : aperçu sans rien écrire, colonnes ignorées et valeurs refusées montrées, doublons ignorés ; CSV UTF-8 / Windows-1255, titres FR/EN/HE ; pas de .xlsx : « Enregistrer sous CSV »), 16.2c import ZIP/JSON MedScribe.
+- [x] **16.2 Exemples, import et export complet** 🤖 Opus : FAIT le 25/10 en 3 sous-étapes. 16.2a export ZIP du cabinet (`GET /api/export/cabinet`,
+  `app/cabinet_export.py` : donnees.json versionné + patients.csv anti-formule + un PDF par consultation validée) ; 16.2b import CSV de patients (`app/import_patients.py` :
+  aperçu sans écriture, titres FR/EN/HE, UTF-8 ou Windows-1255, doublons, colonnes et valeurs sans place montrées, fichier exemple) ; 16.2c import d'un export
+  MedScribe (`app/import_cabinet.py` : ZIP ou JSON, tout revérifié, patient abîmé ignoré en entier avec sa raison, tout ou rien, ids du fichier jamais crus).
+  Écran : Réglages → « Mes données ». Limites : pas de .xlsx (CSV), messages SMS non importés (signalés), rendez-vous / tâches SANS patient absents de l'export,
+  consultations archivées à part reviennent actives, pas d'alerte de sécurité propre à l'export de masse. L'aperçu a révélé et fait corriger un vrai bug
+  (consultations « manuel » rejetées). Étape `ecoute_notes` de l'outil d'aperçu en échec à toutes les largeurs : écoute en direct, non touchée ici (non vérifié sur l'ancien code).
 - [x] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet (demande n° 6) : FAIT le 25/10. Accueil des Archives : « Bienvenue dans les
   archives ! » + une recherche manuelle (nom, motif, date) ; la liste (patients, consultations) n'apparaît qu'une fois
   quelque chose tapé. Zikaron = robot 👾 flottant en bas (fin de ligne, donc miroir en hébreu / arabe) sur toutes les pages

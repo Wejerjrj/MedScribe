@@ -37,6 +37,7 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
                      ("en", "jarvis.doc_defaut"), ("es", "jarvis.titre"), ("en", "docs.champ_type"),
                      ("he", "dossier.sms"), ("ru", "dossier.sms"), ("es", "dossier.sms"),
                      ("en", "sms.date"), ("ar", "sms.date"), ("en", "pdf.allergies")} | {
+    (code, "donnees.cabinet_invalide_ligne") for code in ("en", "es", "ar", "ru", "he")} | {  # « {nom} — {raison} »
     (code, f"caisse.{nom}") for code in ("en", "es") for nom in ("clalit", "maccabi", "meuhedet", "leumit")} | {  # noms
     ("en", "couleur.orange"), ("en", "couleur.turquoise"), ("en", "couleur.indigo")}  # mêmes mots en anglais (12.12c)
 
@@ -180,7 +181,7 @@ def test_every_key_used_exists_and_every_key_is_used():
 ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function renderReset(", "function choixLangueConnexion(",
                    "function champsProfil(", "function champTelephone(", "function renderShell(", "function compteMenu(",
                    "async function loadPatients(", "function age(", "async function viewReglages(",
-                   "function panneauApparence(", "function panneauDonnees(", "function panneauImport(", "function panneauLangue(", "function panneau2FA(", "function passwordPanel(",
+                   "function panneauApparence(", "function panneauDonnees(", "function panneauImport(", "function panneauImportCabinet(", "function panneauLangue(", "function panneau2FA(", "function passwordPanel(",
                    "function afficherBandeau(",
                    "function libelleJour(", "function dansCombien(", "function panneauTaches(", "async function viewAccueil(",
                    "function fenetreRdv(", "async function viewAgenda(",

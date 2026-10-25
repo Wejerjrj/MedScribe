@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app import audit, import_cabinet, import_patients
 from app.database import get_db
 from app.models import Doctor, Patient
-from app.routers.patients import _dater_accord_sms
+from app.routers.patients import dater_accords
 from app.security import RateLimiter, current_doctor
 
 router = APIRouter(prefix="/api/import", tags=["import"])
@@ -37,7 +37,7 @@ def importer(fichier: UploadFile = File(...), db: Session = Depends(get_db), doc
         db.add(p)
         db.flush()
         audit.log(db, doctor.id, "create", "patient", p.id)
-        _dater_accord_sms(db, doctor, p, False)
+        dater_accords(db, doctor, p)
     audit.log(db, doctor.id, "import_patients", "cabinet", doctor.id)
     db.commit()  # tout ou rien
     return {"crees": len(a.importables), "doublons_ignores": len(a.doublons), "invalides": len(a.invalides)}

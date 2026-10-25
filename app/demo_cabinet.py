@@ -76,6 +76,8 @@ def remplir(db: Session) -> None:
                     taille_cm=d.get("taille"), groupe_sanguin=d.get("groupe"), medecin_traitant=d.get("medecin_traitant"),
                     numero_identite=d.get("tz"), caisse_maladie=d.get("caisse"),
                     sms_accepte=d["sms"], sms_accepte_le=instant(premiere, 9) if d["sms"] else None,
+                    email=d.get("email"), email_accepte=bool(d.get("email")),
+                    email_accepte_le=instant(premiere, 9) if d.get("email") else None,
                     langue_messages=d.get("langue"), created_at=instant(premiere + 1, 8))
         db.add(p)
         db.flush()

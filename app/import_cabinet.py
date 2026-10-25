@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
 from app import audit
@@ -98,6 +98,27 @@ class PatientPret:
     rdv: list = field(default_factory=list)
     taches: list = field(default_factory=list)
     fichiers: list = field(default_factory=list)
+    accords: dict = field(default_factory=dict)  # « sms_accepte_le » / « email_accepte_le » → date de l'accord
+
+
+# Accords du patient (SMS 11.11, e-mails 16.5b) : repris avec leur date ; un accord sans date valable (fichier modifié à
+# la main, date à venir) n'est pas repris : le médecin le redemande au patient.
+ACCORDS = (("sms_accepte", "sms_accepte_le"), ("email_accepte", "email_accepte_le"))
+_DATE_ACCORD = TypeAdapter(datetime | None)
+
+
+def _accords(pret: "PatientPret", brut: dict) -> None:
+    for accord, champ_date in ACCORDS:
+        if not getattr(pret.patient, accord):
+            continue
+        try:
+            quand = _utc(_DATE_ACCORD.validate_python(brut.get(champ_date)))  # sans fuseau (SQLite) = UTC
+        except ValidationError:
+            quand = None
+        if quand is None or quand > datetime.now(UTC):
+            setattr(pret.patient, accord, False)
+        else:
+            pret.accords[champ_date] = quand
 
 
 @dataclass
@@ -159,6 +180,7 @@ def _preparer(entree) -> PatientPret:
         pret = PatientPret(PatientIn(**champs), archive=entree.get("archive") is True)
     except (ValidationError, TypeError):
         raise ValueError("patient_invalide") from None
+    _accords(pret, entree["patient"])
     try:
         pret.consultations = [ConsultationImport.model_validate(c) for c in _liste(entree, "consultations")]
     except (ValidationError, ValueError):
@@ -228,7 +250,7 @@ def ecrire(db: Session, doctor_id: int, a: Analyse) -> dict:
     """Crée tout ce qui a été analysé (l'appelant fait le commit : tout ou rien)."""
     maintenant = datetime.now(UTC)
     for pret in a.prets:
-        p = Patient(doctor_id=doctor_id, **pret.patient.model_dump(),
+        p = Patient(doctor_id=doctor_id, **pret.patient.model_dump(), **pret.accords,
                     archived_at=maintenant if pret.archive else None)
         db.add(p)
         db.flush()

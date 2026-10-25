@@ -6,9 +6,9 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 ## Où on en est (mis à jour le 25/10/2026)
 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
-  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
+  en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2500 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie : 16.5a faite ; prochaine : **16.5b** 🤖 Opus) et 16.7 (page de rendez-vous, Opus).
+- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie : 16.5a et 16.5b faites ; prochaine : **16.5c** 🤖 Opus) et 16.7 (page de rendez-vous, Opus).
 - **Prochaine étape (sécurité)** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
 - **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
@@ -118,9 +118,12 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     (recommandé : **Amazon SES à Tel-Aviv**, réception en Israël avec antivirus et contrôles d'expéditeur, si l'hébergeur est AWS
     Tel-Aviv ; sinon Brevo), 9 dangers et leurs parades, 6 questions pour l'avocat. Change le découpage : 16.5c vérifie une
     notification signée ; 16.5e doit envoyer par l'API de SES (pas d'SMTP à Tel-Aviv). Prix et lieux non vérifiés = « à vérifier ».
-  - [ ] **16.5b Adresse e-mail du patient** 🤖 Opus (chiffrement) : nouveau champ chiffré + empreinte HMAC pour le retrouver
-    sans le déchiffrer (savoir qui écrit) ; accord daté du patient pour les e-mails (comme les SMS, coché par le médecin,
-    jamais par Jarvis) ; formulaire, import CSV (colonne e-mail, aujourd'hui « sans place »), export ZIP ; migration.
+  - [x] **16.5b Adresse e-mail du patient** 🤖 Opus : fait le 25/10. `patients.email` chiffré + `email_empreinte` (HMAC
+    « médecin|adresse », clé tirée de `ENCRYPTION_KEY`, posée à chaque écriture) → `patients_par_email` (famille = plusieurs
+    patients ; marche pendant une rotation, `rotation_cles` recalcule) ; accord e-mail daté et journalisé comme les SMS ; adresse
+    vérifiée et mise en minuscules ; import CSV (colonne e-mail / דוא״ל, accord jamais repris), export ZIP et réimport ; jamais
+    envoyée à l'IA ; migration `c4d5e6f7a8b9`. **Défaut corrigé** : l'import d'un export reprenait l'accord SMS sans sa date (un
+    accord sans date valable n'est plus repris). Limite : Jarvis ne lit ni ne modifie l'adresse (16.5f).
   - [ ] **16.5c Recevoir un e-mail** 🤖 Opus (sécurité) : adresse du médecin (`alias@MESSAGERIE_DOMAINE`, choisie dans Réglages,
     unique, mots réservés) ; nouvelle table chiffrée des e-mails ; point d'entrée du fournisseur signé (HMAC, refusé sinon) ;
     `COURRIEL_BACKEND=simulation` ; contrôles : taille, texte seul (HTML → texte), pièces jointes PDF / images seulement via

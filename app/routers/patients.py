@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, crypto
 from app.cabinet_export import dossier_complet
 from app.database import get_db
 from app.i18n import ErreurApi
@@ -59,17 +59,30 @@ def create_patient(body: PatientIn, db: Session = Depends(get_db), doctor: Docto
     db.add(p)
     db.flush()
     audit.log(db, doctor.id, "create", "patient", p.id)
-    _dater_accord_sms(db, doctor, p, False)
+    dater_accords(db, doctor, p)
     db.commit()
     return p
 
 
-def _dater_accord_sms(db: Session, doctor: Doctor, p: Patient, avant: bool) -> None:
-    """Accord du patient aux SMS (étape 11.11) : daté quand il est donné, effacé quand il est retiré ; journalisé."""
-    if p.sms_accepte == avant:
-        return
-    p.sms_accepte_le = datetime.now(UTC) if p.sms_accepte else None
-    audit.log(db, doctor.id, "sms_accord" if p.sms_accepte else "sms_accord_retire", "patient", p.id)
+def dater_accords(db: Session, doctor: Doctor, p: Patient, sms_avant: bool = False, email_avant: bool = False) -> None:
+    """Accords du patient aux SMS (étape 11.11) et aux e-mails (16.5b) : datés quand ils sont donnés, effacés quand ils
+    sont retirés ; journalisés."""
+    if p.sms_accepte != sms_avant:
+        p.sms_accepte_le = datetime.now(UTC) if p.sms_accepte else None
+        audit.log(db, doctor.id, "sms_accord" if p.sms_accepte else "sms_accord_retire", "patient", p.id)
+    if p.email_accepte != email_avant:
+        p.email_accepte_le = datetime.now(UTC) if p.email_accepte else None
+        audit.log(db, doctor.id, "email_accord" if p.email_accepte else "email_accord_retire", "patient", p.id)
+
+
+def patients_par_email(db: Session, doctor_id: int, email: str | None) -> list[Patient]:
+    """Patients de CE médecin qui ont cette adresse (plusieurs : une famille), retrouvés par l'empreinte sans rien
+    déchiffrer (16.5b, pour la messagerie 16.5c). Archivés compris : un ancien patient peut encore écrire."""
+    empreintes = crypto.empreintes_email(doctor_id, email)
+    if not empreintes:
+        return []
+    return list(db.scalars(select(Patient).where(Patient.doctor_id == doctor_id,
+                                                 Patient.email_empreinte.in_(empreintes)).order_by(Patient.id)))
 
 
 @router.get("", response_model=list[PatientResume])
@@ -150,14 +163,14 @@ def update_patient(patient_id: int, body: PatientIn, db: Session = Depends(get_d
                    doctor: Doctor = Depends(current_doctor)):
     """Met à jour les informations d'un patient existant (incluant les antécédents)."""
     p = get_patient_or_404(db, doctor, patient_id)
-    accord_avant = p.sms_accepte
+    accords_avant = (p.sms_accepte, p.email_accepte)
 
     # Met à jour dynamiquement tous les champs envoyés par le frontend
     for key, value in body.model_dump(exclude_unset=True).items():
         setattr(p, key, value)
 
     audit.log(db, doctor.id, "update", "patient", p.id)
-    _dater_accord_sms(db, doctor, p, accord_avant)
+    dater_accords(db, doctor, p, *accords_avant)
     db.commit()
     db.refresh(p)
     return p

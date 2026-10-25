@@ -9,6 +9,8 @@ Sans danger pendant que les médecins travaillent : une valeur n'est remplacée 
 lecture (sinon l'application vient de la réécrire, donc avec la clé actuelle) ; un lot à la fois, chacun dans sa
 transaction (une coupure au milieu laisse une base lisible : relancer suffit). Les jetons sont rechiffrés tels quels
 (`MultiFernet.rotate`), sans repasser par le texte ou le JSON. Une valeur qu'aucune clé ne lit n'est jamais touchée.
+Les empreintes des adresses e-mail des patients (16.5b) dérivent de la clé : elles sont recalculées avec la clé actuelle
+(la recherche essaie toutes les clés connues entre-temps, rien ne se perd pendant la rotation).
 """
 
 import argparse
@@ -22,6 +24,7 @@ from app import crypto
 from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText
 from app.database import Base
 from app.database import engine as engine_app
+from app.models import Patient
 
 LOT = 200
 LOT_BINAIRE = 5  # fichiers du dossier et audio : jusqu'à ~20 Mo par valeur
@@ -97,7 +100,40 @@ def rechiffrer(engine: Engine | None = None, verifier: bool = False, lot: int | 
             if len(lignes) < taille:
                 break
             dernier = lignes[-1][0]
+    _empreintes(engine, verifier, bilan)
     return bilan
+
+
+def _empreintes(engine: Engine, verifier: bool, bilan: Bilan) -> None:
+    """Empreinte de l'adresse e-mail de chaque patient (16.5b) recalculée avec la clé actuelle. Une adresse modifiée
+    entre-temps par l'application est laissée : sa nouvelle empreinte est déjà celle de la clé actuelle."""
+    _, toutes = crypto.cles()
+    table = Patient.__table__
+    email = table.c.email
+    dernier = None
+    while True:
+        requete = (select(table.c.id, table.c.doctor_id, _brute(email), table.c.email_empreinte)
+                   .where(email.is_not(None)).order_by(table.c.id).limit(LOT))
+        if dernier is not None:
+            requete = requete.where(table.c.id > dernier)
+        with engine.begin() as conn:
+            lignes = conn.execute(requete).all()
+            for ident, doctor_id, jeton, empreinte in lignes:
+                try:
+                    adresse = toutes.decrypt(jeton.encode()).decode()
+                except InvalidToken:
+                    continue  # déjà comptée parmi les valeurs illisibles
+                juste = crypto.empreinte_email(doctor_id, adresse)
+                if empreinte == juste:
+                    bilan.a_jour += 1
+                elif verifier:
+                    bilan.ancienne_cle += 1
+                elif conn.execute(update(table).where(table.c.id == ident, _brute(email) == jeton)
+                                  .values(email_empreinte=juste)).rowcount == 1:
+                    bilan.rechiffrees += 1
+        if len(lignes) < LOT:
+            break
+        dernier = lignes[-1][0]
 
 
 def main(argv: list[str] | None = None) -> int:

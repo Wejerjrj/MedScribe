@@ -1,9 +1,9 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, SmallInteger, String, UniqueConstraint, false, true
+from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, SmallInteger, String, UniqueConstraint, event, false, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText
+from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText, empreinte_email
 from app.database import Base
 
 
@@ -109,6 +109,13 @@ class Patient(Base):
     sms_accepte: Mapped[bool] = mapped_column(default=False, server_default=false())
     sms_accepte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     langue_messages: Mapped[str | None] = mapped_column(String(5))
+    # Adresse e-mail (étape 16.5b), chiffrée ; son empreinte HMAC (app/crypto.py) retrouve le patient qui écrit au
+    # cabinet sans rien déchiffrer : calculée ici à chaque écriture, jamais à la main. Pas unique : une famille peut
+    # partager une adresse. Accord du patient pour les e-mails : comme pour les SMS (coché par le médecin, daté).
+    email: Mapped[str | None] = mapped_column(EncryptedText)
+    email_empreinte: Mapped[str | None] = mapped_column(String(64), index=True)
+    email_accepte: Mapped[bool] = mapped_column(default=False, server_default=false())
+    email_accepte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Conservation du dossier médical : un patient avec des consultations validées est archivé, jamais effacé.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -263,6 +270,13 @@ class Tache(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     patient: Mapped[Patient | None] = relationship(back_populates="taches")
+
+
+@event.listens_for(Patient, "before_insert")
+@event.listens_for(Patient, "before_update")
+def _empreinte_email(mapper, connection, patient: Patient) -> None:
+    """Toute écriture d'un patient (formulaire, imports, démo) recalcule l'empreinte de son adresse."""
+    patient.email_empreinte = empreinte_email(patient.doctor_id, patient.email)
 
 
 class Fichier(Base):

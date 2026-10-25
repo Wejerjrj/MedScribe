@@ -1464,6 +1464,8 @@ function formulairePatient(main, patient) {
       p.caisse_maladie),
     medecin_traitant: texte({ maxLength: 200 }, p.medecin_traitant),
     adresse: texte({ maxLength: 300 }, p.adresse),
+    // Adresse e-mail (16.5b) : de gauche à droite même en hébreu / arabe ; vérifiée et mise en minuscules par le serveur.
+    email: h("input", { type: "email", maxLength: 254, dir: "ltr", autocomplete: "off", value: p.email || "" }),
     allergies: zone(tr("dossier.allergies_exemple"), p.allergies),
     antecedents: zone(tr("dossier.antecedents_exemple"), p.antecedents),
     traitements_fond: zone(tr("dossier.traitements_exemple"), p.traitements_fond),
@@ -1474,12 +1476,14 @@ function formulairePatient(main, patient) {
   const tel = champTelephone("p-tel", p.telephone_infos, p.telephone);
   // Messages au patient (étape 11.11) : accord recueilli auprès de lui ; langue de ses messages (vide = la mienne).
   const sms = h("input", { type: "checkbox", id: "p-sms", checked: Boolean(p.sms_accepte) });
+  const emailAccord = h("input", { type: "checkbox", id: "p-email-accord", checked: Boolean(p.email_accepte) });
   const langueMessages = choix([["", tr("dossier.langue_messages_moi", { langue: nomLangue(langue) })],
     ...LANGUES.map(([code]) => [code, nomLangue(code)])], p.langue_messages || "");
   const valeurs = () => ({ ...Object.fromEntries(Object.entries(f).map(([k, el]) => {
     const v = el.value.trim();
     return [k, !v ? null : el.type === "number" ? Number(v) : v];
-  })), ...tel.valeurs(), sms_accepte: sms.checked, langue_messages: langueMessages.value || null });
+  })), ...tel.valeurs(), sms_accepte: sms.checked, email_accepte: emailAccord.checked,
+  langue_messages: langueMessages.value || null });
   // Identifiants du patient (étape 12.9) : ת״ז et caisse maladie, toujours affichés (13.5c : plus de NIR français).
   const identifiants = [h("div", { class: "grid2" },
     field(tr("dossier.tz"), f.numero_identite, "p-tz"), field(tr("dossier.caisse"), f.caisse_maladie, "p-caisse"))];
@@ -1514,8 +1518,10 @@ function formulairePatient(main, patient) {
     h("div", { class: "grid2" }, h("div", {}, h("label", { for: "p-tel" }, tr("dossier.telephone")), tel.el),
       field(tr("dossier.medecin_traitant"), f.medecin_traitant, "p-mt")),
     field(tr("dossier.adresse"), f.adresse, "p-adresse"),
+    field(tr("dossier.email"), f.email, "p-email"),
     h("h3", { style: "margin-top:1.25rem" }, tr("dossier.messages_titre")),
     h("div", { class: "case-a-cocher" }, sms, h("label", { for: "p-sms" }, tr("dossier.sms_accepte"))),
+    h("div", { class: "case-a-cocher" }, emailAccord, h("label", { for: "p-email-accord" }, tr("dossier.email_accepte"))),
     h("p", { class: "who" }, tr("dossier.sms_aide")),
     field(tr("dossier.langue_messages"), langueMessages, "p-langue-messages"),
     h("h3", { style: "margin-top:1.25rem" }, tr("dossier.medical")),
@@ -1564,6 +1570,9 @@ function resumeDossier(p) {
     [tr("dossier.caisse"), p.caisse_maladie && nomCaisse(p.caisse_maladie)],
     [tr("dossier.sms"), p.sms_accepte ? tr("dossier.sms_oui", { date: fmtJourInstant(p.sms_accepte_le),
       langue: nomLangue(p.langue_messages || langue) }) : tr("dossier.sms_non")],
+    [tr("dossier.email"), p.email],
+    [tr("dossier.emails"), p.email && (p.email_accepte
+      ? tr("dossier.email_oui", { date: fmtJourInstant(p.email_accepte_le) }) : tr("dossier.email_non"))],
   ].filter(([, v]) => v);
   return h("section", { class: "panel dossier-panel" }, h("h3", {}, tr("dossier.medical")),
     lignes.length ? h("dl", { class: "dossier" }, lignes.map(([k, v]) => [h("dt", {}, k), h("dd", {}, isoler(v))]))

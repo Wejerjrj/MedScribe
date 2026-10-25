@@ -33,6 +33,8 @@ ALIAS = {
     "sexe": ["sexe", "sex", "gender", "genre", "מין"],
     "telephone": ["telephone", "tel", "phone", "mobile", "portable", "cell", "cellphone", "טלפון", "נייד", "פלאפון"],
     "adresse": ["adresse", "address", "כתובת"],
+    "email": ["email", "e mail", "mail", "courriel", "adresse email", "adresse e mail", "email address",
+              "דוא ל", "דואר אלקטרוני", "אימייל", "מייל"],
     "numero_identite": ["numero identite", "numero d identite", "numero identite tz", "identite", "id number",
                         "identity number", "teudat zehut", "tz", "ת ז", "תז", "תעודת זהות", "מספר זהות", "זהות"],
     "caisse_maladie": ["caisse maladie", "caisse", "kupat holim", "health fund", "hmo", "קופת חולים", "קופה"],
@@ -271,15 +273,15 @@ def apercu(a: Analyse) -> dict:
     }
 
 
-EXEMPLE_ENTETES = ["nom", "prenom", "date_naissance", "sexe", "telephone", "adresse", "numero_identite",
+EXEMPLE_ENTETES = ["nom", "prenom", "date_naissance", "sexe", "telephone", "adresse", "email", "numero_identite",
                    "caisse_maladie", "allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
                    "groupe_sanguin", "medecin_traitant"]
 EXEMPLE_LIGNES = [
-    ["Exemple", "Dana", "1985-03-12", "F", "050-765-4321", "12 rue Herzl, Tel-Aviv", "100000009", "clalit",
-     "Pénicilline (urticaire)", "Diabète de type 2", "Metformine 1000 mg matin et soir", "62", "165", "O+",
-     "Dr Barak"],
-    ["לוי", "אבי", "12.07.1990", "M", "", "", "", "maccabi", "", "", "", "81,5", "180", "", ""],
-    ["Modèle", "Noa", "03/11/2001", "F", "", "", "", "", "", "", "", "", "", "", ""],
+    ["Exemple", "Dana", "1985-03-12", "F", "050-765-4321", "12 rue Herzl, Tel-Aviv", "dana@example.com", "100000009",
+     "clalit", "Pénicilline (urticaire)", "Diabète de type 2", "Metformine 1000 mg matin et soir", "62", "165",
+     "O+", "Dr Barak"],
+    ["לוי", "אבי", "12.07.1990", "M", "", "", "", "", "maccabi", "", "", "", "81,5", "180", "", ""],
+    ["Modèle", "Noa", "03/11/2001", "F", "", "", "", "", "", "", "", "", "", "", "", ""],
 ]
 
 

@@ -7,8 +7,11 @@ Rotation (étape 14.3f) : la clé actuelle (ENCRYPTION_KEY) chiffre, les ancienn
 encore ce qu'elles ont chiffré, jusqu'au rechiffrement de la base par `python -m app.rotation_cles`.
 
 Fichiers (étape 14.3f2) : `FichierChiffre` / `lire_chiffre` pour l'audio qui attend le worker sur le disque.
+Empreinte de l'adresse e-mail du patient (étape 16.5b) : `empreinte_email` / `empreintes_email`.
 """
 
+import hashlib
+import hmac
 import json
 import os
 from typing import BinaryIO
@@ -155,3 +158,38 @@ def lire_chiffre(chemin: str | os.PathLike) -> bytes:
         if dernier:
             return b"".join(morceaux)
         pos, numero = fin, numero + 1
+
+
+# ---------- Empreinte de l'adresse e-mail du patient (étape 16.5b) ----------
+#
+# L'adresse est chiffrée (Fernet : jamais deux fois le même jeton), donc introuvable par une requête. L'empreinte HMAC
+# permet de retrouver le patient qui écrit au cabinet (16.5c) sans rien déchiffrer. Elle mêle le médecin à l'adresse :
+# dans une copie de la base, la même adresse chez deux médecins donne deux empreintes (patients non reliables). Clé tirée
+# de chaque clé de chiffrement : pendant une rotation, la recherche essaie toutes les clés connues, puis
+# `python -m app.rotation_cles` recalcule les empreintes avec la clé actuelle (pas de nouveau secret à garder).
+
+
+def normaliser_email(email: str | None) -> str | None:
+    """Forme de comparaison : sans espaces autour, en minuscules ; None si vide."""
+    email = (email or "").strip().lower()
+    return email or None
+
+
+def _cle_empreinte(cle: str) -> bytes:
+    return hashlib.sha256(b"empreinte-email|" + cle.encode()).digest()
+
+
+def empreinte_email(doctor_id: int, email: str | None, cle: str | None = None) -> str | None:
+    """Empreinte avec la clé actuelle (ou `cle`) ; None sans adresse."""
+    email = normaliser_email(email)
+    if email is None:
+        return None
+    cle = cle or get_settings().cles_chiffrement()[0]
+    return hmac.new(_cle_empreinte(cle), f"{doctor_id}|{email}".encode(), hashlib.sha256).hexdigest()
+
+
+def empreintes_email(doctor_id: int, email: str | None) -> list[str]:
+    """Empreintes avec chaque clé connue (actuelle d'abord) : la recherche marche aussi pendant une rotation."""
+    if normaliser_email(email) is None:
+        return []
+    return [empreinte_email(doctor_id, email, cle) for cle in get_settings().cles_chiffrement()]

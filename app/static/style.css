@@ -296,7 +296,7 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .6rem; }
 .dossier { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 0; }
 .dossier dt { color: var(--muted); }
-.dossier dd { margin: 0; white-space: pre-wrap; }
+.dossier dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }  /* adresse e-mail longue (16.5b) */
 .msg { margin: .6rem 0; font-size: .9rem; min-height: 1.3em; }
 .msg.err { color: var(--danger); } .msg.ok { color: var(--ok); }
 /* Blocs : un trait de la couleur du site en haut, ombre douce */

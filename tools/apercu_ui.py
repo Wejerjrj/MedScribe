@@ -321,8 +321,15 @@ def _parcours(page, url: str):
         if not page.is_checked("#p-sms"):
             page.check("#p-sms")
         page.select_option("#p-langue-messages", "he")
+        # Étape 16.5b : adresse e-mail (mise en minuscules par le serveur) et accord daté du patient aux e-mails.
+        page.fill("#p-email", "  Patient.Exemple@Example.COM ")
+        if not page.is_checked("#p-email-accord"):
+            page.check("#p-email-accord")
         page.locator("button", has_text="Enregistrer le dossier").click()
         page.wait_for_selector("text=Acceptés depuis le")
+        page.wait_for_selector("text=patient.exemple@example.com")
+        if page.locator("text=Acceptés depuis le").count() < 2:
+            raise RuntimeError("accord du patient aux e-mails absent de la fiche")
         page.wait_for_selector("text=Mode simulation : aucun SMS")
 
     def rappel_sms():

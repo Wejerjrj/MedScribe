@@ -26,7 +26,7 @@ PATIENTS = [
      "tz": "208660241", "caisse": "clalit", "adresse": "רחוב דיזנגוף 120, תל אביב", "allergies": "פניצילין (סרפדת ב-2015)",
      "antecedents": "סוכרת סוג 2 (2012); יתר לחץ דם",
      "traitements": "Glucophage 850 mg בוקר וערב; Norvasc 10 mg בבוקר", "poids": 78, "taille": 162,
-     "groupe": "A+", "sms": True,
+     "groupe": "A+", "sms": True, "email": "miriam.cohen@example.com",
      "consultations": [
          (520, "ביקורת סוכרת וחידוש מרשמים", ["עייפות"], "סוכרת סוג 2 מאוזנת",
           [("Glucophage 850 mg", "טבליה בוקר וערב, ל-3 חודשים")], ["HbA1c", "קריאטינין"],

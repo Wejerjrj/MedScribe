@@ -5,10 +5,15 @@ from typing import ClassVar, Literal
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
 from app import couleurs, telephones
+from app.crypto import normaliser_email
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT, LANGUES
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+# Adresse d'un patient (16.5b) : plus stricte, car des e-mails partiront vers elle (16.5e) : caractères permis par la
+# norme dans la partie avant @, domaine en lettres / chiffres / tirets, sans espace ni retour à la ligne (en-tête forgé).
+EMAIL_PATIENT_RE = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+"
+                              r"[A-Za-z]{2,24}")
 # Transcription d'une consultation : 1 h de parole = 45 000 à 95 000 caractères selon la langue et le débit (13.1e).
 TRANSCRIPTION_MAX = 120_000
 
@@ -286,6 +291,17 @@ class PatientIn(BaseModel):
     # Messages au patient (étape 11.11) : accord recueilli auprès de lui ; langue de ses messages (vide = la mienne).
     sms_accepte: bool = False
     langue_messages: Literal[LANGUES] | None = None
+    # Adresse e-mail et accord du patient pour les e-mails (16.5b), même règle que les SMS.
+    email: str | None = Field(default=None, max_length=254)
+    email_accepte: bool = False
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _email(cls, v):
+        email = normaliser_email(v) if isinstance(v, str) else v
+        if email is not None and not (isinstance(email, str) and EMAIL_PATIENT_RE.fullmatch(email)):
+            raise ValueError(t("serveur.email_invalide"))
+        return email
 
     @field_validator("date_naissance")
     @classmethod
@@ -348,6 +364,7 @@ class PatientOut(PatientIn):
     id: int
     created_at: datetime
     sms_accepte_le: datetime | None = None  # date de l'accord du patient (étape 11.11)
+    email_accepte_le: datetime | None = None  # date de l'accord du patient pour les e-mails (16.5b)
 
     @computed_field
     @property

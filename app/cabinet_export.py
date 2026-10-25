@@ -24,7 +24,7 @@ from app.schemas import ConsultationOut, DocumentOut, FichierOut, MessageOut, Pa
 FORMAT = "medscribe-cabinet"
 VERSION = 1
 # Colonnes de patients.csv : le dossier permanent, dans l'ordre du formulaire ; les mêmes titres servent à l'import.
-COLONNES_CSV = ["id", "nom", "prenom", "date_naissance", "sexe", "telephone", "adresse", "numero_identite",
+COLONNES_CSV = ["id", "nom", "prenom", "date_naissance", "sexe", "telephone", "adresse", "email", "numero_identite",
                 "caisse_maladie", "allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
                 "groupe_sanguin", "medecin_traitant", "archive"]
 LISEZ_MOI = """Export du cabinet - MedScribe

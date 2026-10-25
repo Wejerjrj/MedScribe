@@ -590,3 +590,51 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .alias-ligne { display: flex; gap: .4rem; align-items: center; margin-bottom: .75rem; }
 .alias-ligne input { flex: 1; min-width: 0; }
 .alias-domaine { color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
+
+/* Messagerie (étape 16.5d) : dossiers et liste à gauche, e-mail ouvert à droite ; sur téléphone, l'un ou l'autre. */
+.side-messagerie { position: relative; }
+.pastille { position: absolute; top: -6px; inset-inline-end: -6px; min-width: 1.15rem; padding: 0 .3rem; border-radius: 99px;
+            background: var(--danger); color: var(--paper); font-size: .7rem; font-weight: 700; line-height: 1.15rem; text-align: center; }
+.pastille[hidden] { display: none; }
+.visuel-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.messagerie { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+.messagerie .panel { margin: 0; }
+.messagerie-liste { min-width: 0; }
+.messagerie .tabs { gap: .15rem; margin-bottom: .6rem; }
+.messagerie .tabs button { padding: .35rem .6rem; font-size: .88rem; }
+.nombre-dossier { margin-inline-start: .35rem; padding: 0 .4rem; border-radius: 99px; background: var(--accent); color: var(--accent-ink);
+                  font-size: .72rem; }
+.courriel-liste { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--paper);
+                  overflow: hidden; }
+.courriel-liste li + li { border-top: 1px solid var(--line); }
+.courriel-ligne { width: 100%; display: flex; flex-direction: column; gap: .15rem; text-align: start; background: none; border: 0;
+                  padding: .65rem .8rem; cursor: pointer; font: inherit; color: inherit; }
+.courriel-ligne:hover, .courriel-ligne[aria-current="true"] { background: var(--accent-doux); }
+.courriel-haut { display: flex; justify-content: space-between; gap: .6rem; }
+.courriel-qui { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.courriel-date { flex: none; font-size: .78rem; color: var(--muted); }
+.courriel-sujet, .courriel-extrait { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.courriel-extrait { font-size: .85rem; color: var(--muted); }
+.courriel-ligne.non-lu .courriel-qui, .courriel-ligne.non-lu .courriel-sujet { font-weight: 700; }
+.courriel-ligne .badge { align-self: flex-start; }
+.courriel-volet { min-width: 0; }
+.courriel-titre { margin: .5rem 0 .2rem; overflow-wrap: anywhere; }
+.courriel-meta { overflow-wrap: anywhere; }
+.courriel-texte { white-space: pre-wrap; overflow-wrap: anywhere; margin: 1rem 0; }
+.alerte-courriel { margin: .5rem 0; padding: .5rem .75rem; border-radius: 8px; border: 1px solid var(--danger); font-size: .9rem; }
+.courriel-patient, .courriel-pieces, .courriel-reponses { border-top: 1px solid var(--line); padding-top: .6rem; margin-top: .8rem; }
+.courriel-pieces ul { list-style: none; margin: 0; padding: 0; }
+.courriel-pieces li { padding: .35rem 0; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.piece-nom { overflow-wrap: anywhere; }
+.courriel-patients { list-style: none; margin: .4rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.courriel-rattacher summary { cursor: pointer; font-weight: 600; margin-bottom: .4rem; }
+.courriel-reponse textarea { width: 100%; }
+.courriel-envoye { border-inline-start: 3px solid var(--trait); padding: .2rem .8rem; margin: .6rem 0; }
+.courriel-envoye .courriel-texte { margin: .2rem 0; }
+.messagerie-retour { display: none; }
+@media (max-width: 800px) {
+  .messagerie { grid-template-columns: minmax(0, 1fr); }
+  .messagerie.ouvert .messagerie-liste { display: none; }
+  .messagerie:not(.ouvert) .courriel-volet { display: none; }
+  .messagerie-retour { display: inline-block; }
+}

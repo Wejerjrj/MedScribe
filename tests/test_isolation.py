@@ -18,6 +18,7 @@ from app.database import SessionLocal
 from app.main import app
 from app.models import Patient
 from tests.conftest import AUDIO, CONSENTEMENT, TEXTE, make_doctor, text_reply
+from tests.test_courriels import choisir, entrant, piece, recevoir, tous
 from tests.test_documents_recus import depose, pdf, sortie
 from tests.test_ecoute_directe import webm, whisper  # noqa: F401 (fixture des paquets de l'écoute en direct)
 from tests.test_jarvis import appel_outil, tour_outils, tour_texte
@@ -77,6 +78,13 @@ def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
     ids["FA"] = r.json()["id"]
     assert client.delete(f"/api/patients/{pa}", headers=auth).json() == {"resultat": "archive"}
     ids["PA"] = pa
+    # Boîte MedScribe (16.5d) : un e-mail avec un PDF, rattaché au patient de A.
+    assert choisir(client, auth, "dr.cohen").status_code == 200
+    assert recevoir(entrant(pieces_jointes=[piece("bilan.pdf", pdf())])).livres == 1
+    ids["M"] = tous()[0].id
+    r = client.put(f"/api/messagerie/{ids['M']}/patient", json={"patient_id": P}, headers=auth)
+    assert r.status_code == 200, r.text
+    ids["PJ"] = r.json()["pieces"][0]["id"]
     return {"ids": ids, "a": auth, "b": make_doctor(client, "autre@example.com"), "claude": claude}
 
 
@@ -144,6 +152,13 @@ ROUTES = [
     ("DELETE", "/api/patients/{patient_id}", {"patient_id": "P"}, None),
     ("GET", "/api/patients/{patient_id}/messages", {"patient_id": "P"}, None),
     ("POST", "/api/patients/{patient_id}/restore", {"patient_id": "PA"}, None),
+    ("GET", "/api/messagerie/{courriel_id}", {"courriel_id": "M"}, None),
+    ("POST", "/api/messagerie/{courriel_id}/non-lu", {"courriel_id": "M"}, None),
+    ("PUT", "/api/messagerie/{courriel_id}/patient", {"courriel_id": "M"},
+     lambda c, m: {"json": {"patient_id": m["ids"]["P"]}}),
+    ("POST", "/api/messagerie/{courriel_id}/reponse", {"courriel_id": "M"}, lambda c, m: {"json": {"texte": "Bonjour"}}),
+    ("GET", "/api/messagerie/{courriel_id}/pieces/{piece_id}", {"courriel_id": "M", "piece_id": "PJ"}, None),
+    ("POST", "/api/messagerie/{courriel_id}/pieces/{piece_id}/document", {"courriel_id": "M", "piece_id": "PJ"}, None),
     ("PATCH", "/api/taches/{tid}", {"tid": "T"}, lambda c, m: {"json": {"faite": True}}),
     ("DELETE", "/api/taches/{tid}", {"tid": "T"}, None),
 ]
@@ -165,7 +180,7 @@ def test_other_doctor_gets_the_same_404_as_an_unknown_id(client, monde, methode,
     m = monde
     ids_a = {param: m["ids"][cle] for param, cle in cles.items()}
     args = corps(client, m) if corps else None
-    if chemin.endswith("/documents") and methode == "POST":
+    if chemin.endswith(("/documents", "/document")) and methode == "POST":
         m["claude"].replies.append(text_reply(sortie()))  # contre-épreuve : le dépôt de A est lu par l'IA
     r_b = _appel(client, methode, chemin, ids_a, m["b"], args)
     r_inconnu = _appel(client, methode, chemin, {p: INEXISTANT for p in ids_a}, m["b"], args)

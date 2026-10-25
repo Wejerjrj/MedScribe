@@ -8,12 +8,13 @@ document validé fait partie du dossier médical : il n'est plus modifiable ni s
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app import audit, documents, fichiers
 from app.database import get_db
 from app.i18n import ErreurApi
-from app.models import Doctor, Fichier, Patient
+from app.models import Doctor, Fichier, Patient, PieceJointeCourriel
 from app.routers.patients import get_patient_or_404
 from app.schemas import AnalyseDocument, DocumentOut, PatientProbable
 from app.security import current_doctor, generate_limiter
@@ -122,6 +123,8 @@ def supprimer(document_id: int, db: Session = Depends(get_db), doctor: Doctor = 
     """Seulement avant validation (mauvais fichier, mauvais patient) : le PDF est effacé."""
     f = _get_document(db, doctor, document_id)
     _modifiable(f)
+    # La pièce jointe d'e-mail d'où il vient redevient libre (SQLite n'applique pas seul le « SET NULL » de la clé).
+    db.execute(update(PieceJointeCourriel).where(PieceJointeCourriel.fichier_id == f.id).values(fichier_id=None))
     db.delete(f)
     audit.log(db, doctor.id, "document_suppression", "fichier", document_id)
     db.commit()

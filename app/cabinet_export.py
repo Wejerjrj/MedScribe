@@ -40,6 +40,16 @@ Ces fichiers contiennent des donnees de sante : conservez-les chiffres et ne les
 """
 
 
+def _courriel(c) -> dict:
+    """E-mail rattaché à un patient (reçu ou réponse du médecin), pièces jointes comprises (étape 16.5d). Ceux qui ne
+    sont rattachés à personne sont effacés au bout de 90 jours : ils ne sont pas exportés."""
+    return {"sens": c.sens, "recu_le": c.recu_le.isoformat(), "expediteur": c.expediteur,
+            "expediteur_nom": c.expediteur_nom, "destinataire": c.destinataire, "sujet": c.sujet, "texte": c.texte,
+            "expediteur_verifie": c.expediteur_verifie, "envoi": c.envoi,
+            "pieces": [{"nom": x.nom, "type_mime": x.type_mime, "contenu_base64": base64.b64encode(x.contenu).decode()}
+                       for x in c.pieces]}
+
+
 def dossier_complet(p: Patient) -> dict:
     """Tout le dossier d'un patient, actif ou archivé (JSON)."""
     from app.config import FUSEAU
@@ -59,6 +69,8 @@ def dossier_complet(p: Patient) -> dict:
         # PDF de consentement et documents reçus (étape 11.3), avec leur contenu : le dossier doit être complet.
         # SMS envoyés ou simulés (étape 11.11).
         "messages": [MessageOut.model_validate(m).model_dump(mode="json") for m in p.messages],
+        # E-mails de la boîte MedScribe (étape 16.5d) : reçus et réponses.
+        "courriels": [_courriel(c) for c in sorted(p.courriels, key=lambda c: (c.recu_le, c.id))],
         # Document reçu : aussi ce qui en a été relu et validé (étape 11.10).
         "fichiers": [{**FichierOut.model_validate(f).model_dump(mode="json"), "type_mime": f.type_mime,
                       **(DocumentOut.model_validate(f).model_dump(

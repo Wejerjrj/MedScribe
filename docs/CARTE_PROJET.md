@@ -110,6 +110,12 @@ Ce que fait l'application, et où :
   autre médecin) ; `courriels.recevoir` = SEUL point d'entrée d'un e-mail (contrôles : docstring du module) ; point
   d'entrée HTTP `/api/courriels/entrant` signé, fermé en simulation ; purge nocturne `purger_courriels`. E-mail du patient
   + empreinte : 16.5b (`patients_par_email`). Étude : `docs/etude_messagerie.md`.
+  Écran « Messagerie » (16.5d, `viewMessagerie` / `afficherCourriel` dans `app.js`, route `#/messagerie/<dossier>/<id>`,
+  pastille du menu `majPastilleMessagerie`) : `GET /api/messagerie` (dossiers recus / non_lus / patients / inconnus /
+  indesirables / envoyes), lecture (marque lu, journalisée), `PUT .../patient` (rattacher / détacher), `POST .../reponse`
+  (`courriels.repondre` : expéditeur VÉRIFIÉ seulement, à son « De : » jamais à « Répondre à », simulée), pièces
+  (`GET .../pieces/{id}` en téléchargement ; `POST .../document` = « documents reçus » à relire). E-mails rattachés dans
+  l'export du cabinet (`cabinet_export._courriel`), comptés « ignorés » à l'import.
 - **SMS aux patients** (étape 11.11, `app/sms.py`, table `messages`) : `envoyer_sms` = SEUL point d'envoi (accord
   daté du patient coché par le médecin, portable au format international, 6 SMS au plus, limite sur 24 h, historique
   chiffré, journal sans contenu). `SMS_BACKEND=simulation` (seul possible) : rien ne part ; le vrai fournisseur se

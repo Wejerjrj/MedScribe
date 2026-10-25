@@ -61,6 +61,44 @@ from app import rappels
 
 rappels.main()
 """
+# E-mails reçus dans la boîte de la démo (étape 16.5d) : un patient reconnu à son adresse (avec un PDF), un inconnu, un
+# expéditeur non vérifié, un pourriel, un message en hébreu. Identifiants fixes : un second passage ne duplique rien.
+COURRIELS = """
+import sys
+
+from app import courriels
+from app.config import get_settings
+from app.database import SessionLocal
+from app.models import AdresseMessagerie, Doctor, Patient
+
+pdf_base64 = sys.stdin.read()  # sur l'entrée standard : trop long pour la ligne de commande de Windows
+with SessionLocal() as db:
+    medecin = db.query(Doctor).order_by(Doctor.id).first()
+    alias = db.query(AdresseMessagerie).filter_by(doctor_id=medecin.id, active=True).first().alias
+    patient = db.query(Patient).filter_by(doctor_id=medecin.id).order_by(Patient.id).first()
+    if not patient.email:
+        patient.email = "famille.demo@example.com"
+        db.flush()
+    a = alias + "@" + get_settings().messagerie_domaine
+    ok = {"spf": "PASS", "dkim": "PASS", "dmarc": "PASS", "spam": "PASS", "virus": "PASS"}
+    pieces = [{"nom": "bilan.pdf", "type_mime": "application/pdf", "contenu_base64": pdf_base64}]
+    for i, (de, nom, sujet, texte, verdicts, pj) in enumerate([
+        (patient.email, "Famille Demo", "Question sur mon traitement",
+         "Bonjour docteur,\\n\\nJe voudrais savoir si je peux continuer à prendre mon traitement le soir.\\n"
+         "Je joins mon dernier bilan.\\n\\nMerci d'avance.", ok, pieces),
+        ("marc.levy@example.org", "Marc Lévy", "Demande de rendez-vous",
+         "Bonjour, je voudrais un rendez-vous la semaine prochaine, plutôt le matin.", ok, []),
+        ("resultats@laboratoire-example.net", "Laboratoire", "Résultats à télécharger",
+         "Cliquez sur le lien pour télécharger vos résultats.", {**ok, "dmarc": "FAIL", "dkim": "FAIL"}, []),
+        ("promo@example.net", "Promo", "Gagnez un voyage !", "Offre exceptionnelle.", {**ok, "spam": "FAIL"}, []),
+        ("shira@example.co.il", "שירה כהן", "שאלה לגבי תור",
+         "שלום דוקטור,\\nאפשר להקדים את התור שלי ליום ראשון?\\nתודה.", ok, []),
+    ]):
+        courriels.recevoir(db, courriels.CourrielEntrant.model_validate({
+            "message_id": f"<demo-{i}@example.org>", "destinataires": [a], "expediteur": de, "expediteur_nom": nom,
+            "sujet": sujet, "texte": texte, "verdicts": verdicts, "pieces_jointes": pj}))
+    db.commit()
+"""
 DEMO = {}  # environnement et décalage d'horloge du serveur de démo (remplis par main)
 # Clés des dictionnaires (étape 11.7) : une clé affichée telle quelle (« menu.reglages ») = traduction introuvable.
 CLES = list(json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8")))
@@ -513,6 +551,60 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=Adresse actuelle : dr.demo@messagerie.medscribe.local")
         page.wait_for_selector("text=Mode simulation : aucun e-mail")
         page.locator(".panneau-messagerie").scroll_into_view_if_needed()
+
+    def semer_courriels():
+        import base64
+        subprocess.run([sys.executable, "-c", COURRIELS], input=base64.b64encode(_pdf_demo()).decode(), text=True,
+                       cwd=RACINE, env=DEMO["env"], check=True, capture_output=True)
+
+    def messagerie_boite():
+        """Étape 16.5d : la boîte (dossiers, non lus en gras, patient reconnu, pièce jointe) ; pastille du menu."""
+        semer_courriels()
+        # Les e-mails des largeurs précédentes ont été lus : on les remet « non lus » (même départ à chaque largeur).
+        page.evaluate("""async () => {
+          for (const c of (await api("/messagerie?dossier=recus&limite=50")).courriels)
+            await api(`/messagerie/${c.id}/non-lu`, { method: "POST" });
+        }""")
+        page.evaluate("location.hash = '#/messagerie'")
+        page.wait_for_selector(".courriel-liste li")
+        if page.locator(".courriel-ligne", has_text="Gagnez un voyage").count():
+            raise RuntimeError("un pourriel est dans la réception")
+        if page.locator(".courriel-ligne.non-lu").count() < 3:
+            raise RuntimeError("les e-mails reçus ne sont pas marqués non lus")
+        page.wait_for_selector("#pastille-messagerie:not([hidden])")
+
+    def messagerie_lecture():
+        """Étape 16.5d : lecture d'un e-mail d'un patient reconnu : rattachement, pièce jointe, formulaire de réponse."""
+        page.locator(".courriel-ligne", has_text="Question sur mon traitement").click()
+        page.wait_for_selector(".courriel-titre")
+        page.wait_for_selector(".courriel-patient button:has-text('Ouvrir le dossier')")
+        page.wait_for_selector(".courriel-pieces button:has-text('Ajouter aux documents reçus')")
+        page.fill("#texte-reponse", "Bonjour, oui, vous pouvez le prendre le soir. Bonne journée.")
+
+    def messagerie_reponse():
+        """Étape 16.5d : la réponse est enregistrée (simulation) et reste visible sous le message."""
+        page.locator(".courriel-reponse button[type=submit]").click()
+        page.wait_for_selector(".courriel-envoye")
+        page.wait_for_selector("text=Réponse enregistrée. Mode simulation")
+
+    def messagerie_non_verifie():
+        """Étape 16.5d : expéditeur non vérifié : bandeau, aucune réponse possible, rattachement laissé au médecin."""
+        page.evaluate("location.hash = '#/messagerie/recus'")
+        page.wait_for_selector(".courriel-liste li")
+        page.locator(".courriel-ligne", has_text="Résultats à télécharger").click()
+        page.wait_for_selector(".alerte-courriel")
+        if page.locator(".courriel-reponse").count():
+            raise RuntimeError("réponse proposée à un expéditeur non vérifié")
+
+    def messagerie_hebreu():
+        """Étape 16.5d : la boîte en hébreu : liste à droite, texte de l'e-mail de droite à gauche, adresses de gauche
+        à droite."""
+        page.evaluate("location.hash = '#/messagerie/recus'")
+        page.wait_for_selector(".courriel-liste li")
+        page.locator(".courriel-ligne", has_text="שאלה לגבי תור").click()
+        page.wait_for_selector(".courriel-titre")
+        if page.locator(r"text=/^messagerie\.[a-z_]+$/").count():  # une clé affichée telle quelle
+            raise RuntimeError("texte non traduit dans la messagerie en hébreu")
 
     def import_patients():
         """Étape 16.2b : Réglages → « Importer des patients » : le fichier exemple donne un aperçu (rien de créé), puis
@@ -1354,6 +1446,8 @@ def _parcours(page, url: str):
             ("compte", aller("#/securite", "text=Mon profil professionnel")), ("signature_changer", signature_changer),
             ("reglages", reglages),
             ("messagerie_adresse", messagerie_adresse),
+            ("messagerie_boite", messagerie_boite), ("messagerie_lecture", messagerie_lecture),
+            ("messagerie_reponse", messagerie_reponse), ("messagerie_non_verifie", messagerie_non_verifie),
             ("import_patients", import_patients), ("import_patients_fait", import_patients_fait),
             ("import_cabinet", import_cabinet),
             ("couleur_site", couleur_site), ("couleur_retour", couleur_retour),
@@ -1363,6 +1457,7 @@ def _parcours(page, url: str):
             ("archives_restauree", archives_restauree),
             ("langue_hebreu", langue_hebreu), ("langue_hebreu_menu", langue_hebreu_menu),
             ("accueil_hebreu", accueil_hebreu), ("agenda_hebreu", agenda_hebreu),
+            ("messagerie_hebreu", messagerie_hebreu),
             ("patient_hebreu", patient_hebreu), ("dossier_hebreu", dossier_hebreu),
             ("dossier_israel", dossier_israel),
             ("consultation_hebreu", consultation_hebreu), ("consultation_langue_parlee", consultation_langue_parlee),

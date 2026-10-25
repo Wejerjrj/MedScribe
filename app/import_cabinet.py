@@ -2,7 +2,8 @@
 
 Tout est revérifié avec les règles de l'application (rien du fichier n'est cru : ni identifiants, ni médecin) ; un patient
 dont une partie est abîmée est ignoré en entier avec sa raison (jamais un dossier à moitié) ; l'aperçu n'écrit rien ;
-l'import est « tout ou rien ». Les messages (SMS) n'ont pas de place dans un nouveau cabinet : comptés et signalés."""
+l'import est « tout ou rien ». Les messages (SMS) et les e-mails n'ont pas de place dans un nouveau cabinet :
+comptés et signalés."""
 
 import base64
 import binascii
@@ -226,7 +227,7 @@ def analyser(db: Session, doctor_id: int, brut: bytes) -> Analyse:
             continue
         dans_le_fichier.setdefault((p.nom.casefold(), p.prenom.casefold()), []).append(p.date_naissance)
         a.prets.append(pret)
-        a.messages_ignores += len(entree["messages"]) if isinstance(entree.get("messages"), list) else 0
+        a.messages_ignores += sum(len(entree[cle]) for cle in ("messages", "courriels") if isinstance(entree.get(cle), list))
     return a
 
 

@@ -8,7 +8,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
   en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2500 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie : 16.5a à 16.5c faites ; prochaine : **16.5d** 🤖 Sonnet) et 16.7 (page de rendez-vous, Opus).
+- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie : 16.5a à 16.5d faites ; prochaine : **16.5e** 🤖 Opus) et 16.7 (page de rendez-vous, Opus).
 - **Prochaine étape (sécurité)** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
 - **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
@@ -114,29 +114,21 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   **adresse MedScribe par médecin** (patients : rendez-vous, PDF ; collègues), simple boîte que Jarvis ne trie pas mais lit et
   résume quand le médecin le lui demande. Tant que le domaine et le fournisseur ne sont pas choisis (✋), tout marche en
   **simulation** (comme les SMS) : rien ne part, rien n'arrive de l'extérieur, mais tout est testé.
-  - [x] **16.5a Étude courte** 🤖 Opus : fait le 25/10 → `docs/etude_messagerie.md` : chemin d'un e-mail, 3 fournisseurs
-    (recommandé : **Amazon SES à Tel-Aviv**, réception en Israël avec antivirus et contrôles d'expéditeur, si l'hébergeur est AWS
-    Tel-Aviv ; sinon Brevo), 9 dangers et leurs parades, 6 questions pour l'avocat. Change le découpage : 16.5c vérifie une
-    notification signée ; 16.5e doit envoyer par l'API de SES (pas d'SMTP à Tel-Aviv). Prix et lieux non vérifiés = « à vérifier ».
-  - [x] **16.5b Adresse e-mail du patient** 🤖 Opus : fait le 25/10. `patients.email` chiffré + `email_empreinte` (HMAC
-    « médecin|adresse », clé tirée de `ENCRYPTION_KEY`, posée à chaque écriture) → `patients_par_email` (famille = plusieurs
-    patients ; marche pendant une rotation, `rotation_cles` recalcule) ; accord e-mail daté et journalisé comme les SMS ; adresse
-    vérifiée et mise en minuscules ; import CSV (colonne e-mail / דוא״ל, accord jamais repris), export ZIP et réimport ; jamais
-    envoyée à l'IA ; migration `c4d5e6f7a8b9`. **Défaut corrigé** : l'import d'un export reprenait l'accord SMS sans sa date (un
-    accord sans date valable n'est plus repris). Limite : Jarvis ne lit ni ne modifie l'adresse (16.5f).
-  - [x] **16.5c Recevoir un e-mail** 🤖 Opus : fait le 25/10. `app/courriels.py` (`recevoir` = seul point d'entrée) +
-    `routers/messagerie.py`. Adresse `alias@MESSAGERIE_DOMAINE` choisie dans Réglages, jamais redonnée à un autre médecin.
-    Refus : virus, DMARC « reject », adresse inconnue, plus de 20 e-mails par heure d'un même expéditeur, plus de 500 par jour.
-    Indésirables : pourriel, DMARC « quarantine ». Expéditeur vérifié = DMARC (ou DKIM sans DMARC), sinon bandeau et jamais
-    rattaché ; rattaché si UN patient a cette adresse. HTML → texte, PDF / JPEG / PNG seulement (images réenregistrées).
-    Tout chiffré ; doublons ignorés. Point d'entrée `/api/courriels/entrant` signé (HMAC + 5 min), fermé en simulation.
-    Purge nocturne : non rattachés 90 j, pourriels 30 j (avocat). Limites : pas encore d'écran de lecture (16.5d), e-mails
-    absents de l'export du cabinet (16.5d), adaptateur du vrai fournisseur à écrire (16.5h).
-  - [ ] **16.5d Écran « Messagerie »** 🤖 Sonnet : boîte (non lus, patient, inconnus), lire, répondre en texte, rattacher à un
-    patient, pièce jointe → « documents reçus » (11.10, relecture par le médecin) ; 6 langues, hébreu / arabe ; aperçu.
+  - [x] **16.5a Étude courte** 🤖 Opus : fait le 25/10 → `docs/etude_messagerie.md` (fournisseur recommandé : Amazon SES à Tel-Aviv ; détail : archive).
+  - [x] **16.5b Adresse e-mail du patient** 🤖 Opus : fait le 25/10 (`patients.email` chiffré + empreinte, accord daté ; détail : archive).
+  - [x] **16.5c Recevoir un e-mail** 🤖 Opus : fait le 25/10 (`courriels.recevoir`, contrôles d'expéditeur, purge nocturne ; détail : archive).
+  - [x] **16.5d Écran « Messagerie »** 🤖 Sonnet : fait le 25/10. Menu ✉️ avec pastille « non lus » ; écran `#/messagerie` : dossiers
+    (réception, non lus, patients, inconnus, indésirables, envoyés), lecture (marque lu, journalisée), rattacher / détacher
+    (famille = choix du médecin), pièces jointes en téléchargement, PDF → « documents reçus » à relire (colonne
+    `pieces_jointes_courriel.fichier_id`), réponse en texte **seulement à un expéditeur vérifié**, à son « De : » (jamais « Répondre à »),
+    **simulée** (`courriels.envoi`, rien ne part : l'envoi réel + limites = 16.5e). Migration `e6f7a8b9c0d1` (3 colonnes). 6 langues,
+    hébreu / arabe ; aperçu : 5 écrans. E-mails rattachés dans l'export du cabinet ; l'import les compte « ignorés » avec les SMS.
+    **Défaut corrigé** : l'e-mail d'un patient archivé arrivait dans une boîte masquée → il arrive maintenant chez les inconnus.
+    Limites : pas de suppression manuelle (purge 90 j / 30 j), pas de recherche, e-mails non rattachés absents de l'export.
   - [ ] **16.5e Envoyer aux patients** 🤖 Opus : confirmation / rappel de rendez-vous et PDF d'une consultation validée, depuis
     l'adresse MedScribe du médecin, seulement avec l'accord e-mail du patient ; PDF par lien sécurisé (✔️ ci-dessous) ; 2e façon d'envoyer par l'API de SES ;
-    limites d'envoi ; historique chiffré ; journal.
+    limites d'envoi ; historique chiffré ; journal. À brancher : `courriels.repondre` (16.5d) enregistre déjà la
+    réponse du médecin en « simulée » ; 16.5e y met l'envoi réel (`envoi` = « envoye » / « echec ») et les limites.
   - [ ] **16.5f Jarvis lit la boîte** 🤖 Opus (prompt de Jarvis) : outils en lecture seule (« montre-moi les messages de Mme
     Cohen », « résume les e-mails de ce matin ») ; le texte d'un e-mail = des données, jamais des ordres (comme les documents
     reçus) ; toute action proposée après la lecture d'un e-mail passe par la confirmation du médecin ; règles et outils fixes

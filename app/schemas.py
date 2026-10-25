@@ -753,3 +753,69 @@ class ConsultationArchiveDetail(ConsultationOut):
     archived_at: datetime | None  # vide : archivée avec son patient, pas à part
     patient: str
     patient_archive: bool
+
+
+# ---------- Boîte MedScribe du médecin (étape 16.5d) ----------
+
+class PatientCourriel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nom: str
+    prenom: str
+
+
+class PieceCourrielOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nom: str
+    type_mime: str
+    taille: int
+    fichier_id: int | None  # « document reçu » où elle a été versée (vide : pas encore)
+
+
+class CourrielResume(BaseModel):
+    """Ligne de la boîte : l'objet et un extrait, jamais le message entier."""
+    id: int
+    sens: Literal["recu", "envoye"]
+    expediteur: str
+    expediteur_nom: str | None
+    destinataire: str | None
+    sujet: str
+    extrait: str
+    recu_le: datetime
+    lu: bool
+    expediteur_verifie: bool
+    indesirable: bool
+    patient: PatientCourriel | None
+    nb_pieces: int
+    alertes: list[dict]
+    envoi: str | None  # réponse : « simule » (rien n'est parti) ; vide pour un e-mail reçu
+
+
+class CourrielDetail(CourrielResume):
+    texte: str
+    pieces: list[PieceCourrielOut]
+    patients_possibles: list[PatientCourriel]  # patients du médecin qui ont l'adresse de l'expéditeur vérifié
+    reponses: list[CourrielResume]
+    reponse_a_id: int | None
+
+
+class ListeCourriels(BaseModel):
+    courriels: list[CourrielResume]
+    total: int
+    compteurs: dict[str, int]  # non_lus, inconnus, indesirables
+
+
+class RattacherIn(BaseModel):
+    patient_id: int | None = None  # vide : détacher
+
+
+class ReponseIn(BaseModel):
+    texte: str = Field(max_length=10_000)
+
+    @field_validator("texte")
+    @classmethod
+    def _non_vide(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("vide")
+        return v

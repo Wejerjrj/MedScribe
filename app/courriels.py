@@ -14,6 +14,7 @@ commun, que l'adaptateur du fournisseur choisi remplit) et fait tous les contrô
 - pièces jointes : PDF entiers, images JPEG / PNG réenregistrées sans métadonnées ; type établi d'après le contenu, jamais
   d'après l'expéditeur ; le reste refusé et nommé au médecin ; aucune pièce gardée si l'antivirus n'a pas conclu ;
 - limites : par expéditeur et par heure, par boîte et par jour ; la même notification n'est gardée qu'une fois ;
+- réponse du médecin (16.5d, `repondre`) : à un expéditeur vérifié seulement, à son adresse « De : » seulement ; simulée ;
 - tout ce qui vient de l'expéditeur est chiffré ; le journal des accès ne garde que « reçu » / « refusé ».
 Point d'entrée HTTP du fournisseur (`routers/messagerie.py`) : signé par HMAC-SHA256 + horodatage (`signature_valide`),
 fermé tant que `COURRIEL_BACKEND=simulation`. Purge (`purger`, chaque nuit) des e-mails non rattachés et des pourriels.
@@ -42,6 +43,7 @@ from sqlalchemy.orm import Session
 from app import audit, crypto, photos
 from app.config import get_settings
 from app.fichiers import FichierInvalide, taille_max, verifier_pdf
+from app.i18n import ErreurApi
 from app.models import AdresseMessagerie, Courriel, Doctor, PieceJointeCourriel
 from app.routers.patients import patients_par_email
 from app.schemas import EMAIL_PATIENT_RE
@@ -320,23 +322,26 @@ def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
 
     for doctor_id in medecins:
         raison = refus_message
-        if raison is None and _compter(db, Courriel.doctor_id == doctor_id,
+        if raison is None and _compter(db, Courriel.doctor_id == doctor_id, Courriel.sens == "recu",
                                        Courriel.empreinte_message == empreinte_message):
             resultat.doublons += 1
             continue
         if raison is None and _compter(
-                db, Courriel.doctor_id == doctor_id,
+                db, Courriel.doctor_id == doctor_id, Courriel.sens == "recu",
                 Courriel.expediteur_empreinte.in_(crypto.empreintes_email(doctor_id, expediteur)),
                 Courriel.created_at > _date(db, maintenant - timedelta(hours=1))) >= s.courriels_par_expediteur_heure:
             raison = "trop_de_courriels"
-        if raison is None and _compter(db, Courriel.doctor_id == doctor_id, Courriel.created_at > _date(
+        if raison is None and _compter(db, Courriel.doctor_id == doctor_id, Courriel.sens == "recu",
+                                       Courriel.created_at > _date(
                 db, maintenant - timedelta(days=1))) >= s.courriels_par_jour:
             raison = "boite_pleine"
         if raison is not None:
             resultat.refus.append(raison)
             audit.log(db, doctor_id, "courriel_refuse", "courriel", None)
             continue
-        candidats = patients_par_email(db, doctor_id, expediteur) if verifie and not indesirable else []
+        # Un patient archivé est masqué : son e-mail irait dans une boîte qu'on ne voit pas. Il arrive chez les inconnus.
+        candidats = ([p for p in patients_par_email(db, doctor_id, expediteur) if p.archived_at is None]
+                     if verifie and not indesirable else [])
         c = Courriel(doctor_id=doctor_id, patient_id=candidats[0].id if len(candidats) == 1 else None,
                      empreinte_message=empreinte_message, expediteur=expediteur,
                      expediteur_nom=_ligne(entrant.expediteur_nom, NOM_MAX) or None,
@@ -350,6 +355,40 @@ def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
         audit.log(db, doctor_id, "courriel_recu", "courriel", c.id)
         resultat.livres += 1
     return resultat
+
+
+# ---------- Réponse du médecin (16.5d) ----------
+
+REPONSE_MAX = 10_000
+
+
+def repondre(db: Session, doctor: Doctor, original: Courriel, texte: str) -> Courriel:
+    """Enregistre la réponse en texte du médecin (le commit est fait par l'appelant). Seulement à un e-mail REÇU,
+    non indésirable, d'un expéditeur VÉRIFIÉ, et toujours à son adresse « De : » : jamais à « Répondre à », que
+    l'expéditeur choisit (un faux « De : » ferait partir la réponse, et le dossier du patient, chez un inconnu).
+    Rien ne part encore (`envoi` = « simule ») : l'envoi réel et ses limites sont l'étape 16.5e."""
+    if original.sens != "recu":
+        raise ErreurApi(409, "serveur.courriel_pas_recu")
+    if original.indesirable:
+        raise ErreurApi(409, "serveur.courriel_indesirable")
+    if not original.expediteur_verifie:
+        raise ErreurApi(409, "serveur.courriel_non_verifie")
+    mon_adresse = adresse_de(db, doctor)["adresse"]
+    if mon_adresse is None:
+        raise ErreurApi(409, "serveur.pas_d_adresse")
+    sujet = original.sujet
+    maintenant = datetime.now(UTC)
+    reponse = Courriel(
+        doctor_id=doctor.id, patient_id=original.patient_id, sens="envoye", reponse_a_id=original.id,
+        empreinte_message=hashlib.sha256(f"envoye|{original.id}|{maintenant.isoformat()}|{time.time_ns()}".encode())
+        .hexdigest(), expediteur=mon_adresse, destinataire=original.expediteur, expediteur_verifie=True,
+        sujet=sujet if sujet.lower().startswith("re:") else _ligne(f"Re: {sujet}".strip(), SUJET_MAX),
+        texte=_corps(texte).strip()[:REPONSE_MAX], alertes=[], recu_le=maintenant, lu_le=maintenant,
+        created_at=maintenant, envoi="simule")
+    db.add(reponse)
+    db.flush()
+    audit.log(db, doctor.id, "courriel_reponse", "courriel", reponse.id)
+    return reponse
 
 
 # ---------- Point d'entrée du fournisseur ----------

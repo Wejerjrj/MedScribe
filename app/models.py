@@ -359,7 +359,7 @@ class Courriel(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
-    sens: Mapped[str] = mapped_column(String(10), default="recu", server_default="recu")  # « envoye » en 16.5e
+    sens: Mapped[str] = mapped_column(String(10), default="recu", server_default="recu")  # « recu » | « envoye »
     # SHA-256 de l'identifiant du message : la même notification renvoyée par le fournisseur n'est gardée qu'une fois.
     empreinte_message: Mapped[str] = mapped_column(String(64))
     expediteur: Mapped[str] = mapped_column(EncryptedText)  # adresse « De : », en minuscules
@@ -375,6 +375,11 @@ class Courriel(Base):
     recu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     lu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # Réponse du médecin (16.5d, `courriels.repondre`) : `expediteur` = SON adresse MedScribe, `destinataire` = l'adresse
+    # de l'expéditeur vérifié, `envoi` = « simule » (rien n'est parti ; l'envoi réel vient en 16.5e). Vides pour un reçu.
+    destinataire: Mapped[str | None] = mapped_column(EncryptedText)
+    envoi: Mapped[str | None] = mapped_column(String(10))
+    reponse_a_id: Mapped[int | None] = mapped_column(ForeignKey("courriels.id", ondelete="SET NULL"), index=True)
 
     patient: Mapped[Patient | None] = relationship(back_populates="courriels")
     pieces: Mapped[list["PieceJointeCourriel"]] = relationship(back_populates="courriel", cascade="all, delete-orphan",
@@ -399,6 +404,8 @@ class PieceJointeCourriel(Base):
     type_mime: Mapped[str] = mapped_column(String(60))  # établi d'après le contenu, jamais d'après l'expéditeur
     taille: Mapped[int]
     contenu: Mapped[bytes] = mapped_column(EncryptedBytes, deferred=True)
+    # « Documents reçus » du patient où ce PDF a été versé (16.5d) ; document effacé avant validation → de nouveau libre.
+    fichier_id: Mapped[int | None] = mapped_column(ForeignKey("fichiers.id", ondelete="SET NULL"))
 
     courriel: Mapped[Courriel] = relationship(back_populates="pieces")
 

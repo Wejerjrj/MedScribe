@@ -1,22 +1,40 @@
-"""Boîte MedScribe du médecin (étape 16.5c) : choix de son adresse, et point d'entrée par lequel le fournisseur
-d'e-mails remet chaque message reçu (contrôles : app/courriels.py)."""
+"""Boîte MedScribe du médecin : choix de son adresse et point d'entrée par lequel le fournisseur d'e-mails remet chaque
+message reçu (étape 16.5c, contrôles : app/courriels.py) ; écran « Messagerie » (étape 16.5d) : lister, lire, répondre,
+rattacher à un patient, ouvrir les pièces jointes ou les verser aux documents reçus.
+
+Un e-mail d'un autre médecin, d'un patient archivé ou inexistant donne le même 404. Lire un e-mail le marque lu et est
+journalisé (sans contenu) ; ouvrir une pièce jointe aussi. Les pièces sont servies en téléchargement (`attachment`,
+`nosniff`) avec le type établi à la réception d'après le contenu."""
 
 import logging
+import re
+from datetime import UTC, datetime
+from typing import Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
-from app import audit, courriels
+from app import audit, courriels, documents, fichiers
 from app.config import get_settings
 from app.database import SessionLocal, get_db
 from app.i18n import ErreurApi
-from app.models import AdresseMessagerie, Doctor
-from app.security import RateLimiter, current_doctor
+from app.models import AdresseMessagerie, Courriel, Doctor, Patient, PieceJointeCourriel
+from app.routers.patients import get_patient_or_404, patients_par_email
+from app.schemas import (
+    CourrielDetail,
+    DocumentOut,
+    ListeCourriels,
+    PatientCourriel,
+    RattacherIn,
+    ReponseIn,
+)
+from app.security import RateLimiter, current_doctor, generate_limiter
 
 log = logging.getLogger("medscribe.courriels")
 router = APIRouter(prefix="/api", tags=["messagerie"])
@@ -58,6 +76,173 @@ def choisir_adresse(body: AliasIn, db: Session = Depends(get_db), doctor: Doctor
         raise ErreurApi(409, "serveur.alias_pris") from None
     return courriels.adresse_de(db, doctor)
 
+
+# ---------- Écran « Messagerie » (16.5d) ----------
+
+Dossier = Literal["recus", "non_lus", "patients", "inconnus", "indesirables", "envoyes"]
+EXTRAIT = 160
+
+
+def _visibles(doctor: Doctor) -> tuple:
+    """Ses e-mails, sauf ceux d'un patient archivé (masqués avec lui, comme ses fichiers)."""
+    archives = select(Patient.id).where(Patient.doctor_id == doctor.id, Patient.archived_at.is_not(None))
+    return (Courriel.doctor_id == doctor.id,
+            or_(Courriel.patient_id.is_(None), Courriel.patient_id.not_in(archives)))
+
+
+def _courriel(db: Session, doctor: Doctor, courriel_id: int) -> Courriel:
+    c = db.scalars(select(Courriel).where(Courriel.id == courriel_id, *_visibles(doctor))).first()
+    if c is None:
+        raise ErreurApi(404, "serveur.courriel_introuvable")
+    return c
+
+
+def _resume(c: Courriel) -> dict:
+    return {"id": c.id, "sens": c.sens, "expediteur": c.expediteur, "expediteur_nom": c.expediteur_nom,
+            "destinataire": c.destinataire, "sujet": c.sujet,
+            "extrait": re.sub(r"\s+", " ", c.texte).strip()[:EXTRAIT], "recu_le": c.recu_le, "lu": c.lu_le is not None,
+            "expediteur_verifie": c.expediteur_verifie, "indesirable": c.indesirable, "nb_pieces": len(c.pieces),
+            "alertes": c.alertes or [], "envoi": c.envoi,
+            "patient": PatientCourriel.model_validate(c.patient) if c.patient is not None else None}
+
+
+def _detail(db: Session, doctor: Doctor, c: Courriel) -> CourrielDetail:
+    possibles = [p for p in patients_par_email(db, doctor.id, c.expediteur) if p.archived_at is None] \
+        if c.sens == "recu" and c.expediteur_verifie and not c.indesirable else []
+    reponses = db.scalars(select(Courriel).where(Courriel.reponse_a_id == c.id, *_visibles(doctor))
+                          .order_by(Courriel.recu_le, Courriel.id)).all()
+    return CourrielDetail.model_validate({
+        **_resume(c), "texte": c.texte, "reponse_a_id": c.reponse_a_id,
+        "pieces": [{"id": p.id, "nom": p.nom, "type_mime": p.type_mime, "taille": p.taille, "fichier_id": p.fichier_id}
+                   for p in c.pieces],
+        "patients_possibles": [PatientCourriel.model_validate(p) for p in possibles],
+        "reponses": [_resume(r) for r in reponses]})
+
+
+def _dossier(dossier: str) -> tuple:
+    recus = (Courriel.sens == "recu", Courriel.indesirable.is_(False))
+    return {"recus": recus, "non_lus": (*recus, Courriel.lu_le.is_(None)),
+            "patients": (*recus, Courriel.patient_id.is_not(None)), "inconnus": (*recus, Courriel.patient_id.is_(None)),
+            "indesirables": (Courriel.sens == "recu", Courriel.indesirable.is_(True)),
+            "envoyes": (Courriel.sens == "envoye",)}[dossier]
+
+
+def _compter(db: Session, doctor: Doctor, *conditions) -> int:
+    return db.scalar(select(func.count(Courriel.id)).where(*_visibles(doctor), *conditions)) or 0
+
+
+@router.get("/messagerie", response_model=ListeCourriels)
+def lister(dossier: Dossier = "recus", patient_id: int | None = None, limite: int = Query(30, ge=1, le=100),
+           decalage: int = Query(0, ge=0), db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Du plus récent au plus ancien. Les compteurs sont ceux de toute la boîte (pastille du menu)."""
+    conditions = _dossier(dossier)
+    if patient_id is not None:
+        conditions = (*conditions, Courriel.patient_id == patient_id)
+    lignes = db.scalars(select(Courriel).where(*_visibles(doctor), *conditions).options(
+        selectinload(Courriel.pieces), selectinload(Courriel.patient))
+        .order_by(Courriel.recu_le.desc(), Courriel.id.desc()).limit(limite).offset(decalage)).all()
+    return {"courriels": [_resume(c) for c in lignes], "total": _compter(db, doctor, *conditions),
+            "compteurs": {"non_lus": _compter(db, doctor, *_dossier("non_lus")),
+                          "inconnus": _compter(db, doctor, *_dossier("inconnus")),
+                          "indesirables": _compter(db, doctor, *_dossier("indesirables"))}}
+
+
+@router.get("/messagerie/{courriel_id}", response_model=CourrielDetail)
+def lire(courriel_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Ouvrir un e-mail le marque lu. Un message envoyé par le médecin est lu d'office."""
+    c = _courriel(db, doctor, courriel_id)
+    if c.lu_le is None:
+        c.lu_le = datetime.now(UTC)
+    audit.log(db, doctor.id, "courriel_lecture", "courriel", c.id)
+    db.commit()
+    return _detail(db, doctor, c)
+
+
+@router.post("/messagerie/{courriel_id}/non-lu", status_code=204)
+def marquer_non_lu(courriel_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    c = _courriel(db, doctor, courriel_id)
+    if c.sens == "recu":
+        c.lu_le = None
+        db.commit()
+
+
+@router.put("/messagerie/{courriel_id}/patient", response_model=CourrielDetail)
+def rattacher(courriel_id: int, body: RattacherIn, db: Session = Depends(get_db),
+              doctor: Doctor = Depends(current_doctor)):
+    """Le médecin choisit le patient d'un e-mail (une famille qui partage une adresse, un patient qui écrit d'une autre
+    adresse) ou le détache. Jamais un indésirable ni une réponse (elle suit l'e-mail auquel elle répond)."""
+    c = _courriel(db, doctor, courriel_id)
+    if c.sens != "recu":
+        raise ErreurApi(409, "serveur.courriel_pas_recu")
+    if c.indesirable:
+        raise ErreurApi(409, "serveur.courriel_indesirable")
+    patient = get_patient_or_404(db, doctor, body.patient_id) if body.patient_id is not None else None
+    c.patient_id = patient.id if patient else None
+    for reponse in db.scalars(select(Courriel).where(Courriel.reponse_a_id == c.id)):
+        reponse.patient_id = c.patient_id
+    audit.log(db, doctor.id, "courriel_rattache", "courriel", c.id)
+    db.commit()
+    db.refresh(c)
+    return _detail(db, doctor, c)
+
+
+@router.post("/messagerie/{courriel_id}/reponse", status_code=201, response_model=CourrielDetail)
+def repondre(courriel_id: int, body: ReponseIn, db: Session = Depends(get_db),
+             doctor: Doctor = Depends(current_doctor)):
+    """Réponse en texte (règles : `courriels.repondre`). Pour l'instant simulée : rien ne part (étape 16.5e)."""
+    reponse = courriels.repondre(db, doctor, _courriel(db, doctor, courriel_id), body.texte)
+    db.commit()
+    return _detail(db, doctor, reponse)
+
+
+def _piece(db: Session, doctor: Doctor, courriel_id: int, piece_id: int) -> tuple[Courriel, PieceJointeCourriel]:
+    c = _courriel(db, doctor, courriel_id)
+    piece = db.get(PieceJointeCourriel, piece_id)
+    if piece is None or piece.courriel_id != c.id:
+        raise ErreurApi(404, "serveur.courriel_introuvable")
+    return c, piece
+
+
+@router.get("/messagerie/{courriel_id}/pieces/{piece_id}")
+def ouvrir_piece(courriel_id: int, piece_id: int, db: Session = Depends(get_db),
+                 doctor: Doctor = Depends(current_doctor)):
+    """La pièce jointe (PDF, JPEG ou PNG contrôlés à la réception), en téléchargement : jamais affichée dans la page."""
+    _, piece = _piece(db, doctor, courriel_id, piece_id)
+    audit.log(db, doctor.id, "courriel_piece_lecture", "piece_courriel", piece.id)
+    db.commit()
+    return Response(piece.contenu, media_type=piece.type_mime, headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(piece.nom)}", "X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/messagerie/{courriel_id}/pieces/{piece_id}/document", status_code=201, response_model=DocumentOut,
+             dependencies=[Depends(generate_limiter)])
+def verser_aux_documents(courriel_id: int, piece_id: int, db: Session = Depends(get_db),
+                         doctor: Doctor = Depends(current_doctor)):
+    """Un PDF d'un e-mail rattaché à un patient devient un « document reçu » à relire (étape 11.10) : lu par l'IA, rien
+    n'entre dans le dossier sans la validation du médecin."""
+    c, piece = _piece(db, doctor, courriel_id, piece_id)
+    if c.patient is None:
+        raise ErreurApi(409, "serveur.courriel_sans_patient")
+    if piece.type_mime != "application/pdf":
+        raise ErreurApi(409, "serveur.piece_pas_pdf")
+    if piece.fichier_id is not None:
+        raise ErreurApi(409, "serveur.piece_deja_ajoutee")
+    contenu, nom, patient = piece.contenu, piece.nom, c.patient
+    lecture = documents.analyser(contenu, patient, doctor.langue)  # l'IA peut prendre une minute
+    try:
+        f = fichiers.enregistrer(db, doctor.id, patient, contenu, nom, "document")
+    except fichiers.FichierInvalide as e:
+        raise ErreurApi(422, "serveur.piece_refusee", raison=str(e)) from None
+    f.analyse = lecture.analyse.model_dump(mode="json")
+    f.alertes = lecture.alertes
+    f.model, f.prompt_version = lecture.model, lecture.prompt_version
+    piece.fichier_id = f.id
+    audit.log(db, doctor.id, "document_analyse", "fichier", f.id)
+    db.commit()
+    return f
+
+
+# ---------- Point d'entrée du fournisseur (16.5c) ----------
 
 def _traiter(entrant: courriels.CourrielEntrant) -> dict:
     with SessionLocal() as db:

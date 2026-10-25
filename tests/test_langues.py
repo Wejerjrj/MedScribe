@@ -39,7 +39,8 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
                      ("en", "sms.date"), ("ar", "sms.date"), ("en", "pdf.allergies")} | {
     (code, "donnees.cabinet_invalide_ligne") for code in ("en", "es", "ar", "ru", "he")} | {  # « {nom} — {raison} »
     (code, f"caisse.{nom}") for code in ("en", "es") for nom in ("clalit", "maccabi", "meuhedet", "leumit")} | {  # noms
-    ("en", "couleur.orange"), ("en", "couleur.turquoise"), ("en", "couleur.indigo")}  # mêmes mots en anglais (12.12c)
+    ("en", "couleur.orange"), ("en", "couleur.turquoise"), ("en", "couleur.indigo"),  # mêmes mots en anglais (12.12c)
+    ("en", "messagerie.dossier_patients"), ("en", "messagerie.liste")}  # 16.5d
 
 
 def corps_de(signature: str) -> str:
@@ -191,7 +192,7 @@ ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function r
                    "function profilPanel(", "function panneauArchives(", "async function viewArchives(", "async function archivePatient(",
                    "function boutonExport(", "function panneauExport(", "function enteteCompte(",
                    "async function viewSecurity(", "async function preferencesPanel(", "function documentJarvis(",
-                   "function initJarvis("]
+                   "function initJarvis(", "async function viewMessagerie(", "function afficherCourriel(", "function texteAlerteCourriel("]
 
 
 def textes_en_dur(code: str) -> list[str]:

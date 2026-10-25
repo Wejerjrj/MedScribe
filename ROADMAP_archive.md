@@ -3367,3 +3367,24 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
   rendez-vous…). 3 scénarios d'éval (`suite-proposee`, `suite-inutile`, `suite-non-faite`) : Haiku 100 % (×3), Opus 100 %.
   Éval complète Haiku : 96 % ; les 3 échecs (`rdv-annuler`, `message-russe-document-compte-hebreu`, `israel-marque-hebreu`)
   échouent aussi SANS la règle (faiblesse de Haiku) ; `israel-marque-hebreu` repasse à 100 % sur Opus. Coût évals ≈ 0,15 $.
+
+## 16.5a à 16.5c — notes complètes (déplacées de la ROADMAP le 25/10/2026)
+
+  - [x] **16.5a Étude courte** 🤖 Opus : fait le 25/10 → `docs/etude_messagerie.md` : chemin d'un e-mail, 3 fournisseurs
+    (recommandé : **Amazon SES à Tel-Aviv**, réception en Israël avec antivirus et contrôles d'expéditeur, si l'hébergeur est AWS
+    Tel-Aviv ; sinon Brevo), 9 dangers et leurs parades, 6 questions pour l'avocat. Change le découpage : 16.5c vérifie une
+    notification signée ; 16.5e doit envoyer par l'API de SES (pas d'SMTP à Tel-Aviv). Prix et lieux non vérifiés = « à vérifier ».
+  - [x] **16.5b Adresse e-mail du patient** 🤖 Opus : fait le 25/10. `patients.email` chiffré + `email_empreinte` (HMAC
+    « médecin|adresse », clé tirée de `ENCRYPTION_KEY`, posée à chaque écriture) → `patients_par_email` (famille = plusieurs
+    patients ; marche pendant une rotation, `rotation_cles` recalcule) ; accord e-mail daté et journalisé comme les SMS ; adresse
+    vérifiée et mise en minuscules ; import CSV (colonne e-mail / דוא״ל, accord jamais repris), export ZIP et réimport ; jamais
+    envoyée à l'IA ; migration `c4d5e6f7a8b9`. **Défaut corrigé** : l'import d'un export reprenait l'accord SMS sans sa date (un
+    accord sans date valable n'est plus repris). Limite : Jarvis ne lit ni ne modifie l'adresse (16.5f).
+  - [x] **16.5c Recevoir un e-mail** 🤖 Opus : fait le 25/10. `app/courriels.py` (`recevoir` = seul point d'entrée) +
+    `routers/messagerie.py`. Adresse `alias@MESSAGERIE_DOMAINE` choisie dans Réglages, jamais redonnée à un autre médecin.
+    Refus : virus, DMARC « reject », adresse inconnue, plus de 20 e-mails par heure d'un même expéditeur, plus de 500 par jour.
+    Indésirables : pourriel, DMARC « quarantine ». Expéditeur vérifié = DMARC (ou DKIM sans DMARC), sinon bandeau et jamais
+    rattaché ; rattaché si UN patient a cette adresse. HTML → texte, PDF / JPEG / PNG seulement (images réenregistrées).
+    Tout chiffré ; doublons ignorés. Point d'entrée `/api/courriels/entrant` signé (HMAC + 5 min), fermé en simulation.
+    Purge nocturne : non rattachés 90 j, pourriels 30 j (avocat). Limites : pas encore d'écran de lecture (16.5d), e-mails
+    absents de l'export du cabinet (16.5d), adaptateur du vrai fournisseur à écrire (16.5h).

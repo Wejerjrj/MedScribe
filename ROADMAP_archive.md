@@ -3388,3 +3388,164 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
     Tout chiffré ; doublons ignorés. Point d'entrée `/api/courriels/entrant` signé (HMAC + 5 min), fermé en simulation.
     Purge nocturne : non rattachés 90 j, pourriels 30 j (avocat). Limites : pas encore d'écran de lecture (16.5d), e-mails
     absents de l'export du cabinet (16.5d), adaptateur du vrai fournisseur à écrire (16.5h).
+
+---
+
+# Phase 16 — texte de la ROADMAP au 27/10/2026 (archivé mot pour mot)
+
+## 🆕 Demandes du 26/10/2026 (à préciser avec toi AVANT toute étape ; rien n'est commencé)
+
+**Réponses du propriétaire (26/10) = décisions** :
+- Entrée des données (16.1) : il ne connaît pas les logiciels des cabinets privés israéliens → **Claude cherche** lesquels sont les plus
+  utilisés en Israël ; but : qu'un cabinet transfère ses dossiers « sans rien perdre » ; toutes les pistes sont permises,
+  même une IA qui lit un site / une fiche avec l'accord du médecin. Sortie : Claude cherche la meilleure solution
+  (recommandé au départ : ZIP du cabinet entier = PDF lisible par patient + fichier de données).
+- Pas d'export automatique mensuel. Import : **toute** l'information que MedScribe sait héberger ; ce qui n'a pas de place dans
+  MedScribe sera montré au médecin (« peut-on s'en passer ? »).
+- Messagerie (16.5) : **deux modes** : (a) adresse MedScribe (patients : rendez-vous, PDF ; collègues) = simple boîte, Jarvis n'y touche
+  pas ; (b) boîte privée du médecin (Gmail / Outlook) = Jarvis trie et montre ce qui concerne le cabinet. Le mode (b) est
+  possible mais lourd (autorisation Google / Microsoft, loi, texte envoyé à Anthropic) : d'abord l'avocat. Messagerie entre
+  médecins de MedScribe : **idée gardée pour plus tard**, rien à faire maintenant.
+- Archives (16.3) : message « Bienvenue dans les archives ! » ; recherche manuelle d'un patient ET robot Zikaron (tête différente
+  de Jarvis, en bas à droite, aucun lien avec lui) ; Zikaron peut toujours proposer une restauration (confirmée d'un clic) ;
+  la liste des archives ne s'affiche plus.
+- Jarvis (16.4) : propose la suite seulement quand c'est vraiment utile.
+- Messagerie : rendez-vous / PDF des patients par **e-mail d'abord** ; **page de prise de rendez-vous partageable (créneaux libres de
+  l'agenda) = étape 16.7, voulue « à tout prix »** (après 16.5). Jarvis **peut** retrouver et résumer les messages de la boîte
+  MedScribe quand le médecin le lui demande (« montre-moi les messages de Mme Cohen ») : il est voulu « tout-puissant ».
+- Réglage de Claude (demande du 26/10) : étapes Sonnet (16.3, 16.4) en **effort medium** (high seulement si bloqué) ; étapes Opus
+  (16.1, 16.2, 16.5, 16.7) en **effort high**.
+- Ordre : au choix de Claude : d'abord les étapes Sonnet (16.3, 16.4), puis Opus (16.1, 16.2, 16.5).
+- [x] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus : fait le 25/10 → `docs/etude_import_export.md` (détail : archive).
+- [x] **16.2 Import et export complet** 🤖 Opus : fait le 25/10 (16.2a export ZIP, 16.2b import CSV, 16.2c import d'un export ; Réglages → « Mes données »).
+- [x] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet : fait le 25/10.
+- [x] **16.4 Jarvis propose la suite** 🤖 Sonnet : fait le 25/10 (règle 16, 3 scénarios d'éval, ≈ 0,15 $).
+- [ ] **16.5 Messagerie du médecin** 🤖 Opus (demande n° 1) : découpée le 25/10 d'après tes réponses du 26/10. Mode (a) seulement : une
+  **adresse MedScribe par médecin** (patients : rendez-vous, PDF ; collègues), simple boîte que Jarvis ne trie pas mais lit et
+  résume quand le médecin le lui demande. Tant que le domaine et le fournisseur ne sont pas choisis (✋), tout marche en
+  **simulation** (comme les SMS) : rien ne part, rien n'arrive de l'extérieur, mais tout est testé.
+  - [x] **16.5a Étude courte** 🤖 Opus : fait le 25/10 → `docs/etude_messagerie.md` (fournisseur recommandé : Amazon SES à Tel-Aviv ; détail : archive).
+  - [x] **16.5b Adresse e-mail du patient** 🤖 Opus : fait le 25/10 (`patients.email` chiffré + empreinte, accord daté ; détail : archive).
+  - [x] **16.5c Recevoir un e-mail** 🤖 Opus : fait le 25/10 (`courriels.recevoir`, contrôles d'expéditeur, purge nocturne ; détail : archive).
+  - [x] **16.5d Écran « Messagerie »** 🤖 Sonnet : fait le 25/10. Menu ✉️ avec pastille « non lus » ; écran `#/messagerie` : dossiers
+    (réception, non lus, patients, inconnus, indésirables, envoyés), lecture (marque lu, journalisée), rattacher / détacher
+    (famille = choix du médecin), pièces jointes en téléchargement, PDF → « documents reçus » à relire (colonne
+    `pieces_jointes_courriel.fichier_id`), réponse en texte **seulement à un expéditeur vérifié**, à son « De : » (jamais « Répondre à »),
+    **simulée** (`courriels.envoi`, rien ne part : l'envoi réel + limites = 16.5e). Migration `e6f7a8b9c0d1` (3 colonnes). 6 langues,
+    hébreu / arabe ; aperçu : 5 écrans. E-mails rattachés dans l'export du cabinet ; l'import les compte « ignorés » avec les SMS.
+    **Défaut corrigé** : l'e-mail d'un patient archivé arrivait dans une boîte masquée → il arrive maintenant chez les inconnus.
+    Limites : pas de suppression manuelle (purge 90 j / 30 j), pas de recherche, e-mails non rattachés absents de l'export.
+  - [ ] **16.5e Envoyer aux patients** 🤖 Opus : confirmation / rappel de rendez-vous et PDF d'une consultation validée, depuis
+    l'adresse MedScribe du médecin, seulement avec l'accord e-mail du patient ; PDF par lien sécurisé (✔️ ci-dessous) ; 2e façon d'envoyer par l'API de SES ;
+    limites d'envoi ; historique chiffré ; journal. Découpée le 25/10 (nuit) :
+    - [x] **16.5e1 Envoi réel** 🤖 Opus (fait le 26/10, nuit ; 19 tests `test_courriels_envoi.py`, migration `a1c2e3f4b5d6`) : `COURRIEL_ENVOI` = simulation (défaut) | smtp | ses (API SESv2, signature AWS v4 écrite
+      à la main, vérifiée sur l'exemple officiel d'AWS) ; `courriels.envoyer` = SEUL point d'envoi (adresse « De : » du médecin,
+      aucun « Répondre à », limites par médecin / jour et par destinataire / jour, `envoi` simule / envoye / echec + référence) ;
+      `repondre` (16.5d) passe par lui. Migration (genre, référence, empreinte du destinataire).
+    - [x] **16.5e2 Rendez-vous par e-mail** 🤖 Opus (fait le 26/10, nuit ; `app/courriels_patients.py`, `POST /api/rdv/{id}/confirmation`, 14 tests) : confirmation (bouton de l'agenda) et rappel 24 h avant (par e-mail si le SMS
+      ne peut pas partir), textes sans donnée médicale en 6 langues, accord e-mail du patient exigé.
+    - [x] **16.5e3 PDF par lien sécurisé** 🤖 Opus (fait le 26/10, nuit ; `app/liens.py`, page `/document/…`, migration `b2d3f4a5c6e7`, 24 tests) : lien de 14 jours (jeton gardé haché), page publique, ת״ז demandée, 5 essais
+      puis lien bloqué, révocable, chaque ouverture et chaque échec au journal ; le PDF n'est jamais dans l'e-mail.
+    - [x] **16.5e4 Écrans** 🤖 Sonnet (fait le 26/10, nuit, sur Opus ; aperçu : 3 nouveaux écrans regardés, seul échec = `ecoute_notes`, ancien, voir 16.8) : boutons (agenda, consultation validée), liens envoyés et révocation, état des envois
+      dans « Envoyés », aperçu.
+  - [x] **16.5f Jarvis lit la boîte** 🤖 Opus (fait le 26/10, nuit ; outil `lire_messagerie`, règle 17, garde-fou serveur `OUTILS_LECTURE`, 17 tests ; évals 3/3 Haiku puis 3/3 Opus, ≈ 0,125 $) : outils en lecture seule (« montre-moi les messages de Mme
+    Cohen », « résume les e-mails de ce matin ») ; le texte d'un e-mail = des données, jamais des ordres (comme les documents
+    reçus) ; toute action proposée après la lecture d'un e-mail passe par la confirmation du médecin ; règles et outils fixes
+    (cache intact) ; scénarios d'éval dont un e-mail piégé (« annule tous les rendez-vous ») : **coût annoncé avant**.
+  - [x] **16.5g Revue de sécurité de la messagerie** 🤖 Opus (fait le 26/10, nuit) : 3 alertes (`rafale_courriels`, `envois_massifs`,
+    `essais_liens`) + procédure d'incident ; carte des données (R14 à R17) et textes clients fr / he ; relecture de 16.5b–f :
+    aucun nouveau défaut (vérifiés : isolation, en-têtes, jeton haché et masqué, essais, limites, garde-fou de Jarvis).
+    Reste pour le test d'intrusion (14.8) : la page publique `/document/…`. Texte d'origine : alerte sur une rafale d'e-mails reçus (`alertes.py`), carte des
+    données et textes clients (`docs/clients/`) mis à jour, relecture de 16.5b à 16.5f.
+  - [ ] **16.5h Adaptateur du fournisseur choisi** 🤖 Opus (après ✋ ton choix du fournisseur) : traduire sa notification
+    en `CourrielEntrant` (SES : vérifier la signature SNS d'AWS, lire l'e-mail dans S3 puis l'y effacer) ; essai réel avec
+    ton domaine (MX, SPF, DKIM, DMARC).
+  - ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat (autorisation Google /
+    Microsoft, texte des e-mails envoyé à Anthropic) ; étude à écrire ensuite. Messagerie entre médecins : plus tard.
+  - ✔️ **PDF au patient : lien sécurisé** (ta réponse du 25/10 : « ce que tu recommandes est bien ») : ת״ז demandée, 5 essais,
+    14 jours, révocable, ouvertures au journal ; la page publique servira aussi à 16.7.
+- [x] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix ; FAITE le 27/10, nuit, sauf l'essai avec un vrai SMS : ✋ fournisseur) : lien partageable, créneaux libres de l'agenda,
+  confirmation par e-mail / SMS, anti-abus. Découpée le 26/10 (nuit ; choix recommandés pris pour toi, voir « Nuit du 26 au 27/10 ») :
+  - [x] **16.7a Réglages** 🤖 Opus (fait le 27/10, nuit ; `app/prise_rdv.py`, Réglages → « Prise de rendez-vous en ligne », migration `c3e4a5b6d7f8`, 21 tests) : page activée ou non, lien public au hasard (changeable : un lien qui a fuité se remplace),
+    heures d'ouverture par jour (défaut dim.–jeu. 8 h–13 h et 16 h–19 h), durée d'un créneau, jusqu'à quand, délai minimum ;
+    écran dans Réglages ; migration.
+  - [x] **16.7b Créneaux libres** 🤖 Opus (fait le 27/10, nuit ; `prise_rdv.creneaux_libres`, `GET /api/public/rdv/{lien}`, 14 tests dont le changement d'heure du 25/10) : heures d'ouverture moins les rendez-vous, le passé et le délai minimum, à l'heure du
+    cabinet (changement d'heure compris) ; API publique sans aucun nom (seulement des heures).
+  - [x] **16.7c Réserver** 🤖 Opus (fait le 27/10, nuit ; page `/rdv/<lien>` + `/rdv/annuler/<jeton>`, migration `d4f5a6b7c8e9`, 32 tests ; captures fr / he, 1440 et 390 px) : prénom, nom, portable, e-mail facultatif, **aucun motif** (pas de donnée médicale sur une page
+    publique) ; code à 6 chiffres par SMS ou e-mail (en démo : affiché à l'écran), créneau tenu 10 min, 5 essais ; limites par
+    adresse IP et par téléphone ; rendez-vous « pris en ligne » (jamais rattaché seul à un dossier) ; confirmation au patient
+    avec un lien d'annulation ; page publique en 6 langues.
+  - [x] **16.7d Écrans du médecin et revue** 🤖 Opus (fait le 27/10, nuit ; badge « en ligne », coordonnées, dossier pré-rempli ; alerte `rafale_demandes_rdv` ; carte des données R18) : rendez-vous « pris en ligne » marqués dans l'agenda et l'accueil, rattacher
+    à un dossier ; aperçu ; revue de sécurité ; carte des données.
+- [x] **16.8 Défaut de l'aperçu : notes de l'écoute en direct** 🤖 Opus (fait le 27/10, nuit : vrai défaut de l'interface, voir le commit) : l'étape `ecoute_notes` de `tools.apercu_ui` échoue
+  à toutes les largeurs depuis 16.2 (notes en direct jamais affichées après « Reprendre » dans la démo) ; trouver si c'est
+  l'outil ou l'application, puis corriger (test qui échoue d'abord).
+- [ ] **16.6 Vérifications** 🤖 Sonnet (demande n° 5) : 5a faite le 26/10 (registre du ministère de la Santé israélien, 10 941 noms, du 21/10) ;
+  5b = liste des changements de sécurité envoyée dans le chat.
+
+---
+
+# Choix faits pour toi (nuits du 20/10, 24/10, 25/10) — texte de la ROADMAP au 27/10/2026
+
+## 🌙 Nuit du 25 au 26/10 : choix faits pour toi (à relire et confirmer)
+Tes consignes (25/10 au soir) : enchaîner les étapes sans t'attendre (« oui » à chaque étape), t'arrêter à la phase 15,
+budget des évals **0,48 $** au total ; une question → l'option recommandée, écrite ici. Je ne peux pas changer de modèle
+moi-même : tout tourne sur Sonnet, y compris les étapes marquées Opus (à relire en priorité).
+- 14.3g : verrou Redis ajouté au verrou local ; si Redis tombe, le verrou local suffit (comme le limiteur de débit).
+- 14.4 (marquée Opus, faite sur Sonnet) : **durée de conservation du journal = 7 ans** (loi israélienne sur les dossiers
+  médicaux : 7 ans minimum, à confirmer par l'avocat, réglable) ; journal **scellé toutes les heures** plutôt qu'à chaque
+  écriture (évite que deux écritures simultanées cassent la chaîne) ; sauvegardes chiffrées avec la clé existante
+  (`ENCRYPTION_KEY`) plutôt qu'une 2e clé à perdre ; 14 copies gardées ; audio oublié effacé après 24 h.
+- 14.5 : aucun hébergeur choisi (c'est à toi et à l'avocat) ; recherche web courte, deux points restent contradictoires
+  ou non vérifiés (rétention par défaut d'Anthropic, existence d'Azure Israël) et sont écrits comme tels.
+- 14.6 : seuils choisis par moi : **30 dossiers différents en 15 min** par médecin (un médecin chargé en ouvre ~10) et
+  **20 échecs de connexion en 15 min** ; réglables dans `app/alertes.py`. Alerte envoyée par webhook (pas d'e-mail :
+  aucun fournisseur choisi, 14.5).
+- 14.7 : textes **en brouillon seulement** (pas de texte juridique inventé : tout point de droit = « [ ] ») ; hébreu = version
+  de référence ; durée de conservation du dossier médical, délais d'incident et responsabilité laissés à l'avocat.
+- 14.3e2 : **2FA obligatoire pour tous les vrais comptes**, comme recommandé (données de santé). Tu as dit « je te fais confiance » ;
+  si tu préfères la laisser facultative : `DOUBLE_AUTH_OBLIGATOIRE=false` dans `.env`. Pas de récupération automatique d'un
+  compte dont le téléphone ET les codes de secours sont perdus (volontaire : c'est la faille que visent les attaquants).
+- Évals payantes lancées : aucune (0 $).
+
+## 🕐 Pendant ton absence du 24/10 (« continue sans mon accord ») : choix faits pour toi (à confirmer)
+- **14.3b2, clé de l'audio gardé sur le poste** : une clé tirée au hasard par médecin, gardée chiffrée en base
+  (plutôt que calculée à partir d'un secret du serveur : changer ce secret aurait rendu illisible l'audio gardé).
+  Sans clé (serveur injoignable au tout début, page non sécurisée), **rien n'est écrit sur le poste** : l'audio reste
+  en mémoire et part au serveur comme avant. Recommandé : jamais de son en clair sur le disque.
+- **14.3e, durée maximale d'une session : 12 h** (une journée de travail), puis nouvelle connexion, même en restant
+  actif. Autre choix possible : une constante (`SESSION_MAX_HEURES`).
+- **Question ouverte (pas décidée)** : double authentification obligatoire pour les vrais comptes (14.3e2) —
+  recommandé (données de santé, niveau « élevé » des règlements de 2017), mais cela change l'inscription : à toi.
+- Aucune éval payante lancée (0 $).
+
+## 🌙 Nuit du 20 au 21/10 : choix faits pour toi (à relire et confirmer)
+Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » à chaque « on continue ? », budget des
+évals **1,50 $** au total ; une question → l'option recommandée, écrite ici.
+- **13.7, documents de Jarvis (certificat, courrier) demandés dans une autre langue que celle du compte** : écrits
+  dans la **langue du compte** (papiers officiels du cabinet), sauf si le médecin demande une autre langue
+  (« écris-le en russe »). Recommandé : un médecin réglé en hébreu qui écrit en russe à Jarvis veut en général un
+  certificat en hébreu pour l'école ou l'employeur. Testé (scénario `message-russe-document-compte-hebreu`). Si tu
+  préfères la langue du message, c'est une phrase de la règle à changer.
+- **13.7, langue reconnue par le serveur** (pas une question, mais une décision technique à connaître) : la règle
+  seule ne suffisait pas ; le serveur dit à l'IA dans quelle langue répondre (détail dans 13.7).
+- **Non fait faute de budget** : Opus sur les 74 scénarios de Jarvis (~1,50 $) ; seuls les 18 scénarios touchés
+  par la langue ont été mesurés sur Opus (18/18).
+- **13.8b, marques retirées du registre israélien** (« Prozac », « Ciproxin ») : reconnues comme « Doliprane » (jamais
+  ajoutées ; Jarvis propose la molécule et attend ton accord). Recommandé : les médecins diront encore ces noms
+  longtemps ; sans cela, Jarvis répondait seulement « vérifiez le nom ». Si tu ne le veux pas : retirer
+  `ETRANGERES["Israël"]`.
+- **13.8, complétude** : aucune autre source que le registre officiel n'a été ajoutée (pas besoin : aucun trou).
+- **14.3b, audio d'une écoute coupée gardé dans le navigateur** : déconnexion par le menu = question puis effacement
+  (annuler le garde pour « Reprendre ») ; déconnexion automatique = gardé pour reprendre ; tout est effacé au bout de
+  48 h. Recommandé : ne jamais perdre en silence l'audio d'une consultation, ne jamais le laisser traîner sur un
+  poste. Autre choix possible : effacer aussi à la déconnexion automatique (perte possible de minutes d'audio).
+- **14.3c, audio d'une écoute coupée jamais reprise, sur le serveur** : au bout de **7 jours** sans reprise, tout ce
+  qui reste est transcrit, puis l'audio est effacé ; tu peux toujours « Relancer la rédaction ». Recommandé : une
+  consultation coupée se reprend le jour même ; 7 jours laissent de la marge (week-end, panne). Autre durée
+  possible : une constante (`ABANDON_JOURS`).
+- **14.1, niveau de sécurité visé** : j'ai recommandé dans le document de viser le niveau **élevé** des règlements
+  de 2017 (un logiciel pour beaucoup de cabinets, hébergé au même endroit, peut en dépasser les seuils). C'est à
+  confirmer par l'avocat ; rien n'est codé pour l'instant.
+- Dépensé : 13.6b Haiku 0,011 $ + Opus 0,27 $ ; 13.7 Haiku ~0,07 $ + Opus 0,33 + 0,10 + 0,06 $ ; 13.8b Opus 0,11 $
+  → **~0,98 $** en tout (reste ~0,52 $).

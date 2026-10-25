@@ -509,6 +509,10 @@ def _parcours(page, url: str):
         page.evaluate("location.hash = '#/reglages'")
         page.locator("#entrer-archives").click()
         page.wait_for_selector(".bandeau-archives >> text=lecture seule")
+        page.wait_for_selector("text=Bienvenue dans les archives")
+        if page.locator(".clist button").count() and page.locator(".clist button").first.is_visible():
+            raise RuntimeError("la liste des archives s'affiche avant toute recherche")
+        page.fill("#archives-filtre", "a")  # la liste n'apparaît qu'une fois quelque chose tapé
         page.wait_for_selector(".clist button >> text=Archivée le")
         if accent() == origine:
             raise RuntimeError("l'espace « Archives » n'a pas sa couleur marron clair")
@@ -517,6 +521,8 @@ def _parcours(page, url: str):
         DEMO["accent_origine"] = origine
 
     def zikaron_simule(reponse: dict, question: str, attendu: str) -> None:
+        if not page.is_visible("#zikaron-question"):
+            page.locator(".zikaron-fab").click()  # le robot flottant s'ouvre d'un clic (étape 16.3)
         page.route("**/api/archives/zikaron", lambda route: route.fulfill(
             status=200, content_type="application/json", body=json.dumps(reponse)))
         page.fill("#zikaron-question", question)

@@ -285,3 +285,33 @@ def test_dictation_defaults_are_safe():
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     assert '"/copilot/transcrire"' in source and "if (reglagesVoix.envoiAuto) send();" in source
     assert 'lireReglage("ms_jarvis_envoi_auto")' in source and 'localStorage.getItem(cle) === "1"' in source
+
+
+def _fonction(source: str, debut: str) -> str:
+    i = source.index(debut)
+    return source[i:source.index("\n}\n", i)]
+
+
+def test_archives_home_welcomes_and_hides_the_list_until_a_search():
+    """Étape 16.3 : l'accueil des Archives n'a plus le bloc Zikaron ni la liste : un message de bienvenue, une recherche
+    manuelle d'un patient, et la liste n'apparaît qu'une fois quelque chose tapé."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    corps = _fonction(source, "async function viewArchives(")
+    assert 'tr("archives.bienvenue")' in corps
+    assert "panneauZikaron()" not in corps.split("main.append(enTete(")[1].split("panneauExport")[0]
+    assert "robotZikaron(" in corps  # le robot flotte sur toutes les pages des archives
+    assert "resultats.hidden = !mots.length" in corps  # rien d'affiché tant que la recherche est vide
+    assert "archives.bienvenue" in FR_TEXTES and "zikaron.robot_ouvrir" in FR_TEXTES
+
+
+def test_zikaron_robot_is_floating_bottom_right_with_its_own_head():
+    """Étape 16.3 : robot flottant en bas à droite, tête différente de Jarvis (🤖), sans lien avec lui (autre classe CSS
+    que `jarvis-*`, autre nœud que `#jarvis-widget`)."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    corps = _fonction(source, "function robotZikaron(")
+    assert "zikaron-fab" in corps and "jarvis" not in corps.lower()
+    assert "🤖" not in corps
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    regle = css[css.index(".zikaron-fab {"):]
+    regle = regle[:regle.index("}")]
+    assert "position: fixed" in regle and "bottom:" in regle and "inset-inline-end" in regle

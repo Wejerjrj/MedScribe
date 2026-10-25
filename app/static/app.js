@@ -703,7 +703,7 @@ async function route() {
   // médecin) et Jarvis caché, car il n'a pas accès aux archives.
   if (stage.couleurs) appliquerCouleurs(stage.couleurs, false);
   document.body.classList.toggle("en-archives", kind === "archives");
-  if (kind !== "archives") Object.assign(zikaronEtat, { echanges: [], resultats: [] }); // effacée hors des archives
+  if (kind !== "archives") Object.assign(zikaronEtat, { echanges: [], resultats: [], ouvert: false }); // effacée hors des archives
   activePatient = active;
   releaseMic = stage.releaseMic || (() => {});
   main.replaceChildren(...stage.childNodes);
@@ -2895,7 +2895,7 @@ async function viewArchives(main, sous, id) {
   main.append(h("div", { class: "bandeau-archives", role: "note" },
     h("span", {}, "🗄️ " + tr("archives.lecture_seule")),
     h("button", { class: "btn ghost small", type: "button", onclick: () => { location.hash = "#/"; } },
-      tr("archives.quitter"))));
+      tr("archives.quitter"))), robotZikaron());
   if (sous === "p") await archivePatient(main, +id);
   else if (sous === "c") await viewConsultation(main, +id, false, true);
   else {
@@ -2927,10 +2927,15 @@ async function viewArchives(main, sous, id) {
     const listeC = h("ul", { class: "clist" }, consultations);
     const videP = h("p", { class: "who" }, tr("archives.aucun_patient"));
     const videC = h("p", { class: "who" }, tr("archives.aucune_consultation"));
-    const filtre = h("input", { type: "search", id: "archives-filtre", maxLength: 100,
+    const filtre = h("input", { type: "search", id: "archives-filtre", maxLength: 100, autocomplete: "off",
       placeholder: tr("archives.filtrer"), "aria-label": tr("archives.filtrer") });
+    const resultats = h("div", { hidden: true },
+      h("section", { class: "panel" }, h("h3", {}, tr("archives.patients", { n: patients.length })), listeP, videP),
+      h("section", { class: "panel" }, h("h3", {}, tr("archives.consultations", { n: consultations.length })), listeC,
+        videC));
     const filtrer = () => {
       const mots = simple(filtre.value).split(/\s+/).filter(Boolean);
+      resultats.hidden = !mots.length; // la liste des archives ne s'affiche qu'une fois quelque chose tapé
       for (const [lignes, vide, aucun] of [[patients, videP, tr("archives.aucun_patient")], [consultations, videC,
         tr("archives.aucune_consultation")]]) {
         lignes.forEach((li) => { li.hidden = !mots.every((m) => li.dataset.cherche.includes(m)); });
@@ -2939,12 +2944,10 @@ async function viewArchives(main, sous, id) {
       }
     };
     filtre.addEventListener("input", filtrer);
-    main.append(enTete(tr("archives.titre"), tr("archives.sous_titre")), panneauZikaron(),
-      h("div", { class: "panel" }, filtre),
-      h("section", { class: "panel" }, h("h3", {}, tr("archives.patients", { n: patients.length })), listeP, videP),
-      h("section", { class: "panel" }, h("h3", {}, tr("archives.consultations", { n: consultations.length })), listeC,
-        videC),
-      panneauExport(a.patients, msg), msg);
+    main.append(enTete(tr("archives.titre"), tr("archives.sous_titre")),
+      h("section", { class: "panel bienvenue-archives" }, h("h3", {}, "👋 " + tr("archives.bienvenue")),
+        h("p", { class: "who" }, tr("archives.bienvenue_aide")), filtre),
+      resultats, panneauExport(a.patients, msg), msg);
     filtrer();
   }
   main.couleurs = await couleurs;
@@ -2953,11 +2956,27 @@ async function viewArchives(main, sous, id) {
 // Zikaron (étape 12.14) : l'agent des archives, en haut de leur accueil. Il cherche, lit et ouvre ; pour restaurer, il
 // propose et seul le clic « Confirmer » du médecin appelle la route habituelle. La conversation survit à la navigation
 // dans les archives et s'efface quand on les quitte (`route()`).
-const zikaronEtat = { echanges: [], resultats: [] };
+const zikaronEtat = { echanges: [], resultats: [], ouvert: false };
 const NOTES_ZIKARON = {
   restaure: (element) => `Restauration de « ${element} » confirmée par le médecin : sorti des archives.`,
   conserve: (element) => `Restauration de « ${element} » refusée par le médecin : resté aux archives.`,
 };
+
+// Zikaron (étape 16.3) : robot flottant en bas à droite de toutes les pages des archives, tête différente de Jarvis et
+// aucun lien avec lui. Un clic ouvre / ferme sa fenêtre ; l'état ouvert survit à la navigation entre les archives.
+function robotZikaron() {
+  const fenetre = h("div", { class: "zikaron-fenetre", role: "dialog", "aria-label": tr("zikaron.titre"),
+    hidden: !zikaronEtat.ouvert }, panneauZikaron());
+  const robot = h("button", { type: "button", class: "zikaron-fab", "aria-label": tr("zikaron.robot_ouvrir"),
+    "aria-expanded": String(zikaronEtat.ouvert) }, "👾");
+  robot.addEventListener("click", () => {
+    zikaronEtat.ouvert = fenetre.hidden;
+    fenetre.hidden = !zikaronEtat.ouvert;
+    robot.setAttribute("aria-expanded", String(zikaronEtat.ouvert));
+    if (zikaronEtat.ouvert) fenetre.querySelector("input").focus();
+  });
+  return h("div", { class: "zikaron-robot" }, fenetre, robot);
+}
 
 function panneauZikaron() {
   const fil = h("div", { class: "zikaron-fil", role: "log", "aria-live": "polite" });

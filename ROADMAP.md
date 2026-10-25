@@ -8,7 +8,8 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
   en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Prochaine étape** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
+- **Phase 16 (nouvelles demandes)** : 16.3 faite ; prochaine étape conseillée **16.4** (🤖 Sonnet, Jarvis propose la suite), puis Opus : 16.1, 16.2, 16.5, 16.7.
+- **Prochaine étape (sécurité)** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
 - **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
 - **En attente de toi** : la liste ✋ plus bas, et les choix faits pour toi (24/10 et nuit du 20/10) à confirmer.
@@ -109,9 +110,12 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   médecin qui arrive avec un ancien logiciel (import) et qui part (export complet, lisible ailleurs) ; ce qui existe déjà
   (`/patients/{id}/export`, JSON d'UN patient) ne suffit pas ; étude écrite, choix à deux, AUCUN code avant ton accord.
 - [ ] **16.2 Exemples, import et export complet** 🤖 Opus : réalisation du choix de 16.1 (tests d'abord).
-- [ ] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet (demande n° 6) : bloc retiré de l'accueil des Archives ; robot à tête différente
-  de Jarvis, en bas à droite, sans aucun lien avec lui ; liste des archives cachée ; recherche d'un patient archivé →
-  son dossier et ses consultations effacées.
+- [x] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet (demande n° 6) : FAIT le 25/10. Accueil des Archives : « Bienvenue dans les
+  archives ! » + une recherche manuelle (nom, motif, date) ; la liste (patients, consultations) n'apparaît qu'une fois
+  quelque chose tapé. Zikaron = robot 👾 flottant en bas (fin de ligne, donc miroir en hébreu / arabe) sur toutes les pages
+  des archives, sans lien avec Jarvis (classes `zikaron-*`) ; fenêtre ouverte au clic, conversation gardée dans les
+  archives, effacée en les quittant. Textes dans les 6 langues (sans « droite / gauche »). Limite : « consultations effacées »
+  de la ROADMAP lu comme « conversation effacée à la sortie » (déjà le cas) ; la tête 👾 est un simple emoji, changeable.
 - [ ] **16.4 Jarvis propose la suite** 🤖 Sonnet (demande n° 4) : à la fin d'une action, il propose une ou deux suites utiles (« voulez-vous que je
   vérifie… ? ») ; évals Haiku d'abord, coût annoncé.
 - [ ] **16.5 Boîte de messagerie du médecin + IA qui trie ses e-mails** 🤖 Opus (demande n° 1, énorme) : à découper après tes réponses

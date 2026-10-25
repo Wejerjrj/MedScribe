@@ -990,7 +990,6 @@
   "envoi.revoque_fait": "Lien révoqué.",
   "envoi.genre_reponse": "Réponse",
   "envoi.genre_confirmation_rdv": "Confirmation de rendez-vous",
-  "envoi.genre_rappel_rdv": "Rappel de rendez-vous",
   "envoi.genre_document": "Lien vers un document",
   "serveur.prise_rdv_duree": "Durée d'un créneau : 10, 15, 20, 30, 45 ou 60 minutes.",
   "serveur.prise_rdv_horaires": "Heures d'ouverture invalides : de 00:00 à 23:59, début avant la fin, 4 plages au plus par jour, sans chevauchement.",
@@ -1081,5 +1080,7 @@
   "rdvpub.annule": "C'est fait : le cabinet est prévenu. Merci d'avoir libéré la place.",
   "rdvpub.annulation_inconnue": "Ce rendez-vous n'existe plus (déjà annulé ?). Contactez le cabinet si besoin.",
   "rdvpub.trop_tard": "Il est trop tard pour annuler en ligne : contactez le cabinet.",
-  "rdvpub.trop_tard_tel": "Il est trop tard pour annuler en ligne : appelez le cabinet au {telephone}."
+  "rdvpub.trop_tard_tel": "Il est trop tard pour annuler en ligne : appelez le cabinet au {telephone}.",
+  "rdv.en_ligne": "en ligne",
+  "rdv.en_ligne_aide": "Pris par le patient sur votre page de rendez-vous en ligne (identité non vérifiée : seul son numéro l'est)."
 }

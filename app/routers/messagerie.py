@@ -119,12 +119,18 @@ def _detail(db: Session, doctor: Doctor, c: Courriel) -> CourrielDetail:
         "reponses": [_resume(r) for r in reponses]})
 
 
+# E-mails partis tout seuls (rappels, codes et confirmations de la page de rendez-vous) : gardés (preuve, export), jamais
+# montrés : « tout se passe en arrière-plan, le site ne doit rien voir » (propriétaire, étape 12.2, pour les rappels).
+AUTOMATIQUES = ("rappel_rdv", "rdv_en_ligne")
+
+
 def _dossier(dossier: str) -> tuple:
     recus = (Courriel.sens == "recu", Courriel.indesirable.is_(False))
     return {"recus": recus, "non_lus": (*recus, Courriel.lu_le.is_(None)),
             "patients": (*recus, Courriel.patient_id.is_not(None)), "inconnus": (*recus, Courriel.patient_id.is_(None)),
             "indesirables": (Courriel.sens == "recu", Courriel.indesirable.is_(True)),
-            "envoyes": (Courriel.sens == "envoye",)}[dossier]
+            "envoyes": (Courriel.sens == "envoye",
+                        or_(Courriel.genre.is_(None), Courriel.genre.not_in(AUTOMATIQUES)))}[dossier]
 
 
 def _compter(db: Session, doctor: Doctor, *conditions) -> int:

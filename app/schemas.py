@@ -569,7 +569,9 @@ class RdvOut(BaseModel):
     motif: str | None
     # Pris par le patient sur la page publique (16.7c) : ses coordonnées, pour le joindre ou lui créer un dossier.
     en_ligne: bool = False
-    contact_telephone: str | None = None
+    contact_telephone: str | None = None  # forme lisible (« +972 54-412-3456 »)
+    contact_telephone_e164: str | None = None
+    contact_telephone_infos: dict | None = None  # pour pré-remplir le dossier (même forme que PatientOut)
     contact_email: str | None = None
 
 

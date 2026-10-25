@@ -66,7 +66,8 @@ def rdv_out(r: RendezVous, fuseau: ZoneInfo = FUSEAU) -> RdvOut:
     nom = f"{r.patient.prenom} {r.patient.nom.upper()}" if r.patient else r.nom_libre
     return RdvOut(id=r.id, debut=debut, fin=debut + timedelta(minutes=r.duree_minutes), duree_minutes=r.duree_minutes,
                   patient_id=r.patient_id, patient=nom, motif=r.motif, en_ligne=r.source == "en_ligne",
-                  contact_telephone=telephones.affiche(r.contact_telephone), contact_email=r.contact_email)
+                  contact_telephone=telephones.affiche(r.contact_telephone), contact_telephone_e164=r.contact_telephone,
+                  contact_telephone_infos=telephones.decrire(r.contact_telephone), contact_email=r.contact_email)
 
 
 def _visibles(doctor_id: int):

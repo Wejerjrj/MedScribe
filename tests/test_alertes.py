@@ -173,4 +173,12 @@ def test_mail_alerts_are_documented_in_the_incident_procedure():
 
     for nom in ("incident_fr.md", "incident_he.md"):
         texte = (Path(__file__).parent.parent / "docs" / "securite" / nom).read_text(encoding="utf-8")
-        assert all(f"`{t}`" in texte for t in ("rafale_courriels", "envois_massifs", "essais_liens")), nom
+        assert all(f"`{t}`" in texte for t in ("rafale_courriels", "envois_massifs", "essais_liens",
+                                               "rafale_demandes_rdv")), nom
+
+
+def test_a_burst_of_booking_requests_is_detected(client):
+    """16.7d : 30 demandes de code en 15 min sur la page d'un médecin (inondation, créneaux bloqués)."""
+    ajouter(35, action="prise_rdv_demande", entity="demande_rdv")
+    (alerte,) = detecter()
+    assert alerte["type"] == "rafale_demandes_rdv" and alerte["medecin"] == 1 and alerte["nombre"] == 35

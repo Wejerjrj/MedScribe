@@ -990,7 +990,6 @@
   "envoi.revoque_fait": "Link revoked.",
   "envoi.genre_reponse": "Reply",
   "envoi.genre_confirmation_rdv": "Appointment confirmation",
-  "envoi.genre_rappel_rdv": "Appointment reminder",
   "envoi.genre_document": "Link to a document",
   "serveur.prise_rdv_duree": "Slot length: 10, 15, 20, 30, 45 or 60 minutes.",
   "serveur.prise_rdv_horaires": "Invalid opening hours: from 00:00 to 23:59, start before end, at most 4 ranges a day, no overlap.",
@@ -1081,5 +1080,7 @@
   "rdvpub.annule": "Done: the practice has been informed. Thank you for freeing the slot.",
   "rdvpub.annulation_inconnue": "This appointment no longer exists (already cancelled?). Contact the practice if needed.",
   "rdvpub.trop_tard": "It is too late to cancel online: please contact the practice.",
-  "rdvpub.trop_tard_tel": "It is too late to cancel online: please call the practice on {telephone}."
+  "rdvpub.trop_tard_tel": "It is too late to cancel online: please call the practice on {telephone}.",
+  "rdv.en_ligne": "online",
+  "rdv.en_ligne_aide": "Booked by the patient on your online booking page (identity not verified: only the phone number is)."
 }

@@ -997,7 +997,6 @@
   "envoi.revoque_fait": "הקישור בוטל.",
   "envoi.genre_reponse": "תשובה",
   "envoi.genre_confirmation_rdv": "אישור תור",
-  "envoi.genre_rappel_rdv": "תזכורת לתור",
   "envoi.genre_document": "קישור למסמך",
   "serveur.prise_rdv_duree": "משך משבצת: 10, 15, 20, 30, 45 או 60 דקות.",
   "serveur.prise_rdv_horaires": "שעות פעילות לא תקינות: בין 00:00 ל-23:59, התחלה לפני הסיום, עד 4 טווחים ביום, ללא חפיפה.",
@@ -1088,5 +1087,7 @@
   "rdvpub.annule": "בוצע: המרפאה עודכנה. תודה שפיניתם את המקום.",
   "rdvpub.annulation_inconnue": "התור הזה כבר אינו קיים (אולי בוטל?). פנו למרפאה במקרה הצורך.",
   "rdvpub.trop_tard": "מאוחר מדי לבטל באינטרנט: נא לפנות למרפאה.",
-  "rdvpub.trop_tard_tel": "מאוחר מדי לבטל באינטרנט: נא להתקשר למרפאה {telephone}."
+  "rdvpub.trop_tard_tel": "מאוחר מדי לבטל באינטרנט: נא להתקשר למרפאה {telephone}.",
+  "rdv.en_ligne": "באינטרנט",
+  "rdv.en_ligne_aide": "נקבע על ידי המטופל בדף זימון התורים המקוון שלך (הזהות לא אומתה: רק מספר הטלפון)."
 }

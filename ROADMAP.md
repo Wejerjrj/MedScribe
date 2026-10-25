@@ -46,6 +46,10 @@ Tes consignes (26/10 au soir) : enchaîner toutes les étapes, une par une, sur 
   et 16 h–19 h ; créneaux de 20 min, jusqu'à 21 jours, au moins 2 h avant ; le patient donne prénom, nom, portable, e-mail
   facultatif et **aucun motif** ; un **code à 6 chiffres** (SMS ou e-mail) prouve que le numéro est le sien ; le rendez-vous
   arrive dans ton agenda marqué « pris en ligne », jamais rattaché seul à un dossier.
+- 16.7d : les e-mails **automatiques** (rappels, codes et confirmations de la page de rendez-vous) sont gardés mais **pas
+  montrés** dans « Envoyés » (ta règle du 15/10 : « tout se passe en arrière-plan ») ; un dossier créé depuis un rendez-vous
+  pris en ligne est pré-rempli (nom, portable, e-mail) mais les **accords SMS / e-mail ne sont pas cochés** (le patient n'a
+  accepté que pour ce rendez-vous) ; alerte à 30 demandes en 15 min sur une page.
 - Défaut trouvé et corrigé (tests seulement) : des tests de la messagerie échouaient au hasard sous Windows (deux e-mails de
   test reçus dans la même milliseconde avaient le même identifiant) ; l'application, elle, était juste.
 
@@ -183,7 +187,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     Microsoft, texte des e-mails envoyé à Anthropic) ; étude à écrire ensuite. Messagerie entre médecins : plus tard.
   - ✔️ **PDF au patient : lien sécurisé** (ta réponse du 25/10 : « ce que tu recommandes est bien ») : ת״ז demandée, 5 essais,
     14 jours, révocable, ouvertures au journal ; la page publique servira aussi à 16.7.
-- [ ] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix) : lien partageable, créneaux libres de l'agenda,
+- [x] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix ; FAITE le 27/10, nuit, sauf l'essai avec un vrai SMS : ✋ fournisseur) : lien partageable, créneaux libres de l'agenda,
   confirmation par e-mail / SMS, anti-abus. Découpée le 26/10 (nuit ; choix recommandés pris pour toi, voir « Nuit du 26 au 27/10 ») :
   - [x] **16.7a Réglages** 🤖 Opus (fait le 27/10, nuit ; `app/prise_rdv.py`, Réglages → « Prise de rendez-vous en ligne », migration `c3e4a5b6d7f8`, 21 tests) : page activée ou non, lien public au hasard (changeable : un lien qui a fuité se remplace),
     heures d'ouverture par jour (défaut dim.–jeu. 8 h–13 h et 16 h–19 h), durée d'un créneau, jusqu'à quand, délai minimum ;
@@ -194,7 +198,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     publique) ; code à 6 chiffres par SMS ou e-mail (en démo : affiché à l'écran), créneau tenu 10 min, 5 essais ; limites par
     adresse IP et par téléphone ; rendez-vous « pris en ligne » (jamais rattaché seul à un dossier) ; confirmation au patient
     avec un lien d'annulation ; page publique en 6 langues.
-  - [ ] **16.7d Écrans du médecin et revue** 🤖 Opus : rendez-vous « pris en ligne » marqués dans l'agenda et l'accueil, rattacher
+  - [x] **16.7d Écrans du médecin et revue** 🤖 Opus (fait le 27/10, nuit ; badge « en ligne », coordonnées, dossier pré-rempli ; alerte `rafale_demandes_rdv` ; carte des données R18) : rendez-vous « pris en ligne » marqués dans l'agenda et l'accueil, rattacher
     à un dossier ; aperçu ; revue de sécurité ; carte des données.
 - [ ] **16.8 Défaut de l'aperçu : notes de l'écoute en direct** 🤖 Opus : l'étape `ecoute_notes` de `tools.apercu_ui` échoue
   à toutes les largeurs depuis 16.2 (notes en direct jamais affichées après « Reprendre » dans la démo) ; trouver si c'est

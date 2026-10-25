@@ -169,8 +169,9 @@ function annonceEnvoi(envoi, texteEnvoye) {
 }
 const etatEnvoi = (envoi) => ({ simule: tr("messagerie.simulee"), envoye: tr("envoi.etat_envoye"),
   echec: tr("envoi.etat_echec") })[envoi] || "";
+// Les e-mails automatiques (rappels, page de rendez-vous) ne sont jamais montrés (étape 12.2) : pas de libellé ici.
 const genreEnvoi = (genre) => ({ reponse: tr("envoi.genre_reponse"), confirmation_rdv: tr("envoi.genre_confirmation_rdv"),
-  rappel_rdv: tr("envoi.genre_rappel_rdv"), document: tr("envoi.genre_document") })[genre] || "";
+  document: tr("envoi.genre_document") })[genre] || "";
 
 // Ce que Jarvis vient d'écrire clignote quelques secondes (couleur d'avertissement du thème : lisible en mode sombre).
 function surligner(el) {
@@ -821,6 +822,7 @@ async function viewAccueil(main) {
       enCours(r) && h("span", { class: "badge en-cours" }, tr("accueil.en_cours")),
       r === suivant && h("span", { class: "badge suivant" }, dansCombien(new Date(r.debut).getTime() - maintenant)),
       r.patient_id == null && h("span", { class: "badge" }, tr("rdv.nouveau_patient")),
+      r.en_ligne && h("span", { class: "badge en-ligne", title: tr("rdv.en_ligne_aide") }, "🌐 " + tr("rdv.en_ligne")),
     ];
     const nom = r.patient.split(" ");
     return h("li", { class: "frise-item" + (enCours(r) ? " actif" : "") },
@@ -926,7 +928,8 @@ async function viewAgenda(main) {
     h("button", { class: "j-patient", type: "button", title: r.patient_id ? tr("commun.ouvrir_dossier") : tr("commun.modifier"),
       onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
       h("strong", {}, isoler(r.patient)), h("span", {}, r.motif ? isoler(r.motif) : tr("accueil.sans_motif")),
-      r.patient_id == null ? h("span", { class: "badge" }, tr("rdv.nouveau_patient")) : null),
+      r.patient_id == null ? h("span", { class: "badge" }, tr("rdv.nouveau_patient")) : null,
+      r.en_ligne ? h("span", { class: "badge en-ligne", title: tr("rdv.en_ligne_aide") }, "🌐 " + tr("rdv.en_ligne")) : null),
     h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(r) }, tr("commun.modifier")));
 
   main.append(
@@ -1039,6 +1042,10 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
     : [h("button", { class: "btn small", type: "button", onclick: () => { rdvARattacher = rdv; location.hash = "#/new"; } },
         tr("rdv.creer_dossier")),
        h("span", { class: "who" }, tr("rdv.ou_decocher"))]),
+  // Étape 16.7d : pris par le patient sur la page publique : ses coordonnées, pour le joindre.
+  rdv && rdv.en_ligne && h("p", { class: "note-rdv", role: "note" }, "🌐 " + tr("rdv.en_ligne_aide"),
+    rdv.contact_telephone ? [h("br"), "📞 ", h("bdi", { dir: "ltr" }, rdv.contact_telephone)] : null,
+    rdv.contact_email ? [h("br"), "✉️ ", h("bdi", { dir: "ltr" }, rdv.contact_email)] : null),
   h("div", { class: "row" }, sansDossier, h("label", { for: "rdv-nouveau", style: "margin:0" }, tr("rdv.sans_dossier"))),
   field(tr("rdv.patient"), recherche, "rdv-patient"), suggestions, puce,
   field(tr("rdv.nom_personne"), nomLibre, "rdv-nom"),
@@ -1794,8 +1801,17 @@ function nomCaisse(code) {
     leumit: tr("caisse.leumit") }[code] || code;
 }
 
+// Nouveau dossier ouvert depuis un rendez-vous pris en ligne (16.7d) : nom, prénom, téléphone et e-mail donnés par le
+// patient sur la page publique. Les accords aux SMS / e-mails ne sont PAS cochés : il n'a accepté que pour ce rendez-vous.
+function depuisRdvEnLigne(rv) {
+  if (!rv || !rv.en_ligne) return {};
+  const [prenom, ...nom] = rv.patient.split(" ");
+  return { prenom, nom: nom.join(" "), email: rv.contact_email || "", telephone: rv.contact_telephone_e164,
+    telephone_infos: rv.contact_telephone_infos };
+}
+
 function formulairePatient(main, patient) {
-  const p = patient || {};
+  const p = patient || depuisRdvEnLigne(rdvARattacher);
   const texte = (props, valeur) => h("input", { type: "text", value: valeur || "", ...props });
   const zone = (placeholder, valeur) => h("textarea", { rows: 2, maxLength: 4000, placeholder, value: valeur || "" });
   const nombre = (props, valeur) => h("input", { type: "number", inputMode: "decimal", value: valeur == null ? "" : valeur, ...props });

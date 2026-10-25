@@ -1,13 +1,15 @@
 """Détection d'incidents de sécurité (étape 14.6). Lancée toutes les 15 minutes par le worker (`detecter_incidents`).
 
-Six signaux, tirés du journal des accès (jamais de contenu médical) :
+Sept signaux, tirés du journal des accès (jamais de contenu médical) :
 - `acces_massif` : un médecin ouvre ≥ `SEUIL_ACCES` dossiers différents en 15 min (compte volé, extraction) ;
 - `connexions_echouees` : ≥ `SEUIL_ECHECS` connexions échouées en 15 min, tous comptes confondus (devinette) ;
 - `journal_altere` : la chaîne du journal (14.4a) ne se relit plus ;
 - messagerie (16.5g) : `rafale_courriels` (≥ `SEUIL_COURRIELS_RECUS` e-mails reçus ou refusés par la boîte d'un médecin),
   `envois_massifs` (≥ `SEUIL_ENVOIS` e-mails envoyés par un médecin : compte volé qui écrit en masse), `essais_liens`
   (≥ `SEUIL_ESSAIS_LIENS` ת״ז faux sur les liens vers des PDF, tous liens confondus : quelqu'un essaie d'ouvrir des
-  documents), chacun en 15 min.
+  documents), chacun en 15 min ;
+- page de rendez-vous (16.7d) : `rafale_demandes_rdv` (≥ `SEUIL_DEMANDES_RDV` demandes de code sur la page publique d'un
+  médecin en 15 min : quelqu'un inonde la page ou bloque ses créneaux).
 Une alerte = une ligne d'erreur dans les journaux (« ALERTE SÉCURITÉ »), une ligne `alerte_securite` du journal des
 accès et, si `ALERT_WEBHOOK_URL` est réglé, un message JSON (type, numéro de médecin, nombre, heure : rien d'autre).
 La même alerte n'est pas répétée avant 1 h. La procédure humaine (qui prévenir, dans quel délai) est dans
@@ -35,6 +37,7 @@ SEUIL_ECHECS = 20
 SEUIL_COURRIELS_RECUS = 100
 SEUIL_ENVOIS = 50
 SEUIL_ESSAIS_LIENS = 15
+SEUIL_DEMANDES_RDV = 30  # 16.7d : un cabinet reçoit quelques réservations par heure
 ACTIONS_RECEPTION = ("courriel_recu", "courriel_refuse")
 ACTIONS_ENVOI = ("courriel_envoye", "courriel_simule", "courriel_echec")
 SILENCE = timedelta(hours=1)
@@ -78,7 +81,7 @@ def _lever(db: Session, type_: str, medecin: int | None, nombre: int) -> dict | 
 
 
 def detecter(db: Session) -> list[dict]:
-    """Cherche les six signaux et renvoie les alertes NOUVELLES (déjà journalisées et envoyées)."""
+    """Cherche les sept signaux et renvoie les alertes NOUVELLES (déjà journalisées et envoyées)."""
     depuis = _date(db, datetime.now(UTC) - FENETRE)
     nouvelles = []
     lus: dict[int, set] = {}
@@ -94,7 +97,8 @@ def detecter(db: Session) -> list[dict]:
     if echecs >= SEUIL_ECHECS and (a := _lever(db, "connexions_echouees", None, echecs)):
         nouvelles.append(a)
     for type_, actions, seuil in (("rafale_courriels", ACTIONS_RECEPTION, SEUIL_COURRIELS_RECUS),
-                                  ("envois_massifs", ACTIONS_ENVOI, SEUIL_ENVOIS)):
+                                  ("envois_massifs", ACTIONS_ENVOI, SEUIL_ENVOIS),
+                                  ("rafale_demandes_rdv", ("prise_rdv_demande",), SEUIL_DEMANDES_RDV)):
         for medecin, nombre in db.execute(
                 select(AuditLog.doctor_id, func.count()).where(AuditLog.action.in_(actions), AuditLog.created_at > depuis,
                                                                AuditLog.doctor_id.is_not(None))

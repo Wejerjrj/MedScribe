@@ -657,3 +657,4 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .prise-rdv-plage input[type=time] { width: auto; }
 .prise-rdv-lien input { flex: 1 1 18rem; min-width: 0; }
 @media (max-width: 520px) { .prise-rdv-jour { grid-template-columns: 1fr; } }
+.badge.en-ligne { background: var(--accent-doux); border-color: transparent; color: var(--accent); font-weight: 600; }

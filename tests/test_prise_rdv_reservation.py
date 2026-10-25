@@ -114,6 +114,8 @@ def test_the_appointment_appears_in_the_doctor_calendar_marked_online(client, au
     reserver(client, lien)
     (r,) = client.get("/api/rdv", params={"debut": "2026-10-22", "fin": "2026-10-23"}, headers=auth).json()
     assert r["patient"] == "Dana Cohen" and r["en_ligne"] is True and r["contact_telephone"] == "+972 54-412-3456"
+    assert r["contact_telephone_e164"] == "+972544123456" and r["contact_telephone_infos"]["pays"] == "IL"
+    assert r["motif"] is None  # rien de médical n'a été demandé
 
 
 def test_booking_by_email_comes_from_the_doctor_box_and_never_keeps_the_code(client, auth, lien):

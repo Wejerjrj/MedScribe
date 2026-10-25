@@ -15,6 +15,7 @@ canal que le propriétaire lit sur son téléphone) :
 | `rafale_courriels` | la boîte MedScribe d'un médecin a reçu 100 e-mails ou plus (gardés ou refusés) en 15 min (16.5g) | inondation : les limites refusent déjà le surplus ; repérer l'expéditeur (écran « Messagerie », journal) et le faire bloquer chez le fournisseur d'e-mails |
 | `envois_massifs` | un médecin a envoyé 50 e-mails ou plus en 15 min (16.5g) | compte peut-être volé (pourriel, fuite par e-mail) : appeler le médecin ; si ce n'est pas lui, fermer ses sessions (changer son mot de passe) |
 | `essais_liens` | 15 numéros d'identité faux ou plus en 15 min sur les liens vers des PDF, tous liens confondus (16.5g) | quelqu'un essaie d'ouvrir des documents : chaque lien se bloque après 5 essais ; regarder quels liens (journal des accès, action `lien_echec`) et prévenir les médecins concernés |
+| `rafale_demandes_rdv` | 30 demandes de rendez-vous ou plus en 15 min sur la page publique d'un médecin (16.7d) | quelqu'un inonde la page ou bloque les créneaux : les limites par téléphone et par adresse IP freinent déjà ; si cela dure, éteindre la page ou changer son lien (Réglages) et prévenir le médecin |
 
 Autres signes : un médecin dit avoir vu un patient qui n'est pas le sien, un poste volé, un e-mail suspect, une panne
 qu'on ne s'explique pas. Dans le doute, traiter comme un incident.

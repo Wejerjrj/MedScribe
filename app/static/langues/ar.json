@@ -1018,7 +1018,6 @@
   "envoi.revoque_fait": "تم إلغاء الرابط.",
   "envoi.genre_reponse": "رد",
   "envoi.genre_confirmation_rdv": "تأكيد موعد",
-  "envoi.genre_rappel_rdv": "تذكير بموعد",
   "envoi.genre_document": "رابط إلى مستند",
   "serveur.prise_rdv_duree": "مدة الموعد: 10 أو 15 أو 20 أو 30 أو 45 أو 60 دقيقة.",
   "serveur.prise_rdv_horaires": "ساعات عمل غير صالحة: من 00:00 إلى 23:59، البداية قبل النهاية، 4 فترات كحد أقصى في اليوم، بلا تداخل.",
@@ -1109,5 +1108,7 @@
   "rdvpub.annule": "تم: أُبلغت العيادة. شكرًا لإتاحة المكان.",
   "rdvpub.annulation_inconnue": "هذا الموعد لم يعد موجودًا (ربما أُلغي؟). اتصل بالعيادة عند الحاجة.",
   "rdvpub.trop_tard": "فات أوان الإلغاء عبر الإنترنت: اتصل بالعيادة.",
-  "rdvpub.trop_tard_tel": "فات أوان الإلغاء عبر الإنترنت: اتصل بالعيادة على {telephone}."
+  "rdvpub.trop_tard_tel": "فات أوان الإلغاء عبر الإنترنت: اتصل بالعيادة على {telephone}.",
+  "rdv.en_ligne": "عبر الإنترنت",
+  "rdv.en_ligne_aide": "حجزه المريض على صفحة الحجز الخاصة بك (الهوية غير مؤكدة: الرقم فقط)."
 }

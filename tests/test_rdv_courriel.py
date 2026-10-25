@@ -169,3 +169,15 @@ def test_failed_email_reminder_is_retried_next_hour(client, auth, boite, monkeyp
     (msg,) = FauxSMTP.remis
     assert msg["Auto-Submitted"] == "auto-generated"  # les répondeurs automatiques ne répondent pas
     assert [c.envoi for c in envoyes()] == ["echec", "envoye"]
+
+
+def test_automatic_reminders_are_kept_but_never_shown(client, auth, boite):
+    """Étape 12.2 (propriétaire) : « tout se passe en arrière-plan, le site ne doit rien voir » : le rappel par e-mail est
+    gardé (preuve, export) mais n'apparaît pas dans « Envoyés » ; une confirmation demandée par le médecin, si."""
+    p = creer_patient(client, auth)
+    rid = creer_rdv(client, auth, DEMAIN_10H, p["id"])
+    lancer()
+    confirmer(client, auth, rid)
+    assert [c.genre for c in envoyes()] == ["rappel_rdv", "confirmation_rdv"]
+    liste = client.get("/api/messagerie", params={"dossier": "envoyes"}, headers=auth).json()["courriels"]
+    assert [c["genre"] for c in liste] == ["confirmation_rdv"]

@@ -99,6 +99,11 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   de Jarvis, en bas à droite, aucun lien avec lui) ; Zikaron peut toujours proposer une restauration (confirmée d'un clic) ;
   la liste des archives ne s'affiche plus.
 - Jarvis (16.4) : propose la suite seulement quand c'est vraiment utile.
+- Messagerie : rendez-vous / PDF des patients par **e-mail d'abord** ; **page de prise de rendez-vous partageable (créneaux libres de
+  l'agenda) = étape 16.7, voulue « à tout prix »** (après 16.5). Jarvis **peut** retrouver et résumer les messages de la boîte
+  MedScribe quand le médecin le lui demande (« montre-moi les messages de Mme Cohen ») : il est voulu « tout-puissant ».
+- Réglage de Claude (demande du 26/10) : étapes Sonnet (16.3, 16.4) en **effort medium** (high seulement si bloqué) ; étapes Opus
+  (16.1, 16.2, 16.5, 16.7) en **effort high**.
 - Ordre : au choix de Claude : d'abord les étapes Sonnet (16.3, 16.4), puis Opus (16.1, 16.2, 16.5).
 - [ ] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus (ta demande n° 3, « décisive » : on avance doucement) : options pour un
   médecin qui arrive avec un ancien logiciel (import) et qui part (export complet, lisible ailleurs) ; ce qui existe déjà
@@ -111,6 +116,8 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   vérifie… ? ») ; évals Haiku d'abord, coût annoncé.
 - [ ] **16.5 Boîte de messagerie du médecin + IA qui trie ses e-mails** 🤖 Opus (demande n° 1, énorme) : à découper après tes réponses
   (lecture de la vraie boîte e-mail du médecin = gros sujet de sécurité et de loi ; messagerie entre médecins plus tard).
+- [ ] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix) : lien partageable, créneaux libres de l'agenda,
+  confirmation par e-mail / SMS, anti-abus ; à détailler après 16.5.
 - [ ] **16.6 Vérifications** 🤖 Sonnet (demande n° 5) : 5a faite le 26/10 (registre du ministère de la Santé israélien, 10 941 noms, du 21/10) ;
   5b = liste des changements de sécurité envoyée dans le chat.
 

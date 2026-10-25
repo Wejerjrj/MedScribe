@@ -3342,3 +3342,28 @@ prestataire qui la garde (מחזיק) ; Anthropic, l'hébergeur, les fournisseur
   politique de confidentialité ; décrivent ce que le code fait vraiment (chiffrement, journal scellé 7 ans, audio effacé,
   sous-traitants) ; tous les points juridiques et commerciaux sont des « [ ] » pour l'avocat. ✋ **À toi** : avocat,
   prix, société, niveau de service. Pas encore dans l'application (acceptation à l'inscription) : après l'avocat.
+
+## Archivé le 25/10/2026 : étapes 16.1 à 16.4 (texte complet)
+- [x] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus : FAIT le 25/10 → `docs/etude_import_export.md`. **Décisions de Claude (toi endormi, à
+  confirmer)** : sortie = ZIP du cabinet (PDF par consultation + `donnees.json` + `patients.csv`) ; entrée = 3 portes (ZIP
+  MedScribe, CSV/Excel de patients avec aperçu, PDF via « documents reçus ») ; pas d'IA sur les anciens dossiers (avocat).
+  Recherche web : aucun classement fiable des logiciels israéliens trouvé (je ne l'invente pas).
+- [x] **16.2 Exemples, import et export complet** 🤖 Opus : FAIT le 25/10 en 3 sous-étapes. 16.2a export ZIP du cabinet (`GET /api/export/cabinet`,
+  `app/cabinet_export.py` : donnees.json versionné + patients.csv anti-formule + un PDF par consultation validée) ; 16.2b import CSV de patients (`app/import_patients.py` :
+  aperçu sans écriture, titres FR/EN/HE, UTF-8 ou Windows-1255, doublons, colonnes et valeurs sans place montrées, fichier exemple) ; 16.2c import d'un export
+  MedScribe (`app/import_cabinet.py` : ZIP ou JSON, tout revérifié, patient abîmé ignoré en entier avec sa raison, tout ou rien, ids du fichier jamais crus).
+  Écran : Réglages → « Mes données ». Limites : pas de .xlsx (CSV), messages SMS non importés (signalés), rendez-vous / tâches SANS patient absents de l'export,
+  consultations archivées à part reviennent actives, pas d'alerte de sécurité propre à l'export de masse. L'aperçu a révélé et fait corriger un vrai bug
+  (consultations « manuel » rejetées). Étape `ecoute_notes` de l'outil d'aperçu en échec à toutes les largeurs : écoute en direct, non touchée ici (non vérifié sur l'ancien code).
+- [x] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet (demande n° 6) : FAIT le 25/10. Accueil des Archives : « Bienvenue dans les
+  archives ! » + une recherche manuelle (nom, motif, date) ; la liste (patients, consultations) n'apparaît qu'une fois
+  quelque chose tapé. Zikaron = robot 👾 flottant en bas (fin de ligne, donc miroir en hébreu / arabe) sur toutes les pages
+  des archives, sans lien avec Jarvis (classes `zikaron-*`) ; fenêtre ouverte au clic, conversation gardée dans les
+  archives, effacée en les quittant. Textes dans les 6 langues (sans « droite / gauche »). Limite : « consultations effacées »
+  de la ROADMAP lu comme « conversation effacée à la sortie » (déjà le cas) ; la tête 👾 est un simple emoji, changeable.
+- [x] **16.4 Jarvis propose la suite** 🤖 Sonnet (demande n° 4) : FAIT le 25/10 (fait sous Opus, nuit). Règle 16 de `JARVIS_REGLES` (fixe, cache
+  intact) : après une action réussie, UNE suite utile (deux au plus) en question finale, jamais exécutée sans accord, rien
+  après une ouverture de page / un refus / une question ; exemples dans la règle (tâche de suivi des examens, rappel de
+  rendez-vous…). 3 scénarios d'éval (`suite-proposee`, `suite-inutile`, `suite-non-faite`) : Haiku 100 % (×3), Opus 100 %.
+  Éval complète Haiku : 96 % ; les 3 échecs (`rdv-annuler`, `message-russe-document-compte-hebreu`, `israel-marque-hebreu`)
+  échouent aussi SANS la règle (faiblesse de Haiku) ; `israel-marque-hebreu` repasse à 100 % sur Opus. Coût évals ≈ 0,15 $.

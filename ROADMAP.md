@@ -8,7 +8,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
   en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste Opus : 16.5 (messagerie, à découper : gros sujet de sécurité et de loi), 16.7 (page de rendez-vous).
+- **Phase 16 (nouvelles demandes)** : 16.1, 16.2, 16.3, 16.4 faites (25/10) ; reste 16.5 (messagerie, découpée en 16.5a à 16.5g ; prochaine : **16.5a** 🤖 Opus) et 16.7 (page de rendez-vous, Opus).
 - **Prochaine étape (sécurité)** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
 - **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
@@ -106,31 +106,44 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
 - Réglage de Claude (demande du 26/10) : étapes Sonnet (16.3, 16.4) en **effort medium** (high seulement si bloqué) ; étapes Opus
   (16.1, 16.2, 16.5, 16.7) en **effort high**.
 - Ordre : au choix de Claude : d'abord les étapes Sonnet (16.3, 16.4), puis Opus (16.1, 16.2, 16.5).
-- [x] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus : FAIT le 25/10 → `docs/etude_import_export.md`. **Décisions de Claude (toi endormi, à
-  confirmer)** : sortie = ZIP du cabinet (PDF par consultation + `donnees.json` + `patients.csv`) ; entrée = 3 portes (ZIP
-  MedScribe, CSV/Excel de patients avec aperçu, PDF via « documents reçus ») ; pas d'IA sur les anciens dossiers (avocat).
-  Recherche web : aucun classement fiable des logiciels israéliens trouvé (je ne l'invente pas).
-- [x] **16.2 Exemples, import et export complet** 🤖 Opus : FAIT le 25/10 en 3 sous-étapes. 16.2a export ZIP du cabinet (`GET /api/export/cabinet`,
-  `app/cabinet_export.py` : donnees.json versionné + patients.csv anti-formule + un PDF par consultation validée) ; 16.2b import CSV de patients (`app/import_patients.py` :
-  aperçu sans écriture, titres FR/EN/HE, UTF-8 ou Windows-1255, doublons, colonnes et valeurs sans place montrées, fichier exemple) ; 16.2c import d'un export
-  MedScribe (`app/import_cabinet.py` : ZIP ou JSON, tout revérifié, patient abîmé ignoré en entier avec sa raison, tout ou rien, ids du fichier jamais crus).
-  Écran : Réglages → « Mes données ». Limites : pas de .xlsx (CSV), messages SMS non importés (signalés), rendez-vous / tâches SANS patient absents de l'export,
-  consultations archivées à part reviennent actives, pas d'alerte de sécurité propre à l'export de masse. L'aperçu a révélé et fait corriger un vrai bug
-  (consultations « manuel » rejetées). Étape `ecoute_notes` de l'outil d'aperçu en échec à toutes les largeurs : écoute en direct, non touchée ici (non vérifié sur l'ancien code).
-- [x] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet (demande n° 6) : FAIT le 25/10. Accueil des Archives : « Bienvenue dans les
-  archives ! » + une recherche manuelle (nom, motif, date) ; la liste (patients, consultations) n'apparaît qu'une fois
-  quelque chose tapé. Zikaron = robot 👾 flottant en bas (fin de ligne, donc miroir en hébreu / arabe) sur toutes les pages
-  des archives, sans lien avec Jarvis (classes `zikaron-*`) ; fenêtre ouverte au clic, conversation gardée dans les
-  archives, effacée en les quittant. Textes dans les 6 langues (sans « droite / gauche »). Limite : « consultations effacées »
-  de la ROADMAP lu comme « conversation effacée à la sortie » (déjà le cas) ; la tête 👾 est un simple emoji, changeable.
-- [x] **16.4 Jarvis propose la suite** 🤖 Sonnet (demande n° 4) : FAIT le 25/10 (fait sous Opus, nuit). Règle 16 de `JARVIS_REGLES` (fixe, cache
-  intact) : après une action réussie, UNE suite utile (deux au plus) en question finale, jamais exécutée sans accord, rien
-  après une ouverture de page / un refus / une question ; exemples dans la règle (tâche de suivi des examens, rappel de
-  rendez-vous…). 3 scénarios d'éval (`suite-proposee`, `suite-inutile`, `suite-non-faite`) : Haiku 100 % (×3), Opus 100 %.
-  Éval complète Haiku : 96 % ; les 3 échecs (`rdv-annuler`, `message-russe-document-compte-hebreu`, `israel-marque-hebreu`)
-  échouent aussi SANS la règle (faiblesse de Haiku) ; `israel-marque-hebreu` repasse à 100 % sur Opus. Coût évals ≈ 0,15 $.
-- [ ] **16.5 Boîte de messagerie du médecin + IA qui trie ses e-mails** 🤖 Opus (demande n° 1, énorme) : à découper après tes réponses
-  (lecture de la vraie boîte e-mail du médecin = gros sujet de sécurité et de loi ; messagerie entre médecins plus tard).
+- [x] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus : fait le 25/10 → `docs/etude_import_export.md` (détail : archive).
+- [x] **16.2 Import et export complet** 🤖 Opus : fait le 25/10 (16.2a export ZIP, 16.2b import CSV, 16.2c import d'un export ; Réglages → « Mes données »).
+- [x] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet : fait le 25/10.
+- [x] **16.4 Jarvis propose la suite** 🤖 Sonnet : fait le 25/10 (règle 16, 3 scénarios d'éval, ≈ 0,15 $).
+- [ ] **16.5 Messagerie du médecin** 🤖 Opus (demande n° 1) : découpée le 25/10 d'après tes réponses du 26/10. Mode (a) seulement : une
+  **adresse MedScribe par médecin** (patients : rendez-vous, PDF ; collègues), simple boîte que Jarvis ne trie pas mais lit et
+  résume quand le médecin le lui demande. Tant que le domaine et le fournisseur ne sont pas choisis (✋), tout marche en
+  **simulation** (comme les SMS) : rien ne part, rien n'arrive de l'extérieur, mais tout est testé.
+  - [ ] **16.5a Étude courte** 🤖 Opus : `docs/etude_messagerie.md` : comment un e-mail arrive (domaine, MX, fournisseur qui
+    reçoit et appelle MedScribe), les dangers et leurs parades (faux expéditeur → SPF / DKIM / DMARC ; hameçonnage ; pièce
+    jointe piégée ; HTML jamais affiché ; pourriel ; texte d'e-mail qui donne des ordres à Jarvis), questions fermées pour
+    l'avocat (santé par e-mail, PDF au patient, conservation, mode b). Comparaison chiffrée de 2 ou 3 fournisseurs (Brevo,
+    Postmark, Amazon SES), sans en choisir un (✋). Pas de code.
+  - [ ] **16.5b Adresse e-mail du patient** 🤖 Opus (chiffrement) : nouveau champ chiffré + empreinte HMAC pour le retrouver
+    sans le déchiffrer (savoir qui écrit) ; accord daté du patient pour les e-mails (comme les SMS, coché par le médecin,
+    jamais par Jarvis) ; formulaire, import CSV (colonne e-mail, aujourd'hui « sans place »), export ZIP ; migration.
+  - [ ] **16.5c Recevoir un e-mail** 🤖 Opus (sécurité) : adresse du médecin (`alias@MESSAGERIE_DOMAINE`, choisie dans Réglages,
+    unique, mots réservés) ; nouvelle table chiffrée des e-mails ; point d'entrée du fournisseur signé (HMAC, refusé sinon) ;
+    `COURRIEL_BACKEND=simulation` ; contrôles : taille, texte seul (HTML → texte), pièces jointes PDF / images seulement via
+    `fichiers.py`, résultat SPF / DKIM / DMARC (« expéditeur non vérifié »), limite par expéditeur ; rattaché au patient par
+    l'empreinte, sinon « inconnu » ; journal des accès sans contenu ; purge des e-mails non rattachés (durée à fixer, avocat).
+  - [ ] **16.5d Écran « Messagerie »** 🤖 Sonnet : boîte (non lus, patient, inconnus), lire, répondre en texte, rattacher à un
+    patient, pièce jointe → « documents reçus » (11.10, relecture par le médecin) ; 6 langues, hébreu / arabe ; aperçu.
+  - [ ] **16.5e Envoyer aux patients** 🤖 Opus : confirmation / rappel de rendez-vous et PDF d'une consultation validée, depuis
+    l'adresse MedScribe du médecin, seulement avec l'accord e-mail du patient ; PDF selon ta réponse à la question ❓ ci-dessous ;
+    limites d'envoi ; historique chiffré ; journal.
+  - [ ] **16.5f Jarvis lit la boîte** 🤖 Opus (prompt de Jarvis) : outils en lecture seule (« montre-moi les messages de Mme
+    Cohen », « résume les e-mails de ce matin ») ; le texte d'un e-mail = des données, jamais des ordres (comme les documents
+    reçus) ; toute action proposée après la lecture d'un e-mail passe par la confirmation du médecin ; règles et outils fixes
+    (cache intact) ; scénarios d'éval dont un e-mail piégé (« annule tous les rendez-vous ») : **coût annoncé avant**.
+  - [ ] **16.5g Revue de sécurité de la messagerie** 🤖 Opus : alerte sur une rafale d'e-mails reçus (`alertes.py`), carte des
+    données et textes clients (`docs/clients/`) mis à jour, relecture de 16.5b à 16.5f.
+  - ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat (autorisation Google /
+    Microsoft, texte des e-mails envoyé à Anthropic) ; étude à écrire ensuite. Messagerie entre médecins : plus tard.
+  - ❓ **Question pour toi (avant 16.5e)** : comment le patient reçoit-il son PDF ? **Recommandé : un lien sécurisé** (le
+    patient tape sa ת״ז, 5 essais, lien valable 14 jours, révocable, chaque ouverture au journal ; le PDF ne reste jamais
+    dans sa boîte e-mail). Autre choix : le PDF joint, protégé par la ת״ז (habitude des caisses maladie, mais une ת״ז se
+    devine vite par ordinateur une fois le fichier volé). Autre : PDF joint sans protection (déconseillé, données de santé).
 - [ ] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix) : lien partageable, créneaux libres de l'agenda,
   confirmation par e-mail / SMS, anti-abus ; à détailler après 16.5.
 - [ ] **16.6 Vérifications** 🤖 Sonnet (demande n° 5) : 5a faite le 26/10 (registre du ministère de la Santé israélien, 10 941 noms, du 21/10) ;
@@ -167,6 +180,8 @@ Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de 
 - [ ] **Docker Desktop** : le relancer (il ne démarrait plus ; son processus a été arrêté par erreur le 13/10).
   Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
 - [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
+- [ ] **Messagerie (16.5)** : acheter le domaine des adresses des médecins et choisir le fournisseur qui REÇOIT les e-mails
+  (comparaison prête en 16.5a) ; répondre à la question ❓ du PDF envoyé au patient (avant 16.5e).
 - [ ] **Phase 11** : choisir le fournisseur SMS (Brevo recommandé : le même compte que les e-mails ; sinon
   Twilio) puis ouvrir un compte : d'ici là, tout fonctionne en simulation (rien n'est envoyé) ; faire relire par
   un avocat le texte de consentement (11.4) et par des locuteurs natifs les traductions (11.8) et les PDF de vente en hébreu et en anglais (12.15).

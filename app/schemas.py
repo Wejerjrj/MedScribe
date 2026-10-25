@@ -810,6 +810,12 @@ class RattacherIn(BaseModel):
     patient_id: int | None = None  # vide : détacher
 
 
+class EnvoiOut(BaseModel):
+    """Un e-mail envoyé par la boîte du médecin (16.5e) : « simule » | « envoye » | « echec »."""
+    id: int
+    envoi: str
+
+
 class ReponseIn(BaseModel):
     texte: str = Field(max_length=10_000)
 

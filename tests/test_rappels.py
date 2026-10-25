@@ -104,7 +104,7 @@ def test_people_without_record_or_agreement_are_skipped(client, auth):
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=20), sans_accord["id"])
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=21), fixe["id"])
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=22), nom_libre="M. Leroy (nouveau patient)")
-    assert lancer() == {"envoyes": 0, "ignores": 2}  # la personne sans dossier n'est même pas candidate
+    assert lancer() == {"envoyes": 0, "par_courriel": 0, "ignores": 2}  # la personne sans dossier n'est même pas candidate
     assert messages() == []
 
 
@@ -149,7 +149,7 @@ def test_sending_limit_reached_is_retried_next_hour(client, auth, monkeypatch):
         patient = db.get(Patient, p["id"])
         sms.envoyer_sms(db, db.get(Doctor, patient.doctor_id), patient, "Autre message", "resultats")
         db.commit()
-    assert lancer() == {"envoyes": 0, "ignores": 1}
+    assert lancer() == {"envoyes": 0, "par_courriel": 0, "ignores": 1}
     monkeypatch.setattr(get_settings(), "sms_max_par_jour", 10)
     assert lancer(MAINTENANT + timedelta(hours=1))["envoyes"] == 1
 
@@ -259,7 +259,7 @@ def test_reminder_task_runs(client, auth):
 
     p = creer_patient(client, auth)
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=20), p["id"])
-    assert envoyer_rappels_celery() == {"envoyes": 1, "ignores": 0}
+    assert envoyer_rappels_celery() == {"envoyes": 1, "par_courriel": 0, "ignores": 0}
 
 
 def test_reminders_live_in_the_background_only(client, auth):

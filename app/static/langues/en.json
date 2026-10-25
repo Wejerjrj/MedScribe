@@ -929,5 +929,15 @@
   "serveur.pas_d_adresse": "First choose your MedScribe address in Settings.",
   "serveur.courriel_destinataire_invalide": "Invalid recipient e-mail address.",
   "serveur.courriel_limite": "Limit reached: {max} e-mails sent in 24 hours. Try again later.",
-  "serveur.courriel_limite_destinataire": "Limit reached for this recipient: {max} e-mails in 24 hours."
+  "serveur.courriel_limite_destinataire": "Limit reached for this recipient: {max} e-mails in 24 hours.",
+  "courriel.rdv_confirmation_sujet": "Your appointment on {date} at {heure} is confirmed",
+  "courriel.rdv_confirmation": "Hello {prenom},\n\nYour appointment with {medecin} is confirmed for {date} at {heure}{lieu}.\n\n{contact}\n\nKind regards,\n{medecin}",
+  "courriel.rdv_rappel_sujet": "Reminder: your appointment {quand} at {heure}",
+  "courriel.rdv_rappel": "Hello {prenom},\n\nThis is a reminder of your appointment {quand} at {heure} with {medecin}{lieu}.\n\n{contact}\n\nKind regards,\n{medecin}",
+  "courriel.contact_tel": "If anything comes up, please call the practice on {telephone} or reply to this e-mail.",
+  "courriel.contact": "If anything comes up, please reply to this e-mail.",
+  "serveur.courriel_sans_adresse": "This patient has no e-mail address in their file.",
+  "serveur.courriel_sans_accord": "This patient has not agreed to receive e-mails from the practice (checkbox in their file).",
+  "serveur.rdv_sans_patient": "This appointment is not linked to a patient file: no address to write to.",
+  "serveur.rdv_passe": "This appointment is already over."
 }

@@ -936,5 +936,15 @@
   "serveur.pas_d_adresse": "קודם בחר את כתובת ה-MedScribe שלך בהגדרות.",
   "serveur.courriel_destinataire_invalide": "כתובת הדוא״ל של הנמען אינה תקינה.",
   "serveur.courriel_limite": "הגעת למגבלה: {max} הודעות דוא״ל נשלחו ב-24 השעות האחרונות. נסה שוב מאוחר יותר.",
-  "serveur.courriel_limite_destinataire": "הגעת למגבלה עבור נמען זה: {max} הודעות דוא״ל ב-24 שעות."
+  "serveur.courriel_limite_destinataire": "הגעת למגבלה עבור נמען זה: {max} הודעות דוא״ל ב-24 שעות.",
+  "courriel.rdv_confirmation_sujet": "אישור התור שלך: {date} בשעה {heure}",
+  "courriel.rdv_confirmation": "שלום {prenom},\n\nהתור שלך אצל {medecin} מאושר ל{date} בשעה {heure}{lieu}.\n\n{contact}\n\nבברכה,\n{medecin}",
+  "courriel.rdv_rappel_sujet": "תזכורת: התור שלך {quand} בשעה {heure}",
+  "courriel.rdv_rappel": "שלום {prenom},\n\nתזכורת: יש לך תור {quand} בשעה {heure} אצל {medecin}{lieu}.\n\n{contact}\n\nבברכה,\n{medecin}",
+  "courriel.contact_tel": "אם משהו משתנה, נא להודיע למרפאה בטלפון {telephone} או להשיב למייל זה.",
+  "courriel.contact": "אם משהו משתנה, נא להשיב למייל זה.",
+  "serveur.courriel_sans_adresse": "אין למטופל כתובת דוא״ל בתיק.",
+  "serveur.courriel_sans_accord": "המטופל לא הסכים לקבל הודעות דוא״ל מהמרפאה (תיבת סימון בתיק).",
+  "serveur.rdv_sans_patient": "התור אינו מקושר לתיק מטופל: אין כתובת לשלוח אליה.",
+  "serveur.rdv_passe": "התור הזה כבר עבר."
 }

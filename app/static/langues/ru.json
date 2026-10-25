@@ -943,5 +943,15 @@
   "serveur.pas_d_adresse": "Сначала выберите свой адрес MedScribe в настройках.",
   "serveur.courriel_destinataire_invalide": "Неверный адрес электронной почты получателя.",
   "serveur.courriel_limite": "Достигнут лимит: {max} писем отправлено за 24 часа. Повторите позже.",
-  "serveur.courriel_limite_destinataire": "Достигнут лимит для этого получателя: {max} писем за 24 часа."
+  "serveur.courriel_limite_destinataire": "Достигнут лимит для этого получателя: {max} писем за 24 часа.",
+  "courriel.rdv_confirmation_sujet": "Подтверждение приёма: {date}, {heure}",
+  "courriel.rdv_confirmation": "Здравствуйте, {prenom}!\n\nВаш приём подтверждён: {date}, в {heure}. Врач: {medecin}{lieu}.\n\n{contact}\n\nС уважением,\n{medecin}",
+  "courriel.rdv_rappel_sujet": "Напоминание: приём {quand} в {heure}",
+  "courriel.rdv_rappel": "Здравствуйте, {prenom}!\n\nНапоминаем о приёме {quand} в {heure}. Врач: {medecin}{lieu}.\n\n{contact}\n\nС уважением,\n{medecin}",
+  "courriel.contact_tel": "Если планы изменятся, позвоните в кабинет ({telephone}) или ответьте на это письмо.",
+  "courriel.contact": "Если планы изменятся, ответьте на это письмо.",
+  "serveur.courriel_sans_adresse": "В карте пациента нет адреса электронной почты.",
+  "serveur.courriel_sans_accord": "Пациент не дал согласия получать письма от кабинета (отметка в его карте).",
+  "serveur.rdv_sans_patient": "Приём не привязан к карте пациента: некуда отправить письмо.",
+  "serveur.rdv_passe": "Этот приём уже прошёл."
 }

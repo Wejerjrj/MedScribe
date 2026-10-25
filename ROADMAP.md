@@ -26,6 +26,9 @@ Tes consignes (26/10 au soir) : enchaîner toutes les étapes, une par une, sur 
 - 16.5e1 : **aucune bibliothèque d'AWS** (boto3 ~80 Mo) : la signature AWS v4 est écrite à la main et vérifiée sur 3 exemples
   officiels d'AWS. Limites choisies : **200 e-mails envoyés par médecin et par 24 h, 10 par destinataire** (réglables, `.env`).
   Un envoi qui échoue reste dans « Envoyés » marqué en échec (le médecin le voit), il n'est jamais retenté seul.
+- 16.5e2 : la **confirmation** de rendez-vous part seulement quand tu cliques (jamais toute seule à la création : un patient
+  ne doit pas recevoir un e-mail pour un rendez-vous noté par erreur) ; le **rappel** de la veille part par e-mail
+  **seulement si le SMS ne peut pas partir** (jamais deux rappels) ; un rappel par e-mail en échec est retenté l'heure suivante.
 - Défaut trouvé et corrigé (tests seulement) : des tests de la messagerie échouaient au hasard sous Windows (deux e-mails de
   test reçus dans la même milliseconde avaient le même identifiant) ; l'application, elle, était juste.
 
@@ -141,7 +144,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
       à la main, vérifiée sur l'exemple officiel d'AWS) ; `courriels.envoyer` = SEUL point d'envoi (adresse « De : » du médecin,
       aucun « Répondre à », limites par médecin / jour et par destinataire / jour, `envoi` simule / envoye / echec + référence) ;
       `repondre` (16.5d) passe par lui. Migration (genre, référence, empreinte du destinataire).
-    - [ ] **16.5e2 Rendez-vous par e-mail** 🤖 Opus : confirmation (bouton de l'agenda) et rappel 24 h avant (par e-mail si le SMS
+    - [x] **16.5e2 Rendez-vous par e-mail** 🤖 Opus (fait le 26/10, nuit ; `app/courriels_patients.py`, `POST /api/rdv/{id}/confirmation`, 14 tests) : confirmation (bouton de l'agenda) et rappel 24 h avant (par e-mail si le SMS
       ne peut pas partir), textes sans donnée médicale en 6 langues, accord e-mail du patient exigé.
     - [ ] **16.5e3 PDF par lien sécurisé** 🤖 Opus : lien de 14 jours (jeton gardé haché), page publique, ת״ז demandée, 5 essais
       puis lien bloqué, révocable, chaque ouverture et chaque échec au journal ; le PDF n'est jamais dans l'e-mail.

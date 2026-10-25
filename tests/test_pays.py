@@ -165,7 +165,7 @@ def test_no_reminder_to_a_number_abroad(client, auth, monkeypatch):
                                                     "duree_minutes": 20, "motif": "Contrôle", "patient_id": pid})
     assert r.status_code in (200, 201), r.text
     with SessionLocal() as db:
-        assert rappels.envoyer_rappels(db, maintenant) == {"envoyes": 0, "ignores": 1}
+        assert rappels.envoyer_rappels(db, maintenant) == {"envoyes": 0, "par_courriel": 0, "ignores": 1}
 
 
 # ---------- Interface ----------

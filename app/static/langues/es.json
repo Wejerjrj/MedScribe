@@ -929,5 +929,15 @@
   "serveur.pas_d_adresse": "Elija primero su dirección MedScribe en Ajustes.",
   "serveur.courriel_destinataire_invalide": "Dirección de correo del destinatario no válida.",
   "serveur.courriel_limite": "Límite alcanzado: {max} correos enviados en 24 horas. Inténtelo más tarde.",
-  "serveur.courriel_limite_destinataire": "Límite alcanzado para este destinatario: {max} correos en 24 horas."
+  "serveur.courriel_limite_destinataire": "Límite alcanzado para este destinatario: {max} correos en 24 horas.",
+  "courriel.rdv_confirmation_sujet": "Confirmación de su cita del {date} a las {heure}",
+  "courriel.rdv_confirmation": "Hola, {prenom}:\n\nSu cita con {medecin} queda confirmada para el {date} a las {heure}{lieu}.\n\n{contact}\n\nAtentamente,\n{medecin}",
+  "courriel.rdv_rappel_sujet": "Recordatorio: su cita {quand} a las {heure}",
+  "courriel.rdv_rappel": "Hola, {prenom}:\n\nLe recordamos su cita {quand} a las {heure} con {medecin}{lieu}.\n\n{contact}\n\nAtentamente,\n{medecin}",
+  "courriel.contact_tel": "Si tiene un imprevisto, avise a la consulta al {telephone} o responda a este correo.",
+  "courriel.contact": "Si tiene un imprevisto, responda a este correo.",
+  "serveur.courriel_sans_adresse": "Este paciente no tiene dirección de correo en su ficha.",
+  "serveur.courriel_sans_accord": "Este paciente no ha aceptado recibir correos de la consulta (casilla en su ficha).",
+  "serveur.rdv_sans_patient": "Esta cita no está vinculada a ninguna ficha de paciente: no hay dirección a la que escribir.",
+  "serveur.rdv_passe": "Esta cita ya ha pasado."
 }

@@ -957,5 +957,15 @@
   "serveur.pas_d_adresse": "اختر عنوان MedScribe الخاص بك في الإعدادات أولًا.",
   "serveur.courriel_destinataire_invalide": "عنوان البريد الإلكتروني للمستلم غير صالح.",
   "serveur.courriel_limite": "تم بلوغ الحد: {max} رسالة بريد إلكتروني أُرسلت خلال 24 ساعة. حاول لاحقًا.",
-  "serveur.courriel_limite_destinataire": "تم بلوغ الحد لهذا المستلم: {max} رسالة بريد إلكتروني خلال 24 ساعة."
+  "serveur.courriel_limite_destinataire": "تم بلوغ الحد لهذا المستلم: {max} رسالة بريد إلكتروني خلال 24 ساعة.",
+  "courriel.rdv_confirmation_sujet": "تأكيد موعدك: {date} الساعة {heure}",
+  "courriel.rdv_confirmation": "مرحبًا {prenom}،\n\nتم تأكيد موعدك مع {medecin} يوم {date} الساعة {heure}{lieu}.\n\n{contact}\n\nمع أطيب التحيات،\n{medecin}",
+  "courriel.rdv_rappel_sujet": "تذكير: موعدك {quand} الساعة {heure}",
+  "courriel.rdv_rappel": "مرحبًا {prenom}،\n\nنذكّرك بموعدك {quand} الساعة {heure} مع {medecin}{lieu}.\n\n{contact}\n\nمع أطيب التحيات،\n{medecin}",
+  "courriel.contact_tel": "لأي تغيير، يُرجى إبلاغ العيادة على {telephone} أو الرد على هذه الرسالة.",
+  "courriel.contact": "لأي تغيير، يُرجى الرد على هذه الرسالة.",
+  "serveur.courriel_sans_adresse": "لا يوجد عنوان بريد إلكتروني في ملف هذا المريض.",
+  "serveur.courriel_sans_accord": "لم يوافق هذا المريض على تلقي رسائل البريد الإلكتروني من العيادة (خانة في ملفه).",
+  "serveur.rdv_sans_patient": "هذا الموعد غير مرتبط بملف مريض: لا يوجد عنوان للمراسلة.",
+  "serveur.rdv_passe": "هذا الموعد قد مضى."
 }

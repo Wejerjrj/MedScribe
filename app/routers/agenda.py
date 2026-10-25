@@ -13,13 +13,13 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, courriels_patients
 from app.config import FUSEAU
 from app.database import get_db
 from app.i18n import ErreurApi
 from app.models import Doctor, Patient, RendezVous
 from app.routers.patients import get_patient_or_404
-from app.schemas import ProchainsOut, RdvIn, RdvOut
+from app.schemas import EnvoiOut, ProchainsOut, RdvIn, RdvOut
 from app.security import current_doctor
 
 router = APIRouter(prefix="/api/rdv", tags=["agenda"])
@@ -192,3 +192,17 @@ def annuler(rid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(cu
     audit.log(db, doctor.id, "rdv_delete", "rendez_vous", rid)
     db.commit()
     return Response(status_code=204)
+
+
+@router.post("/{rid}/confirmation", status_code=201, response_model=EnvoiOut)
+def confirmer_par_courriel(rid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Étape 16.5e2 : e-mail de confirmation au patient (accord e-mail exigé, aucune information médicale ; règles :
+    `courriels_patients`). Seulement un rendez-vous à venir, avec un patient du cabinet."""
+    r = _rdv_ou_404(db, doctor, rid)
+    if r.patient is None:
+        raise ErreurApi(409, "serveur.rdv_sans_patient")
+    if _depuis_base(r.debut) <= maintenant(UTC):
+        raise ErreurApi(409, "serveur.rdv_passe")
+    c = courriels_patients.confirmer_rdv(db, doctor, r)
+    db.commit()
+    return EnvoiOut(id=c.id, envoi=c.envoi)

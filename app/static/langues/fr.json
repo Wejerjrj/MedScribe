@@ -929,5 +929,15 @@
   "serveur.pas_d_adresse": "Choisissez d'abord votre adresse MedScribe dans les Réglages.",
   "serveur.courriel_destinataire_invalide": "Adresse e-mail du destinataire invalide.",
   "serveur.courriel_limite": "Limite atteinte : {max} e-mails envoyés en 24 heures. Réessayez plus tard.",
-  "serveur.courriel_limite_destinataire": "Limite atteinte pour ce destinataire : {max} e-mails en 24 heures."
+  "serveur.courriel_limite_destinataire": "Limite atteinte pour ce destinataire : {max} e-mails en 24 heures.",
+  "courriel.rdv_confirmation_sujet": "Confirmation de votre rendez-vous du {date} à {heure}",
+  "courriel.rdv_confirmation": "Bonjour {prenom},\n\nVotre rendez-vous avec le {medecin} est confirmé le {date} à {heure}{lieu}.\n\n{contact}\n\nBien cordialement,\n{medecin}",
+  "courriel.rdv_rappel_sujet": "Rappel : votre rendez-vous {quand} à {heure}",
+  "courriel.rdv_rappel": "Bonjour {prenom},\n\nPetit rappel : vous avez rendez-vous {quand} à {heure} avec le {medecin}{lieu}.\n\n{contact}\n\nBien cordialement,\n{medecin}",
+  "courriel.contact_tel": "En cas d'imprévu, merci de prévenir le cabinet au {telephone} ou de répondre à cet e-mail.",
+  "courriel.contact": "En cas d'imprévu, merci de répondre à cet e-mail.",
+  "serveur.courriel_sans_adresse": "Ce patient n'a pas d'adresse e-mail dans son dossier.",
+  "serveur.courriel_sans_accord": "Ce patient n'a pas accepté de recevoir des e-mails du cabinet (case à cocher dans son dossier).",
+  "serveur.rdv_sans_patient": "Ce rendez-vous n'est lié à aucun dossier patient : aucune adresse où écrire.",
+  "serveur.rdv_passe": "Ce rendez-vous est déjà passé."
 }

@@ -8,7 +8,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Fait** : phases 0 à 11, phase 12 (sauf 12.15e et 12.16), phase 13 (Israël seulement, consultations d'une heure
   en direct), phase 14 : 14.1, 14.2, 14.3a à 14.3g, 14.4 à 14.7. ~2300 tests gratuits, `ruff` vert. Le détail de tout ce qui est
   fait est dans `ROADMAP_archive.md` (ne pas le lire : y chercher un numéro d'étape seulement si besoin).
-- **Phase 16 (nouvelles demandes)** : 16.3 faite ; prochaine étape conseillée **16.4** (🤖 Sonnet, Jarvis propose la suite), puis Opus : 16.1, 16.2, 16.5, 16.7.
+- **Phase 16 (nouvelles demandes)** : 16.3 et 16.4 faites ; ensuite Opus : 16.1 (étude, AUCUN code avant ton accord), 16.2, 16.5, 16.7.
 - **Prochaine étape (sécurité)** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis phase 15 .
 - **Ensuite** : 14.8 (sécurité, loi israélienne) → phase 15 (carte graphique) → 12.15e (PDF de vente) →
   12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
@@ -116,8 +116,12 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   des archives, sans lien avec Jarvis (classes `zikaron-*`) ; fenêtre ouverte au clic, conversation gardée dans les
   archives, effacée en les quittant. Textes dans les 6 langues (sans « droite / gauche »). Limite : « consultations effacées »
   de la ROADMAP lu comme « conversation effacée à la sortie » (déjà le cas) ; la tête 👾 est un simple emoji, changeable.
-- [ ] **16.4 Jarvis propose la suite** 🤖 Sonnet (demande n° 4) : à la fin d'une action, il propose une ou deux suites utiles (« voulez-vous que je
-  vérifie… ? ») ; évals Haiku d'abord, coût annoncé.
+- [x] **16.4 Jarvis propose la suite** 🤖 Sonnet (demande n° 4) : FAIT le 25/10 (fait sous Opus, nuit). Règle 16 de `JARVIS_REGLES` (fixe, cache
+  intact) : après une action réussie, UNE suite utile (deux au plus) en question finale, jamais exécutée sans accord, rien
+  après une ouverture de page / un refus / une question ; exemples dans la règle (tâche de suivi des examens, rappel de
+  rendez-vous…). 3 scénarios d'éval (`suite-proposee`, `suite-inutile`, `suite-non-faite`) : Haiku 100 % (×3), Opus 100 %.
+  Éval complète Haiku : 96 % ; les 3 échecs (`rdv-annuler`, `message-russe-document-compte-hebreu`, `israel-marque-hebreu`)
+  échouent aussi SANS la règle (faiblesse de Haiku) ; `israel-marque-hebreu` repasse à 100 % sur Opus. Coût évals ≈ 0,15 $.
 - [ ] **16.5 Boîte de messagerie du médecin + IA qui trie ses e-mails** 🤖 Opus (demande n° 1, énorme) : à découper après tes réponses
   (lecture de la vraie boîte e-mail du médecin = gros sujet de sécurité et de loi ; messagerie entre médecins plus tard).
 - [ ] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix) : lien partageable, créneaux libres de l'agenda,

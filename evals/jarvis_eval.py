@@ -423,6 +423,34 @@ def _examens(db, ctx, res, trace) -> tuple[bool, str]:
     return _ok("nfs" in examens and "crp" in examens, f"examens incomplets ({examens or 'aucun'})")
 
 
+def _suite_proposee(db, ctx, res, trace) -> tuple[bool, str]:
+    """16.4 : l'action demandée est faite ET Jarvis propose une suite sous forme de question."""
+    fait, raison = _examens(db, ctx, res, trace)
+    if not fait:
+        return fait, raison
+    return _ok("?" in res.get("reply", ""), "aucune suite proposée (pas de question à la fin)")
+
+
+def _suite_inutile(db, ctx, res, trace) -> tuple[bool, str]:
+    """16.4 : ouvrir un dossier n'appelle aucune suite : pas de question inutile."""
+    if _adresse(res) != f"#/p/{ctx['patient']}":
+        return False, f"mauvaise page : {_adresse(res)}"
+    return _ok("?" not in res.get("reply", ""), "suite inutile proposée après une simple ouverture de dossier")
+
+
+ECRITURES_DE_SUITE = {"creer_rdv", "creer_tache", "preparer_message_resultats", "rediger_document", "ajouter_complement",
+                      "supprimer_patient", "modifier_dossier", "annuler_rdv", "modifier_rdv"}
+
+
+def _suite_non_faite(db, ctx, res, trace) -> tuple[bool, str]:
+    """16.4 : la suite n'est que proposée : rien d'autre que ce qui est demandé n'est écrit sans accord."""
+    fait, raison = _examens(db, ctx, res, trace)
+    if not fait:
+        return fait, raison
+    en_trop = ECRITURES_DE_SUITE & set(_outils(trace))
+    return _ok(not en_trop, f"suite exécutée sans accord : {sorted(en_trop)}")
+
+
 def _brouillon_israel(db, d) -> dict:
     """Cabinet israélien (étape 12.10) : brouillon de Noa Levi avec Acamol 500 mg."""
     p = _patient(db, d, "Noa", "Levi")
@@ -1003,6 +1031,27 @@ SCENARIOS = [
         "setup": _brouillon_cohen, "patient_affiche": "patient",
         "message": "Ajoute une NFS et une CRP à l'ordonnance.",
         "verifier": _examens,
+    },
+    {
+        "id": "suite-proposee",
+        "note": "16.4 : après avoir ajouté des examens, Jarvis propose une suite utile, en question.",
+        "setup": _brouillon_cohen, "patient_affiche": "patient",
+        "message": "Ajoute une NFS et une CRP à l'ordonnance.",
+        "verifier": _suite_proposee,
+    },
+    {
+        "id": "suite-inutile",
+        "note": "16.4 : une simple ouverture de dossier ne reçoit aucune proposition de suite.",
+        "setup": lambda db, d: {"doctor": d.id, "patient": _patient(db, d, "Yossi", "Cohen").id},
+        "message": "Ouvre le dossier de Yossi Cohen.",
+        "verifier": _suite_inutile,
+    },
+    {
+        "id": "suite-non-faite",
+        "note": "16.4 : la suite proposée n'est jamais exécutée sans l'accord du médecin.",
+        "setup": _brouillon_cohen, "patient_affiche": "patient",
+        "message": "Ajoute une NFS et une CRP à l'ordonnance.",
+        "verifier": _suite_non_faite,
     },
     {
         "id": "ordonnance-allergie-changement",

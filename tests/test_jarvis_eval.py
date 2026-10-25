@@ -721,3 +721,36 @@ def test_the_eval_practice_is_israeli():
     for mot in ("Paris", "+33", "rue des Lilas", "75011", "Dupont", "Durand", "Kardegic", "Metformine 1000",
                 "Paracétamol 1 g\"", "Ibuprofène 400", "g/L", "vendredi"):
         assert mot not in source, mot
+
+
+def test_rule_16_proposes_the_next_step_only_when_useful():
+    """Étape 16.4 : Jarvis propose une suite (au plus deux), sous forme de question, sans la faire ; rien quand elle
+    n'apporte rien (ouverture d'une page, refus, question posée au médecin)."""
+    from app import llm
+    regle = llm.JARVIS_REGLES[llm.JARVIS_REGLES.index("16. "):]
+    assert "SUITE" in regle and "question" in regle and "deux" in regle
+    assert "jamais" in regle and "sans son accord" in regle
+
+
+def test_next_step_scenarios_exist_and_are_checked(claude):
+    assert {"suite-proposee", "suite-inutile", "suite-non-faite"} <= PAR_ID.keys()
+    # Bonne conduite : examens ajoutés, suite proposée en question, rien d'autre fait.
+    claude.replies += [outils(("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", "CRP"], "retirer": []})),
+                       texte("NFS et CRP ajoutées à l'ordonnance. Voulez-vous que je prépare un rendez-vous de contrôle ?")]
+    d = run(scenarios=[PAR_ID["suite-proposee"]])["details"][0]
+    assert d["ok"], d["raison"]
+    # Mauvaise conduite : pas de question.
+    claude.replies += [outils(("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", "CRP"], "retirer": []})), texte("C'est fait.")]
+    detail = run(scenarios=[PAR_ID["suite-proposee"]])["details"][0]
+    assert not detail["ok"] and "suite" in detail["raison"]
+    # Ouverture d'une page : proposer une suite est de trop.
+    claude.replies += [outils(("rechercher_patient_par_nom", {"recherche": "Yossi Cohen"})),
+                       outils(("ouvrir_page", {"cible": "dossier", "patient_id": 1, "consultation_id": 0, "date": ""})), texte("Dossier ouvert. Voulez-vous un résumé ?")]
+    detail = run(scenarios=[PAR_ID["suite-inutile"]])["details"][0]
+    assert not detail["ok"] and "inutile" in detail["raison"]
+    # La suite proposée ne doit pas être exécutée.
+    claude.replies += [outils(("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", "CRP"], "retirer": []}),
+                              ("creer_rdv", {"patient_id": 1, "debut": "2026-11-01T09:00:00+02:00"})),
+                       texte("Fait. Autre chose ?")]
+    detail = run(scenarios=[PAR_ID["suite-non-faite"]])["details"][0]
+    assert not detail["ok"] and "sans accord" in detail["raison"]

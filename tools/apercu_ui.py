@@ -97,9 +97,26 @@ with SessionLocal() as db:
         courriels.recevoir(db, courriels.CourrielEntrant.model_validate({
             "message_id": f"<demo-{i}@example.org>", "destinataires": [a], "expediteur": de, "expediteur_nom": nom,
             "sujet": sujet, "texte": texte, "verdicts": verdicts, "pieces_jointes": pj}))
+    # Étape 16.5e3 : une consultation validée d'un patient d'accord pour les e-mails, avec son ת״ז, et un lien au jeton
+    # connu pour voir la page publique (un vrai jeton n'est jamais lisible : seule son empreinte est gardée).
+    from datetime import UTC, datetime, timedelta
+    from app.liens import empreinte
+    from app.models import Consultation, LienDocument
+    c = (db.query(Consultation).filter_by(patient_id=patient.id, status="validated").order_by(Consultation.id.desc()).first()
+         or db.query(Consultation).join(Patient).filter(Patient.doctor_id == medecin.id, Consultation.status == "validated",
+                                                        Patient.archived_at.is_(None)).order_by(Consultation.id.desc()).first())
+    p = c.patient
+    p.email = p.email or "famille.demo@example.com"
+    p.email_accepte, p.email_accepte_le = True, p.email_accepte_le or datetime.now(UTC)
+    p.numero_identite = p.numero_identite or "039337423"
+    if not db.query(LienDocument).filter_by(jeton_empreinte=empreinte(sys.argv[1])).first():
+        db.add(LienDocument(doctor_id=medecin.id, patient_id=p.id, consultation_id=c.id, genre="ordonnance",
+                            jeton_empreinte=empreinte(sys.argv[1]), expire_le=datetime.now(UTC) + timedelta(days=14)))
     db.commit()
+    print(c.id)
 """
 DEMO = {}  # environnement et décalage d'horloge du serveur de démo (remplis par main)
+JETON_APERCU = "Apercu-du-lien-securise-vers-un-document-01"  # 43 caractères, comme un vrai jeton (16.5e3)
 # Clés des dictionnaires (étape 11.7) : une clé affichée telle quelle (« menu.reglages ») = traduction introuvable.
 CLES = list(json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8")))
 FR = json.loads((RACINE / "app" / "static" / "langues" / "fr.json").read_text(encoding="utf-8"))
@@ -554,8 +571,9 @@ def _parcours(page, url: str):
 
     def semer_courriels():
         import base64
-        subprocess.run([sys.executable, "-c", COURRIELS], input=base64.b64encode(_pdf_demo()).decode(), text=True,
-                       cwd=RACINE, env=DEMO["env"], check=True, capture_output=True)
+        r = subprocess.run([sys.executable, "-c", COURRIELS, JETON_APERCU], input=base64.b64encode(_pdf_demo()).decode(),
+                           text=True, cwd=RACINE, env=DEMO["env"], check=True, capture_output=True)
+        DEMO["consultation_envoi"] = int(r.stdout.split()[-1])
 
     def messagerie_boite():
         """Étape 16.5d : la boîte (dossiers, non lus en gras, patient reconnu, pièce jointe) ; pastille du menu."""
@@ -585,7 +603,16 @@ def _parcours(page, url: str):
         """Étape 16.5d : la réponse est enregistrée (simulation) et reste visible sous le message."""
         page.locator(".courriel-reponse button[type=submit]").click()
         page.wait_for_selector(".courriel-envoye")
-        page.wait_for_selector("text=Réponse enregistrée. Mode simulation")
+        page.wait_for_selector("text=Enregistré dans « Envoyés ». Mode simulation")
+
+    def envoi_patient():
+        """Étape 16.5e3 : consultation validée → « Envoyer au patient par e-mail » : lien sécurisé (simulé), puis la
+        liste des liens envoyés (état, ouvertures, « Révoquer »)."""
+        page.evaluate(f"location.hash = '#/c/{DEMO['consultation_envoi']}'")
+        page.wait_for_selector("#c-envoyer-patient")
+        page.locator("#c-envoyer-patient").click()
+        page.wait_for_selector(".envoi-patient >> text=Mode simulation")
+        page.wait_for_selector(".liens-envoyes button:has-text('Révoquer')")
 
     def messagerie_non_verifie():
         """Étape 16.5d : expéditeur non vérifié : bandeau, aucune réponse possible, rattachement laissé au médecin."""
@@ -1423,6 +1450,20 @@ def _parcours(page, url: str):
         page.locator("button[aria-label=\"Réglages de l'IA\"]").click()
         page.wait_for_selector("#voix-lire")
 
+    def document_public():
+        """Étape 16.5e3 : la page publique du patient (sans compte) : nom du médecin, son ת״ז demandé, dans la langue
+        de ses messages (hébreu pour la patiente de la démo). En dernier : elle quitte l'application."""
+        page.goto(url.rstrip("/") + "/document/" + JETON_APERCU)
+        page.wait_for_selector("#numero")
+        if page.locator("text=Famille").count() or page.locator(r"text=/^lien\.[a-z_]+$/").count():
+            raise RuntimeError("la page publique montre le nom du patient ou une clé non traduite")
+
+    def document_public_faux():
+        """Étape 16.5e3 : un numéro faux : message et essais restants (5 essais en tout, puis le lien est bloqué)."""
+        page.fill("#numero", "000000018")
+        page.locator("button[type=submit]").click()
+        page.wait_for_selector(".message.erreur")  # dans la langue des messages du patient (hébreu dans la démo)
+
     def jarvis():
         page.keyboard.press("Escape")  # ferme la fenêtre de rendez-vous de l'étape précédente
         page.evaluate("location.hash = '#/'")
@@ -1447,7 +1488,8 @@ def _parcours(page, url: str):
             ("reglages", reglages),
             ("messagerie_adresse", messagerie_adresse),
             ("messagerie_boite", messagerie_boite), ("messagerie_lecture", messagerie_lecture),
-            ("messagerie_reponse", messagerie_reponse), ("messagerie_non_verifie", messagerie_non_verifie),
+            ("messagerie_reponse", messagerie_reponse), ("envoi_patient", envoi_patient),
+            ("messagerie_non_verifie", messagerie_non_verifie),
             ("import_patients", import_patients), ("import_patients_fait", import_patients_fait),
             ("import_cabinet", import_cabinet),
             ("couleur_site", couleur_site), ("couleur_retour", couleur_retour),
@@ -1482,7 +1524,7 @@ def _parcours(page, url: str):
             ("jarvis_pdf", jarvis_pdf), ("jarvis_pdf_range", jarvis_pdf_range), ("jarvis_pdf_ferme", jarvis_pdf_ferme),
             ("jarvis_reglages", jarvis_reglages), ("consentement_pdf", consentement_pdf),
             ("ecoute_coupee", ecoute_coupee), ("ecoute_notes", ecoute_notes), ("ecoute_reprise", ecoute_reprise),
-            ("jarvis", jarvis)]
+            ("jarvis", jarvis), ("document_public", document_public), ("document_public_faux", document_public_faux)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

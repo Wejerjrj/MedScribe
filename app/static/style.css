@@ -638,3 +638,12 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .messagerie:not(.ouvert) .courriel-volet { display: none; }
   .messagerie-retour { display: inline-block; }
 }
+
+/* Étape 16.5e : envois au patient (lien sécurisé vers un PDF) et état des e-mails envoyés. */
+.envoi-patient .row { align-items: center; gap: .5rem; flex-wrap: wrap; }
+.envoi-patient select { width: auto; min-width: 12rem; }
+.liens-envoyes { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .6rem; }
+.liens-envoyes li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.badge.lien-actif { background: var(--accent-doux); border-color: transparent; color: var(--accent); font-weight: 600; }
+.envoi-echec { color: var(--danger); }
+.badge.envoi-echec { border-color: currentColor; }

@@ -132,7 +132,8 @@ def adresse_de(db: Session, doctor: Doctor) -> dict:
                                                         AdresseMessagerie.active.is_(True))).first()
     alias = active.alias if active else None
     return {"alias": alias, "adresse": f"{alias}@{s.messagerie_domaine}" if alias else None,
-            "domaine": s.messagerie_domaine, "simulation": s.courriel_backend == "simulation"}
+            "domaine": s.messagerie_domaine, "simulation": s.courriel_backend == "simulation",
+            "envoi_simulation": s.courriel_envoi == "simulation"}
 
 
 def _medecin(db: Session, destinataire: str) -> int | None:

@@ -102,7 +102,7 @@ def _resume(c: Courriel) -> dict:
             "destinataire": c.destinataire, "sujet": c.sujet,
             "extrait": re.sub(r"\s+", " ", c.texte).strip()[:EXTRAIT], "recu_le": c.recu_le, "lu": c.lu_le is not None,
             "expediteur_verifie": c.expediteur_verifie, "indesirable": c.indesirable, "nb_pieces": len(c.pieces),
-            "alertes": c.alertes or [], "envoi": c.envoi,
+            "alertes": c.alertes or [], "envoi": c.envoi, "genre": c.genre,
             "patient": PatientCourriel.model_validate(c.patient) if c.patient is not None else None}
 
 

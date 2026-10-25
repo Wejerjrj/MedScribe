@@ -161,6 +161,17 @@ const fmtJourInstant = (iso) => (iso ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso)
 
 function flash(el, text, kind = "") { el.className = "msg " + kind; el.textContent = text; }
 
+// Étape 16.5e : ce que le médecin lit après un e-mail envoyé par sa boîte (« simule » tant que le fournisseur d'e-mails
+// n'est pas branché ; « echec » : gardé dans « Envoyés », à renvoyer plus tard).
+function annonceEnvoi(envoi, texteEnvoye) {
+  if (envoi === "echec") return { texte: tr("envoi.echec"), genre: "err" };
+  return { texte: envoi === "simule" ? tr("envoi.simule") : texteEnvoye, genre: "ok" };
+}
+const etatEnvoi = (envoi) => ({ simule: tr("messagerie.simulee"), envoye: tr("envoi.etat_envoye"),
+  echec: tr("envoi.etat_echec") })[envoi] || "";
+const genreEnvoi = (genre) => ({ reponse: tr("envoi.genre_reponse"), confirmation_rdv: tr("envoi.genre_confirmation_rdv"),
+  rappel_rdv: tr("envoi.genre_rappel_rdv"), document: tr("envoi.genre_document") })[genre] || "";
+
 // Ce que Jarvis vient d'écrire clignote quelques secondes (couleur d'avertissement du thème : lisible en mode sombre).
 function surligner(el) {
   if (!el) return;
@@ -1012,7 +1023,19 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
     ? [h("button", { class: "btn ghost small", type: "button", onclick: () => { location.hash = "#/p/" + rdv.patient_id; } },
         tr("commun.ouvrir_dossier")),
        h("button", { class: "btn small", type: "button",
-         onclick: () => { location.hash = `#/p/${rdv.patient_id}/consultation`; } }, tr("rdv.demarrer_consultation"))]
+         onclick: () => { location.hash = `#/p/${rdv.patient_id}/consultation`; } }, tr("rdv.demarrer_consultation")),
+       // Étape 16.5e2 : confirmation au patient par e-mail (accord e-mail exigé ; aucune information médicale).
+       new Date(rdv.debut) > new Date() && h("button", { class: "btn ghost small", type: "button", id: "rdv-confirmer",
+         onclick: async (ev) => {
+           const bouton = ev.currentTarget;
+           bouton.disabled = true;
+           try {
+             const a = annonceEnvoi((await api(`/rdv/${rdv.id}/confirmation`, { method: "POST" })).envoi,
+               tr("envoi.confirmation_envoyee"));
+             flash(msg, a.texte, a.genre);
+           } catch (err) { flash(msg, err.message, "err"); }
+           bouton.disabled = false;
+         } }, "✉️ " + tr("envoi.confirmer_rdv"))]
     : [h("button", { class: "btn small", type: "button", onclick: () => { rdvARattacher = rdv; location.hash = "#/new"; } },
         tr("rdv.creer_dossier")),
        h("span", { class: "who" }, tr("rdv.ou_decocher"))]),
@@ -1223,6 +1246,7 @@ async function viewMessagerie(main) {
       h("span", { class: "courriel-sujet", dir: "auto" }, (c.nb_pieces ? "📎 " : "") + (c.sujet || tr("messagerie.sans_objet"))),
       h("span", { class: "courriel-extrait", dir: "auto" }, c.extrait),
       c.patient ? h("span", { class: "badge" }, nomPatientCourriel(c.patient)) : null,
+      envoye && c.envoi === "echec" ? h("span", { class: "badge envoi-echec" }, tr("envoi.etat_echec")) : null,
       c.lu ? null : h("span", { class: "visuel-cache" }, tr("messagerie.non_lu"))));
   };
   const items = h("ul", { class: "courriel-liste", "aria-label": tr("messagerie.liste") }, liste.courriels.map(ligne));
@@ -1241,7 +1265,8 @@ async function viewMessagerie(main) {
   else volet.append(h("p", { class: "msg err", role: "alert" }, erreurDetail.message));
   // h() ignore les éléments absents (null) : un append() du navigateur écrirait « null » à l'écran.
   main.append(h("div", {}, enTete(tr("messagerie.page_titre"), adresse.adresse || tr("messagerie.aucune")),
-    adresse.simulation ? h("p", { class: "who" }, tr("messagerie.simulation")) : null,
+    adresse.simulation || adresse.envoi_simulation ? h("p", { class: "who" }, [adresse.simulation ? tr("messagerie.simulation") : "",
+      adresse.envoi_simulation ? tr("messagerie.simulation_envoi") : ""].filter(Boolean).join(" ")) : null,
     h("div", { class: "messagerie" + (ouvert === null ? "" : " ouvert") },
       h("div", { class: "messagerie-liste" }, onglets, vide, items, voirPlus), volet)));
 }
@@ -1319,8 +1344,9 @@ function afficherCourriel(volet, c, dossier) {
   const formReponse = peutRepondre ? h("form", { class: "courriel-reponse", onsubmit: async (e) => {
     e.preventDefault();
     try {
-      await api(`/messagerie/${c.id}/reponse`, { method: "POST", json: { texte: texteReponse.value } });
-      recharger(tr("messagerie.reponse_enregistree"));
+      const r = await api(`/messagerie/${c.id}/reponse`, { method: "POST", json: { texte: texteReponse.value } });
+      messageMessagerie = annonceEnvoi(r.envoi, tr("messagerie.reponse_envoyee"));
+      route();
     } catch (err) { flash(msg, err.message, "err"); }
   } }, h("label", { for: "texte-reponse" }, tr("messagerie.reponse_label")), texteReponse,
     h("p", { class: "who" }, tr("messagerie.reponse_note")),
@@ -1328,7 +1354,8 @@ function afficherCourriel(volet, c, dossier) {
 
   const reponses = c.reponses.length ? h("div", { class: "courriel-reponses" }, h("h3", {}, tr("messagerie.reponses_titre")),
     c.reponses.map((r) => h("article", { class: "courriel-envoye" },
-      h("p", { class: "who" }, tr("messagerie.vous") + " · " + fmtDate(r.recu_le) + (r.envoi === "simule" ? " · " + tr("messagerie.simulee") : "")),
+      h("p", { class: "who" + (r.envoi === "echec" ? " envoi-echec" : "") },
+        tr("messagerie.vous") + " · " + fmtDate(r.recu_le) + " · " + etatEnvoi(r.envoi)),
       h("p", { class: "courriel-texte", dir: "auto" }, r.extrait)))) : null;
 
   volet.replaceChildren(h("div", {},
@@ -1337,7 +1364,9 @@ function afficherCourriel(volet, c, dossier) {
     h("p", { class: "who courriel-meta" },
       envoye ? ligneAdresse(tr("messagerie.destinataire_ligne", { nom: "#NOM#" }), null, c.destinataire || "")
         : ligneAdresse(tr("messagerie.expediteur_ligne", { nom: "#NOM#" }), c.expediteur_nom, c.expediteur),
-      " · ", fmtDate(c.recu_le)),
+      " · ", fmtDate(c.recu_le),
+      envoye ? h("span", { class: c.envoi === "echec" ? "envoi-echec" : null },
+        " · " + [genreEnvoi(c.genre), etatEnvoi(c.envoi)].filter(Boolean).join(" · ")) : null),
     alertes, blocPatient,
     h("div", { class: "courriel-texte", dir: "auto" }, c.texte),
     blocPieces, reponses,
@@ -3212,6 +3241,7 @@ async function viewConsultation(main, id, modification = false, archive = false)
         listField(tr("consult.examens"), od.examens_a_realiser, locked, "c-exam"),
         textField(tr("consult.recommandations"), od, "recommandations_generales", locked, "c-reco"),
         locked && complementsField(c, archive),
+        locked && !archive && c.status === "validated" && envoiAuPatient(id),
         // dir="auto" : la transcription garde le sens de sa langue (français dans une page en hébreu...).
         transcriptionCorrigee && field(tr("consult.transcription"), transcriptionCorrigee, "c-transcription"),
         historiqueVersions(c),
@@ -3230,6 +3260,46 @@ async function viewConsultation(main, id, modification = false, archive = false)
           : [warnings, h("p", { class: "who" }, tr("consult.genere_par", { modele: c.model || "?", version: c.prompt_version || "?" }))])));
 
   return c.patient_id;
+}
+
+// Étape 16.5e3 : le PDF part au patient par un lien sécurisé (il tape son ת״ז ; 14 jours, 5 essais, révocable), jamais
+// en pièce jointe. Liste des liens déjà envoyés pour cette consultation : état, ouvertures, révocation.
+function envoiAuPatient(id) {
+  const msg = h("p", { class: "msg", role: "status" });
+  const liste = h("ul", { class: "liens-envoyes" });
+  const GENRES = { cr: tr("envoi.genre_cr"), ordonnance: tr("envoi.genre_ordonnance") };
+  const ETATS = { valide: tr("envoi.lien_valide"), expire: tr("envoi.lien_expire"), bloque: tr("envoi.lien_bloque"),
+    revoque: tr("envoi.lien_revoque") };
+  const genre = choix(Object.entries(GENRES), "ordonnance");
+  genre.setAttribute("aria-label", tr("envoi.quel_document"));
+  const dessiner = async () => {
+    const liens = await api(`/consultations/${id}/liens`);
+    liste.replaceChildren(...liens.map((l) => h("li", {},
+      h("span", {}, GENRES[l.genre] + " · " + fmtDate(l.created_at)), " ",
+      h("span", { class: "badge" + (l.etat === "valide" ? " lien-actif" : "") }, ETATS[l.etat]), " ",
+      h("span", { class: "who" }, [tr("envoi.ouvertures", { n: l.ouvertures }),
+        l.etat === "valide" ? tr("envoi.jusquau", { date: fmtDate(l.expire_le) }) : "",
+        l.envoi === "echec" ? tr("envoi.etat_echec") : l.envoi === "simule" ? tr("messagerie.simulee") : ""]
+        .filter(Boolean).join(" · ")),
+      l.etat === "valide" ? [" ", h("button", { type: "button", class: "btn ghost small", onclick: async () => {
+        if (!confirm(tr("envoi.revoquer_confirmation"))) return;
+        try { await api(`/liens/${l.id}/revoquer`, { method: "POST" }); flash(msg, tr("envoi.revoque_fait"), "ok"); await dessiner(); }
+        catch (e) { flash(msg, e.message, "err"); }
+      } }, tr("envoi.revoquer"))] : null)));
+  };
+  const bouton = h("button", { type: "button", class: "btn", id: "c-envoyer-patient", onclick: async () => {
+    bouton.disabled = true;
+    try {
+      const r = await api(`/consultations/${id}/envoi-courriel`, { method: "POST", json: { kind: genre.value } });
+      const a = annonceEnvoi(r.envoi, tr("envoi.document_envoye"));
+      flash(msg, a.texte, a.genre);
+      await dessiner();
+    } catch (e) { flash(msg, e.message, "err"); }
+    bouton.disabled = false;
+  } }, "✉️ " + tr("envoi.envoyer_document"));
+  dessiner().catch((e) => flash(msg, e.message, "err"));
+  return h("section", { class: "envoi-patient" }, h("h3", { class: "section" }, tr("envoi.titre")),
+    h("p", { class: "who" }, tr("envoi.aide")), h("div", { class: "row" }, genre, bouton), msg, liste);
 }
 
 // Versions remplacées d'une consultation corrigée après validation (étape 12.5), la plus récente d'abord : ce qui

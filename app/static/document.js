@@ -52,7 +52,8 @@
   }
 
   function afficher(...enfants) {
-    racine.replaceChildren(h("p", { class: "marque" }, "MedScribe"), ...enfants);
+    // replaceChildren() écrirait « null » pour un élément absent : on ne garde que les vrais.
+    racine.replaceChildren(h("p", { class: "marque" }, "MedScribe"), ...enfants.filter((e) => e != null && e !== false));
   }
 
   function message(texte, genre) {

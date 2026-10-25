@@ -789,7 +789,8 @@ class CourrielResume(BaseModel):
     patient: PatientCourriel | None
     nb_pieces: int
     alertes: list[dict]
-    envoi: str | None  # réponse : « simule » (rien n'est parti) ; vide pour un e-mail reçu
+    envoi: str | None  # envoyé (16.5e1) : « simule » | « envoye » | « echec » ; vide pour un e-mail reçu
+    genre: str | None = None  # envoyé : « reponse » | « confirmation_rdv » | « rappel_rdv » | « document »
 
 
 class CourrielDetail(CourrielResume):

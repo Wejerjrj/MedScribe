@@ -37,6 +37,15 @@ Tes consignes (26/10 au soir) : enchaîner toutes les étapes, une par une, sur 
   écriture) : il propose, tu dis oui au message suivant. Un e-mail piégé n'a donc aucun pouvoir, même si l'IA se trompait.
   Lire un e-mail par Jarvis **ne le marque pas lu** (tu ne l'as pas vu). 10 e-mails au plus par lecture, 2 000 caractères
   chacun ; jamais les pourriels. Défaut vu à l'éval et corrigé : Haiku disait « non vérifié » d'un expéditeur vérifié.
+- 16.5e4 : sur une consultation validée, le document proposé par défaut est l'**ordonnance** (ce que le patient emporte
+  le plus souvent) ; la page publique s'affiche dans la **langue des messages du patient** (sinon celle du médecin).
+- 16.5g : 3 nouvelles alertes, seuils choisis par moi (réglables dans `app/alertes.py`) : **100 e-mails reçus en 15 min**
+  par boîte, **50 envoyés en 15 min** par médecin, **15 ת״ז faux en 15 min** sur les liens (tous confondus).
+- 16.7 (page de rendez-vous) : lien **au hasard** et non le nom du médecin (on ne peut pas deviner les pages des autres
+  médecins ; un lien qui a fuité se change) ; page **éteinte par défaut** ; heures d'ouverture par défaut dim.–jeu. 8 h–13 h
+  et 16 h–19 h ; créneaux de 20 min, jusqu'à 21 jours, au moins 2 h avant ; le patient donne prénom, nom, portable, e-mail
+  facultatif et **aucun motif** ; un **code à 6 chiffres** (SMS ou e-mail) prouve que le numéro est le sien ; le rendez-vous
+  arrive dans ton agenda marqué « pris en ligne », jamais rattaché seul à un dossier.
 - Défaut trouvé et corrigé (tests seulement) : des tests de la messagerie échouaient au hasard sous Windows (deux e-mails de
   test reçus dans la même milliseconde avaient le même identifiant) ; l'application, elle, était juste.
 
@@ -156,7 +165,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
       ne peut pas partir), textes sans donnée médicale en 6 langues, accord e-mail du patient exigé.
     - [x] **16.5e3 PDF par lien sécurisé** 🤖 Opus (fait le 26/10, nuit ; `app/liens.py`, page `/document/…`, migration `b2d3f4a5c6e7`, 24 tests) : lien de 14 jours (jeton gardé haché), page publique, ת״ז demandée, 5 essais
       puis lien bloqué, révocable, chaque ouverture et chaque échec au journal ; le PDF n'est jamais dans l'e-mail.
-    - [ ] **16.5e4 Écrans** 🤖 Sonnet : boutons (agenda, consultation validée), liens envoyés et révocation, état des envois
+    - [x] **16.5e4 Écrans** 🤖 Sonnet (fait le 26/10, nuit, sur Opus ; aperçu : 3 nouveaux écrans regardés, seul échec = `ecoute_notes`, ancien, voir 16.8) : boutons (agenda, consultation validée), liens envoyés et révocation, état des envois
       dans « Envoyés », aperçu.
   - [x] **16.5f Jarvis lit la boîte** 🤖 Opus (fait le 26/10, nuit ; outil `lire_messagerie`, règle 17, garde-fou serveur `OUTILS_LECTURE`, 17 tests ; évals 3/3 Haiku puis 3/3 Opus, ≈ 0,125 $) : outils en lecture seule (« montre-moi les messages de Mme
     Cohen », « résume les e-mails de ce matin ») ; le texte d'un e-mail = des données, jamais des ordres (comme les documents
@@ -172,7 +181,21 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   - ✔️ **PDF au patient : lien sécurisé** (ta réponse du 25/10 : « ce que tu recommandes est bien ») : ת״ז demandée, 5 essais,
     14 jours, révocable, ouvertures au journal ; la page publique servira aussi à 16.7.
 - [ ] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix) : lien partageable, créneaux libres de l'agenda,
-  confirmation par e-mail / SMS, anti-abus ; à détailler après 16.5.
+  confirmation par e-mail / SMS, anti-abus. Découpée le 26/10 (nuit ; choix recommandés pris pour toi, voir « Nuit du 26 au 27/10 ») :
+  - [ ] **16.7a Réglages** 🤖 Opus : page activée ou non, lien public au hasard (changeable : un lien qui a fuité se remplace),
+    heures d'ouverture par jour (défaut dim.–jeu. 8 h–13 h et 16 h–19 h), durée d'un créneau, jusqu'à quand, délai minimum ;
+    écran dans Réglages ; migration.
+  - [ ] **16.7b Créneaux libres** 🤖 Opus : heures d'ouverture moins les rendez-vous, le passé et le délai minimum, à l'heure du
+    cabinet (changement d'heure compris) ; API publique sans aucun nom (seulement des heures).
+  - [ ] **16.7c Réserver** 🤖 Opus : prénom, nom, portable, e-mail facultatif, **aucun motif** (pas de donnée médicale sur une page
+    publique) ; code à 6 chiffres par SMS ou e-mail (en démo : affiché à l'écran), créneau tenu 10 min, 5 essais ; limites par
+    adresse IP et par téléphone ; rendez-vous « pris en ligne » (jamais rattaché seul à un dossier) ; confirmation au patient
+    avec un lien d'annulation ; page publique en 6 langues.
+  - [ ] **16.7d Écrans du médecin et revue** 🤖 Opus : rendez-vous « pris en ligne » marqués dans l'agenda et l'accueil, rattacher
+    à un dossier ; aperçu ; revue de sécurité ; carte des données.
+- [ ] **16.8 Défaut de l'aperçu : notes de l'écoute en direct** 🤖 Opus : l'étape `ecoute_notes` de `tools.apercu_ui` échoue
+  à toutes les largeurs depuis 16.2 (notes en direct jamais affichées après « Reprendre » dans la démo) ; trouver si c'est
+  l'outil ou l'application, puis corriger (test qui échoue d'abord).
 - [ ] **16.6 Vérifications** 🤖 Sonnet (demande n° 5) : 5a faite le 26/10 (registre du ministère de la Santé israélien, 10 941 noms, du 21/10) ;
   5b = liste des changements de sécurité envoyée dans le chat.
 

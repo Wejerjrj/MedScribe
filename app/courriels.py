@@ -14,7 +14,9 @@ commun, que l'adaptateur du fournisseur choisi remplit) et fait tous les contrô
 - pièces jointes : PDF entiers, images JPEG / PNG réenregistrées sans métadonnées ; type établi d'après le contenu, jamais
   d'après l'expéditeur ; le reste refusé et nommé au médecin ; aucune pièce gardée si l'antivirus n'a pas conclu ;
 - limites : par expéditeur et par heure, par boîte et par jour ; la même notification n'est gardée qu'une fois ;
-- réponse du médecin (16.5d, `repondre`) : à un expéditeur vérifié seulement, à son adresse « De : » seulement ; simulée ;
+- réponse du médecin (16.5d, `repondre`) : à un expéditeur vérifié seulement, à son adresse « De : » seulement ;
+- envoi (16.5e1, `envoyer`, SEUL point d'envoi) : depuis l'adresse active du médecin, sans « Répondre à », texte seul,
+  limites sur 24 h par médecin et par destinataire, `COURRIEL_ENVOI` = simulation | smtp | ses ; échec gardé « echec » ;
 - tout ce qui vient de l'expéditeur est chiffré ; le journal des accès ne garde que « reçu » / « refusé ».
 Point d'entrée HTTP du fournisseur (`routers/messagerie.py`) : signé par HMAC-SHA256 + horodatage (`signature_valide`),
 fermé tant que `COURRIEL_BACKEND=simulation`. Purge (`purger`, chaque nuit) des e-mails non rattachés et des pourriels.
@@ -26,10 +28,14 @@ import hashlib
 import hmac
 import logging
 import re
+import smtplib
 import time
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from email.headerregistry import Address
+from email.message import EmailMessage
+from email.utils import format_datetime, make_msgid
 from html.parser import HTMLParser
 from io import BytesIO
 from typing import Literal
@@ -40,10 +46,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import audit, crypto, photos
+from app import audit, crypto, emails, photos, ses
 from app.config import get_settings
 from app.fichiers import FichierInvalide, taille_max, verifier_pdf
 from app.i18n import ErreurApi
+from app.langues import LANGUE_DEFAUT
 from app.models import AdresseMessagerie, Courriel, Doctor, PieceJointeCourriel
 from app.routers.patients import patients_par_email
 from app.schemas import EMAIL_PATIENT_RE
@@ -357,38 +364,97 @@ def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
     return resultat
 
 
-# ---------- Réponse du médecin (16.5d) ----------
+# ---------- Envoi (16.5e1) ----------
 
 REPONSE_MAX = 10_000
+GENRES = ("reponse", "confirmation_rdv", "rappel_rdv", "document")
+
+
+class EnvoiRefuse(ErreurApi):
+    """Envoi refusé AVANT de rien enregistrer (adresse, destinataire, limite) ; `code` = la raison."""
+
+
+def _transmettre(msg: EmailMessage, expediteur: str, destinataire: str) -> tuple[str, str | None]:
+    """(« simule » | « envoye » | « echec », identifiant chez le fournisseur). Ne lève jamais : un échec est gardé et
+    montré au médecin. Le journal ne nomme que la sorte d'erreur (jamais l'adresse ni le texte)."""
+    mode = get_settings().courriel_envoi
+    if mode == "simulation":
+        return "simule", None
+    try:
+        if mode == "smtp":
+            emails.remettre_smtp(msg, expediteur, destinataire)
+            return "envoye", msg["Message-ID"]
+        return "envoye", ses.envoyer(msg.as_bytes(), expediteur, destinataire)
+    except (OSError, smtplib.SMTPException, ses.SesErreur) as e:
+        log.warning("Envoi d'un e-mail impossible (%s, mode %s).", type(e).__name__, mode)
+        return "echec", None
+
+
+def envoyer(db: Session, doctor: Doctor, *, destinataire: str, sujet: str, texte: str, genre: str,
+            patient_id: int | None = None, reponse_a_id: int | None = None, langue: str | None = None,
+            automatique: bool = False) -> Courriel:
+    """SEUL point d'envoi d'un e-mail depuis la boîte du médecin (le commit est fait par l'appelant). L'appelant a
+    vérifié que le patient est à lui et qu'il a le droit d'écrire à cette adresse (réponse : expéditeur vérifié ;
+    patient : son accord). Lève EnvoiRefuse sans rien enregistrer ; sinon l'e-mail est gardé (chiffré), envoyé, simulé
+    ou en échec, et journalisé sans contenu. `automatique` (rappel, confirmation) : « Auto-Submitted » pour que les
+    répondeurs automatiques ne répondent pas."""
+    if genre not in GENRES:
+        raise ValueError(f"Genre d'e-mail inconnu : {genre}")
+    s = get_settings()
+    mon_adresse = adresse_de(db, doctor)["adresse"]
+    if mon_adresse is None:
+        raise EnvoiRefuse(409, "serveur.pas_d_adresse")
+    a = crypto.normaliser_email(destinataire) or ""
+    if len(a) > 254 or not EMAIL_PATIENT_RE.fullmatch(a):
+        raise EnvoiRefuse(422, "serveur.courriel_destinataire_invalide")
+    maintenant = datetime.now(UTC)
+    depuis = _date(db, maintenant - timedelta(hours=24))
+    envoyes = (Courriel.doctor_id == doctor.id, Courriel.sens == "envoye", Courriel.created_at > depuis)
+    if _compter(db, *envoyes) >= s.courriels_envoyes_par_jour:
+        raise EnvoiRefuse(429, "serveur.courriel_limite", max=s.courriels_envoyes_par_jour)
+    au_destinataire = Courriel.destinataire_empreinte.in_(crypto.empreintes_email(doctor.id, a))
+    if _compter(db, *envoyes, au_destinataire) >= s.courriels_envoyes_par_destinataire:
+        raise EnvoiRefuse(429, "serveur.courriel_limite_destinataire", max=s.courriels_envoyes_par_destinataire)
+
+    sujet, texte = _ligne(sujet, SUJET_MAX), _corps(texte).strip()[:REPONSE_MAX]
+    langue = langue or doctor.langue or LANGUE_DEFAUT
+    msg = EmailMessage()
+    msg["From"] = Address(display_name=_ligne(doctor.full_name, NOM_MAX), addr_spec=mon_adresse)
+    msg["To"] = a
+    msg["Subject"] = sujet
+    msg["Date"] = format_datetime(maintenant)
+    msg["Message-ID"] = make_msgid(domain=s.messagerie_domaine)
+    if automatique:
+        msg["Auto-Submitted"] = "auto-generated"
+    msg.set_content(texte)
+    msg["Content-Language"] = langue  # après set_content, qui efface les en-têtes « Content-* »
+    c = Courriel(
+        doctor_id=doctor.id, patient_id=patient_id, sens="envoye", genre=genre, reponse_a_id=reponse_a_id,
+        empreinte_message=hashlib.sha256(msg["Message-ID"].encode()).hexdigest(), expediteur=mon_adresse,
+        destinataire=a, expediteur_verifie=True, sujet=sujet, texte=texte, alertes=[], recu_le=maintenant,
+        lu_le=maintenant, created_at=maintenant, envoi="en_cours")
+    db.add(c)
+    db.flush()
+    c.envoi, c.reference = _transmettre(msg, mon_adresse, a)
+    db.flush()
+    audit.log(db, doctor.id, f"courriel_{c.envoi}", "courriel", c.id)
+    return c
 
 
 def repondre(db: Session, doctor: Doctor, original: Courriel, texte: str) -> Courriel:
-    """Enregistre la réponse en texte du médecin (le commit est fait par l'appelant). Seulement à un e-mail REÇU,
+    """Envoie la réponse en texte du médecin (le commit est fait par l'appelant). Seulement à un e-mail REÇU,
     non indésirable, d'un expéditeur VÉRIFIÉ, et toujours à son adresse « De : » : jamais à « Répondre à », que
-    l'expéditeur choisit (un faux « De : » ferait partir la réponse, et le dossier du patient, chez un inconnu).
-    Rien ne part encore (`envoi` = « simule ») : l'envoi réel et ses limites sont l'étape 16.5e."""
+    l'expéditeur choisit (un faux « De : » ferait partir la réponse, et le dossier du patient, chez un inconnu)."""
     if original.sens != "recu":
         raise ErreurApi(409, "serveur.courriel_pas_recu")
     if original.indesirable:
         raise ErreurApi(409, "serveur.courriel_indesirable")
     if not original.expediteur_verifie:
         raise ErreurApi(409, "serveur.courriel_non_verifie")
-    mon_adresse = adresse_de(db, doctor)["adresse"]
-    if mon_adresse is None:
-        raise ErreurApi(409, "serveur.pas_d_adresse")
     sujet = original.sujet
-    maintenant = datetime.now(UTC)
-    reponse = Courriel(
-        doctor_id=doctor.id, patient_id=original.patient_id, sens="envoye", reponse_a_id=original.id,
-        empreinte_message=hashlib.sha256(f"envoye|{original.id}|{maintenant.isoformat()}|{time.time_ns()}".encode())
-        .hexdigest(), expediteur=mon_adresse, destinataire=original.expediteur, expediteur_verifie=True,
-        sujet=sujet if sujet.lower().startswith("re:") else _ligne(f"Re: {sujet}".strip(), SUJET_MAX),
-        texte=_corps(texte).strip()[:REPONSE_MAX], alertes=[], recu_le=maintenant, lu_le=maintenant,
-        created_at=maintenant, envoi="simule")
-    db.add(reponse)
-    db.flush()
-    audit.log(db, doctor.id, "courriel_reponse", "courriel", reponse.id)
-    return reponse
+    return envoyer(db, doctor, destinataire=original.expediteur, genre="reponse", patient_id=original.patient_id,
+                   reponse_a_id=original.id, texte=texte,
+                   sujet=sujet if sujet.lower().startswith("re:") else f"Re: {sujet}".strip())
 
 
 # ---------- Point d'entrée du fournisseur ----------

@@ -168,7 +168,7 @@ def test_smtp_sending(monkeypatch):
         def login(self, user, mdp):
             envois.append(("login", user))
 
-        def send_message(self, msg):
+        def send_message(self, msg, **enveloppe):
             envois.append(("envoi", msg["To"], msg["Subject"], msg["Content-Language"]))
 
     s = get_settings()

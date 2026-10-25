@@ -933,5 +933,8 @@
   "serveur.piece_deja_ajoutee": "הקובץ המצורף כבר נמצא במסמכים שהתקבלו של המטופל.",
   "serveur.piece_pas_pdf": "אפשר להוסיף למסמכים שהתקבלו רק קובץ PDF.",
   "serveur.piece_refusee": "ה-PDF הזה נדחה: {raison}",
-  "serveur.pas_d_adresse": "קודם בחר את כתובת ה-MedScribe שלך בהגדרות."
+  "serveur.pas_d_adresse": "קודם בחר את כתובת ה-MedScribe שלך בהגדרות.",
+  "serveur.courriel_destinataire_invalide": "כתובת הדוא״ל של הנמען אינה תקינה.",
+  "serveur.courriel_limite": "הגעת למגבלה: {max} הודעות דוא״ל נשלחו ב-24 השעות האחרונות. נסה שוב מאוחר יותר.",
+  "serveur.courriel_limite_destinataire": "הגעת למגבלה עבור נמען זה: {max} הודעות דוא״ל ב-24 שעות."
 }

@@ -105,7 +105,8 @@ def rechiffrer(engine: Engine | None = None, verifier: bool = False, lot: int | 
 
 
 # (table, colonne de l'adresse chiffrée, colonne de son empreinte) : app/crypto.py, `empreinte_email`.
-EMPREINTES = (("patients", "email", "email_empreinte"), ("courriels", "expediteur", "expediteur_empreinte"))
+EMPREINTES = (("patients", "email", "email_empreinte"), ("courriels", "expediteur", "expediteur_empreinte"),
+              ("courriels", "destinataire", "destinataire_empreinte"))
 _TABLES = {"patients": Patient.__table__, "courriels": Courriel.__table__}
 
 

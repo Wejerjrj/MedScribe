@@ -1,0 +1,38 @@
+"""envoi des e-mails de la boîte du médecin : genre, référence chez le fournisseur, empreinte du destinataire (16.5e1)
+
+Revision ID: a1c2e3f4b5d6
+Revises: e6f7a8b9c0d1
+Create Date: 2026-10-26 23:00:00.000000
+
+"""
+from typing import Sequence, Union
+
+from alembic import op
+import sqlalchemy as sa
+
+
+# revision identifiers, used by Alembic.
+revision: str = 'a1c2e3f4b5d6'
+down_revision: Union[str, Sequence[str], None] = 'e6f7a8b9c0d1'
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    """Upgrade schema."""
+    with op.batch_alter_table('courriels') as lot:
+        lot.add_column(sa.Column('genre', sa.String(length=20), nullable=True))
+        lot.add_column(sa.Column('reference', sa.String(length=200), nullable=True))
+        lot.add_column(sa.Column('destinataire_empreinte', sa.String(length=64), nullable=True))
+        lot.create_index('ix_courriels_destinataire_empreinte', ['destinataire_empreinte'])
+    # Réponses de 16.5d (simulées, sans empreinte) : rien ne part plus d'elles, elles ne comptent pas dans les limites.
+    op.execute("UPDATE courriels SET genre = 'reponse' WHERE sens = 'envoye'")
+
+
+def downgrade() -> None:
+    """Downgrade schema."""
+    with op.batch_alter_table('courriels') as lot:
+        lot.drop_index('ix_courriels_destinataire_empreinte')
+        lot.drop_column('destinataire_empreinte')
+        lot.drop_column('reference')
+        lot.drop_column('genre')

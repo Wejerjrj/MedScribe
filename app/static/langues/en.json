@@ -926,5 +926,8 @@
   "serveur.piece_deja_ajoutee": "This attachment is already in the patient's received documents.",
   "serveur.piece_pas_pdf": "Only a PDF can be added to the received documents.",
   "serveur.piece_refusee": "This PDF is refused: {raison}",
-  "serveur.pas_d_adresse": "First choose your MedScribe address in Settings."
+  "serveur.pas_d_adresse": "First choose your MedScribe address in Settings.",
+  "serveur.courriel_destinataire_invalide": "Invalid recipient e-mail address.",
+  "serveur.courriel_limite": "Limit reached: {max} e-mails sent in 24 hours. Try again later.",
+  "serveur.courriel_limite_destinataire": "Limit reached for this recipient: {max} e-mails in 24 hours."
 }

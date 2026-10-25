@@ -303,7 +303,7 @@ def test_reply_is_encrypted_and_logged_without_content(client, auth, boite):
         brut = conn.execute(text("SELECT texte, destinataire FROM courriels WHERE id = :i"), {"i": r["id"]}).one()
     assert "bilan" not in brut[0] and "example.com" not in brut[1]
     with SessionLocal() as db:
-        lignes = db.scalars(select(AuditLog).where(AuditLog.action == "courriel_reponse")).all()
+        lignes = db.scalars(select(AuditLog).where(AuditLog.action == "courriel_simule")).all()
     assert len(lignes) == 1 and lignes[0].entity_id == r["id"]
 
 

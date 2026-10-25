@@ -379,6 +379,11 @@ class Courriel(Base):
     # de l'expéditeur vérifié, `envoi` = « simule » (rien n'est parti ; l'envoi réel vient en 16.5e). Vides pour un reçu.
     destinataire: Mapped[str | None] = mapped_column(EncryptedText)
     envoi: Mapped[str | None] = mapped_column(String(10))
+    # Envoi (16.5e1, `courriels.envoyer`) : « reponse » | « confirmation_rdv » | « rappel_rdv » | « document » ;
+    # identifiant chez le fournisseur ; empreinte HMAC du destinataire (limite par destinataire sans déchiffrer).
+    genre: Mapped[str | None] = mapped_column(String(20))
+    reference: Mapped[str | None] = mapped_column(String(200))
+    destinataire_empreinte: Mapped[str | None] = mapped_column(String(64), index=True)
     reponse_a_id: Mapped[int | None] = mapped_column(ForeignKey("courriels.id", ondelete="SET NULL"), index=True)
 
     patient: Mapped[Patient | None] = relationship(back_populates="courriels")
@@ -390,6 +395,7 @@ class Courriel(Base):
 @event.listens_for(Courriel, "before_update")
 def _empreinte_expediteur(mapper, connection, courriel: Courriel) -> None:
     courriel.expediteur_empreinte = empreinte_email(courriel.doctor_id, courriel.expediteur)
+    courriel.destinataire_empreinte = empreinte_email(courriel.doctor_id, courriel.destinataire)
 
 
 class PieceJointeCourriel(Base):

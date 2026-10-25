@@ -954,5 +954,8 @@
   "serveur.piece_deja_ajoutee": "هذا المرفق موجود بالفعل في المستندات الواردة للمريض.",
   "serveur.piece_pas_pdf": "لا يمكن إضافة سوى ملف PDF إلى المستندات الواردة.",
   "serveur.piece_refusee": "هذا الملف مرفوض: {raison}",
-  "serveur.pas_d_adresse": "اختر عنوان MedScribe الخاص بك في الإعدادات أولًا."
+  "serveur.pas_d_adresse": "اختر عنوان MedScribe الخاص بك في الإعدادات أولًا.",
+  "serveur.courriel_destinataire_invalide": "عنوان البريد الإلكتروني للمستلم غير صالح.",
+  "serveur.courriel_limite": "تم بلوغ الحد: {max} رسالة بريد إلكتروني أُرسلت خلال 24 ساعة. حاول لاحقًا.",
+  "serveur.courriel_limite_destinataire": "تم بلوغ الحد لهذا المستلم: {max} رسالة بريد إلكتروني خلال 24 ساعة."
 }

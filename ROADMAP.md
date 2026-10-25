@@ -20,6 +20,15 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 `/model opus`) avant de lancer l'étape. Toute nouvelle étape écrite ici reçoit sa marque (règle dans `CLAUDE.md`,
 « Méthode de travail »).
 
+## 🌙 Nuit du 26 au 27/10 : choix faits pour toi (à relire et confirmer)
+Tes consignes (26/10 au soir) : enchaîner toutes les étapes, une par une, sur Opus ; une question → l'option recommandée,
+écrite ici ; budget des évals **0,30 $** ; à la fin, ouvrir la démo.
+- 16.5e1 : **aucune bibliothèque d'AWS** (boto3 ~80 Mo) : la signature AWS v4 est écrite à la main et vérifiée sur 3 exemples
+  officiels d'AWS. Limites choisies : **200 e-mails envoyés par médecin et par 24 h, 10 par destinataire** (réglables, `.env`).
+  Un envoi qui échoue reste dans « Envoyés » marqué en échec (le médecin le voit), il n'est jamais retenté seul.
+- Défaut trouvé et corrigé (tests seulement) : des tests de la messagerie échouaient au hasard sous Windows (deux e-mails de
+  test reçus dans la même milliseconde avaient le même identifiant) ; l'application, elle, était juste.
+
 ## 🌙 Nuit du 25 au 26/10 : choix faits pour toi (à relire et confirmer)
 Tes consignes (25/10 au soir) : enchaîner les étapes sans t'attendre (« oui » à chaque étape), t'arrêter à la phase 15,
 budget des évals **0,48 $** au total ; une question → l'option recommandée, écrite ici. Je ne peux pas changer de modèle
@@ -127,8 +136,17 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     Limites : pas de suppression manuelle (purge 90 j / 30 j), pas de recherche, e-mails non rattachés absents de l'export.
   - [ ] **16.5e Envoyer aux patients** 🤖 Opus : confirmation / rappel de rendez-vous et PDF d'une consultation validée, depuis
     l'adresse MedScribe du médecin, seulement avec l'accord e-mail du patient ; PDF par lien sécurisé (✔️ ci-dessous) ; 2e façon d'envoyer par l'API de SES ;
-    limites d'envoi ; historique chiffré ; journal. À brancher : `courriels.repondre` (16.5d) enregistre déjà la
-    réponse du médecin en « simulée » ; 16.5e y met l'envoi réel (`envoi` = « envoye » / « echec ») et les limites.
+    limites d'envoi ; historique chiffré ; journal. Découpée le 25/10 (nuit) :
+    - [x] **16.5e1 Envoi réel** 🤖 Opus (fait le 26/10, nuit ; 19 tests `test_courriels_envoi.py`, migration `a1c2e3f4b5d6`) : `COURRIEL_ENVOI` = simulation (défaut) | smtp | ses (API SESv2, signature AWS v4 écrite
+      à la main, vérifiée sur l'exemple officiel d'AWS) ; `courriels.envoyer` = SEUL point d'envoi (adresse « De : » du médecin,
+      aucun « Répondre à », limites par médecin / jour et par destinataire / jour, `envoi` simule / envoye / echec + référence) ;
+      `repondre` (16.5d) passe par lui. Migration (genre, référence, empreinte du destinataire).
+    - [ ] **16.5e2 Rendez-vous par e-mail** 🤖 Opus : confirmation (bouton de l'agenda) et rappel 24 h avant (par e-mail si le SMS
+      ne peut pas partir), textes sans donnée médicale en 6 langues, accord e-mail du patient exigé.
+    - [ ] **16.5e3 PDF par lien sécurisé** 🤖 Opus : lien de 14 jours (jeton gardé haché), page publique, ת״ז demandée, 5 essais
+      puis lien bloqué, révocable, chaque ouverture et chaque échec au journal ; le PDF n'est jamais dans l'e-mail.
+    - [ ] **16.5e4 Écrans** 🤖 Sonnet : boutons (agenda, consultation validée), liens envoyés et révocation, état des envois
+      dans « Envoyés », aperçu.
   - [ ] **16.5f Jarvis lit la boîte** 🤖 Opus (prompt de Jarvis) : outils en lecture seule (« montre-moi les messages de Mme
     Cohen », « résume les e-mails de ce matin ») ; le texte d'un e-mail = des données, jamais des ordres (comme les documents
     reçus) ; toute action proposée après la lecture d'un e-mail passe par la confirmation du médecin ; règles et outils fixes

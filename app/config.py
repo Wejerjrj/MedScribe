@@ -69,6 +69,15 @@ class Settings(BaseSettings):
     # E-mails non rattachés à un patient et pourriels effacés après ces durées (à faire valider par l'avocat, 16.5a §5).
     courriels_inconnus_jours: int = Field(default=90, ge=1)
     courriels_indesirables_jours: int = Field(default=30, ge=1)
+    # Envoi depuis la boîte du médecin (étape 16.5e1, `courriels.envoyer`) : « simulation » (rien ne part), « smtp »
+    # (réglages SMTP_* ci-dessus) ou « ses » (API d'Amazon SES : à Tel-Aviv, SES n'a pas de SMTP). Le domaine des
+    # adresses doit être vérifié chez le fournisseur (SPF, DKIM, DMARC : ✋ 16.5h).
+    courriel_envoi: Literal["simulation", "smtp", "ses"] = "simulation"
+    ses_region: str = Field(default="il-central-1", pattern=r"^[a-z]{2}(-[a-z]+)+-\d$")
+    ses_access_key_id: str | None = None
+    ses_secret_access_key: str | None = None
+    courriels_envoyes_par_jour: int = Field(default=200, ge=1)  # par médecin, sur 24 heures glissantes
+    courriels_envoyes_par_destinataire: int = Field(default=10, ge=1)  # par médecin et par adresse, sur 24 heures
 
     # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
     llm_backend: Literal["anthropic", "stub"] = "anthropic"
@@ -161,6 +170,10 @@ class Settings(BaseSettings):
     def _secret_courriel(self):
         if self.courriel_backend == "webhook" and len(self.courriel_secret or "") < 32:
             raise ValueError("COURRIEL_SECRET : 32 caractères au moins quand COURRIEL_BACKEND=webhook.")
+        if self.courriel_envoi == "smtp" and not self.smtp_host:
+            raise ValueError("SMTP_HOST est requis quand COURRIEL_ENVOI=smtp.")
+        if self.courriel_envoi == "ses" and not (self.ses_access_key_id and self.ses_secret_access_key):
+            raise ValueError("SES_ACCESS_KEY_ID et SES_SECRET_ACCESS_KEY sont requis quand COURRIEL_ENVOI=ses.")
         return self
 
     def cles_chiffrement(self) -> list[str]:

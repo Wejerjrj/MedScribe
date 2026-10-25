@@ -12,6 +12,7 @@ import hmac
 import io
 import json
 import time
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -49,7 +50,9 @@ def verdicts(**kw) -> dict:
 
 
 def entrant(a="dr.cohen", expediteur="Dana.Cohen@example.com", **kw) -> dict:
-    d = {"message_id": f"<{time.time_ns()}@example.com>", "destinataires": [f"{a}@{DOMAINE}"],
+    # uuid, pas time.time_ns() : sous Windows l'horloge n'avance que toutes les ~15 ms, deux e-mails reçus coup sur coup
+    # avaient le même identifiant et le second était écarté comme doublon (tests instables, vu le 26/10).
+    d = {"message_id": f"<{uuid.uuid4()}@example.com>", "destinataires": [f"{a}@{DOMAINE}"],
          "expediteur": expediteur, "expediteur_nom": "Dana Cohen", "sujet": "Rendez-vous",
          "texte": "Bonjour docteur, puis-je avancer mon rendez-vous ?", "verdicts": verdicts(), "pieces_jointes": []}
     d.update(kw)

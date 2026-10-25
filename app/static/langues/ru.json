@@ -940,5 +940,8 @@
   "serveur.piece_deja_ajoutee": "Это вложение уже есть в полученных документах пациента.",
   "serveur.piece_pas_pdf": "В полученные документы можно добавить только PDF.",
   "serveur.piece_refusee": "Этот PDF отклонён: {raison}",
-  "serveur.pas_d_adresse": "Сначала выберите свой адрес MedScribe в настройках."
+  "serveur.pas_d_adresse": "Сначала выберите свой адрес MedScribe в настройках.",
+  "serveur.courriel_destinataire_invalide": "Неверный адрес электронной почты получателя.",
+  "serveur.courriel_limite": "Достигнут лимит: {max} писем отправлено за 24 часа. Повторите позже.",
+  "serveur.courriel_limite_destinataire": "Достигнут лимит для этого получателя: {max} писем за 24 часа."
 }

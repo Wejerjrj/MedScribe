@@ -27,13 +27,20 @@ def envoyer(destinataire: str, sujet: str, texte: str, langue: str = "fr") -> bo
     # messagerie peut afficher le texte de droite à gauche.
     msg["Content-Language"] = langue
     try:
-        with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=10) as smtp:
-            if s.smtp_starttls:
-                smtp.starttls()
-            if s.smtp_user:
-                smtp.login(s.smtp_user, s.smtp_password or "")
-            smtp.send_message(msg)
+        remettre_smtp(msg)
         return True
     except (OSError, smtplib.SMTPException):
         log.exception("Échec de l'envoi de l'e-mail « %s ».", sujet)
         return False
+
+
+def remettre_smtp(msg: EmailMessage, expediteur: str | None = None, destinataire: str | None = None) -> None:
+    """Remet le message au serveur SMTP configuré ; lève OSError / SMTPException. `expediteur` et `destinataire`
+    imposent l'enveloppe (sinon tirée des en-têtes) : la boîte du médecin (16.5e1) ne laisse rien deviner."""
+    s = get_settings()
+    with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=10) as smtp:
+        if s.smtp_starttls:
+            smtp.starttls()
+        if s.smtp_user:
+            smtp.login(s.smtp_user, s.smtp_password or "")
+        smtp.send_message(msg, from_addr=expediteur, to_addrs=[destinataire] if destinataire else None)

@@ -1146,6 +1146,7 @@ async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
   main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
     panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(), panneauMessagerie(),
+    panneauPriseRdv(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
     h("p", { class: "who" }, tr("reglages.ailleurs")));
 }
@@ -1178,6 +1179,92 @@ function panneauMessagerie() {
   api("/messagerie/adresse").then(montrer).catch((err) => flash(msg, err.message, "err"));
   return h("section", { class: "panel panneau-messagerie" }, h("h3", {}, tr("messagerie.titre")),
     h("p", { class: "who" }, tr("messagerie.aide")), actuelle, form, simulation, msg);
+}
+
+// Prise de rendez-vous en ligne (étape 16.7a) : page publique éteinte par défaut, à un lien tiré au hasard (changeable),
+// heures d'ouverture par jour (semaine israélienne d'abord : dimanche en tête), durée, horizon, délai, message.
+const JOURS_PRISE_RDV = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]; // index = jour JS - 1
+const PLAGES_MAX_PRISE_RDV = 4;
+
+function panneauPriseRdv() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const active = h("input", { type: "checkbox", id: "prise-rdv-active" });
+  const etat = h("p", { class: "who" });
+  const url = h("input", { type: "text", id: "prise-rdv-url", readOnly: true, dir: "ltr" });
+  const duree = choix([10, 15, 20, 30, 45, 60].map((m) => [String(m), tr("commun.minutes", { n: m })]), "20");
+  duree.id = "prise-rdv-duree";
+  const horizon = h("input", { type: "number", id: "prise-rdv-horizon", min: 1, max: 90, required: true });
+  const delai = h("input", { type: "number", id: "prise-rdv-delai", min: 0, max: 72, required: true });
+  const message = h("textarea", { id: "prise-rdv-message", rows: 2, maxLength: 300, dir: "auto",
+    placeholder: tr("prise_rdv.message_exemple") });
+  const jours = h("div", { class: "prise-rdv-jours" });
+  const noms = tr("date.jours").split(","); // lundi … dimanche, dans la langue de l'interface
+  let horaires = {};
+
+  const dessinerJours = () => {
+    // Dimanche d'abord : la semaine de travail israélienne commence le dimanche.
+    jours.replaceChildren(...[6, 0, 1, 2, 3, 4, 5].map((i) => {
+      const jour = JOURS_PRISE_RDV[i];
+      const plages = horaires[jour] || [];
+      return h("div", { class: "prise-rdv-jour" },
+        h("span", { class: "prise-rdv-nom" }, noms[i]),
+        h("div", { class: "prise-rdv-plages" },
+          plages.length ? plages.map((plage, n) => h("span", { class: "prise-rdv-plage", dir: "ltr" },
+            h("input", { type: "time", step: 300, value: plage[0], "aria-label": tr("prise_rdv.debut") + " · " + noms[i],
+              onchange: (e) => { plage[0] = e.target.value; } }), "–",
+            h("input", { type: "time", step: 300, value: plage[1], "aria-label": tr("prise_rdv.fin") + " · " + noms[i],
+              onchange: (e) => { plage[1] = e.target.value; } }),
+            h("button", { type: "button", class: "btn ghost small", "aria-label": tr("prise_rdv.retirer_plage"),
+              onclick: () => { plages.splice(n, 1); dessinerJours(); } }, "✕")))
+            : h("span", { class: "who" }, tr("prise_rdv.ferme")),
+          plages.length < PLAGES_MAX_PRISE_RDV ? h("button", { type: "button", class: "btn ghost small", onclick: () => {
+            const derniere = plages[plages.length - 1];
+            horaires[jour] = [...plages, derniere ? [derniere[1], derniere[1] < "19:00" ? "19:00" : "23:00"] : ["08:00", "13:00"]];
+            dessinerJours();
+          } }, tr("prise_rdv.ajouter_plage")) : null));
+    }));
+  };
+  const montrer = (r) => {
+    active.checked = r.active;
+    etat.textContent = r.active ? tr("prise_rdv.active_info") : tr("prise_rdv.inactive_info");
+    url.value = r.url;
+    duree.value = String(r.duree_minutes);
+    horizon.value = r.horizon_jours;
+    delai.value = r.delai_heures;
+    message.value = r.message;
+    horaires = JSON.parse(JSON.stringify(r.horaires));
+    dessinerJours();
+  };
+  const form = h("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      montrer(await api("/prise-rdv", { method: "PUT", json: { active: active.checked, horaires,
+        duree_minutes: Number(duree.value), horizon_jours: Number(horizon.value), delai_heures: Number(delai.value),
+        message: message.value } }));
+      flash(msg, tr("prise_rdv.enregistre"), "ok");
+    } catch (err) { flash(msg, err.message, "err"); }
+  } },
+  h("div", { class: "row" }, active, h("label", { for: "prise-rdv-active", style: "margin:0" }, tr("prise_rdv.activer"))),
+  etat,
+  h("label", { for: "prise-rdv-url" }, tr("prise_rdv.lien")),
+  h("div", { class: "row prise-rdv-lien" }, url,
+    h("button", { type: "button", class: "btn ghost small", onclick: async () => {
+      try { await navigator.clipboard.writeText(url.value); flash(msg, tr("prise_rdv.copie"), "ok"); }
+      catch (_e) { url.select(); }
+    } }, tr("prise_rdv.copier")),
+    h("button", { type: "button", class: "btn ghost small", id: "prise-rdv-nouveau-lien", onclick: async () => {
+      if (!confirm(tr("prise_rdv.changer_confirmation"))) return;
+      try { montrer(await api("/prise-rdv/nouveau-lien", { method: "POST" })); flash(msg, tr("prise_rdv.lien_change"), "ok"); }
+      catch (err) { flash(msg, err.message, "err"); }
+    } }, tr("prise_rdv.changer_lien"))),
+  h("h4", {}, tr("prise_rdv.horaires")), jours,
+  h("div", { class: "grid3" }, field(tr("prise_rdv.duree"), duree, "prise-rdv-duree"),
+    field(tr("prise_rdv.horizon"), horizon, "prise-rdv-horizon"), field(tr("prise_rdv.delai"), delai, "prise-rdv-delai")),
+  field(tr("prise_rdv.message"), message, "prise-rdv-message"),
+  h("button", { class: "btn", type: "submit" }, tr("commun.enregistrer")));
+  api("/prise-rdv").then(montrer).catch((err) => flash(msg, err.message, "err"));
+  return h("section", { class: "panel panneau-prise-rdv" }, h("h3", {}, tr("prise_rdv.titre")),
+    h("p", { class: "who" }, tr("prise_rdv.aide")), form, msg);
 }
 
 // ---------- Messagerie (étape 16.5d) ----------

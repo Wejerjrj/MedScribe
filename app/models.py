@@ -1,6 +1,18 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, LargeBinary, SmallInteger, String, UniqueConstraint, event, false, true
+from sqlalchemy import (
+    JSON,
+    Date,
+    DateTime,
+    ForeignKey,
+    LargeBinary,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    event,
+    false,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText, empreinte_email
@@ -443,6 +455,26 @@ class LienDocument(Base):
     patient: Mapped[Patient] = relationship(back_populates="liens_documents")
     consultation: Mapped["Consultation"] = relationship()
     courriel: Mapped[Courriel | None] = relationship()
+
+
+class PageRendezVous(Base):
+    """Page publique de prise de rendez-vous d'un médecin (étape 16.7, app/prise_rdv.py), une par médecin, éteinte par
+    défaut. `lien` : tiré au hasard (jamais le nom du médecin), remplaçable ; il se montre au médecin pour être partagé,
+    ce n'est pas un secret qui ouvre des données. `horaires` : {"lundi": [["08:00", "13:00"], ...], ...}, heure du
+    cabinet. Rien de médical."""
+
+    __tablename__ = "pages_rendez_vous"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), unique=True)
+    active: Mapped[bool] = mapped_column(default=False, server_default=false())
+    lien: Mapped[str] = mapped_column(String(32), unique=True)
+    horaires: Mapped[dict] = mapped_column(JSON)
+    duree_minutes: Mapped[int] = mapped_column(default=20, server_default="20")
+    horizon_jours: Mapped[int] = mapped_column(default=21, server_default="21")
+    delai_heures: Mapped[int] = mapped_column(default=2, server_default="2")
+    message: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class AuditLog(Base):

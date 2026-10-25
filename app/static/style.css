@@ -647,3 +647,13 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .badge.lien-actif { background: var(--accent-doux); border-color: transparent; color: var(--accent); font-weight: 600; }
 .envoi-echec { color: var(--danger); }
 .badge.envoi-echec { border-color: currentColor; }
+
+/* Étape 16.7a : réglages de la prise de rendez-vous en ligne. */
+.prise-rdv-jours { display: grid; gap: .45rem; margin-bottom: 1rem; }
+.prise-rdv-jour { display: grid; grid-template-columns: 7.5rem 1fr; align-items: start; gap: .5rem; }
+.prise-rdv-nom { font-weight: 600; padding-top: .35rem; text-transform: capitalize; }
+.prise-rdv-plages { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.prise-rdv-plage { display: inline-flex; align-items: center; gap: .25rem; }
+.prise-rdv-plage input[type=time] { width: auto; }
+.prise-rdv-lien input { flex: 1 1 18rem; min-width: 0; }
+@media (max-width: 520px) { .prise-rdv-jour { grid-template-columns: 1fr; } }

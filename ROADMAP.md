@@ -185,7 +185,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     14 jours, révocable, ouvertures au journal ; la page publique servira aussi à 16.7.
 - [ ] **16.7 Page de prise de rendez-vous pour les patients** 🤖 Opus (voulue à tout prix) : lien partageable, créneaux libres de l'agenda,
   confirmation par e-mail / SMS, anti-abus. Découpée le 26/10 (nuit ; choix recommandés pris pour toi, voir « Nuit du 26 au 27/10 ») :
-  - [ ] **16.7a Réglages** 🤖 Opus : page activée ou non, lien public au hasard (changeable : un lien qui a fuité se remplace),
+  - [x] **16.7a Réglages** 🤖 Opus (fait le 27/10, nuit ; `app/prise_rdv.py`, Réglages → « Prise de rendez-vous en ligne », migration `c3e4a5b6d7f8`, 21 tests) : page activée ou non, lien public au hasard (changeable : un lien qui a fuité se remplace),
     heures d'ouverture par jour (défaut dim.–jeu. 8 h–13 h et 16 h–19 h), durée d'un créneau, jusqu'à quand, délai minimum ;
     écran dans Réglages ; migration.
   - [ ] **16.7b Créneaux libres** 🤖 Opus : heures d'ouverture moins les rendez-vous, le passé et le délai minimum, à l'heure du

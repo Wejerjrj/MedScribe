@@ -32,6 +32,7 @@ from app.routers import (
     messagerie,
     messages,
     patients,
+    prise_rdv,
     taches,
     zikaron,
 )
@@ -127,6 +128,7 @@ app.include_router(import_donnees.router)
 app.include_router(zikaron.router)
 app.include_router(messagerie.router)
 app.include_router(liens.router)
+app.include_router(prise_rdv.router)
 
 CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; form-action 'self'; "
        "frame-ancestors 'none'; base-uri 'none'")

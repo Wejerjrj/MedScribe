@@ -195,7 +195,8 @@ ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function r
                    "function profilPanel(", "function panneauArchives(", "async function viewArchives(", "async function archivePatient(",
                    "function boutonExport(", "function panneauExport(", "function enteteCompte(",
                    "async function viewSecurity(", "async function preferencesPanel(", "function documentJarvis(",
-                   "function initJarvis(", "async function viewMessagerie(", "function afficherCourriel(", "function texteAlerteCourriel("]
+                   "function initJarvis(", "async function viewMessagerie(", "function afficherCourriel(", "function texteAlerteCourriel(",
+                   "function panneauPriseRdv(", "function envoiAuPatient("]
 
 
 def textes_en_dur(code: str) -> list[str]:

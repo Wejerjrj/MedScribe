@@ -1044,5 +1044,6 @@
   "prise_rdv.delai": "آخر موعد للحجز (ساعات قبل)",
   "prise_rdv.message": "رسالة تظهر للمرضى (اختيارية)",
   "prise_rdv.message_exemple": "مثال: في حالة الطوارئ، اتصل بالعيادة.",
-  "prise_rdv.enregistre": "تم حفظ إعدادات الحجز."
+  "prise_rdv.enregistre": "تم حفظ إعدادات الحجز.",
+  "serveur.prise_rdv_indisponible": "صفحة الحجز هذه غير متاحة. يُرجى الاتصال بالعيادة مباشرة."
 }

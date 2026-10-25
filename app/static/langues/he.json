@@ -1023,5 +1023,6 @@
   "prise_rdv.delai": "לכל המאוחר (שעות לפני)",
   "prise_rdv.message": "הודעה שתוצג למטופלים (לא חובה)",
   "prise_rdv.message_exemple": "לדוגמה: במקרה דחוף, נא להתקשר למרפאה.",
-  "prise_rdv.enregistre": "הגדרות זימון התורים נשמרו."
+  "prise_rdv.enregistre": "הגדרות זימון התורים נשמרו.",
+  "serveur.prise_rdv_indisponible": "דף זימון התורים אינו זמין. נא לפנות ישירות למרפאה."
 }

@@ -1016,5 +1016,6 @@
   "prise_rdv.delai": "Au plus tard (heures avant)",
   "prise_rdv.message": "Message affiché aux patients (facultatif)",
   "prise_rdv.message_exemple": "Ex. : pour une urgence, appelez le cabinet.",
-  "prise_rdv.enregistre": "Réglages de la prise de rendez-vous enregistrés."
+  "prise_rdv.enregistre": "Réglages de la prise de rendez-vous enregistrés.",
+  "serveur.prise_rdv_indisponible": "Cette page de rendez-vous n'est pas disponible. Contactez directement le cabinet."
 }

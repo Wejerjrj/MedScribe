@@ -1,19 +1,28 @@
 """Page publique de prise de rendez-vous (étape 16.7 ; règles : app/prise_rdv.py).
 
-16.7a : réglages du médecin (lire, enregistrer, changer de lien)."""
+16.7a : réglages du médecin (lire, enregistrer, changer de lien).
+16.7b : API publique des créneaux libres (sans compte) : le nom du médecin, son adresse, son message, et des HEURES ;
+jamais un nom de patient ni un rendez-vous. Lien inconnu, ancien ou page éteinte : la même réponse 404."""
+
+from datetime import UTC
+from itertools import groupby
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import audit, prise_rdv
 from app.config import get_settings
 from app.database import get_db
-from app.i18n import t
+from app.i18n import ErreurApi, t
 from app.models import Doctor, PageRendezVous
-from app.security import current_doctor
+from app.security import RateLimiter, current_doctor
 
 router = APIRouter(tags=["prise-rdv"])
+LIEN_MAX = 32
+etat_limiter = RateLimiter(120, 15 * 60, nom="prise_rdv_page")  # par adresse IP, toutes pages confondues
 
 
 class PageRdvIn(BaseModel):
@@ -91,3 +100,30 @@ def changer_de_lien(db: Session = Depends(get_db), doctor: Doctor = Depends(curr
     audit.log(db, doctor.id, "prise_rdv_nouveau_lien", "page_rdv", page.id)
     db.commit()
     return _sortie(page)
+
+
+# ---------- Public (16.7b) ----------
+
+def page_publique(db: Session, lien: str) -> tuple[PageRendezVous, Doctor]:
+    """La page ACTIVE de ce lien ; sinon 404 (inconnu, ancien ou éteint : même réponse)."""
+    page = None
+    if 0 < len(lien) <= LIEN_MAX:
+        page = db.scalars(select(PageRendezVous).where(PageRendezVous.lien == lien)).first()
+    if page is None or not page.active:
+        raise ErreurApi(404, "serveur.prise_rdv_indisponible")
+    return page, db.get(Doctor, page.doctor_id)
+
+
+@router.get("/api/public/rdv/{lien}", include_in_schema=False, dependencies=[Depends(etat_limiter)])
+def creneaux_publics(lien: str, db: Session = Depends(get_db)):
+    from app.routers import agenda
+
+    page, doctor = page_publique(db, lien)
+    libres = prise_rdv.creneaux_libres(db, page, doctor, agenda.maintenant(UTC))
+    ville = " ".join(x for x in (doctor.code_postal, doctor.ville) if x)
+    jours = [{"date": jour.isoformat(), "creneaux": [{"heure": f"{c:%H:%M}", "debut": c.isoformat()} for c in groupe]}
+             for jour, groupe in groupby(libres, key=lambda c: c.date())]
+    return JSONResponse({"medecin": doctor.full_name, "specialite": doctor.specialty,
+                         "adresse": ", ".join(x for x in (doctor.adresse_cabinet, ville) if x),
+                         "telephone": doctor.telephone, "message": page.message or "", "langue": doctor.langue,
+                         "duree_minutes": page.duree_minutes, "jours": jours})

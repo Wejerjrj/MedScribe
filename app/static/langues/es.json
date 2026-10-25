@@ -1016,5 +1016,6 @@
   "prise_rdv.delai": "Como muy tarde (horas antes)",
   "prise_rdv.message": "Mensaje para los pacientes (opcional)",
   "prise_rdv.message_exemple": "Ej.: para una urgencia, llame a la consulta.",
-  "prise_rdv.enregistre": "Ajustes de citas guardados."
+  "prise_rdv.enregistre": "Ajustes de citas guardados.",
+  "serveur.prise_rdv_indisponible": "Esta página de citas no está disponible. Contacte directamente con la consulta."
 }

@@ -16,7 +16,7 @@ import pytest
 
 from app.database import SessionLocal
 from app.main import app
-from app.models import Patient
+from app.models import LienDocument, Patient
 from tests.conftest import AUDIO, CONSENTEMENT, TEXTE, make_doctor, text_reply
 from tests.test_courriels import choisir, entrant, piece, recevoir, tous
 from tests.test_documents_recus import depose, pdf, sortie
@@ -85,6 +85,13 @@ def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
     r = client.put(f"/api/messagerie/{ids['M']}/patient", json={"patient_id": P}, headers=auth)
     assert r.status_code == 200, r.text
     ids["PJ"] = r.json()["pieces"][0]["id"]
+    # Lien vers le PDF d'une consultation de A (16.5e3), posé directement (le patient n'a pas d'adresse e-mail).
+    with SessionLocal() as db:
+        lien = LienDocument(doctor_id=db.get(Patient, P).doctor_id, patient_id=P, consultation_id=ids["C"], genre="cr",
+                            jeton_empreinte="0" * 64, expire_le=datetime.now(UTC) + timedelta(days=14))
+        db.add(lien)
+        db.commit()
+        ids["LD"] = lien.id
     return {"ids": ids, "a": auth, "b": make_doctor(client, "autre@example.com"), "claude": claude}
 
 
@@ -103,6 +110,8 @@ ROUTES = [
     ("PUT", "/api/rdv/{rid}", {"rid": "R"},
      lambda c, m: {"json": {"debut": f"{jour_ouvre(4)}T10:00:00+03:00", "nom_libre": "M. Levi"}}),
     ("DELETE", "/api/rdv/{rid}", {"rid": "R"}, None),
+    # 16.5e2 : contre-épreuve = 409 (le patient de A n'a pas d'adresse e-mail), jamais 404.
+    ("POST", "/api/rdv/{rid}/confirmation", {"rid": "R"}, None),
     ("GET", "/api/archives/patients/{patient_id}", {"patient_id": "PA"}, None),
     ("GET", "/api/archives/consultations/{cid}", {"cid": "CA"}, None),
     ("GET", "/api/archives/consultations/{cid}/pdf", {"cid": "CA"}, None),
@@ -128,6 +137,10 @@ ROUTES = [
     ("POST", "/api/consultations/{cid}/validate", {"cid": "D"}, None),
     ("POST", "/api/consultations/{cid}/complements", {"cid": "C"}, lambda c, m: {"json": {"texte": "Bilan normal"}}),
     ("GET", "/api/consultations/{cid}/pdf", {"cid": "C"}, None),
+    # 16.5e3 : lien sécurisé vers le PDF (contre-épreuve de l'envoi = 409 : pas d'accord e-mail).
+    ("POST", "/api/consultations/{cid}/envoi-courriel", {"cid": "C"}, lambda c, m: {"json": {"kind": "cr"}}),
+    ("GET", "/api/consultations/{cid}/liens", {"cid": "C"}, None),
+    ("POST", "/api/liens/{lid}/revoquer", {"lid": "LD"}, None),
     ("DELETE", "/api/consultations/{cid}", {"cid": "D"}, None),
     ("POST", "/api/consultations/{cid}/restore", {"cid": "CA"}, None),
     ("GET", "/api/patients/{patient_id}/documents", {"patient_id": "P"}, None),
@@ -272,6 +285,7 @@ def _outils(ids):
         "preparer_message_resultats": {"patient_id": P, "examen": "prise de sang", "appreciation": "bons",
                                        "conseil": "", "langue": "fr"},
         "rediger_document": {"titre_document": "Certificat", "contenu_redige": "Je certifie.", "patient_id": P},
+        "lire_messagerie": {"patient_id": P, "dossier": "recus", "jours": 0},  # 16.5f
     }
 
 

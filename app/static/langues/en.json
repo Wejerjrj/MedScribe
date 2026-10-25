@@ -1016,5 +1016,6 @@
   "prise_rdv.delai": "Latest booking (hours before)",
   "prise_rdv.message": "Message shown to patients (optional)",
   "prise_rdv.message_exemple": "E.g.: for an emergency, call the practice.",
-  "prise_rdv.enregistre": "Booking settings saved."
+  "prise_rdv.enregistre": "Booking settings saved.",
+  "serveur.prise_rdv_indisponible": "This booking page is not available. Please contact the practice directly."
 }

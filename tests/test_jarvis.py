@@ -273,7 +273,9 @@ AUTRES = {"rechercher_patient_par_nom", "rechercher_patientele", "resume_patient
           "lister_taches", "lister_rdv", "ouvrir_page", "supprimer_patient", "creer_tache", "cocher_tache",
           "creer_rdv", "modifier_rdv", "annuler_rdv",
           # 11.13 : texte du message tiré de modèles fixes du serveur, arguments revérifiés (langue, accord, conseil).
-          "preparer_message_resultats"}
+          "preparer_message_resultats",
+          # 16.5f : lecture seule de la boîte MedScribe.
+          "lire_messagerie"}
 
 
 def test_jarvis_tools_respect_the_api_limits_and_medical_writing_tools_are_strict(client, auth, claude):

@@ -10,6 +10,9 @@ let cleAudio = null; // clé de l'audio gardé sur le poste (14.3b2) : en mémoi
 let rdvARattacher = null; // rendez-vous « nouveau patient » à rattacher au dossier en cours de création (9.4)
 let photoMedecin = null; // photo du médecin connecté (« data:image/jpeg... »), chargée une fois par session
 let recordingNow = false; // un enregistrement compte comme une activité : pas de déconnexion en pleine consultation
+// Notes en direct (16.8) : le panneau AFFICHÉ pour une écoute ({ cid, afficher }). Les derniers paquets d'un enregistreur
+// quitté (fiche fermée puis rouverte, « Reprendre ») arrivent après ; leurs notes vont à ce panneau, pas à l'ancien.
+let afficheurNotes = null;
 
 // Gestionnaire d'événements pour le Copilot IA
 let copilotListeners = [];
@@ -2654,8 +2657,11 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
   const notesBloc = h("section", { class: "notes-direct", hidden: true, "aria-live": "polite" },
     h("h3", {}, tr("notes.titre")), h("p", { class: "hint" }, tr("notes.aide")), notesZone);
   let nbNotes = 0;
-  const afficherNotes = (notes) => {
-    if (notes.length === nbNotes) return;
+  // Pendant une écoute, les notes ne font que s'ajouter : une réponse plus ancienne (celle de « Reprendre », photo prise
+  // avant le paquet qui a apporté une note) arrivée après une plus récente ne doit pas les effacer (défaut 16.8, vu dans
+  // l'aperçu depuis 16.2). `remettre` : début d'une nouvelle écoute ou fin (le compte-rendu prend le relais).
+  const afficherNotes = (notes, remettre = false) => {
+    if (remettre ? notes.length === nbNotes : notes.length <= nbNotes) return;
     nbNotes = notes.length; notesBloc.hidden = !nbNotes;
     notesZone.replaceChildren(listeNotes(notes));
   };
@@ -2679,7 +2685,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       fd.append("duree_ms", String(Math.min(Math.round(p.duree), 600000))); fd.append("paquet", p.blob, "paquet.webm");
       try {
         const r = await api(`/consultations/${e.cid}/direct/paquets`, { method: "POST", form: fd });
-        if (enr === e && !e.fin && r && r.notes) afficherNotes(r.notes);
+        if (!e.fin && r && r.notes && afficheurNotes && afficheurNotes.cid === e.cid) afficheurNotes.afficher(r.notes);
       } catch (err) {
         if (!err.code) {
           if (++essais === 2 && !e.horsLigne) {
@@ -2717,7 +2723,8 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       return;
     }
     e.liberer(); paquetsGardes.effacer(e.cid);
-    afficherNotes([]); // le compte-rendu, rédigé sur toute la transcription, prend le relais
+    afficherNotes([], true); // le compte-rendu, rédigé sur toute la transcription, prend le relais
+    if (afficheurNotes && afficheurNotes.cid === e.cid) afficheurNotes = null;
     if (enr === e) enr = null;
     if (!e.limite) alerter("");
     start.textContent = tr("enreg.demarrer"); status.textContent = "";
@@ -2820,7 +2827,8 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       const c = await direct.demarrer();
       if (!c) { micro.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = tr("enreg.pret"); return; }
       e = enr = nouvelEnr(c.id, 0);
-      afficherNotes([]);
+      afficherNotes([], true);
+      afficheurNotes = { cid: c.id, afficher: afficherNotes };
       e.liberer = (await verrouillerDirect(c.id)) || (() => {});
     }
     if (!lancer(e, micro) && e) { // consultation créée mais enregistreur impossible : elle se reprend ou se termine
@@ -2886,6 +2894,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
     if (!liberer) throw new Error(tr("enreg.autre_onglet"));
     const e = nouvelEnr(cid, -1);
     e.liberer = liberer; e.coupe = true;
+    afficheurNotes = { cid, afficher: afficherNotes }; // avant l'envoi : les notes de ses paquets s'affichent ici
     e.file = await paquetsGardes.lister(cid);
     const dernier = e.file[e.file.length - 1];
     if (dernier) { e.segment = dernier.segment; e.numero = dernier.numero + 1; } else e.sansCompte = true;

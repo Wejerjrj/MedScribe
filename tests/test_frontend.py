@@ -172,9 +172,9 @@ def test_live_notes_are_shown_while_recording_and_on_the_interrupted_banner():
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
-    assert "afficherNotes(r.notes" in enregistreur  # réponse du paquet : rien d'autre à demander au serveur
+    assert "afficheurNotes.afficher(r.notes)" in enregistreur  # réponse du paquet : rien d'autre à demander
     assert "afficherNotes(c.direct.notes" in enregistreur  # reprise : les notes déjà prises reviennent
-    assert enregistreur.index("e.liberer(); paquetsGardes.effacer(e.cid);") < enregistreur.index("afficherNotes([])")
+    assert enregistreur.index("e.liberer(); paquetsGardes.effacer(e.cid);") < enregistreur.index("afficherNotes([], true)")
     debut = source.index("function listeNotes(")
     liste = source[debut:source.index("\n}\n", debut)]
     assert "reverse()" in liste and '"details"' in liste and "n.citation" in liste and 'dir: "auto"' in liste
@@ -315,3 +315,16 @@ def test_zikaron_robot_is_floating_bottom_right_with_its_own_head():
     regle = css[css.index(".zikaron-fab {"):]
     regle = regle[:regle.index("}")]
     assert "position: fixed" in regle and "bottom:" in regle and "inset-inline-end" in regle
+
+
+def test_live_notes_never_go_backwards():
+    """16.8 : après « Reprendre », la réponse de la reprise (photo prise avant la première note) arrivait après celle du
+    paquet qui apportait la note, et l'effaçait : l'aperçu ne voyait jamais les notes revenir (depuis 16.2). Pendant
+    une écoute, les notes ne font que s'ajouter ; seuls le début d'une écoute et la fin les remettent à zéro."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("const afficherNotes = (notes, remettre = false) => {")
+    assert "notes.length <= nbNotes" in source[debut:debut + 200]
+    assert source.count("afficherNotes([], true)") == 2 and source.count("afficherNotes([])") == 0
+    # Et ce qu'avait vu l'aperçu : fiche quittée pendant l'écoute puis « Reprendre » : les derniers paquets de l'ancien
+    # enregistreur (détaché) portaient la note ; elle allait à son panneau invisible. Elle va au panneau affiché.
+    assert "afficheurNotes.cid === e.cid" in source and "enr === e && !e.fin && r && r.notes" not in source

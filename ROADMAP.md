@@ -200,7 +200,7 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     avec un lien d'annulation ; page publique en 6 langues.
   - [x] **16.7d Écrans du médecin et revue** 🤖 Opus (fait le 27/10, nuit ; badge « en ligne », coordonnées, dossier pré-rempli ; alerte `rafale_demandes_rdv` ; carte des données R18) : rendez-vous « pris en ligne » marqués dans l'agenda et l'accueil, rattacher
     à un dossier ; aperçu ; revue de sécurité ; carte des données.
-- [ ] **16.8 Défaut de l'aperçu : notes de l'écoute en direct** 🤖 Opus : l'étape `ecoute_notes` de `tools.apercu_ui` échoue
+- [x] **16.8 Défaut de l'aperçu : notes de l'écoute en direct** 🤖 Opus (fait le 27/10, nuit : vrai défaut de l'interface, voir le commit) : l'étape `ecoute_notes` de `tools.apercu_ui` échoue
   à toutes les largeurs depuis 16.2 (notes en direct jamais affichées après « Reprendre » dans la démo) ; trouver si c'est
   l'outil ou l'application, puis corriger (test qui échoue d'abord).
 - [ ] **16.6 Vérifications** 🤖 Sonnet (demande n° 5) : 5a faite le 26/10 (registre du ministère de la Santé israélien, 10 941 noms, du 21/10) ;

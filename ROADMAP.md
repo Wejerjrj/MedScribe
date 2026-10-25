@@ -106,10 +106,11 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
 - Réglage de Claude (demande du 26/10) : étapes Sonnet (16.3, 16.4) en **effort medium** (high seulement si bloqué) ; étapes Opus
   (16.1, 16.2, 16.5, 16.7) en **effort high**.
 - Ordre : au choix de Claude : d'abord les étapes Sonnet (16.3, 16.4), puis Opus (16.1, 16.2, 16.5).
-- [ ] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus (ta demande n° 3, « décisive » : on avance doucement) : options pour un
-  médecin qui arrive avec un ancien logiciel (import) et qui part (export complet, lisible ailleurs) ; ce qui existe déjà
-  (`/patients/{id}/export`, JSON d'UN patient) ne suffit pas ; étude écrite, choix à deux, AUCUN code avant ton accord.
-- [ ] **16.2 Exemples, import et export complet** 🤖 Opus : réalisation du choix de 16.1 (tests d'abord).
+- [x] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus : FAIT le 25/10 → `docs/etude_import_export.md`. **Décisions de Claude (toi endormi, à
+  confirmer)** : sortie = ZIP du cabinet (PDF par consultation + `donnees.json` + `patients.csv`) ; entrée = 3 portes (ZIP
+  MedScribe, CSV/Excel de patients avec aperçu, PDF via « documents reçus ») ; pas d'IA sur les anciens dossiers (avocat).
+  Recherche web : aucun classement fiable des logiciels israéliens trouvé (je ne l'invente pas).
+- [ ] **16.2 Exemples, import et export complet** 🤖 Opus : réalisation du choix de 16.1 (tests d'abord), en 3 sous-étapes : 16.2a export ZIP du cabinet, 16.2b import CSV patients + fichier exemple, 16.2c import ZIP/JSON MedScribe.
 - [x] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet (demande n° 6) : FAIT le 25/10. Accueil des Archives : « Bienvenue dans les
   archives ! » + une recherche manuelle (nom, motif, date) ; la liste (patients, consultations) n'apparaît qu'une fois
   quelque chose tapé. Zikaron = robot 👾 flottant en bas (fin de ligne, donc miroir en hébreu / arabe) sur toutes les pages

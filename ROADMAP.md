@@ -82,8 +82,46 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
 - Dépensé : 13.6b Haiku 0,011 $ + Opus 0,27 $ ; 13.7 Haiku ~0,07 $ + Opus 0,33 + 0,10 + 0,06 $ ; 13.8b Opus 0,11 $
   → **~0,98 $** en tout (reste ~0,52 $).
 
+## 🆕 Demandes du 26/10/2026 (à préciser avec toi AVANT toute étape ; rien n'est commencé)
+
+Ordre proposé : 16.1 → 16.2 → 16.3 → 16.4 → 16.5 → 16.6 (une à la fois, ton « oui » à chaque étape ; décisions dans les questions du 26/10).
+- [ ] **16.1 Étude « entrer et sortir ses données »** 🤖 Opus (ta demande n° 3, « décisive » : on avance doucement) : options pour un
+  médecin qui arrive avec un ancien logiciel (import) et qui part (export complet, lisible ailleurs) ; ce qui existe déjà
+  (`/patients/{id}/export`, JSON d'UN patient) ne suffit pas ; étude écrite, choix à deux, AUCUN code avant ton accord.
+- [ ] **16.2 Exemples, import et export complet** 🤖 Opus : réalisation du choix de 16.1 (tests d'abord).
+- [ ] **16.3 Zikaron devient un robot flottant** 🤖 Sonnet (demande n° 6) : bloc retiré de l'accueil des Archives ; robot à tête différente
+  de Jarvis, en bas à droite, sans aucun lien avec lui ; liste des archives cachée ; recherche d'un patient archivé →
+  son dossier et ses consultations effacées.
+- [ ] **16.4 Jarvis propose la suite** 🤖 Sonnet (demande n° 4) : à la fin d'une action, il propose une ou deux suites utiles (« voulez-vous que je
+  vérifie… ? ») ; évals Haiku d'abord, coût annoncé.
+- [ ] **16.5 Boîte de messagerie du médecin + IA qui trie ses e-mails** 🤖 Opus (demande n° 1, énorme) : à découper après tes réponses
+  (lecture de la vraie boîte e-mail du médecin = gros sujet de sécurité et de loi ; messagerie entre médecins plus tard).
+- [ ] **16.6 Vérifications** 🤖 Sonnet (demande n° 5) : 5a faite le 26/10 (registre du ministère de la Santé israélien, 10 941 noms, du 21/10) ;
+  5b = liste des changements de sécurité envoyée dans le chat.
+
+## ✋ Quelles personnes consulter avant de lancer (demande n° 2, 26/10/2026 ; à vérifier chaque point avec elles)
+1. **Avocat israélien en vie privée et santé numérique** (pas un généraliste) : droit de la protection de la vie privée et des
+   bases de données de santé, règlements de 2017 sur la sécurité des données, modification n° 13. Questions utiles : voir
+   `docs/securite/hebergement_fr.md` §4 (5 questions) + `carte_des_donnees_fr.md` (12 questions) + textes de `docs/clients/`.
+   Lui demander aussi : suis-je « détenteur » ou « sous-traitant » ? transfert du texte vers Anthropic (États-Unis) permis ?
+   conservation du dossier médical ? faut-il m'enregistrer / nommer un responsable de la vie privée ?
+2. **Avocat ou conseil en réglementation des dispositifs médicaux** (ministère de la Santé, département des dispositifs
+   médicaux « אמ״ר ») : un logiciel qui aide à la décision (alertes de médicaments, interactions) peut compter comme
+   **dispositif médical** et demander un enregistrement : à demander AVANT la vente. À vérifier, je ne tranche pas.
+3. **Ministère de la Santé (directives sur le dossier médical numérique / hébergement dans le cloud)** et l'**Autorité de
+   protection de la vie privée** : poser la question par écrit, souvent gratuit ; l'avocat 1 sait par où passer.
+4. **Conseiller en sécurité de l'information** (type RSSI externe) ou la société du test d'intrusion (14.8) : confirme que le
+   niveau de sécurité répond aux règlements de 2017.
+5. **Courtier en assurance** : assurance cyber + responsabilité professionnelle (erreur de logiciel médical).
+6. **Expert-comptable / conseiller fiscal** : forme de la société, TVA, facturation.
+7. **2 ou 3 médecins pilotes** (de confiance, idéalement 1 généraliste + 1 spécialiste) : pas pour le droit mais pour dire
+   « je l'utiliserais » ; et un **représentant d'une caisse maladie (קופת חולים) ou d'une clinique** si tu vises ce marché.
+8. **Ordre des médecins (Histadrut harefuah / IMA)** : avis sur l'enregistrement des consultations et le consentement.
+Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de `docs/securite/` et `docs/clients/` (déjà
+écrits), avec une liste de questions fermées ; il estime alors le temps.
+
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
-- [ ] **Choix (14.3e2)** : double authentification **obligatoire** pour les vrais comptes ? (recommandé : oui)
+- [x] **Choix (14.3e2)** : double authentification obligatoire : fait par défaut la nuit du 25/10 (réversible, voir « Nuit du 25 au 26/10 »).
 - [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
 - [ ] **Copie de secours de la clé** (14.3f) : recopier `ENCRYPTION_KEY` de ton `.env` en deux lieux hors de
   l'ordinateur (gestionnaire de mots de passe + papier sous enveloppe), jamais avec une sauvegarde de la base :

@@ -1,6 +1,7 @@
 # MedScribe — carte des données et analyse des risques (étape 14.1)
 
-*Version du 21/10/2026, établie à partir du code de l'application à cette date. Document de travail pour l'avocat
+*Version du 21/10/2026, mise à jour le 26/10/2026 (messagerie du médecin, étapes 16.5b à 16.5g), établie à partir du
+code de l'application à ces dates. Document de travail pour l'avocat
 (vie privée et santé) et pour le propriétaire du projet. **Ce n'est pas un avis juridique** : ce qui touche à la loi
 est écrit sous forme de questions (section 10). Aucune donnée de vrai patient n'a encore été traitée : tous les
 essais ont été faits sur des données fabriquées.*
@@ -26,8 +27,11 @@ d'e-mails = sous-traitants.
    │ jeton de session                  │ Whisper (transcription) : SUR le serveur, rien ne sort
    │ audio en attente d'envoi          ├──► Anthropic (États-Unis) : textes et PDF à lire par l'IA
    │                                   ├──► Fournisseur de SMS (pas encore choisi : rien ne part aujourd'hui)
-   │                                   └──► Fournisseur d'e-mails (pas encore choisi) : lien de nouveau mot de passe
+   │                                   ├──► Fournisseur d'e-mails (pas encore choisi) : lien de nouveau mot de passe
+   │                                   └◄─► Boîte MedScribe du médecin (16.5, fournisseur pas encore choisi : tout est
+   │                                        simulé) : e-mails reçus des patients ; envoyés (rendez-vous, lien vers un PDF)
    └── PDF téléchargés, export complet d'un patient (sortent du système, chez le médecin)
+ Patient (sans compte) ──(HTTPS)──► page publique /document/<lien> : son ת״ז, puis le PDF (16.5e3)
 ```
 
 L'hébergeur du serveur n'est **pas encore choisi** (étape 14.5 ; de préférence des serveurs en Israël).
@@ -55,6 +59,10 @@ lit la base.
 | Rendez-vous : heure | base | en clair | le médecin | tant que le compte existe |
 | Rendez-vous : motif, nom d'un nouveau patient ; tâches | base | chiffré | le médecin | idem |
 | SMS : numéro, texte | base | chiffré | le médecin | tant que le patient existe |
+| Patient : adresse e-mail (+ empreinte HMAC pour le retrouver), accord daté aux e-mails | base | chiffré (empreinte : non réversible) | le médecin du patient | tant que le patient existe |
+| E-mails reçus dans la boîte du médecin : expéditeur, objet, texte (jamais de HTML), pièces jointes PDF / JPEG / PNG contrôlées | base | chiffré | le médecin | rattachés à un patient : avec lui ; **non rattachés : 90 jours ; pourriels : 30 jours** (16.5c) |
+| E-mails envoyés (réponses, confirmations et rappels de rendez-vous, liens vers un PDF) : destinataire, objet, texte, état | base | chiffré (le lien vers un PDF y est **masqué**) | le médecin | comme les e-mails reçus |
+| Lien vers un PDF envoyé au patient | base | **seule l'empreinte SHA-256 du jeton** ; jamais le PDF (refait à chaque ouverture) | le patient qui a le lien ET son ת״ז | **14 jours**, 5 numéros faux puis bloqué, révocable (16.5e3) |
 | Journal d'audit : qui, quelle action, sur quoi, quand | base | en clair, **sans contenu médical** | le médecin (le sien) | **aucune durée fixée, rien d'effacé** |
 | Journaux techniques du serveur | disque / console | sans donnée médicale (règle du code) | administrateur du serveur | selon l'hébergeur (non réglé) |
 | Conversation avec Jarvis ou Zikaron | **page du navigateur** seulement | — | le médecin | perdue à la fermeture de la page ; rien gardé sur le serveur |
@@ -76,6 +84,7 @@ que pour un patient qui n'existe pas). Il n'y a pas encore de compte de secréta
 | Jarvis | le message du médecin, le nom et la date de naissance du patient affiché, son dossier, les résultats des recherches (d'autres patients peuvent y figurer), l'historique de ses consultations validées, les documents validés ; le profil du médecin |
 | Documents reçus | **le PDF entier** (il contient le nom et souvent la ת״ז) + son texte ; l'identité du dossier n'est jamais envoyée à part |
 | Zikaron | le message et les archives du médecin trouvées par la recherche |
+| Jarvis lit la boîte MedScribe (16.5f) | à la demande du médecin seulement : jusqu'à 10 e-mails (expéditeur, objet, texte, 2 000 caractères chacun) ; jamais les pourriels |
 | Dictée à Jarvis, transcription | **rien** : Whisper tourne sur le serveur MedScribe |
 
 Durée pendant laquelle Anthropic garde ces données, et accord de traitement : **non réglés aujourd'hui** (question
@@ -97,6 +106,9 @@ de conservation chez Anthropic : choix final avec l'avocat.
 - Une consultation validée ne s'efface jamais seule ; les corrections gardent l'ancienne version.
 - Seul l'audio est effacé automatiquement : dès sa transcription ; une écoute jamais reprise, au bout de 7 jours (tout
   est transcrit avant) ; dans le navigateur, au bout de 48 h.
+- Messagerie (16.5) : e-mails non rattachés à un patient effacés au bout de 90 jours, pourriels au bout de 30 jours
+  (chaque nuit) ; un lien vers un PDF meurt au bout de 14 jours. Durées proposées, à valider par l'avocat
+  (`docs/etude_messagerie.md`, §5).
 - **Aucune durée légale n'est encore appliquée** (dossier médical, journal d'audit, SMS, comptes fermés) : à fixer
   avec l'avocat (question 10.4) puis à programmer (14.4).
 
@@ -109,6 +121,11 @@ de sécurité du navigateur stricte (CSP) ; limites de débit ; consentement du 
 en PDF ; l'IA ne fait que proposer (rien n'entre au dossier sans validation du médecin) ; texte venu de documents
 extérieurs traité comme des données, jamais comme des consignes (PDF piégés testés) ; SMS seulement avec l'accord
 daté du patient ; aucun vrai patient tant que la phase 14 n'est pas finie.
+Messagerie (16.5) : expéditeur contrôlé (SPF / DKIM / DMARC du fournisseur) avant tout rattachement à un patient ;
+HTML jamais gardé ; pièces jointes contrôlées d'après leur contenu ; limites de réception et d'envoi ; aucune donnée
+médicale dans un e-mail envoyé ; PDF remis par lien (ת״ז, 5 essais, 14 jours) et jamais en pièce jointe ; jeton du
+lien gardé haché et absent des journaux ; Jarvis ne fait que lire la boîte et ne peut plus rien modifier après avoir
+lu un e-mail (testé avec un e-mail piégé) ; alertes de rafale d'e-mails, d'envois en masse et d'essais de ת״ז (16.5g).
 
 ## 8. Analyse des risques
 
@@ -127,6 +144,10 @@ daté du patient ; aucun vrai patient tant que la phase 14 n'est pas finie.
 | R11 | SMS envoyé au mauvais numéro ou contenu médical par SMS | accord daté, modèles fixes sans résultat chiffré | choix et contrat du fournisseur (14.5) |
 | R12 | Fuite non détectée | journal d'audit | détection, alertes, procédure de signalement à l'Autorité (14.6) |
 | R13 | Faille du code ou d'une bibliothèque | tests automatiques (plus de 2 000) | revue complète type OWASP, failles connues des dépendances (14.3), test d'intrusion (14.8) |
+| R14 | Faux expéditeur, hameçonnage par la boîte MedScribe | contrôles SPF / DKIM / DMARC, bandeau « non vérifié », jamais rattaché, liens jamais cliquables d'office (16.5c) | choix du fournisseur et vrai domaine (✋ 16.5h) |
+| R15 | E-mail piégé adressé à Jarvis (« annule tous les rendez-vous ») | texte = donnée ; aucune écriture possible après la lecture d'un e-mail (serveur) ; éval avec un e-mail piégé (16.5f) | test d'intrusion (14.8) |
+| R16 | Lien vers un PDF transféré, deviné ou intercepté | jeton de 256 bits haché, ת״ז demandée, 5 essais, 14 jours, limite par adresse IP, révocable, alerte (16.5e3, 16.5g) | 2e facteur par SMS si l'avocat l'exige (question 2 de l'étude 16.5a, §5) |
+| R17 | Compte de médecin volé qui envoie des e-mails en masse | limites d'envoi par jour et par destinataire, alerte d'envois en masse (16.5e1, 16.5g) | — |
 
 ## 9. Niveau de sécurité visé
 

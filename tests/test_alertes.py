@@ -135,3 +135,42 @@ def test_the_drill_triggers_the_alarm_and_leaves_no_trace(client):
     with SessionLocal() as db:
         assert alertes.exercice(db) is True
         assert db.query(AuditLog).count() == 0
+
+
+# ---------- Messagerie (étape 16.5g) ----------
+
+def test_a_burst_of_received_emails_is_detected_per_doctor(client):
+    ajouter(70, action="courriel_recu", entity="courriel")
+    ajouter(40, action="courriel_refuse", entity="courriel")  # refusés par les limites : comptent aussi
+    ajouter(90, action="courriel_recu", entity="courriel", doctor_id=2)  # un autre médecin, sous le seuil
+    (alerte,) = detecter()
+    assert alerte["type"] == "rafale_courriels" and alerte["medecin"] == 1 and alerte["nombre"] == 110
+
+
+def test_mass_sending_by_one_doctor_is_detected(client):
+    ajouter(30, action="courriel_envoye", entity="courriel")
+    ajouter(25, action="courriel_simule", entity="courriel")
+    (alerte,) = detecter()
+    assert alerte["type"] == "envois_massifs" and alerte["medecin"] == 1 and alerte["nombre"] == 55
+
+
+def test_guessing_ids_on_document_links_is_detected(client):
+    ajouter(8, action="lien_echec", entity="lien", doctor_id=1)
+    ajouter(8, action="lien_echec", entity="lien", doctor_id=2)  # tous liens et médecins confondus
+    (alerte,) = detecter()
+    assert alerte["type"] == "essais_liens" and alerte["medecin"] is None and alerte["nombre"] == 16
+
+
+def test_normal_mail_activity_raises_nothing(client):
+    ajouter(60, action="courriel_recu", entity="courriel")
+    ajouter(20, action="courriel_envoye", entity="courriel")
+    ajouter(4, action="lien_echec", entity="lien")
+    assert detecter() == []
+
+
+def test_mail_alerts_are_documented_in_the_incident_procedure():
+    from pathlib import Path
+
+    for nom in ("incident_fr.md", "incident_he.md"):
+        texte = (Path(__file__).parent.parent / "docs" / "securite" / nom).read_text(encoding="utf-8")
+        assert all(f"`{t}`" in texte for t in ("rafale_courriels", "envois_massifs", "essais_liens")), nom

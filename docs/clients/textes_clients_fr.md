@@ -72,6 +72,13 @@ information du patient.]
 **Combien de temps.** Dossier : tant que le médecin le détient et comme la loi l'exige. Enregistrement : effacé après
 transcription (7 jours au plus si coupé). Journal des accès : 7 ans. Sauvegardes : 14 dernières.
 
+**E-mails du cabinet (patients).** Avec votre accord (donné au médecin, daté), le cabinet peut vous écrire depuis son
+adresse MedScribe : confirmation et rappel de rendez-vous, lien vers un document. Ces e-mails ne contiennent aucune
+information médicale ; un document (compte-rendu, ordonnance) n'est jamais joint : vous l'ouvrez par un lien personnel
+en tapant votre numéro d'identité (valable [14] jours). Les e-mails que vous envoyez au cabinet sont gardés chiffrés ; s'ils
+ne sont rattachés à aucun dossier, ils sont effacés après [90] jours. Le médecin peut demander à l'assistant IA de les
+lire ou de les résumer (texte envoyé à Anthropic, comme ci-dessus). [Avocat : forme de l'accord et durées.]
+
 **Comment c'est protégé.** Chiffrement, isolation entre médecins, authentification, journal scellé, surveillance,
 sauvegarde chiffrée, tests d'intrusion (détail en A, art. 4).
 

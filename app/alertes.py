@@ -1,9 +1,13 @@
 """Détection d'incidents de sécurité (étape 14.6). Lancée toutes les 15 minutes par le worker (`detecter_incidents`).
 
-Trois signaux, tirés du journal des accès (jamais de contenu médical) :
+Six signaux, tirés du journal des accès (jamais de contenu médical) :
 - `acces_massif` : un médecin ouvre ≥ `SEUIL_ACCES` dossiers différents en 15 min (compte volé, extraction) ;
 - `connexions_echouees` : ≥ `SEUIL_ECHECS` connexions échouées en 15 min, tous comptes confondus (devinette) ;
-- `journal_altere` : la chaîne du journal (14.4a) ne se relit plus.
+- `journal_altere` : la chaîne du journal (14.4a) ne se relit plus ;
+- messagerie (16.5g) : `rafale_courriels` (≥ `SEUIL_COURRIELS_RECUS` e-mails reçus ou refusés par la boîte d'un médecin),
+  `envois_massifs` (≥ `SEUIL_ENVOIS` e-mails envoyés par un médecin : compte volé qui écrit en masse), `essais_liens`
+  (≥ `SEUIL_ESSAIS_LIENS` ת״ז faux sur les liens vers des PDF, tous liens confondus : quelqu'un essaie d'ouvrir des
+  documents), chacun en 15 min.
 Une alerte = une ligne d'erreur dans les journaux (« ALERTE SÉCURITÉ »), une ligne `alerte_securite` du journal des
 accès et, si `ALERT_WEBHOOK_URL` est réglé, un message JSON (type, numéro de médecin, nombre, heure : rien d'autre).
 La même alerte n'est pas répétée avant 1 h. La procédure humaine (qui prévenir, dans quel délai) est dans
@@ -27,6 +31,12 @@ log = logging.getLogger("medscribe.alertes")
 FENETRE = timedelta(minutes=15)
 SEUIL_ACCES = 30  # dossiers différents ouverts par un médecin dans la fenêtre (un médecin très chargé en ouvre ~10)
 SEUIL_ECHECS = 20
+# Étape 16.5g (seuils choisis la nuit du 26/10, à confirmer) : un cabinet reçoit quelques dizaines d'e-mails par jour.
+SEUIL_COURRIELS_RECUS = 100
+SEUIL_ENVOIS = 50
+SEUIL_ESSAIS_LIENS = 15
+ACTIONS_RECEPTION = ("courriel_recu", "courriel_refuse")
+ACTIONS_ENVOI = ("courriel_envoye", "courriel_simule", "courriel_echec")
 SILENCE = timedelta(hours=1)
 ACTIONS_LECTURE = ("view", "view_archive", "export", "resume_pdf")
 
@@ -68,7 +78,7 @@ def _lever(db: Session, type_: str, medecin: int | None, nombre: int) -> dict | 
 
 
 def detecter(db: Session) -> list[dict]:
-    """Cherche les trois signaux et renvoie les alertes NOUVELLES (déjà journalisées et envoyées)."""
+    """Cherche les six signaux et renvoie les alertes NOUVELLES (déjà journalisées et envoyées)."""
     depuis = _date(db, datetime.now(UTC) - FENETRE)
     nouvelles = []
     lus: dict[int, set] = {}
@@ -82,6 +92,18 @@ def detecter(db: Session) -> list[dict]:
     echecs = db.scalar(select(func.count()).select_from(AuditLog)
                        .where(AuditLog.action == "login_failed", AuditLog.created_at > depuis))
     if echecs >= SEUIL_ECHECS and (a := _lever(db, "connexions_echouees", None, echecs)):
+        nouvelles.append(a)
+    for type_, actions, seuil in (("rafale_courriels", ACTIONS_RECEPTION, SEUIL_COURRIELS_RECUS),
+                                  ("envois_massifs", ACTIONS_ENVOI, SEUIL_ENVOIS)):
+        for medecin, nombre in db.execute(
+                select(AuditLog.doctor_id, func.count()).where(AuditLog.action.in_(actions), AuditLog.created_at > depuis,
+                                                               AuditLog.doctor_id.is_not(None))
+                .group_by(AuditLog.doctor_id)):
+            if nombre >= seuil and (a := _lever(db, type_, medecin, nombre)):
+                nouvelles.append(a)
+    essais = db.scalar(select(func.count()).select_from(AuditLog)
+                       .where(AuditLog.action == "lien_echec", AuditLog.created_at > depuis))
+    if essais >= SEUIL_ESSAIS_LIENS and (a := _lever(db, "essais_liens", None, essais)):
         nouvelles.append(a)
     r = audit.verifier(db)
     if r["alterees"] or r["manquantes"]:

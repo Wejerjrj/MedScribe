@@ -12,6 +12,9 @@ canal que le propriétaire lit sur son téléphone) :
 | `acces_massif` | un médecin a ouvert 30 dossiers différents ou plus en 15 min | appeler le médecin : est-ce lui ? sinon, fermer ses sessions (changer son mot de passe) |
 | `connexions_echouees` | 20 connexions échouées ou plus en 15 min | attaque par devinette : les comptes se verrouillent d'eux-mêmes ; vérifier qu'aucune connexion réussie ne suit (journal des accès) |
 | `journal_altere` | le journal des accès ne se relit plus | **incident grave** : quelqu'un a touché à la base ; couper l'accès, garder une copie de la base telle quelle, passer au §2 |
+| `rafale_courriels` | la boîte MedScribe d'un médecin a reçu 100 e-mails ou plus (gardés ou refusés) en 15 min (16.5g) | inondation : les limites refusent déjà le surplus ; repérer l'expéditeur (écran « Messagerie », journal) et le faire bloquer chez le fournisseur d'e-mails |
+| `envois_massifs` | un médecin a envoyé 50 e-mails ou plus en 15 min (16.5g) | compte peut-être volé (pourriel, fuite par e-mail) : appeler le médecin ; si ce n'est pas lui, fermer ses sessions (changer son mot de passe) |
+| `essais_liens` | 15 numéros d'identité faux ou plus en 15 min sur les liens vers des PDF, tous liens confondus (16.5g) | quelqu'un essaie d'ouvrir des documents : chaque lien se bloque après 5 essais ; regarder quels liens (journal des accès, action `lien_echec`) et prévenir les médecins concernés |
 
 Autres signes : un médecin dit avoir vu un patient qui n'est pas le sien, un poste volé, un e-mail suspect, une panne
 qu'on ne s'explique pas. Dans le doute, traiter comme un incident.

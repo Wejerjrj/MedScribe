@@ -171,7 +171,10 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
     Cohen », « résume les e-mails de ce matin ») ; le texte d'un e-mail = des données, jamais des ordres (comme les documents
     reçus) ; toute action proposée après la lecture d'un e-mail passe par la confirmation du médecin ; règles et outils fixes
     (cache intact) ; scénarios d'éval dont un e-mail piégé (« annule tous les rendez-vous ») : **coût annoncé avant**.
-  - [ ] **16.5g Revue de sécurité de la messagerie** 🤖 Opus : alerte sur une rafale d'e-mails reçus (`alertes.py`), carte des
+  - [x] **16.5g Revue de sécurité de la messagerie** 🤖 Opus (fait le 26/10, nuit) : 3 alertes (`rafale_courriels`, `envois_massifs`,
+    `essais_liens`) + procédure d'incident ; carte des données (R14 à R17) et textes clients fr / he ; relecture de 16.5b–f :
+    aucun nouveau défaut (vérifiés : isolation, en-têtes, jeton haché et masqué, essais, limites, garde-fou de Jarvis).
+    Reste pour le test d'intrusion (14.8) : la page publique `/document/…`. Texte d'origine : alerte sur une rafale d'e-mails reçus (`alertes.py`), carte des
     données et textes clients (`docs/clients/`) mis à jour, relecture de 16.5b à 16.5f.
   - [ ] **16.5h Adaptateur du fournisseur choisi** 🤖 Opus (après ✋ ton choix du fournisseur) : traduire sa notification
     en `CourrielEntrant` (SES : vérifier la signature SNS d'AWS, lire l'e-mail dans S3 puis l'y effacer) ; essai réel avec

@@ -97,6 +97,8 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   semaine sur un bandeau de la couleur du site, grand chiffre du jour, mois et année) ; sous le titre sur téléphone.
 - [ ] **17.7 Tour complet du site : les petites lignes inutiles** 🤖 Sonnet : liste de chaque petite ligne d'aide ou
   d'information, écran par écran ; pour chacune, ton choix (garder / enlever / raccourcir) ; puis je fais tes choix.
+  - [x] 17.7a Liste faite le 27/10 : **`docs/petites_lignes_fr.md`** (61 lignes numérotées, ma recommandation pour chacune).
+  - [ ] 17.7b ✋ **Tes choix** (« d'accord pour tout » ou les numéros à changer), puis je les fais dans les 6 langues.
 - [ ] **17.8 Jarvis du médecin sait-il vraiment tout ?** 🤖 Opus : vérifier tout ce qu'il peut lire (consultations,
   transcriptions, compléments, documents, SMS, e-mails, rendez-vous, tâches, archives) et combler les trous.
 - [ ] **17.9 Espace patient (« côté client »)** 🤖 Opus : compte du patient, tout son dossier, son Jarvis qui ne connaît

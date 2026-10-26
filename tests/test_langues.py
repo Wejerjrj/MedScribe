@@ -10,10 +10,11 @@ import pytest
 
 from app.langues import DROITE_A_GAUCHE, LANGUES
 from tests.conftest import PROFIL
+from tests.interface import source_js
 from tests.test_jarvis import journal
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
-SOURCE = (STATIC / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 # Pages publiques (lien vers un document, 16.5e3 ; prise de rendez-vous, 16.7c) : leur propre tr(), mêmes dictionnaires.
 PAGE_DOCUMENT = chr(10).join((STATIC / f).read_text(encoding="utf-8") for f in ("document.js", "rdv.js"))
 CSS = (STATIC / "style.css").read_text(encoding="utf-8")
@@ -405,7 +406,7 @@ def test_no_invisible_direction_character_written_as_is_in_the_code():
     """Un caractère de sens écrit tel quel est invisible à la relecture (trouvé deux fois en 11.8c, glissé par l'outil
     d'édition) : dans le code, toujours sous la forme lisible « \\u2068 »."""
     invisibles = [chr(c) for c in (0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))]
-    for nom, texte in (("app.js", SOURCE), ("style.css", CSS)):
+    for nom, texte in (("js/*.js", SOURCE), ("style.css", CSS)):
         lignes = [i + 1 for i, ligne in enumerate(texte.split("\n")) if any(c in ligne for c in invisibles)]
         assert not lignes, f"{nom}, lignes {lignes}"
 

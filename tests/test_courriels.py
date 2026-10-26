@@ -24,6 +24,7 @@ from app.config import get_settings
 from app.database import SessionLocal, engine
 from app.models import AuditLog, Courriel, PieceJointeCourriel
 from tests.conftest import make_doctor
+from tests.interface import source_js
 from tests.test_fichiers import un_pdf
 
 DOMAINE = "messagerie.medscribe.local"
@@ -417,7 +418,7 @@ def test_sender_fingerprint_follows_a_key_rotation(client, auth, boite, monkeypa
 def test_settings_let_the_doctor_choose_his_address():
     from pathlib import Path
     racine = Path(__file__).parent.parent / "app" / "static"
-    source = (racine / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     assert '"/messagerie/adresse"' in source and 'id: "alias-messagerie"' in source and "panneauMessagerie()" in source
     for fichier in (racine / "langues").glob("*.json"):
         textes = json.loads(fichier.read_text(encoding="utf-8"))

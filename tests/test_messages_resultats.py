@@ -5,7 +5,6 @@ modèles fixes du serveur, avec les mots du propriétaire : « vos résultats de
 bien reçu vos résultats de X, le docteur aimerait … » (sans inquiéter). Aucune valeur, aucun diagnostic. Aperçu
 modifiable, envoi seulement au clic du médecin (par `sms.envoyer_sms` : accord, portable, limite, historique)."""
 
-from pathlib import Path
 
 import pytest
 
@@ -13,10 +12,11 @@ from app import llm
 from app.database import SessionLocal
 from app.models import AuditLog, Message
 from tests.conftest import make_doctor
+from tests.interface import source_js
 from tests.test_jarvis import appel_outil, chat, tour_outils, tour_texte
 from tests.test_jarvis_patients import resultat_outil
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 
 
 def creer(client, auth, **champs) -> dict:

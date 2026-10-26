@@ -83,7 +83,7 @@ def pour_l_ecran() -> dict:
 
 
 def _norm_nom(s: str) -> str:
-    """Même règle que le navigateur (app.js, consentementValide) : espaces et majuscules indifférents, accents exigés."""
+    """Même règle que le navigateur (js/patient.js, consentementValide) : espaces et majuscules indifférents, accents exigés."""
     return " ".join(unicodedata.normalize("NFC", s or "").split()).lower()
 
 

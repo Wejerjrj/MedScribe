@@ -6,7 +6,6 @@ réflexion ; la transcription d'1 h (45 000 à 95 000 caractères) passe partout
 import json
 import re
 import time
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,9 +13,10 @@ import pytest
 from app import flux, llm, schemas
 from app.schemas import Extrait
 from tests.conftest import CONSENTEMENT, fake_extraction, text_reply
+from tests.interface import source_js
 from tests.test_ecoute_directe import EN_TETE, cluster, decoder_factice, envoyer, lire, runs
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 
 
 def phrase(i: int) -> str:

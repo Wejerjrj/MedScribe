@@ -15,9 +15,10 @@ from reportlab.lib.enums import TA_RIGHT
 
 from app import consentement, pdf
 from app.routers import agenda
+from tests.interface import source_js
 from tests.test_pays import PROFIL_IL, connecter, inscrire
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 INSTANT = datetime(2026, 10, 14, 13, 32, tzinfo=UTC)  # 16 h 32 à Jérusalem
 # Phrase française d'avant 12.11, recopiée ici : elle ne doit pas changer d'un mot (texte déjà présenté aux patients).
 PHRASE_FR = ("Je consens à ce que le Dr {medecin} enregistre cette consultation et à ce qu'un outil d'intelligence "

@@ -5,7 +5,6 @@ défaut : rien ne part réellement tant qu'aucun fournisseur n'est branché."""
 
 import re
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
@@ -17,8 +16,9 @@ from app.i18n import t
 from app.models import AuditLog, Doctor, Message, Patient
 from app.schemas import CHAMPS_DOSSIER
 from tests.conftest import TEXTE, make_doctor
+from tests.interface import source_js
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 
 
 def creer(client, auth, **champs) -> dict:

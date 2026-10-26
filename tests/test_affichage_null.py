@@ -3,9 +3,10 @@ patient » depuis longtemps). Cause : un élément absent (« x && h(...) », «
 append() / replaceChildren() du navigateur, qui écrit alors le texte « null ». h() de app.js, lui, ignore null."""
 
 import re
-from pathlib import Path
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+from tests.interface import source_js
+
+SOURCE = source_js()
 APPELS = re.compile(r"\.(append|replaceChildren|prepend|before|after)\(")
 
 

@@ -3,7 +3,6 @@ mal entendu), sans jamais perdre ce qui était écrit : chaque ancienne version 
 consultable, chiffrée ; le PDF dit « Modifié le ». Un brouillon, lui, se modifie comme avant (sans historique)."""
 
 from io import BytesIO
-from pathlib import Path
 
 from pypdf import PdfReader
 from sqlalchemy import text
@@ -11,8 +10,9 @@ from sqlalchemy import text
 from app.database import SessionLocal
 from app.models import AuditLog
 from tests.conftest import TEXTE, make_doctor
+from tests.interface import source_js
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 
 
 def validee(client, auth, patient) -> dict:

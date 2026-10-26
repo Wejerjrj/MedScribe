@@ -16,6 +16,7 @@ from app.database import SessionLocal
 from app.models import AuditLog, Courriel, Fichier, Patient
 from app.schemas import AnalyseDocument
 from tests.conftest import make_doctor
+from tests.interface import source_js
 from tests.test_courriels import (
     DOMAINE,
     choisir,
@@ -30,7 +31,7 @@ from tests.test_courriels import (
 )
 from tests.test_fichiers import un_pdf
 
-APP_JS = Path(__file__).resolve().parent.parent / "app" / "static" / "app.js"
+STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 
 
 @pytest.fixture
@@ -443,7 +444,7 @@ def test_importing_an_export_reports_the_emails_it_cannot_restore(client, auth, 
 # ---------- Fiche du patient et écran ----------
 
 def test_the_screen_is_wired_in_the_front(client):
-    js = APP_JS.read_text(encoding="utf-8")
+    js = source_js()
     assert 'kind === "messagerie"' in js and "async function viewMessagerie(" in js
     assert 'id: "lien-messagerie"' in js and "lien-messagerie" in js.split("function markActive()")[1].split("async function route()")[0]
     assert "innerHTML" not in js.split("async function viewMessagerie(")[1].split("\nasync function ")[0]
@@ -455,7 +456,7 @@ def test_every_new_server_error_is_translated():
              "serveur.piece_deja_ajoutee", "serveur.piece_pas_pdf", "serveur.courriel_introuvable",
              "serveur.pas_d_adresse", "serveur.courriel_pas_recu", "serveur.piece_refusee"]
     for langue in ("fr", "he", "ar", "en", "es", "ru"):
-        d = json.loads((APP_JS.parent / "langues" / f"{langue}.json").read_text(encoding="utf-8"))
+        d = json.loads((STATIC / "langues" / f"{langue}.json").read_text(encoding="utf-8"))
         assert all(d.get(c) for c in codes), langue
 
 

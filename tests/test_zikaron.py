@@ -18,11 +18,12 @@ from app.database import SessionLocal
 from app.i18n import t
 from app.models import Consultation, Patient
 from tests.conftest import make_doctor, texte_systeme
+from tests.interface import source_js
 from tests.test_archives import archiver_consultation, archiver_patient, consultation
 from tests.test_jarvis import appel_outil, journal, tour_outils, tour_texte
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
-JS = (STATIC / "app.js").read_text(encoding="utf-8")
+JS = source_js()
 FR = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
 
 

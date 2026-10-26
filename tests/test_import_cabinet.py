@@ -13,6 +13,7 @@ import pytest
 from app.database import SessionLocal
 from app.models import AuditLog, Consultation, Fichier, Patient, RendezVous, Tache
 from tests.conftest import make_doctor
+from tests.interface import source_js
 from tests.test_archives import archiver_patient, consultation
 from tests.test_fichiers import ajouter, un_pdf
 
@@ -217,8 +218,8 @@ def test_dates_written_in_the_file_are_kept(client, auth, patient, cabinet_plein
 
 
 def test_settings_screen_imports_a_medscribe_export_after_a_preview():
-    from tests.test_frontend import STATIC, _fonction
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    from tests.test_frontend import _fonction
+    source = source_js()
     assert "panneauImportCabinet()" in _fonction(source, "function panneauDonnees(")
     corps = _fonction(source, "function panneauImportCabinet(")
     assert corps.index('"/import/cabinet/apercu"') < corps.index('"/import/cabinet"')

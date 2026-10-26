@@ -56,7 +56,10 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - Cache de prompt de Jarvis (`llm.JARVIS_REGLES`, `JARVIS_TOOLS`) : **aucun contenu variable** (patient, médecin, date)
   dans les règles ni dans les outils, ordre des outils fixe ; ce qui change va dans le dernier bloc système. Sinon le
   cache casse et le coût par message est multiplié par ~4 (`tests/test_cache_jarvis.py` le vérifie).
-- Front : `app/static/app.js`, JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte.
+- Front : `app/static/js/*.js` (18.5b : un fichier par écran, scripts classiques chargés dans l'ordre de `index.html`,
+  variables partagées ; `noyau.js` d'abord, `demarrage.js` en dernier ; un nouveau fichier s'ajoute à `index.html`),
+  JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte. Les tests lisent ces scripts bout à bout
+  (`tests/interface.py`, `source_js()`).
 - Enregistrement continu (17.5) : une écoute en direct survit au changement de page (`enregistrementGlobal` = le
   panneau `recorderPane` vivant + patient) ; la fiche quittée ne fait `reset()` que si `!rec.actif()` ; la fiche
   rouverte reprend ce panneau et le `rebrancher()` (callbacks de la nouvelle page, jamais ceux d'une page détachée) ;
@@ -137,7 +140,7 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
   Toutes les étapes faites sont dans `ROADMAP_archive.md` (~390 Ko) : ne jamais la lire, y chercher (grep) un
   numéro d'étape seulement si le code ou une question y renvoie.
 - **Économiser les tokens** (demande du propriétaire, 17/10 puis 24/10) : une session par étape (il fait `/clear`
-  après le résumé) ; lire seulement les parties utiles des gros fichiers (`app.js` ~165 Ko,
+  après le résumé) ; lire seulement les parties utiles des gros fichiers (`llm.py` ~160 Ko,
   `docs/CARTE_PROJET.md` : grep puis lecture ciblée) ; ruff + tests de l'étape d'abord, la suite complète **une
   seule fois** à la fin ; ne regarder que 2 ou 3 captures de l'aperçu (l'écran modifié, une en hébreu ou sur
   téléphone) et le PDF seulement s'il a changé.
@@ -171,7 +174,7 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
   est vrai, même plan et mêmes listes (test), une page qui déborde est refusée à la construction et par les tests.
 - Nouvelle colonne → migration Alembic écrite à la main, testée en montée/descente + `alembic check` sur une base
   jetable, puis appliquée à la base locale (`alembic upgrade head`).
-- Front : `tests/test_frontend.py` vérifie la syntaxe d'`app.js` ; **après toute modification de l'interface, lancer
+- Front : `tests/test_frontend.py` vérifie la syntaxe des scripts de `static/js` ; **après toute modification de l'interface, lancer
   `python -m tools.apercu_ui`** (démo jetable, IA simulée, gratuit) puis **regarder les captures** (`apercu_ui/`,
   4 largeurs) : l'outil signale texte cassé, débordement horizontal et erreurs JS, mais pas un écran laid ou confus.
   Le micro, le vrai téléphone (2FA) et l'envoi d'e-mails restent à valider par le propriétaire.

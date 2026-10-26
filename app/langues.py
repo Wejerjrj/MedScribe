@@ -1,5 +1,5 @@
 """Langues de l'application (étape 11.7) : la liste unique. Le compte du médecin (`doctors.langue`), l'interface
-(`LANGUES` dans app.js) et les dictionnaires (`static/langues/<code>.json`) la suivent ; un test vérifie qu'ils
+(`LANGUES` dans js/noyau.js) et les dictionnaires (`static/langues/<code>.json`) la suivent ; un test vérifie qu'ils
 restent identiques. Hébreu et arabe s'écrivent de droite à gauche (mise en page miroir, et plus tard les PDF)."""
 
 import re

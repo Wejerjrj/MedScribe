@@ -115,7 +115,7 @@ Ce que fait l'application, et où :
   autre médecin) ; `courriels.recevoir` = SEUL point d'entrée d'un e-mail (contrôles : docstring du module) ; point
   d'entrée HTTP `/api/courriels/entrant` signé, fermé en simulation ; purge nocturne `purger_courriels`. E-mail du patient
   + empreinte : 16.5b (`patients_par_email`). Étude : `docs/etude_messagerie.md`.
-  Écran « Messagerie » (16.5d, `viewMessagerie` / `afficherCourriel` dans `app.js`, route `#/messagerie/<dossier>/<id>`,
+  Écran « Messagerie » (16.5d, `viewMessagerie` / `afficherCourriel` dans `js/messagerie.js`, route `#/messagerie/<dossier>/<id>`,
   pastille du menu `majPastilleMessagerie`) : `GET /api/messagerie` (dossiers recus / non_lus / patients / inconnus /
   indesirables / envoyes), lecture (marque lu, journalisée), `PUT .../patient` (rattacher / détacher), `POST .../reponse`
   (`courriels.repondre` : expéditeur VÉRIFIÉ seulement, à son « De : » jamais à « Répondre à », simulée), pièces
@@ -161,7 +161,7 @@ Ce que fait l'application, et où :
   (`doctors.langue`), double authentification et mot de passe. Mode sombre : le CSS ne lit QUE `data-theme` (posé par
   `appliquerTheme`), jamais `prefers-color-scheme` directement (test).
 - **Langues** (étape 11.7 ; liste unique dans `app/langues.py` : fr, en, he, ar, ru, es) : textes de l'interface dans
-  `static/langues/<code>.json`, affichés par `tr("cle", { var })` dans `app.js` (pluriels par `Intl.PluralRules` :
+  `static/langues/<code>.json`, affichés par `tr("cle", { var })` (`js/noyau.js`) (pluriels par `Intl.PluralRules` :
   `{one, few, many, other...}`). **Jamais de texte en dur dans un écran traduit** : ajouter la clé dans les 6 fichiers,
   écrite en toutes lettres dans `tr("...")` (jamais calculée). `tests/test_langues.py` refuse une clé manquante, en
   trop, inutilisée, une variable oubliée, un texte resté en français. Hébreu et arabe : `dir="rtl"` sur la page ; le
@@ -192,8 +192,9 @@ Ce que fait l'application, et où :
   recommandations), compléments, historique, résumé avant consultation, recherche dans la patientèle, documents
   (certificat/courrier → PDF), navigation (`ouvrir_page`), tâches, agenda (annulation avec confirmation). Règles
   numérotées dans `JARVIS_REGLES` ; ce qui est sensible ou irréversible passe par une **confirmation dans le chat**
-  (`status: "confirmation"`, gérée par `askConfirmation` dans `app.js`).
-- **Front** (`static/app.js`, un seul fichier) : routeur sur `location.hash` (`route()`), menu des patients à gauche,
+  (`status: "confirmation"`, gérée par `askConfirmation` dans `js/jarvis.js`).
+- **Front** (`static/js/`, un script par écran depuis 18.5b : noyau, compte, connexion, coque, accueil, agenda,
+  reglages, messagerie, patient, documents, enregistrement, consultation, archives, jarvis, demarrage) : routeur sur `location.hash` (`route()`), menu des patients à gauche,
   puce du compte en haut à droite, `viewAccueil`, `viewAgenda`, fiche patient, consultation, panneau Jarvis.
 - **Cabinet de démo** (étapes 12.1, 12.15c et 13.3, IA simulée) : UN seul, israélien (le cabinet de Paris est
   supprimé) : Dr נועה ברק à Tel-Aviv, tout en hébreu ; données dans `app/demo_cabinet_il.py` (ת״ז valides, caisses,

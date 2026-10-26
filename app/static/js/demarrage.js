@@ -1,0 +1,21 @@
+"use strict";
+// MedScribe — Démarrage : configuration, langue, session reprise ou écran de connexion. Chargé en dernier.
+
+// ---------- Démarrage ----------
+
+async function boot() {
+  try { config = await (await fetch("/api/config")).json(); } catch { config = {}; }
+  await appliquerLangue(langueDeLAppareil()); // avant tout texte affiché
+  const reset = /^#\/reinitialiser\/([\w-]+)$/.exec(location.hash); // lien « mot de passe oublié » reçu par e-mail
+  if (reset) { renderReset(reset[1]); return; }
+  if (token) {
+    try {
+      me = await api("/auth/me");
+      await appliquerLangue(me.langue); // la langue du compte l'emporte sur celle de l'appareil
+      renderShell();
+      return;
+    } catch { token = null; sessionStorage.removeItem("ms_token"); }
+  }
+  renderAuth();
+}
+boot();

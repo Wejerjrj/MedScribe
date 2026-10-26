@@ -5,7 +5,6 @@ langue du patient (celle de ses messages, sinon celle du médecin). L'export com
 
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
-from pathlib import Path
 
 from pypdf import PdfReader
 
@@ -14,9 +13,10 @@ from app.database import SessionLocal
 from app.i18n import t
 from app.models import AuditLog, Consultation, Fichier
 from tests.conftest import make_doctor
+from tests.interface import source_js
 from tests.test_reglages import corps_de
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 DOSSIER = {"nom": "Martin", "prenom": "Lucie", "date_naissance": "1980-05-12", "sexe": "F",
            "allergies": "Pénicilline", "antecedents": "Asthme depuis l'enfance", "traitements_fond": "Ventoline si besoin",
            "groupe_sanguin": "O+", "poids_kg": 62.5, "taille_cm": 168, "medecin_traitant": "Dr Bernard"}

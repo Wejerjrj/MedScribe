@@ -24,6 +24,7 @@ from app.models import AuditLog, Fichier
 from app.schemas import AnalyseDocument
 from evals.document_eval import COURRIER, _pdf_lignes
 from tests.conftest import TEXTE, api_error, make_doctor, text_reply, texte_systeme
+from tests.interface import source_js
 
 BILAN = [
     "LABORATOIRE CENTRAL DE BIOLOGIE - Paris",
@@ -575,9 +576,8 @@ def test_compact_comparison(ecrit, document, trouve):
 # ---------- Interface ----------
 
 def test_patient_page_has_the_documents_section():
-    from pathlib import Path
 
-    source = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     debut = source.index("async function viewPatient(")
     assert "documentsPatient(" in source[debut:source.index("\n}\n", debut)]
     assert 'accept: "application/pdf,.pdf"' in source

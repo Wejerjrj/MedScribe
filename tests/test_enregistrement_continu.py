@@ -12,8 +12,10 @@ Chrome, `tools.apercu_ui` : écrans « enregistrement_ailleurs » et « enregist
 import json
 from pathlib import Path
 
+from tests.interface import source_js
+
 STATIC = Path(__file__).parent.parent / "app" / "static"
-SOURCE = (STATIC / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 
 
 def corps(signature: str) -> str:

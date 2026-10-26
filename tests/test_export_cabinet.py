@@ -9,6 +9,7 @@ import zipfile
 from app.database import SessionLocal
 from app.models import AuditLog
 from tests.conftest import make_doctor
+from tests.interface import source_js
 from tests.test_archives import archiver_patient, consultation
 from tests.test_fichiers import ajouter
 
@@ -107,8 +108,8 @@ def test_export_is_audited_without_health_data(client, auth, patient, fake_llm):
 
 def test_settings_offer_the_cabinet_export_button():
     """Réglages → « Mes données » : un bouton télécharge le ZIP ; l'écran est traduit (pas de texte en dur)."""
-    from tests.test_frontend import STATIC, _fonction
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    from tests.test_frontend import _fonction
+    source = source_js()
     assert "panneauDonnees()" in _fonction(source, "async function viewReglages(")
     corps = _fonction(source, "function panneauDonnees(")
     assert '"/export/cabinet"' in corps and "blob: true" in corps and "download(" in corps

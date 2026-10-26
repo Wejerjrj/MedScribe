@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from app import main
+from tests.interface import source_js
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
 
@@ -69,7 +70,7 @@ def test_database_created_without_alembic_is_not_a_false_alarm(client):
 
 def bandeau() -> str:
     """Le bandeau d'alertes (fonction redessinée dans la langue de l'interface depuis l'étape 11.7)."""
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     debut = source.index("function afficherBandeau(")
     return source[debut:source.index("\n}\n", debut)]
 
@@ -88,7 +89,7 @@ def test_interface_warns_when_the_server_is_outdated():
 
 def test_consultation_screen_survives_missing_lists():
     """Une réponse incomplète ne doit jamais faire planter l'écran de consultation (bug de l'historique)."""
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     debut = source.index("async function viewConsultation(")
     corps = source[debut:source.index("\n}\n", debut)]
     assert "normaliserConsultation(" in corps

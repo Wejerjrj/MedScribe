@@ -6,7 +6,6 @@ de l'extérieur : il est présenté à Jarvis comme une donnée, jamais comme un
 qu'écrites. Dépôt depuis le chat sans dossier ouvert : le serveur cherche les noms des patients du médecin dans le texte
 du PDF (sans IA, rien n'est enregistré) et Jarvis propose le dossier ; le médecin choisit."""
 
-from pathlib import Path
 
 import pytest
 
@@ -14,6 +13,7 @@ from app import fichiers, llm
 from app.database import SessionLocal
 from app.models import AuditLog, Patient
 from tests.conftest import TEXTE, make_doctor
+from tests.interface import source_js
 from tests.test_documents_recus import pdf, pdf_scanne
 from tests.test_jarvis import appel_outil, chat, tour_outils, tour_texte
 from tests.test_jarvis_patients import resultat_outil
@@ -213,7 +213,7 @@ def test_not_a_pdf_is_refused(client, auth):
 
 
 def test_chat_accepts_pdfs():
-    source = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     debut = source.index("function initJarvis(")
     jarvis = source[debut:source.index("\n}\n", debut)]
     assert 'accept: "image/*,application/pdf,.pdf"' in jarvis

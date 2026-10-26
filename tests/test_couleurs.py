@@ -9,10 +9,11 @@ import pytest
 
 from app import couleurs
 from app.couleurs import contraste
+from tests.interface import source_js
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
 CSS = (STATIC / "style.css").read_text(encoding="utf-8")
-JS = (STATIC / "app.js").read_text(encoding="utf-8")
+JS = source_js()
 CLAIR, SOMBRE = ":root", ':root[data-theme="dark"]'
 # (texte, fond) : ce qui s'écrit sur quoi dans l'interface.
 PAIRES = [("ink", "bg"), ("ink", "paper"), ("ink", "accent-doux"), ("muted", "paper"), ("muted", "bg"),

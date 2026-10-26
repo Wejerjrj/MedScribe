@@ -6,7 +6,6 @@ France sont passés en Israël par la migration (tests/test_migration_israel.py)
 
 import re
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -15,8 +14,9 @@ from app.database import SessionLocal
 from app.i18n import t
 from app.models import Doctor, Message, Patient
 from tests.conftest import PROFIL
+from tests.interface import source_js
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 # Cabinet israélien : code postal à 7 chiffres (מיקוד), fixe de Tel-Aviv ; sans langue choisie (l'hébreu).
 PROFIL_IL = {**{k: v for k, v in PROFIL.items() if k != "langue"}, "code_postal": "6473925", "ville": "Tel Aviv",
              "telephone": "03-555-1234", "telephone_pays": "IL"}

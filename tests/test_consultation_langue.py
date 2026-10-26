@@ -11,6 +11,7 @@ from app import llm
 from app.i18n import t
 from app.schemas import CompteRendu, Extraction, Extrait, Medicament, Ordonnance
 from tests.conftest import AUDIO, CONSENTEMENT, text_reply
+from tests.interface import source_js
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
 TRANSCRIPTION_HE = "המטופלת משתעלת שלושה ימים עם חום. אני רושם לה אמוקסיצילין 1 גרם בבוקר ובערב."
@@ -140,7 +141,7 @@ def test_audio_worker_works_in_the_doctor_language(client, auth, patient, monkey
 
 
 def test_interface_shows_the_spoken_language():
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     debut = source.index("async function viewConsultation(")
     corps = source[debut:source.index("\n}\n", debut)]
     assert 'tr("consult.langue_parlee", { langue: nomLangue(c.langue_source) })' in corps

@@ -20,8 +20,9 @@ from app import consentement, pdf
 from app.database import SessionLocal, engine
 from app.models import AuditLog, Consultation, Doctor, Patient
 from tests.conftest import make_doctor
+from tests.interface import source_js
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 CSS = (Path(__file__).parent.parent / "app" / "static" / "style.css").read_text(encoding="utf-8")
 ENCRE = (20, 33, 61)
 

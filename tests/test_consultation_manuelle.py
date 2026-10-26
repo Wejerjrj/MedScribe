@@ -8,7 +8,6 @@ l'IA) ; le médecin écrit lui-même les notes et le compte-rendu, puis valide (
 a rédigé le document."""
 
 from io import BytesIO
-from pathlib import Path
 
 from pypdf import PdfReader
 
@@ -16,8 +15,9 @@ from app.database import SessionLocal
 from app.i18n import t
 from app.models import AuditLog, Consultation, Fichier
 from tests.conftest import TEXTE, make_doctor
+from tests.interface import source_js
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 
 
 def manuelle(client, auth, patient_id, corps=None):

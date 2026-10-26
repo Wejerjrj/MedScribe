@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.interface import source_js
 from tests.test_jarvis import journal
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
@@ -49,7 +50,7 @@ def test_dark_mode_has_a_single_source():
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     assert "prefers-color-scheme" not in css
     assert len(re.findall(r':root\[data-theme="dark"\]', css)) >= 3
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     theme = corps_de(source, "function appliquerTheme(")
     assert "dataset.theme" in theme and "colorScheme" in theme
     assert 'matchMedia("(prefers-color-scheme: dark)")' in source and 'addEventListener("change"' in source
@@ -58,7 +59,7 @@ def test_dark_mode_has_a_single_source():
 def test_settings_are_reached_from_the_account_menu_only():
     """Étape 12.2 (remarque du propriétaire) : le bouton ⚙️ en haut à gauche faisait doublon avec « Réglages » du menu du
     compte (nom du médecin) : retiré."""
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     assert "boutonReglages" not in source and "reglages-btn" not in source
     assert "reglages-btn" not in (STATIC / "style.css").read_text(encoding="utf-8")
     assert '"#/reglages"' in corps_de(source, "function compteMenu(")
@@ -66,7 +67,7 @@ def test_settings_are_reached_from_the_account_menu_only():
 
 
 def test_settings_page_gathers_appearance_security_and_language():
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     reglages = corps_de(source, "async function viewReglages(")
     for attendu in ("panneauApparence(", "panneauLangue(", "panneau2FA(", "passwordPanel("):
         assert attendu in reglages, attendu
@@ -79,5 +80,5 @@ def test_settings_page_gathers_appearance_security_and_language():
 
 
 def test_account_theme_is_applied_after_login():
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     assert "appliquerTheme(me.theme)" in corps_de(source, "function renderShell(")

@@ -16,6 +16,7 @@ from app import rappels
 from app.database import SessionLocal
 from app.models import Doctor, Message, RendezVous
 from tests.conftest import make_doctor
+from tests.interface import source_js
 
 MAINTENANT = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)  # jeudi 15 octobre 2026, 11 h à Tel-Aviv
 
@@ -265,7 +266,7 @@ def test_reminder_task_runs(client, auth):
 def test_reminders_live_in_the_background_only(client, auth):
     """Étape 12.2 (remarque du propriétaire) : « tout se passe en arrière-plan, le site ne doit rien voir ». Plus de
     panneau dans les Réglages ; les rappels ne sont plus montrés au médecin, mais restent gardés (preuve, export légal)."""
-    source = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+    source = source_js()
     assert "panneauRappels" not in source and "r-rappels" not in source and "rappel_rdv" not in source
     p = creer_patient(client, auth)
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=20), p["id"])

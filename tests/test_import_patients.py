@@ -11,6 +11,7 @@ import pytest
 from app.database import SessionLocal
 from app.models import AuditLog, Patient
 from tests.conftest import make_doctor
+from tests.interface import source_js
 
 APERCU = "/api/import/patients/apercu"
 IMPORT = "/api/import/patients"
@@ -205,8 +206,8 @@ def test_import_needs_a_login(client):
 
 def test_settings_screen_has_the_import_flow_preview_before_confirmation():
     """Réglages → « Mes données » : fichier → aperçu (rien d'écrit) → confirmation ; exemple téléchargeable."""
-    from tests.test_frontend import STATIC, _fonction
-    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    from tests.test_frontend import _fonction
+    source = source_js()
     assert "panneauImport()" in _fonction(source, "function panneauDonnees(")
     corps = _fonction(source, "function panneauImport(")
     assert corps.index('"/import/patients/apercu"') < corps.index('"/import/patients"')

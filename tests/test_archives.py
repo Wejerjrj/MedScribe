@@ -14,12 +14,13 @@ from app import couleurs
 from app.database import SessionLocal
 from app.models import Consultation
 from tests.conftest import TEXTE, make_doctor
+from tests.interface import source_js
 from tests.test_fichiers import ajouter, un_pdf
 from tests.test_jarvis import journal
 from tests.test_reglages import corps_de
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
-JS = (STATIC / "app.js").read_text(encoding="utf-8")
+JS = source_js()
 CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 FR = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
 

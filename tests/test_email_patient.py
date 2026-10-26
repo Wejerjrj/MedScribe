@@ -18,9 +18,10 @@ from app.database import SessionLocal, engine
 from app.models import AuditLog, Patient
 from app.routers.patients import patients_par_email
 from tests.conftest import make_doctor
+from tests.interface import source_js
 from tests.test_import_cabinet import IMPORT, envoyer, export_zip
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 LANGUES = Path(__file__).parent.parent / "app" / "static" / "langues"
 
 

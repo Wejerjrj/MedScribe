@@ -2,7 +2,6 @@
 vérifié), caisse maladie (קופת חולים : Clalit, Maccabi, Meuhedet, Leumit), numéro de licence du médecin (מ.ר.),
 seul identifiant du médecin depuis 13.5b (RPPS et n° Assurance Maladie français retirés)."""
 
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
@@ -13,9 +12,10 @@ from app.i18n import t
 from app.models import Doctor
 from app.schemas import tz_valide
 from tests.conftest import TEXTE
+from tests.interface import source_js
 from tests.test_pays import PROFIL_IL, connecter, inscrire
 
-SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+SOURCE = source_js()
 
 
 # ---------- Carte d'identité israélienne (ת״ז) ----------

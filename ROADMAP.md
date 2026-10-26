@@ -83,9 +83,10 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   cases ; historique et messages envoyés : un bouton chacun vers leur page ; **photo** (clic sur la pastille, recadrée,
   chiffrée, isolée, journalisée, dans l'export / import) ; plus aucun « non renseigné » (ni allergies inconnues : à toi de
   le dire si tu veux garder cette ligne). Aperçu : option `--largeurs 1440,390` (passe complète ~35 min).
-- [ ] **17.4 Consultation manuelle** 🤖 Sonnet : plus de question « pourquoi sans enregistrement » ; plus de mentions
-  inutiles (« Consultation sans enregistrement, rédigée par le médecin », « Sans enregistrement ») ; **la même fiche** que
-  pour un enregistrement, avec le plus de cases possible.
+- [x] **17.4 Consultation manuelle** 🤖 Sonnet (fait le 27/10) : l'onglet « Manuel » n'a plus qu'un bouton « Commencer la
+  consultation » ; plus de question « pourquoi », plus de PDF de la raison (code et textes retirés ; les anciens PDF restent
+  lisibles dans les archives) ; plus de « Consultation sans enregistrement… » ni de colonne « contrôles de l'IA » ; toutes
+  les cases d'une consultation enregistrée (examen clinique, mesures du jour comprises). Un ancien écran resté ouvert marche encore.
 - [ ] **17.5 Enregistrement continu dans tout le site** 🤖 Opus (risque de perte d'audio) : il ne s'arrête plus quand le
   médecin ouvre une autre page (agenda, autre patient, Jarvis…), seulement quand il clique « Terminer » ; une barre visible
   partout montre qu'on enregistre.

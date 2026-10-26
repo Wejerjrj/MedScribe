@@ -62,7 +62,8 @@ def test_only_the_israeli_legal_text_remains():
     il = consentement.TEXTE
     assert not hasattr(consentement, "TEXTES") and il.langue == "he" and "provisoire" in il.version
     assert PHRASE_FR[:20] not in Path(consentement.__file__).read_text(encoding="utf-8")
-    assert set(il.pdf) >= {"titre", "recueil", "nom_ecrit", "sans_titre", "refus", "technique"}
+    assert set(il.pdf) >= {"titre", "recueil", "nom_ecrit"}
+    assert not {"sans_titre", "refus", "technique"} & set(il.pdf)  # PDF « sans enregistrement » retiré en 17.4
 
 
 def test_hebrew_text_says_the_same_true_things():
@@ -115,21 +116,6 @@ def test_israeli_consent_pdf_is_in_hebrew(client, cabinet_israelien, ecrits):
     titre = next(p for texte, p in ecrits if texte == il.pdf["titre"])
     assert titre.style.alignment == TA_RIGHT  # de droite à gauche
     assert client.get(f"/api/fichiers/{r.json()['id']}", headers=auth).content.startswith(b"%PDF")
-
-
-@pytest.mark.parametrize("raison", ["refus", "technique"])
-def test_israeli_pdf_without_recording_is_in_hebrew_and_tells_the_real_reason(client, cabinet_israelien, ecrits,
-                                                                             raison):
-    auth, pid = cabinet_israelien
-    il = consentement.TEXTE
-    r = client.post(f"/api/patients/{pid}/consultations/manuelle?fuseau=Asia/Jerusalem", json={"raison": raison},
-                    headers=auth)
-    assert r.status_code == 201, r.text
-    tout = "\n".join(texte for texte, _ in ecrits)
-    autre = "technique" if raison == "refus" else "refus"
-    assert il.pdf["sans_titre"] in tout and il.pdf[raison] in tout and il.pdf[autre] not in tout
-    assert il.pdf["sans_audio"] in tout and "16:32" in tout
-    assert "Consultation sans enregistrement" not in tout and "Raison indiquée" not in tout
 
 
 def test_a_french_speaking_doctor_gets_the_hebrew_consent_too(client, ecrits):

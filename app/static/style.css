@@ -385,6 +385,7 @@ body.en-archives #jarvis-widget { display: none; }
 
 /* Dossier : une « feuille » avec marge d'annotations */
 .sheet { display: grid; grid-template-columns: 1fr 250px; gap: 1.25rem; align-items: start; }
+.sheet.seule { grid-template-columns: minmax(0, 1fr); }  /* consultation manuelle (17.4) : pas de contrôles */
 .paper { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--trait); border-radius: 14px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow); }
 .margin { position: sticky; top: 1rem; font-size: .88rem; }
 .margin .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; padding: .55rem .7rem; margin-bottom: .5rem; }

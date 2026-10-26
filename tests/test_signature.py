@@ -175,8 +175,6 @@ def _pdfs_du_medecin(client, auth) -> dict[str, bytes]:
         reponses_pdf = {k: r.content for k, r in reponses.items()}
         reponses_pdf["consentement"] = pdf.render_consentement(
             doctor, patient, consentement.texte(), "Lucie Martin", moment)
-        reponses_pdf["sans_enregistrement"] = pdf.render_sans_enregistrement(
-            doctor, patient, consentement.texte(), "refus", moment)
     return reponses_pdf
 
 
@@ -186,7 +184,7 @@ def test_signature_is_stamped_on_the_doctors_pdfs_but_never_on_the_patients_cons
     envoyer(client, auth, dessin_a_l_ecran())
     avec = _pdfs_du_medecin(client, auth)
     assert {k: _images(v) for k, v in avec.items()} == {
-        "compte_rendu": 1, "ordonnance": 1, "certificat": 1, "resume": 1, "consentement": 0, "sans_enregistrement": 0}
+        "compte_rendu": 1, "ordonnance": 1, "certificat": 1, "resume": 1, "consentement": 0}
 
 
 def test_removed_signature_leaves_the_blank_space_to_sign_by_hand(client, auth):

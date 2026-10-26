@@ -230,8 +230,10 @@ def test_every_screen_answers_for_every_patient(client, cabinet):
         for c in client.get(f"/api/patients/{p['id']}", headers=cabinet).json()["consultations"]:
             r = client.get(f"/api/consultations/{c['id']}", headers=cabinet)
             assert r.status_code == 200, c
+            # Le PDF de consentement s'ouvre depuis la consultation enregistrée ; une consultation manuelle n'en a
+            # pas (17.4 : plus de PDF de la raison).
             if r.json()["status"] == "validated":
-                assert r.json()["consentement_id"]  # le PDF de consentement s'ouvre depuis la consultation
+                assert bool(r.json()["consentement_id"]) == (r.json()["source"] != "manuel"), c
                 assert client.get(f"/api/consultations/{c['id']}/pdf?kind=cr", headers=cabinet).status_code == 200
     # Espace « Archives » (étape 12.13) : la patiente partie et la consultation archivée à part se lisent.
     archives = client.get("/api/archives", headers=cabinet).json()

@@ -294,26 +294,10 @@ def _construire(story: list, titre: str) -> bytes:
 
 def _moment_du_poste(doctor: Doctor, moment: datetime, langue: str) -> dict:
     """Date, heure et fuseau de l'appareil du médecin, et son nom : données insérées dans les phrases du
-    consentement et de la consultation sans enregistrement."""
+    consentement."""
     fuseau = getattr(moment.tzinfo, "key", None) or str(moment.tzinfo)
     return {"date": _iso(_date(moment, langue)), "heure": _iso(f"{moment:%H:%M}"), "fuseau": _iso(fuseau),
             "medecin": _iso(doctor.full_name)}
-
-
-def render_sans_enregistrement(doctor: Doctor, patient: Patient, texte: "Texte", raison: str,
-                               moment: datetime) -> bytes:
-    """Consultation sans enregistrement (étape 12.4), rangée à la place du consentement : la VRAIE raison (refus du
-    patient ou problème technique). Dans la langue du texte juridique du pays, comme le consentement (12.11)."""
-    st, ecrit = _styles(texte.langue), texte.pdf
-    quand = _moment_du_poste(doctor, moment, texte.langue)
-    story = _entete(st, doctor, patient, _date(moment, texte.langue))
-    story += [_p(ecrit["sans_titre"], st["h1"]), Spacer(1, 8),
-              _p(ecrit["sans_raison"].format(medecin=quand["medecin"], pourquoi=ecrit[raison]), st["body"]),
-              _p(ecrit["sans_audio"], st["body"]),
-              _p(ecrit["sans_moment"].format(**quand), st["body"]),
-              Spacer(1, 16), HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#B8C2CC")),
-              _p(ecrit["sans_pied"], st["small"])]
-    return _construire(story, ecrit["sans_titre"])
 
 
 def _modifie(st: dict, c) -> list:

@@ -2380,14 +2380,11 @@ async function viewPatient(main, id) {
     try { await attendreBrouillon(c); } catch (err) { if (stillHere()) flash(msg, err.message, "err"); }
   };
 
-  const raisonRefus = h("input", { type: "radio", name: "m-raison", id: "m-refus", checked: true });
-  const raisonTechnique = h("input", { type: "radio", name: "m-raison", id: "m-technique" });
   const msgManuel = h("p", { class: "msg", role: "alert" });
   const commencer = h("button", { class: "btn", type: "button", onclick: async () => {
     commencer.disabled = true;
     try {
-      const c = await api(avecFuseau(`/patients/${id}/consultations/manuelle`), { method: "POST",
-        json: { raison: raisonRefus.checked ? "refus" : "technique" } });
+      const c = await api(`/patients/${id}/consultations/manuelle`, { method: "POST" });
       location.hash = "#/c/" + c.id;
     } catch (e) { flash(msgManuel, e.message, "err"); commencer.disabled = false; }
   } }, tr("patient.manuel_commencer"));
@@ -2396,15 +2393,9 @@ async function viewPatient(main, id) {
   const panes = {
     rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext, enregistre: true } : null),
       consentOk, recueillirConsentement, { demarrer: demarrerDirect, fini: finDirect }),
-    // Étape 12.4 : « Fichier audio » et « Texte » retirés à la demande du propriétaire. « Manuel » : le patient refuse
-    // l'enregistrement, ou un problème technique l'empêche ; rien n'est enregistré, le médecin rédige lui-même et le PDF
-    // rangé au dossier dit la vraie raison.
-    manuel: h("div", { class: "manuel" }, h("p", { class: "who" }, tr("patient.manuel_aide")),
-      h("fieldset", { class: "choix-resultats" }, h("legend", {}, tr("patient.manuel_raison")),
-        h("div", { class: "case-a-cocher" }, raisonRefus, h("label", { for: "m-refus" }, tr("patient.manuel_refus"))),
-        h("div", { class: "case-a-cocher" }, raisonTechnique,
-          h("label", { for: "m-technique" }, tr("patient.manuel_technique")))),
-      commencer, msgManuel),
+    // Étape 12.4 : « Fichier audio » et « Texte » retirés à la demande du propriétaire. « Manuel » : rien n'est
+    // enregistré, le médecin rédige lui-même. Étape 17.4 : plus de question « pourquoi » ni de PDF de la raison.
+    manuel: h("div", { class: "manuel" }, commencer, msgManuel),
   };
   const labels = { rec: tr("patient.onglet_enregistrer"), manuel: tr("patient.onglet_manuel") };
   const tabs = h("div", { class: "tabs", role: "tablist" });
@@ -3393,7 +3384,8 @@ async function viewConsultation(main, id, modification = false, archive = false)
   main.append(
     h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } },
       archive ? tr("archives.retour") : tr("consult.retour")),
-    h("div", { class: "sheet" },
+    // Consultation manuelle (17.4) : pas de colonne « Contrôles de l'IA », l'IA n'a rien rédigé ni vérifié.
+    h("div", { class: "sheet" + (manuel ? " seule" : "") },
       h("article", { class: "paper" },
         h("div", { class: "page-head" },
           h("div", {}, h("h1", {}, tr("consult.titre", { date: fmtDate(c.created_at) })),
@@ -3401,16 +3393,16 @@ async function viewConsultation(main, id, modification = false, archive = false)
             c.langue_source && h("p", { class: "who" }, tr("consult.langue_parlee", { langue: nomLangue(c.langue_source) })),
             archive && h("p", { class: "who" }, tr("archives.consultation_de", { patient: isoler(c.patient) }) + " · "
               + (c.archived_at ? tr("archives.archivee_le", { date: fmtDate(c.archived_at) }) : tr("archives.avec_patient"))),
-            manuel && h("p", { class: "who" }, tr("consult.manuelle")),
             c.modifiee_le && h("p", { class: "who" }, tr("consult.modifiee_le", { date: fmtDate(c.modifiee_le) })),
             corrige && h("p", { class: "note" }, tr("consult.modification_aide"))),
           h("div", { class: "row" },
             // Étape 11.4 : PDF du consentement recueilli au démarrage (absent pour les consultations d'avant).
-            c.consentement_id && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",
+            // Consultation manuelle : pas de consentement (les anciennes ont un PDF de la raison, dans les archives).
+            c.consentement_id && !manuel && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",
               title: tr("consult.consentement_titre"), "aria-label": tr("consult.consentement_ouvrir"),
               onclick: () => ouvrirPdf(`${archive ? "/archives" : ""}/fichiers/${c.consentement_id}`, `consentement_${id}.pdf`)
                 .catch((e) => flash(msg, e.message, "err")) },
-              manuel ? tr("consult.sans_enregistrement") : tr("consult.consentement")),
+              tr("consult.consentement")),
             h("span", { class: "tag " + c.status }, c.status === "validated" ? tr("consult.validee_le", { date: fmtDate(c.validated_at) })
               : tr("consult.a_relire")))),
         corrige && field(tr("consult.raison_modification"), raison, "c-raison"),
@@ -3443,10 +3435,9 @@ async function viewConsultation(main, id, modification = false, archive = false)
           try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
           catch (e) { flash(msg, e.message, "err"); }
         } }, locked ? tr("consult.archiver") : tr("commun.supprimer"))), msg)),
-      h("aside", { class: "margin", "aria-label": tr("consult.controles") },
+      !manuel && h("aside", { class: "margin", "aria-label": tr("consult.controles") },
         h("h3", {}, tr("consult.controles")),
-        manuel ? h("p", { class: "who" }, tr("consult.manuelle_controles"))
-          : [warnings, h("p", { class: "who" }, tr("consult.genere_par", { modele: c.model || "?", version: c.prompt_version || "?" }))])));
+        warnings, h("p", { class: "who" }, tr("consult.genere_par", { modele: c.model || "?", version: c.prompt_version || "?" })))));
 
   return c.patient_id;
 }

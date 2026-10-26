@@ -1,27 +1,27 @@
 """Étape 12.4 (remarque R7 du propriétaire) : « Enregistrer » reste le cœur du projet ; « Fichier audio » et « Texte »
 disparaissent ; « Manuel » les remplace quand le patient refuse d'être enregistré ou en cas de problème technique.
 
-Choix 5A : le médecin choisit la raison, et le PDF rangé à la place du consentement dit la VRAIE raison. La consultation
-est créée vide (rien n'est enregistré ni envoyé à l'IA) ; le médecin écrit lui-même les notes et le compte-rendu, puis
-valide (pas sans motif). Rien ne prétend que l'IA a rédigé le document."""
+Étape 17.4 (décision du propriétaire, 27/10 : « plus de question ni de PDF ») : plus de question « pourquoi sans
+enregistrement », plus de PDF de la raison rangé au dossier, plus de mentions inutiles ; la même fiche qu'une
+consultation enregistrée, avec toutes ses cases. La consultation est créée vide (rien n'est enregistré ni envoyé à
+l'IA) ; le médecin écrit lui-même les notes et le compte-rendu, puis valide (pas sans motif). Rien ne prétend que l'IA
+a rédigé le document."""
 
 from io import BytesIO
 from pathlib import Path
 
-import pytest
 from pypdf import PdfReader
 
-from app import consentement, pdf
 from app.database import SessionLocal
 from app.i18n import t
-from app.models import AuditLog, Consultation
+from app.models import AuditLog, Consultation, Fichier
 from tests.conftest import TEXTE, make_doctor
 
 SOURCE = (Path(__file__).parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
 
 
-def manuelle(client, auth, patient_id, raison="refus"):
-    return client.post(f"/api/patients/{patient_id}/consultations/manuelle", json={"raison": raison}, headers=auth)
+def manuelle(client, auth, patient_id, corps=None):
+    return client.post(f"/api/patients/{patient_id}/consultations/manuelle", json=corps or {}, headers=auth)
 
 
 def texte_pdf(client, auth, url) -> str:
@@ -30,34 +30,32 @@ def texte_pdf(client, auth, url) -> str:
     return " ".join(" ".join((p.extract_text() or "").split()) for p in PdfReader(BytesIO(r.content)).pages)
 
 
-@pytest.mark.parametrize("raison, autre", [("refus", "technique"), ("technique", "refus")])
-def test_manual_consultation_is_empty_and_its_pdf_tells_the_real_reason(client, auth, patient, claude, raison, autre,
-                                                                         monkeypatch):
-    """Cabinet israélien (13.4) : le PDF lu par le patient est en hébreu (paragraphes relus dans l'ordre logique)."""
-    ecrits, original = [], pdf._p
-    monkeypatch.setattr(pdf, "_p", lambda text, style: ecrits.append(pdf._sans_marques(text)) or original(text, style))
-    il = consentement.TEXTE.pdf
-    r = manuelle(client, auth, patient["id"], raison)
+def test_manual_consultation_is_empty_with_every_field_and_no_pdf(client, auth, patient, claude):
+    r = manuelle(client, auth, patient["id"])
     assert r.status_code == 201, r.text
     c = r.json()
     assert c["status"] == "draft" and c["source"] == "manuel" and c["transcription"] == ""
-    assert c["compte_rendu"]["motif_consultation"] == "" and c["ordonnance"]["medicaments"] == []
+    assert c["consentement_id"] is None  # plus de PDF « sans enregistrement » (17.4)
+    cr = c["compte_rendu"]
+    assert cr["motif_consultation"] == "" and cr["symptomes"] == [] and cr["examen_clinique"] == []
+    assert cr["diagnostic_presume"] == "" and set(cr["mesures"]) >= {"poids_kg", "taille_cm"}
+    assert c["ordonnance"]["medicaments"] == [] and c["ordonnance"]["examens_a_realiser"] == []
     assert claude.requests == []  # rien n'est envoyé à l'IA
-    assert texte_pdf(client, auth, f"/api/fichiers/{c['consentement_id']}")
-    texte = " ".join(ecrits)
-    assert il["sans_titre"] in ecrits and il[raison] in texte and il["sans_audio"] in ecrits
-    assert il[autre] not in texte
+    with SessionLocal() as db:
+        assert db.query(Fichier).filter_by(patient_id=patient["id"]).count() == 0
+
+
+def test_an_old_screen_sending_a_reason_still_works_without_pdf(client, auth, patient):
+    """Un onglet resté ouvert sur l'ancien écran envoie encore « raison » : accepté, ignoré, aucun PDF."""
+    r = manuelle(client, auth, patient["id"], {"raison": "refus"})
+    assert r.status_code == 201 and r.json()["consentement_id"] is None
 
 
 def test_manual_consultation_is_traced(client, auth, patient):
     cid = manuelle(client, auth, patient["id"]).json()["id"]
     with SessionLocal() as db:
         actions = [(a.action, a.entity_id) for a in db.query(AuditLog).filter(AuditLog.entity == "consultation")]
-    assert ("sans_enregistrement", cid) in actions and ("create_manuelle", cid) in actions
-
-
-def test_reason_must_be_one_of_the_two(client, auth, patient):
-    assert manuelle(client, auth, patient["id"], "autre").status_code == 422
+    assert ("create_manuelle", cid) in actions and ("sans_enregistrement", cid) not in actions
 
 
 def test_other_doctor_or_archived_patient_gets_404(client, auth, patient, fake_llm):
@@ -119,15 +117,26 @@ def test_only_record_and_manual_remain():
     assert "consultations/text" not in SOURCE and "audio/*" not in fiche and '"t-text"' not in fiche
     assert 'tr("patient.onglet_enregistrer")' in fiche and 'tr("patient.onglet_manuel")' in fiche
     assert "/consultations/manuelle" in fiche
-    for cle in ("patient.manuel_refus", "patient.manuel_technique"):
-        assert f'tr("{cle}")' in fiche
+
+
+def test_no_question_and_no_useless_mentions():
+    """17.4 : ni « pourquoi sans enregistrement ? » sur la fiche, ni « Consultation sans enregistrement, rédigée par le
+    médecin » / « Sans enregistrement » sur la consultation : ces textes n'existent plus."""
+    fiche = corps("async function viewPatient(")
+    assert "raison" not in fiche.split("/consultations/manuelle")[1].split("location.hash")[0]
+    for cle in ("patient.manuel_raison", "patient.manuel_refus", "patient.manuel_technique", "patient.manuel_aide",
+                "consult.manuelle", "consult.manuelle_controles"):
+        assert f'tr("{cle}")' not in SOURCE, cle
+    # « Sans enregistrement » ne nomme plus que les anciens PDF de la raison (avant 17.4), dans les archives.
+    assert 'tr("consult.sans_enregistrement")' not in corps("async function viewConsultation(")
 
 
 def test_manual_consultation_page_does_not_pretend_the_ai_checked_it():
+    """Pas de colonne « Contrôles de l'IA » (l'IA n'a rien rédigé ni vérifié) ; les notes du médecin restent."""
     vue = corps("async function viewConsultation(")
-    assert 'c.source === "manuel"' in vue and 'tr("consult.manuelle_controles")' in vue
+    assert 'c.source === "manuel"' in vue and "!manuel && h(\"aside\"" in vue
     assert 'tr("consult.notes")' in vue
 
 
 def test_texts_exist_in_every_language():
-    assert t("patient.onglet_manuel", "he") and t("consult.manuelle", "ar")
+    assert t("patient.onglet_manuel", "he") and t("consult.notes", "ar")

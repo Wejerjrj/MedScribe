@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app import fichiers
 from app.i18n import ErreurApi
 from app.models import Consultation, Doctor, Fichier, Patient
-from app.pdf import render_consentement, render_sans_enregistrement
+from app.pdf import render_consentement
 
 
 @dataclass(frozen=True)
@@ -31,7 +31,7 @@ class Texte:
     version: str
     phrase: str  # lue à l'écran sous « Démarrer l'enregistrement », reprise mot pour mot dans le PDF ({medecin})
     details: tuple[tuple[str, str], ...]  # informations données au patient (rubrique, texte)
-    pdf: dict[str, str]  # le reste des deux PDF (consentement, consultation sans enregistrement)
+    pdf: dict[str, str]  # le reste du PDF du consentement
 
 
 # Israël : formulaire épicène (« /ה »), comme les formulaires médicaux israéliens. Aucune durée chiffrée ni
@@ -64,13 +64,6 @@ TEXTE = Texte(
                      "תחילת ההקלטה.",
         "pied": "נוסח {version}: טיוטה זמנית הממתינה לאישור משפטי. השם שכתב/ה המטופל/ת משמש במקום חתימה. "
                 "המסמך הופק על ידי MedScribe.",
-        "sans_titre": "ביקור ללא הקלטה",
-        "sans_raison": "הסיבה שציין/ה ד״ר {medecin}: {pourquoi}",
-        "refus": "המטופל/ת סירב/ה להקלטת הביקור.",
-        "technique": "תקלה טכנית מנעה את הקלטת הביקור.",
-        "sans_audio": "לא בוצעה הקלטה קולית. הרשימות וסיכום הביקור נכתבים על ידי הרופא/ה בעצמו/ה.",
-        "sans_moment": "בתאריך {date} בשעה {heure} לפי שעון {fuseau}, בעמדה של ד״ר {medecin}.",
-        "sans_pied": "טיוטה זמנית הממתינה לאישור משפטי. המסמך הופק על ידי MedScribe.",
     },
 )
 VALIDITE = timedelta(hours=12)  # un consentement recueilli au démarrage sert à la consultation qui suit, pas au-delà
@@ -123,14 +116,6 @@ def rattacher(db: Session, doctor: Doctor, patient: Patient, consentement_id: in
     if datetime.now(UTC) - cree > VALIDITE:
         raise ErreurApi(422, INUTILISABLE)
     return f
-
-
-def sans_enregistrement(db: Session, doctor: Doctor, patient: Patient, raison: str, moment: datetime) -> Fichier:
-    """Consultation « Manuel » (étape 12.4) : PDF qui dit la vraie raison (refus du patient / problème technique),
-    rangé dans le dossier à la place du consentement (l'appelant le lie à la consultation et fait le commit)."""
-    pdf = render_sans_enregistrement(doctor, patient, texte(), raison, moment)
-    return fichiers.enregistrer(db, doctor.id, patient, pdf, f"sans_enregistrement_{moment:%Y-%m-%d_%H%M}.pdf",
-                                "consentement")
 
 
 def lier(f: Fichier, c: Consultation) -> None:

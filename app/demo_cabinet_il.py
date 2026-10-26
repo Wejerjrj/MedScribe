@@ -276,9 +276,9 @@ TACHES = [
     ("כהן", "לבדוק את צילום הברך של גב' כהן", -60, 58),
     ("ח'טיב", "להתקשר למעבדה בעניין התוצאות של מר ח'טיב", 0, 0),
 ]
-# Consultation sans enregistrement (étape 12.4) : (patient, il y a N jours, heure, raison, notes du médecin, motif,
+# Consultation sans enregistrement (étapes 12.4 et 17.4) : (patient, il y a N jours, heure, notes du médecin, motif,
 # symptômes, diagnostic).
-MANUELLE = ("גבאי", 150, 11, "refus", "המטופלת לחוצה מהעבודה, השינה עדיין קשה. מעדיפה שלא להקליט את הביקור.",
+MANUELLE = ("גבאי", 150, 11, "המטופלת לחוצה מהעבודה, השינה עדיין קשה. מעדיפה שלא להקליט את הביקור.",
             "מעקב חרדה", ["נדודי שינה"], "הפרעת חרדה כללית, שיפור חלקי")
 # Consultation corrigée après validation (étape 12.5) : (patient, début du motif, médicament corrigé, raison).
 CORRECTION = ("ביטון", "כאב גב תחתון אחרי",

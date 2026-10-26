@@ -533,11 +533,6 @@ class ModificationIn(BaseModel):
     raison: str | None = Field(default=None, max_length=300)  # « l'IA a mal entendu le médicament »
 
 
-class ManuelleIn(BaseModel):
-    """Consultation sans enregistrement (étape 12.4) : la vraie raison, écrite dans le PDF rangé au dossier."""
-    raison: Literal["refus", "technique"]
-
-
 # ---------- Agenda (phase 9) ----------
 class RdvIn(BaseModel):
     """Un rendez-vous : un patient du cabinet OU une personne sans dossier (nom libre), jamais les deux.

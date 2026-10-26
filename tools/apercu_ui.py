@@ -473,20 +473,22 @@ def _parcours(page, url: str):
         page.wait_for_selector(".messages >> text=קיבלנו את התוצאות שלך")  # la fiche est redessinée après l'envoi
 
     def manuel():
-        """Étape 12.4 : onglet « Manuel » (le consentement et « Générer » disparaissent) : la raison à choisir."""
+        """Étape 12.4 : onglet « Manuel » (le consentement et « Générer » disparaissent). 17.4 : plus de question
+        « pourquoi sans enregistrement ? », juste « Commencer la consultation »."""
         patient()
         page.locator(".tabs button", has_text="Manuel").click()
-        page.wait_for_selector("text=Pourquoi sans enregistrement ?")
-        if page.is_visible("#consent"):
-            raise RuntimeError("le consentement à l'enregistrement reste affiché en mode Manuel")
+        page.wait_for_selector("button:has-text('Commencer la consultation')")
+        if page.is_visible("#consent") or page.locator("text=Pourquoi sans enregistrement").count():
+            raise RuntimeError("consentement ou question « pourquoi » encore affichés en mode Manuel")
 
     def manuel_consultation():
-        """« Problème technique » → « Commencer la consultation » → brouillon vide avec « Notes de la consultation »,
-        sans « contrôles de l'IA »."""
-        page.check("#m-technique")
+        """« Commencer la consultation » → brouillon vide, mêmes cases qu'une consultation enregistrée, « Notes de la
+        consultation », sans colonne « contrôles de l'IA » ni mention « sans enregistrement » (17.4)."""
         page.locator("button", has_text="Commencer la consultation").click()
         page.wait_for_selector("#c-notes")
-        page.wait_for_selector("text=pas de contrôle de l'IA")
+        page.wait_for_selector("#c-examen-clinique", state="attached")
+        if page.locator("aside.margin").count() or page.locator("text=sans enregistrement").count():
+            raise RuntimeError("mention inutile sur la consultation manuelle")
         page.fill("#c-notes", "Patient venu pour une toux ; réseau coupé dans le cabinet.")
 
     def modifier_consultation():
@@ -875,7 +877,9 @@ def _parcours(page, url: str):
         page.locator("#plist li button", has_text="דוגמה").first.evaluate("b => b.click()")
         page.locator("#voir-historique").click()
         page.wait_for_selector(".page-head >> text=היסטוריית ביקורים")
-        page.locator(".clist button").first.click()
+        # Une consultation validée (rédigée par l'IA) : la plus récente peut être la consultation manuelle de l'écran
+        # « manuel_consultation », sans colonne « contrôles de l'IA » depuis 17.4.
+        page.locator(".clist button:has(.tag.validated)").first.click()
         page.wait_for_selector("text=בדיקות הבינה המלאכותית")
         page.wait_for_selector("h3.section >> text=מרשם")
 

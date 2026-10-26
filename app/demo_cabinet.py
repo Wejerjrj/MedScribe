@@ -90,9 +90,9 @@ def remplir(db: Session) -> None:
         if d is israel.ARCHIVEE:
             p.archived_at = instant(100, 18)
 
-    # Consultation sans enregistrement (étape 12.4) : le patient a refusé d'être enregistré.
-    nom, jours, heure, raison, notes, motif, symptomes, diagnostic = israel.MANUELLE
-    _manuelle(db, doc, patients[nom], instant(jours, heure, ouvre=True), raison, notes, motif, symptomes, diagnostic)
+    # Consultation sans enregistrement (étapes 12.4 et 17.4) : la patiente a préféré ne pas être enregistrée.
+    nom, jours, heure, notes, motif, symptomes, diagnostic = israel.MANUELLE
+    _manuelle(db, patients[nom], instant(jours, heure, ouvre=True), notes, motif, symptomes, diagnostic)
 
     # Consultation corrigée après validation (étape 12.5) : l'IA avait mal entendu une dose.
     nom, debut_motif, corrige, raison = israel.CORRECTION
@@ -170,8 +170,8 @@ def _langue_parlee(texte: str, latine: str) -> str:
     return latine
 
 
-def _manuelle(db, doc, p, debut, raison, notes, motif, symptomes, diagnostic) -> Consultation:
-    """Consultation sans enregistrement (étape 12.4) : notes écrites par le médecin, PDF qui dit la vraie raison."""
+def _manuelle(db, p, debut, notes, motif, symptomes, diagnostic) -> Consultation:
+    """Consultation sans enregistrement (étapes 12.4 et 17.4) : notes et compte-rendu écrits par le médecin."""
     c = Consultation(patient_id=p.id, source="manuel", status="validated", created_at=debut,
                      validated_at=debut + timedelta(minutes=25), transcription=notes,
                      compte_rendu={"motif_consultation": motif, "symptomes": symptomes, "diagnostic_presume": diagnostic},
@@ -179,9 +179,6 @@ def _manuelle(db, doc, p, debut, raison, notes, motif, symptomes, diagnostic) ->
                      warnings=[], model="", prompt_version="")
     db.add(c)
     db.flush()
-    f = consentement.sans_enregistrement(db, doc, p, raison, debut.astimezone(FUSEAU))
-    f.created_at = debut
-    consentement.lier(f, c)
     return c
 
 

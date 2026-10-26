@@ -28,7 +28,6 @@ from app.schemas import (
     DirectIn,
     Extraction,
     FichierOut,
-    ManuelleIn,
     ModificationIn,
     PaquetOut,
     SuppressionOut,
@@ -108,19 +107,19 @@ def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db
 
 
 @router.post("/patients/{patient_id}/consultations/manuelle", status_code=201, response_model=ConsultationOut)
-def create_manuelle(patient_id: int, body: ManuelleIn, db: Session = Depends(get_db),
-                    doctor: Doctor = Depends(current_doctor), fuseau: ZoneInfo = Depends(fuseau_medecin)):
-    """« Manuel » (étape 12.4) : le patient refuse l'enregistrement, ou un problème technique l'empêche. Rien n'est
-    enregistré ni envoyé à l'IA : brouillon vide que le médecin rédige lui-même, et PDF qui dit la vraie raison."""
+def create_manuelle(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """« Manuel » (étape 12.4) : sans enregistrement. Rien n'est enregistré ni envoyé à l'IA : brouillon vide, avec
+    les mêmes cases qu'une consultation enregistrée, que le médecin rédige lui-même. Étape 17.4 (décision du
+    propriétaire) : plus de raison demandée ni de PDF rangé au dossier ; un ancien écran qui envoie encore
+    « raison » est accepté (corps ignoré)."""
     patient = get_patient_or_404(db, doctor, patient_id)
     c = Consultation(patient_id=patient.id, source="manuel", status="draft", transcription="",
-                     compte_rendu={"motif_consultation": "", "symptomes": [], "diagnostic_presume": ""},
+                     compte_rendu={"motif_consultation": "", "symptomes": [], "examen_clinique": [],
+                                   "diagnostic_presume": "", "mesures": {"poids_kg": None, "taille_cm": None}},
                      ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
                      warnings=[], model="", prompt_version="")
     db.add(c)
     db.flush()
-    consentement.lier(consentement.sans_enregistrement(db, doctor, patient, body.raison, agenda.maintenant(fuseau)), c)
-    audit.log(db, doctor.id, "sans_enregistrement", "consultation", c.id)
     audit.log(db, doctor.id, "create_manuelle", "consultation", c.id)
     db.commit()
     return c

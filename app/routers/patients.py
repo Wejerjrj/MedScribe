@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import ValidationError
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import audit, crypto, photos
@@ -88,13 +88,15 @@ def patients_par_email(db: Session, doctor_id: int, email: str | None) -> list[P
 
 
 @router.get("", response_model=list[PatientResume])
-def list_patients(q: str = Query("", max_length=100), limit: int = Query(100, ge=1, le=200),
+def list_patients(response: Response, q: str = Query("", max_length=100), limit: int = Query(100, ge=1, le=200),
                   offset: int = Query(0, ge=0), db: Session = Depends(get_db),
                   doctor: Doctor = Depends(current_doctor)):
-    stmt = select(Patient).where(Patient.doctor_id == doctor.id, Patient.archived_at.is_(None))
-    if q.strip():
-        stmt = stmt.where(filtre_nom(q))
-    return db.scalars(stmt.order_by(Patient.nom, Patient.prenom).limit(limit).offset(offset)).all()
+    """Une page de la liste (100 par défaut). En-tête `X-Total-Count` : le nombre total de patients trouvés (18.3 : un
+    cabinet de 2 000 patients n'est plus annoncé « 100 » dans le menu, qui peut montrer la suite)."""
+    criteres = [Patient.doctor_id == doctor.id, Patient.archived_at.is_(None), *([filtre_nom(q)] if q.strip() else [])]
+    response.headers["X-Total-Count"] = str(db.scalar(select(func.count()).select_from(Patient).where(*criteres)))
+    stmt = select(Patient).where(*criteres).order_by(Patient.nom, Patient.prenom, Patient.id)
+    return db.scalars(stmt.limit(limit).offset(offset)).all()
 
 
 @router.get("/{patient_id}", response_model=PatientDetail)

@@ -186,7 +186,8 @@ function surligner(el) {
   setTimeout(() => el.classList.remove("jarvis-flash"), 3000);
 }
 
-async function api(path, { method = "GET", json, form, blob } = {}) {
+// `total` : liste paginée, renvoyée avec le nombre total de résultats donné par le serveur (en-tête X-Total-Count).
+async function api(path, { method = "GET", json, form, blob, total } = {}) {
   // Accept-Language : le serveur répond dans la langue affichée (messages d'erreur, étape 11.8g).
   const headers = { "Accept-Language": langue, ...(token ? { Authorization: "Bearer " + token } : {}) };
   let body;
@@ -212,6 +213,10 @@ async function api(path, { method = "GET", json, form, blob } = {}) {
     throw Object.assign(new Error(d || tr("erreur.code", { code: r.status })), { code });
   }
   if (blob) return r.blob();
+  if (total) {
+    const liste = await r.json(), n = Number(r.headers.get("X-Total-Count"));
+    return { liste, total: r.headers.has("X-Total-Count") && Number.isFinite(n) ? n : liste.length };
+  }
   return r.status === 204 ? null : r.json();
 }
 
@@ -665,22 +670,31 @@ function age(dateNaissance) {
   return tr("age.ans", { n: a });
 }
 
-async function loadPatients(q = "") {
+// Menu des patients, par pages de 100 (18.3 : un cabinet en a ~2 000) : le titre donne le vrai total, « Afficher la
+// suite » ajoute la page suivante (`suite`) sous celles déjà là.
+async function loadPatients(q = "", suite = false) {
   const list = document.getElementById("plist");
   if (!list) return;
-  const seq = ++listSeq;
+  const seq = suite ? listSeq : ++listSeq;
+  const deja = suite ? list.querySelectorAll("button[data-id]").length : 0;
   try {
-    const patients = await api("/patients?q=" + encodeURIComponent(q));
+    const { liste: patients, total } = await api(`/patients?q=${encodeURIComponent(q)}&offset=${deja}`, { total: true });
     if (seq !== listSeq) return; // une recherche plus récente a été lancée entre-temps
-    document.getElementById("plist-titre").textContent = q ? tr("menu.resultats", { n: patients.length })
-      : tr("menu.patients_nombre", { n: patients.length });
-    list.replaceChildren(...patients.map((p) => h("li", {},
+    document.getElementById("plist-titre").textContent = q ? tr("menu.resultats", { n: total })
+      : tr("menu.patients_nombre", { n: total });
+    const lignes = patients.map((p) => h("li", {},
       h("button", { type: "button", "data-id": p.id, onclick: () => { location.hash = "#/p/" + p.id; } },
         h("span", { class: "avatar " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p)),
         h("span", { class: "pl-txt" }, h("span", { class: "pl-nom" }, `${p.nom.toUpperCase()} ${p.prenom}`),
           h("span", { class: "pl-meta" }, [age(p.date_naissance), { F: tr("sexe.femme"), M: tr("sexe.homme") }[p.sexe]]
-            .filter(Boolean).join(" · ")))))));
-    if (!patients.length) list.append(h("li", { class: "who" }, q ? tr("menu.aucun_resultat") : tr("menu.aucun_patient")));
+            .filter(Boolean).join(" · "))))));
+    if (suite) { list.querySelectorAll(".plist-suite").forEach((li) => li.remove()); list.append(...lignes); }
+    else list.replaceChildren(...lignes);
+    if (!deja && !patients.length) list.append(h("li", { class: "who" }, q ? tr("menu.aucun_resultat") : tr("menu.aucun_patient")));
+    if (patients.length && deja + patients.length < total) {
+      list.append(h("li", { class: "plist-suite" }, h("button", { type: "button", onclick: () => loadPatients(q, true) },
+        tr("menu.suite"))));
+    }
     markActive();
   } catch (e) { if (seq === listSeq) list.replaceChildren(h("li", { class: "msg err" }, e.message)); }
 }

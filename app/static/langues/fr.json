@@ -60,6 +60,7 @@
   "menu.patients_nombre": "Patients ({n})",
   "menu.resultats": "Résultats ({n})",
   "menu.aucun_resultat": "Aucun résultat.",
+  "menu.suite": "Afficher la suite",
   "menu.aucun_patient": "Aucun patient pour l'instant.",
   "menu.reglages": "Réglages",
   "menu.mon_compte": "Mon compte",

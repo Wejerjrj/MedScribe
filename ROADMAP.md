@@ -19,6 +19,9 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 `/model opus`) avant de lancer l'étape. Toute nouvelle étape écrite ici reçoit sa marque (règle dans `CLAUDE.md`,
 « Méthode de travail »).
 
+## 🌙 Nuit de la phase 18 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
+- 18.3 : essai complet fait avec l'IA **simulée** (gratuit) ; 0 $ dépensé jusqu'ici.
+
 ## 🌙 Nuit du 26 au 27/10 : choix faits pour toi (à confirmer ; texte complet : `ROADMAP_archive.md`)
 - Messagerie et e-mails (16.5e à 16.5g) : envoi par SES signé à la main, limites 200 / 24 h par médecin, confirmation de
   rendez-vous seulement sur ton clic, PDF par lien (ת״ז exigé, 5 essais), Jarvis lit la boîte sans pouvoir agir ensuite.
@@ -120,7 +123,15 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
 - [ ] **18.3 Test complet de A à Z + liste d'améliorations** 🤖 Opus : chaque fonction essayée pour de vrai (démo jetable, IA
   simulée, gratuit ; l'IA réelle seulement avec ton accord et le coût annoncé), un compte rendu par fonction (marche / défaut),
   défauts corrigés ensuite un par un ; puis « ce que j'améliorerais pour être le meilleur au monde », classé par valeur pour
-  le médecin. Sert aussi de base à 17.10.
+  le médecin. Sert aussi de base à 17.10. Essai fait la nuit du 26/10 (robot navigateur sur la démo riche en hébreu : 526
+  pages × 2 largeurs, 48 parcours, 2 068 patients, vrai Whisper) → 4 défauts, corrigés un par un :
+  - [x] **18.3a Menu des patients** 🤖 Opus : il s'arrêtait à 100 patients et affichait « Patients (100) » pour 2 000 ;
+    pages de 100 + vrai total (`X-Total-Count`) + « Afficher la suite ».
+  - [ ] **18.3b Médicament ajouté à la main** 🤖 Sonnet : « acamol » refusé (majuscules, ou liste pas encore arrivée).
+  - [ ] **18.3c Démo riche** 🤖 Sonnet : 14 téléphones qui n'existent pas en Israël ; aucun e-mail avec pièce jointe.
+  - [ ] **18.3d Accueil** 🤖 Sonnet : nom du patient coupé sur deux lignes dans les tâches.
+  - [ ] **18.3e Compte rendu** 🤖 Opus : `docs/essai_complet_fr.md` (chaque fonction : marche / défaut, comment la vérifier
+    toi-même) + mes améliorations classées par valeur pour le médecin.
 - [ ] **18.4 Nettoyage : rien qui ne serve à rien** 🤖 Opus (= 12.16 b) : fichiers, code mort, textes de langue, CSS, scripts,
   dépendances, documents périmés, ROADMAP ; preuve qu'une chose est inutile avant de l'enlever.
 - [ ] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f) : inventaire et plan écrit d'abord, puis par

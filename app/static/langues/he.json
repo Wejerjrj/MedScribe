@@ -61,6 +61,7 @@
   "menu.patients_nombre": "מטופלים ({n})",
   "menu.resultats": "תוצאות ({n})",
   "menu.aucun_resultat": "אין תוצאות.",
+  "menu.suite": "להציג עוד",
   "menu.aucun_patient": "אין עדיין מטופלים.",
   "menu.reglages": "הגדרות",
   "menu.mon_compte": "החשבון שלי",

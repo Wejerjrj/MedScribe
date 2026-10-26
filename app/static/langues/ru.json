@@ -62,6 +62,7 @@
   "menu.patients_nombre": "Пациенты ({n})",
   "menu.resultats": "Результаты ({n})",
   "menu.aucun_resultat": "Ничего не найдено.",
+  "menu.suite": "Показать ещё",
   "menu.aucun_patient": "Пациентов пока нет.",
   "menu.reglages": "Настройки",
   "menu.mon_compte": "Моя учётная запись",

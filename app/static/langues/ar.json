@@ -64,6 +64,7 @@
   "menu.patients_nombre": "المرضى ({n})",
   "menu.resultats": "النتائج ({n})",
   "menu.aucun_resultat": "لا توجد نتائج.",
+  "menu.suite": "عرض المزيد",
   "menu.aucun_patient": "لا يوجد مرضى حتى الآن.",
   "menu.reglages": "الإعدادات",
   "menu.mon_compte": "حسابي",

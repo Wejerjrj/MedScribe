@@ -9,7 +9,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
   17.6, 17.7a, 17.8** (calendrier de rendez-vous, fiche rangée avec photo, consultation manuelle simplifiée, enregistrement
   continu dans tout le site, date de l'accueil, Jarvis qui lit la transcription). GitHub relié. ~2 750 tests gratuits verts.
 - **En attente de toi (phase 17)** : 17.1b prix de vente et modèle d'IA ; **17.7b tes choix** dans `docs/petites_lignes_fr.md` ;
-  17.9 espace patient à détailler (puis l'avocat) ; accord pour l'éval de 17.8 (≈ 0,11 $) ; essayer 17.5 avec ton vrai micro.
+  17.9 espace patient à détailler (puis l'avocat) ; essayer 17.5 avec ton vrai micro.
 - **Ensuite** : 17.7b → 17.9 → 17.10 (grand résumé, à la fin) ; puis 14.8 (✋ société), phase 15, 12.15e, 12.16.
   Aucun vrai patient avant la fin de la phase 14.
 
@@ -89,8 +89,9 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   comblés** : (1) nouvel outil `lire_consultation` = une consultation en entier, **transcription mot pour mot** (ou notes
   d'une consultation manuelle), lecture seule, isolée, journalisée, 40 000 caractères au plus, brouillon signalé « non
   validé » ; (2) les **recommandations** dans ses résumés ; (3) les **SMS envoyés** au patient dans « résume-moi ». Fermés
-  exprès : les archives (Zikaron, 12.13) et le contenu des documents « à relire ». Nouveau scénario d'éval
-  `transcription-mot-pour-mot` prêt, **pas lancé** (payant : ✋ ton accord, ≈ 0,01 $ sur Haiku puis ≈ 0,10 $ sur Opus).
+  exprès : les archives (Zikaron, 12.13) et le contenu des documents « à relire ». Éval `transcription-mot-pour-mot`
+  (27/10, ton accord, budget 0,18 $) : **Haiku 1/1 (0,002 $), Opus 1/1 (0,086 $)** → ≈ 0,09 $ ; réponse relue : phrase citée
+  mot pour mot avec la date, et Jarvis signale que « 39,5 le soir » n'est que dans la transcription.
 - [ ] **17.9 Espace patient (« côté client »)** 🤖 Opus : compte du patient, tout son dossier, son Jarvis qui ne connaît
   que lui, bouton « demander une modification » → message au médecin. **À détailler avec toi** (questions du 27/10) et
   ✋ avec l'avocat (loi sur les droits du patient, IA face au patient) avant de coder.

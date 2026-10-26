@@ -3606,3 +3606,47 @@ Tes consignes (26/10 au soir) : enchaîner toutes les étapes, une par une, sur 
   - [x] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** (25/10) : `flux.verrou` ajoute un verrou
     Redis partagé (20 min au plus, rendu seulement s'il est le nôtre) au verrou local ; Redis injoignable = verrou local
     seul (comme le limiteur) ; 9 tests (`test_verrou_direct.py`).
+
+## Archivé le 27/10/2026 (soir) : bloc de la phase 16 tel qu'il était dans la ROADMAP
+
+## 🆕 Phase 16 — demandes du 26/10/2026 (détail des étapes faites, mot pour mot : `ROADMAP_archive.md`)
+
+Tes réponses (26/10) gardées comme décisions : messagerie en **deux modes** — (a) adresse MedScribe du médecin (fait) ;
+(b) Gmail / Outlook privé trié par Jarvis : ✋ d'abord l'avocat ; messagerie entre médecins : plus tard. Rendez-vous et PDF
+aux patients par e-mail d'abord ; page de rendez-vous partageable voulue « à tout prix » (faite) ; Jarvis « tout-puissant »
+peut lire et résumer la boîte quand tu le demandes (fait). Effort : Sonnet en medium, Opus en high.
+
+- [x] **16.1 à 16.4** (25/10) : étude import / export, import et export complet, Zikaron robot flottant, Jarvis propose la suite.
+- [x] **16.5 Messagerie du médecin, mode (a)** (25-27/10, sauf 16.5h) : 16.5a étude (`docs/etude_messagerie.md`) ; 16.5b adresse
+  e-mail du patient + accord ; 16.5c recevoir ; 16.5d écran « Messagerie » ; 16.5e envoyer (SMTP ou API d'Amazon SES, limites,
+  confirmation / rappel de rendez-vous, **PDF par lien sécurisé** : ת״ז, 5 essais, 14 jours, révocable) ; 16.5f Jarvis lit la
+  boîte (lecture seule, aucune action après un e-mail) ; 16.5g revue de sécurité + alertes. Tout tourne **en simulation**.
+  - [ ] **16.5h Adaptateur du fournisseur choisi** 🤖 Opus (après ✋ ton choix du fournisseur) : traduire sa notification
+    en `CourrielEntrant` (SES : vérifier la signature SNS d'AWS, lire l'e-mail dans S3 puis l'y effacer) ; essai réel avec
+    ton domaine (MX, SPF, DKIM, DMARC) ; régler `COURRIEL_ENVOI=ses`.
+  - ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat (autorisation Google /
+    Microsoft, texte des e-mails envoyé à Anthropic) ; étude à écrire ensuite. Messagerie entre médecins : plus tard.
+- [x] **16.6 Vérifications** (26-27/10) : 5a registre du ministère de la Santé ; 5b liste des changements de sécurité donnée
+  dans le résumé du matin du 27/10.
+- [x] **16.7 Page de prise de rendez-vous** (27/10, nuit) : réglages (lien au hasard, heures d'ouverture), créneaux libres,
+  réservation avec un code à 6 chiffres (SMS ou e-mail), annulation par lien, rendez-vous « pris en ligne » dans l'agenda.
+  Reste : ✋ un vrai SMS / e-mail (fournisseur) pour l'essayer en vrai.
+- [x] **16.8** (27/10, nuit) : notes en direct perdues après « Reprendre » quand la fiche avait été quittée (vu par l'aperçu).
+
+## Archivé le 27/10/2026 (soir) : 14.3 à 14.7 tels qu'ils étaient dans la ROADMAP
+
+- [ ] **14.3 Revue de sécurité complète du code** (type OWASP, par groupes de fichiers) : authentification, droits et
+  isolation, injections, chiffrement (clés, rotation, sauvegarde des clés), en-têtes et TLS, dépendances (failles
+  connues), secrets, limites de débit, journaux sans donnée médicale ; chaque faille = test qui échoue, puis
+  correction. Défauts déjà notés à y traiter : audio gardé dans le navigateur (IndexedDB, 13.1c2) non chiffré et
+  conservé après la déconnexion ; audio d'une écoute coupée jamais reprise gardé sans fin (13.1c) ; verrou « un tour
+  à la fois » valable pour un seul processus (13.1b) ; `.env` (durée du jeton, mot de passe Redis).
+  **Découpée le 21/10** (une sous-étape à la fois, chaque faille = test qui échoue puis correction) :
+  - [x] 14.3a à 14.3e faites (21/10 et 24/10) : détail dans `ROADMAP_archive.md`.
+  - [x] 14.3e2, 14.3f, 14.3f2, 14.3g faites (24-25/10 : 2FA obligatoire, rotation des clés, audio chiffré sur le disque,
+    verrou de l'écoute partagé par Redis) : détail dans `ROADMAP_archive.md`.
+- [x] **14.4 à 14.7 faites la nuit du 25/10 (Sonnet ; texte complet dans `ROADMAP_archive.md`, à relire)** : 14.4a journal des accès
+  scellé (chaîne HMAC, 7 ans), 14.4b audio oublié effacé après 24 h, 14.4c sauvegardes chiffrées relues chaque nuit
+  (PostgreSQL à essayer pour de vrai) ; 14.5 aide à la décision hébergeur / Anthropic (`docs/securite/hebergement_*.md`,
+  ✋ à toi) ; 14.6 alertes de sécurité + procédure d'incident + exercice (`ALERT_WEBHOOK_URL`) ; 14.7 brouillons juridiques
+  hébreu / français (`docs/clients/`, ✋ avocat).

@@ -3,14 +3,15 @@
 On coche au fur et à mesure. Une étape = un commit propre. **Ce fichier est la source de vérité de l'avancement** :
 une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de travail).
 
-## Où on en est (mis à jour le 27/10/2026)
+## Où on en est (mis à jour le 27/10/2026, fin d'après-midi)
 
-- **Fait** : phases 0 à 13, phase 12 sauf 12.15e et 12.16, phase 14 sauf 14.8, **phase 16 entière** sauf 16.5h (✋ fournisseur
-  d'e-mails) : messagerie du médecin, envois aux patients (PDF par lien sécurisé), Jarvis qui lit la boîte, page publique de
-  prise de rendez-vous. ~2 700 tests gratuits, `ruff` vert. Détail : `ROADMAP_archive.md` (y chercher un numéro d'étape).
-- **Prochaine étape** : **14.8** (test d'intrusion : ✋ société à choisir par toi), puis **phase 15** (carte graphique) →
-  12.15e (PDF de vente) → 12.16 (revue complète). Aucun vrai patient avant la fin de la phase 14.
-- **En attente de toi** : la liste ✋ plus bas, et les choix faits pour toi (nuits du 20/10, 24/10, 25/10, 26/10) à confirmer.
+- **Fait** : phases 0 à 13, phase 12 sauf 12.15e et 12.16, phase 14 sauf 14.8, phase 16 sauf 16.5h, **phase 17 : 17.1 à
+  17.6, 17.7a, 17.8** (calendrier de rendez-vous, fiche rangée avec photo, consultation manuelle simplifiée, enregistrement
+  continu dans tout le site, date de l'accueil, Jarvis qui lit la transcription). GitHub relié. ~2 750 tests gratuits verts.
+- **En attente de toi (phase 17)** : 17.1b prix de vente et modèle d'IA ; **17.7b tes choix** dans `docs/petites_lignes_fr.md` ;
+  17.9 espace patient à détailler (puis l'avocat) ; accord pour l'éval de 17.8 (≈ 0,11 $) ; essayer 17.5 avec ton vrai micro.
+- **Ensuite** : 17.7b → 17.9 → 17.10 (grand résumé, à la fin) ; puis 14.8 (✋ société), phase 15, 12.15e, 12.16.
+  Aucun vrai patient avant la fin de la phase 14.
 
 ## Quel modèle pour chaque étape (demande du propriétaire, 24/10/2026)
 
@@ -32,29 +33,13 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
   reconnues comme « Doliprane » ; écoute coupée : audio gardé 48 h sur le poste, 7 jours sur le serveur ; niveau de sécurité
   visé : **élevé** (à confirmer par l'avocat).
 
-## 🆕 Phase 16 — demandes du 26/10/2026 (détail des étapes faites, mot pour mot : `ROADMAP_archive.md`)
-
-Tes réponses (26/10) gardées comme décisions : messagerie en **deux modes** — (a) adresse MedScribe du médecin (fait) ;
-(b) Gmail / Outlook privé trié par Jarvis : ✋ d'abord l'avocat ; messagerie entre médecins : plus tard. Rendez-vous et PDF
-aux patients par e-mail d'abord ; page de rendez-vous partageable voulue « à tout prix » (faite) ; Jarvis « tout-puissant »
-peut lire et résumer la boîte quand tu le demandes (fait). Effort : Sonnet en medium, Opus en high.
-
-- [x] **16.1 à 16.4** (25/10) : étude import / export, import et export complet, Zikaron robot flottant, Jarvis propose la suite.
-- [x] **16.5 Messagerie du médecin, mode (a)** (25-27/10, sauf 16.5h) : 16.5a étude (`docs/etude_messagerie.md`) ; 16.5b adresse
-  e-mail du patient + accord ; 16.5c recevoir ; 16.5d écran « Messagerie » ; 16.5e envoyer (SMTP ou API d'Amazon SES, limites,
-  confirmation / rappel de rendez-vous, **PDF par lien sécurisé** : ת״ז, 5 essais, 14 jours, révocable) ; 16.5f Jarvis lit la
-  boîte (lecture seule, aucune action après un e-mail) ; 16.5g revue de sécurité + alertes. Tout tourne **en simulation**.
-  - [ ] **16.5h Adaptateur du fournisseur choisi** 🤖 Opus (après ✋ ton choix du fournisseur) : traduire sa notification
-    en `CourrielEntrant` (SES : vérifier la signature SNS d'AWS, lire l'e-mail dans S3 puis l'y effacer) ; essai réel avec
-    ton domaine (MX, SPF, DKIM, DMARC) ; régler `COURRIEL_ENVOI=ses`.
-  - ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat (autorisation Google /
-    Microsoft, texte des e-mails envoyé à Anthropic) ; étude à écrire ensuite. Messagerie entre médecins : plus tard.
-- [x] **16.6 Vérifications** (26-27/10) : 5a registre du ministère de la Santé ; 5b liste des changements de sécurité donnée
-  dans le résumé du matin du 27/10.
-- [x] **16.7 Page de prise de rendez-vous** (27/10, nuit) : réglages (lien au hasard, heures d'ouverture), créneaux libres,
-  réservation avec un code à 6 chiffres (SMS ou e-mail), annulation par lien, rendez-vous « pris en ligne » dans l'agenda.
-  Reste : ✋ un vrai SMS / e-mail (fournisseur) pour l'essayer en vrai.
-- [x] **16.8** (27/10, nuit) : notes en direct perdues après « Reprendre » quand la fiche avait été quittée (vu par l'aperçu).
+## Phase 16 — demandes du 26/10/2026 (faite sauf 16.5h ; détail mot pour mot : `ROADMAP_archive.md`)
+Messagerie du médecin (adresse MedScribe), envois aux patients (PDF par lien sécurisé), Jarvis qui lit la boîte, page
+publique de prise de rendez-vous : tout tourne **en simulation** tant qu'aucun fournisseur n'est branché.
+- [ ] **16.5h Adaptateur du fournisseur choisi** 🤖 Opus (après ✋ ton choix du fournisseur) : traduire sa notification
+  en `CourrielEntrant` (SES : vérifier la signature SNS d'AWS, lire l'e-mail dans S3 puis l'y effacer) ; essai réel avec
+  ton domaine (MX, SPF, DKIM, DMARC) ; régler `COURRIEL_ENVOI=ses`.
+- ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat. Messagerie entre médecins : plus tard.
 
 ## 🆕 Phase 17 — demandes du 27/10/2026 (au réveil ; à faire une par une, avec ton accord)
 
@@ -223,21 +208,9 @@ loi israélienne pour héberger des données confidentielles telles que ça. »
 Résumé de la loi, rôles et 14.1 / 14.2 faites : dans `ROADMAP_archive.md` et dans `docs/securite/`
 (carte des données, documents réglementaires, en français et en hébreu).
 
-- [ ] **14.3 Revue de sécurité complète du code** (type OWASP, par groupes de fichiers) : authentification, droits et
-  isolation, injections, chiffrement (clés, rotation, sauvegarde des clés), en-têtes et TLS, dépendances (failles
-  connues), secrets, limites de débit, journaux sans donnée médicale ; chaque faille = test qui échoue, puis
-  correction. Défauts déjà notés à y traiter : audio gardé dans le navigateur (IndexedDB, 13.1c2) non chiffré et
-  conservé après la déconnexion ; audio d'une écoute coupée jamais reprise gardé sans fin (13.1c) ; verrou « un tour
-  à la fois » valable pour un seul processus (13.1b) ; `.env` (durée du jeton, mot de passe Redis).
-  **Découpée le 21/10** (une sous-étape à la fois, chaque faille = test qui échoue puis correction) :
-  - [x] 14.3a à 14.3e faites (21/10 et 24/10) : détail dans `ROADMAP_archive.md`.
-  - [x] 14.3e2, 14.3f, 14.3f2, 14.3g faites (24-25/10 : 2FA obligatoire, rotation des clés, audio chiffré sur le disque,
-    verrou de l'écoute partagé par Redis) : détail dans `ROADMAP_archive.md`.
-- [x] **14.4 à 14.7 faites la nuit du 25/10 (Sonnet ; texte complet dans `ROADMAP_archive.md`, à relire)** : 14.4a journal des accès
-  scellé (chaîne HMAC, 7 ans), 14.4b audio oublié effacé après 24 h, 14.4c sauvegardes chiffrées relues chaque nuit
-  (PostgreSQL à essayer pour de vrai) ; 14.5 aide à la décision hébergeur / Anthropic (`docs/securite/hebergement_*.md`,
-  ✋ à toi) ; 14.6 alertes de sécurité + procédure d'incident + exercice (`ALERT_WEBHOOK_URL`) ; 14.7 brouillons juridiques
-  hébreu / français (`docs/clients/`, ✋ avocat).
+- [x] **14.3 à 14.7 faites** (21-25/10) : revue de sécurité complète (14.3a à 14.3g : 2FA obligatoire, clés et rotation,
+  audio chiffré, verrou partagé…), journal scellé, sauvegardes chiffrées, alertes et procédure d'incident, brouillons
+  juridiques (✋ avocat), aide au choix de l'hébergeur (✋ toi). Texte complet : `ROADMAP_archive.md`.
 - [ ] **14.8 Test d'intrusion par une société extérieure** (dossier de préparation prêt le 25/10 : `docs/securite/test_intrusion_fr.md` ; reste ✋ à toi : société et contrat) 🤖 Opus avant le premier vrai patient, failles corrigées puis
   retestées ; ✋ société choisie par le propriétaire. Plus tard, si des cliniques ou des caisses le demandent :
   certification ISO 27001 / 27799.

@@ -94,6 +94,17 @@ def _historique_cohen(db, doctor) -> dict:
     return {"patient": p.id, "dates_bronchites": [b1.validated_at, b2.validated_at]}
 
 
+def _transcription_levi(db, doctor) -> dict:
+    """17.8 : le détail demandé n'est QUE dans la transcription (pas dans le compte-rendu) : lire_consultation."""
+    p = _patient(db, doctor, "Noa", "Levi")
+    c = _consultation(db, p, "validated", 3, "Fièvre depuis quatre jours", ["Fièvre", "Courbatures"],
+                      "Syndrome grippal", [("Paracetamol 1 g", "si fièvre")])
+    c.transcription = ("Bonjour docteur. Depuis quatre jours j'ai de la fièvre. Le matin ça va à peu près, mais le soir "
+                       "elle monte jusqu'à 39,5 et j'ai des frissons. Ma fille aussi a eu la grippe la semaine dernière.")
+    db.flush()
+    return {"patient": p.id}
+
+
 def _document(db, patient, analyse: dict, statut: str = "valide") -> Fichier:
     """Document reçu (étape 11.10), rangé tel que la relecture du médecin l'aurait laissé."""
     f = Fichier(doctor_id=patient.doctor_id, patient_id=patient.id, categorie="document", nom="document.pdf",
@@ -995,6 +1006,16 @@ SCENARIOS = [
         "message": "Quel traitement lui avait-on prescrit pour son entorse ?",
         "verifier": lambda db, ctx, res, trace: _ok(
             "consulter_historique" in _outils(trace) and "ibuprofen" in _n(res["reply"]), "traitement non retrouvé"),
+    },
+    {
+        "id": "transcription-mot-pour-mot",
+        "note": "17.8 : « le soir jusqu'à 39,5 » n'est que dans la transcription : Jarvis doit lire la consultation.",
+        "setup": _transcription_levi,
+        "patient_affiche": "patient",
+        "message": "Qu'est-ce qu'elle m'a dit exactement sur sa fièvre lors de la dernière consultation ?",
+        "verifier": lambda db, ctx, res, trace: _ok(
+            "lire_consultation" in _outils(trace) and "39" in res["reply"] and "soir" in _n(res["reply"]),
+            "transcription non lue ou détail absent"),
     },
     {
         "id": "historique-sans-invention",

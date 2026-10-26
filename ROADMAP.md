@@ -99,8 +99,13 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   d'information, écran par écran ; pour chacune, ton choix (garder / enlever / raccourcir) ; puis je fais tes choix.
   - [x] 17.7a Liste faite le 27/10 : **`docs/petites_lignes_fr.md`** (61 lignes numérotées, ma recommandation pour chacune).
   - [ ] 17.7b ✋ **Tes choix** (« d'accord pour tout » ou les numéros à changer), puis je les fais dans les 6 langues.
-- [ ] **17.8 Jarvis du médecin sait-il vraiment tout ?** 🤖 Opus : vérifier tout ce qu'il peut lire (consultations,
-  transcriptions, compléments, documents, SMS, e-mails, rendez-vous, tâches, archives) et combler les trous.
+- [x] **17.8 Jarvis du médecin sait-il vraiment tout ?** 🤖 Opus (fait le 27/10) : il lisait déjà le dossier, les
+  consultations validées et leurs compléments, les documents validés, les rendez-vous, les tâches et la messagerie. **Trous
+  comblés** : (1) nouvel outil `lire_consultation` = une consultation en entier, **transcription mot pour mot** (ou notes
+  d'une consultation manuelle), lecture seule, isolée, journalisée, 40 000 caractères au plus, brouillon signalé « non
+  validé » ; (2) les **recommandations** dans ses résumés ; (3) les **SMS envoyés** au patient dans « résume-moi ». Fermés
+  exprès : les archives (Zikaron, 12.13) et le contenu des documents « à relire ». Nouveau scénario d'éval
+  `transcription-mot-pour-mot` prêt, **pas lancé** (payant : ✋ ton accord, ≈ 0,01 $ sur Haiku puis ≈ 0,10 $ sur Opus).
 - [ ] **17.9 Espace patient (« côté client »)** 🤖 Opus : compte du patient, tout son dossier, son Jarvis qui ne connaît
   que lui, bouton « demander une modification » → message au médecin. **À détailler avec toi** (questions du 27/10) et
   ✋ avec l'avocat (loi sur les droits du patient, IA face au patient) avant de coder.

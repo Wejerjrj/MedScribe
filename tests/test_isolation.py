@@ -296,6 +296,7 @@ def _outils(ids):
                                        "conseil": "", "langue": "fr"},
         "rediger_document": {"titre_document": "Certificat", "contenu_redige": "Je certifie.", "patient_id": P},
         "lire_messagerie": {"patient_id": P, "dossier": "recus", "jours": 0},  # 16.5f
+        "lire_consultation": {"consultation_id": C},  # 17.8
     }
 
 

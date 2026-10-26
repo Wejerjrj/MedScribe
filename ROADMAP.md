@@ -127,7 +127,9 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   pages × 2 largeurs, 48 parcours, 2 068 patients, vrai Whisper) → 4 défauts, corrigés un par un :
   - [x] **18.3a Menu des patients** 🤖 Opus : il s'arrêtait à 100 patients et affichait « Patients (100) » pour 2 000 ;
     pages de 100 + vrai total (`X-Total-Count`) + « Afficher la suite ».
-  - [ ] **18.3b Médicament ajouté à la main** 🤖 Sonnet : « acamol » refusé (majuscules, ou liste pas encore arrivée).
+  - [x] **18.3b Médicament ajouté à la main** 🤖 Sonnet : « acamol » ou « Acamol 500 mg » refusés ; jugés maintenant par le
+    serveur (`/api/medicaments/verifier`, même règle que le brouillon), « Doliprane » refusé avec sa molécule, Entrée = Ajouter ;
+    exemple du champ « Acamol » (c’était « Doliprane », refusé en Israël).
   - [ ] **18.3c Démo riche** 🤖 Sonnet : 14 téléphones qui n'existent pas en Israël ; aucun e-mail avec pièce jointe.
   - [ ] **18.3d Accueil** 🤖 Sonnet : nom du patient coupé sur deux lignes dans les tâches.
   - [ ] **18.3e Compte rendu** 🤖 Opus : `docs/essai_complet_fr.md` (chaque fonction : marche / défaut, comment la vérifier

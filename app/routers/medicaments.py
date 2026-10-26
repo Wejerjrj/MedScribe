@@ -344,6 +344,16 @@ def marque_etrangere(nom: str) -> MarqueEtrangere | None:
     return None
 
 
+@router.get("/verifier")
+def verifier_medicament(nom: str = Query(..., min_length=1, max_length=200)):
+    """Médicament tapé à la main dans l'ordonnance (18.3) : même règle que les alertes du brouillon et Jarvis
+    (majuscules, dose et mots en plus tolérés). Refusé : la molécule d'une marque d'un autre pays, pour la proposer."""
+    if est_medicament_valide(nom):
+        return {"valide": True, "molecules": []}
+    etrangere = marque_etrangere(nom)
+    return {"valide": False, "molecules": etrangere.molecules if etrangere else []}
+
+
 @router.get("/search")
 def search_medicaments(q: str = Query(..., min_length=2)):
     """Autocomplétion du médecin, dans le registre israélien : on ne fouille que le tiroir des 2 premières lettres."""

@@ -3273,6 +3273,7 @@ function medsField(arr, locked) {
           
           clearTimeout(timeoutId);
           timeoutId = setTimeout(async () => {
+            if (newMedNom.trim().length < 2) return; // ajouté (champ vidé) avant la fin de l'attente
             try {
               const res = await api(`/medicaments/search?q=${encodeURIComponent(newMedNom)}`);
               datalist.replaceChildren(...res.resultats.map(med => h("option", { value: med })));
@@ -3291,19 +3292,40 @@ function medsField(arr, locked) {
         oninput: (e) => { newMedPoso = e.target.value; }
       });
 
-      const btnAdd = h("button", { class: "btn ghost small", type: "button", onclick: () => {
-        const options = Array.from(datalist.options).map(o => o.value);
-        if (options.includes(newMedNom)) {
-          arr.push({ nom: newMedNom, posologie: newMedPoso });
-          newMedNom = ""; 
-          newMedPoso = "";
-          draw(); 
-        } else {
-          errSpan.style.display = 'inline-block';
+      // 18.3 : un nom choisi dans la liste garde son libellé du registre ; sinon le serveur juge le nom tapé avec la même
+      // règle que les alertes du brouillon (« acamol », « Acamol 500 mg » acceptés tels quels ; « Doliprane » refusé
+      // avec sa molécule). Entrée dans un des deux champs = « Ajouter ».
+      const ajouter = async () => {
+        const saisi = newMedNom.trim();
+        if (!saisi) return;
+        const propose = Array.from(datalist.options).map((o) => o.value)
+          .find((o) => o.toLocaleLowerCase() === saisi.toLocaleLowerCase());
+        let nom = propose, molecules = [];
+        if (!nom) {
+          try {
+            const r = await api(`/medicaments/verifier?nom=${encodeURIComponent(saisi)}`);
+            if (r.valide) nom = saisi; else molecules = r.molecules;
+          } catch (err) { errSpan.textContent = err.message; errSpan.style.display = "inline-block"; return; }
         }
-      } }, tr("commun.ajouter"));
+        if (!nom) {
+          errSpan.textContent = molecules.length ? tr("med.etranger", { nom: isoler(saisi), molecules: molecules.join(", ") })
+            : tr("med.introuvable");
+          errSpan.style.display = "inline-block";
+          return;
+        }
+        clearTimeout(timeoutId);
+        arr.push({ nom, posologie: newMedPoso.trim() });
+        newMedNom = "";
+        newMedPoso = "";
+        draw();
+        box.querySelector("input[list]").focus();
+      };
+      const parEntree = (e) => { if (e.key === "Enter") { e.preventDefault(); ajouter(); } };
+      inputNom.addEventListener("keydown", parEntree);
+      inputPoso.addEventListener("keydown", parEntree);
+      const btnAdd = h("button", { class: "btn ghost small", type: "button", onclick: ajouter }, tr("commun.ajouter"));
 
-      box.append(h("div", { class: "item", style: "margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: 1rem;" }, 
+      box.append(h("div", { class: "item", style: "margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: 1rem;" },
         inputNom, inputPoso, btnAdd, errSpan
       ));
     }

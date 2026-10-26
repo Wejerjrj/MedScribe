@@ -105,7 +105,24 @@ button:disabled { opacity: 0.6; cursor: wait; }
 h2 { margin: 22px 0 8px; font-size: 1.1rem; }
 h3 { margin: 18px 0 8px; font-size: 0.98rem; }
 h3::first-letter { text-transform: uppercase; }
-.jour + .jour { border-top: 1px solid var(--bord); }
+/* Calendrier de la page publique (étape 17.2) : 7 colonnes égales, jours libres en couleur, tient sur 320 px. */
+.calendrier { margin-top: 16px; border: 1px solid var(--bord); border-radius: 12px; padding: 12px; }
+.cal-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cal-titre { margin: 0; font-weight: 700; }
+.cal-titre::first-letter { text-transform: uppercase; }
+button.cal-fleche { width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 50%; background: transparent;
+  color: var(--accent); border: 1px solid var(--bord); font-size: 1.4rem; line-height: 1; }
+button.cal-fleche:disabled { visibility: hidden; }
+.cal-grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.cal-nom { color: var(--doux); font-size: 0.78rem; padding-bottom: 4px; overflow: hidden; white-space: nowrap; }
+.cal-jour { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; min-height: 36px;
+  border-radius: 10px; color: var(--doux); font-variant-numeric: tabular-nums; opacity: 0.55; }
+.cal-jour.hors { opacity: 0.25; }
+button.cal-jour.libre { width: 100%; margin: 0; padding: 0; opacity: 1; color: var(--accent); font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid transparent; }
+button.cal-jour.libre:hover { border-color: var(--accent); }
+button.cal-jour.libre[aria-pressed="true"] { background: var(--accent); color: var(--accent-texte); }
+.heures { min-height: 60px; }
 .creneaux { display: flex; flex-wrap: wrap; gap: 8px; }
 button.creneau { display: inline-block; width: auto; margin: 0; padding: 9px 14px; background: transparent;
   color: var(--accent); border: 1px solid var(--accent); font-variant-numeric: tabular-nums; }

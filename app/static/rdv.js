@@ -100,17 +100,83 @@
       h("p", { class: "doux" }, (demande.canal === "email" ? tr("rdvpub.confirmation_email") : tr("rdvpub.confirmation_sms"))));
   }
 
+  // Calendrier (étape 17.2) : un mois, semaine du dimanche au samedi (Israël), jours libres en couleur ; un clic sur un
+  // jour montre ses heures en dessous. Dates en « AAAA-MM-JJ » calculées en UTC : jamais décalées par le fuseau du
+  // téléphone (les bornes viennent du serveur, au jour du cabinet).
+  let jourChoisi = null; // « AAAA-MM-JJ »
+  let moisAffiche = null; // « AAAA-MM »
+
+  const versDate = (iso) => new Date(iso.slice(0, 10) + "T12:00:00Z");
+  const versIso = (d) => d.toISOString().slice(0, 10);
+
+  function jourDuCalendrier() {
+    // Le jour choisi s'il a encore des heures libres, sinon le premier jour libre (créneau pris entre-temps).
+    const libres = page.jours.map((j) => j.date);
+    if (!libres.includes(jourChoisi)) { jourChoisi = libres[0]; moisAffiche = jourChoisi.slice(0, 7); }
+  }
+
+  function changerDeMois(sens) {
+    const d = versDate(moisAffiche + "-01");
+    d.setUTCMonth(d.getUTCMonth() + sens);
+    moisAffiche = versIso(d).slice(0, 7);
+    const premier = page.jours.find((j) => j.date.startsWith(moisAffiche));
+    if (premier) jourChoisi = premier.date;
+    dessiner();
+  }
+
+  function calendrier() {
+    const libres = new Set(page.jours.map((j) => j.date));
+    const debut = versDate(moisAffiche + "-01");
+    const titre = new Intl.DateTimeFormat(langue, { month: "long", year: "numeric", timeZone: "UTC" }).format(debut);
+    // Arabe : noms courts trop longs pour 7 colonnes sur téléphone (« الثلاثاء ») → une lettre.
+    const nomJour = new Intl.DateTimeFormat(langue, { weekday: langue === "ar" ? "narrow" : "short", timeZone: "UTC" });
+    const dimanche = versDate("2026-01-04"); // un dimanche quelconque : en-têtes dim. → sam.
+    const entetes = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(dimanche.getTime() + i * 86400000);
+      return h("span", { class: "cal-nom", "aria-hidden": "true" }, nomJour.format(d).replace(/^יום /, ""));
+    });
+    const cases = Array.from({ length: debut.getUTCDay() }, () => h("span", { class: "cal-vide" }));
+    for (let d = new Date(debut); d.getUTCMonth() === debut.getUTCMonth(); d.setUTCDate(d.getUTCDate() + 1)) {
+      const iso = versIso(d);
+      const numero = String(d.getUTCDate());
+      if (!libres.has(iso)) {
+        const horsPeriode = iso < page.aujourdhui || iso > page.dernier_jour;
+        cases.push(h("span", { class: "cal-jour" + (horsPeriode ? " hors" : ""), "aria-hidden": "true" }, numero));
+        continue;
+      }
+      cases.push(h("button", { type: "button", class: "cal-jour libre", "data-date": iso,
+        "aria-pressed": iso === jourChoisi ? "true" : "false",
+        "aria-label": tr("rdvpub.jour_libre", { date: dateLongue(iso) }),
+        onclick: () => {
+          jourChoisi = iso; erreur = null; dessiner();
+          racine.querySelector(`.cal-jour[data-date="${iso}"]`).focus();
+          racine.querySelector(".heures").scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } }, numero));
+    }
+    const fleche = (sens, libelle, actif) => h("button", { type: "button", class: "cal-fleche", "aria-label": libelle,
+      disabled: !actif, onclick: () => changerDeMois(sens) }, sens < 0 ? "‹" : "›");
+    return h("section", { class: "calendrier" },
+      h("div", { class: "cal-tete" },
+        fleche(-1, tr("rdvpub.mois_precedent"), moisAffiche > page.aujourdhui.slice(0, 7)),
+        h("p", { class: "cal-titre", "aria-live": "polite" }, titre),
+        fleche(1, tr("rdvpub.mois_suivant"), moisAffiche < page.dernier_jour.slice(0, 7))),
+      h("div", { class: "cal-grille" }, entetes, cases));
+  }
+
   function dessinerCreneaux() {
     if (!page.jours.length) {
       return afficher(h("h2", {}, tr("rdvpub.choisir")), message(page.telephone
         ? tr("rdvpub.aucun_creneau_tel", { telephone: page.telephone }) : tr("rdvpub.aucun_creneau"), "erreur"));
     }
+    jourDuCalendrier();
+    const jour = jourChoisi.startsWith(moisAffiche) ? page.jours.find((j) => j.date === jourChoisi) : null;
     afficher(h("h2", {}, tr("rdvpub.choisir")), h("p", { class: "doux" }, tr("rdvpub.duree", { n: page.duree_minutes })),
       erreur ? message(erreur, "erreur") : null,
-      page.jours.map((jour) => h("section", { class: "jour" }, h("h3", {}, dateLongue(jour.date)),
+      calendrier(),
+      h("section", { class: "heures" }, jour ? [h("h3", {}, dateLongue(jour.date)),
         h("div", { class: "creneaux" }, jour.creneaux.map((c) => h("button", { type: "button", class: "creneau", dir: "ltr",
           onclick: () => { choisi = { date: jour.date, heure: c.heure, debut: c.debut }; erreur = null; etape = "coordonnees"; dessiner(); } },
-        c.heure))))));
+        c.heure)))] : h("p", { class: "doux" }, tr("rdvpub.aucun_ce_mois"))));
   }
 
   function champ(id, libelle, attrs) {

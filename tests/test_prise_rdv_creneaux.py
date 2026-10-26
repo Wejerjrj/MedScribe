@@ -124,6 +124,24 @@ def test_public_api_shows_hours_only(client, auth):
     assert r.headers["cache-control"] == "no-store"
 
 
+def test_public_api_gives_the_calendar_bounds(client, auth):
+    """Étape 17.2 : le calendrier de la page publique grise les jours hors de la période (passé, après l'horizon) ;
+    il lui faut « aujourd'hui » et le dernier jour à l'heure du CABINET, pas à celle du téléphone du patient."""
+    page = regler(client, auth, horizon=7, jeudi=[["08:00", "09:00"]])
+    corps = client.get(f"/api/public/rdv/{page['lien']}").json()
+    assert corps["aujourdhui"] == "2026-10-15" and corps["dernier_jour"] == "2026-10-22"
+
+
+def test_calendar_today_is_the_cabinet_day(client, auth, monkeypatch):
+    """23 h 30 à Paris le 14 = 0 h 30 le 15 en Israël : le calendrier commence le 15."""
+    from app.routers import agenda
+
+    monkeypatch.setattr(agenda, "maintenant", lambda fuseau: datetime(2026, 10, 14, 21, 30, tzinfo=UTC).astimezone(fuseau))
+    page = regler(client, auth, horizon=3, jeudi=[["08:00", "09:00"]])
+    corps = client.get(f"/api/public/rdv/{page['lien']}").json()
+    assert corps["aujourdhui"] == "2026-10-15" and corps["dernier_jour"] == "2026-10-18"
+
+
 @pytest.mark.parametrize("lien", ["inconnu", "x" * 16, "y" * 200])
 def test_unknown_link_is_a_404(client, lien):
     assert client.get(f"/api/public/rdv/{lien}").status_code == 404

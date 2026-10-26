@@ -1450,6 +1450,37 @@ def _parcours(page, url: str):
         page.locator("button[aria-label=\"Réglages de l'IA\"]").click()
         page.wait_for_selector("#voix-lire")
 
+    def rdv_public():
+        """Étape 17.2 : la page publique de rendez-vous en calendrier (page allumée ici, 30 jours : deux mois)."""
+        lien = page.evaluate("""async () => {
+          const json = { Authorization: "Bearer " + sessionStorage.getItem("ms_token"), "Content-Type": "application/json" };
+          const reglages = await (await fetch("/api/prise-rdv", { headers: json })).json();
+          const corps = { ...reglages, active: true, horizon_jours: 30 };
+          delete corps.lien; delete corps.url;
+          const r = await fetch("/api/prise-rdv", { method: "PUT", headers: json, body: JSON.stringify(corps) });
+          return (await r.json()).lien;
+        }""")
+        page.goto(url.rstrip("/") + "/rdv/" + lien)
+        page.wait_for_selector(".cal-jour.libre[aria-pressed=true]")
+        page.wait_for_selector("button.creneau")
+
+    def rdv_public_jour():
+        """Un clic sur un autre jour libre : ses heures remplacent celles du premier jour."""
+        page.locator(".cal-jour.libre[aria-pressed=false]").nth(1).click()
+        page.wait_for_selector(".cal-jour.libre[aria-pressed=true]")
+        if page.locator(".cal-jour.libre[aria-pressed=true]").count() != 1:
+            raise RuntimeError("plusieurs jours choisis à la fois dans le calendrier")
+
+    def rdv_public_mois_suivant():
+        """La flèche du mois suivant : ses jours libres, le premier choisi d'office."""
+        page.locator("button.cal-fleche").last.click()
+        page.wait_for_selector(".cal-jour.libre[aria-pressed=true]")
+
+    def rdv_public_hebreu():
+        """En hébreu : de droite à gauche, semaine du dimanche (א׳) à droite, flèches inversées."""
+        page.select_option(".choix-langue", "he")
+        page.wait_for_selector("html[dir=rtl] .calendrier")
+
     def document_public():
         """Étape 16.5e3 : la page publique du patient (sans compte) : nom du médecin, son ת״ז demandé, dans la langue
         de ses messages (hébreu pour la patiente de la démo). En dernier : elle quitte l'application."""
@@ -1524,7 +1555,9 @@ def _parcours(page, url: str):
             ("jarvis_pdf", jarvis_pdf), ("jarvis_pdf_range", jarvis_pdf_range), ("jarvis_pdf_ferme", jarvis_pdf_ferme),
             ("jarvis_reglages", jarvis_reglages), ("consentement_pdf", consentement_pdf),
             ("ecoute_coupee", ecoute_coupee), ("ecoute_notes", ecoute_notes), ("ecoute_reprise", ecoute_reprise),
-            ("jarvis", jarvis), ("document_public", document_public), ("document_public_faux", document_public_faux)]
+            ("jarvis", jarvis), ("rdv_public", rdv_public), ("rdv_public_jour", rdv_public_jour),
+            ("rdv_public_mois_suivant", rdv_public_mois_suivant), ("rdv_public_hebreu", rdv_public_hebreu),
+            ("document_public", document_public), ("document_public_faux", document_public_faux)]
 
 
 def _anomalies(page, erreurs: list[str]) -> list[str]:

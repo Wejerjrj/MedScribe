@@ -3549,3 +3549,60 @@ Tes consignes (20/10 au soir) : continuer les étapes comme toujours, « oui » 
   confirmer par l'avocat ; rien n'est codé pour l'instant.
 - Dépensé : 13.6b Haiku 0,011 $ + Opus 0,27 $ ; 13.7 Haiku ~0,07 $ + Opus 0,33 + 0,10 + 0,06 $ ; 13.8b Opus 0,11 $
   → **~0,98 $** en tout (reste ~0,52 $).
+
+## Archivé le 27/10/2026 : nuit du 26 au 27/10 et détail de 14.3e2 à 14.3g (texte complet)
+
+## 🌙 Nuit du 26 au 27/10 : choix faits pour toi (à relire et confirmer)
+Tes consignes (26/10 au soir) : enchaîner toutes les étapes, une par une, sur Opus ; une question → l'option recommandée,
+écrite ici ; budget des évals **0,30 $** ; à la fin, ouvrir la démo.
+- 16.5e1 : **aucune bibliothèque d'AWS** (boto3 ~80 Mo) : la signature AWS v4 est écrite à la main et vérifiée sur 3 exemples
+  officiels d'AWS. Limites choisies : **200 e-mails envoyés par médecin et par 24 h, 10 par destinataire** (réglables, `.env`).
+  Un envoi qui échoue reste dans « Envoyés » marqué en échec (le médecin le voit), il n'est jamais retenté seul.
+- 16.5e2 : la **confirmation** de rendez-vous part seulement quand tu cliques (jamais toute seule à la création : un patient
+  ne doit pas recevoir un e-mail pour un rendez-vous noté par erreur) ; le **rappel** de la veille part par e-mail
+  **seulement si le SMS ne peut pas partir** (jamais deux rappels) ; un rappel par e-mail en échec est retenté l'heure suivante.
+- 16.5e3 : le patient doit avoir son **ת״ז dans le dossier** (sinon pas d'envoi, message clair) ; l'e-mail ne dit même pas
+  quel document (ni « ordonnance » ni « compte-rendu ») ; le lien gardé dans « Envoyés » est **masqué** (seule son
+  empreinte est en base) ; au-delà de 5 numéros faux le lien est bloqué pour toujours (le cabinet renvoie un nouveau
+  lien) ; 20 essais par appareil et par 15 min, tous liens confondus ; un e-mail en échec révoque son lien.
+- 16.5f : après avoir lu des e-mails, Jarvis **ne peut plus rien modifier pendant le même tour** (le serveur bloque toute
+  écriture) : il propose, tu dis oui au message suivant. Un e-mail piégé n'a donc aucun pouvoir, même si l'IA se trompait.
+  Lire un e-mail par Jarvis **ne le marque pas lu** (tu ne l'as pas vu). 10 e-mails au plus par lecture, 2 000 caractères
+  chacun ; jamais les pourriels. Défaut vu à l'éval et corrigé : Haiku disait « non vérifié » d'un expéditeur vérifié.
+- 16.5e4 : sur une consultation validée, le document proposé par défaut est l'**ordonnance** (ce que le patient emporte
+  le plus souvent) ; la page publique s'affiche dans la **langue des messages du patient** (sinon celle du médecin).
+- 16.5g : 3 nouvelles alertes, seuils choisis par moi (réglables dans `app/alertes.py`) : **100 e-mails reçus en 15 min**
+  par boîte, **50 envoyés en 15 min** par médecin, **15 ת״ז faux en 15 min** sur les liens (tous confondus).
+- 16.7 (page de rendez-vous) : lien **au hasard** et non le nom du médecin (on ne peut pas deviner les pages des autres
+  médecins ; un lien qui a fuité se change) ; page **éteinte par défaut** ; heures d'ouverture par défaut dim.–jeu. 8 h–13 h
+  et 16 h–19 h ; créneaux de 20 min, jusqu'à 21 jours, au moins 2 h avant ; le patient donne prénom, nom, portable, e-mail
+  facultatif et **aucun motif** ; un **code à 6 chiffres** (SMS ou e-mail) prouve que le numéro est le sien ; le rendez-vous
+  arrive dans ton agenda marqué « pris en ligne », jamais rattaché seul à un dossier.
+- 16.7d : les e-mails **automatiques** (rappels, codes et confirmations de la page de rendez-vous) sont gardés mais **pas
+  montrés** dans « Envoyés » (ta règle du 15/10 : « tout se passe en arrière-plan ») ; un dossier créé depuis un rendez-vous
+  pris en ligne est pré-rempli (nom, portable, e-mail) mais les **accords SMS / e-mail ne sont pas cochés** (le patient n'a
+  accepté que pour ce rendez-vous) ; alerte à 30 demandes en 15 min sur une page.
+- 16.8 : défaut de l'interface trouvé grâce à l'aperçu (notes en direct perdues après « Reprendre » quand la fiche avait été
+  quittée) : corrigé. Les e-mails ne sont envoyés à personne cette nuit : tout reste **en simulation**.
+- Évals payantes : Jarvis lit la boîte, 3 scénarios dont un e-mail piégé : Haiku 3/3 puis 2/2 (≈ 0,005 $), **Opus 3/3
+  (≈ 0,12 $)** → **≈ 0,125 $ dépensés** sur tes 0,30 $.
+- Défaut trouvé et corrigé (tests seulement) : des tests de la messagerie échouaient au hasard sous Windows (deux e-mails de
+  test reçus dans la même milliseconde avaient le même identifiant) ; l'application, elle, était juste.
+
+### 14.3e2 à 14.3g
+  - [x] **14.3e2 Double authentification obligatoire** (25/10, Sonnet, nuit ; ton choix recommandé, pris à ta place) : un compte sans
+    2FA ne peut rien ouvrir (403 `serveur.double_auth_requise`) sauf s'y mettre (`/auth/me`, `/auth/2fa/setup`, `/auth/2fa/enable`,
+    déconnexion, renouvellement) ; l'écran d'activation seul s'affiche à la connexion (6 langues) ; démo et tests exemptés
+    (`DOUBLE_AUTH_OBLIGATOIRE=false` dans les tests) ; essayé dans un vrai Chrome : connexion → écran → QR → code →
+    codes de secours → application ; 7 tests. Un médecin qui perd son téléphone et ses codes de secours : à toi de le
+    débloquer (aucune procédure de récupération automatique : à décider en 14.7 / avec l'avocat).
+  - [x] **14.3f Chiffrement et clés** (24/10) : clé changeable sans perte (`ENCRYPTION_OLD_KEYS`,
+    `python -m app.rotation_cles`), copie de secours (`docs/securite/cles_fr.md` + he), journaux sans recherche ni
+    message d'erreur, Redis vérifié ; détail dans `ROADMAP_archive.md`.
+  - [x] **14.3f2 Audio envoyé chiffré sur le disque en attendant le worker** (25/10) : `crypto.FichierChiffre` (clé
+    AES-256 neuve par fichier, chiffrée par `ENCRYPTION_KEY`, morceaux AES-GCM numérotés : modifié / coupé / déplacé
+    = refusé, consultation en erreur), relu en mémoire par le worker ; dictée à Jarvis plus jamais sur le disque ;
+    vrai son vérifié identique au décodage ; 19 tests (`test_audio_chiffre.py`), docs fr/he à jour.
+  - [x] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** (25/10) : `flux.verrou` ajoute un verrou
+    Redis partagé (20 min au plus, rendu seulement s'il est le nôtre) au verrou local ; Redis injoignable = verrou local
+    seul (comme le limiteur) ; 9 tests (`test_verrou_direct.py`).

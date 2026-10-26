@@ -18,42 +18,10 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 `/model opus`) avant de lancer l'étape. Toute nouvelle étape écrite ici reçoit sa marque (règle dans `CLAUDE.md`,
 « Méthode de travail »).
 
-## 🌙 Nuit du 26 au 27/10 : choix faits pour toi (à relire et confirmer)
-Tes consignes (26/10 au soir) : enchaîner toutes les étapes, une par une, sur Opus ; une question → l'option recommandée,
-écrite ici ; budget des évals **0,30 $** ; à la fin, ouvrir la démo.
-- 16.5e1 : **aucune bibliothèque d'AWS** (boto3 ~80 Mo) : la signature AWS v4 est écrite à la main et vérifiée sur 3 exemples
-  officiels d'AWS. Limites choisies : **200 e-mails envoyés par médecin et par 24 h, 10 par destinataire** (réglables, `.env`).
-  Un envoi qui échoue reste dans « Envoyés » marqué en échec (le médecin le voit), il n'est jamais retenté seul.
-- 16.5e2 : la **confirmation** de rendez-vous part seulement quand tu cliques (jamais toute seule à la création : un patient
-  ne doit pas recevoir un e-mail pour un rendez-vous noté par erreur) ; le **rappel** de la veille part par e-mail
-  **seulement si le SMS ne peut pas partir** (jamais deux rappels) ; un rappel par e-mail en échec est retenté l'heure suivante.
-- 16.5e3 : le patient doit avoir son **ת״ז dans le dossier** (sinon pas d'envoi, message clair) ; l'e-mail ne dit même pas
-  quel document (ni « ordonnance » ni « compte-rendu ») ; le lien gardé dans « Envoyés » est **masqué** (seule son
-  empreinte est en base) ; au-delà de 5 numéros faux le lien est bloqué pour toujours (le cabinet renvoie un nouveau
-  lien) ; 20 essais par appareil et par 15 min, tous liens confondus ; un e-mail en échec révoque son lien.
-- 16.5f : après avoir lu des e-mails, Jarvis **ne peut plus rien modifier pendant le même tour** (le serveur bloque toute
-  écriture) : il propose, tu dis oui au message suivant. Un e-mail piégé n'a donc aucun pouvoir, même si l'IA se trompait.
-  Lire un e-mail par Jarvis **ne le marque pas lu** (tu ne l'as pas vu). 10 e-mails au plus par lecture, 2 000 caractères
-  chacun ; jamais les pourriels. Défaut vu à l'éval et corrigé : Haiku disait « non vérifié » d'un expéditeur vérifié.
-- 16.5e4 : sur une consultation validée, le document proposé par défaut est l'**ordonnance** (ce que le patient emporte
-  le plus souvent) ; la page publique s'affiche dans la **langue des messages du patient** (sinon celle du médecin).
-- 16.5g : 3 nouvelles alertes, seuils choisis par moi (réglables dans `app/alertes.py`) : **100 e-mails reçus en 15 min**
-  par boîte, **50 envoyés en 15 min** par médecin, **15 ת״ז faux en 15 min** sur les liens (tous confondus).
-- 16.7 (page de rendez-vous) : lien **au hasard** et non le nom du médecin (on ne peut pas deviner les pages des autres
-  médecins ; un lien qui a fuité se change) ; page **éteinte par défaut** ; heures d'ouverture par défaut dim.–jeu. 8 h–13 h
-  et 16 h–19 h ; créneaux de 20 min, jusqu'à 21 jours, au moins 2 h avant ; le patient donne prénom, nom, portable, e-mail
-  facultatif et **aucun motif** ; un **code à 6 chiffres** (SMS ou e-mail) prouve que le numéro est le sien ; le rendez-vous
-  arrive dans ton agenda marqué « pris en ligne », jamais rattaché seul à un dossier.
-- 16.7d : les e-mails **automatiques** (rappels, codes et confirmations de la page de rendez-vous) sont gardés mais **pas
-  montrés** dans « Envoyés » (ta règle du 15/10 : « tout se passe en arrière-plan ») ; un dossier créé depuis un rendez-vous
-  pris en ligne est pré-rempli (nom, portable, e-mail) mais les **accords SMS / e-mail ne sont pas cochés** (le patient n'a
-  accepté que pour ce rendez-vous) ; alerte à 30 demandes en 15 min sur une page.
-- 16.8 : défaut de l'interface trouvé grâce à l'aperçu (notes en direct perdues après « Reprendre » quand la fiche avait été
-  quittée) : corrigé. Les e-mails ne sont envoyés à personne cette nuit : tout reste **en simulation**.
-- Évals payantes : Jarvis lit la boîte, 3 scénarios dont un e-mail piégé : Haiku 3/3 puis 2/2 (≈ 0,005 $), **Opus 3/3
-  (≈ 0,12 $)** → **≈ 0,125 $ dépensés** sur tes 0,30 $.
-- Défaut trouvé et corrigé (tests seulement) : des tests de la messagerie échouaient au hasard sous Windows (deux e-mails de
-  test reçus dans la même milliseconde avaient le même identifiant) ; l'application, elle, était juste.
+## 🌙 Nuit du 26 au 27/10 : choix faits pour toi (à confirmer ; texte complet : `ROADMAP_archive.md`)
+- Messagerie et e-mails (16.5e à 16.5g) : envoi par SES signé à la main, limites 200 / 24 h par médecin, confirmation de
+  rendez-vous seulement sur ton clic, PDF par lien (ת״ז exigé, 5 essais), Jarvis lit la boîte sans pouvoir agir ensuite.
+- Page de rendez-vous (16.7) : lien au hasard, éteinte par défaut, code à 6 chiffres, aucun motif demandé. Évals ≈ 0,125 $.
 
 ## Choix faits pour toi avant le 26/10 (à confirmer ; texte complet : `ROADMAP_archive.md`, « Choix faits pour toi »)
 - 24-25/10 : **2FA obligatoire** pour tous les vrais comptes (`DOUBLE_AUTH_OBLIGATOIRE=false` pour revenir en arrière) ; session
@@ -107,8 +75,9 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   → `docs/couts_fr.md`.
 - [ ] **17.1b Décider du prix de vente et du modèle d'IA** 🤖 Opus (avec toi, d'après `docs/couts_fr.md` §6) : prix mensuel,
   forfait de consultations, Sonnet pour les notes en direct (à remesurer), SMS en option.
-- [ ] **17.2 Page de rendez-vous en calendrier** 🤖 Sonnet : un mois affiché, les jours libres mis en avant, un clic sur un
-  jour montre ses heures libres ; téléphone et hébreu compris.
+- [x] **17.2 Page de rendez-vous en calendrier** 🤖 Sonnet (fait le 27/10) : un mois (dimanche → samedi), jours libres en
+  couleur, le premier choisi d'office, un clic montre ses heures ; flèches de mois limitées à la période ; « aujourd'hui »
+  pris au jour du cabinet (API : `aujourdhui`, `dernier_jour`) ; 6 langues, hébreu de droite à gauche ; vu sur téléphone.
 - [ ] **17.3 Fiche du patient rangée** 🤖 Sonnet : (a) bloc « rendez-vous » retiré (l'agenda suffit) ; (b) en-tête (nom, âge,
   ville…) remis en ordre ; (c) dossier médical rangé en cases claires ; (d) historique des consultations et messages
   envoyés : un bouton chacun vers une page à part ; (e) **photo du patient** ; (f) plus de « non renseigné » : une case vide
@@ -157,7 +126,7 @@ Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de 
 - [ ] **Copie de secours de la clé** (14.3f) : recopier `ENCRYPTION_KEY` de ton `.env` en deux lieux hors de
   l'ordinateur (gestionnaire de mots de passe + papier sous enveloppe), jamais avec une sauvegarde de la base :
   `docs/securite/cles_fr.md`, section 2. Perdue = toutes les données illisibles.
-- [ ] **GitHub** (0.2) : créer un dépôt **privé** vide, puis donner son adresse à Claude pour le relier et pousser.
+- [x] **GitHub** (0.2) : dépôt privé `Wejerjrj/MedScribe` relié et poussé le 27/10 (tout l'historique).
 - [ ] **Docker Desktop** : le relancer (il ne démarrait plus ; son processus a été arrêté par erreur le 13/10).
   Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
 - [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
@@ -193,7 +162,7 @@ Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de 
 ---
 
 ## Encore ouvert dans les phases 0 à 11 (copie ; le détail est dans `ROADMAP_archive.md`)
-- [ ] **0.2** 🤖 Sonnet — Dépôt GitHub **privé** + push (sauvegarde, et la CI existe déjà).
+- [x] **0.2** — Dépôt GitHub **privé** + push : fait le 27/10 (`git push` après chaque commit).
 - [ ] **6.2** 🤖 Sonnet — Démo en ligne (mode `stub` ou clé limitée), vidéo de 2 minutes, README final.
 - [ ] ~~**6.3**~~ Checklist française de `docs/BUSINESS.md` (HDS…) → **remplacée par la phase 14** (loi israélienne, 18/10).
 - [ ] ~~**6.3d**~~ Hors code (hébergeur HDS…) → **remplacée par la phase 14** (hébergeur, contrats, avocat israélien, assurance).
@@ -249,22 +218,8 @@ Résumé de la loi, rôles et 14.1 / 14.2 faites : dans `ROADMAP_archive.md` et 
   à la fois » valable pour un seul processus (13.1b) ; `.env` (durée du jeton, mot de passe Redis).
   **Découpée le 21/10** (une sous-étape à la fois, chaque faille = test qui échoue puis correction) :
   - [x] 14.3a à 14.3e faites (21/10 et 24/10) : détail dans `ROADMAP_archive.md`.
-  - [x] **14.3e2 Double authentification obligatoire** (25/10, Sonnet, nuit ; ton choix recommandé, pris à ta place) : un compte sans
-    2FA ne peut rien ouvrir (403 `serveur.double_auth_requise`) sauf s'y mettre (`/auth/me`, `/auth/2fa/setup`, `/auth/2fa/enable`,
-    déconnexion, renouvellement) ; l'écran d'activation seul s'affiche à la connexion (6 langues) ; démo et tests exemptés
-    (`DOUBLE_AUTH_OBLIGATOIRE=false` dans les tests) ; essayé dans un vrai Chrome : connexion → écran → QR → code →
-    codes de secours → application ; 7 tests. Un médecin qui perd son téléphone et ses codes de secours : à toi de le
-    débloquer (aucune procédure de récupération automatique : à décider en 14.7 / avec l'avocat).
-  - [x] **14.3f Chiffrement et clés** (24/10) : clé changeable sans perte (`ENCRYPTION_OLD_KEYS`,
-    `python -m app.rotation_cles`), copie de secours (`docs/securite/cles_fr.md` + he), journaux sans recherche ni
-    message d'erreur, Redis vérifié ; détail dans `ROADMAP_archive.md`.
-  - [x] **14.3f2 Audio envoyé chiffré sur le disque en attendant le worker** (25/10) : `crypto.FichierChiffre` (clé
-    AES-256 neuve par fichier, chiffrée par `ENCRYPTION_KEY`, morceaux AES-GCM numérotés : modifié / coupé / déplacé
-    = refusé, consultation en erreur), relu en mémoire par le worker ; dictée à Jarvis plus jamais sur le disque ;
-    vrai son vérifié identique au décodage ; 19 tests (`test_audio_chiffre.py`), docs fr/he à jour.
-  - [x] **14.3g Verrou de l'écoute en direct valable pour plusieurs processus** (25/10) : `flux.verrou` ajoute un verrou
-    Redis partagé (20 min au plus, rendu seulement s'il est le nôtre) au verrou local ; Redis injoignable = verrou local
-    seul (comme le limiteur) ; 9 tests (`test_verrou_direct.py`).
+  - [x] 14.3e2, 14.3f, 14.3f2, 14.3g faites (24-25/10 : 2FA obligatoire, rotation des clés, audio chiffré sur le disque,
+    verrou de l'écoute partagé par Redis) : détail dans `ROADMAP_archive.md`.
 - [x] **14.4 à 14.7 faites la nuit du 25/10 (Sonnet ; texte complet dans `ROADMAP_archive.md`, à relire)** : 14.4a journal des accès
   scellé (chaîne HMAC, 7 ans), 14.4b audio oublié effacé après 24 h, 14.4c sauvegardes chiffrées relues chaque nuit
   (PostgreSQL à essayer pour de vrai) ; 14.5 aide à la décision hébergeur / Anthropic (`docs/securite/hebergement_*.md`,

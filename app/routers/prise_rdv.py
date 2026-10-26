@@ -6,7 +6,7 @@ jamais un nom de patient ni un rendez-vous. Lien inconnu, ancien ou page éteint
 16.7c : demande (code envoyé, créneau tenu), confirmation par le code, annulation par le lien reçu ; pages publiques
 `/rdv/<lien>` et `/rdv/annuler/<jeton>` (une seule page, `static/rdv.html`)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import groupby
 from pathlib import Path
 from typing import Literal
@@ -126,14 +126,18 @@ def creneaux_publics(lien: str, db: Session = Depends(get_db)):
     from app.routers import agenda
 
     page, doctor = page_publique(db, lien)
-    libres = prise_rdv.creneaux_libres(db, page, doctor, agenda.maintenant(UTC))
+    maintenant = agenda.maintenant(UTC)
+    libres = prise_rdv.creneaux_libres(db, page, doctor, maintenant)
+    # Bornes du calendrier (17.2) : le jour du CABINET, pas celui du téléphone du patient (autre fuseau possible).
+    aujourd_hui = maintenant.astimezone(prise_rdv.fuseau_du_cabinet(doctor)).date()
     ville = " ".join(x for x in (doctor.code_postal, doctor.ville) if x)
     jours = [{"date": jour.isoformat(), "creneaux": [{"heure": f"{c:%H:%M}", "debut": c.isoformat()} for c in groupe]}
              for jour, groupe in groupby(libres, key=lambda c: c.date())]
     return JSONResponse({"medecin": doctor.full_name, "specialite": doctor.specialty,
                          "adresse": ", ".join(x for x in (doctor.adresse_cabinet, ville) if x),
                          "telephone": doctor.telephone, "message": page.message or "", "langue": doctor.langue,
-                         "duree_minutes": page.duree_minutes, "jours": jours,
+                         "duree_minutes": page.duree_minutes, "jours": jours, "aujourdhui": aujourd_hui.isoformat(),
+                         "dernier_jour": (aujourd_hui + timedelta(days=page.horizon_jours)).isoformat(),
                          "canaux": prise_rdv.canaux(db, doctor)}, headers={"Cache-Control": "no-store"})
 
 

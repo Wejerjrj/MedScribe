@@ -165,6 +165,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .tache input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: .15rem 0 0; flex: none; accent-color: var(--accent); cursor: pointer; }
 .tache-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .tache-txt .who { font-size: .8rem; margin: .1rem 0 0; }
+.tache-txt .who a { display: inline-block; } /* 18.3 : le nom du patient passe à la ligne d'un bloc, jamais coupé */
 .tache.retard .tache-txt .who { color: var(--danger); font-weight: 600; }
 .tache.faite .tache-txt > span:first-child { text-decoration: line-through; color: var(--muted); }
 .tache-suppr { background: none; border: 0; color: var(--muted); cursor: pointer; padding: .1rem .3rem; border-radius: 6px; }

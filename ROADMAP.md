@@ -132,7 +132,7 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
     exemple du champ « Acamol » (c’était « Doliprane », refusé en Israël).
   - [x] **18.3c Démo riche** 🤖 Sonnet : 14 portables tirés dans des tranches qui n'existent pas en Israël (« numéro à
     vérifier ») → retirés jusqu'à un vrai numéro ; 2 e-mails de patients portent un bilan PDF (essayer « documents reçus »).
-  - [ ] **18.3d Accueil** 🤖 Sonnet : nom du patient coupé sur deux lignes dans les tâches.
+  - [x] **18.3d Accueil** 🤖 Sonnet : nom du patient coupé sur deux lignes dans les tâches → passe à la ligne d'un bloc.
   - [ ] **18.3e Compte rendu** 🤖 Opus : `docs/essai_complet_fr.md` (chaque fonction : marche / défaut, comment la vérifier
     toi-même) + mes améliorations classées par valeur pour le médecin.
 - [ ] **18.4 Nettoyage : rien qui ne serve à rien** 🤖 Opus (= 12.16 b) : fichiers, code mort, textes de langue, CSS, scripts,

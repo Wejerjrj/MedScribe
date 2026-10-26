@@ -386,3 +386,11 @@ def test_useless_small_lines_are_gone_and_long_ones_shortened():
     assert fr["docs.consigne_relecture"] == "Comparez avec le PDF : l'IA peut se tromper."
     for cle in ("envoi.aide", "resultats.aide", "messagerie.reponse_note", "dossier.sms_aide", "patient.allergies_a_ranger"):
         assert fr[cle], cle  # 🔒 gardées
+
+
+def test_patient_name_of_a_task_is_never_cut_in_two():
+    """18.3 : dans les tâches de l'accueil, « סמאר ביטון » s'affichait « סמאר » en fin de ligne et « ביטון » dessous
+    (lien en ligne dans une colonne étroite qui coupe n'importe où) : le lien du patient passe à la ligne d'un bloc."""
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    regle = re.search(r"\.tache-txt \.who a\s*\{([^}]*)\}", css)
+    assert regle and "inline-block" in regle.group(1)

@@ -182,7 +182,7 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
   l'ancien code Python mais sert l'interface à jour → écrans cassés (bug 11.1 : serveur du 13/10 encore actif le 14/10).
   L'interface l'annonce désormais (bandeau « redémarrez-le », `code_a_jour` dans `/api/config`).
 - Pendant `tools.apercu_ui`, ne modifier **aucun fichier .py de `app/`** : l'empreinte du code change et l'aperçu signale à
-  tort « redémarrez le serveur » (vu le 26/10). Pour lancer la suite complète en travaillant à côté : une copie par
+  tort « redémarrez le serveur » (vu le 26/10) ; pas de nouvelle migration non plus (la base paraît « pas à jour », vu le 27/10). Pour lancer la suite complète en travaillant à côté : une copie par
   `git -c core.longpaths=true worktree add --detach <dossier> HEAD` (noms de fichiers longs sous Windows).
 - Après une nouvelle migration, **mettre à jour la base locale** (`alembic upgrade head`) : elle était restée avant
   la table des tâches (10.9) jusqu'au 14/10. L'interface le signale aussi (`base_a_jour` dans `/api/config`).

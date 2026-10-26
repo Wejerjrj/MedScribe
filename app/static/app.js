@@ -815,8 +815,19 @@ function panneauTaches(taches) {
     msg);
 }
 
+// Date du jour sur l'accueil (étape 17.6, « plus grande, à un meilleur endroit ») : une vignette de calendrier à droite
+// de « Bonjour », lue en entier par un lecteur d'écran (jour, date, mois et année).
+function vignetteDate() {
+  const d = new Date();
+  const format = (options) => d.toLocaleDateString(formatLocal(), options);
+  return h("div", { class: "date-du-jour", role: "img",
+    "aria-label": majuscule(format({ weekday: "long", day: "numeric", month: "long", year: "numeric" })) },
+  h("span", { class: "dj-jour" }, format({ weekday: "long" })),
+  h("span", { class: "dj-num" }, format({ day: "numeric" })),
+  h("span", { class: "dj-mois" }, format({ month: "long", year: "numeric" })));
+}
+
 async function viewAccueil(main) {
-  const jour = new Date().toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const [p, taches] = await Promise.all([api(avecFuseau("/rdv/prochains")), api(avecFuseau("/taches"))]);
   const maintenant = Date.now();
   const enCours = (r) => new Date(r.debut).getTime() <= maintenant && maintenant < new Date(r.fin).getTime();
@@ -850,7 +861,7 @@ async function viewAccueil(main) {
 
   const ajouter = h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: p.jour }) },
     tr("accueil.ajouter_rdv"));
-  main.append(enTete(tr("accueil.bonjour", { medecin: tr("medecin.titre", { nom: me.full_name }) }), majuscule(jour)),
+  main.append(enTete(tr("accueil.bonjour", { medecin: tr("medecin.titre", { nom: me.full_name }) }), null, vignetteDate()),
     h("div", { class: "accueil-grille" }, h("section", { class: "panel rdv-panel" },
       h("div", { class: "rdv-tete" },
         h("div", {}, h("h3", {}, tr("accueil.prochains")),

@@ -354,3 +354,19 @@ def test_patient_page_is_tidy():
     fr = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
     # Sauf sur les PDF (« pdf.* ») : une ordonnance dit clairement qu'une date de naissance manque.
     assert not [k for k, v in fr.items() if isinstance(v, str) and "non renseign" in v and not k.startswith("pdf.")]
+
+
+def test_home_date_is_a_big_calendar_tile():
+    """Étape 17.6 : la date de l'accueil n'est plus une petite ligne grise sous « Bonjour » mais une vignette de
+    calendrier à droite du titre (jour de la semaine, grand chiffre du jour, mois et année), lue en entier par un
+    lecteur d'écran."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    debut = source.index("async function viewAccueil(")
+    accueil = source[debut:source.index("\n}\n", debut)]
+    assert "majuscule(jour)" not in accueil and "vignetteDate()" in accueil
+    debut = source.index("function vignetteDate(")
+    vignette = source[debut:source.index("\n}\n", debut)]
+    assert 'weekday: "long"' in vignette and 'day: "numeric"' in vignette and 'month: "long"' in vignette
+    assert '"aria-label"' in vignette and 'role: "img"' in vignette
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    assert ".date-du-jour" in css and ".dj-num" in css

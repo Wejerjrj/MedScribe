@@ -246,6 +246,14 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
 .page-head h1 { margin: 0; font-size: 1.65rem; }
 .page-head .who { margin: .25rem 0 0; }
+/* Date de l'accueil (17.6) : vignette de calendrier, bandeau de la couleur du site en haut, grand chiffre du jour. */
+.date-du-jour { display: grid; justify-items: center; min-width: 8.5rem; overflow: hidden; border-radius: 14px;
+                background: var(--paper); border: 1px solid var(--line); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 14%, transparent); }
+.date-du-jour > span { display: block; width: 100%; text-align: center; }
+.dj-jour { background: var(--accent-fond); color: var(--accent-ink); font-weight: 700; font-size: .85rem; padding: .3rem .8rem; }
+.dj-jour::first-letter { text-transform: uppercase; }
+.dj-num { font-size: 2.6rem; font-weight: 800; line-height: 1.1; padding-top: .2rem; font-variant-numeric: tabular-nums; }
+.dj-mois { font-size: .85rem; color: var(--muted); padding: 0 .8rem .45rem; }
 .lien-retour { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; margin-bottom: .9rem; font-weight: 600; font-size: .9rem; }
 .lien-retour:hover { text-decoration: underline; }
 

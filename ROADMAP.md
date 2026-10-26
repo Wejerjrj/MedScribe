@@ -90,7 +90,8 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
 - [ ] **17.5 Enregistrement continu dans tout le site** 🤖 Opus (risque de perte d'audio) : il ne s'arrête plus quand le
   médecin ouvre une autre page (agenda, autre patient, Jarvis…), seulement quand il clique « Terminer » ; une barre visible
   partout montre qu'on enregistre.
-- [ ] **17.6 Date de l'accueil** 🤖 Sonnet : plus grande, à un meilleur endroit.
+- [x] **17.6 Date de l'accueil** 🤖 Sonnet (fait le 27/10) : vignette de calendrier à droite de « Bonjour » (jour de la
+  semaine sur un bandeau de la couleur du site, grand chiffre du jour, mois et année) ; sous le titre sur téléphone.
 - [ ] **17.7 Tour complet du site : les petites lignes inutiles** 🤖 Sonnet : liste de chaque petite ligne d'aide ou
   d'information, écran par écran ; pour chacune, ton choix (garder / enlever / raccourcir) ; puis je fais tes choix.
 - [ ] **17.8 Jarvis du médecin sait-il vraiment tout ?** 🤖 Opus : vérifier tout ce qu'il peut lire (consultations,

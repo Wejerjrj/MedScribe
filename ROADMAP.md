@@ -101,10 +101,12 @@ Ordre conseillé : 17.1 d'abord (tu as besoin des prix pour décider), puis les 
 direct de l'IA) ; **tu l'invites** (lien par SMS ou e-mail, code SMS à la connexion) ; son Jarvis explique **tout son
 dossier, sans avis médical** (« demandez à votre médecin ») ; consultation manuelle : **plus de question ni de PDF**.
 
-- [ ] **17.1 Tous les prix avant de s'engager** 🤖 Sonnet (recherche web, gratuit) : domaine, e-mails (Amazon SES, Brevo),
+- [x] **17.1 Tous les prix avant de s'engager** 🤖 Sonnet (fait le 27/10 ; `docs/couts_fr.md` ; constat : à 349 ₪ l'IA Opus + les serveurs coûtent plus que le prix, décision du propriétaire en attente ; avocat, assurance, SMS israéliens, test d'intrusion israélien : pas de prix public, devis à demander) : domaine, e-mails (Amazon SES, Brevo),
   SMS (Brevo, Twilio, fournisseurs israéliens), hébergeur en Israël, avocat vie privée / santé, test d'intrusion, assurance
   cyber, carte graphique (phase 15), API de l'IA ; prix mensuel pour 1, 10 et 50 médecins ; sources datées.
   → `docs/couts_fr.md`.
+- [ ] **17.1b Décider du prix de vente et du modèle d'IA** 🤖 Opus (avec toi, d'après `docs/couts_fr.md` §6) : prix mensuel,
+  forfait de consultations, Sonnet pour les notes en direct (à remesurer), SMS en option.
 - [ ] **17.2 Page de rendez-vous en calendrier** 🤖 Sonnet : un mois affiché, les jours libres mis en avant, un clic sur un
   jour montre ses heures libres ; téléphone et hébreu compris.
 - [ ] **17.3 Fiche du patient rangée** 🤖 Sonnet : (a) bloc « rendez-vous » retiré (l'agenda suffit) ; (b) en-tête (nom, âge,

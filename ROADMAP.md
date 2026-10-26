@@ -8,9 +8,9 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Fait** : phases 0 à 13, phase 12 sauf 12.15e et 12.16, phase 14 sauf 14.8, phase 16 sauf 16.5h, **phase 17 : 17.1 à
   17.8** (calendrier de rendez-vous, fiche rangée avec photo, consultation manuelle simplifiée, enregistrement
   continu dans tout le site, date de l'accueil, petites lignes d'aide allégées, Jarvis qui lit la transcription). GitHub relié. ~2 750 tests gratuits verts.
-- **En attente de toi (phase 17)** : 17.1b prix de vente et modèle d'IA ;
-  17.9 espace patient à détailler (puis l'avocat) ; essayer 17.5 avec ton vrai micro.
-- **Ensuite** : 17.9 → 17.10 (grand résumé, à la fin) ; puis 14.8 (✋ société), phase 15, 12.15e, 12.16.
+- **En attente de toi** : 17.9 espace patient à détailler (puis l'avocat) ; essayer 17.5 avec ton vrai micro.
+- **Ensuite** : phase 18 (18.1 dossier de lancement → 18.2 démo riche → 18.3 test A à Z → 18.4 nettoyage → 18.5
+  architecture → 18.6 vidéo → 18.7 iOS), 17.9 et 17.10 ; la vente (17.1b, 14.8, phase 15, 12.15e) quand tu la décides.
   Aucun vrai patient avant la fin de la phase 14.
 
 ## Quel modèle pour chaque étape (demande du propriétaire, 24/10/2026)
@@ -58,7 +58,7 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   SMS (Brevo, Twilio, fournisseurs israéliens), hébergeur en Israël, avocat vie privée / santé, test d'intrusion, assurance
   cyber, carte graphique (phase 15), API de l'IA ; prix mensuel pour 1, 10 et 50 médecins ; sources datées.
   → `docs/couts_fr.md`.
-- [ ] **17.1b Décider du prix de vente et du modèle d'IA** 🤖 Opus (avec toi, d'après `docs/couts_fr.md` §6) : prix mensuel,
+- [ ] ⏸ **17.1b Décider du prix de vente et du modèle d'IA** (reportée : le propriétaire ne lance pas la vente pour l'instant, 27/10) 🤖 Opus (avec toi, d'après `docs/couts_fr.md` §6) : prix mensuel,
   forfait de consultations, Sonnet pour les notes en direct (à remesurer), SMS en option.
 - [x] **17.2 Page de rendez-vous en calendrier** 🤖 Sonnet (fait le 27/10) : un mois (dimanche → samedi), jours libres en
   couleur, le premier choisi d'office, un clic montre ses heures ; flèches de mois limitées à la période ; « aujourd'hui »
@@ -96,6 +96,37 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   ✋ avec l'avocat (loi sur les droits du patient, IA face au patient) avant de coder.
 - [ ] **17.10 Le grand résumé de toutes les fonctionnalités** 🤖 Sonnet (en plusieurs parties) : chaque fonction décrite,
   essayée en vrai par moi, avec les étapes pour que tu la vérifies toi-même ; à la fin, pour inclure tout ce qui précède.
+
+## 🆕 Phase 18 — demandes du 27/10/2026 (soir) : préparer le lancement sans payer, démo, qualité exemplaire
+
+Tes mots (extraits) : « je ne démarre pas l'étape de la vente pour l'instant, mais je veux que toutes les informations
+restent ensemble : tout ce qu'il faut acheter, leur prix, tes conseils (hébergeur, carte graphique…), à qui demander avis
+(avocat, docteur…) et quoi leur demander… dès que je décide, je sais quoi faire, où, et combien ça coûte » ; « une démo avec
+masse de données partout, en hébreu, pour voir si mon site est assez beau » avant la vidéo ; « après la vidéo, l'application
+iOS » ; « teste toutes les fonctionnalités de A à Z sans en sauter aucune et cherche tout ce que tu améliorerais pour que mon
+produit soit le meilleur au monde » ; « vérifie qu'aucun dossier n'a de fichiers qui ne servent à rien, de code en trop,
+même la ROADMAP » ; « une architecture exemplaire pour qu'un vrai software engineer soit bluffé ».
+Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo pour que la vidéo montre le produit final) :
+
+- [ ] **18.1 Dossier de lancement, tout au même endroit** 🤖 Opus : `docs/lancement_fr.md` = le guide du jour où tu décides
+  de vendre : décisions à prendre, personnes à consulter et leurs questions, achats dans l'ordre avec mon conseil et le prix,
+  ce que je fais ensuite techniquement, budget total (une fois / par mois). Il renvoie aux études détaillées (coûts, hébergement,
+  messagerie, test d'intrusion, carte des données).
+- [ ] **18.2 Démo riche en hébreu** 🤖 Sonnet : beaucoup de patients, de consultations sur des mois, documents, messages,
+  e-mails, tâches, rendez-vous, archives, page de rendez-vous allumée, photos ; compte en hébreu ; je te donne le lien et les
+  identifiants (sur ton ordinateur : http://localhost:8001).
+- [ ] **18.3 Test complet de A à Z + liste d'améliorations** 🤖 Opus : chaque fonction essayée pour de vrai (démo jetable, IA
+  simulée, gratuit ; l'IA réelle seulement avec ton accord et le coût annoncé), un compte rendu par fonction (marche / défaut),
+  défauts corrigés ensuite un par un ; puis « ce que j'améliorerais pour être le meilleur au monde », classé par valeur pour
+  le médecin. Sert aussi de base à 17.10.
+- [ ] **18.4 Nettoyage : rien qui ne serve à rien** 🤖 Opus (= 12.16 b) : fichiers, code mort, textes de langue, CSS, scripts,
+  dépendances, documents périmés, ROADMAP ; preuve qu'une chose est inutile avant de l'enlever.
+- [ ] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f) : inventaire et plan écrit d'abord, puis par
+  sous-étapes : découpage de `app.js` et de `llm.py`, doublons, performance mesurée, tests et outillage ; aucun changement
+  de comportement (suite complète et aperçu verts à chaque sous-étape).
+- [ ] **18.6 Vidéo du site en hébreu** 🤖 Sonnet : contenu à décider avec toi le moment venu.
+- [ ] **18.7 Application iOS** 🤖 Opus : d'abord une étude (application native ou web installable, micro en arrière-plan,
+  notifications, App Store, coût du compte développeur), puis un plan.
 
 ## ✋ Quelles personnes consulter avant de lancer (demande n° 2, 26/10/2026 ; à vérifier chaque point avec elles)
 1. **Avocat israélien en vie privée et santé numérique** (pas un généraliste) : droit de la protection de la vie privée et des

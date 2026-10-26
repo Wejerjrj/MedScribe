@@ -20,7 +20,8 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 « Méthode de travail »).
 
 ## 🌙 Nuit de la phase 18 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
-- 18.3 : essai complet fait avec l'IA **simulée** (gratuit) ; 0 $ dépensé jusqu'ici.
+- 18.3 : essai avec l'IA **simulée** (gratuit), puis ton accord des 0,10 $ utilisé pour 3 messages à Jarvis + 1 compte-rendu
+  sur **Haiku** (le moins cher) : **≈ 0,004 $ dépensés** ; les 14 améliorations ne sont PAS commencées (à toi de choisir).
 
 ## 🌙 Nuit du 26 au 27/10 : choix faits pour toi (à confirmer ; texte complet : `ROADMAP_archive.md`)
 - Messagerie et e-mails (16.5e à 16.5g) : envoi par SES signé à la main, limites 200 / 24 h par médecin, confirmation de
@@ -120,21 +121,12 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   raccourcis « Lancer / Remettre la démo » l'utilisent ; 63 patients, ~250 consultations, agenda de 5 semaines, 20 e-mails, photos dessinées) : beaucoup de patients, de consultations sur des mois, documents, messages,
   e-mails, tâches, rendez-vous, archives, page de rendez-vous allumée, photos ; compte en hébreu ; je te donne le lien et les
   identifiants (sur ton ordinateur : http://localhost:8001).
-- [ ] **18.3 Test complet de A à Z + liste d'améliorations** 🤖 Opus : chaque fonction essayée pour de vrai (démo jetable, IA
-  simulée, gratuit ; l'IA réelle seulement avec ton accord et le coût annoncé), un compte rendu par fonction (marche / défaut),
-  défauts corrigés ensuite un par un ; puis « ce que j'améliorerais pour être le meilleur au monde », classé par valeur pour
-  le médecin. Sert aussi de base à 17.10. Essai fait la nuit du 26/10 (robot navigateur sur la démo riche en hébreu : 526
-  pages × 2 largeurs, 48 parcours, 2 068 patients, vrai Whisper) → 4 défauts, corrigés un par un :
-  - [x] **18.3a Menu des patients** 🤖 Opus : il s'arrêtait à 100 patients et affichait « Patients (100) » pour 2 000 ;
-    pages de 100 + vrai total (`X-Total-Count`) + « Afficher la suite ».
-  - [x] **18.3b Médicament ajouté à la main** 🤖 Sonnet : « acamol » ou « Acamol 500 mg » refusés ; jugés maintenant par le
-    serveur (`/api/medicaments/verifier`, même règle que le brouillon), « Doliprane » refusé avec sa molécule, Entrée = Ajouter ;
-    exemple du champ « Acamol » (c’était « Doliprane », refusé en Israël).
-  - [x] **18.3c Démo riche** 🤖 Sonnet : 14 portables tirés dans des tranches qui n'existent pas en Israël (« numéro à
-    vérifier ») → retirés jusqu'à un vrai numéro ; 2 e-mails de patients portent un bilan PDF (essayer « documents reçus »).
-  - [x] **18.3d Accueil** 🤖 Sonnet : nom du patient coupé sur deux lignes dans les tâches → passe à la ligne d'un bloc.
-  - [ ] **18.3e Compte rendu** 🤖 Opus : `docs/essai_complet_fr.md` (chaque fonction : marche / défaut, comment la vérifier
-    toi-même) + mes améliorations classées par valeur pour le médecin.
+- [x] **18.3 Test complet de A à Z + liste d'améliorations** 🤖 Opus (fait la nuit du 26/10 ; compte rendu :
+  **`docs/essai_complet_fr.md`**) : robot navigateur sur la démo riche en hébreu (526 pages × 2 largeurs : 0 erreur ;
+  48 parcours du médecin : tous marchent), 2 068 patients, vrai Whisper (4 % d'erreurs), vraie IA sur Haiku (≈ 0,004 $).
+  4 défauts corrigés : 18.3a menu limité à 100 patients, 18.3b « acamol » refusé à la main, 18.3c téléphones faux et pas
+  de pièce jointe dans la démo riche, 18.3d nom coupé dans les tâches. **14 améliorations classées** au §4 du compte rendu
+  (renouveler l'ordonnance, médicaments fréquents, rôle secrétaire ✋, export en arrière-plan…) : ✋ à toi de choisir.
 - [ ] **18.4 Nettoyage : rien qui ne serve à rien** 🤖 Opus (= 12.16 b) : fichiers, code mort, textes de langue, CSS, scripts,
   dépendances, documents périmés, ROADMAP ; preuve qu'une chose est inutile avant de l'enlever.
 - [ ] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f) : inventaire et plan écrit d'abord, puis par

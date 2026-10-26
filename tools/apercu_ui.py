@@ -1461,16 +1461,36 @@ def _parcours(page, url: str):
         onglet.wait_for_url("blob:**", timeout=10000)
         onglet.close()
 
-    def ecoute_coupee():
-        """Étape 13.1c2 : la fiche quittée pendant l'enregistrement = une coupure ; de retour, la fiche propose
-        « Reprendre l'enregistrement » (la MÊME consultation) ou « Terminer et rédiger le compte-rendu »."""
+    def enregistrement_ailleurs():
+        """Étape 17.5 : l'enregistrement continue quand le médecin ouvre une autre page (ici l'agenda) ; une barre en
+        haut le dit (patient, durée qui avance) avec « Revenir à la fiche » et « Terminer »."""
         patient()
         page.fill("#consent", "שירה דוגמה")
         page.locator("button", has_text="Démarrer l'enregistrement").evaluate("b => b.click()")
         page.wait_for_selector("button:has-text('Terminer'):not([disabled])", timeout=10000)
+        page.wait_for_timeout(1500)
+        page.evaluate("location.hash = '#/agenda'")
+        page.wait_for_selector("#barre-enregistrement.enregistre:not([hidden]) >> text=שירה דוגמה", timeout=10000)
+        avant = page.inner_text("#barre-enregistrement .barre-texte")
         page.wait_for_timeout(2500)
-        patient()  # l'accueil puis la fiche : l'enregistrement s'est arrêté sans « Terminer »
-        page.wait_for_selector("div.alerte-direct >> text=Rien n'est perdu", timeout=10000)
+        if page.inner_text("#barre-enregistrement .barre-texte") == avant:
+            raise RuntimeError("la durée de la barre n'avance plus : l'enregistrement s'est arrêté hors de la fiche")
+
+    def enregistrement_retour():
+        """« Revenir à la fiche » : le MÊME enregistrement tourne toujours (pas de bandeau « interrompue »)."""
+        page.locator("#barre-enregistrement button", has_text="Revenir à la fiche").click()
+        page.wait_for_selector("text=Nouvelle consultation")
+        page.wait_for_selector("#barre-enregistrement", state="hidden")
+        page.wait_for_selector("button:has-text('Terminer'):not([disabled])", timeout=10000)
+        if page.locator("div.alerte-direct").count():
+            raise RuntimeError("bandeau « interrompue » affiché alors que l'enregistrement continue")
+
+    def ecoute_coupee():
+        """Étape 13.1c2 : l'onglet fermé (ici rechargé) pendant l'enregistrement = une coupure ; de retour, la fiche
+        propose « Reprendre l'enregistrement » (la MÊME consultation) ou « Terminer et rédiger le compte-rendu »."""
+        page.once("dialog", lambda boite: boite.accept())  # « quitter la page ? » pendant un enregistrement
+        page.reload()
+        page.wait_for_selector("div.alerte-direct >> text=Rien n'est perdu", timeout=15000)
         page.locator("div.alerte-direct").first.evaluate("b => b.scrollIntoView({ block: 'center' })")
 
     def ecoute_notes():
@@ -1494,6 +1514,22 @@ def _parcours(page, url: str):
         if page.is_visible("section.notes-direct"):
             raise RuntimeError("notes en direct encore affichées une fois le compte-rendu rédigé")
         return "ignorer"
+
+    def enregistrement_termine_ailleurs():
+        """17.5 : « Terminer » dans la barre, depuis une autre page → « rédaction… » puis « prêt » avec « Ouvrir »."""
+        patient()
+        page.fill("#consent", "שירה דוגמה")
+        page.locator("button", has_text="Démarrer l'enregistrement").evaluate("b => b.click()")
+        page.wait_for_selector("button:has-text('Terminer'):not([disabled])", timeout=10000)
+        page.wait_for_timeout(2500)
+        page.evaluate("location.hash = '#/'")
+        page.locator("#barre-terminer").click()
+        page.wait_for_selector("#barre-enregistrement.pret:not([hidden])", timeout=60000)
+
+    def enregistrement_ouvert():
+        page.locator("#barre-enregistrement button", has_text="Ouvrir").click()
+        page.wait_for_selector("#c-consentement", timeout=15000)
+        page.wait_for_selector("#barre-enregistrement", state="hidden")
 
     def jarvis_reglages():
         """⚙️ : options de voix (envoi automatique, lecture à voix haute) au-dessus des préférences de rédaction."""
@@ -1608,7 +1644,10 @@ def _parcours(page, url: str):
             ("jarvis_dictee", jarvis_dictee),
             ("jarvis_pdf", jarvis_pdf), ("jarvis_pdf_range", jarvis_pdf_range), ("jarvis_pdf_ferme", jarvis_pdf_ferme),
             ("jarvis_reglages", jarvis_reglages), ("consentement_pdf", consentement_pdf),
+            ("enregistrement_ailleurs", enregistrement_ailleurs), ("enregistrement_retour", enregistrement_retour),
             ("ecoute_coupee", ecoute_coupee), ("ecoute_notes", ecoute_notes), ("ecoute_reprise", ecoute_reprise),
+            ("enregistrement_termine_ailleurs", enregistrement_termine_ailleurs),
+            ("enregistrement_ouvert", enregistrement_ouvert),
             ("jarvis", jarvis), ("rdv_public", rdv_public), ("rdv_public_jour", rdv_public_jour),
             ("rdv_public_mois_suivant", rdv_public_mois_suivant), ("rdv_public_hebreu", rdv_public_hebreu),
             ("document_public", document_public), ("document_public_faux", document_public_faux)]

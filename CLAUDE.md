@@ -56,6 +56,11 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   dans les règles ni dans les outils, ordre des outils fixe ; ce qui change va dans le dernier bloc système. Sinon le
   cache casse et le coût par message est multiplié par ~4 (`tests/test_cache_jarvis.py` le vérifie).
 - Front : `app/static/app.js`, JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte.
+- Enregistrement continu (17.5) : une écoute en direct survit au changement de page (`enregistrementGlobal` = le
+  panneau `recorderPane` vivant + patient) ; la fiche quittée ne fait `reset()` que si `!rec.actif()` ; la fiche
+  rouverte reprend ce panneau et le `rebrancher()` (callbacks de la nouvelle page, jamais ceux d'une page détachée) ;
+  barre `majBarreEnregistrement` (toutes les 500 ms) ; déconnexion = `arreterEnregistrementGlobal()`. Un seul
+  enregistrement à la fois. Navigateur sans webm (Safari) : ancien mode d'un seul fichier, coupé en quittant la fiche.
 - Agenda (`app/routers/agenda.py`) : rendez-vous stockés en **UTC** ; le navigateur envoie son fuseau (`?fuseau=`,
   le PC de dev est à l'heure d'Israël !) et des heures exactes (`toISOString`) ; « aujourd'hui » se calcule dans ce
   fuseau (Israël par défaut : `config.FUSEAU` = Asia/Jerusalem depuis 13.5b, aussi pour la date des PDF). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par

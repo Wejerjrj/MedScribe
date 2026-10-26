@@ -87,9 +87,12 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   consultation » ; plus de question « pourquoi », plus de PDF de la raison (code et textes retirés ; les anciens PDF restent
   lisibles dans les archives) ; plus de « Consultation sans enregistrement… » ni de colonne « contrôles de l'IA » ; toutes
   les cases d'une consultation enregistrée (examen clinique, mesures du jour comprises). Un ancien écran resté ouvert marche encore.
-- [ ] **17.5 Enregistrement continu dans tout le site** 🤖 Opus (risque de perte d'audio) : il ne s'arrête plus quand le
-  médecin ouvre une autre page (agenda, autre patient, Jarvis…), seulement quand il clique « Terminer » ; une barre visible
-  partout montre qu'on enregistre.
+- [x] **17.5 Enregistrement continu dans tout le site** 🤖 Opus (fait le 27/10) : changer de page ne coupe plus l'écoute
+  (le même enregistreur reste vivant) ; barre en haut de toutes les pages (patient, durée, alerte ; « Revenir à la fiche »,
+  « Terminer ») puis « rédaction… » et « prêt — Ouvrir » ; la fiche rouverte reprend l'enregistrement en cours ; un seul
+  enregistrement à la fois (le suivant peut commencer pendant la rédaction du précédent) ; la fermeture de l'onglet garde
+  l'ancien filet (« Rien n'est perdu — Reprendre »). Vérifié avec le faux micro de Chrome. ✋ À essayer avec ton vrai micro.
+  Limite : Safari (pas de webm) garde l'ancien mode.
 - [x] **17.6 Date de l'accueil** 🤖 Sonnet (fait le 27/10) : vignette de calendrier à droite de « Bonjour » (jour de la
   semaine sur un bandeau de la couleur du site, grand chiffre du jour, mois et année) ; sous le titre sur téléphone.
 - [ ] **17.7 Tour complet du site : les petites lignes inutiles** 🤖 Sonnet : liste de chaque petite ligne d'aide ou

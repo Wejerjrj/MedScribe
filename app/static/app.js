@@ -10,6 +10,9 @@ let cleAudio = null; // clé de l'audio gardé sur le poste (14.3b2) : en mémoi
 let rdvARattacher = null; // rendez-vous « nouveau patient » à rattacher au dossier en cours de création (9.4)
 let photoMedecin = null; // photo du médecin connecté (« data:image/jpeg... »), chargée une fois par session
 let recordingNow = false; // un enregistrement compte comme une activité : pas de déconnexion en pleine consultation
+// Étape 17.5 : l'écoute en direct continue hors de la fiche. { pane, patientId, nom } tant qu'elle enregistre (ou est
+// coupée sans que la fiche ait été quittée) ; + redaction pendant la rédaction ; { pret, cid } ensuite.
+let enregistrementGlobal = null;
 // Notes en direct (16.8) : le panneau AFFICHÉ pour une écoute ({ cid, afficher }). Les derniers paquets d'un enregistreur
 // quitté (fiche fermée puis rouverte, « Reprendre ») arrivent après ; leurs notes vont à ce panneau, pas à l'ancien.
 let afficheurNotes = null;
@@ -525,7 +528,7 @@ function renderReset(jeton) {
 function logout(notice = "", revoke = true) {
   // Révocation côté serveur : le jeton ne doit plus servir, même s'il a été copié. Sans attendre la réponse.
   if (token && revoke) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + token } }).catch(() => {});
-  routeSeq++; clearTimeout(pollTimer); releaseMic();
+  routeSeq++; clearTimeout(pollTimer); releaseMic(); arreterEnregistrementGlobal();
   token = null; me = null; activePatient = null; photoMedecin = null; sessionStorage.removeItem("ms_token");
   cleAudio = null;
   if (location.hash) location.hash = ""; // sinon le médecin suivant retomberait sur la fiche du précédent
@@ -587,7 +590,12 @@ function renderShell() {
       h("ul", { class: "plist", id: "plist", "aria-labelledby": "plist-titre" })),
     h("div", { class: "voile", onclick: () => menu(false) }),
     // Compte du médecin : discret, en haut à droite (usage courant ; ce n'est pas ce qu'il consulte au quotidien).
-    h("div", { class: "contenu" }, h("div", { class: "barre-haut" }, compteMenu()), h("main", { class: "main", id: "main" }))));
+    h("div", { class: "contenu" }, h("div", { class: "barre-haut" }, compteMenu()),
+      // Étape 17.5 : « on enregistre » visible sur toutes les pages (sauf la fiche du patient, qui a l'enregistreur).
+      h("div", { class: "barre-enregistrement", id: "barre-enregistrement", role: "status", hidden: true }),
+      h("main", { class: "main", id: "main" }))));
+  clearInterval(minuteurBarre);
+  minuteurBarre = setInterval(majBarreEnregistrement, 500);
   appliquerTheme(me.theme); // thème retenu sur le compte (Réglages), le même sur tous ses appareils
   appliquerCouleurs(me.palette); // couleur du site retenue sur le compte (étape 12.12c)
   carteMedecin();
@@ -694,7 +702,7 @@ async function route() {
   appliquerCouleurs(me.palette); // Réglages quittés pendant un aperçu de couleur : la couleur retenue revient
   clearTimeout(pollTimer);
   document.querySelectorAll(".zikaron-robot").forEach((r) => r.remove()); // celui des archives est reposé par leur page
-  releaseMic(); // coupe le micro si le praticien quitte une fiche pendant un enregistrement
+  releaseMic(); // fiche quittée : remet l'enregistreur à zéro, sauf une écoute en direct qui continue (17.5)
   
   // Nettoyage de la mémoire du Copilot
   copilotListeners.forEach(cb => window.removeEventListener("copilot-action", cb));
@@ -738,6 +746,53 @@ async function route() {
   majPastilleMessagerie();
 }
 window.addEventListener("hashchange", route);
+
+// ---------- Enregistrement continu dans tout le site (étape 17.5) ----------
+// Le MÊME enregistreur reste vivant quand le médecin quitte la fiche (agenda, autre patient, Jarvis...) ; seuls
+// « Terminer », la déconnexion, la fermeture de l'onglet ou une coupure du micro l'arrêtent. Cette barre le rappelle.
+let minuteurBarre = null;
+
+function arreterEnregistrementGlobal() {
+  const g = enregistrementGlobal;
+  enregistrementGlobal = null;
+  if (g && g.pane) g.pane.reset(); // déconnexion : coupure (13.1c2), ce qui a été dit part et reste gardé sur le poste
+  majBarreEnregistrement();
+}
+
+function majBarreEnregistrement() {
+  const barre = document.getElementById("barre-enregistrement");
+  if (!barre) return;
+  let g = enregistrementGlobal;
+  const etat = g && g.pane ? g.pane.etat() : null;
+  if (etat && !etat.enCours && !g.redaction) g = enregistrementGlobal = null; // remis à zéro ailleurs
+  if (!g || location.hash === `#/p/${g.patientId}` || (g.pret && location.hash === `#/c/${g.cid}`)) {
+    if (g && g.pret && location.hash === `#/c/${g.cid}`) enregistrementGlobal = null; // compte-rendu ouvert
+    barre.hidden = true; barre.replaceChildren(); delete barre.dataset.etat;
+    return;
+  }
+  const genre = g.pret ? "pret" : g.redaction ? "redaction" : etat.coupe ? "coupe" : "enregistre";
+  const texte = genre === "pret" ? tr("enreg.barre_pret", { nom: isoler(g.nom) })
+    : genre === "redaction" ? tr("enreg.barre_redaction", { nom: isoler(g.nom) })
+    : genre === "coupe" ? tr("enreg.barre_coupe", { nom: isoler(g.nom) })
+    : tr("enreg.barre", { nom: isoler(g.nom), duree: dureeLue(etat.secondes) }) + (etat.alerte ? " — " + etat.alerte : "");
+  barre.hidden = false;
+  barre.className = "barre-enregistrement " + genre;
+  if (barre.dataset.etat === genre + g.patientId) { barre.querySelector(".barre-texte").textContent = texte; return; }
+  // Boutons recréés seulement quand l'état change (sinon le clic ou le focus se perdrait toutes les 500 ms).
+  barre.dataset.etat = genre + g.patientId;
+  const fiche = () => { location.hash = `#/p/${g.patientId}`; };
+  barre.replaceChildren(...[
+    h("span", { class: "barre-point", "aria-hidden": "true" }),
+    h("span", { class: "barre-texte" }, texte),
+    genre === "pret"
+      ? h("button", { class: "btn small", type: "button", onclick: () => { location.hash = `#/c/${g.cid}`; } }, tr("enreg.barre_ouvrir"))
+      : h("button", { class: "btn ghost small", type: "button", onclick: fiche }, tr("enreg.barre_revenir")),
+    genre === "enregistre" && h("button", { class: "btn small", type: "button", id: "barre-terminer",
+      onclick: () => g.pane.terminerEnCours() }, tr("enreg.barre_terminer")),
+    genre === "pret" && h("button", { class: "btn ghost small", type: "button", "aria-label": tr("commun.fermer"),
+      onclick: () => { enregistrementGlobal = null; majBarreEnregistrement(); } }, "×"),
+  ].filter(Boolean)); // replaceChildren() écrirait « false » pour un bouton absent
+}
 
 // En-tête commun des pages : titre (+ sous-titre) à gauche, actions à droite.
 function enTete(titre, sousTitre, ...actions) {
@@ -2401,9 +2456,17 @@ async function viewPatient(main, id) {
   } }, tr("patient.manuel_commencer"));
   // Bouton « Générer le compte-rendu » : seulement pour l'enregistrement (le consentement aussi).
   const ligneGo = h("div", { class: "row", style: "margin-top:.6rem" }, go);
+  // Enregistrement continu (17.5) : la fiche rouverte pendant l'écoute de CE patient reprend le même panneau, rebranché
+  // sur cette page ; sinon un panneau neuf.
+  const enCours = enregistrementGlobal && enregistrementGlobal.patientId === id && enregistrementGlobal.pane
+    ? enregistrementGlobal : null;
+  const liensRec = { onAudio: (blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext, enregistre: true } : null),
+    consentOk, avantEnregistrement: recueillirConsentement, qui: { patientId: id, nom: attendu } };
+  const directRec = { demarrer: demarrerDirect, fini: finDirect };
+  if (enCours) enCours.pane.rebrancher({ liens: liensRec, direct: directRec });
   const panes = {
-    rec: recorderPane((blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext, enregistre: true } : null),
-      consentOk, recueillirConsentement, { demarrer: demarrerDirect, fini: finDirect }),
+    rec: enCours ? enCours.pane
+      : recorderPane(liensRec.onAudio, liensRec.consentOk, liensRec.avantEnregistrement, directRec, liensRec.qui),
     // Étape 12.4 : « Fichier audio » et « Texte » retirés à la demande du propriétaire. « Manuel » : rien n'est
     // enregistré, le médecin rédige lui-même. Étape 17.4 : plus de question « pourquoi » ni de PDF de la raison.
     manuel: h("div", { class: "manuel" }, commencer, msgManuel),
@@ -2411,6 +2474,8 @@ async function viewPatient(main, id) {
   const labels = { rec: tr("patient.onglet_enregistrer"), manuel: tr("patient.onglet_manuel") };
   const tabs = h("div", { class: "tabs", role: "tablist" });
   const show = (key) => {
+    // Pas d'onglet « Manuel » pendant une écoute : il couperait l'enregistrement (17.5).
+    if (key !== "rec" && panes.rec.actif()) { flash(msg, tr("enreg.deja_en_cours"), "err"); return; }
     setPending(null);
     if (key !== "rec") panes.rec.reset();
     for (const [k, el] of Object.entries(panes)) el.hidden = k !== key;
@@ -2443,7 +2508,7 @@ async function viewPatient(main, id) {
   // En-tête de la fiche (étape 8.1, rangé en 17.3) : photo, identité, allergies et toutes les actions au même endroit ;
   // en dessous, deux colonnes : la consultation (ce qu'on fait maintenant) à gauche, le dossier permanent à droite.
   // Écoute en direct coupée (13.1c2) : « Reprendre », « Terminer » ou « Relancer », en tête de « Nouvelle consultation ».
-  const bandeaux = await bandeauxDirect(p, panes.rec, finDirect);
+  const bandeaux = await bandeauxDirect(p, panes.rec, finDirect, enCours && enCours.pane.cid());
 
   main.append(
     h("div", { class: "fiche-tete" },
@@ -2471,7 +2536,7 @@ async function viewPatient(main, id) {
           bandeaux, tabs, panes.rec, panes.manuel, consentBloc, ligneGo, msg),
         documentsPatient(p, docs)),
       h("div", { class: "fiche-droite" }, liensFiche(p, messages), resumeDossier(p))));
-  main.releaseMic = panes.rec.reset;
+  main.releaseMic = () => { if (!panes.rec.actif()) panes.rec.reset(); };
   show("rec");
   // « Démarrer la consultation » (depuis un rendez-vous) : on arrive sur le consentement, prêt à commencer. L'adresse
   // redevient celle de la fiche (le reste de la page compare l'adresse à « #/p/<id> »).
@@ -2710,7 +2775,10 @@ function listeNotes(notes) {
       h("q", { class: "notes-preuve", dir: "auto" }, n.citation)))));
 }
 
-function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
+function recorderPane(onAudio, consentOk, avantEnregistrement, direct, qui) {
+  // Ce qui dépend de la fiche affichée (17.5) : rebranché sur la nouvelle fiche quand le médecin y revient pendant
+  // l'enregistrement (`root.rebrancher`), pour ne pas appeler le consentement ou le message d'une page quittée.
+  const liens = { onAudio, consentOk, avantEnregistrement, qui };
   const status = h("span", { class: "who", role: "status" }, tr("enreg.pret"));
   // Coupure (13.1c2) : alerte affichée, sonore et dans le titre de l'onglet, jusqu'à ce que tout reparte.
   const alerte = h("p", { class: "alerte-direct", role: "alert", hidden: true });
@@ -2807,7 +2875,14 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
     if (enr === e) enr = null;
     if (!e.limite) alerter("");
     start.textContent = tr("enreg.demarrer"); status.textContent = "";
+    // 17.5 : la barre suit la rédaction ; si le médecin est ailleurs à la fin, elle propose d'ouvrir le compte-rendu.
+    const global = enregistrementGlobal && enregistrementGlobal.pane === root ? enregistrementGlobal : null;
+    if (global) global.redaction = true;
     await direct.fini(c);
+    if (global && enregistrementGlobal === global) {
+      enregistrementGlobal = location.hash === `#/c/${e.cid}` ? null
+        : { pret: true, cid: e.cid, patientId: global.patientId, nom: global.nom };
+    }
     alerter(""); start.disabled = false; status.textContent = tr("enreg.pret");
   };
   // Micro coupé (débranché, autorisation retirée, enregistreur en erreur) ou fiche quittée : ce qui a été enregistré
@@ -2826,7 +2901,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
     } catch { micro.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = tr("enreg.micro_refuse"); return false; }
     // Gardé ici : reset() remet mr et stream à null avant que rec.onstop ne s'exécute.
     const rec = mr;
-    chunks = []; onAudio(null); preview.hidden = true;
+    chunks = []; liens.onAudio(null); preview.hidden = true;
     if (e) e.debut = e.dernier = Date.now();
     rec.ondataavailable = (ev) => {
       if (!ev.data.size) return;
@@ -2860,12 +2935,12 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
       const blob = new Blob(chunks, { type });
       const duree = dureeLue((Date.now() - t0) / 1000);
       if (blob.size < 2000) { // quelques octets : le micro n'a rien transmis
-        onAudio(null);
+        liens.onAudio(null);
         status.textContent = tr("enreg.aucun_son");
         return;
       }
       preview.src = URL.createObjectURL(blob); preview.hidden = false;
-      onAudio(blob, type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm");
+      liens.onAudio(blob, type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm");
       // (Le lecteur de Chrome affiche 0:00 tant qu'on ne l'a pas lu : la vraie durée est indiquée ici.)
       status.textContent = tr("enreg.termine", { duree });
     };
@@ -2874,6 +2949,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
     micro.getTracks().forEach((t) => { t.onended = () => { if (rec.state !== "inactive") rec.stop(); }; });
     // Données transmises toutes les secondes plutôt qu'en un seul bloc à la fin : plus robuste.
     rec.start(1000); recordingNow = true; t0 = Date.now(); start.disabled = true; stop.disabled = false;
+    if (e && liens.qui) enregistrementGlobal = { pane: root, ...liens.qui }; // 17.5 : continue hors de la fiche
     garderEcranAllume(true);
     ondes.hidden = false;
     try { vu = voiceMeter(micro, ondes); } catch { vu = null; } // les ondes sont un plus : jamais bloquantes
@@ -2891,10 +2967,16 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
   start.addEventListener("click", async () => {
     if (enr && enr.coupe) { await reprendre(enr); return; } // micro revenu : la MÊME consultation continue
     // Pas d'enregistrement avant le consentement du patient (étape 7.8).
-    if (!consentOk()) { status.textContent = tr("enreg.consent_avant"); return; }
+    // Un seul enregistrement à la fois (17.5) : celui d'un autre patient continue peut-être sur une autre page.
+    if (enregistrementGlobal && enregistrementGlobal.pane && enregistrementGlobal.pane !== root
+        && enregistrementGlobal.pane.etat().enCours) {
+      status.textContent = tr("enreg.deja_ailleurs", { nom: isoler(enregistrementGlobal.nom) });
+      return;
+    }
+    if (!liens.consentOk()) { status.textContent = tr("enreg.consent_avant"); return; }
     // Étape 11.4 : PDF de consentement rangé au dossier avant d'ouvrir le micro ; s'il échoue, pas d'enregistrement.
     start.disabled = true; status.textContent = tr("enreg.consent_en_cours");
-    const consentementPret = await avantEnregistrement();
+    const consentementPret = await liens.avantEnregistrement();
     if (!consentementPret) { start.disabled = false; status.textContent = tr("enreg.consent_echec"); return; }
     let micro;
     try { micro = await navigator.mediaDevices.getUserMedia({ audio: true }); }
@@ -2950,6 +3032,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
   // quittée = une coupure (13.1c2) ; ce qui a été dit part, la consultation reste ouverte et se reprend au retour.
   const reset = () => {
     clearInterval(timer); recordingNow = false; arreterOndes();
+    if (enregistrementGlobal && enregistrementGlobal.pane === root) enregistrementGlobal = null;
     if (enr) {
       enr.quitte = true;
       if (enr.coupe) { enr.essaisMax = ESSAIS_FIN; enr.liberer(); }
@@ -2969,6 +3052,10 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
   // gardés sur ce poste repartent d'abord, puis le nouvel enregistreur (« Reprendre ») ou la fin (« Terminer »).
   const depuisLePoste = async (cid) => {
     if (enr) throw new Error(tr("enreg.deja_en_cours"));
+    if (enregistrementGlobal && enregistrementGlobal.pane && enregistrementGlobal.pane !== root
+        && enregistrementGlobal.pane.etat().enCours) {
+      throw new Error(tr("enreg.deja_ailleurs", { nom: isoler(enregistrementGlobal.nom) }));
+    }
     const liberer = await verrouillerDirect(cid);
     if (!liberer) throw new Error(tr("enreg.autre_onglet"));
     const e = nouvelEnr(cid, -1);
@@ -2995,16 +3082,26 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct) {
   };
   root.reset = reset;
   root.direct = enDirect;
+  // Enregistrement continu (17.5) : la fiche quittée ne remet à zéro que si rien ne s'enregistre en direct (une écoute
+  // coupée suit l'ancien chemin : paquets gardés, « Reprendre » au retour) ; la barre lit son état ; la fiche rouverte
+  // rebranche ce même panneau.
+  root.actif = () => Boolean(enr && !enr.coupe);
+  root.cid = () => (enr ? enr.cid : null);
+  root.etat = () => ({ enCours: Boolean(enr), secondes: enr ? totalSecondes(enr) : 0, coupe: Boolean(enr && enr.coupe),
+    alerte: alerte.hidden ? "" : alerte.textContent });
+  root.terminerEnCours = () => { if (!stop.disabled) stop.click(); };
+  root.rebrancher = (nouveaux) => { Object.assign(liens, nouveaux.liens); Object.assign(direct, nouveaux.direct); };
   return root;
 }
 
 // Écoute en direct coupée (étape 13.1c2 : onglet fermé, PC éteint, fiche quittée pendant l'enregistrement) : rien
 // n'est perdu. La fiche propose de reprendre la MÊME consultation ou de la terminer ; une rédaction échouée se relance.
-async function bandeauxDirect(p, rec, finDirect) {
+async function bandeauxDirect(p, rec, finDirect, enDirect = null) {
   paquetsGardes.nettoyer(p.consultations);
   const bandeaux = [];
   for (const s of p.consultations) {
     if (!s.en_direct && !s.a_relancer) continue;
+    if (s.id === enDirect) continue; // elle s'enregistre en ce moment même (17.5) : rien à reprendre
     const date = fmtDate(s.created_at);
     const msg = h("p", { class: "msg", role: "status" });
     const boutons = h("div", { class: "row" });

@@ -214,7 +214,7 @@ def test_consent_pdf_is_created_before_the_microphone_starts():
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
-    assert enregistreur.index("await avantEnregistrement()") < enregistreur.index("getUserMedia")
+    assert enregistreur.index("await liens.avantEnregistrement()") < enregistreur.index("getUserMedia")  # 17.5 : liens
     debut = source.index("async function viewPatient(")
     fiche = source[debut:source.index("\n}\n", debut)]
     assert "/consentements" in fiche and 'fd.append("consentement_id"' in fiche

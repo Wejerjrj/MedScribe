@@ -108,7 +108,8 @@ produit soit le meilleur au monde » ; « vérifie qu'aucun dossier n'a de fichi
 même la ROADMAP » ; « une architecture exemplaire pour qu'un vrai software engineer soit bluffé ».
 Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo pour que la vidéo montre le produit final) :
 
-- [ ] **18.1 Dossier de lancement, tout au même endroit** 🤖 Opus : `docs/lancement_fr.md` = le guide du jour où tu décides
+- [x] **18.1 Dossier de lancement, tout au même endroit** 🤖 Opus (fait le 27/10 ; manque relevé : rien pour encaisser
+  les abonnements, ajouté aux décisions) : `docs/lancement_fr.md` = le guide du jour où tu décides
   de vendre : décisions à prendre, personnes à consulter et leurs questions, achats dans l'ordre avec mon conseil et le prix,
   ce que je fais ensuite techniquement, budget total (une fois / par mois). Il renvoie aux études détaillées (coûts, hébergement,
   messagerie, test d'intrusion, carte des données).
@@ -128,26 +129,10 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
 - [ ] **18.7 Application iOS** 🤖 Opus : d'abord une étude (application native ou web installable, micro en arrière-plan,
   notifications, App Store, coût du compte développeur), puis un plan.
 
-## ✋ Quelles personnes consulter avant de lancer (demande n° 2, 26/10/2026 ; à vérifier chaque point avec elles)
-1. **Avocat israélien en vie privée et santé numérique** (pas un généraliste) : droit de la protection de la vie privée et des
-   bases de données de santé, règlements de 2017 sur la sécurité des données, modification n° 13. Questions utiles : voir
-   `docs/securite/hebergement_fr.md` §4 (5 questions) + `carte_des_donnees_fr.md` (12 questions) + textes de `docs/clients/`.
-   Lui demander aussi : suis-je « détenteur » ou « sous-traitant » ? transfert du texte vers Anthropic (États-Unis) permis ?
-   conservation du dossier médical ? faut-il m'enregistrer / nommer un responsable de la vie privée ?
-2. **Avocat ou conseil en réglementation des dispositifs médicaux** (ministère de la Santé, département des dispositifs
-   médicaux « אמ״ר ») : un logiciel qui aide à la décision (alertes de médicaments, interactions) peut compter comme
-   **dispositif médical** et demander un enregistrement : à demander AVANT la vente. À vérifier, je ne tranche pas.
-3. **Ministère de la Santé (directives sur le dossier médical numérique / hébergement dans le cloud)** et l'**Autorité de
-   protection de la vie privée** : poser la question par écrit, souvent gratuit ; l'avocat 1 sait par où passer.
-4. **Conseiller en sécurité de l'information** (type RSSI externe) ou la société du test d'intrusion (14.8) : confirme que le
-   niveau de sécurité répond aux règlements de 2017.
-5. **Courtier en assurance** : assurance cyber + responsabilité professionnelle (erreur de logiciel médical).
-6. **Expert-comptable / conseiller fiscal** : forme de la société, TVA, facturation.
-7. **2 ou 3 médecins pilotes** (de confiance, idéalement 1 généraliste + 1 spécialiste) : pas pour le droit mais pour dire
-   « je l'utiliserais » ; et un **représentant d'une caisse maladie (קופת חולים) ou d'une clinique** si tu vises ce marché.
-8. **Ordre des médecins (Histadrut harefuah / IMA)** : avis sur l'enregistrement des consultations et le consentement.
-Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de `docs/securite/` et `docs/clients/` (déjà
-écrits), avec une liste de questions fermées ; il estime alors le temps.
+## ✋ Le jour où tu lances la vente : **`docs/lancement_fr.md`**
+Tout y est réuni (18.1) : les 4 décisions, les 10 personnes ou sociétés à consulter et leurs questions (comptable, avocat, dispositifs
+médicaux, ministère, Anthropic, test d'intrusion, assurance, médecins pilotes, IMA, SMS), les achats dans l'ordre avec mon conseil et
+le prix, ce que je fais ensuite, le budget. Ancienne liste de ce chapitre : `ROADMAP_archive.md`.
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [x] **Choix (14.3e2)** : double authentification obligatoire : fait par défaut la nuit du 25/10 (réversible, voir « Nuit du 25 au 26/10 »).

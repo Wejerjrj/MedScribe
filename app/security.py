@@ -18,16 +18,19 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 
 # ---------- Mots de passe (scrypt, stdlib : aucune dépendance native) ----------
+SCRYPT_N = 2**14  # coût du hachage (lent exprès) ; les tests le baissent (tests/conftest.py), jamais l'application
+
+
 def hash_password(password: str) -> str:
     salt = os.urandom(16)
-    dk = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    dk = hashlib.scrypt(password.encode(), salt=salt, n=SCRYPT_N, r=8, p=1, dklen=32)
     return f"scrypt${salt.hex()}${dk.hex()}"
 
 
 def verify_password(password: str, stored: str) -> bool:
     try:
         _, salt_hex, dk_hex = stored.split("$")
-        dk = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), n=2**14, r=8, p=1, dklen=32)
+        dk = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), n=SCRYPT_N, r=8, p=1, dklen=32)
         return hmac.compare_digest(dk.hex(), dk_hex)
     except ValueError:
         return False

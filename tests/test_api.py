@@ -497,3 +497,11 @@ def test_token_without_session_version_is_rejected(client, auth):
 
     ancien = jwt.encode({"sub": "1", "exp": datetime.now(UTC) + timedelta(minutes=5)}, "x" * 48, algorithm="HS256")
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {ancien}"}).status_code == 401
+
+
+def test_the_application_keeps_its_slow_password_hash():
+    """18.5a : les tests baissent le coût de scrypt pour aller vite (conftest) ; l'application, elle, garde 2**14."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parent.parent / "app" / "security.py").read_text(encoding="utf-8")
+    assert "\nSCRYPT_N = 2**14 " in source

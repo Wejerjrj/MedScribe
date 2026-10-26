@@ -41,6 +41,11 @@ from app.worker import celery_app  # noqa: E402
 
 # Les tâches Celery s'exécutent immédiatement dans le processus de test, sans broker Redis.
 celery_app.conf.task_always_eager = True
+# Hachage des mots de passe 1 000 fois moins coûteux dans les tests (18.5a : ~0,1 s par connexion) ; l'application garde
+# le sien (tests/test_api.py vérifie qu'il n'a pas changé).
+from app import security  # noqa: E402
+
+security.SCRYPT_N = 2**4
 
 TRANSCRIPTION = (
     "Bonjour docteur, je tousse depuis trois jours avec de la fièvre. "
@@ -85,10 +90,20 @@ def verrou_sans_redis(monkeypatch):
     monkeypatch.setattr(flux, "redis_client", _RedisInjoignable())
 
 
-@pytest.fixture(autouse=True)
-def fresh_db():
+@pytest.fixture(scope="session")
+def _schema():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+
+
+@pytest.fixture(autouse=True)
+def fresh_db(_schema):
+    """Chaque test part d'une base vide. Les tables sont créées une fois pour toute la suite puis vidées avant chaque
+    test (18.5a : les recréer prenait ~0,4 s par test, 19 des 25 minutes de la suite). Les numéros repartent de 1
+    (SQLite sans AUTOINCREMENT : max + 1), comme dans une base neuve."""
+    with engine.begin() as cx:
+        for table in reversed(Base.metadata.sorted_tables):
+            cx.execute(table.delete())
     yield
 
 

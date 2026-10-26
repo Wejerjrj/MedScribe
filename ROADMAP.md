@@ -98,7 +98,21 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   `evals/zikaron_results.json` plus suivi par git (comme les autres résultats) ; ROADMAP ramenée à ~25 Ko.
 - [ ] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f) : inventaire et plan écrit d'abord, puis par
   sous-étapes : découpage de `app.js` et de `llm.py`, doublons, performance mesurée, tests et outillage ; aucun changement
-  de comportement (suite complète et aperçu verts à chaque sous-étape).
+  de comportement (suite complète et aperçu verts à chaque sous-étape). Inventaire (26/10, nuit) : `app.js` 4 444 lignes (tout
+  l'écran), `llm.py` 2 539 lignes (9 sujets mêlés), le reste en modules nets ; pages 29 ms en moyenne (mesurées en 18.3) ;
+  suite de 25 min dont ~19 à recréer la base. **Plan (mon choix, à confirmer)** :
+  - [x] **18.5a Tests plus rapides** 🤖 Opus : tables créées une fois puis vidées ; hachage des mots de passe allégé dans les
+    tests seulement (garde-fou : l'application garde le sien) → **2 848 tests en 7 min au lieu de 25**.
+  - [ ] **18.5b `app.js` découpé par écran** 🤖 Opus : `static/js/*.js` chargés dans l'ordre par `index.html` (scripts
+    classiques : mêmes variables partagées, aucun changement de comportement ; les modules ES demanderaient de réécrire
+    tout l'état partagé, risque trop grand pour un gain nul pour le médecin) ; les tests lisent les fichiers dans l'ordre
+    de `index.html`.
+  - [ ] **18.5c `llm.py` en paquet `app/llm/`** 🤖 Opus : client Claude, compte-rendu et contrôles, Whisper, documents
+    reçus, outils et boucle de Jarvis, audit pharmaco ; `from app import llm` marche toujours ; cache de Jarvis intact.
+  - [ ] **18.5d Doublons** 🤖 Opus : logique répétée entre modules → une seule fonction (preuve par les tests).
+  - [ ] **18.5e Outillage** 🤖 Sonnet : règles `ruff` plus strictes là où elles trouvent de vrais défauts.
+  - [ ] **18.5f Architecture écrite** 🤖 Opus : `docs/architecture.md` (schéma, modules, flux d'une consultation,
+    sécurité, décisions) + README à jour.
 - [ ] **18.6 Vidéo du site en hébreu** 🤖 Sonnet : contenu à décider avec toi le moment venu.
 - [ ] **18.7 Application iOS** 🤖 Opus : d'abord une étude (application native ou web installable, micro en arrière-plan,
   notifications, App Store, coût du compte développeur), puis un plan.

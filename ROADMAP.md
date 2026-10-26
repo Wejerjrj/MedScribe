@@ -6,11 +6,11 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 ## Où on en est (mis à jour le 27/10/2026, fin d'après-midi)
 
 - **Fait** : phases 0 à 13, phase 12 sauf 12.15e et 12.16, phase 14 sauf 14.8, phase 16 sauf 16.5h, **phase 17 : 17.1 à
-  17.6, 17.7a, 17.8** (calendrier de rendez-vous, fiche rangée avec photo, consultation manuelle simplifiée, enregistrement
-  continu dans tout le site, date de l'accueil, Jarvis qui lit la transcription). GitHub relié. ~2 750 tests gratuits verts.
-- **En attente de toi (phase 17)** : 17.1b prix de vente et modèle d'IA ; **17.7b tes choix** dans `docs/petites_lignes_fr.md` ;
+  17.8** (calendrier de rendez-vous, fiche rangée avec photo, consultation manuelle simplifiée, enregistrement
+  continu dans tout le site, date de l'accueil, petites lignes d'aide allégées, Jarvis qui lit la transcription). GitHub relié. ~2 750 tests gratuits verts.
+- **En attente de toi (phase 17)** : 17.1b prix de vente et modèle d'IA ;
   17.9 espace patient à détailler (puis l'avocat) ; essayer 17.5 avec ton vrai micro.
-- **Ensuite** : 17.7b → 17.9 → 17.10 (grand résumé, à la fin) ; puis 14.8 (✋ société), phase 15, 12.15e, 12.16.
+- **Ensuite** : 17.9 → 17.10 (grand résumé, à la fin) ; puis 14.8 (✋ société), phase 15, 12.15e, 12.16.
   Aucun vrai patient avant la fin de la phase 14.
 
 ## Quel modèle pour chaque étape (demande du propriétaire, 24/10/2026)
@@ -80,10 +80,9 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   Limite : Safari (pas de webm) garde l'ancien mode.
 - [x] **17.6 Date de l'accueil** 🤖 Sonnet (fait le 27/10) : vignette de calendrier à droite de « Bonjour » (jour de la
   semaine sur un bandeau de la couleur du site, grand chiffre du jour, mois et année) ; sous le titre sur téléphone.
-- [ ] **17.7 Tour complet du site : les petites lignes inutiles** 🤖 Sonnet : liste de chaque petite ligne d'aide ou
-  d'information, écran par écran ; pour chacune, ton choix (garder / enlever / raccourcir) ; puis je fais tes choix.
-  - [x] 17.7a Liste faite le 27/10 : **`docs/petites_lignes_fr.md`** (61 lignes numérotées, ma recommandation pour chacune).
-  - [ ] 17.7b ✋ **Tes choix** (« d'accord pour tout » ou les numéros à changer), puis je les fais dans les 6 langues.
+- [x] **17.7 Tour complet du site : les petites lignes inutiles** 🤖 Sonnet (fait le 27/10) : liste de 61 lignes
+  (`docs/petites_lignes_fr.md`) ; ta réponse « fais tes recommandations » → 12 enlevées, 26 raccourcies, 23 gardées (dont
+  toutes celles de sécurité ou de droit), dans les 6 langues.
 - [x] **17.8 Jarvis du médecin sait-il vraiment tout ?** 🤖 Opus (fait le 27/10) : il lisait déjà le dossier, les
   consultations validées et leurs compléments, les documents validés, les rendez-vous, les tâches et la messagerie. **Trous
   comblés** : (1) nouvel outil `lire_consultation` = une consultation en entier, **transcription mot pour mot** (ou notes

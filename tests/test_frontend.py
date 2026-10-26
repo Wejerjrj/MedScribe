@@ -370,3 +370,19 @@ def test_home_date_is_a_big_calendar_tile():
     assert '"aria-label"' in vignette and 'role: "img"' in vignette
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     assert ".date-du-jour" in css and ".dj-num" in css
+
+
+def test_useless_small_lines_are_gone_and_long_ones_shortened():
+    """Étape 17.7b (le propriétaire : « fais tes recommandations » sur docs/petites_lignes_fr.md) : 12 lignes d'aide
+    enlevées, 26 raccourcies ; les lignes de sécurité ou de droit restent (raccourcies au besoin)."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+    fr = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
+    for cle in ("accueil.aucun_rdv_aide", "rdv.ou_decocher", "enreg.pret", "docs.tels_quels", "messagerie.choisir",
+                "compte.photo_aide", "compte.ailleurs", "reglages.ailleurs", "apparence.aide", "langue.aide",
+                "langue.en_cours"):
+        assert cle not in fr and f'tr("{cle}")' not in source, cle
+    assert 'lectureSeule ? [h("p", { class: "who" }, tr("compl.aucun"))] : []' in source  # aux archives seulement
+    assert fr["consult.genere_par"] == "Brouillon rédigé par l'IA : vous restez responsable du contenu."
+    assert fr["docs.consigne_relecture"] == "Comparez avec le PDF : l'IA peut se tromper."
+    for cle in ("envoi.aide", "resultats.aide", "messagerie.reponse_note", "dossier.sms_aide", "patient.allergies_a_ranger"):
+        assert fr[cle], cle  # 🔒 gardées

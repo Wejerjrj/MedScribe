@@ -258,8 +258,8 @@ def test_texts_no_longer_send_the_doctor_to_my_account_for_archives():
     for cle in ("patient.supprimer_confirmation", "consult.archiver_confirmation", "jarvis.dossier_archive",
                 "serveur.jarvis_confirmer_retrait"):
         assert "Mon compte" not in FR[cle] and "Archives" in FR[cle], cle
-    assert "⚙️ Réglages" not in FR["compte.ailleurs"]  # le bouton ⚙️ a été retiré en 12.2
-    assert "archives" not in FR["reglages.ailleurs"].lower()
+    # « Mon compte » et « Réglages » ne renvoient plus l'un vers l'autre : ces lignes sont retirées en 17.7b.
+    assert "compte.ailleurs" not in FR and "reglages.ailleurs" not in FR
 
 
 @pytest.mark.parametrize("cle", ["archives.titre", "archives.entrer", "archives.lecture_seule", "archives.quitter",

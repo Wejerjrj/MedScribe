@@ -1,5 +1,7 @@
 # Étape 17.7 — Les petites lignes d'aide, écran par écran (à choisir par le propriétaire)
 
+> **Fait le 27/10 (17.7b)** : le propriétaire a répondu « fais tes recommandations ». Toutes appliquées dans les 6 langues, avec une seule différence : n° 2 enlevée au lieu de raccourcie (« Aucun rendez-vous » est déjà écrit juste au-dessus ; l'écran est celui proposé). N° 16 gardée dans les archives seulement (pas de bouton d'ajout là-bas).
+
 Ta demande (27/10) : « plein de lignes qui ne servent à rien ». Voici chaque petite ligne grise d'aide ou
 d'explication de l'application, numérotée. Pour chacune, ma recommandation :
 **G** = garder telle quelle · **E** = enlever · **R** = raccourcir (texte proposé en dessous).

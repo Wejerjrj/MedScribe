@@ -925,7 +925,7 @@ async function viewAccueil(main) {
         ajouter),
       p.rendez_vous.length
         ? h("ol", { class: "frise" }, p.rendez_vous.map(carte))
-        : h("div", { class: "vide" }, h("p", {}, tr("accueil.aucun_rdv")), h("p", { class: "who" }, tr("accueil.aucun_rdv_aide")))),
+        : h("div", { class: "vide" }, h("p", {}, tr("accueil.aucun_rdv")))),
       panneauTaches(taches)));
   // Les « En cours » / « Dans 25 min » restent justes : rafraîchissement chaque minute (sauf fenêtre ouverte).
   const rafraichir = () => {
@@ -1111,8 +1111,7 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
            bouton.disabled = false;
          } }, "✉️ " + tr("envoi.confirmer_rdv"))]
     : [h("button", { class: "btn small", type: "button", onclick: () => { rdvARattacher = rdv; location.hash = "#/new"; } },
-        tr("rdv.creer_dossier")),
-       h("span", { class: "who" }, tr("rdv.ou_decocher"))]),
+        tr("rdv.creer_dossier"))]),
   // Étape 16.7d : pris par le patient sur la page publique : ses coordonnées, pour le joindre.
   rdv && rdv.en_ligne && h("p", { class: "note-rdv", role: "note" }, "🌐 " + tr("rdv.en_ligne_aide"),
     rdv.contact_telephone ? [h("br"), "📞 ", h("bdi", { dir: "ltr" }, rdv.contact_telephone)] : null,
@@ -1208,7 +1207,6 @@ function enteteCompte() {
           try { await apres(await api("/auth/photo", { method: "DELETE" })); } catch (e) { flash(msg, e.message, "err"); }
         } }, tr("compte.photo_supprimer")),
         fichier),
-      h("p", { class: "who" }, tr("compte.photo_aide")),
       msg));
 }
 
@@ -1216,7 +1214,7 @@ function enteteCompte() {
 // archives sont dans les Réglages (étapes 11.6, 11.7, 12.13).
 async function viewSecurity(main) {
   me = await api("/auth/me");
-  main.append(enteteCompte(), profilPanel(), panneauSignature(), h("p", { class: "who" }, tr("compte.ailleurs")));
+  main.append(enteteCompte(), profilPanel(), panneauSignature());
 }
 
 // Réglages de l'application (étapes 11.6, 11.7) : apparence, langue, archives, sécurité.
@@ -1225,8 +1223,7 @@ async function viewReglages(main) {
   main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
     panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(), panneauMessagerie(),
     panneauPriseRdv(),
-    h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(),
-    h("p", { class: "who" }, tr("reglages.ailleurs")));
+    h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel());
 }
 
 // Boîte MedScribe (étape 16.5c) : le médecin choisit son adresse ; l'ancienne ne reçoit plus rien (elle lui reste,
@@ -1425,9 +1422,10 @@ async function viewMessagerie(main) {
     : [tr("messagerie.vide_adresse") + " ", h("a", { href: "#/reglages" }, tr("messagerie.choisir_adresse"))]);
 
   const volet = h("section", { class: "panel courriel-volet", "aria-live": "polite" });
-  if (ouvert === null) volet.append(h("p", { class: "who" }, tr("messagerie.choisir")));
-  else if (detail) afficherCourriel(volet, detail, dossier);
-  else volet.append(h("p", { class: "msg err", role: "alert" }, erreurDetail.message));
+  if (ouvert !== null) { // aucun message ouvert : la liste suffit (17.7b, plus de « Choisissez un message »)
+    if (detail) afficherCourriel(volet, detail, dossier);
+    else volet.append(h("p", { class: "msg err", role: "alert" }, erreurDetail.message));
+  }
   // h() ignore les éléments absents (null) : un append() du navigateur écrirait « null » à l'écran.
   main.append(h("div", {}, enTete(tr("messagerie.page_titre"), adresse.adresse || tr("messagerie.aucune")),
     adresse.simulation || adresse.envoi_simulation ? h("p", { class: "who" }, [adresse.simulation ? tr("messagerie.simulation") : "",
@@ -1691,7 +1689,6 @@ function panneauApparence() {
     } }, libelle, precision && h("span", { class: "who" }, ` (${precision})`)));
   marquer();
   return h("section", { class: "panel" }, h("h3", {}, tr("apparence.titre")),
-    h("p", { class: "who" }, tr("apparence.aide")),
     h("div", { class: "row choix-groupe", role: "group", "aria-label": tr("apparence.groupe") }, boutons), msg);
 }
 
@@ -1770,8 +1767,6 @@ function panneauLangue() {
   liste.value = langue;
   return h("section", { class: "panel" }, h("h3", {}, tr("langue.titre")),
     field(tr("langue.application"), liste, "r-langue"),
-    h("p", { class: "who" }, tr("langue.aide")),
-    langue !== "fr" && h("p", { class: "who" }, tr("langue.en_cours")),
     msg);
 }
 
@@ -2338,7 +2333,6 @@ function fenetreDocument(d, apres) {
   field(tr("docs.champ_titre"), titre, "doc-titre-champ"),
   field(tr("docs.champ_patient"), patientNom, "doc-patient"),
   h("h3", {}, tr("docs.resultats")),
-  h("p", { class: "who" }, tr("docs.tels_quels")),
   lignes,
   h("button", { class: "btn ghost small", type: "button", onclick: () => ajouterLigne() }, tr("docs.ajouter_ligne")),
   field(tr("docs.champ_conclusion"), conclusion, "doc-conclusion"),
@@ -2779,7 +2773,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct, qui) {
   // Ce qui dépend de la fiche affichée (17.5) : rebranché sur la nouvelle fiche quand le médecin y revient pendant
   // l'enregistrement (`root.rebrancher`), pour ne pas appeler le consentement ou le message d'une page quittée.
   const liens = { onAudio, consentOk, avantEnregistrement, qui };
-  const status = h("span", { class: "who", role: "status" }, tr("enreg.pret"));
+  const status = h("span", { class: "who", role: "status" }); // vide quand rien ne se passe (17.7b, n° 12)
   // Coupure (13.1c2) : alerte affichée, sonore et dans le titre de l'onglet, jusqu'à ce que tout reparte.
   const alerte = h("p", { class: "alerte-direct", role: "alert", hidden: true });
   const alerter = (texte, son = true) => {
@@ -2883,7 +2877,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct, qui) {
       enregistrementGlobal = location.hash === `#/c/${e.cid}` ? null
         : { pret: true, cid: e.cid, patientId: global.patientId, nom: global.nom };
     }
-    alerter(""); start.disabled = false; status.textContent = tr("enreg.pret");
+    alerter(""); start.disabled = false; status.textContent = "";
   };
   // Micro coupé (débranché, autorisation retirée, enregistreur en erreur) ou fiche quittée : ce qui a été enregistré
   // part (et reste gardé sur ce poste) ; la consultation reste ouverte. Sur la fiche : alerte et « Reprendre ».
@@ -2986,7 +2980,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct, qui) {
     if (enDirect) {
       // Micro ouvert AVANT de créer la consultation : un micro refusé ne laisse pas de consultation « en cours ».
       const c = await direct.demarrer();
-      if (!c) { micro.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = tr("enreg.pret"); return; }
+      if (!c) { micro.getTracks().forEach((t) => t.stop()); start.disabled = false; status.textContent = ""; return; }
       e = enr = nouvelEnr(c.id, 0);
       afficherNotes([], true);
       afficheurNotes = { cid: c.id, afficher: afficherNotes };
@@ -3046,7 +3040,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct, qui) {
     if (preview.src) { URL.revokeObjectURL(preview.src); preview.removeAttribute("src"); }
     preview.hidden = true; start.disabled = Boolean(enr); stop.disabled = true;
     document.title = tr("page.titre");
-    if (!enr) status.textContent = tr("enreg.pret");
+    if (!enr) status.textContent = "";
   };
   // Bandeau de la fiche (bandeauxDirect) : consultation coupée ailleurs (onglet fermé, PC éteint...). Les paquets
   // gardés sur ce poste repartent d'abord, puis le nouvel enregistreur (« Reprendre ») ou la fin (« Terminer »).
@@ -3343,7 +3337,7 @@ function complementsField(c, lectureSeule = false) {
   const list = h("div", {});
   const draw = () => list.replaceChildren(...(c.complements.length
     ? c.complements.map((x) => h("div", { class: "complement", dir: "auto" }, h("strong", {}, fmtDate(x.date) + " — "), x.texte))
-    : [h("p", { class: "who" }, tr("compl.aucun"))]));
+    : lectureSeule ? [h("p", { class: "who" }, tr("compl.aucun"))] : []));
   draw();
   if (lectureSeule) return h("div", { id: "c-complements" }, h("h3", { class: "section" }, tr("compl.titre")), list);
   const zone = h("textarea", { rows: 3, maxLength: 4000, "aria-label": tr("compl.nouveau"),
@@ -3545,7 +3539,7 @@ async function viewConsultation(main, id, modification = false, archive = false)
         } }, locked ? tr("consult.archiver") : tr("commun.supprimer"))), msg)),
       !manuel && h("aside", { class: "margin", "aria-label": tr("consult.controles") },
         h("h3", {}, tr("consult.controles")),
-        warnings, h("p", { class: "who" }, tr("consult.genere_par", { modele: c.model || "?", version: c.prompt_version || "?" })))));
+        warnings, h("p", { class: "who" }, tr("consult.genere_par")))));
 
   return c.patient_id;
 }

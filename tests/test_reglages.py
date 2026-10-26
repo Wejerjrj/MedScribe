@@ -2,7 +2,6 @@
 le compte du médecin), sécurité (mot de passe, double authentification, déplacés de « Mon compte »), langue (active
 à l'étape 11.7)."""
 
-import json
 import re
 from pathlib import Path
 
@@ -75,9 +74,8 @@ def test_settings_page_gathers_appearance_security_and_language():
     assert all(t in apparence for t in ('"auto"', '"clair"', '"sombre"', "/auth/reglages"))
     assert "optionsLangues()" in corps_de(source, "function panneauLangue(")  # active depuis l'étape 11.7 (test_langues)
     compte = corps_de(source, "async function viewSecurity(")
-    assert "passwordPanel(" not in compte and "2fa" not in compte and 'tr("compte.ailleurs")' in compte
-    fr = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
-    assert "Réglages" in fr["compte.ailleurs"]  # « Mon compte » dit où sont passés mot de passe et 2FA
+    # La ligne « Mot de passe… : Réglages » de « Mon compte » est retirée en 17.7b (choix du propriétaire).
+    assert "passwordPanel(" not in compte and "2fa" not in compte
 
 
 def test_account_theme_is_applied_after_login():

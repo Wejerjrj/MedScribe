@@ -365,6 +365,7 @@ class PatientOut(PatientIn):
     created_at: datetime
     sms_accepte_le: datetime | None = None  # date de l'accord du patient (étape 11.11)
     email_accepte_le: datetime | None = None  # date de l'accord du patient pour les e-mails (16.5b)
+    a_photo: bool = False  # photo sur la fiche (17.3e) ; l'image elle-même : GET /patients/{id}/photo
 
     @computed_field
     @property

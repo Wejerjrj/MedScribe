@@ -22,6 +22,7 @@ from tests.test_courriels import choisir, entrant, piece, recevoir, tous
 from tests.test_documents_recus import depose, pdf, sortie
 from tests.test_ecoute_directe import webm, whisper  # noqa: F401 (fixture des paquets de l'écoute en direct)
 from tests.test_jarvis import appel_outil, tour_outils, tour_texte
+from tests.test_photo import image
 
 INEXISTANT = 999_999
 NOM_A = "Dupont"  # patient de la fixture `patient` (Jean Dupont, ת״ז 039337423)
@@ -100,6 +101,12 @@ def _consultation(client, m, cle):
     return {"compte_rendu": c["compte_rendu"], "ordonnance": c["ordonnance"]}
 
 
+def _avec_photo(client, m) -> dict:
+    """Contre-épreuve des routes photo (17.3e) : le patient de A a une photo (sinon GET répondrait 404 à A aussi)."""
+    client.put(f"/api/patients/{m['ids']['P']}/photo", files={"photo": ("p.png", image(), "image/png")}, headers=m["a"])
+    return {}
+
+
 def _document(client, m):
     return client.get(f"/api/documents/{m['ids']['G']}", headers=m["a"]).json()["analyse"]
 
@@ -164,6 +171,10 @@ ROUTES = [
     ("PUT", "/api/patients/{patient_id}", {"patient_id": "P"}, lambda c, m: {"json": {"nom": "Dupont", "prenom": "Jean"}}),
     ("DELETE", "/api/patients/{patient_id}", {"patient_id": "P"}, None),
     ("GET", "/api/patients/{patient_id}/messages", {"patient_id": "P"}, None),
+    ("PUT", "/api/patients/{patient_id}/photo", {"patient_id": "P"},
+     lambda c, m: {"files": {"photo": ("p.png", image(), "image/png")}}),
+    ("GET", "/api/patients/{patient_id}/photo", {"patient_id": "P"}, _avec_photo),
+    ("DELETE", "/api/patients/{patient_id}/photo", {"patient_id": "P"}, _avec_photo),
     ("POST", "/api/patients/{patient_id}/restore", {"patient_id": "PA"}, None),
     ("GET", "/api/messagerie/{courriel_id}", {"courriel_id": "M"}, None),
     ("POST", "/api/messagerie/{courriel_id}/non-lu", {"courriel_id": "M"}, None),

@@ -1,11 +1,12 @@
+import base64
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import ValidationError
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app import audit, crypto
+from app import audit, crypto, photos
 from app.cabinet_export import dossier_complet
 from app.database import get_db
 from app.i18n import ErreurApi
@@ -18,6 +19,7 @@ from app.schemas import (
     PatientIn,
     PatientOut,
     PatientResume,
+    PhotoOut,
     SuppressionOut,
 )
 from app.security import current_doctor
@@ -201,6 +203,44 @@ def list_messages(patient_id: int, db: Session = Depends(get_db), doctor: Doctor
     """SMS envoyés (ou simulés) au patient par le médecin, du plus récent au plus ancien (étape 11.11). Les rappels de
     rendez-vous partent en arrière-plan et ne sont pas montrés (étape 12.2) ; ils restent dans l'export légal."""
     return [m for m in get_patient_or_404(db, doctor, patient_id).messages if m.type != "rappel_rdv"]
+
+
+# ---------- Photo du patient (17.3e) : comme celle du médecin, mais chiffrée et isolée par médecin ----------
+
+@router.put("/{patient_id}/photo", response_model=PatientOut)
+def set_photo(patient_id: int, photo: UploadFile = File(...), db: Session = Depends(get_db),
+              doctor: Doctor = Depends(current_doctor)):
+    """Recadrée et ré-encodée (app/photos.py : plus de position GPS ni de fichier piégé) ; l'envoi n'est jamais gardé."""
+    p = get_patient_or_404(db, doctor, patient_id)
+    contenu = photo.file.read(photos.PHOTO_MAX_OCTETS + 1)
+    if len(contenu) > photos.PHOTO_MAX_OCTETS:
+        raise ErreurApi(413, "compte.photo_lourde")
+    try:
+        p.photo = photos.normaliser(contenu)
+    except photos.PhotoInvalide as e:
+        raise HTTPException(415, str(e)) from None
+    audit.log(db, doctor.id, "patient_photo", "patient", patient_id)
+    db.commit()
+    return p
+
+
+@router.get("/{patient_id}/photo", response_model=PhotoOut)
+def get_photo(patient_id: int, response: Response, db: Session = Depends(get_db),
+              doctor: Doctor = Depends(current_doctor)):
+    p = get_patient_or_404(db, doctor, patient_id)
+    if p.photo is None:
+        raise ErreurApi(404, "serveur.aucune_photo")
+    response.headers["Cache-Control"] = "no-store"
+    return PhotoOut(photo="data:image/jpeg;base64," + base64.b64encode(p.photo).decode())
+
+
+@router.delete("/{patient_id}/photo", response_model=PatientOut)
+def delete_photo(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    p = get_patient_or_404(db, doctor, patient_id)
+    p.photo = None
+    audit.log(db, doctor.id, "patient_photo_supprimee", "patient", patient_id)
+    db.commit()
+    return p
 
 
 @router.post("/{patient_id}/restore", response_model=PatientOut)

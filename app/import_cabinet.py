@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, photos
 from app.cabinet_export import FORMAT, VERSION
 from app.fichiers import FichierInvalide, nom_propre, verifier_pdf
 from app.i18n import ErreurApi
@@ -100,6 +100,7 @@ class PatientPret:
     taches: list = field(default_factory=list)
     fichiers: list = field(default_factory=list)
     accords: dict = field(default_factory=dict)  # « sms_accepte_le » / « email_accepte_le » → date de l'accord
+    photo: bytes | None = None  # ré-encodée par app/photos.py (17.3e), jamais l'image du fichier telle quelle
 
 
 # Accords du patient (SMS 11.11, e-mails 16.5b) : repris avec leur date ; un accord sans date valable (fichier modifié à
@@ -201,6 +202,14 @@ def _preparer(entree) -> PatientPret:
             pret.fichiers.append(FichierPret(modele, contenu))
     except (ValidationError, ValueError, binascii.Error, FichierInvalide):
         raise ValueError("fichier_invalide") from None
+    if entree.get("photo_base64"):
+        try:
+            brut = base64.b64decode(entree["photo_base64"], validate=True)
+            if len(brut) > photos.PHOTO_MAX_OCTETS:
+                raise ValueError("photo_invalide")
+            pret.photo = photos.normaliser(brut)
+        except (TypeError, ValueError, binascii.Error):  # PhotoInvalide hérite de ValueError
+            raise ValueError("photo_invalide") from None
     return pret
 
 
@@ -252,7 +261,7 @@ def ecrire(db: Session, doctor_id: int, a: Analyse) -> dict:
     maintenant = datetime.now(UTC)
     for pret in a.prets:
         p = Patient(doctor_id=doctor_id, **pret.patient.model_dump(), **pret.accords,
-                    archived_at=maintenant if pret.archive else None)
+                    archived_at=maintenant if pret.archive else None, photo=pret.photo)
         db.add(p)
         db.flush()
         audit.log(db, doctor_id, "create", "patient", p.id)

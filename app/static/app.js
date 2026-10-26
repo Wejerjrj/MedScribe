@@ -711,7 +711,9 @@ async function route() {
   const stage = h("div", {});
   let active = null;
   try {
-    if (kind === "p") active = await viewPatient(stage, +id);
+    if (kind === "p" && location.hash.split("/")[3] === "historique") active = await viewHistoriquePatient(stage, +id);
+    else if (kind === "p" && location.hash.split("/")[3] === "messages") active = await viewMessagesPatient(stage, +id);
+    else if (kind === "p") active = await viewPatient(stage, +id);
     else if (kind === "c") active = await viewConsultation(stage, +id, location.hash.split("/")[3] === "modifier");
     else if (kind === "new") viewNewPatient(stage);
     else if (kind === "securite") await viewSecurity(stage);
@@ -1572,7 +1574,8 @@ function panneauImportCabinet() {
   const raison = (r) => ({ patient_invalide: tr("donnees.cabinet_raison_patient_invalide"),
     consultation_invalide: tr("donnees.cabinet_raison_consultation_invalide"),
     agenda_invalide: tr("donnees.cabinet_raison_agenda_invalide"),
-    fichier_invalide: tr("donnees.cabinet_raison_fichier_invalide") }[r] || r);
+    fichier_invalide: tr("donnees.cabinet_raison_fichier_invalide"),
+    photo_invalide: tr("donnees.cabinet_raison_photo_invalide") }[r] || r);
   const envoi = (chemin) => {
     const fd = new FormData(); fd.append("fichier", champ.files[0], champ.files[0].name);
     return api(chemin, { method: "POST", form: fd });
@@ -1906,41 +1909,132 @@ function viewEditPatient(main, patient) { formulairePatient(main, patient); }
 const jourLisible = (iso) => new Date(jourDe(iso) + "T00:00:00")
   .toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long" });
 
-// Fiche du patient : ses prochains rendez-vous (étape 9.4) et de quoi en ajouter un, patient déjà choisi.
-function rdvPatient(p, rdvs) {
-  const nom = `${p.prenom} ${p.nom.toUpperCase()}`;
-  return h("section", { class: "panel rdv-patient" },
-    h("div", { class: "rdv-tete" }, h("h3", {}, tr("patient.rdv_titre")),
-      h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(null, { patient: { id: p.id, nom } }) },
-        tr("accueil.ajouter_rdv"))),
-    rdvs.length
-      ? h("ul", { class: "rdv-patient-liste" }, rdvs.slice(0, 3).map((r) => h("li", {},
-          h("button", { class: "j-patient", type: "button", onclick: () => fenetreRdv(r) },
-            h("strong", {}, tr("patient.rdv_quand", { jour: majuscule(jourLisible(r.debut)), heure: heureDe(r.debut) })),
-            h("span", {}, r.motif ? isoler(r.motif) : tr("accueil.sans_motif"))))),
-          rdvs.length > 3 ? h("li", { class: "who" }, tr("patient.rdv_autres", { n: rdvs.length - 3 })) : null)
-      : h("p", { class: "who" }, tr("accueil.aucun_rdv")));
-}
+// Fiche du patient rangée (étape 17.3, demande du propriétaire : « en désordre », « plein de lignes qui ne servent à
+// rien ») : plus de bloc « rendez-vous » (l'agenda suffit) ; une case vide ne s'affiche pas (plus de « non renseigné »).
 
-// Résumé du dossier permanent affiché sur la fiche du patient.
+// Dossier médical permanent en cases (17.3c). Identité, ת״ז, caisse et coordonnées sont dans l'en-tête. Dossier vide :
+// rien du tout (« Modifier le dossier » est dans l'en-tête).
 function resumeDossier(p) {
   const imc = p.poids_kg && p.taille_cm ? (p.poids_kg / (p.taille_cm / 100) ** 2).toFixed(1) : null;
-  const lignes = [
-    [tr("dossier.antecedents"), p.antecedents], [tr("dossier.traitements"), p.traitements_fond],
+  const cases = [
+    [tr("dossier.antecedents"), p.antecedents, true], [tr("dossier.traitements"), p.traitements_fond, true],
     [tr("dossier.poids_taille"), [p.poids_kg && tr("dossier.kg", { n: p.poids_kg }),
       p.taille_cm && tr("dossier.cm", { n: p.taille_cm }), imc && tr("dossier.imc", { n: imc })].filter(Boolean).join(" · ")],
     [tr("dossier.groupe"), p.groupe_sanguin], [tr("dossier.medecin_traitant"), p.medecin_traitant],
-    [tr("dossier.tz"), p.numero_identite],
-    [tr("dossier.caisse"), p.caisse_maladie && nomCaisse(p.caisse_maladie)],
-    [tr("dossier.sms"), p.sms_accepte ? tr("dossier.sms_oui", { date: fmtJourInstant(p.sms_accepte_le),
-      langue: nomLangue(p.langue_messages || langue) }) : tr("dossier.sms_non")],
-    [tr("dossier.email"), p.email],
-    [tr("dossier.emails"), p.email && (p.email_accepte
-      ? tr("dossier.email_oui", { date: fmtJourInstant(p.email_accepte_le) }) : tr("dossier.email_non"))],
   ].filter(([, v]) => v);
+  if (!cases.length) return null;
   return h("section", { class: "panel dossier-panel" }, h("h3", {}, tr("dossier.medical")),
-    lignes.length ? h("dl", { class: "dossier" }, lignes.map(([k, v]) => [h("dt", {}, k), h("dd", {}, isoler(v))]))
-      : h("p", { class: "who" }, tr("dossier.vide")));
+    h("div", { class: "dossier-cases" }, cases.map(([titre, valeur, large]) =>
+      h("div", { class: "dossier-case" + (large ? " large" : "") }, h("h4", {}, titre), h("p", {}, isoler(valeur))))));
+}
+
+// En-tête de la fiche (17.3b) : âge et sexe, puis coordonnées (accords SMS / e-mail en petite marque ✓), puis ת״ז et
+// caisse. Rien n'est écrit pour ce qui manque.
+function identitePatient(p) {
+  const sexe = { F: tr("sexe.femme"), M: tr("sexe.homme") }[p.sexe];
+  // Téléphone lisible (+972 50-765-4321) ; ancien numéro sans indicatif (avant 11.5) : tel quel, signalé.
+  const telephone = p.telephone && (p.telephone_infos ? isoler(p.telephone_infos.affiche)
+    : tr("patient.tel_a_verifier", { numero: isoler(p.telephone) }));
+  const accord = (texte, titre) => h("span", { class: "accord-ok", title: titre }, `${texte} ✓`);
+  const ligne = (...morceaux) => {
+    const vrais = morceaux.filter(Boolean);
+    return vrais.length ? h("p", { class: "fiche-ligne" }, vrais.flatMap((m, i) => (i ? [" · ", m] : [m]))) : null;
+  };
+  return [
+    ligne(p.date_naissance && tr("patient.age_naissance", { age: age(p.date_naissance), date: fmtDay(p.date_naissance) }), sexe),
+    ligne(telephone && h("span", {}, telephone, p.sms_accepte ? [" ", accord(tr("dossier.sms"), tr("dossier.sms_oui",
+      { date: fmtJourInstant(p.sms_accepte_le), langue: nomLangue(p.langue_messages || langue) }))] : null),
+    p.email && h("span", { dir: "ltr" }, isoler(p.email), p.email_accepte ? [" ", accord(tr("dossier.emails"),
+      tr("dossier.email_oui", { date: fmtJourInstant(p.email_accepte_le) }))] : null),
+    p.adresse && isoler(p.adresse)),
+    ligne(p.numero_identite && `${tr("dossier.tz")} ${isoler(p.numero_identite)}`,
+      p.caisse_maladie && nomCaisse(p.caisse_maladie)),
+  ];
+}
+
+// Photo du patient (17.3e) : la pastille de l'en-tête. Sans photo, un clic ouvre le choix du fichier (ou l'appareil
+// photo du téléphone) ; avec, une fenêtre la montre en grand avec « Changer » et « Supprimer ». Recadrée et ré-encodée
+// par le serveur, chiffrée en base.
+function photoPatient(p, msg) {
+  const fichier = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
+  fichier.addEventListener("change", async () => {
+    const f = fichier.files[0];
+    fichier.value = "";
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { flash(msg, tr("compte.photo_lourde"), "err"); return; }
+    const fd = new FormData(); fd.append("photo", f);
+    try { await api(`/patients/${p.id}/photo`, { method: "PUT", form: fd }); route(); }
+    catch (e) { flash(msg, e.message, "err"); }
+  });
+  const pastille = h("span", { class: "avatar grand " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p));
+  let image = null;
+  const fenetre = () => {
+    const dialog = h("dialog", { class: "fenetre fenetre-photo", "aria-label": `${p.prenom} ${p.nom.toUpperCase()}` });
+    const fermer = () => { dialog.close(); dialog.remove(); };
+    dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); });
+    const msgFenetre = h("p", { class: "msg", role: "alert" });
+    dialog.append(h("img", { class: "photo-grande", src: image, alt: "" }), msgFenetre,
+      h("div", { class: "row fenetre-actions" },
+        h("button", { class: "btn", type: "button", onclick: () => { fermer(); fichier.click(); } }, tr("compte.photo_changer")),
+        h("button", { class: "btn danger", type: "button", onclick: async () => {
+          try { await api(`/patients/${p.id}/photo`, { method: "DELETE" }); fermer(); route(); }
+          catch (e) { flash(msgFenetre, e.message, "err"); }
+        } }, tr("compte.photo_supprimer")),
+        h("button", { class: "btn ghost", type: "button", onclick: fermer }, tr("commun.fermer"))));
+    document.body.append(dialog);
+    dialog.showModal();
+  };
+  const bouton = h("button", { type: "button", class: "photo-patient", id: "photo-patient",
+    "aria-label": p.a_photo ? tr("patient.photo_voir") : tr("compte.photo_ajouter"),
+    onclick: () => (p.a_photo && image ? fenetre() : fichier.click()) },
+  pastille, h("span", { class: "photo-badge", "aria-hidden": "true" }, "📷"));
+  if (p.a_photo) {
+    api(`/patients/${p.id}/photo`).then((r) => {
+      image = r.photo;
+      pastille.replaceWith(h("img", { class: "avatar grand photo", src: image, alt: "" }));
+    }).catch(() => {}); // pas de photo affichée : les initiales suffisent
+  }
+  return [bouton, fichier];
+}
+
+// Historique des consultations et messages envoyés (17.3d) : un bouton chacun vers sa propre page.
+function liensFiche(p, messages) {
+  const lien = (cible, id, texte, n) => h("a", { class: "lien-fiche", id, href: `#/p/${p.id}/${cible}` },
+    h("span", {}, texte), h("span", { class: "compte" }, String(n)), h("span", { class: "fleche", "aria-hidden": "true" }, "›"));
+  return h("nav", { class: "liens-fiche" },
+    lien("historique", "voir-historique", tr("patient.historique"), p.consultations.length),
+    lien("messages", "voir-messages", tr("messages.titre"), messages.length));
+}
+
+const retourFiche = (id) => h("a", { class: "btn ghost small", href: "#/p/" + id }, tr("patient.retour_fiche"));
+
+function listeConsultations(p) {
+  const STATUTS = { validated: tr("statut.valide"), processing: tr("statut.analyse"), error: tr("statut.erreur"),
+    draft: tr("statut.brouillon") };
+  return p.consultations.length
+    ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {},
+        h("button", { onclick: () => { location.hash = "#/c/" + c.id; } },
+          h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(c.created_at)),
+            h("span", {}, c.motif ? isoler(c.motif) : c.en_direct ? tr("patient.a_reprendre")
+              : c.status === "processing" ? tr("patient.generation") : tr("accueil.sans_motif"))),
+          // Écoute en direct coupée (13.1c2) : ni « Analyse IA » ni « Erreur » ; elle attend une reprise.
+          h("span", { class: "tag " + (c.en_direct ? "processing" : c.status) },
+            c.en_direct ? tr("statut.interrompue") : STATUTS[c.status] || c.status)))))
+    : h("p", { class: "who" }, tr("patient.aucune_consultation"));
+}
+
+async function viewHistoriquePatient(main, id) {
+  const p = await api("/patients/" + id);
+  main.append(enTete(tr("patient.historique"), `${p.prenom} ${p.nom.toUpperCase()}`, retourFiche(id)),
+    h("section", { class: "panel" }, listeConsultations(p)));
+  return id;
+}
+
+async function viewMessagesPatient(main, id) {
+  const [p, messages] = await Promise.all([api("/patients/" + id), api(`/patients/${id}/messages`)]);
+  main.append(enTete(tr("messages.titre"), `${p.prenom} ${p.nom.toUpperCase()}`, retourFiche(id)),
+    messagesPatient(p, messages));
+  return id;
 }
 
 // Bandeau des allergies (lu en premier par le médecin). Les anciens dossiers avaient les allergies mêlées aux
@@ -1951,7 +2045,7 @@ const MOT_ALLERGIE = /allerg|alerg|аллерг|אלרג|حساسي/i;
 function bandeauAllergies(p) {
   if (p.allergies) return h("div", { class: "allergies", role: "note" }, tr("patient.allergies", { allergies: isoler(p.allergies) }));
   if (MOT_ALLERGIE.test(p.antecedents || "")) return h("div", { class: "note", role: "note" }, tr("patient.allergies_a_ranger"));
-  return h("div", { class: "who" }, tr("patient.allergies_inconnues"));
+  return null; // rien de noté : rien d'écrit (17.3f, plus de « non renseigné »)
 }
 
 // Documents et résultats (étape 11.10) : PDF reçus (bilans, radios, courriers), lus par l'IA puis relus, corrigés et
@@ -2075,8 +2169,9 @@ function messagesPatient(p, messages) {
   const STATUTS = { simule: tr("messages.statut_simule"), envoye: tr("messages.statut_envoye"),
     echec: tr("messages.statut_echec") };
   const CLASSES = { envoye: "validated", echec: "error" };
+  // Sa propre page depuis 17.3d (titre « Messages envoyés » en haut de la page).
   return h("section", { class: "panel" },
-    h("div", { class: "rdv-tete" }, h("h3", {}, tr("messages.titre")),
+    h("div", { class: "row" },
       h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreMessageResultats(p.id, {}, async () => route()) },
         tr("messages.prevenir"))),
     config.sms_simulation ? h("p", { class: "who" }, tr("messages.simulation")) : null,
@@ -2220,8 +2315,8 @@ function phraseConsentement() {
 }
 
 async function viewPatient(main, id) {
-  const [p, rdvs, docs, messages] = await Promise.all([api("/patients/" + id), api(avecFuseau(`/rdv/patient/${id}`)),
-    api(`/patients/${id}/documents`), api(`/patients/${id}/messages`)]);
+  const [p, docs, messages] = await Promise.all([api("/patients/" + id), api(`/patients/${id}/documents`),
+    api(`/patients/${id}/messages`)]);
   const msg = h("p", { class: "msg", role: "status" });
   const attendu = `${p.prenom} ${p.nom.toUpperCase()}`;
   const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210,
@@ -2343,25 +2438,17 @@ async function viewPatient(main, id) {
     }
   });
 
-  // En-tête de la fiche (étape 8.1) : identité, allergies et toutes les actions au même endroit ; en dessous, deux
-  // colonnes : la consultation (ce qu'on fait maintenant) à gauche, le dossier permanent à droite.
-  const sexe = { F: tr("sexe.femme"), M: tr("sexe.homme") }[p.sexe];
-  // Téléphone lisible (+33 6 12 34 56 78) ; ancien numéro sans indicatif (avant 11.5) : tel quel, signalé.
-  const telephone = p.telephone && (p.telephone_infos ? isoler(p.telephone_infos.affiche)
-    : tr("patient.tel_a_verifier", { numero: isoler(p.telephone) }));
-  const identite = [p.date_naissance && tr("patient.age_naissance", { age: age(p.date_naissance), date: fmtDay(p.date_naissance) }),
-    sexe, telephone, p.adresse && isoler(p.adresse)].filter(Boolean).join(" · ");
-  const STATUTS = { validated: tr("statut.valide"), processing: tr("statut.analyse"), error: tr("statut.erreur"),
-    draft: tr("statut.brouillon") };
+  // En-tête de la fiche (étape 8.1, rangé en 17.3) : photo, identité, allergies et toutes les actions au même endroit ;
+  // en dessous, deux colonnes : la consultation (ce qu'on fait maintenant) à gauche, le dossier permanent à droite.
   // Écoute en direct coupée (13.1c2) : « Reprendre », « Terminer » ou « Relancer », en tête de « Nouvelle consultation ».
   const bandeaux = await bandeauxDirect(p, panes.rec, finDirect);
 
   main.append(
     h("div", { class: "fiche-tete" },
-      h("span", { class: "avatar grand " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p)),
+      photoPatient(p, msg),
       h("div", { class: "fiche-id" },
         h("h1", {}, `${p.prenom} ${p.nom.toUpperCase()}`),
-        h("p", { class: "who" }, identite || tr("patient.identite_vide"))),
+        identitePatient(p)),
       h("div", { class: "row fiche-actions" },
         h("button", { class: "btn small", onclick: () => { location.hash = "#/edit/" + id; } }, tr("patient.modifier_dossier")),
         // Résumé médical à remettre au patient (étape 12.6) ; l'export complet (JSON) ira dans les Archives.
@@ -2374,24 +2461,14 @@ async function viewPatient(main, id) {
           try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }
           catch (e) { flash(msg, e.message, "err"); }
         } }, tr("commun.supprimer")))),
-    bandeauAllergies(p),
+    // Aucune allergie notée : rien (append() écrirait « null » pour un élément absent).
+    ...[bandeauAllergies(p)].filter(Boolean),
     h("div", { class: "fiche" },
       h("div", {},
         h("section", { class: "panel" }, h("h3", {}, tr("patient.nouvelle_consultation")),
           bandeaux, tabs, panes.rec, panes.manuel, consentBloc, ligneGo, msg),
-        h("section", { class: "panel" }, h("h3", {}, tr("patient.historique")),
-          p.consultations.length
-            ? h("ul", { class: "clist" }, p.consultations.map((c) => h("li", {},
-                h("button", { onclick: () => { location.hash = "#/c/" + c.id; } },
-                  h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(c.created_at)),
-                    h("span", {}, c.motif ? isoler(c.motif) : c.en_direct ? tr("patient.a_reprendre")
-                      : c.status === "processing" ? tr("patient.generation") : tr("accueil.sans_motif"))),
-                  // Écoute en direct coupée (13.1c2) : ni « Analyse IA » ni « Erreur » ; elle attend une reprise.
-                  h("span", { class: "tag " + (c.en_direct ? "processing" : c.status) },
-                    c.en_direct ? tr("statut.interrompue") : STATUTS[c.status] || c.status)))))
-            : h("p", { class: "who" }, tr("patient.aucune_consultation"))),
-        documentsPatient(p, docs), messagesPatient(p, messages)),
-      h("div", { class: "fiche-droite" }, rdvPatient(p, rdvs), resumeDossier(p))));
+        documentsPatient(p, docs)),
+      h("div", { class: "fiche-droite" }, liensFiche(p, messages), resumeDossier(p))));
   main.releaseMic = panes.rec.reset;
   show("rec");
   // « Démarrer la consultation » (depuis un rendez-vous) : on arrive sur le consentement, prêt à commencer. L'adresse
@@ -3636,7 +3713,9 @@ async function archivePatient(main, id) {
       tr("archives.retour")),
     h("div", { class: "fiche-tete" },
       h("span", { class: "avatar grand " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p)),
-      h("div", { class: "fiche-id" }, h("h1", {}, nom), h("p", { class: "who" }, identite.filter(Boolean).join(" · "))),
+      // Coordonnées, ת״ז et caisse : les mêmes lignes que sur la fiche (17.3), sous la date d'archivage.
+      h("div", { class: "fiche-id" }, h("h1", {}, nom), h("p", { class: "who" }, identite.filter(Boolean).join(" · ")),
+        identitePatient({ ...p, date_naissance: null, sexe: null })),
       h("div", { class: "row fiche-actions" },
         h("button", { class: "btn small", type: "button", id: "restaurer-patient", onclick: async () => {
           if (!confirm(tr("archives.restaurer_patient_confirmation", { patient: isoler(nom) }))) return;
@@ -3644,7 +3723,7 @@ async function archivePatient(main, id) {
           catch (e) { flash(msg, e.message, "err"); }
         } }, tr("archives.restaurer_patient")),
         boutonExport(p.id, msg))),
-    msg, bandeauAllergies(p),
+    msg, ...[bandeauAllergies(p)].filter(Boolean),
     h("div", { class: "fiche" },
       h("div", {},
         h("section", { class: "panel" }, h("h3", {}, tr("patient.historique")),

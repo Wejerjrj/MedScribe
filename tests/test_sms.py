@@ -191,5 +191,8 @@ def test_form_and_patient_page_have_the_messages_parts():
     debut = SOURCE.index("function formulairePatient(")
     formulaire = SOURCE[debut:SOURCE.index("\n}\n", debut)]
     assert 'type: "checkbox", id: "p-sms"' in formulaire and '"p-langue-messages"' in formulaire
-    debut = SOURCE.index("async function viewPatient(")
+    # Messages envoyés : leur propre page depuis 17.3d, un lien depuis la fiche.
+    debut = SOURCE.index("async function viewMessagesPatient(")
     assert "messagesPatient(" in SOURCE[debut:SOURCE.index("\n}\n", debut)]
+    debut = SOURCE.index("function liensFiche(")
+    assert '"messages"' in SOURCE[debut:SOURCE.index("\n}\n", debut)]

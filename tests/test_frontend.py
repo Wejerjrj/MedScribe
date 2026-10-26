@@ -193,7 +193,7 @@ def test_consent_is_a_short_sentence_below_the_recorder():
     source = (STATIC / "app.js").read_text(encoding="utf-8")
     debut = source.index("async function viewPatient(")
     corps = source[debut:source.index("\n}\n", debut)]
-    panneau = corps[corps.index('tr("patient.nouvelle_consultation")'):corps.index('tr("patient.historique")')]
+    panneau = corps[corps.index('tr("patient.nouvelle_consultation")'):corps.index("documentsPatient(p, docs)")]
     assert panneau.index("panes.manuel") < panneau.index("consentBloc") < panneau.index("ligneGo")
     assert 'consentBloc.hidden = key === "manuel"' in corps
     assert 'ligneGo.hidden = key === "manuel" || panes.rec.direct' in corps  # écoute en direct : pas de « Générer »
@@ -236,7 +236,7 @@ def test_phone_fields_ask_for_the_country():
     # Noms des pays dans la langue de l'interface, fournis par le navigateur depuis l'étape 11.7 (test_langues).
     assert "telephone_pays" in champ and '["IL", 972]' in source and '["FR", 33]' in source
     assert source.count('type: "tel"') == 1 and 'type: "tel"' in champ  # aucun numéro saisi sans son pays
-    debut = source.index("async function viewPatient(")
+    debut = source.index("function identitePatient(")  # en-tête de la fiche (17.3)
     fiche = source[debut:source.index("\n}\n", debut)]
     assert "telephone_infos" in fiche and 'tr("patient.tel_a_verifier"' in fiche
     assert "pays à vérifier" in FR_TEXTES["patient.tel_a_verifier"]
@@ -328,3 +328,29 @@ def test_live_notes_never_go_backwards():
     # Et ce qu'avait vu l'aperçu : fiche quittée pendant l'écoute puis « Reprendre » : les derniers paquets de l'ancien
     # enregistreur (détaché) portaient la note ; elle allait à son panneau invisible. Elle va au panneau affiché.
     assert "afficheurNotes.cid === e.cid" in source and "enr === e && !e.fin && r && r.notes" not in source
+
+
+def test_patient_page_is_tidy():
+    """Étape 17.3 (« fiche en désordre », « plein de lignes qui ne servent à rien ») : plus de bloc « rendez-vous »
+    (l'agenda suffit) ; historique et messages sur leur propre page ; photo dans l'en-tête ; une case vide ne
+    s'affiche pas (plus aucun « non renseigné ») ; une allergie, elle, reste en grand."""
+    source = (STATIC / "app.js").read_text(encoding="utf-8")
+
+    def corps(signature):
+        debut = source.index(signature)
+        return source[debut:source.index("\n}\n", debut)]
+
+    fiche = corps("async function viewPatient(")
+    assert "/rdv/patient/" not in fiche and "rdvPatient" not in source
+    assert "listeConsultations(" not in fiche and "messagesPatient(" not in fiche
+    assert "liensFiche(p, messages)" in fiche and "photoPatient(p, msg)" in fiche and "identitePatient(p)" in fiche
+    liens = corps("function liensFiche(")
+    assert '"historique"' in liens and '"messages"' in liens
+    routeur = corps("async function route(")
+    assert "viewHistoriquePatient(stage, +id)" in routeur and "viewMessagesPatient(stage, +id)" in routeur
+    assert "if (!cases.length) return null;" in corps("function resumeDossier(")
+    allergies = corps("function bandeauAllergies(")
+    assert "return null;" in allergies and 'class: "allergies"' in allergies
+    fr = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
+    # Sauf sur les PDF (« pdf.* ») : une ordonnance dit clairement qu'une date de naissance manque.
+    assert not [k for k, v in fr.items() if isinstance(v, str) and "non renseign" in v and not k.startswith("pdf.")]

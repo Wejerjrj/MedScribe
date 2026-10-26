@@ -233,3 +233,29 @@ def test_a_consultation_without_recording_is_restored(client, auth, patient, fak
     assert donnees(brut)["patients"][0]["consultations"][0]["source"] == "manuel"
     autre = make_doctor(client, "autre@example.com")
     assert envoyer(client, autre, brut).json()["consultations"] == 1
+
+
+def test_patient_photo_travels_with_the_export(client, auth, patient, fake_llm):
+    """Étape 17.3e : la photo du patient est dans l'export (donnees.json + photo.jpg du dossier) et revient à l'import,
+    ré-encodée (une image piégée glissée dans le fichier ne passe pas telle quelle)."""
+    from tests.test_photo import image
+
+    client.put(f"/api/patients/{patient['id']}/photo", files={"photo": ("p.png", image(), "image/png")}, headers=auth)
+    brut = export_zip(client, auth)
+    noms = zipfile.ZipFile(io.BytesIO(brut)).namelist()
+    assert any(n.startswith("patients/") and n.endswith("/photo.jpg") for n in noms)
+    d = donnees(brut)
+    assert base64.b64decode(d["patients"][0]["photo_base64"])[:3] == b"\xff\xd8\xff"
+    autre = make_doctor(client, "autre@example.com")
+    assert envoyer(client, autre, brut).json()["patients"] == 1
+    pid = client.get("/api/patients", headers=autre).json()[0]["id"]
+    assert client.get(f"/api/patients/{pid}", headers=autre).json()["a_photo"] is True
+    assert client.get(f"/api/patients/{pid}/photo", headers=autre).status_code == 200
+
+
+def test_a_broken_photo_skips_the_patient_and_says_why(client, auth, patient, fake_llm):
+    d = donnees(export_zip(client, auth))
+    d["patients"][0]["photo_base64"] = base64.b64encode(b"pas une image").decode()
+    autre = make_doctor(client, "autre@example.com")
+    a = envoyer(client, autre, zip_de(d), url=APERCU).json()
+    assert [i["raison"] for i in a["invalides"]] == ["photo_invalide"]

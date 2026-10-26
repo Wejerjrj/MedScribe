@@ -78,10 +78,11 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
 - [x] **17.2 Page de rendez-vous en calendrier** 🤖 Sonnet (fait le 27/10) : un mois (dimanche → samedi), jours libres en
   couleur, le premier choisi d'office, un clic montre ses heures ; flèches de mois limitées à la période ; « aujourd'hui »
   pris au jour du cabinet (API : `aujourdhui`, `dernier_jour`) ; 6 langues, hébreu de droite à gauche ; vu sur téléphone.
-- [ ] **17.3 Fiche du patient rangée** 🤖 Sonnet : (a) bloc « rendez-vous » retiré (l'agenda suffit) ; (b) en-tête (nom, âge,
-  ville…) remis en ordre ; (c) dossier médical rangé en cases claires ; (d) historique des consultations et messages
-  envoyés : un bouton chacun vers une page à part ; (e) **photo du patient** ; (f) plus de « non renseigné » : une case vide
-  ne s'affiche pas (une allergie, elle, se voit en grand).
+- [x] **17.3 Fiche du patient rangée** 🤖 Sonnet (fait le 27/10) : bloc « rendez-vous » retiré ; en-tête en 3 lignes courtes
+  (âge et sexe ; téléphone, e-mail, adresse avec « SMS ✓ » / « E-mails ✓ » si accord ; ת״ז et caisse) ; dossier médical en
+  cases ; historique et messages envoyés : un bouton chacun vers leur page ; **photo** (clic sur la pastille, recadrée,
+  chiffrée, isolée, journalisée, dans l'export / import) ; plus aucun « non renseigné » (ni allergies inconnues : à toi de
+  le dire si tu veux garder cette ligne). Aperçu : option `--largeurs 1440,390` (passe complète ~35 min).
 - [ ] **17.4 Consultation manuelle** 🤖 Sonnet : plus de question « pourquoi sans enregistrement » ; plus de mentions
   inutiles (« Consultation sans enregistrement, rédigée par le médecin », « Sans enregistrement ») ; **la même fiche** que
   pour un enregistrement, avec le plus de cases possible.

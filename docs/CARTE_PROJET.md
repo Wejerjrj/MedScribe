@@ -20,6 +20,10 @@ Ce que fait l'application, et où :
   recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export complet
   (JSON, bouton dans les Archives ; patient actif OU archivé : `get_patient_or_404(archive=None)`), résumé médical en
   PDF pour le patient (`GET /patients/{id}/resume-medical`, `pdf.render_resume`, titres dans la langue du patient, 12.6).
+  Photo du patient (17.3e) : `PUT|GET|DELETE /patients/{id}/photo` (`photos.normaliser`), `patients.photo` chiffrée et
+  différée, `a_photo` calculé en SQL ; dans l'export (`photo_base64` + `photo.jpg`) et ré-encodée à l'import. Fiche
+  (`viewPatient`, rangée en 17.3) : `photoPatient`, `identitePatient`, `resumeDossier` (cases), `liensFiche` →
+  pages `#/p/<id>/historique` (`viewHistoriquePatient`) et `#/p/<id>/messages` (`viewMessagesPatient`).
 - **Archives** (étape 12.13, `routers/archives.py`, `#/archives`, entrée par les Réglages) : patients partis et
   consultations archivées à part, tout en LECTURE seule sans désarchiver (dossier, consultations, PDF) ; restauration
   au choix (routes `restore` : un patient revient sans ses consultations archivées à part) ; couleurs

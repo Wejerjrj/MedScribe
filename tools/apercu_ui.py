@@ -8,6 +8,7 @@ la pilote avec Chrome (ou Edge) déjà installé, enregistre les captures (4 lar
 
 Usage (Playwright à installer une fois : pip install playwright ; pas besoin de télécharger de navigateur) :
     python -m tools.apercu_ui [dossier_de_sortie]     # par défaut : ./apercu_ui (ignoré par git)
+    python -m tools.apercu_ui --largeurs 1440,390     # seulement ces largeurs (plus rapide ; « sombre » = 1440 sombre)
 Code de sortie 1 s'il y a des anomalies.
 """
 
@@ -218,6 +219,22 @@ def _son_de_test(dossier: Path) -> Path:
     return chemin
 
 
+def _photo_de_test(dossier: Path) -> Path:
+    """Photo du patient de l'aperçu (17.3e) : un visage stylisé dessiné ici (aucune vraie personne)."""
+    from PIL import Image, ImageDraw
+
+    chemin = dossier / "photo_patient.png"
+    img = Image.new("RGB", (480, 360), "#9cc3d5")
+    d = ImageDraw.Draw(img)
+    d.ellipse((165, 60, 315, 230), fill="#e8b996")  # visage
+    d.ellipse((120, 230, 360, 460), fill="#3d5a80")  # épaules
+    d.ellipse((200, 120, 215, 135), fill="#333333")
+    d.ellipse((265, 120, 280, 135), fill="#333333")
+    d.arc((205, 150, 275, 195), 20, 160, fill="#8a4b3a", width=4)
+    img.save(chemin)
+    return chemin
+
+
 def _navigateur(p, son: Path):
     # Faux micro de Chrome : lit le fichier au lieu du vrai micro, et accepte l'autorisation tout seul.
     args = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
@@ -291,6 +308,31 @@ def _parcours(page, url: str):
         page.locator("#plist li button", has_text="דוגמה").first.evaluate("b => b.click()")
         page.wait_for_selector("text=Nouvelle consultation")
 
+    def historique():
+        """Étape 17.3d : l'historique des consultations a sa propre page (bouton sur la fiche)."""
+        page.locator("#voir-historique").click()
+        page.wait_for_selector(".page-head >> text=Historique des consultations")
+
+    def patient_historique():
+        historique()
+        page.wait_for_selector(".clist button")
+
+    def patient_photo():
+        """Étape 17.3e : photo du patient ajoutée depuis la pastille de l'en-tête (recadrée, chiffrée par le serveur)."""
+        page.go_back()
+        page.wait_for_selector("text=Nouvelle consultation")
+        page.locator("#photo-patient + input[type=file]").set_input_files(str(DEMO["photo"]))
+        page.wait_for_selector(".fiche-tete img.avatar.photo")
+
+    def patient_photo_fenetre():
+        page.locator("#photo-patient").click()
+        page.wait_for_selector("dialog.fenetre-photo img.photo-grande")
+
+    def patient_photo_fermee():
+        page.keyboard.press("Escape")
+        page.wait_for_selector("dialog.fenetre-photo", state="detached")
+        return "ignorer"
+
     def consentement():
         """Étape 11.2 : la phrase de consentement est sous « Démarrer l'enregistrement », le patient écrit son nom."""
         haut = page.locator("button", has_text="Démarrer l'enregistrement").first.bounding_box()
@@ -311,6 +353,7 @@ def _parcours(page, url: str):
     def consultation():
         page.go_back()
         page.wait_for_selector("text=Nouvelle consultation")
+        historique()
         page.locator(".clist button").first.evaluate("b => b.click()")
         page.wait_for_selector(".paper")
 
@@ -335,6 +378,7 @@ def _parcours(page, url: str):
         try:
             page.reload()
             patient()
+            historique()
             page.locator(".clist button:has(.tag.validated)").first.evaluate("b => b.click()")
             try:
                 page.wait_for_selector("#c-complements", timeout=10000)
@@ -381,11 +425,10 @@ def _parcours(page, url: str):
         if not page.is_checked("#p-email-accord"):
             page.check("#p-email-accord")
         page.locator("button", has_text="Enregistrer le dossier").click()
-        page.wait_for_selector("text=Acceptés depuis le")
         page.wait_for_selector("text=patient.exemple@example.com")
-        if page.locator("text=Acceptés depuis le").count() < 2:
-            raise RuntimeError("accord du patient aux e-mails absent de la fiche")
-        page.wait_for_selector("text=Mode simulation : aucun SMS")
+        # 17.3b : les accords sont une petite marque « ✓ » dans l'en-tête (date dans l'infobulle).
+        if page.locator(".fiche-tete .accord-ok").count() < 2:
+            raise RuntimeError("accord du patient aux SMS ou aux e-mails absent de la fiche")
 
     def rappel_sms():
         """Étape 11.12 : rendez-vous demain pour שירה דוגמה (SMS acceptés en hébreu à l'étape précédente) → passage
@@ -402,7 +445,8 @@ def _parcours(page, url: str):
         subprocess.run([sys.executable, "-c", RAPPELS, str(DEMO["decalage"].total_seconds())], cwd=RACINE,
                        env=DEMO["env"], check=True, capture_output=True)
         page.reload()
-        page.wait_for_selector("text=Messages envoyés")  # liste vide possible : le rappel n'y est pas
+        page.locator("#voir-messages").click()  # 17.3d : les messages ont leur propre page
+        page.wait_for_selector("text=Mode simulation : aucun SMS")  # liste vide possible : le rappel n'y est pas
         # Étape 12.2 : le rappel est parti en arrière-plan, mais n'est pas montré au médecin.
         if page.locator(".messages >> text=שלום שירה, תזכורת").count():
             raise RuntimeError("rappel de rendez-vous affiché sur la fiche")
@@ -411,6 +455,7 @@ def _parcours(page, url: str):
         """Étape 11.13 : « Prévenir de résultats » sur la fiche → examen, « À revoir », conseil → « Préparer le
         message » : aperçu du modèle rassurant (patiente en hébreu : la fenêtre le signale), modifiable."""
         patient()
+        page.locator("#voir-messages").click()  # 17.3d : sur la page des messages envoyés
         page.locator("button", has_text="Prévenir de résultats").click()
         page.fill("#res-examen", "בדיקת דם")
         page.check("#res-revoir")
@@ -448,6 +493,7 @@ def _parcours(page, url: str):
         """Étape 12.5 : consultation validée → « Modifier » → raison + diagnostic corrigé → « Enregistrer la
         modification » → « Modifiée le … » et l'historique (l'ancienne version reste lisible)."""
         patient()
+        historique()
         page.locator(".clist button:has(.tag.validated)").first.evaluate("b => b.click()")
         page.wait_for_selector("#c-modifier")
         page.locator("#c-modifier").click()
@@ -678,6 +724,7 @@ def _parcours(page, url: str):
         """Étape 12.13 : une consultation validée archivée depuis sa page → Réglages → « Entrer dans les archives » :
         espace marron clair, lecture seule, Jarvis caché, la consultation archivée listée."""
         patient()
+        historique()
         page.locator(".clist button:has(.tag.validated)").first.evaluate("b => b.click()")
         page.wait_for_selector("#c-modifier")
         origine = accent()
@@ -805,7 +852,7 @@ def _parcours(page, url: str):
         """Étape 11.8c : fiche patient en hébreu (identité, consultation, historique, dossier médical)."""
         page.locator("#plist li button", has_text="דוגמה").first.evaluate("b => b.click()")
         page.wait_for_selector("text=ביקור חדש")
-        page.wait_for_selector("text=היסטוריית ביקורים")
+        page.wait_for_selector("#voir-historique >> text=היסטוריית ביקורים")
         if page.locator("text=Démarrer l'enregistrement").count():
             raise RuntimeError("enregistreur resté en français sur la fiche en hébreu")
 
@@ -826,7 +873,8 @@ def _parcours(page, url: str):
     def consultation_hebreu():
         """Étape 11.8d : écran de consultation en hébreu (compte-rendu, ordonnance, contrôles de l'IA)."""
         page.locator("#plist li button", has_text="דוגמה").first.evaluate("b => b.click()")
-        page.wait_for_selector("text=היסטוריית ביקורים")
+        page.locator("#voir-historique").click()
+        page.wait_for_selector(".page-head >> text=היסטוריית ביקורים")
         page.locator(".clist button").first.click()
         page.wait_for_selector("text=בדיקות הבינה המלאכותית")
         page.wait_for_selector("h3.section >> text=מרשם")
@@ -1103,7 +1151,7 @@ def _parcours(page, url: str):
             page.locator("form button[type=submit]", has_text="Créer le patient").click()
         else:
             page.locator("#plist button", has_text="LEROY").first.evaluate("b => b.click()")
-        page.wait_for_selector(".rdv-patient-liste li:has-text('Première consultation')")
+        page.wait_for_selector(".fiche-id h1:has-text('LEROY')")  # 17.3a : le rendez-vous est dans l'agenda seulement
 
     etat = {}
 
@@ -1136,7 +1184,7 @@ def _parcours(page, url: str):
         """Clic sur « Confirmer » : la fiche affichée montre l'allergie retirée (vraie route PATCH)."""
         pid = etat["patient_confirmation"]
         page.locator(".jarvis-confirm button", has_text="Confirmer").last.click()
-        page.wait_for_selector("text=Allergies : non renseignées.")
+        page.wait_for_selector(".allergies", state="detached")  # 17.3f : plus aucune ligne « non renseignées »
         page.evaluate(f"""async () => fetch("/api/patients/{pid}/dossier", {{ method: "PATCH",
           headers: {{ Authorization: "Bearer " + sessionStorage.getItem("ms_token"), "Content-Type": "application/json" }},
           body: JSON.stringify({{ champ: "allergies", valeur: "פניצילין (פריחה בעור)" }}) }})""")  # remise en état
@@ -1503,7 +1551,9 @@ def _parcours(page, url: str):
         page.wait_for_selector(".jarvis-panel:not([hidden])")
 
     return [("connexion", connexion), ("accueil", accueil), ("menu_compte", menu_compte), ("menu", menu),
-            ("patient", patient), ("consentement", consentement), ("modifier", modifier),
+            ("patient", patient), ("patient_historique", patient_historique), ("patient_photo", patient_photo),
+            ("patient_photo_fenetre", patient_photo_fenetre), ("patient_photo_fermee", patient_photo_fermee),
+            ("consentement", consentement), ("modifier", modifier),
             ("consultation", consultation), ("ancien_serveur", ancien_serveur),
             ("apres_ancien_serveur", apres_ancien_serveur), ("telephone_pays", telephone_pays), ("sms_accord", sms_accord),
             ("rappel_sms", rappel_sms), ("manuel", manuel), ("manuel_consultation", manuel_consultation),
@@ -1576,7 +1626,14 @@ def _anomalies(page, erreurs: list[str]) -> list[str]:
 def main() -> int:
     from playwright.sync_api import sync_playwright
 
-    sortie = Path(sys.argv[1] if len(sys.argv) > 1 else RACINE / "apercu_ui")
+    args = sys.argv[1:]
+    affichages = AFFICHAGES
+    if "--largeurs" in args:  # 17.3 : une passe complète prend ~35 min ; pour vérifier un écran, 2 largeurs suffisent
+        i = args.index("--largeurs")
+        voulues = args[i + 1].split(",")
+        affichages = tuple(a for a in AFFICHAGES if (f"{a[0]}" if a[1] == "light" else "sombre") in voulues)
+        del args[i:i + 2]
+    sortie = Path(args[0] if args else RACINE / "apercu_ui")
     sortie.mkdir(parents=True, exist_ok=True)
     reel = datetime.now()
     decalage = reel.replace(hour=HEURE_DEMO, minute=0, second=0, microsecond=0) - reel
@@ -1586,8 +1643,9 @@ def main() -> int:
         serveur, url = _demarrer_demo(Path(tmp), decalage)
         try:
             with sync_playwright() as p:
+                DEMO["photo"] = _photo_de_test(Path(tmp))
                 navigateur = _navigateur(p, _son_de_test(Path(tmp)))
-                for largeur, theme in AFFICHAGES:
+                for largeur, theme in affichages:
                     # Navigateur en français : l'écran de connexion suit la langue du navigateur (étape 11.7).
                     page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800},
                                                color_scheme=theme, locale="fr-FR")

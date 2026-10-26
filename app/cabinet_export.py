@@ -77,6 +77,8 @@ def dossier_complet(p: Patient) -> dict:
                           mode="json", include={"statut", "valide_le", "analyse", "alertes"})
                          if f.categorie == "document" else {}),
                       "contenu_base64": base64.b64encode(f.contenu).decode()} for f in p.fichiers],
+        # Photo de la fiche (17.3e), JPEG déjà ré-encodé.
+        **({"photo_base64": base64.b64encode(p.photo).decode()} if p.photo else {}),
     }
 
 
@@ -127,6 +129,8 @@ def fabriquer_zip(db: Session, doctor: Doctor):
                     continue
                 for kind, nom in (("cr", "compte_rendu"), ("ordonnance", "ordonnance")):
                     z.writestr(f"{dossier}/consultation_{c.id}_{nom}.pdf", render_pdf(kind, doctor, p, c))
+            if p.photo:
+                z.writestr(f"{dossier}/photo.jpg", p.photo)
             for f in p.fichiers:
                 z.writestr(f"{dossier}/fichier_{f.id}_{sur(f.nom.rsplit('.', 1)[0], 'fichier')}"
                            f"{_extension(f.type_mime)}", f.contenu)

@@ -207,5 +207,6 @@ def test_patient_form_has_the_email_and_its_agreement():
     assert "email_accepte: emailAccord.checked" in SOURCE
     for fichier in LANGUES.glob("*.json"):
         textes = json.loads(fichier.read_text(encoding="utf-8"))
-        for cle in ("dossier.email", "dossier.email_accepte", "dossier.email_oui", "dossier.email_non"):
+        # « dossier.email_non » retiré en 17.3 : un accord absent n'est plus écrit sur la fiche.
+        for cle in ("dossier.email", "dossier.email_accepte", "dossier.email_oui"):
             assert textes.get(cle), f"{cle} manque dans {fichier.name}"

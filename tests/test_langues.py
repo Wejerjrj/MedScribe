@@ -190,7 +190,8 @@ ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function r
                    "function afficherBandeau(",
                    "function libelleJour(", "function dansCombien(", "function panneauTaches(", "async function viewAccueil(",
                    "function fenetreRdv(", "async function viewAgenda(",
-                   "function formulairePatient(", "function rdvPatient(", "function resumeDossier(",
+                   "function formulairePatient(", "function identitePatient(", "function resumeDossier(",
+                   "function photoPatient(", "function liensFiche(", "function listeConsultations(",
                    "function bandeauAllergies(", "async function viewPatient(", "function recorderPane(",
                    "function listField(", "function medsField(", "function complementsField(", "async function viewConsultation(",
                    "function profilPanel(", "function panneauArchives(", "async function viewArchives(", "async function archivePatient(",
@@ -386,8 +387,11 @@ def test_typed_text_keeps_its_own_direction():
     (vu sur les captures : « +972 54-412-3456 » affiché « 54-412-3456 972+ », « 1 rue... » devenu « rue... 1 »)."""
     assert 'const isoler = (texte) => "\\u2068" + texte + "\\u2069";' in SOURCE
     fiche = corps_de("async function viewPatient(")
-    assert "isoler(p.telephone_infos.affiche)" in fiche and "isoler(p.adresse)" in fiche and "isoler(c.motif)" in fiche
-    assert 'h("dd", {}, isoler(v))' in corps_de("function resumeDossier(")
+    identite = corps_de("function identitePatient(")  # en-tête de la fiche, rangé en 17.3
+    assert "isoler(p.telephone_infos.affiche)" in identite and "isoler(p.adresse)" in identite
+    assert "isoler(p.email)" in identite and "isoler(p.numero_identite)" in identite
+    assert "isoler(c.motif)" in corps_de("function listeConsultations(")
+    assert 'h("p", {}, isoler(valeur))' in corps_de("function resumeDossier(")
     assert "isoler(p.allergies)" in corps_de("function bandeauAllergies(")
     for signature in ("async function viewAccueil(", "async function viewAgenda("):
         assert "isoler(r.patient)" in corps_de(signature) and "isoler(r.motif)" in corps_de(signature), signature

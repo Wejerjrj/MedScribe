@@ -13,7 +13,7 @@ from sqlalchemy import (
     false,
     true,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText, empreinte_email
 from app.database import Base
@@ -128,6 +128,10 @@ class Patient(Base):
     email_empreinte: Mapped[str | None] = mapped_column(String(64), index=True)
     email_accepte: Mapped[bool] = mapped_column(default=False, server_default=false())
     email_accepte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Photo (17.3e) : JPEG 256 px ré-encodé par app/photos.py puis chiffré ; chargée seulement quand on la demande
+    # (liste des patients, recherche : jamais lue), `a_photo` se calcule en SQL sans la lire.
+    photo: Mapped[bytes | None] = mapped_column(EncryptedBytes, deferred=True)
+    a_photo: Mapped[bool] = column_property(photo.isnot(None))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Conservation du dossier médical : un patient avec des consultations validées est archivé, jamais effacé.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

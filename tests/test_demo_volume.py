@@ -66,3 +66,20 @@ def test_rich_demo_is_plausible(cabinet):  # noqa: F811
         doc = db.scalar(select(Doctor))
         jours = {c.recu_le.date() for c in db.scalars(select(Courriel).where(Courriel.doctor_id == doc.id))}
         assert len(jours) >= 5
+
+
+def test_rich_demo_phones_exist_and_some_emails_carry_a_pdf(cabinet):  # noqa: F811
+    """Défauts trouvés par l'essai complet (18.3) : 14 portables tirés au hasard dans des tranches qui n'existent pas en
+    Israël (fiche « numéro à vérifier ») ; aucun e-mail avec pièce jointe (rien pour essayer « documents reçus »)."""
+    from app import telephones
+    from app.models import PieceJointeCourriel
+
+    with SessionLocal() as db:
+        avant = {p.id for p in db.scalars(select(Patient))}
+        demo_volume.remplir_volume(db)
+        ajoutes = [p for p in db.scalars(select(Patient)) if p.id not in avant]
+        assert ajoutes and all(telephones.decrire(p.telephone) for p in ajoutes), \
+            [p.telephone for p in ajoutes if not telephones.decrire(p.telephone)]
+        pieces = list(db.scalars(select(PieceJointeCourriel)))
+        assert len(pieces) >= 2 and all(x.contenu[:4] == b"%PDF" for x in pieces)
+        assert all(x.courriel.patient_id for x in pieces)  # rattachés : « vers les documents reçus » possible

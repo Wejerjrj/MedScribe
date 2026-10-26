@@ -7,6 +7,7 @@ ligne, des tâches, des SMS de résultats, une boîte e-mail pleine, des patient
 la même démo à chaque fois. Les tests et l'aperçu gardent la démo de base (petite, rapide, comptée exactement).
 """
 
+import base64
 import random
 from datetime import UTC, datetime, time, timedelta
 from io import BytesIO
@@ -14,10 +15,10 @@ from io import BytesIO
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import courriels, photos, prise_rdv, resultats, sms
+from app import courriels, photos, prise_rdv, resultats, sms, telephones
 from app.config import FUSEAU, get_settings
 from app.demo import DEMO_EMAIL
-from app.demo_cabinet import _consultation
+from app.demo_cabinet import _consultation, _pdf
 from app.demo_cabinet_il import JOURS_FERMES
 from app.models import AdresseMessagerie, Courriel, Doctor, Patient, RendezVous, Tache
 
@@ -115,6 +116,22 @@ def _tz(alea: random.Random) -> str:
     return "".join(map(str, debut)) + str((10 - total % 10) % 10)
 
 
+def _telephone(tire: str, alea: random.Random) -> str:
+    """Portable tiré au hasard, gardé seulement s'il existe en Israël (18.3 : des tranches comme 054-1… ne sont pas
+    attribuées, la fiche disait « numéro à vérifier ») ; sinon retiré avec `alea`, à part, pour ne rien changer au
+    reste de la démo."""
+    while not telephones.decrire(tire):
+        tire = f"+9725{alea.choice('02348')}{alea.randint(1000000, 9999999)}"
+    return tire
+
+
+# Bilans joints à deux e-mails de patients (18.3 : rien pour essayer « vers les documents reçus » sinon).
+BILANS = [["Tel Aviv Medical Lab - Complete Blood Count", "Hemoglobin 13.1 g/dL (12.0 - 16.0)",
+           "WBC 7.2 K/uL (4.0 - 10.0)", "Platelets 251 K/uL (150 - 400)"],
+          ["Tel Aviv Medical Lab - Lipid profile", "LDL cholesterol 142 mg/dL (< 130)", "HDL cholesterol 48 mg/dL (> 40)",
+           "Triglycerides 160 mg/dL (< 150)"]]
+
+
 def _photo(alea: random.Random) -> bytes:
     """Portrait DESSINÉ (formes simples, couleurs variées) : jamais la photo d'une vraie personne."""
     from PIL import Image, ImageDraw
@@ -142,6 +159,7 @@ def remplir_volume(db: Session) -> bool:
     if doc is None or db.scalar(select(AdresseMessagerie).where(AdresseMessagerie.alias == ALIAS)) is not None:
         return False
     alea = random.Random(2026)
+    alea_tel = random.Random(183)  # à part : les autres tirages de la démo restent les mêmes
     from app.routers import agenda
 
     maintenant = agenda.maintenant(FUSEAU)
@@ -170,7 +188,7 @@ def remplir_volume(db: Session) -> bool:
         premiere = alea.randint(60, 540)
         p = Patient(doctor_id=doc.id, nom=nom, prenom=prenom, sexe=sexe,
                     date_naissance=(maintenant - timedelta(days=age * 365 + alea.randint(0, 364))).date(),
-                    telephone=f"+9725{alea.choice('02348')}{alea.randint(1000000, 9999999)}",
+                    telephone=_telephone(f"+9725{alea.choice('02348')}{alea.randint(1000000, 9999999)}", alea_tel),
                     adresse=f"רחוב {alea.choice(RUES)} {alea.randint(1, 140)}, {alea.choice(VILLES)}",
                     numero_identite=tz, caisse_maladie=alea.choice(CAISSES),
                     allergies=alea.choice(ALLERGIES) if alea.random() < 0.25 else None,
@@ -258,12 +276,16 @@ def remplir_volume(db: Session) -> bool:
     a = f"{adresse.alias}@{get_settings().messagerie_domaine}"
     ok = {"spf": "PASS", "dkim": "PASS", "dmarc": "PASS", "spam": "PASS", "virus": "PASS"}
     avec_email = [p for p in actifs if p.email]
+    bilans = iter(BILANS)
     for n, (sujet, texte) in enumerate(COURRIELS * 2):
         p = avec_email[n % len(avec_email)]
+        bilan = next(bilans, None) if sujet == "תוצאות בדיקות דם" else None
+        pieces = [{"nom": "בדיקות_דם.pdf", "type_mime": "application/pdf",
+                   "contenu_base64": base64.b64encode(_pdf(bilan)).decode()}] if bilan else []
         courriels.recevoir(db, courriels.CourrielEntrant.model_validate({
             "message_id": f"<demo-riche-{n}@example.co.il>", "destinataires": [a], "expediteur": p.email,
             "expediteur_nom": f"{p.prenom} {p.nom}", "sujet": sujet, "texte": texte, "verdicts": ok,
-            "pieces_jointes": []}))
+            "pieces_jointes": pieces}))
     for n, (nom, de, sujet, texte) in enumerate(COLLEGUES):
         courriels.recevoir(db, courriels.CourrielEntrant.model_validate({
             "message_id": f"<demo-riche-collegue-{n}@example.co.il>", "destinataires": [a], "expediteur": de,

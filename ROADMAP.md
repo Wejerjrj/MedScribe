@@ -20,6 +20,9 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 « Méthode de travail »).
 
 ## 🌙 Nuit de la phase 18 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
+- 18.4 : `docs/BUSINESS.md` supprimé (ancien, marché français ; il reste dans l'historique git). 3 vieux serveurs de démo
+  (ports 8001 du 25/10, 8002, 8003) tournent encore avec l'ANCIEN code : le système m'a refusé de les arrêter → ✋ ferme
+  leurs fenêtres (ou redémarre le PC) ; ta démo de cette nuit est sur un port neuf (voir le résumé).
 - 18.3 : essai avec l'IA **simulée** (gratuit), puis ton accord des 0,10 $ utilisé pour 3 messages à Jarvis + 1 compte-rendu
   sur **Haiku** (le moins cher) : **≈ 0,004 $ dépensés** ; les 14 améliorations ne sont PAS commencées (à toi de choisir).
 
@@ -58,43 +61,11 @@ Ordre conseillé : 17.1 d'abord (tu as besoin des prix pour décider), puis les 
 direct de l'IA) ; **tu l'invites** (lien par SMS ou e-mail, code SMS à la connexion) ; son Jarvis explique **tout son
 dossier, sans avis médical** (« demandez à votre médecin ») ; consultation manuelle : **plus de question ni de PDF**.
 
-- [x] **17.1 Tous les prix avant de s'engager** 🤖 Sonnet (fait le 27/10 ; `docs/couts_fr.md` ; constat : à 349 ₪ l'IA Opus + les serveurs coûtent plus que le prix, décision du propriétaire en attente ; avocat, assurance, SMS israéliens, test d'intrusion israélien : pas de prix public, devis à demander) : domaine, e-mails (Amazon SES, Brevo),
-  SMS (Brevo, Twilio, fournisseurs israéliens), hébergeur en Israël, avocat vie privée / santé, test d'intrusion, assurance
-  cyber, carte graphique (phase 15), API de l'IA ; prix mensuel pour 1, 10 et 50 médecins ; sources datées.
-  → `docs/couts_fr.md`.
+- [x] **17.1 à 17.8 faites** (prix `docs/couts_fr.md`, calendrier de rendez-vous, fiche rangée avec photo, consultation
+  manuelle simplifiée, enregistrement continu, date de l'accueil, petites lignes allégées, Jarvis qui lit la
+  transcription ; détail mot pour mot : `ROADMAP_archive.md`). ✋ 17.5 à essayer avec ton vrai micro.
 - [ ] ⏸ **17.1b Décider du prix de vente et du modèle d'IA** (reportée : le propriétaire ne lance pas la vente pour l'instant, 27/10) 🤖 Opus (avec toi, d'après `docs/couts_fr.md` §6) : prix mensuel,
   forfait de consultations, Sonnet pour les notes en direct (à remesurer), SMS en option.
-- [x] **17.2 Page de rendez-vous en calendrier** 🤖 Sonnet (fait le 27/10) : un mois (dimanche → samedi), jours libres en
-  couleur, le premier choisi d'office, un clic montre ses heures ; flèches de mois limitées à la période ; « aujourd'hui »
-  pris au jour du cabinet (API : `aujourdhui`, `dernier_jour`) ; 6 langues, hébreu de droite à gauche ; vu sur téléphone.
-- [x] **17.3 Fiche du patient rangée** 🤖 Sonnet (fait le 27/10) : bloc « rendez-vous » retiré ; en-tête en 3 lignes courtes
-  (âge et sexe ; téléphone, e-mail, adresse avec « SMS ✓ » / « E-mails ✓ » si accord ; ת״ז et caisse) ; dossier médical en
-  cases ; historique et messages envoyés : un bouton chacun vers leur page ; **photo** (clic sur la pastille, recadrée,
-  chiffrée, isolée, journalisée, dans l'export / import) ; plus aucun « non renseigné » (ni allergies inconnues : à toi de
-  le dire si tu veux garder cette ligne). Aperçu : option `--largeurs 1440,390` (passe complète ~35 min).
-- [x] **17.4 Consultation manuelle** 🤖 Sonnet (fait le 27/10) : l'onglet « Manuel » n'a plus qu'un bouton « Commencer la
-  consultation » ; plus de question « pourquoi », plus de PDF de la raison (code et textes retirés ; les anciens PDF restent
-  lisibles dans les archives) ; plus de « Consultation sans enregistrement… » ni de colonne « contrôles de l'IA » ; toutes
-  les cases d'une consultation enregistrée (examen clinique, mesures du jour comprises). Un ancien écran resté ouvert marche encore.
-- [x] **17.5 Enregistrement continu dans tout le site** 🤖 Opus (fait le 27/10) : changer de page ne coupe plus l'écoute
-  (le même enregistreur reste vivant) ; barre en haut de toutes les pages (patient, durée, alerte ; « Revenir à la fiche »,
-  « Terminer ») puis « rédaction… » et « prêt — Ouvrir » ; la fiche rouverte reprend l'enregistrement en cours ; un seul
-  enregistrement à la fois (le suivant peut commencer pendant la rédaction du précédent) ; la fermeture de l'onglet garde
-  l'ancien filet (« Rien n'est perdu — Reprendre »). Vérifié avec le faux micro de Chrome. ✋ À essayer avec ton vrai micro.
-  Limite : Safari (pas de webm) garde l'ancien mode.
-- [x] **17.6 Date de l'accueil** 🤖 Sonnet (fait le 27/10) : vignette de calendrier à droite de « Bonjour » (jour de la
-  semaine sur un bandeau de la couleur du site, grand chiffre du jour, mois et année) ; sous le titre sur téléphone.
-- [x] **17.7 Tour complet du site : les petites lignes inutiles** 🤖 Sonnet (fait le 27/10) : liste de 61 lignes
-  (`docs/petites_lignes_fr.md`) ; ta réponse « fais tes recommandations » → 12 enlevées, 26 raccourcies, 23 gardées (dont
-  toutes celles de sécurité ou de droit), dans les 6 langues.
-- [x] **17.8 Jarvis du médecin sait-il vraiment tout ?** 🤖 Opus (fait le 27/10) : il lisait déjà le dossier, les
-  consultations validées et leurs compléments, les documents validés, les rendez-vous, les tâches et la messagerie. **Trous
-  comblés** : (1) nouvel outil `lire_consultation` = une consultation en entier, **transcription mot pour mot** (ou notes
-  d'une consultation manuelle), lecture seule, isolée, journalisée, 40 000 caractères au plus, brouillon signalé « non
-  validé » ; (2) les **recommandations** dans ses résumés ; (3) les **SMS envoyés** au patient dans « résume-moi ». Fermés
-  exprès : les archives (Zikaron, 12.13) et le contenu des documents « à relire ». Éval `transcription-mot-pour-mot`
-  (27/10, ton accord, budget 0,18 $) : **Haiku 1/1 (0,002 $), Opus 1/1 (0,086 $)** → ≈ 0,09 $ ; réponse relue : phrase citée
-  mot pour mot avec la date, et Jarvis signale que « 39,5 le soir » n'est que dans la transcription.
 - [ ] **17.9 Espace patient (« côté client »)** 🤖 Opus : compte du patient, tout son dossier, son Jarvis qui ne connaît
   que lui, bouton « demander une modification » → message au médecin. **À détailler avec toi** (questions du 27/10) et
   ✋ avec l'avocat (loi sur les droits du patient, IA face au patient) avant de coder.
@@ -112,23 +83,19 @@ produit soit le meilleur au monde » ; « vérifie qu'aucun dossier n'a de fichi
 même la ROADMAP » ; « une architecture exemplaire pour qu'un vrai software engineer soit bluffé ».
 Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo pour que la vidéo montre le produit final) :
 
-- [x] **18.1 Dossier de lancement, tout au même endroit** 🤖 Opus (fait le 27/10 ; manque relevé : rien pour encaisser
-  les abonnements, ajouté aux décisions) : `docs/lancement_fr.md` = le guide du jour où tu décides
-  de vendre : décisions à prendre, personnes à consulter et leurs questions, achats dans l'ordre avec mon conseil et le prix,
-  ce que je fais ensuite techniquement, budget total (une fois / par mois). Il renvoie aux études détaillées (coûts, hébergement,
-  messagerie, test d'intrusion, carte des données).
-- [x] **18.2 Démo riche en hébreu** 🤖 Sonnet (fait le 27/10 : `app/demo_volume.py`, `python -m tools.demo --riche`, tes deux
-  raccourcis « Lancer / Remettre la démo » l'utilisent ; 63 patients, ~250 consultations, agenda de 5 semaines, 20 e-mails, photos dessinées) : beaucoup de patients, de consultations sur des mois, documents, messages,
-  e-mails, tâches, rendez-vous, archives, page de rendez-vous allumée, photos ; compte en hébreu ; je te donne le lien et les
-  identifiants (sur ton ordinateur : http://localhost:8001).
+- [x] **18.1 Dossier de lancement** (`docs/lancement_fr.md`) et **18.2 Démo riche en hébreu** (`app/demo_volume.py`,
+  `python -m tools.demo --riche`, tes raccourcis « Lancer / Remettre la démo ») : faites (détail : archive).
 - [x] **18.3 Test complet de A à Z + liste d'améliorations** 🤖 Opus (fait la nuit du 26/10 ; compte rendu :
   **`docs/essai_complet_fr.md`**) : robot navigateur sur la démo riche en hébreu (526 pages × 2 largeurs : 0 erreur ;
   48 parcours du médecin : tous marchent), 2 068 patients, vrai Whisper (4 % d'erreurs), vraie IA sur Haiku (≈ 0,004 $).
   4 défauts corrigés : 18.3a menu limité à 100 patients, 18.3b « acamol » refusé à la main, 18.3c téléphones faux et pas
   de pièce jointe dans la démo riche, 18.3d nom coupé dans les tâches. **14 améliorations classées** au §4 du compte rendu
   (renouveler l'ordonnance, médicaments fréquents, rôle secrétaire ✋, export en arrière-plan…) : ✋ à toi de choisir.
-- [ ] **18.4 Nettoyage : rien qui ne serve à rien** 🤖 Opus (= 12.16 b) : fichiers, code mort, textes de langue, CSS, scripts,
-  dépendances, documents périmés, ROADMAP ; preuve qu'une chose est inutile avant de l'enlever.
+- [x] **18.4 Nettoyage : rien qui ne serve à rien** 🤖 Opus (fait la nuit du 26/10) : `vulture` + recherche de chaque nom dans
+  tout le projet : presque rien de mort (une constante, une règle CSS `.empty` sans élément depuis 8.1, `consultation_id: 0`
+  envoyé par le chat) ; `requests` retiré des dépendances (aucun import, aucune bibliothèque n'en dépend) ;
+  `docs/BUSINESS.md` (marché français, remplacé par `lancement_fr.md`) supprimé ; README et carte du projet corrigés ;
+  `evals/zikaron_results.json` plus suivi par git (comme les autres résultats) ; ROADMAP ramenée à ~25 Ko.
 - [ ] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f) : inventaire et plan écrit d'abord, puis par
   sous-étapes : découpage de `app.js` et de `llm.py`, doublons, performance mesurée, tests et outillage ; aucun changement
   de comportement (suite complète et aperçu verts à chaque sous-étape).
@@ -201,22 +168,7 @@ Faite sauf les deux étapes ci-dessous (détail des étapes faites : `ROADMAP_ar
   vente ») : aucune mise à jour étape par étape ; en 12.15e, TOUT ce qui a changé depuis 12.15 est décrit en une
   fois (écoute en direct d'1 h, examen clinique, Israël seulement, sécurité de la phase 14…), `tools.presentation`
   et ses tests réparés s'ils ont cassé entre-temps.
-- [ ] **12.16 Revue complète du projet par un œil d'ingénieur logiciel** 🤖 Opus (demande du propriétaire, 18/10/2026 :
-  « repasser le projet entier et faire en sorte qu'il possède une architecture solide et parfaite, qu'aucun fichier ou
-  fonction ne soit en trop, qu'aucune chose n'ait un algorithme lent ou un algorithme qui pompe l'espace… je veux que
-  mon projet soit parfait pour la vue d'un software engineer »). À découper en sous-étapes au moment de la faire
-  (un module ou un thème par étape, chacune avec ses tests et son commit) : (a) **inventaire** : carte des modules,
-  dépendances entre eux, taille des fichiers (`app.js` ~165 Ko, `llm.py`) → plan de découpage écrit dans la ROADMAP
-  avant de toucher au code ; (b) **code mort** : fichiers, fonctions, routes, textes de langue, CSS, scripts et
-  dépendances de `requirements*.txt` que plus rien n'utilise (outil `vulture` + vérification à la main) ;
-  (c) **doublons** : logique répétée entre routeurs, entre PDF, entre `app.js` et le serveur → une seule fonction ;
-  (d) **performance** : requêtes SQL en boucle (N+1), index manquants, listes de médicaments relues ou parcourues en
-  entier à chaque appel, fichiers / PDF / audio chargés entièrement en mémoire, regex recompilées, mesurées avant et
-  après (chiffres dans la note) ; (e) **architecture** : découpage des très gros fichiers (`app.js`, `llm.py`) en
-  modules clairs, responsabilités nettes (routeurs minces, logique métier à part), nommage cohérent ; (f) **tests et
-  outillage** : tests en double ou trop lents (la suite prend ~14 min), couverture, `ruff` plus strict, typage
-  (`mypy`) si utile. Règle : **aucun changement de comportement** (la suite complète et l'aperçu doivent rester verts
-  à chaque sous-étape), Jarvis et le cache de prompt intacts, rien de supprimé sans preuve qu'il est inutilisé.
+- [ ] **12.16 Revue complète** → découpée en **18.4** (nettoyage) et **18.5** (architecture) ; texte d'origine : archive.
 
 ## Phase 13 — Israël seulement, langues, consultations d'une heure (terminée le 21/10/2026)
 

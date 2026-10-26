@@ -152,8 +152,8 @@ PROVENANCES = {"Israël": "une marque retirée du registre israélien (elle n'es
                "France": "un médicament vendu en France"}
 
 
-# Marques hébraïques du registre → leur forme latine (étape 13.1f3b, `python -m app.data.maj_israel`).
-FICHIER_MARQUES = os.path.join(DOSSIER_DATA, "medicaments_il_marques.txt")
+# Marques hébraïques du registre → leur forme latine (étape 13.1f3b, `python -m app.data.maj_israel`) : fichier
+# medicaments_il_marques.txt, lu par `marques_hebreu` (la plus récente des listes, comme le registre).
 MARQUE_MIN = 5  # lettres : « שלוש » (trois), « טבע », « אלה » sont des mots courants qui commencent aussi des marques
 _LIAISON = "ובהלמשכ"  # lettres collées devant un mot hébreu (« ופרומניקס » = « et Promnix »), comme llm
 _marques: dict[str, str] | None = None

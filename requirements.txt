@@ -1,6 +1,5 @@
 # IA locale (Whisper) + API Anthropic
 faster-whisper==1.0.3
-requests==2.34.2
 anthropic==1.13.0
 
 # Backend FastAPI
@@ -10,7 +9,7 @@ sqlalchemy==2.0.54
 alembic==1.20.0
 pydantic==2.14.1
 pydantic-settings==2.15.0
-tzdata==2026.5  # fuseau Europe/Paris (date du jour dans les documents), absent des images Docker « slim »
+tzdata==2026.5  # fuseau Asia/Jerusalem (agenda, date des PDF), absent des images Docker « slim »
 python-multipart==0.0.32
 
 # Sécurité & PDF

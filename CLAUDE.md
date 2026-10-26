@@ -32,7 +32,8 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 - `app/routers/medicaments.py` : **le registre israélien est la seule base** (étape 13.5a, `REGISTRE`) :
   `app/data/medicaments_il.txt` (~11 000 noms : marques anglaises et hébraïques + substances actives du registre du
   ministère de la Santé, `python -m app.data.maj_israel`) ; ne jamais l'éditer à la main. Autocomplétion et
-  `est_medicament_valide(nom)` : alertes du brouillon (`check_grounding(ex)`), outils de Jarvis, pour TOUS les
+  `est_medicament_valide(nom)` : alertes du brouillon (`check_grounding(ex)`), outils de Jarvis, ajout à la main dans
+  l'ordonnance (`GET /api/medicaments/verifier`, 18.3b), pour TOUS les
   comptes (plus de paramètre `pays`). `ETRANGERES` = listes d'autres pays seulement RECONNUES, jamais proposées ni
   acceptées : `app/data/marques_francaises.txt` = BDPM figée le 18/10/2026 (choix du propriétaire, plus de mise à
   jour ni d'autocomplétion) → `marque_etrangere(nom)` (« Doliprane » → Jarvis propose « Paracetamol »). Avant

@@ -4195,11 +4195,9 @@ function initJarvis() {
     msgBox.append(loading);
     msgBox.scrollTop = msgBox.scrollHeight;
 
-    // Payload de transition (le consultation_id=0 évite un crash backend temporaire)
-    const payload = { 
-      consultation_id: 0, 
-      patient_id: activePatient || null, // ✨ On envoie le bon ID au bon endroit
-      message: text, 
+    const payload = {
+      patient_id: activePatient || null, // dossier affiché (fiche ou consultation) : le serveur vérifie qu'il est à ce médecin
+      message: text,
       history: currentHistory,
       image: currentImageBase64,
       fuseau: FUSEAU_APPAREIL, // date du jour et heures des rendez-vous dans le fuseau de l'appareil

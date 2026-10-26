@@ -2,7 +2,7 @@
 
 Ne pas lire en entier : y chercher (grep) le module ou l'écran concerné.
 
-## Carte du projet (à jour le 14/10/2026 : phases 0 à 10 faites sauf 0.2, 5.2 à mesurer, 6.2, 6.3d)
+## Carte du projet (complétée à chaque étape ; revue entière en 18.4, le 26/10/2026)
 Ce que fait l'application, et où :
 - **Clés et journaux** (étape 14.3f) : `crypto.py` (clé actuelle `ENCRYPTION_KEY` + anciennes `ENCRYPTION_OLD_KEYS`,
   MultiFernet), `rotation_cles.py` (`python -m app.rotation_cles [--verifier]`, rechiffre la base), `journaux.py`
@@ -17,7 +17,8 @@ Ce que fait l'application, et où :
   (`#/signature`, « Plus tard »), apposée par `pdf._signature` sur compte-rendu, ordonnance, documents de Jarvis et
   résumé médical, jamais sur le consentement du patient.
 - **Patients** (`routers/patients.py`) : dossier permanent (allergies, antécédents, traitements de fond, ת״ז, caisse...),
-  recherche mot par mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export complet
+  liste par pages de 100 avec le total en en-tête `X-Total-Count` (menu : « Afficher la suite », 18.3a), recherche mot par
+  mot (`filtre_nom`), archivage (patient avec consultations validées) ou suppression, export complet
   (JSON, bouton dans les Archives ; patient actif OU archivé : `get_patient_or_404(archive=None)`), résumé médical en
   PDF pour le patient (`GET /patients/{id}/resume-medical`, `pdf.render_resume`, titres dans la langue du patient, 12.6).
   Photo du patient (17.3e) : `PUT|GET|DELETE /patients/{id}/photo` (`photos.normaliser`), `patients.photo` chiffrée et

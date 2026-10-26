@@ -33,9 +33,10 @@ flowchart LR
 |---|---|
 | `app/` | API FastAPI, modèles SQLAlchemy 2, sécurité, IA, worker, PDF, interface (`app/static`) |
 | `migrations/` | Migrations Alembic |
-| `tests/` | 50 tests (API, isolation, chiffrement, ancrage IA, appels Claude simulés, pipeline audio, évaluation) |
-| `evals/` | Jeu d'évaluation de l'IA et métriques |
-| `docs/BUSINESS.md` | Positionnement, conformité, plan de lancement |
+| `tests/` | ~2 800 tests (API, isolation, chiffrement, ancrage IA, appels Claude simulés, chaîne audio, interface, langues) |
+| `evals/` | Évaluations de l'IA sur la vraie API (comptes-rendus, Jarvis, documents, archives, écoute en direct) |
+| `tools/` | Démo locale (`python -m tools.demo`), aperçu de l'interface (captures), PDF de présentation |
+| `docs/` | Lancement (`lancement_fr.md`), coûts, sécurité et loi israélienne (`securite/`), essai complet (`essai_complet_fr.md`) |
 
 ## Démarrage rapide
 
@@ -86,6 +87,9 @@ python -m evals.run_eval --repeat 3   # qualité de l'IA : appelle réellement C
 ```
 
 ### Résultats d'évaluation de l'IA
+
+> Mesures historiques (prompt `v3.5`, 14/10/2026). Les mesures plus récentes (24/24 en `v3.11` le 15/10, Jarvis 60/60 en
+> `v3.13`) sont notées dans `ROADMAP_archive.md` ; tout est remesuré sur le modèle de vente final en phase 15.8.
 
 Mesure du 14/10/2026 (8 consultations synthétiques × 3 passages). Refaire à chaque changement de modèle ou de `PROMPT_VERSION`.
 
@@ -145,16 +149,16 @@ Mesure du 13/10/2026, 4 scénarios × 3 passages (`--only preference-...`) : **1
 
 ## API (extrait)
 
-Documentation interactive : `/docs`.
+Documentation interactive : `/docs` (fermée par défaut ; `DOCS_API=true` pour l'ouvrir).
 
 | Méthode | Route | Rôle |
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | Compte praticien, jeton JWT |
 | GET | `/api/auth/me` | Praticien connecté |
 | PUT | `/api/auth/profil` | Profil professionnel (cabinet, téléphone, licence du ministère de la Santé) : en-tête des PDF, documents de Jarvis |
-| GET/POST | `/api/patients` | Liste (recherche `?q=`) / création |
+| GET/POST | `/api/patients` | Liste par pages de 100 (recherche `?q=`, total dans l'en-tête `X-Total-Count`) / création |
 | GET/PUT/DELETE | `/api/patients/{id}` | Fiche / modification (dont antécédents) / retrait : **archivé** s'il a des consultations validées, effacé sinon |
-| GET | `/api/patients/archives` | Patients et consultations archivés |
+| GET | `/api/archives` | Patients et consultations archivés (lecture seule) |
 | POST | `/api/patients/{id}/restore`, `/api/consultations/{id}/restore` | Restauration |
 | GET | `/api/patients/{id}/export` | Export complet du dossier du patient (JSON, patient actif ou archivé) |
 | POST | `/api/patients/{id}/consultations/text` | Génère un brouillon depuis un texte (201) ; `consentement` = nom complet écrit par le patient (vérifié, journalisé) |
@@ -179,10 +183,10 @@ Ce qu'il **ne fait pas encore** (à traiter avant tout usage réel, voir [ROADMA
 
 - **Sécurité au niveau exigé par la loi israélienne** (amendement 13 de la loi sur la protection de la vie privée, règlements de 2017 sur la sécurité des données, circulaires du ministère de la Santé) : hébergement, contrat avec le fournisseur d'IA (rétention, accord de traitement des données ; le texte des consultations est envoyé à l'API Claude). C'est la phase 14 de la ROADMAP : aucun vrai patient avant sa fin.
 - **Nom et prénom du patient sont en clair** en base (pour la recherche) ; chiffrement du disque/base et *blind index* nécessaires en production.
-- **Clés** : pas de rotation automatique (voir `app/crypto.py`), pas de gestionnaire de secrets.
+- **Clés** : rotation possible (`python -m app.rotation_cles`, procédure `docs/securite/cles_fr.md`), mais pas encore de gestionnaire de secrets.
 - **Statut réglementaire** : un « diagnostic présumé » et une ordonnance générés par IA peuvent relever de la réglementation des dispositifs médicaux. À faire valider par un juriste/consultant réglementaire.
 - **Disponibilité de l'IA** : le SDK réessaie automatiquement en cas de surcharge ; si un filtre de sécurité de Claude refuse par erreur une demande médicale, l'API la rejoue sur un modèle de repli. En dernier recours, le message « service surchargé » s'affiche et le praticien peut relancer sans réenregistrer.
-- Le PDF n'est **pas une ordonnance légale** (pas de signature électronique, pas de logiciel d'aide à la prescription certifié).
+- Le PDF n'est **pas une ordonnance légale** : la signature du médecin y est apposée en image, ce n'est pas une signature électronique qualifiée, ni un logiciel d'aide à la prescription certifié.
 
 ## Pistes d'évolution
 

@@ -242,7 +242,6 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .puce-patient button { background: none; border: 0; cursor: pointer; color: var(--muted); }
 .main { padding: .5rem clamp(1rem, 3vw, 2.5rem) 6rem; width: 100%; max-width: 1240px; min-width: 0; }
 .who { font-size: .85rem; color: var(--muted); }
-.empty { color: var(--muted); margin-top: 20vh; text-align: center; }
 
 /* En-têtes de page et liens de retour */
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }

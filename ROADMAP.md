@@ -103,7 +103,8 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   suite de 25 min dont ~19 à recréer la base. **Plan (mon choix, à confirmer)** :
   - [x] **18.5a Tests plus rapides** 🤖 Opus : tables créées une fois puis vidées ; hachage des mots de passe allégé dans les
     tests seulement (garde-fou : l'application garde le sien) → **2 848 tests en 7 min au lieu de 25**.
-  - [ ] **18.5b `app.js` découpé par écran** 🤖 Opus : `static/js/*.js` chargés dans l'ordre par `index.html` (scripts
+  - [x] **18.5b `app.js` découpé par écran** 🤖 Opus (fait : 15 fichiers de 21 à 593 lignes ; 2 864 tests, 526 pages,
+    45 parcours et l'aperçu verts) : `static/js/*.js` chargés dans l'ordre par `index.html` (scripts
     classiques : mêmes variables partagées, aucun changement de comportement ; les modules ES demanderaient de réécrire
     tout l'état partagé, risque trop grand pour un gain nul pour le médecin) ; les tests lisent les fichiers dans l'ordre
     de `index.html`.

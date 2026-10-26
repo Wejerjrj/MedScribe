@@ -2,6 +2,7 @@
 
     python -m tools.demo            # lance la démo du cabinet israélien (http://localhost:8001), la remplit si vide
     python -m tools.demo --reset    # repart d'une démo neuve (efface demo.db)
+    python -m tools.demo --riche    # + beaucoup de données partout (étape 18.2 : ~60 patients, agenda plein, e-mails…)
 
 Ou double-clic sur « Lancer la démo.bat » / « Remettre la démo à zéro.bat ». Base SÉPARÉE (`demo.db`) : la vraie base
 `medscribe.db` et le `.env` ne sont jamais utilisés pour les données. IA simulée (aucun appel payant), audio traité
@@ -42,6 +43,7 @@ def arguments(args: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--reset", action="store_true", help="efface demo.db et recrée la démo")
     parser.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur (vérifications)")
+    parser.add_argument("--riche", action="store_true", help="ajoute beaucoup de données partout (app/demo_volume.py)")
     return parser.parse_args(args)
 
 
@@ -84,6 +86,11 @@ def main() -> None:
 
     with SessionLocal() as db:
         demo_cabinet.remplir(db)
+        if args.riche:
+            from app import demo_volume
+
+            if demo_volume.remplir_volume(db):
+                print("Démo riche ajoutée (patients, agenda, e-mails…).")
     url = f"http://localhost:{PORT}/"
     print(f"Démo prête : {url}  (compte demo@medscribe.dev, mot de passe affiché sur la page). Ctrl+C pour arrêter.")
     if not args.sans_navigateur:

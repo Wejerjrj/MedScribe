@@ -234,3 +234,5 @@ Ce que fait l'application, et où :
   Avatars des patients : `classeAvatar(id, nom)` → `av-0` à `av-5`. **Couleur choisie par le médecin** (12.12c) :
   `doctors.couleur` (teinte, vide = origine), `me.palette` posée par `appliquerCouleurs` (CSSOM) ; barre arc-en-ciel
   des Réglages (`panneauCouleur`, table `GET /api/couleurs`, seule route de l'API gardée en cache : `API_EN_CACHE`).
+- **Démo riche** (18.2) : `app/demo_volume.py` (`python -m tools.demo --riche`, raccourcis `.bat`) ajoute ~50 patients générés
+  (tirages fixés), agenda, e-mails, SMS, photos dessinées ; tests et aperçu gardent la démo de base (`app/demo_cabinet.py`).

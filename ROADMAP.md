@@ -113,7 +113,8 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   de vendre : décisions à prendre, personnes à consulter et leurs questions, achats dans l'ordre avec mon conseil et le prix,
   ce que je fais ensuite techniquement, budget total (une fois / par mois). Il renvoie aux études détaillées (coûts, hébergement,
   messagerie, test d'intrusion, carte des données).
-- [ ] **18.2 Démo riche en hébreu** 🤖 Sonnet : beaucoup de patients, de consultations sur des mois, documents, messages,
+- [x] **18.2 Démo riche en hébreu** 🤖 Sonnet (fait le 27/10 : `app/demo_volume.py`, `python -m tools.demo --riche`, tes deux
+  raccourcis « Lancer / Remettre la démo » l'utilisent ; 63 patients, ~250 consultations, agenda de 5 semaines, 20 e-mails, photos dessinées) : beaucoup de patients, de consultations sur des mois, documents, messages,
   e-mails, tâches, rendez-vous, archives, page de rendez-vous allumée, photos ; compte en hébreu ; je te donne le lien et les
   identifiants (sur ton ordinateur : http://localhost:8001).
 - [ ] **18.3 Test complet de A à Z + liste d'améliorations** 🤖 Opus : chaque fonction essayée pour de vrai (démo jetable, IA

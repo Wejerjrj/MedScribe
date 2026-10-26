@@ -88,6 +88,43 @@ peut lire et résumer la boîte quand tu le demandes (fait). Effort : Sonnet en 
   Reste : ✋ un vrai SMS / e-mail (fournisseur) pour l'essayer en vrai.
 - [x] **16.8** (27/10, nuit) : notes en direct perdues après « Reprendre » quand la fiche avait été quittée (vu par l'aperçu).
 
+## 🆕 Phase 17 — demandes du 27/10/2026 (au réveil ; à faire une par une, avec ton accord)
+
+Tes mots (extraits) : « je veux un résumé complet de tous les prix avant de m'engager » ; « un calendrier qui apparaît et
+chaque jour que le client appuie apparaissent les heures disponibles » ; « chaque client aura lui aussi un compte avec
+toutes ses informations… le docteur n'a rien à cacher… Jarvis qui connaît tout sur lui… le patient ne peut changer aucune
+information, un bouton modifier envoie un message au docteur » ; fiche du patient « en désordre », « plein de lignes qui
+ne servent à rien » ; « l'enregistrement en continu jusqu'à ce que le docteur l'arrête » ; « un résumé hyper long de toutes
+les fonctionnalités… tu testes que tout marche en vrai… les étapes pour vérifier moi-même ».
+Ordre conseillé : 17.1 d'abord (tu as besoin des prix pour décider), puis les retouches d'écran, puis les gros morceaux.
+
+- [ ] **17.1 Tous les prix avant de s'engager** 🤖 Sonnet (recherche web, gratuit) : domaine, e-mails (Amazon SES, Brevo),
+  SMS (Brevo, Twilio, fournisseurs israéliens), hébergeur en Israël, avocat vie privée / santé, test d'intrusion, assurance
+  cyber, carte graphique (phase 15), API de l'IA ; prix mensuel pour 1, 10 et 50 médecins ; sources datées.
+  → `docs/couts_fr.md`.
+- [ ] **17.2 Page de rendez-vous en calendrier** 🤖 Sonnet : un mois affiché, les jours libres mis en avant, un clic sur un
+  jour montre ses heures libres ; téléphone et hébreu compris.
+- [ ] **17.3 Fiche du patient rangée** 🤖 Sonnet : (a) bloc « rendez-vous » retiré (l'agenda suffit) ; (b) en-tête (nom, âge,
+  ville…) remis en ordre ; (c) dossier médical rangé en cases claires ; (d) historique des consultations et messages
+  envoyés : un bouton chacun vers une page à part ; (e) **photo du patient** ; (f) plus de « non renseigné » : une case vide
+  ne s'affiche pas (une allergie, elle, se voit en grand).
+- [ ] **17.4 Consultation manuelle** 🤖 Sonnet : plus de question « pourquoi sans enregistrement » ; plus de mentions
+  inutiles (« Consultation sans enregistrement, rédigée par le médecin », « Sans enregistrement ») ; **la même fiche** que
+  pour un enregistrement, avec le plus de cases possible.
+- [ ] **17.5 Enregistrement continu dans tout le site** 🤖 Opus (risque de perte d'audio) : il ne s'arrête plus quand le
+  médecin ouvre une autre page (agenda, autre patient, Jarvis…), seulement quand il clique « Terminer » ; une barre visible
+  partout montre qu'on enregistre.
+- [ ] **17.6 Date de l'accueil** 🤖 Sonnet : plus grande, à un meilleur endroit.
+- [ ] **17.7 Tour complet du site : les petites lignes inutiles** 🤖 Sonnet : liste de chaque petite ligne d'aide ou
+  d'information, écran par écran ; pour chacune, ton choix (garder / enlever / raccourcir) ; puis je fais tes choix.
+- [ ] **17.8 Jarvis du médecin sait-il vraiment tout ?** 🤖 Opus : vérifier tout ce qu'il peut lire (consultations,
+  transcriptions, compléments, documents, SMS, e-mails, rendez-vous, tâches, archives) et combler les trous.
+- [ ] **17.9 Espace patient (« côté client »)** 🤖 Opus : compte du patient, tout son dossier, son Jarvis qui ne connaît
+  que lui, bouton « demander une modification » → message au médecin. **À détailler avec toi** (questions du 27/10) et
+  ✋ avec l'avocat (loi sur les droits du patient, IA face au patient) avant de coder.
+- [ ] **17.10 Le grand résumé de toutes les fonctionnalités** 🤖 Sonnet (en plusieurs parties) : chaque fonction décrite,
+  essayée en vrai par moi, avec les étapes pour que tu la vérifies toi-même ; à la fin, pour inclure tout ce qui précède.
+
 ## ✋ Quelles personnes consulter avant de lancer (demande n° 2, 26/10/2026 ; à vérifier chaque point avec elles)
 1. **Avocat israélien en vie privée et santé numérique** (pas un généraliste) : droit de la protection de la vie privée et des
    bases de données de santé, règlements de 2017 sur la sécurité des données, modification n° 13. Questions utiles : voir
@@ -111,7 +148,7 @@ Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de 
 
 ## ✋ À faire par le propriétaire du projet (pas par Claude)
 - [x] **Choix (14.3e2)** : double authentification obligatoire : fait par défaut la nuit du 25/10 (réversible, voir « Nuit du 25 au 26/10 »).
-- [ ] **`.env`** : `ACCESS_TOKEN_MINUTES=20` (il y reste 60) et ajouter `REDIS_PASSWORD=...` (requis par docker-compose).
+- [x] **`.env`** : `ACCESS_TOKEN_MINUTES=20` et `REDIS_PASSWORD` ajouté (fait par Claude le 27/10, à ta demande).
 - [ ] **Copie de secours de la clé** (14.3f) : recopier `ENCRYPTION_KEY` de ton `.env` en deux lieux hors de
   l'ordinateur (gestionnaire de mots de passe + papier sous enveloppe), jamais avec une sauvegarde de la base :
   `docs/securite/cles_fr.md`, section 2. Perdue = toutes les données illisibles.

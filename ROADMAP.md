@@ -97,6 +97,9 @@ information, un bouton modifier envoie un message au docteur » ; fiche du patie
 ne servent à rien » ; « l'enregistrement en continu jusqu'à ce que le docteur l'arrête » ; « un résumé hyper long de toutes
 les fonctionnalités… tu testes que tout marche en vrai… les étapes pour vérifier moi-même ».
 Ordre conseillé : 17.1 d'abord (tu as besoin des prix pour décider), puis les retouches d'écran, puis les gros morceaux.
+**Tes réponses du 27/10 = décisions** : le patient voit **tout ce que tu as validé** (jamais les brouillons ni les notes en
+direct de l'IA) ; **tu l'invites** (lien par SMS ou e-mail, code SMS à la connexion) ; son Jarvis explique **tout son
+dossier, sans avis médical** (« demandez à votre médecin ») ; consultation manuelle : **plus de question ni de PDF**.
 
 - [ ] **17.1 Tous les prix avant de s'engager** 🤖 Sonnet (recherche web, gratuit) : domaine, e-mails (Amazon SES, Brevo),
   SMS (Brevo, Twilio, fournisseurs israéliens), hébergeur en Israël, avocat vie privée / santé, test d'intrusion, assurance

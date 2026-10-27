@@ -141,8 +141,13 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
     de nom ni de donnée médicale. Web Push écrit avec `cryptography` (vérifié sur l'exemple officiel RFC 8291), seuls
     Apple / Google / Mozilla / Microsoft appelés. Clé `VAPID_CLE_PRIVEE` ajoutée à ton `.env` (à garder). ✋ Essai réel :
     il faut le site en HTTPS (hébergeur, phase 14) puis l'iPhone.
-  - [ ] **18.7c** ✋ compte Apple (organisation) + D-U-N-S, accès à un Mac ; **18.7d** 🤖 Opus coque Capacitor (écran
-    verrouillé, Face ID, notifications APNs) ; **18.7e** ✋ essai TestFlight ; **18.7f** 🤖 Opus fiche App Store.
+  - [ ] **18.7c** ✋ compte Apple (organisation) + D-U-N-S, accès à un Mac ; **18.7d** 🤖 Opus coque Capacitor (écran verrouillé, Face ID,
+    notifications APNs : **impossible sans le Mac**, plan dans `docs/app_store_fr.md` §6) ; **18.7e** ✋ essai TestFlight ; **18.7f** 🤖 Opus fiche
+    App Store : **textes prêts** (hébreu et anglais à faire relire, confidentialité à valider par l'avocat) : **`docs/app_store_fr.md`**.
+  - [ ] **18.7h Fermeture du compte du médecin** 🤖 Opus (trouvée en préparant 18.7f : la règle 5.1.1(v) d'Apple exige de pouvoir demander la
+    suppression du compte dans l'application ; c'est aussi un droit) : Réglages → « Fermer mon compte » (mot de passe + 2FA, export proposé
+    d'abord, effet immédiat, **délai de grâce de 30 jours**, puis effacement). ✋ **Pas d'effacement automatique avant la réponse de l'avocat**
+    sur la conservation du dossier médical (risque de perte de données). À faire avec ton accord.
 
 ## Phase 19 — améliorations de 18.3 (faite le 28/10 ; détail mot pour mot : `ROADMAP_archive.md`, « Phase 19 »)
 Renouveler l'ordonnance (bouton et Jarvis), médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne,

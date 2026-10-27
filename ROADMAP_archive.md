@@ -3741,3 +3741,61 @@ Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de 
   (`mypy`) si utile. Règle : **aucun changement de comportement** (la suite complète et l'aperçu doivent rester verts
   à chaque sous-étape), Jarvis et le cache de prompt intacts, rien de supprimé sans preuve qu'il est inutilisé.
 
+## Phase 18 — étapes 18.1 à 18.5 (archivées le 28/10/2026, texte de la ROADMAP mot pour mot)
+
+- [x] **18.1 Dossier de lancement** (`docs/lancement_fr.md`) et **18.2 Démo riche en hébreu** (`app/demo_volume.py`,
+  `python -m tools.demo --riche`, tes raccourcis « Lancer / Remettre la démo ») : faites (détail : archive).
+- [x] **18.3 Test complet de A à Z + liste d'améliorations** 🤖 Opus (fait la nuit du 26/10 ; compte rendu :
+  **`docs/essai_complet_fr.md`**) : robot navigateur sur la démo riche en hébreu (526 pages × 2 largeurs : 0 erreur ;
+  48 parcours du médecin : tous marchent), 2 068 patients, vrai Whisper (4 % d'erreurs), vraie IA sur Haiku (≈ 0,004 $).
+  4 défauts corrigés : 18.3a menu limité à 100 patients, 18.3b « acamol » refusé à la main, 18.3c téléphones faux et pas
+  de pièce jointe dans la démo riche, 18.3d nom coupé dans les tâches. **14 améliorations classées** au §4 du compte rendu
+  (renouveler l'ordonnance, médicaments fréquents, rôle secrétaire ✋, export en arrière-plan…) : ✋ à toi de choisir.
+- [x] **18.4 Nettoyage : rien qui ne serve à rien** 🤖 Opus (fait la nuit du 26/10) : `vulture` + recherche de chaque nom dans
+  tout le projet : presque rien de mort (une constante, une règle CSS `.empty` sans élément depuis 8.1, `consultation_id: 0`
+  envoyé par le chat) ; `requests` retiré des dépendances (aucun import, aucune bibliothèque n'en dépend) ;
+  `docs/BUSINESS.md` (marché français, remplacé par `lancement_fr.md`) supprimé ; README et carte du projet corrigés ;
+  `evals/zikaron_results.json` plus suivi par git (comme les autres résultats) ; ROADMAP ramenée à ~25 Ko.
+- [x] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f ; terminée la nuit du 27 au 28/10) : inventaire et plan écrit d'abord, puis par
+  sous-étapes : découpage de `app.js` et de `llm.py`, doublons, performance mesurée, tests et outillage ; aucun changement
+  de comportement (suite complète et aperçu verts à chaque sous-étape). Inventaire (26/10, nuit) : `app.js` 4 444 lignes (tout
+  l'écran), `llm.py` 2 539 lignes (9 sujets mêlés), le reste en modules nets ; pages 29 ms en moyenne (mesurées en 18.3) ;
+  suite de 25 min dont ~19 à recréer la base. **Plan (mon choix, à confirmer)** :
+  - [x] **18.5a Tests plus rapides** 🤖 Opus : tables créées une fois puis vidées ; hachage des mots de passe allégé dans les
+    tests seulement (garde-fou : l'application garde le sien) → **2 848 tests en 7 min au lieu de 25**.
+  - [x] **18.5b `app.js` découpé par écran** 🤖 Opus (fait : 15 fichiers de 21 à 593 lignes ; 2 864 tests, 526 pages,
+    45 parcours et l'aperçu verts) : `static/js/*.js` chargés dans l'ordre par `index.html` (scripts
+    classiques : mêmes variables partagées, aucun changement de comportement ; les modules ES demanderaient de réécrire
+    tout l'état partagé, risque trop grand pour un gain nul pour le médecin) ; les tests lisent les fichiers dans l'ordre
+    de `index.html`.
+  - [x] **18.5c `llm.py` en paquet `app/llm/`** 🤖 Opus (fait : 10 modules de 50 à 602 lignes, liste dans
+    `app/llm/__init__.py` ; `from app import llm` marche ; une fonction remplacée par un test l'est dans SON module).
+    Défaut ancien corrigé : sans `tests/__init__.py`, conftest se chargeait deux fois (2e clé, 2e base) → test de la
+    sauvegarde cassé selon l'ordre ; test ajouté. Suite complète verte.
+  - [x] **18.5d Doublons** 🤖 Opus (fait : détecteur maison, fenêtres de lignes + fonctions identiques) : dates de la
+    base (`database.en_utc` / `pour_requete`, réécrites dans 16 modules), empreinte d'un jeton (`security.empreinte_jeton`),
+    création d'un dossier (`patients.creer_patient` : formulaire, import, Jarvis), parcours d'import (`parcoursImport`),
+    erreur du worker, `telephone_infos`. Garde-fous : `tests/test_regles_communes.py`, et `test_scripts_des_outils.py` (un
+    import cassé dans un script de l'aperçu, vu et corrigé). 2 882 tests verts, aperçu sans anomalie.
+  - [x] **18.5e Outillage** 🤖 Sonnet (fait sur Opus, nuit du 27/10) : ruff passe de 5 à 18 familles de règles (dates sans
+    fuseau, attributs partagés, fichiers non fermés, caractères invisibles, variables écrasées…), raisons des exclusions
+    dans `pyproject.toml`. **1 vrai défaut trouvé et corrigé** : un bébé né en Israël entre minuit et 3 h était refusé
+    (« né dans le futur », date du serveur en UTC) ; 3 fichiers de test jamais fermés ; 33 `noqa` périmés retirés.
+  - [x] **18.5f Architecture écrite** 🤖 Opus (fait) : **`docs/architecture.md`** (vue d'ensemble, modules, parcours d'une
+    consultation, sécurité en 7 couches, décisions et leurs raisons, tests, comment ajouter une fonctionnalité) ; chaque
+    module de `app/` dit ce qu'il fait en première ligne (13 ajoutés, garde-fou) ; README relié.
+
+## Nuits du 26 et du 27/10 — choix faits pour le propriétaire (archivés le 28/10/2026, mot pour mot)
+
+## 🌙 Nuit de la phase 18 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
+- 18.4 : `docs/BUSINESS.md` supprimé (ancien, marché français ; il reste dans l'historique git). 3 vieux serveurs de démo
+  (ports 8001 du 25/10, 8002, 8003) tournent encore avec l'ANCIEN code : le système m'a refusé de les arrêter → ✋ ferme
+  leurs fenêtres (ou redémarre le PC) ; ta démo de cette nuit est sur un port neuf (voir le résumé).
+- 18.3 : essai avec l'IA **simulée** (gratuit), puis ton accord des 0,10 $ utilisé pour 3 messages à Jarvis + 1 compte-rendu
+  sur **Haiku** (le moins cher) : **≈ 0,004 $ dépensés** ; les 14 améliorations ne sont PAS commencées (à toi de choisir).
+
+## 🌙 Nuit du 26 au 27/10 : choix faits pour toi (à confirmer ; texte complet : `ROADMAP_archive.md`)
+- Messagerie et e-mails (16.5e à 16.5g) : envoi par SES signé à la main, limites 200 / 24 h par médecin, confirmation de
+  rendez-vous seulement sur ton clic, PDF par lien (ת״ז exigé, 5 essais), Jarvis lit la boîte sans pouvoir agir ensuite.
+- Page de rendez-vous (16.7) : lien au hasard, éteinte par défaut, code à 6 chiffres, aucun motif demandé. Évals ≈ 0,125 $.
+

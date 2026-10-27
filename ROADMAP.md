@@ -3,15 +3,16 @@
 On coche au fur et à mesure. Une étape = un commit propre. **Ce fichier est la source de vérité de l'avancement** :
 une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de travail).
 
-## Où on en est (mis à jour le 27/10/2026, fin d'après-midi)
+## Où on en est (mis à jour le 28/10/2026, au matin, après la nuit en autonomie)
 
-- **Fait** : phases 0 à 13, phase 12 sauf 12.15e et 12.16, phase 14 sauf 14.8, phase 16 sauf 16.5h, **phase 17 : 17.1 à
-  17.8** (calendrier de rendez-vous, fiche rangée avec photo, consultation manuelle simplifiée, enregistrement
-  continu dans tout le site, date de l'accueil, petites lignes d'aide allégées, Jarvis qui lit la transcription). GitHub relié. ~2 750 tests gratuits verts.
-- **En attente de toi** : 17.9 espace patient à détailler (puis l'avocat) ; essayer 17.5 avec ton vrai micro.
-- **Ensuite** : phase 18 (18.1 dossier de lancement → 18.2 démo riche → 18.3 test A à Z → 18.4 nettoyage → 18.5
-  architecture → 18.6 vidéo → 18.7 iOS), 17.9 et 17.10 ; la vente (17.1b, 14.8, phase 15, 12.15e) quand tu la décides.
-  Aucun vrai patient avant la fin de la phase 14.
+- **Fait** : phases 0 à 14 (sauf 12.15e, 14.8), 16 (sauf 16.5h), 17 (sauf 17.1b, 17.9, 17.10), **18 sauf 18.6 et la suite
+  de 18.7** (architecture exemplaire : 18.5a-f), **phase 19** (améliorations de 18.3 : renouveler l'ordonnance, aussi par
+  Jarvis, médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne, accueil calme, export en
+  arrière-plan). GitHub à jour. ~2 950 tests gratuits verts.
+- **En attente de toi** : choix faits pour toi cette nuit (section 🌙 ci-dessous) ; 17.9 espace patient (+ avocat) ;
+  18.6 contenu de la vidéo ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
+- **Ensuite** : 18.6 vidéo, 18.7 (site installable puis application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
+  12.15e) quand tu la décides. Aucun vrai patient avant la fin de la phase 14.
 
 ## Quel modèle pour chaque étape (demande du propriétaire, 24/10/2026)
 
@@ -28,17 +29,9 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
   demandes de rendez-vous (jeton + code : la changer rendrait illisibles les demandes en cours), les messages
   « introuvable » de Zikaron, la consultation manuelle de la démo.
 
-## 🌙 Nuit de la phase 18 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
-- 18.4 : `docs/BUSINESS.md` supprimé (ancien, marché français ; il reste dans l'historique git). 3 vieux serveurs de démo
-  (ports 8001 du 25/10, 8002, 8003) tournent encore avec l'ANCIEN code : le système m'a refusé de les arrêter → ✋ ferme
-  leurs fenêtres (ou redémarre le PC) ; ta démo de cette nuit est sur un port neuf (voir le résumé).
-- 18.3 : essai avec l'IA **simulée** (gratuit), puis ton accord des 0,10 $ utilisé pour 3 messages à Jarvis + 1 compte-rendu
-  sur **Haiku** (le moins cher) : **≈ 0,004 $ dépensés** ; les 14 améliorations ne sont PAS commencées (à toi de choisir).
-
-## 🌙 Nuit du 26 au 27/10 : choix faits pour toi (à confirmer ; texte complet : `ROADMAP_archive.md`)
-- Messagerie et e-mails (16.5e à 16.5g) : envoi par SES signé à la main, limites 200 / 24 h par médecin, confirmation de
-  rendez-vous seulement sur ton clic, PDF par lien (ת״ז exigé, 5 essais), Jarvis lit la boîte sans pouvoir agir ensuite.
-- Page de rendez-vous (16.7) : lien au hasard, éteinte par défaut, code à 6 chiffres, aucun motif demandé. Évals ≈ 0,125 $.
+## 🌙 Nuits du 26 et du 27/10 (phase 16 et phase 18) : choix faits pour toi, à confirmer
+Texte mot pour mot : `ROADMAP_archive.md`, « Nuits du 26 et du 27/10 » (messagerie et e-mails, page de rendez-vous,
+`docs/BUSINESS.md` retiré, vieux serveurs 8001-8003 à fermer, ≈ 0,13 $ dépensés en tout).
 
 ## Choix faits pour toi avant le 26/10 (à confirmer ; texte complet : `ROADMAP_archive.md`, « Choix faits pour toi »)
 - 24-25/10 : **2FA obligatoire** pour tous les vrais comptes (`DOUBLE_AUTH_OBLIGATOIRE=false` pour revenir en arrière) ; session
@@ -92,47 +85,10 @@ produit soit le meilleur au monde » ; « vérifie qu'aucun dossier n'a de fichi
 même la ROADMAP » ; « une architecture exemplaire pour qu'un vrai software engineer soit bluffé ».
 Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo pour que la vidéo montre le produit final) :
 
-- [x] **18.1 Dossier de lancement** (`docs/lancement_fr.md`) et **18.2 Démo riche en hébreu** (`app/demo_volume.py`,
-  `python -m tools.demo --riche`, tes raccourcis « Lancer / Remettre la démo ») : faites (détail : archive).
-- [x] **18.3 Test complet de A à Z + liste d'améliorations** 🤖 Opus (fait la nuit du 26/10 ; compte rendu :
-  **`docs/essai_complet_fr.md`**) : robot navigateur sur la démo riche en hébreu (526 pages × 2 largeurs : 0 erreur ;
-  48 parcours du médecin : tous marchent), 2 068 patients, vrai Whisper (4 % d'erreurs), vraie IA sur Haiku (≈ 0,004 $).
-  4 défauts corrigés : 18.3a menu limité à 100 patients, 18.3b « acamol » refusé à la main, 18.3c téléphones faux et pas
-  de pièce jointe dans la démo riche, 18.3d nom coupé dans les tâches. **14 améliorations classées** au §4 du compte rendu
-  (renouveler l'ordonnance, médicaments fréquents, rôle secrétaire ✋, export en arrière-plan…) : ✋ à toi de choisir.
-- [x] **18.4 Nettoyage : rien qui ne serve à rien** 🤖 Opus (fait la nuit du 26/10) : `vulture` + recherche de chaque nom dans
-  tout le projet : presque rien de mort (une constante, une règle CSS `.empty` sans élément depuis 8.1, `consultation_id: 0`
-  envoyé par le chat) ; `requests` retiré des dépendances (aucun import, aucune bibliothèque n'en dépend) ;
-  `docs/BUSINESS.md` (marché français, remplacé par `lancement_fr.md`) supprimé ; README et carte du projet corrigés ;
-  `evals/zikaron_results.json` plus suivi par git (comme les autres résultats) ; ROADMAP ramenée à ~25 Ko.
-- [x] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f ; terminée la nuit du 27 au 28/10) : inventaire et plan écrit d'abord, puis par
-  sous-étapes : découpage de `app.js` et de `llm.py`, doublons, performance mesurée, tests et outillage ; aucun changement
-  de comportement (suite complète et aperçu verts à chaque sous-étape). Inventaire (26/10, nuit) : `app.js` 4 444 lignes (tout
-  l'écran), `llm.py` 2 539 lignes (9 sujets mêlés), le reste en modules nets ; pages 29 ms en moyenne (mesurées en 18.3) ;
-  suite de 25 min dont ~19 à recréer la base. **Plan (mon choix, à confirmer)** :
-  - [x] **18.5a Tests plus rapides** 🤖 Opus : tables créées une fois puis vidées ; hachage des mots de passe allégé dans les
-    tests seulement (garde-fou : l'application garde le sien) → **2 848 tests en 7 min au lieu de 25**.
-  - [x] **18.5b `app.js` découpé par écran** 🤖 Opus (fait : 15 fichiers de 21 à 593 lignes ; 2 864 tests, 526 pages,
-    45 parcours et l'aperçu verts) : `static/js/*.js` chargés dans l'ordre par `index.html` (scripts
-    classiques : mêmes variables partagées, aucun changement de comportement ; les modules ES demanderaient de réécrire
-    tout l'état partagé, risque trop grand pour un gain nul pour le médecin) ; les tests lisent les fichiers dans l'ordre
-    de `index.html`.
-  - [x] **18.5c `llm.py` en paquet `app/llm/`** 🤖 Opus (fait : 10 modules de 50 à 602 lignes, liste dans
-    `app/llm/__init__.py` ; `from app import llm` marche ; une fonction remplacée par un test l'est dans SON module).
-    Défaut ancien corrigé : sans `tests/__init__.py`, conftest se chargeait deux fois (2e clé, 2e base) → test de la
-    sauvegarde cassé selon l'ordre ; test ajouté. Suite complète verte.
-  - [x] **18.5d Doublons** 🤖 Opus (fait : détecteur maison, fenêtres de lignes + fonctions identiques) : dates de la
-    base (`database.en_utc` / `pour_requete`, réécrites dans 16 modules), empreinte d'un jeton (`security.empreinte_jeton`),
-    création d'un dossier (`patients.creer_patient` : formulaire, import, Jarvis), parcours d'import (`parcoursImport`),
-    erreur du worker, `telephone_infos`. Garde-fous : `tests/test_regles_communes.py`, et `test_scripts_des_outils.py` (un
-    import cassé dans un script de l'aperçu, vu et corrigé). 2 882 tests verts, aperçu sans anomalie.
-  - [x] **18.5e Outillage** 🤖 Sonnet (fait sur Opus, nuit du 27/10) : ruff passe de 5 à 18 familles de règles (dates sans
-    fuseau, attributs partagés, fichiers non fermés, caractères invisibles, variables écrasées…), raisons des exclusions
-    dans `pyproject.toml`. **1 vrai défaut trouvé et corrigé** : un bébé né en Israël entre minuit et 3 h était refusé
-    (« né dans le futur », date du serveur en UTC) ; 3 fichiers de test jamais fermés ; 33 `noqa` périmés retirés.
-  - [x] **18.5f Architecture écrite** 🤖 Opus (fait) : **`docs/architecture.md`** (vue d'ensemble, modules, parcours d'une
-    consultation, sécurité en 7 couches, décisions et leurs raisons, tests, comment ajouter une fonctionnalité) ; chaque
-    module de `app/` dit ce qu'il fait en première ligne (13 ajoutés, garde-fou) ; README relié.
+- [x] **18.1 à 18.5 faites** (détail mot pour mot : `ROADMAP_archive.md`, « Phase 18 ») : dossier de lancement
+  `docs/lancement_fr.md`, démo riche en hébreu, essai complet `docs/essai_complet_fr.md`, nettoyage, **architecture
+  exemplaire** (tests 3,5× plus rapides, `app.js` et `llm.py` découpés, doublons rassemblés, ruff plus strict,
+  **`docs/architecture.md`**).
 - [ ] **18.6 Vidéo du site en hébreu** 🤖 Sonnet : contenu à décider avec toi le moment venu.
 - [ ] **18.7 Application iOS** 🤖 Opus — **étude faite** (nuit du 27/10) : **`docs/etude_ios_fr.md`**. Conseil : site
   installable tout de suite (gratuit), puis application « coque » Capacitor (le site + 3 modules natifs : micro écran

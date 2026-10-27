@@ -328,6 +328,41 @@ def test_stub_mode_needs_no_whisper(client, auth, direct, monkeypatch):
     assert c["status"] == "draft" and "[Mode démo]" in c["transcription"]
 
 
+def test_stub_mode_complete_recording_has_no_missing_alert(client, auth, direct, monkeypatch):
+    """20.3 : la démo effaçait les paquets sans les compter → « une partie manque » sur un enregistrement complet."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_backend", "stub")
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0]))
+    envoyer(client, auth, cid, 1, cluster(2))
+    client.post(f"/api/consultations/{cid}/direct/fin", json={"segment": 0, "paquets": 2}, headers=auth)
+    c = lire(client, auth, cid)
+    assert c["status"] == "draft" and not any("manque" in w for w in c["warnings"]), c["warnings"]
+
+
+def test_stub_mode_restarted_recording_has_no_missing_alert(client, auth, direct, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_backend", "stub")
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0]))
+    envoyer(client, auth, cid, 0, webm([2, 0]), segment=1)  # enregistreur relancé (13.1c)
+    envoyer(client, auth, cid, 1, cluster(3), segment=1)
+    client.post(f"/api/consultations/{cid}/direct/fin", json={"segment": 1, "paquets": 2}, headers=auth)
+    assert not any("manque" in w for w in lire(client, auth, cid)["warnings"])
+
+
+def test_stub_mode_still_reports_a_lost_last_packet(client, auth, direct, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_backend", "stub")
+    cid = direct["id"]
+    envoyer(client, auth, cid, 0, webm([1, 0]))
+    client.post(f"/api/consultations/{cid}/direct/fin", json={"segment": 0, "paquets": 2}, headers=auth)
+    assert any("manque" in w for w in lire(client, auth, cid)["warnings"])
+
+
 # ---------- Règles des paquets ----------
 
 def test_packet_rules(client, auth, direct, whisper, monkeypatch):

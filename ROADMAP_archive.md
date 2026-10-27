@@ -3799,3 +3799,26 @@ Pour ne pas payer dans le vide : envoyer d'abord à l'avocat 1 les documents de 
   rendez-vous seulement sur ton clic, PDF par lien (ת״ז exigé, 5 essais), Jarvis lit la boîte sans pouvoir agir ensuite.
 - Page de rendez-vous (16.7) : lien au hasard, éteinte par défaut, code à 6 chiffres, aucun motif demandé. Évals ≈ 0,125 $.
 
+## 🆕 Phase 19 — améliorations de 18.3 choisies pour toi (nuit du 27 au 28/10 : « fais celui que tu recommandes »)
+Tirées du §4 de `docs/essai_complet_fr.md`, dans l'ordre de valeur pour le médecin ; les ✋ (rôle secrétaire, ordonnance
+numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
+- [x] **19.1 « Renouveler l'ordonnance » en un clic** 🤖 Opus (fait) : bouton sur une consultation validée → brouillon
+  « sans enregistrement » avec les mêmes médicaments et posologies, motif « Renouvellement d'ordonnance » (6 langues) ;
+  médicament sorti du registre gardé et signalé ; rien envoyé à l'IA ; 7 tests.
+- [x] **19.1b Renouveler par Jarvis** 🤖 Opus (fait) : outil `renouveler_ordonnance` (non strict : deux identifiants ;
+  même règle que le bouton, brouillon ouvert à l'écran). Éval réelle sur Haiku : **1/1 réussi, ≈ 0,002 $** (ton accord
+  des 0,10 $). À remesurer sur le modèle de vente avec le reste en phase 15.
+- [x] **19.2 Mes médicaments fréquents** 🤖 Sonnet (fait) : prescrits ≥ 2 fois dans ses 500 dernières consultations
+  validées, encore au registre ; un clic les ajoute avec sa posologie habituelle ; jamais un brouillon ni un autre médecin.
+- [x] **19.3 Envoi au patient expliqué** 🤖 Sonnet (fait) : bouton grisé et raison écrite avant le clic (pas d'adresse,
+  pas d'accord, pas de ת״ז, pas de boîte MedScribe) ; une seule règle (`liens.obstacle`) pour l'écran et l'envoi.
+- [x] **19.4 « Supprimer » rangé dans un menu « ⋯ »** sur la fiche 🤖 Sonnet (fait) : « Supprimer le dossier » dans un
+  menu « ⋯ » (élément natif, clavier et lecteur d'écran) ; garde-fou : toute variable CSS utilisée est définie.
+- [x] **19.5 Pastille des rendez-vous pris en ligne** 🤖 Sonnet (fait) : nombre sur l'icône de l'agenda (en ligne, à venir,
+  pas vus) ; l'agenda les montre en tête avec « Nouveau » puis les marque vus ; colonne `vu_le` (migration testée).
+- [x] **19.6 Accueil calme** 🤖 Sonnet (fait) : tâches groupées (en retard / aujourd'hui / plus tard / faites), nombre dans
+  chaque titre, 5 visibles par groupe et le reste replié (« Voir les N autres »).
+- [x] **19.7 Export du cabinet en arrière-plan** 🤖 Opus (fait) : le worker fabrique le ZIP directement chiffré sur le
+  disque (`EXPORT_DIR`, volume Docker partagé), progression à l'écran, téléchargement déchiffré par morceaux pendant 24 h
+  puis effacement ; un export perdu (worker arrêté) ne bloque pas plus de 2 h. 17 tests. Limite : `donnees.json` est
+  encore construit en mémoire (gros cabinet = mémoire du worker) → à mesurer en phase 15 (GPU / serveur de vente).

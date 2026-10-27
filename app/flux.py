@@ -292,6 +292,14 @@ def avancer(db: Session, c: Consultation) -> bool:
     paquets restent pour le suivant. True quand l'enregistrement est terminé ET tout transcrit."""
     f = c.flux
     if get_settings().llm_backend == "stub":  # démo sans Whisper : rien à décoder, un texte fixe à la fin
+        # Les paquets qui se suivent comptent comme transcrits (`segment` / `suivant`, comme `_tour`, reprise comprise) :
+        # sinon `signaler_manquants` les croit perdus et la démo affiche « une partie manque » sur un enregistrement
+        # complet (20.3).
+        for segment, numero in sorted((p.segment, p.numero) for p in f.paquets):
+            if segment > f.segment:
+                f.segment, f.suivant = segment, 0
+            if segment == f.segment and numero == f.suivant:
+                f.suivant += 1
         f.paquets.clear()
         if f.termine:
             c.transcription = llm.TEXTE_DEMO_CONSULTATION

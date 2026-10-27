@@ -12,7 +12,7 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Vidéo faite (20.2)** : `docs/video/medscribe_presentation_he.mp4`, à regarder.
 - **En attente de toi** : choix faits pour toi (sections ⏳ et 🌙 ci-dessous) ; 20.4 couleur de la page de rendez-vous ;
   17.9 espace patient (+ avocat) ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
-- **Ensuite** : 20.3, 18.7 (site installable puis application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
+- **Ensuite** : 18.7 (site installable puis application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
   12.15e) quand tu la décides. Aucun vrai patient avant la fin de la phase 14.
 
 ## Quel modèle pour chaque étape (demande du propriétaire, 24/10/2026)
@@ -26,8 +26,8 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 - Vidéo 20.2 : textes de la carte « sécurité » limités à ce qui est vrai (« אבטחת מידע בכל שכבה », journal « חתום — כל
   שינוי מתגלה » au lieu de « impossible à modifier » ; jamais « conforme ») ; boîte mail du médecin de la vidéo
   `dr.gibli@…` ; la vidéo n'est pas dans git (13 Mo à chaque version ; une commande la refait).
-- Trouvés en tournant la vidéo et ajoutés en 20.3 (faux avertissement de la démo) et 20.4 (✋ couleur de la page de
-  rendez-vous).
+- Trouvés en tournant la vidéo : 20.3 (faux avertissement de la démo, corrigé) et 20.4 (✋ couleur de la page de
+  rendez-vous : pas faite sans ton accord, c'est l'image de ton cabinet pour les patients).
 
 ## 🌙 Nuit du 27 au 28/10 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
 - Argent dépensé cette nuit : **≈ 0,002 $** (une éval de Jarvis sur Haiku pour 19.1b), sur tes 0,10 $.
@@ -104,29 +104,9 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   verrouillé, Face ID, notifications) ; pas de réécriture native. ✋ Compte Apple en organisation (99 $/an, D-U-N-S) et
   un Mac (ou loué). Plan en 6 sous-étapes au §7 de l'étude.
 
-## 🆕 Phase 19 — améliorations de 18.3 choisies pour toi (nuit du 27 au 28/10 : « fais celui que tu recommandes »)
-Tirées du §4 de `docs/essai_complet_fr.md`, dans l'ordre de valeur pour le médecin ; les ✋ (rôle secrétaire, ordonnance
-numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
-- [x] **19.1 « Renouveler l'ordonnance » en un clic** 🤖 Opus (fait) : bouton sur une consultation validée → brouillon
-  « sans enregistrement » avec les mêmes médicaments et posologies, motif « Renouvellement d'ordonnance » (6 langues) ;
-  médicament sorti du registre gardé et signalé ; rien envoyé à l'IA ; 7 tests.
-- [x] **19.1b Renouveler par Jarvis** 🤖 Opus (fait) : outil `renouveler_ordonnance` (non strict : deux identifiants ;
-  même règle que le bouton, brouillon ouvert à l'écran). Éval réelle sur Haiku : **1/1 réussi, ≈ 0,002 $** (ton accord
-  des 0,10 $). À remesurer sur le modèle de vente avec le reste en phase 15.
-- [x] **19.2 Mes médicaments fréquents** 🤖 Sonnet (fait) : prescrits ≥ 2 fois dans ses 500 dernières consultations
-  validées, encore au registre ; un clic les ajoute avec sa posologie habituelle ; jamais un brouillon ni un autre médecin.
-- [x] **19.3 Envoi au patient expliqué** 🤖 Sonnet (fait) : bouton grisé et raison écrite avant le clic (pas d'adresse,
-  pas d'accord, pas de ת״ז, pas de boîte MedScribe) ; une seule règle (`liens.obstacle`) pour l'écran et l'envoi.
-- [x] **19.4 « Supprimer » rangé dans un menu « ⋯ »** sur la fiche 🤖 Sonnet (fait) : « Supprimer le dossier » dans un
-  menu « ⋯ » (élément natif, clavier et lecteur d'écran) ; garde-fou : toute variable CSS utilisée est définie.
-- [x] **19.5 Pastille des rendez-vous pris en ligne** 🤖 Sonnet (fait) : nombre sur l'icône de l'agenda (en ligne, à venir,
-  pas vus) ; l'agenda les montre en tête avec « Nouveau » puis les marque vus ; colonne `vu_le` (migration testée).
-- [x] **19.6 Accueil calme** 🤖 Sonnet (fait) : tâches groupées (en retard / aujourd'hui / plus tard / faites), nombre dans
-  chaque titre, 5 visibles par groupe et le reste replié (« Voir les N autres »).
-- [x] **19.7 Export du cabinet en arrière-plan** 🤖 Opus (fait) : le worker fabrique le ZIP directement chiffré sur le
-  disque (`EXPORT_DIR`, volume Docker partagé), progression à l'écran, téléchargement déchiffré par morceaux pendant 24 h
-  puis effacement ; un export perdu (worker arrêté) ne bloque pas plus de 2 h. 17 tests. Limite : `donnees.json` est
-  encore construit en mémoire (gros cabinet = mémoire du worker) → à mesurer en phase 15 (GPU / serveur de vente).
+## Phase 19 — améliorations de 18.3 (faite le 28/10 ; détail mot pour mot : `ROADMAP_archive.md`, « Phase 19 »)
+Renouveler l'ordonnance (bouton et Jarvis), médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne,
+accueil calme, export du cabinet en arrière-plan (limite mémoire à mesurer en phase 15).
 
 ## 🆕 Phase 20 — demandes du 28/10/2026 (matin, avant de dormir : « pas besoin de mon accord »)
 Tes mots (extraits) : « enlève מודפס בראש… » ; « juste תעודת זהות sans le mot מספר » ; « en manuel le bloc est trop gros » ;
@@ -146,10 +126,10 @@ privés, LinkedIn ».
   JARVIS (bilan, refus de l'Augmentin pour l'allergie, Strepsils, arrêt maladie, rendez-vous, diabétiques), validation,
   5 PDF, bilan lu, agenda, page de rendez-vous, messagerie, sécurité. Vidéo hors de git (`.gitignore`). Pas de son ni de
   voix (sous-titres seulement).
-- [ ] **20.3 Démo : faux avertissement « חלק מההקלטה חסר »** 🤖 Sonnet (trouvé en 20.2) : avec l'IA simulée,
-  `flux.avancer` efface les paquets sans avancer `f.suivant` → à « Terminer », `signaler_manquants` croit tous les
-  paquets perdus et le brouillon de la démo affiche « une partie de l'enregistrement manque ». Le vrai traitement
-  (`_tour`) n'est pas touché. Test qui échoue d'abord, puis correction.
+- [x] **20.3 Démo : faux avertissement « חלק מההקלטה חסר »** 🤖 Sonnet (fait) : avec l'IA simulée, `flux.avancer`
+  effaçait les paquets sans les compter → « une partie manque » sur tout enregistrement de la démo. Il compte
+  maintenant les paquets qui se suivent (reprise comprise), comme le vrai traitement (`_tour`, non touché) ; un vrai
+  paquet perdu à la fin reste signalé. 3 tests.
 - [ ] **20.4 Page publique de rendez-vous à la couleur du médecin** 🤖 Sonnet — ✋ à confirmer (trouvé en 20.2) : la
   page `/rdv/<lien>` reste bleue quand le médecin a choisi le vert ; je conseille qu'elle prenne sa couleur (l'image
   du cabinet pour le patient), sans rien changer d'autre.

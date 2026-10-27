@@ -93,6 +93,7 @@ def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
         db.add(lien)
         db.commit()
         ids["LD"] = lien.id
+    ids["E"] = client.post("/api/export/cabinet", headers=auth).json()["id"]  # export du cabinet de A (19.7)
     return {"ids": ids, "a": auth, "b": make_doctor(client, "autre@example.com"), "claude": claude}
 
 
@@ -144,6 +145,8 @@ ROUTES = [
     ("POST", "/api/consultations/{cid}/complements", {"cid": "C"}, lambda c, m: {"json": {"texte": "Bilan normal"}}),
     ("POST", "/api/consultations/{cid}/renouveler", {"cid": "C"}, None),
     ("GET", "/api/consultations/{cid}/envoi-possible", {"cid": "C"}, None),
+    ("GET", "/api/export/cabinet/{eid}", {"eid": "E"}, None),
+    ("GET", "/api/export/cabinet/{eid}/zip", {"eid": "E"}, None),
     ("GET", "/api/consultations/{cid}/pdf", {"cid": "C"}, None),
     # 16.5e3 : lien sécurisé vers le PDF (contre-épreuve de l'envoi = 409 : pas d'accord e-mail).
     ("POST", "/api/consultations/{cid}/envoi-courriel", {"cid": "C"}, lambda c, m: {"json": {"kind": "cr"}}),

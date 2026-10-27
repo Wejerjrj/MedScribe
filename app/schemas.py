@@ -580,6 +580,16 @@ class RdvOut(BaseModel):
     nouveau: bool = False  # en ligne et pas encore vu par le médecin (19.5)
 
 
+class ExportOut(BaseModel):
+    """Export du cabinet (19.7) : où il en est ; `expire_le` = fin du téléchargement possible (pret)."""
+    id: int
+    statut: Literal["en_cours", "pret", "erreur", "expire"]
+    fait: int
+    total: int
+    created_at: datetime
+    expire_le: datetime | None = None
+
+
 class ProchainsOut(BaseModel):
     """Accueil : les rendez-vous restants aujourd'hui, sinon ceux du prochain jour qui en a."""
     jour: date | None

@@ -50,10 +50,13 @@ services:
       AUDIO_TMP_DIR: /home/medscribe/audio-tmp
       # Liste israélienne des médicaments réécrite chaque semaine par le worker, relue par l'API (étape 13.8c).
       MEDICAMENTS_MAJ_DIR: /home/medscribe/medicaments
+      # Exports du cabinet (19.7) : fabriqués (chiffrés) par le worker, téléchargés par l'API.
+      EXPORT_DIR: /home/medscribe/exports
     volumes:
       - whispercache:/home/medscribe/.cache
       - audiotmp:/home/medscribe/audio-tmp
       - medicaments:/home/medscribe/medicaments
+      - exports:/home/medscribe/exports
     depends_on:
       db:
         condition: service_healthy
@@ -75,10 +78,13 @@ services:
       AUDIO_TMP_DIR: /home/medscribe/audio-tmp
       # Liste israélienne des médicaments réécrite chaque semaine par le worker, relue par l'API (étape 13.8c).
       MEDICAMENTS_MAJ_DIR: /home/medscribe/medicaments
+      # Exports du cabinet (19.7) : fabriqués (chiffrés) par le worker, téléchargés par l'API.
+      EXPORT_DIR: /home/medscribe/exports
     volumes:
       - whispercache:/home/medscribe/.cache
       - audiotmp:/home/medscribe/audio-tmp
       - medicaments:/home/medscribe/medicaments
+      - exports:/home/medscribe/exports
     depends_on:
       db:
         condition: service_healthy
@@ -109,3 +115,4 @@ volumes:
   whispercache:
   audiotmp:
   medicaments:
+  exports:

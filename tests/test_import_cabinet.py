@@ -26,7 +26,8 @@ def envoyer(client, auth, brut, nom="export.zip", url=IMPORT):
 
 
 def export_zip(client, auth) -> bytes:
-    r = client.get("/api/export/cabinet", headers=auth)
+    from tests.test_export_cabinet import telecharger
+    r = telecharger(client, auth)
     assert r.status_code == 200
     return r.content
 

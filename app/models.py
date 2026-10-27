@@ -303,6 +303,22 @@ class Tache(Base):
     patient: Mapped[Patient | None] = relationship(back_populates="taches")
 
 
+class ExportCabinet(Base):
+    """Export du cabinet en ZIP (étape 19.7) : fabriqué par le worker, chiffré sur le disque (`EXPORT_DIR`),
+    téléchargeable `EXPORT_HEURES` heures puis effacé. Aucune donnée de santé dans cette table."""
+
+    __tablename__ = "exports_cabinet"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    statut: Mapped[str] = mapped_column(String(10), default="en_cours")  # en_cours | pret | erreur | expire
+    fait: Mapped[int] = mapped_column(default=0)  # dossiers de patients déjà dans le ZIP
+    total: Mapped[int] = mapped_column(default=0)
+    fichier: Mapped[str | None] = mapped_column(String(100))  # nom dans EXPORT_DIR, tiré au hasard par le serveur
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    fini_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 @event.listens_for(Patient, "before_insert")
 @event.listens_for(Patient, "before_update")
 def _empreinte_email(mapper, connection, patient: Patient) -> None:

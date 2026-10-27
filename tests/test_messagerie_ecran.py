@@ -414,7 +414,8 @@ def test_the_cabinet_export_carries_the_emails_attached_to_a_patient(client, aut
     c = un_courriel(client, auth, sujet="Bilan", texte="Voici mon bilan.", pieces_jointes=[piece("b.pdf", un_pdf())])
     client.post(f"/api/messagerie/{c}/reponse", json={"texte": "Merci."}, headers=auth)
     un_courriel(client, auth, expediteur="inconnu@example.org")
-    r = client.get("/api/export/cabinet", headers=auth)
+    from tests.test_export_cabinet import telecharger
+    r = telecharger(client, auth)
     assert r.status_code == 200, r.text
     donnees = json.loads(zipfile.ZipFile(io.BytesIO(r.content)).read("donnees.json"))
     courriels = donnees["patients"][0]["courriels"]
@@ -431,7 +432,8 @@ def test_importing_an_export_reports_the_emails_it_cannot_restore(client, auth, 
     import zipfile
     creer_patient(client, auth)
     un_courriel(client, auth)
-    brut = client.get("/api/export/cabinet", headers=auth).content
+    from tests.test_export_cabinet import telecharger
+    brut = telecharger(client, auth).content
     donnees = json.loads(zipfile.ZipFile(io.BytesIO(brut)).read("donnees.json"))
     donnees["patients"][0]["messages"] = [{"id": 1}]
     autre = make_doctor(client, "autre@example.com")

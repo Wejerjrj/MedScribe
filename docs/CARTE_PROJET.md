@@ -62,6 +62,11 @@ Ce que fait l'application, et où :
   Rendez-vous pris en ligne pas encore vus (19.5) : colonne `rendez_vous.vu_le` ; `GET /api/rdv/nouveaux` (nombre +
   les 20 plus proches) et `POST /api/rdv/nouveaux/vus` ; pastille `#pastille-agenda` (`majPastilleAgenda`, même
   `majPastille` que la messagerie) ; l'agenda les montre en tête (« Nouveau ») puis les marque vus.
+  Export du cabinet en arrière-plan (19.7) : table `exports_cabinet` ; `POST /api/export/cabinet` (`cabinet_export.lancer`,
+  un seul en cours ; perdu après 2 h → erreur) → tâche `export_cabinet` (`fabriquer` : `ecrire_zip` dans un
+  `FichierChiffre` de `EXPORT_DIR`, progression en base ≤ 1 fois/s) ; `GET /api/export/cabinet[/{id}]` (suivi),
+  `/{id}/zip` (déchiffré par morceaux, `crypto.morceaux_dechiffres`) ; effacé après `EXPORT_HEURES` (tâche horaire
+  `purger_exports`). Écran : `panneauDonnees` (barre de progression, suivi toutes les 2 s).
   **Écoute en direct** (étape 13.1b, `app/flux.py`, tables `flux_audio` / `paquets_audio`) : consultation créée au
   clic « Démarrer » (`POST .../consultations/direct`, consentement vérifié là), paquets WebM de ~30 s
   (`/direct/paquets`, segment + numéro, renvoi ignoré), `/direct/fin` → brouillon par `extract_from_text` comme

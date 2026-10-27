@@ -1,23 +1,36 @@
 """Export du cabinet entier (étape 16.2a) et dossier complet d'un patient (demandes légales, étape 12.13).
 
 ZIP : `donnees.json` (format MedScribe versionné), `patients.csv` (lisible dans Excel), `LISEZ-MOI.txt` et, pour chaque
-patient, un dossier avec un PDF par consultation validée et les fichiers reçus. Fabriqué dans un fichier temporaire
-(jamais tout en mémoire), effacé dès l'envoi.
+patient, un dossier avec un PDF par consultation validée et les fichiers reçus.
+
+Étape 19.7 : fabriqué par le worker (`lancer` puis `fabriquer` ; ~20 min pour 2 000 patients, trop long pour une
+requête), écrit directement chiffré dans `EXPORT_DIR` (jamais en clair sur le disque), avec sa progression ; téléchargé
+par le médecin (déchiffré par morceaux), puis effacé après `EXPORT_HEURES` heures (`purger`).
 """
 
 import base64
 import csv
 import io
 import json
+import logging
 import re
+import secrets
 import tempfile
+import time
 import zipfile
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import BinaryIO
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Doctor, Patient
+from app import audit
+from app.config import get_settings
+from app.crypto import FichierChiffre
+from app.database import SessionLocal, en_utc
+from app.models import Doctor, ExportCabinet, Patient
 from app.pdf import render_pdf
 from app.schemas import ConsultationOut, DocumentOut, FichierOut, MessageOut, PatientOut
 
@@ -109,12 +122,15 @@ def _extension(type_mime: str) -> str:
     return ".pdf" if type_mime == "application/pdf" else ""
 
 
-def fabriquer_zip(db: Session, doctor: Doctor):
-    """ZIP du cabinet de `doctor`, dans un fichier temporaire rembobiné (à fermer après l'envoi)."""
+def ecrire_zip(db: Session, doctor: Doctor, sortie: BinaryIO,
+               progression: Callable[[int, int], None] | None = None) -> None:
+    """Écrit le ZIP du cabinet de `doctor` dans `sortie` (qui peut ne pas savoir revenir en arrière : un fichier
+    chiffré). `progression(fait, total)` est appelée au départ puis après chaque patient."""
     patients = list(db.scalars(select(Patient).where(Patient.doctor_id == doctor.id).order_by(Patient.id)))
-    tampon = tempfile.SpooledTemporaryFile(max_size=32 * 1024 * 1024)  # noqa: SIM115 (rendu ouvert, fermé après l'envoi)
+    progression = progression or (lambda fait, total: None)
+    progression(0, len(patients))
     maintenant = datetime.now(UTC)
-    with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(sortie, "w", zipfile.ZIP_DEFLATED) as z:
         donnees = {"format": FORMAT, "version": VERSION, "exporte_le": maintenant.isoformat(timespec="seconds"),
                    "patients": []}
         table = io.StringIO(newline="")
@@ -134,9 +150,103 @@ def fabriquer_zip(db: Session, doctor: Doctor):
             for f in p.fichiers:
                 z.writestr(f"{dossier}/fichier_{f.id}_{sur(f.nom.rsplit('.', 1)[0], 'fichier')}"
                            f"{_extension(f.type_mime)}", f.contenu)
+            progression(len(donnees["patients"]), len(patients))
         z.writestr("donnees.json", json.dumps(donnees, ensure_ascii=False))
         z.writestr("patients.csv", "﻿" + table.getvalue())
         z.writestr("LISEZ-MOI.txt", LISEZ_MOI.format(date=maintenant.date().isoformat(), format=FORMAT,
                                                     version=VERSION))
-    tampon.seek(0)
-    return tampon
+
+
+# ---------- Étape 19.7 : en arrière-plan, chiffré sur le disque, 24 h ----------
+
+log = logging.getLogger("medscribe.export")
+PROGRESSION_SECONDES = 1.0  # la progression s'écrit en base au plus une fois par seconde (pas un commit par patient)
+EXPORT_BLOQUE = timedelta(hours=2)  # au-delà, un export « en cours » est perdu (worker arrêté) : il passe en erreur
+
+
+def dossier_exports() -> Path:
+    d = Path(get_settings().export_dir or Path(tempfile.gettempdir()) / "medscribe-exports")
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def expire_le(e: ExportCabinet) -> datetime | None:
+    return en_utc(e.fini_le) + timedelta(hours=get_settings().export_heures) if e.fini_le else None
+
+
+def expirer_si_bloque(e: ExportCabinet) -> bool:
+    """Un export « en cours » depuis plus de `EXPORT_BLOQUE` a été perdu (worker arrêté ou redémarré) : en erreur, pour
+    que le médecin puisse en relancer un (sinon il attendrait pour toujours). True si l'export a changé."""
+    if e.statut == "en_cours" and datetime.now(UTC) - en_utc(e.created_at) > EXPORT_BLOQUE:
+        e.statut, e.fini_le = "erreur", datetime.now(UTC)
+        return True
+    return False
+
+
+def lancer(db: Session, doctor: Doctor) -> tuple[ExportCabinet, bool]:
+    """L'export en cours du médecin s'il y en a un (jamais deux à la fois), sinon un nouveau. (export, nouveau ?)"""
+    en_cours = db.scalars(select(ExportCabinet).where(ExportCabinet.doctor_id == doctor.id,
+                                                      ExportCabinet.statut == "en_cours")).first()
+    if en_cours is not None and not expirer_si_bloque(en_cours):
+        return en_cours, False
+    e = ExportCabinet(doctor_id=doctor.id, statut="en_cours", fait=0, total=0)
+    db.add(e)
+    db.flush()
+    audit.log(db, doctor.id, "export_cabinet", "cabinet", doctor.id)
+    return e, True
+
+
+def fabriquer(export_id: int) -> None:
+    """Corps de la tâche du worker. Ne lève jamais : un échec passe l'export en « erreur » sans laisser de fichier, et
+    se journalise sans son message (il pourrait contenir une donnée)."""
+    with SessionLocal() as db:
+        e = db.get(ExportCabinet, export_id)
+        if e is None or e.statut != "en_cours":
+            return
+        doctor = db.get(Doctor, e.doctor_id)
+        nom = f"export_{e.id}_{secrets.token_hex(16)}.zip.chiffre"  # tiré au hasard : rien ne se devine
+        chemin = dossier_exports() / nom
+        dernier = [0.0]
+
+        def avancer(fait: int, total: int) -> None:
+            e.fait, e.total = fait, total
+            if fait == total or time.monotonic() - dernier[0] >= PROGRESSION_SECONDES:
+                dernier[0] = time.monotonic()
+                db.commit()
+
+        try:
+            chiffre = FichierChiffre(open(chemin, "wb"))  # noqa: SIM115 (fermé par chiffre.close())
+            try:
+                ecrire_zip(db, doctor, chiffre, avancer)
+            finally:
+                chiffre.close()
+            e.statut, e.fichier, e.fini_le = "pret", nom, datetime.now(UTC)
+            db.commit()
+        except Exception:
+            log.exception("Export du cabinet impossible.")
+            db.rollback()
+            chemin.unlink(missing_ok=True)
+            e = db.get(ExportCabinet, export_id)
+            e.statut, e.fichier, e.fini_le = "erreur", None, datetime.now(UTC)
+            db.commit()
+
+
+def chemin_pret(e: ExportCabinet) -> Path | None:
+    """Fichier à télécharger, ou None s'il n'existe plus (expiré, effacé)."""
+    if e.statut != "pret" or not e.fichier or datetime.now(UTC) >= expire_le(e):
+        return None
+    chemin = dossier_exports() / e.fichier
+    return chemin if chemin.exists() else None
+
+
+def purger(db: Session) -> int:
+    """Efface les exports prêts depuis plus de `EXPORT_HEURES` heures, fichier compris. Renvoie leur nombre."""
+    n = 0
+    for e in db.scalars(select(ExportCabinet).where(ExportCabinet.statut == "pret")):
+        if datetime.now(UTC) >= expire_le(e):
+            if e.fichier:
+                (dossier_exports() / e.fichier).unlink(missing_ok=True)
+            e.statut, e.fichier = "expire", None
+            n += 1
+    db.commit()
+    return n

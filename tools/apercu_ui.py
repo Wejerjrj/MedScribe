@@ -710,7 +710,9 @@ def _parcours(page, url: str):
         les montre comme doublons ignorés et ne propose rien à créer."""
         page.evaluate("location.hash = '#/reglages'")
         page.wait_for_selector("#import-cabinet-fichier")
-        zip64 = page.evaluate("""fetch('/api/export/cabinet', {headers: {Authorization: 'Bearer ' + token}})
+        # 19.7 : l'export est fabriqué en arrière-plan (ici aussitôt : pas de worker dans la démo), puis téléchargé.
+        zip64 = page.evaluate("""api('/export/cabinet', { method: 'POST' })
+            .then(e => fetch('/api/export/cabinet/' + e.id + '/zip', {headers: {Authorization: 'Bearer ' + token}}))
             .then(r => r.arrayBuffer()).then(b => { let s = ''; const u = new Uint8Array(b);
               for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192));
               return btoa(s); })""")

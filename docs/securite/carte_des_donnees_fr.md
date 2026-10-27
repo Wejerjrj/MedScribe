@@ -71,6 +71,7 @@ lit la base.
 | Jeton de session | navigateur (onglet) | expire (20 min, renouvelé si le médecin est actif ; 12 h au plus depuis la connexion, 14.3e) | le médecin | jusqu'à la fermeture de l'onglet |
 | PDF du compte-rendu, de l'ordonnance, des certificats | fabriqués à la demande | — | le médecin | **pas gardés** par le serveur ; le téléchargement est noté au journal |
 | Export complet d'un patient (JSON) | téléchargé chez le médecin | — | le médecin | hors du système dès le téléchargement |
+| **Export du cabinet entier (ZIP, 19.7)** | fichier sur le disque du serveur (`EXPORT_DIR`), fabriqué par le worker | **chiffré** (clé tirée au hasard, scellée par la clé du serveur), jamais en clair sur le disque | le médecin (connecté) | **24 h** après être prêt, puis effacé (vérifié chaque heure) ; chaque demande et chaque téléchargement au journal |
 | Liste des médicaments israéliens | serveur | publique | tous | mise à jour chaque semaine |
 | **Sauvegardes** | copie chiffrée de la base chaque nuit, relue aussitôt (14.4c), 14 copies | chiffrée (clé du serveur) | `BACKUP_DIR` | dossier sur un autre serveur que la base, `pg_dump` 16 dans l'image du worker à vérifier chez l'hébergeur (14.5) |
 

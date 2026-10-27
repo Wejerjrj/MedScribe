@@ -10,7 +10,7 @@ from celery import Celery
 from celery.schedules import crontab
 from celery.signals import worker_process_init
 
-from app import alertes, audit, courriels, crypto, flux, llm, notes, retention, sauvegarde
+from app import alertes, audit, cabinet_export, courriels, crypto, flux, llm, notes, retention, sauvegarde
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
@@ -43,6 +43,8 @@ celery_app.conf.beat_schedule = {
     "purger-audio-abandonne": {"task": "purger_audio_abandonne", "schedule": crontab(minute=30, hour=2)},
     # Étape 16.5c : e-mails jamais rattachés à un patient (90 jours) et pourriels (30 jours), effacés chaque nuit.
     "purger-courriels": {"task": "purger_courriels", "schedule": crontab(minute=50, hour=2)},
+    # Étape 19.7 : exports du cabinet effacés 24 h après être prêts (vérifié chaque heure).
+    "purger-exports": {"task": "purger_exports", "schedule": crontab(minute=55)},
 }
 celery_app.conf.timezone = "UTC"
 
@@ -67,6 +69,23 @@ def purger_audio_abandonne_celery() -> int:
             return flux.purger_abandonnes(db)
     except Exception:
         log.exception("Effacement de l'audio des écoutes abandonnées impossible ; nouvel essai la nuit prochaine.")
+        return 0
+
+
+@celery_app.task(name="export_cabinet")
+def export_cabinet_celery(export_id: int) -> None:
+    """Étape 19.7 : voir `cabinet_export.fabriquer` (ne lève jamais)."""
+    cabinet_export.fabriquer(export_id)
+
+
+@celery_app.task(name="purger_exports")
+def purger_exports_celery() -> int:
+    """Étape 19.7 : voir `cabinet_export.purger`. Ne lève jamais : un échec se retente l'heure suivante."""
+    try:
+        with SessionLocal() as db:
+            return cabinet_export.purger(db)
+    except Exception:
+        log.exception("Effacement des exports du cabinet impossible ; nouvel essai dans une heure.")
         return 0
 
 

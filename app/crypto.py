@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import json
 import os
+from collections.abc import Iterator
 from typing import BinaryIO
 
 from cryptography.exceptions import InvalidTag
@@ -114,12 +115,17 @@ class FichierChiffre:
         self._f.write(len(chiffre).to_bytes(4, "big") + chiffre)
         self._numero += 1
 
-    def write(self, donnees: bytes) -> None:
+    def write(self, donnees: bytes) -> int:
+        """Comme un fichier : rend le nombre d'octets reçus (`zipfile` s'en sert pour suivre sa position)."""
         self._tampon += donnees
         # Strictement plus d'un morceau : il en reste toujours un (même vide) pour être marqué « dernier » à la fin.
         while len(self._tampon) > MORCEAU_AUDIO:
             self._morceau(self._tampon[:MORCEAU_AUDIO], dernier=False)
             self._tampon = self._tampon[MORCEAU_AUDIO:]
+        return len(donnees)
+
+    def flush(self) -> None:
+        """Rien à faire : un morceau est écrit dès qu'il est plein (appelé par `zipfile`, étape 19.7)."""
 
     def close(self) -> None:
         if not self._ferme:
@@ -131,33 +137,44 @@ class FichierChiffre:
 
 def lire_chiffre(chemin: str | os.PathLike) -> bytes:
     """Contenu d'un fichier écrit par `FichierChiffre`, déchiffré en mémoire seulement. `FichierIllisible` sinon."""
+    return b"".join(morceaux_dechiffres(chemin))
+
+
+def morceaux_dechiffres(chemin: str | os.PathLike) -> Iterator[bytes]:
+    """Le même contenu, morceau par morceau, sans jamais tout tenir en mémoire (gros fichiers : export du cabinet,
+    19.7). Chaque morceau est vérifié avant d'être rendu ; un fichier coupé, modifié ou réordonné lève
+    `FichierIllisible` au morceau fautif (ce qui a été rendu avant était intact)."""
     with open(chemin, "rb") as f:
-        brut = f.read()
-    if not brut.startswith(ENTETE_AUDIO) or len(brut) < len(ENTETE_AUDIO) + 2:
-        raise FichierIllisible("format inconnu")
-    pos = len(ENTETE_AUDIO) + 2
-    fin_cle = pos + int.from_bytes(brut[pos - 2:pos], "big")
-    try:
-        cle = _f().decrypt(brut[pos:fin_cle])
-    except InvalidToken:
-        raise FichierIllisible("clé du fichier illisible") from None
-    if len(cle) != 32 or fin_cle > len(brut):
-        raise FichierIllisible("clé du fichier illisible")
-    aead, pos, numero, morceaux = AESGCM(cle), fin_cle, 0, []
-    while True:
-        if pos + 4 > len(brut):
-            raise FichierIllisible("fichier coupé")
-        fin = pos + 4 + int.from_bytes(brut[pos:pos + 4], "big")
-        if fin > len(brut):
-            raise FichierIllisible("fichier coupé")
-        dernier = fin == len(brut)
+        taille = os.fstat(f.fileno()).st_size
+        tete = f.read(len(ENTETE_AUDIO) + 2)
+        if not tete.startswith(ENTETE_AUDIO) or len(tete) < len(ENTETE_AUDIO) + 2:
+            raise FichierIllisible("format inconnu")
+        longueur = int.from_bytes(tete[-2:], "big")
+        enveloppe = f.read(longueur)
         try:
-            morceaux.append(aead.decrypt(_nonce(numero, dernier), brut[pos + 4:fin], ENTETE_AUDIO))
-        except InvalidTag:
-            raise FichierIllisible("morceau modifié, déplacé ou en trop") from None
-        if dernier:
-            return b"".join(morceaux)
-        pos, numero = fin, numero + 1
+            cle = _f().decrypt(enveloppe)
+        except InvalidToken:
+            raise FichierIllisible("clé du fichier illisible") from None
+        if len(cle) != 32 or len(enveloppe) != longueur:
+            raise FichierIllisible("clé du fichier illisible")
+        aead, numero = AESGCM(cle), 0
+        while True:
+            entete = f.read(4)
+            if len(entete) < 4:
+                raise FichierIllisible("fichier coupé")
+            longueur = int.from_bytes(entete, "big")
+            chiffre = f.read(longueur)
+            if len(chiffre) != longueur:
+                raise FichierIllisible("fichier coupé")
+            dernier = f.tell() == taille
+            try:
+                morceau = aead.decrypt(_nonce(numero, dernier), chiffre, ENTETE_AUDIO)
+            except InvalidTag:
+                raise FichierIllisible("morceau modifié, déplacé ou en trop") from None
+            yield morceau
+            if dernier:
+                return
+            numero += 1
 
 
 # ---------- Empreinte de l'adresse e-mail du patient (étape 16.5b) ----------

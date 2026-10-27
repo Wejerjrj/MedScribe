@@ -139,17 +139,47 @@ function panneauArchives() {
 function panneauDonnees() {
   const msg = h("p", { class: "msg", role: "status" });
   const bouton = h("button", { class: "btn ghost", type: "button", id: "export-cabinet" }, "📦 " + tr("donnees.exporter"));
+  // Étape 19.7 : le worker fabrique le ZIP (long pour un grand cabinet) ; l'écran suit la progression toutes les 2 s,
+  // même après être revenu sur la page, puis propose le téléchargement tant que l'export est gardé (24 h).
+  const barre = h("progress", { id: "export-progression", max: 1, value: 0, hidden: true });
+  const etat = h("p", { class: "who", id: "export-etat", "aria-live": "polite" });
+  const telecharger = h("button", { class: "btn", type: "button", id: "export-telecharger", hidden: true });
+  const afficher = (e) => {
+    barre.hidden = !e || e.statut !== "en_cours";
+    telecharger.hidden = !e || e.statut !== "pret";
+    bouton.disabled = Boolean(e && e.statut === "en_cours");
+    etat.textContent = "";
+    if (!e) return;
+    if (e.statut === "en_cours") {
+      barre.max = Math.max(e.total, 1);
+      barre.value = e.fait;
+      etat.textContent = tr("donnees.export_progression", { fait: e.fait, total: e.total });
+      setTimeout(() => {
+        if (!etat.isConnected) return; // page quittée : le suivi s'arrête (il reprendra au retour)
+        api(`/export/cabinet/${e.id}`).then(afficher).catch((err) => flash(msg, err.message, "err"));
+      }, 2000);
+    } else if (e.statut === "pret") {
+      telecharger.textContent = "⬇️ " + tr("donnees.export_telecharger", { date: fmtDate(e.expire_le) });
+      telecharger.onclick = async () => {
+        telecharger.disabled = true;
+        try {
+          download(await api(`/export/cabinet/${e.id}/zip`, { blob: true }), `medscribe_cabinet_${e.created_at.slice(0, 10)}.zip`);
+          flash(msg, tr("donnees.export_fait"), "ok");
+        } catch (err) { flash(msg, err.message, "err"); }
+        telecharger.disabled = false;
+      };
+    } else if (e.statut === "erreur") flash(msg, tr("donnees.export_echec"), "err");
+  };
   bouton.addEventListener("click", async () => {
     bouton.disabled = true;
     flash(msg, tr("donnees.export_en_cours"), "ok");
-    try {
-      download(await api("/export/cabinet", { blob: true }), `medscribe_cabinet_${new Date().toISOString().slice(0, 10)}.zip`);
-      flash(msg, tr("donnees.export_fait"), "ok");
-    } catch (e) { flash(msg, e.message, "err"); }
-    finally { bouton.disabled = false; }
+    try { afficher(await api("/export/cabinet", { method: "POST" })); msg.textContent = ""; }
+    catch (e) { flash(msg, e.message, "err"); bouton.disabled = false; }
   });
+  api("/export/cabinet").then(afficher).catch(() => {}); // un export en cours ou prêt, retrouvé en revenant
   return h("div", {}, h("section", { class: "panel" }, h("h3", {}, tr("donnees.titre")),
-    h("p", { class: "who" }, tr("donnees.aide")), bouton, msg), panneauImport(), panneauImportCabinet());
+    h("p", { class: "who" }, tr("donnees.aide")), h("div", { class: "row" }, bouton, telecharger), barre, etat, msg),
+    panneauImport(), panneauImportCabinet());
 }
 
 // Parcours commun des deux imports (16.2b, 16.2c ; mis en commun en 18.5d) : fichier → aperçu (rien n'est écrit) →

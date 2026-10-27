@@ -177,7 +177,8 @@ def test_formula_guard_of_the_export_is_removed_on_the_way_back(client, auth):
 def test_the_cabinet_export_csv_can_be_imported_by_another_doctor(client, auth):
     client.post("/api/patients", json={"nom": "כהן", "prenom": "Noémie", "sexe": "F", "allergies": "Pénicilline",
                                        "date_naissance": "1985-03-12", "poids_kg": 61.5}, headers=auth)
-    z = zipfile.ZipFile(io.BytesIO(client.get("/api/export/cabinet", headers=auth).content))
+    from tests.test_export_cabinet import telecharger
+    z = zipfile.ZipFile(io.BytesIO(telecharger(client, auth).content))
     autre = make_doctor(client, "autre@example.com")
     r = client.post(IMPORT, files=fichier(z.read("patients.csv")), headers=autre)
     assert r.json()["crees"] == 1

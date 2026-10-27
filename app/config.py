@@ -126,6 +126,10 @@ class Settings(BaseSettings):
     # Dossier des fichiers audio en attente d'analyse, partagé entre l'API et le worker (volume Docker).
     # Vide = dossier temporaire du système (suffisant quand API et worker tournent sur la même machine).
     audio_tmp_dir: str | None = None
+    # Étape 19.7 : dossier des exports du cabinet (ZIP chiffré, fabriqué par le worker, lu par l'API : volume Docker
+    # partagé) et durée pendant laquelle le médecin peut le télécharger, avant effacement. Vide = dossier temporaire.
+    export_dir: str | None = None
+    export_heures: int = 24
     # Étape 13.8c : dossier où le worker écrit chaque semaine la liste israélienne des médicaments mise à jour, lu par
     # l'API (volume Docker partagé). Vide = pas de mise à jour automatique : la liste livrée avec l'application.
     medicaments_maj_dir: str | None = None

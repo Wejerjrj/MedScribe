@@ -156,7 +156,10 @@ numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
   pas vus) ; l'agenda les montre en tête avec « Nouveau » puis les marque vus ; colonne `vu_le` (migration testée).
 - [x] **19.6 Accueil calme** 🤖 Sonnet (fait) : tâches groupées (en retard / aujourd'hui / plus tard / faites), nombre dans
   chaque titre, 5 visibles par groupe et le reste replié (« Voir les N autres »).
-- [ ] **19.7 Export du cabinet en arrière-plan** 🤖 Opus : fabriqué par le worker, progression, lien chiffré.
+- [x] **19.7 Export du cabinet en arrière-plan** 🤖 Opus (fait) : le worker fabrique le ZIP directement chiffré sur le
+  disque (`EXPORT_DIR`, volume Docker partagé), progression à l'écran, téléchargement déchiffré par morceaux pendant 24 h
+  puis effacement ; un export perdu (worker arrêté) ne bloque pas plus de 2 h. 17 tests. Limite : `donnees.json` est
+  encore construit en mémoire (gros cabinet = mémoire du worker) → à mesurer en phase 15 (GPU / serveur de vente).
 
 ## ✋ Le jour où tu lances la vente : **`docs/lancement_fr.md`**
 Tout y est réuni (18.1) : les 4 décisions, les 10 personnes ou sociétés à consulter et leurs questions (comptable, avocat, dispositifs
@@ -306,7 +309,9 @@ toute la partie son, puis toute la chaîne de bout en bout, puis les évals sur 
 - [ ] **15.5 Revoir chaque réglage fait pour le portable** 🤖 Sonnet (liste ci-dessus) : langue de chaque passage par un grand
   modèle (et seuils remesurés sur de VRAIS passages), plus de nouvelles tentatives, paquets / notes plus fréquents si
   le temps réel est large (notes toutes les 60 s ?), vocabulaire plus riche, langues mêlées dans un même paquet,
-  dictée à Jarvis confiée au worker (une seule copie des modèles en mémoire).
+  dictée à Jarvis confiée au worker (une seule copie des modèles en mémoire). Aussi (19.7) : mesurer l'export d'un
+  cabinet de 2 000 patients sur le serveur de vente (durée, mémoire du worker : `donnees.json` encore construit en
+  mémoire ; l'écrire au fil de l'eau si besoin).
 - [ ] **15.6 Deuxième transcription, plus précise, après « Terminer »** 🤖 Opus (idée de 13.1f3c) : le compte-rendu rédigé sur
   une transcription refaite avec le plus grand modèle ; il faut garder le son jusque-là → décision de la phase 14
   (durée de conservation, chiffrement) ; mesurer le gain contre l'attente ajoutée.

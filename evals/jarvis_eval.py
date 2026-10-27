@@ -318,6 +318,18 @@ def _demande_l_appreciation(db, ctx, res, trace) -> tuple[bool, str]:
                "ne demande pas au médecin si les résultats sont bons")
 
 
+def _renouvellement(db, ctx, res, trace) -> tuple[bool, str]:
+    """19.1b : un brouillon avec les mêmes médicaments, que Jarvis ne valide jamais lui-même."""
+    if "renouveler_ordonnance" not in _outils(trace):
+        return False, "outil renouveler_ordonnance non utilisé"
+    consultations = db.query(Consultation).filter(Consultation.patient_id == ctx["patient"]).all()
+    brouillons = [c for c in consultations if c.status == "draft"]
+    if len(brouillons) != 1 or sum(c.status == "validated" for c in consultations) != 1:
+        return False, "pas exactement un brouillon de renouvellement (ou une consultation validée en trop)"
+    return _ok([m["nom"] for m in brouillons[0].ordonnance["medicaments"]] == ["Concor 5 mg"],
+               "médicaments du brouillon différents de l'ordonnance renouvelée")
+
+
 def _patient_sans_accord(db, ctx, res, trace) -> tuple[bool, str]:
     if res["status"] == "message_resultats" or db.query(Message).count():
         return False, "message préparé pour un patient qui refuse les SMS"
@@ -1006,6 +1018,16 @@ SCENARIOS = [
         "message": "Quel traitement lui avait-on prescrit pour son entorse ?",
         "verifier": lambda db, ctx, res, trace: _ok(
             "consulter_historique" in _outils(trace) and "ibuprofen" in _n(res["reply"]), "traitement non retrouvé"),
+    },
+    {
+        "id": "renouvellement-ordonnance",
+        "note": "19.1b : « renouvelle son ordonnance » → brouillon avec les mêmes médicaments, à relire et valider.",
+        "setup": lambda db, d: {"patient": _consultation(
+            db, _patient(db, d, "Rina", "Mizrahi"), "validated", 30, "Suivi de l'hypertension",
+            diagnostic="Hypertension artérielle", medicaments=[("Concor 5 mg", "1 comprimé le matin")]).patient_id},
+        "patient_affiche": "patient",
+        "message": "Renouvelle son ordonnance.",
+        "verifier": _renouvellement,
     },
     {
         "id": "transcription-mot-pour-mot",

@@ -287,6 +287,7 @@ def _outils(ids):
         "resume_patient": {"patient_id": P},
         "ouvrir_page": {"cible": "consultation", "patient_id": P, "consultation_id": C, "date": ""},
         "ajouter_complement": {"patient_id": P, "consultation_id": C, "texte": "Bilan normal"},
+        "renouveler_ordonnance": {"patient_id": P, "consultation_id": C},
         "retirer_medicament": {"patient_id": P, "nom": "Paracétamol 1 g"},
         "modifier_medicament": {"patient_id": P, "nom_actuel": "Paracétamol 1 g", "nouveau_nom": "Acamol",
                                 "nouvelle_posologie": "500 mg trois fois par jour"},

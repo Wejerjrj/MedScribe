@@ -277,7 +277,9 @@ AUTRES = {"rechercher_patient_par_nom", "rechercher_patientele", "resume_patient
           # 16.5f : lecture seule de la boîte MedScribe.
           "lire_messagerie",
           # 17.8 : une consultation en entier, transcription comprise (lecture seule).
-          "lire_consultation"}
+          "lire_consultation",
+          # 19.1b : deux identifiants ; les médicaments viennent de la consultation validée, jamais de Claude.
+          "renouveler_ordonnance"}
 
 
 def test_jarvis_tools_respect_the_api_limits_and_medical_writing_tools_are_strict(client, auth, claude):

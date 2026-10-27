@@ -168,6 +168,14 @@ JARVIS_TOOLS = [
                                 "description": "N° de la consultation (donné par consulter_historique) ; 0 pour la "
                                                "dernière consultation validée du patient."},
             "texte": {"type": "string", "description": "Texte du complément."}}),
+    _outil("renouveler_ordonnance",
+           "Renouvelle l'ordonnance d'une consultation VALIDÉE du patient : crée un brouillon sans enregistrement avec "
+           "les mêmes médicaments et posologies, que le médecin relit, corrige et valide lui-même, et l'affiche. À "
+           "utiliser quand le médecin demande de renouveler une ordonnance ou un traitement.",
+           {"patient_id": _PATIENT_ID,
+            "consultation_id": {"type": "integer",
+                                "description": "N° de la consultation à renouveler (donné par consulter_historique) ; "
+                                               "0 pour la dernière consultation validée qui a des médicaments."}}),
     _outil("retirer_medicament",
            "Retire un médicament de l'ordonnance du brouillon en cours du patient.",
            {"patient_id": _PATIENT_ID,

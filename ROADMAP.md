@@ -20,6 +20,7 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 « Méthode de travail »).
 
 ## 🌙 Nuit du 27 au 28/10 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
+- Argent dépensé cette nuit : **≈ 0,002 $** (une éval de Jarvis sur Haiku pour 19.1b), sur tes 0,10 $.
 - 18.5c : `tests/__init__.py` ajouté (correction d'un vieux défaut des tests, aucun effet sur le site).
 - 18.7 : étude écrite sans rien acheter ; je conseille le site installable puis une application « coque » (Capacitor).
 - Phase 19 créée : les améliorations de 18.3 sans ✋, faites dans l'ordre de valeur (liste plus bas).
@@ -144,8 +145,9 @@ numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
 - [x] **19.1 « Renouveler l'ordonnance » en un clic** 🤖 Opus (fait) : bouton sur une consultation validée → brouillon
   « sans enregistrement » avec les mêmes médicaments et posologies, motif « Renouvellement d'ordonnance » (6 langues) ;
   médicament sorti du registre gardé et signalé ; rien envoyé à l'IA ; 7 tests.
-- [ ] **19.1b Renouveler par Jarvis** 🤖 Opus : outil `renouveler_ordonnance` ; ✋ à vérifier sur la vraie API (éval
-  Haiku, ≈ 0,01 $) avant d'être livré : pas fait cette nuit (nouvel outil = changement du cache de Jarvis).
+- [x] **19.1b Renouveler par Jarvis** 🤖 Opus (fait) : outil `renouveler_ordonnance` (non strict : deux identifiants ;
+  même règle que le bouton, brouillon ouvert à l'écran). Éval réelle sur Haiku : **1/1 réussi, ≈ 0,002 $** (ton accord
+  des 0,10 $). À remesurer sur le modèle de vente avec le reste en phase 15.
 - [x] **19.2 Mes médicaments fréquents** 🤖 Sonnet (fait) : prescrits ≥ 2 fois dans ses 500 dernières consultations
   validées, encore au registre ; un clic les ajoute avec sa posologie habituelle ; jamais un brouillon ni un autre médecin.
 - [x] **19.3 Envoi au patient expliqué** 🤖 Sonnet (fait) : bouton grisé et raison écrite avant le clic (pas d'adresse,

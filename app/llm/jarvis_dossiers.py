@@ -264,6 +264,41 @@ def _ajouter_complement(args: dict, db, doctor_id: int, patient) -> _ResultatOut
                                   "payload": {"patient_id": patient.id, "consultation_id": c.id, "texte": texte}})
 
 
+def _renouveler_ordonnance(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
+    """Étape 19.1b : même règle que le bouton « Renouveler l'ordonnance » (19.1) ; le brouillon est affiché au médecin,
+    qui le relit et le valide lui-même."""
+    from app.i18n import ErreurApi
+    from app.models import Consultation, Doctor
+    from app.routers.consultations import renouvellement
+
+    validees = (db.query(Consultation)
+                .filter(Consultation.patient_id == patient.id, Consultation.archived_at.is_(None),
+                        Consultation.status == "validated")
+                .order_by(Consultation.validated_at.desc(), Consultation.id.desc()))
+    cid = args.get("consultation_id") or 0
+    if cid:
+        origine = validees.filter(Consultation.id == cid).first()
+        if origine is None:
+            return _ResultatOutil(f"Consultation validée n°{cid} introuvable dans le dossier de ce patient.", erreur=True)
+    else:
+        origine = next((c for c in validees.limit(HISTORIQUE_MAX) if (c.ordonnance or {}).get("medicaments")), None)
+        if origine is None:
+            return _ResultatOutil("Ce patient n'a aucune consultation validée avec des médicaments à renouveler.",
+                                  erreur=True)
+    try:
+        c = renouvellement(db, db.get(Doctor, doctor_id), origine)
+    except ErreurApi as e:
+        return _ResultatOutil(e.detail, erreur=True)
+    db.commit()
+    quand = (origine.validated_at or origine.created_at).strftime("%d/%m/%Y")
+    liste = " ; ".join(f"{m['nom']} ({m['posologie'] or 'posologie à préciser'})" for m in c.ordonnance["medicaments"])
+    alertes = "".join(f" Attention : {a}" for a in c.warnings or [])
+    return _ResultatOutil(f"Brouillon de renouvellement créé {de(patient.prenom + ' ' + patient.nom)} à partir de la "
+                          f"consultation du {quand} (n°{origine.id}), affiché au médecin : {liste}. Le médecin doit le "
+                          f"relire et le valider lui-même.{alertes}",
+                          action={"action": "ouvrir_page", "payload": {"hash": f"#/c/{c.id}"}})
+
+
 OUTILS_ORDONNANCE = ("retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations")
 
 

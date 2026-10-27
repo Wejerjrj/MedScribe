@@ -144,7 +144,14 @@ def renouveler(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends
     les mêmes médicaments et posologies, et le motif « Renouvellement d'ordonnance » dans la langue du médecin, à relire
     et valider. Rien n'est envoyé à l'IA et l'origine ne change pas ; un médicament sorti du registre depuis est gardé
     et signalé : c'est au médecin de décider."""
-    origine = _get_consultation(db, doctor, cid)
+    c = renouvellement(db, doctor, _get_consultation(db, doctor, cid))
+    db.commit()
+    return c
+
+
+def renouvellement(db: Session, doctor: Doctor, origine: Consultation) -> Consultation:
+    """La règle du renouvellement (bouton 19.1 et Jarvis 19.1b) ; `origine` est déjà vérifiée comme étant au médecin.
+    ErreurApi si elle n'est pas validée ou n'a aucun médicament ; le commit revient à l'appelant."""
     if origine.status != "validated":
         raise ErreurApi(409, "serveur.renouvellement_brouillon")
     medicaments = [Medicament.model_validate(m).model_dump() for m in (origine.ordonnance or {}).get("medicaments") or []]
@@ -154,7 +161,6 @@ def renouveler(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends
                for m in medicaments if not est_medicament_valide(m["nom"])]
     c = _brouillon_manuel(db, origine.patient, t("serveur.renouvellement_motif", doctor.langue), medicaments, alertes)
     audit.log(db, doctor.id, "renouveler_ordonnance", "consultation", c.id)
-    db.commit()
     return c
 
 

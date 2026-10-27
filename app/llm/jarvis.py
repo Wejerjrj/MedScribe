@@ -34,6 +34,7 @@ from app.llm.jarvis_dossiers import (
     _preparer_message_resultats,
     _rechercher_patientele,
     _refus_medicament,
+    _renouveler_ordonnance,
     _resume_consultation,
     _resume_patient,
 )
@@ -136,7 +137,7 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
     if nom not in {"ajouter_medicament", "ajouter_symptome", "ajouter_examen_clinique", "modifier_diagnostic",
                    "supprimer_patient",
                    "consulter_historique", "rediger_document", "modifier_dossier", "ajouter_complement", "resume_patient",
-                   "preparer_message_resultats", *OUTILS_ORDONNANCE}:
+                   "preparer_message_resultats", "renouveler_ordonnance", *OUTILS_ORDONNANCE}:
         return _ResultatOutil(f"Outil inconnu : {nom}.", erreur=True)
 
     # Le numéro de patient vient de Claude, donc de la phrase du médecin : on vérifie TOUJOURS qu'il appartient au
@@ -198,6 +199,9 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int | None, fuseau=FUSE
 
     if nom == "resume_patient":
         return _resume_patient(db, doctor_id, patient, fuseau)
+
+    if nom == "renouveler_ordonnance":
+        return _renouveler_ordonnance(args, db, doctor_id, patient)
 
     if nom == "preparer_message_resultats":
         return _preparer_message_resultats(args, db, doctor_id, patient)

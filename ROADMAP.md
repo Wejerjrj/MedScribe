@@ -12,11 +12,12 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 - **Vidéo, 2ᵉ version (20.5)** : `docs/video/medscribe_presentation_he.mp4` (4 min 24), à regarder.
 - **En attente de toi** : choix faits pour toi (sections ⏳ et 🌙 ci-dessous) ; 17.9 espace patient (+ avocat) ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
 - **iPhone (absence du 28/10)** : 18.7a site installable, 18.7b écoute en direct sur Safari, 18.7g notifications : faits.
-  **Essai en cours le 28/10 au soir** : démo (`python -m tools.demo --riche`, port 8001) + tunnel Cloudflare
-  (`cloudflared tunnel --url http://localhost:8001`, installé par winget) ; le propriétaire a vu une « vérification
-  bizarre, genre VPN » en ouvrant l'adresse (probablement un filtre de son réseau : à décrire, photo à l'appui). Reste
-  ✋ : l'essai sur l'iPhone (installer, notifications par la page de rendez-vous, écoute en direct, écran verrouillé),
-  puis 18.7c (compte Apple, Mac) avant l'application.
+  **Essai du 28/10 au soir** : site installé sur ton iPhone par un tunnel Cloudflare (la « vérification VPN » venait d'une
+  adresse mal tapée : sites d'arnaque, sans lien avec MedScribe). Corrigés après l'essai : la page remonte en haut au
+  changement d'écran ; pages et scripts revérifiés à chaque ouverture (hors ligne : vraie page « pas de connexion ») ;
+  barre d'actions de la consultation sur deux colonnes (26 % → 17 % de l'écran), rond de Jarvis dans sa case vide.
+  Vérifié en Chrome « iPhone » (WebKit introuvable sur ce réseau). Reste ✋ : notifications et écran verrouillé sur le
+  vrai iPhone ; puis 18.7c (compte Apple, Mac) avant l'application.
 - **Docker (28/10)** : testé en réel, sain (API :8000, worker, beat, PostgreSQL, Redis) ; il reste à créer un compte
   sur http://localhost:8000 (2FA). Anciens conteneurs du prototype « medscribe-core » supprimés (volume gardé).
 - **Ensuite** : 18.7c-f (application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,

@@ -484,6 +484,13 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .main { padding-top: 1.1rem; }
   .compte-id .compte-nom { display: block; }
   .barre-actions { padding-inline-end: 84px; } /* place pour le bouton de Jarvis */
+  /* Vu sur iPhone le 28/10 : la barre collante gardait des boutons au format ordinateur, un par ligne (220 px, un
+     quart de l'écran). Deux colonnes sur toute la largeur : avec un nombre impair de boutons (brouillon : 3, validée :
+     5), la case vide de la dernière ligne tombe sous le bouton de Jarvis ; nombre pair : sa place reste réservée. */
+  .barre-actions { padding-inline-end: 1rem; padding-top: .55rem; padding-bottom: calc(.55rem + env(safe-area-inset-bottom, 0px)); }
+  .barre-actions:has(.row > :nth-child(even):last-child) { padding-inline-end: 84px; }
+  .barre-actions .row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; align-items: stretch; }
+  .barre-actions .row > .btn { width: 100%; padding: .45rem .5rem; font-size: .86rem; }
 }
 @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
 
@@ -557,7 +564,11 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 /* Téléphone : le chat occupe tout le bas de l'écran */
 @media (max-width: 600px) {
   .jarvis-panel { inset-inline: 0; bottom: 0; width: auto; max-width: none; height: 85vh; max-height: none; border-radius: 12px 12px 0 0; }
-  .jarvis-fab { bottom: 16px; inset-inline-end: 16px; }
+  .jarvis-fab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 16px; }
+  /* Barre d'actions collante (consultation) : un rond plus petit, logé dans la case vide de sa dernière ligne, au lieu
+     de mordre sur le bouton du dessus (vu sur iPhone le 28/10). */
+  body:has(.barre-actions) .zikaron-fab, body:has(.barre-actions) .jarvis-fab {
+    width: 44px; height: 44px; font-size: 22px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 12px; }
   .jarvis-ouvert .jarvis-fab { display: none; } /* le chat plein écran a sa croix ✖ ; sinon le rond cache « Envoyer » */
   .jarvis-input { padding: 10px; }
   .grid3 { grid-template-columns: 1fr 1fr; }

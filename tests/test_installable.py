@@ -82,3 +82,26 @@ def test_offline_page_works_alone_in_every_language_without_inline_code(client):
 def test_page_registers_the_service_worker_without_ever_blocking():
     source = source_js()
     assert 'if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});' in source
+
+
+def test_site_files_are_always_revalidated_so_offline_shows_the_offline_page(client):
+    """Vu le 28/10 (essai iPhone) : sans consigne de cache, le navigateur gardait la page d'accueil et la ressortait hors
+    ligne (page de connexion qui échoue) au lieu de la page « hors ligne » ; après une mise à jour, il pouvait mêler
+    anciens et nouveaux scripts. `no-cache` : toujours revérifié (réponse 304 légère), jamais servi sans le serveur.
+    L'API garde `no-store` (rien de médical en cache), /api/couleurs son cache d'un jour."""
+    for adresse in ("/", "/static/style.css", "/static/js/noyau.js", "/static/icones/icone-180.png",
+                    "/manifest.webmanifest", "/sw.js"):
+        assert client.get(adresse).headers.get("cache-control") == "no-cache", adresse
+    assert client.get("/api/health").headers["cache-control"] == "no-store"
+    assert client.get("/api/couleurs").headers["cache-control"] == "public, max-age=86400"
+
+
+def test_on_a_phone_the_action_bar_takes_two_columns_and_jarvis_fits_in_its_empty_cell():
+    """Vu sur iPhone le 28/10 : la barre collante de la consultation empilait ses boutons un par ligne (220 px, un quart
+    de l'écran) et le rond de Jarvis mordait sur un bouton ; son réglage « téléphone » oubliait aussi la barre
+    d'accueil de l'iPhone. Deux colonnes ; rond plus petit dans la case vide (nombre impair de boutons)."""
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    assert ".barre-actions .row { display: grid; grid-template-columns: 1fr 1fr;" in css
+    assert ".barre-actions:has(.row > :nth-child(even):last-child) { padding-inline-end: 84px; }" in css
+    assert "body:has(.barre-actions) .jarvis-fab" in css
+    assert ".jarvis-fab { bottom: 16px;" not in css  # le réglage téléphone garde la marge de la barre d'accueil

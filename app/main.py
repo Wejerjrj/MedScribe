@@ -173,6 +173,11 @@ async def security_and_logging(request: Request, call_next):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if path.startswith("/api") and path not in API_EN_CACHE:
         response.headers["Cache-Control"] = "no-store"  # jamais de données médicales en cache
+    elif "cache-control" not in response.headers:
+        # Pages et fichiers du site (18.7a, vu sur l'iPhone le 28/10) : toujours revérifiés (304 si inchangés). Sans
+        # consigne, le navigateur ressortait hors ligne une vieille page au lieu de la page « hors ligne », et pouvait
+        # mêler anciens et nouveaux scripts après une mise à jour.
+        response.headers["Cache-Control"] = "no-cache"
     # On journalise méthode, chemin, statut, durée — jamais le corps ni les paramètres de requête.
     if path != "/api/health":  # le HEALTHCHECK Docker l'appelle toutes les 30 s : on évite le bruit
         log.info("%s %s -> %s (%.0f ms)", request.method, journaux.masquer_jetons(path), response.status_code,

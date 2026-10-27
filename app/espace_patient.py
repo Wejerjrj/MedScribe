@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
 from app import audit, courriels, courriels_patients, liens, rappels, sms
-from app.config import get_settings
+from app.config import FUSEAU, get_settings
 from app.database import en_utc, get_db, pour_requete
 from app.i18n import ErreurApi, t
 from app.models import AccesPatient, Consultation, DemandePatient, Doctor, Fichier, Patient, RendezVous
@@ -416,7 +416,7 @@ def vue_dossier(db: Session, acces: AccesPatient) -> dict:
                     "poids_kg": p.poids_kg, "taille_cm": p.taille_cm, "groupe_sanguin": p.groupe_sanguin,
                     "medecin_traitant": p.medecin_traitant},
         "medecin": {"nom": t("medecin.titre", rappels.langue_du_patient(p, doctor), nom=doctor.full_name),
-                    "specialite": doctor.specialty, "telephone": doctor.telephone,
+                    "specialite": doctor.specialty, "telephone": doctor.telephone, "fuseau": doctor.fuseau or str(FUSEAU),
                     "adresse": ", ".join(x for x in (doctor.adresse_cabinet, doctor.ville) if x) or None},
         "consultations": [_consultation(c) for c in consultations],
         "documents": [{"id": f.id, "nom": f.nom, "type_mime": f.type_mime, "taille": f.taille,

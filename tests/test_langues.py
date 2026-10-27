@@ -16,7 +16,7 @@ from tests.test_jarvis import journal
 STATIC = Path(__file__).parent.parent / "app" / "static"
 SOURCE = source_js()
 # Pages publiques (lien vers un document, 16.5e3 ; prise de rendez-vous, 16.7c) : leur propre tr(), mêmes dictionnaires.
-PAGE_DOCUMENT = chr(10).join((STATIC / f).read_text(encoding="utf-8") for f in ("document.js", "rdv.js"))
+PAGE_DOCUMENT = chr(10).join((STATIC / f).read_text(encoding="utf-8") for f in ("document.js", "rdv.js", "patient.js"))
 CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 
 
@@ -44,7 +44,9 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
     (code, "donnees.cabinet_invalide_ligne") for code in ("en", "es", "ar", "ru", "he")} | {  # « {nom} — {raison} »
     (code, f"caisse.{nom}") for code in ("en", "es") for nom in ("clalit", "maccabi", "meuhedet", "leumit")} | {  # noms
     ("en", "couleur.orange"), ("en", "couleur.turquoise"), ("en", "couleur.indigo"),  # mêmes mots en anglais (12.12c)
-    ("en", "messagerie.dossier_patients"), ("en", "messagerie.liste")}  # 16.5d
+    ("en", "messagerie.dossier_patients"), ("en", "messagerie.liste")} | {  # 16.5d
+    ("en", "espace.nav_documents"), ("en", "espace.nav_assistant")} | {  # mêmes mots en anglais (17.9d)
+    (code, "espace.medicament_ligne") for code in ("en", "es", "ar", "ru", "he")}  # « {nom} — {posologie} » : sans langue
 
 
 def corps_de(signature: str) -> str:

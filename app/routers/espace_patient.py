@@ -29,6 +29,7 @@ from app.llm.client import LLMError
 from app.models import AccesPatient, DemandePatient, Doctor
 from app.pdf import render_pdf
 from app.routers.patients import get_patient_or_404
+from app.routers.prise_rdv import couleurs_de_la_page
 from app.security import RateLimiter, current_doctor
 
 router = APIRouter(tags=["espace-patient"])
@@ -185,7 +186,9 @@ def page(lien: str):
 
 @router.get("/api/public/patient/{lien}", include_in_schema=False, dependencies=[Depends(etat_limiter)])
 def etat_du_lien(lien: str, db: Session = Depends(get_db)):
-    return espace.etat_public(db, espace.acces_du_lien(db, lien))
+    acces = espace.acces_du_lien(db, lien)
+    # La page prend la couleur du cabinet (comme celle des rendez-vous, 20.4).
+    return {**espace.etat_public(db, acces), "couleurs": couleurs_de_la_page(db.get(Doctor, acces.doctor_id))}
 
 
 @router.post("/api/public/patient/{lien}/code", include_in_schema=False, dependencies=[Depends(public_limiter)])

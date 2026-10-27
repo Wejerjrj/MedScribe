@@ -142,8 +142,10 @@ le prix, ce que je fais ensuite, le budget. Ancienne liste de ce chapitre : `ROA
   l'ordinateur (gestionnaire de mots de passe + papier sous enveloppe), jamais avec une sauvegarde de la base :
   `docs/securite/cles_fr.md`, section 2. Perdue = toutes les données illisibles.
 - [x] **GitHub** (0.2) : dépôt privé `Wejerjrj/MedScribe` relié et poussé le 27/10 (tout l'historique).
-- [ ] **Docker Desktop** : le relancer (il ne démarrait plus ; son processus a été arrêté par erreur le 13/10).
-  Puis tester `docker compose up --build` (jamais testé en réel : 2.3, 5.4).
+- [x] **Docker** : testé en réel le 28/10 (`docker compose up --build`) : 1er essai en échec (`httpx` et `requests`
+  absents de l'image : corrigé dans `requirements.txt`, test `tests/test_dependances.py`) ; fausses alertes « unhealthy »
+  du worker et de beat corrigées ; API, worker, beat, PostgreSQL, Redis sains. Reste ✋ : créer un compte sur
+  http://localhost:8000 (2FA obligatoire) pour essayer.
 - [ ] **Service d'e-mails** : en choisir un (Brevo, Mailjet, SES...) et remplir les lignes `SMTP_*` du `.env` (6.3e).
 - [ ] **Messagerie (16.5)** : acheter le domaine des adresses des médecins et choisir le fournisseur qui REÇOIT les e-mails
   (recommandé : Amazon SES à Tel-Aviv, voir `docs/etude_messagerie.md`) ; donner à l'avocat ses 6 questions (§5).

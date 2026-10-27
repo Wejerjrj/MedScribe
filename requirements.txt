@@ -11,6 +11,8 @@ pydantic==2.14.1
 pydantic-settings==2.15.0
 tzdata==2026.5  # fuseau Asia/Jerusalem (agenda, date des PDF), absent des images Docker « slim »
 python-multipart==0.0.32
+httpx==0.28.1  # app/ses.py (Amazon SES), app/push.py (notifications) : absent de l'image Docker avant le 28/10 (vu au 1er essai réel)
+requests==2.34.2  # importé par faster-whisper 1.0.3 (utils) : absent de l'image Docker avant le 28/10
 
 # Sécurité & PDF
 PyJWT==2.15.1

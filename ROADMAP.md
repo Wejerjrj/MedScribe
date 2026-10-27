@@ -202,7 +202,7 @@ le prix, ce que je fais ensuite, le budget. Ancienne liste de ce chapitre : `ROA
 
 ## Encore ouvert dans les phases 0 à 11 (copie ; le détail est dans `ROADMAP_archive.md`)
 - [x] **0.2** — Dépôt GitHub **privé** + push : fait le 27/10 (`git push` après chaque commit).
-- [ ] **6.2** 🤖 Sonnet — Démo en ligne (mode `stub` ou clé limitée), vidéo de 2 minutes, README final.
+- [x] **6.2** 🤖 Sonnet — README final (fait le 29/10 : espace patient, messagerie, `docs/fonctionnalites_fr.md`) et vidéo (20.2) faits. ✋ Reste : la **démo en ligne** (mode `stub`) : il faut l'hébergeur (14.5) ; le jour venu, `DEMO_MODE=true LLM_BACKEND=stub` suffit.
 - [ ] ~~**6.3**~~ Checklist française de `docs/BUSINESS.md` (HDS…) → **remplacée par la phase 14** (loi israélienne, 18/10).
 - [ ] ~~**6.3d**~~ Hors code (hébergeur HDS…) → **remplacée par la phase 14** (hébergeur, contrats, avocat israélien, assurance).
 

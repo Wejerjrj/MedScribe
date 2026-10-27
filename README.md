@@ -12,6 +12,10 @@ Assistant de documentation médicale pour les cabinets en Israël (interface en 
 - **Évalué** : un jeu de consultations synthétiques (avec des *pièges* : aucune prescription, traitement habituel du patient, symptôme nié) mesure les hallucinations à chaque changement de prompt ou de modèle.
 - **Sécurité by design** : isolation par médecin, données de santé chiffrées au repos, journal d'audit sans contenu médical, limitation de débit, CSP stricte, effacement de ce qui n'a pas été validé et export complet du dossier du patient.
 
+- **Tout le cabinet, pas seulement la rédaction** : agenda et rendez-vous en ligne, messagerie MedScribe du médecin (e-mails reçus via Amazon SES, PDF remis par lien protégé), rappels SMS, notifications, site installable sur iPhone, export et import du cabinet.
+- **Espace patient** (écrit, testé, **éteint par défaut** : `ESPACE_PATIENT`, en attente de l'avis d'un avocat) : le patient lit en lecture seule ce que son médecin a validé, lui écrit, et interroge un assistant qui explique son dossier sans jamais donner d'avis médical.
+- **Tour d'horizon complet** : [docs/fonctionnalites_fr.md](docs/fonctionnalites_fr.md) décrit chaque fonction, sa preuve et comment l'essayer ; la démo (`python -m tools.demo --riche`) ouvre un cabinet israélien complet, IA simulée.
+
 ## Architecture
 
 Le détail (modules, parcours d'une consultation, sécurité en couches, décisions et leurs raisons) est dans
@@ -36,7 +40,7 @@ flowchart LR
 |---|---|
 | `app/` | API FastAPI, modèles SQLAlchemy 2, sécurité, IA, worker, PDF, interface (`app/static`) |
 | `migrations/` | Migrations Alembic |
-| `tests/` | ~2 900 tests (API, isolation, chiffrement, ancrage IA, appels Claude simulés, chaîne audio, interface, langues) |
+| `tests/` | ~3 200 tests (API, isolation, chiffrement, ancrage IA, appels Claude simulés, chaîne audio, interface, langues) |
 | `evals/` | Évaluations de l'IA sur la vraie API (comptes-rendus, Jarvis, documents, archives, écoute en direct) |
 | `tools/` | Démo locale (`python -m tools.demo`), aperçu de l'interface (captures), PDF de présentation |
 | `docs/` | Architecture (`architecture.md`), lancement (`lancement_fr.md`), coûts, sécurité et loi israélienne (`securite/`), essai complet (`essai_complet_fr.md`) |

@@ -417,3 +417,15 @@ def test_the_interface_is_split_into_scripts_all_loaded_by_the_page():
         assert texte.startswith('"use strict";\n'), chemin.name
         esprima.parseScript(re.sub(r"catch\s*\{", "catch (_e) {", texte))
         assert texte.count("\n") <= 650, f"{chemin.name} : {texte.count(chr(10))} lignes, à découper"
+
+
+def test_page_scrolls_back_to_the_top_when_the_screen_changes_but_not_on_a_refresh():
+    """18.7 (vu sur iPhone, 28/10) : toucher un patient dans une liste défilée ouvrait sa fiche déjà défilée en bas.
+    On remonte quand l'adresse change ; pas quand `route()` se rappelle sur la même page (rafraîchissement toutes les
+    2,5 s d'une consultation, après une action) : le médecin perdrait sa place."""
+    source = source_js()
+    debut = source.index("async function route(")
+    routeur = source[debut:source.index("\n}\n", debut)]
+    assert "if (location.hash !== dernierEcran) window.scrollTo(0, 0);" in routeur
+    assert "dernierEcran = location.hash;" in routeur
+    assert routeur.index("main.replaceChildren(") < routeur.index("window.scrollTo(0, 0)")

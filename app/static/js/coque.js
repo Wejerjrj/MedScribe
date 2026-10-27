@@ -186,6 +186,10 @@ async function route() {
   activePatient = active;
   releaseMic = stage.releaseMic || (() => {});
   main.replaceChildren(...stage.childNodes);
+  // Nouvel écran : on repart du haut (sur téléphone, la fiche s'ouvrait défilée comme la liste d'avant). Même adresse
+  // (rafraîchissement, action) : le médecin garde sa place.
+  if (location.hash !== dernierEcran) window.scrollTo(0, 0);
+  dernierEcran = location.hash;
   markActive();
   majPastilleMessagerie();
   majPastilleAgenda();

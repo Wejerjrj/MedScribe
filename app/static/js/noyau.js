@@ -25,7 +25,7 @@ const onCopilot = (cb) => {
   copilotListeners.push(cb);
 };
 
-let routeSeq = 0, listSeq = 0, pollTimer = null, releaseMic = () => {};
+let routeSeq = 0, listSeq = 0, pollTimer = null, releaseMic = () => {}, dernierEcran = null;
 
 // ---------- Couleur du site (étape 12.12c) ----------
 // Choisie par le médecin dans les Réglages (barre arc-en-ciel). Toutes les couleurs viennent du serveur

@@ -1,3 +1,7 @@
+"""Application FastAPI : routeurs, en-têtes de sécurité (CSP, HSTS, COOP / CORP), journal des requêtes sans
+donnée, erreurs traduites, état de santé (`/api/health`), réglages publics (`/api/config`, dont « code et base à jour »)
+et pages de l'interface."""
+
 import hashlib
 import logging
 import time

@@ -51,3 +51,11 @@ def test_the_rules_are_not_rewritten_by_hand_elsewhere():
         texte = f.read_text(encoding="utf-8")
         fautes += [f"{f.relative_to(APP)} : {nom}" for nom, motif in regles.items() if motif.search(texte)]
     assert not fautes, fautes
+
+
+def test_every_module_says_what_it_is():
+    """18.5f : la première chose qu'un lecteur voit d'un module est ce qu'il fait (plan : docs/architecture.md)."""
+    import ast
+    muets = [str(f.relative_to(APP)) for f in APP.rglob("*.py")
+             if f.read_text(encoding="utf-8").strip() and not ast.get_docstring(ast.parse(f.read_text(encoding="utf-8")))]
+    assert not muets, muets

@@ -1,3 +1,6 @@
+"""Jarvis : conversation (`/copilot/chat`, outils sur les dossiers du médecin), dictée transcrite
+en local (`/copilot/transcrire`) et PDF d'un document relu par le médecin (`/copilot/document/pdf`)."""
+
 import io
 import logging
 import os

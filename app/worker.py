@@ -1,3 +1,7 @@
+"""Worker Celery : traitement du son (fichier ou écoute en direct) et tâches planifiées (rappels, registre
+des médicaments, sauvegarde, scellement du journal, incidents, purges). Une tâche ne lève jamais : l'échec est journalisé
+sans donnée, et retenté au tour suivant."""
+
 import io
 import logging
 import os

@@ -1,3 +1,7 @@
+"""Registre israélien des médicaments, seule base (`REGISTRE`) : liste la plus récente,
+autocomplétion, `est_medicament_valide`, marques étrangères ou retirées reconnues (jamais proposées), molécules d'un
+nom."""
+
 import functools
 import logging
 import os

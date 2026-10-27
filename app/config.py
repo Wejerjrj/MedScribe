@@ -1,3 +1,7 @@
+"""Réglages de l'application, lus dans l'environnement (`.env`) et validés au démarrage : une clé de
+chiffrement invalide, une ancienne clé égale à l'actuelle ou un secret trop court arrêtent le serveur. `get_settings()`
+les garde en cache ; `FUSEAU` = heure d'Israël, par défaut partout."""
+
 from functools import lru_cache
 from typing import Literal
 from zoneinfo import ZoneInfo

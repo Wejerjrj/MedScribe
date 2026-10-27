@@ -1,3 +1,6 @@
+"""Tables de la base (SQLAlchemy 2). Toute donnée de santé est dans une colonne chiffrée (`app.crypto`) ;
+chaque ligne appartient à un médecin (`doctor_id`, directement ou par le patient) : c'est la base de l'isolation."""
+
 from datetime import UTC, date, datetime
 
 from sqlalchemy import (

@@ -1,3 +1,7 @@
+"""Compte du médecin : inscription, connexion (verrouillage après des échecs), double
+authentification, session (renouvellement, déconnexion), mot de passe (changement, oubli par lien), profil, réglages,
+photo, signature, clé de l'audio gardé sur le poste, préférences de rédaction et son journal des accès."""
+
 import base64
 import secrets
 from datetime import UTC, datetime, timedelta

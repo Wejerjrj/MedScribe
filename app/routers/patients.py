@@ -1,3 +1,7 @@
+"""Dossiers des patients : création (`creer_patient`, seul endroit où naît un dossier), liste et
+recherche, fiche, modification champ par champ ou entière, accords SMS / e-mail datés, photo, résumé médical en PDF,
+export, archivage et restauration. `get_patient_or_404` est le seul accès à un patient (isolation par médecin)."""
+
 import base64
 from datetime import UTC, datetime
 

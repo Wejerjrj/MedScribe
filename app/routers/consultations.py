@@ -1,3 +1,7 @@
+"""Consultations : création (texte dicté, manuelle, fichier audio, écoute en direct par
+paquets), consentement, lecture, correction du brouillon, validation (verrouillage), compléments datés, correction avec
+l'ancienne version gardée, PDF, archivage et restauration."""
+
 import logging
 import os
 import tempfile

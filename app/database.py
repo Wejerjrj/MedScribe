@@ -1,3 +1,6 @@
+"""Base de données : moteur SQLAlchemy, sessions (`get_db` pour les routes) et les deux règles de dates
+(`en_utc`, `pour_requete`)."""
+
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import overload

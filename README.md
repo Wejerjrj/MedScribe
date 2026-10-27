@@ -14,6 +14,9 @@ Assistant de documentation médicale pour les cabinets en Israël (interface en 
 
 ## Architecture
 
+Le détail (modules, parcours d'une consultation, sécurité en couches, décisions et leurs raisons) est dans
+[docs/architecture.md](docs/architecture.md).
+
 ```mermaid
 flowchart LR
     B[Navigateur<br/>HTML/JS sans dépendance] -->|JWT| A[API FastAPI]
@@ -33,10 +36,10 @@ flowchart LR
 |---|---|
 | `app/` | API FastAPI, modèles SQLAlchemy 2, sécurité, IA, worker, PDF, interface (`app/static`) |
 | `migrations/` | Migrations Alembic |
-| `tests/` | ~2 800 tests (API, isolation, chiffrement, ancrage IA, appels Claude simulés, chaîne audio, interface, langues) |
+| `tests/` | ~2 900 tests (API, isolation, chiffrement, ancrage IA, appels Claude simulés, chaîne audio, interface, langues) |
 | `evals/` | Évaluations de l'IA sur la vraie API (comptes-rendus, Jarvis, documents, archives, écoute en direct) |
 | `tools/` | Démo locale (`python -m tools.demo`), aperçu de l'interface (captures), PDF de présentation |
-| `docs/` | Lancement (`lancement_fr.md`), coûts, sécurité et loi israélienne (`securite/`), essai complet (`essai_complet_fr.md`) |
+| `docs/` | Architecture (`architecture.md`), lancement (`lancement_fr.md`), coûts, sécurité et loi israélienne (`securite/`), essai complet (`essai_complet_fr.md`) |
 
 ## Démarrage rapide
 

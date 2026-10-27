@@ -1,3 +1,7 @@
+"""Mots de passe (scrypt), jetons de session (JWT HS256 : révocation par `ver`, durée bornée depuis la
+connexion par `auth`), médecin connecté (`current_doctor`, double authentification obligatoire), limiteur de débit
+Redis et empreinte des jetons envoyés par lien."""
+
 import hashlib
 import hmac
 import os

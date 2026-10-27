@@ -21,6 +21,8 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 
 ## 🌙 Nuit du 27 au 28/10 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
 - 18.5c : `tests/__init__.py` ajouté (correction d'un vieux défaut des tests, aucun effet sur le site).
+- 18.7 : étude écrite sans rien acheter ; je conseille le site installable puis une application « coque » (Capacitor).
+- Phase 19 créée : les améliorations de 18.3 sans ✋, faites dans l'ordre de valeur (liste plus bas).
 - 18.5d : seuls les vrais doublons ont été rassemblés ; laissés tels quels car différents en réalité : l'empreinte des
   demandes de rendez-vous (jeton + code : la changer rendrait illisibles les demandes en cours), les messages
   « introuvable » de Zikaron, la consultation manuelle de la démo.
@@ -102,7 +104,7 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   envoyé par le chat) ; `requests` retiré des dépendances (aucun import, aucune bibliothèque n'en dépend) ;
   `docs/BUSINESS.md` (marché français, remplacé par `lancement_fr.md`) supprimé ; README et carte du projet corrigés ;
   `evals/zikaron_results.json` plus suivi par git (comme les autres résultats) ; ROADMAP ramenée à ~25 Ko.
-- [ ] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f) : inventaire et plan écrit d'abord, puis par
+- [x] **18.5 Architecture exemplaire** 🤖 Opus (= 12.16 a, c, d, e, f ; terminée la nuit du 27 au 28/10) : inventaire et plan écrit d'abord, puis par
   sous-étapes : découpage de `app.js` et de `llm.py`, doublons, performance mesurée, tests et outillage ; aucun changement
   de comportement (suite complète et aperçu verts à chaque sous-étape). Inventaire (26/10, nuit) : `app.js` 4 444 lignes (tout
   l'écran), `llm.py` 2 539 lignes (9 sujets mêlés), le reste en modules nets ; pages 29 ms en moyenne (mesurées en 18.3) ;
@@ -127,11 +129,27 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
     fuseau, attributs partagés, fichiers non fermés, caractères invisibles, variables écrasées…), raisons des exclusions
     dans `pyproject.toml`. **1 vrai défaut trouvé et corrigé** : un bébé né en Israël entre minuit et 3 h était refusé
     (« né dans le futur », date du serveur en UTC) ; 3 fichiers de test jamais fermés ; 33 `noqa` périmés retirés.
-  - [ ] **18.5f Architecture écrite** 🤖 Opus : `docs/architecture.md` (schéma, modules, flux d'une consultation,
-    sécurité, décisions) + README à jour.
+  - [x] **18.5f Architecture écrite** 🤖 Opus (fait) : **`docs/architecture.md`** (vue d'ensemble, modules, parcours d'une
+    consultation, sécurité en 7 couches, décisions et leurs raisons, tests, comment ajouter une fonctionnalité) ; chaque
+    module de `app/` dit ce qu'il fait en première ligne (13 ajoutés, garde-fou) ; README relié.
 - [ ] **18.6 Vidéo du site en hébreu** 🤖 Sonnet : contenu à décider avec toi le moment venu.
-- [ ] **18.7 Application iOS** 🤖 Opus : d'abord une étude (application native ou web installable, micro en arrière-plan,
-  notifications, App Store, coût du compte développeur), puis un plan.
+- [ ] **18.7 Application iOS** 🤖 Opus — **étude faite** (nuit du 27/10) : **`docs/etude_ios_fr.md`**. Conseil : site
+  installable tout de suite (gratuit), puis application « coque » Capacitor (le site + 3 modules natifs : micro écran
+  verrouillé, Face ID, notifications) ; pas de réécriture native. ✋ Compte Apple en organisation (99 $/an, D-U-N-S) et
+  un Mac (ou loué). Plan en 6 sous-étapes au §7 de l'étude.
+
+## 🆕 Phase 19 — améliorations de 18.3 choisies pour toi (nuit du 27 au 28/10 : « fais celui que tu recommandes »)
+Tirées du §4 de `docs/essai_complet_fr.md`, dans l'ordre de valeur pour le médecin ; les ✋ (rôle secrétaire, ordonnance
+numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
+- [ ] **19.1 « Renouveler l'ordonnance » en un clic** 🤖 Opus : nouvelle consultation manuelle pré-remplie avec les
+  médicaments d'une consultation validée, à relire et valider ; aussi par Jarvis.
+- [ ] **19.2 Mes médicaments fréquents** 🤖 Sonnet : les plus prescrits par CE médecin (ses ordonnances validées),
+  proposés en premier avec leur posologie habituelle.
+- [ ] **19.3 Envoi au patient expliqué** 🤖 Sonnet : bouton grisé avec la raison quand le patient n'a pas d'accord e-mail.
+- [ ] **19.4 « Supprimer » rangé dans un menu « ⋯ »** sur la fiche 🤖 Sonnet.
+- [ ] **19.5 Pastille des rendez-vous pris en ligne** 🤖 Sonnet (comme celle de la messagerie).
+- [ ] **19.6 Accueil calme** 🤖 Sonnet : tâches groupées (en retard / aujourd'hui / plus tard), repliées au-delà de 5.
+- [ ] **19.7 Export du cabinet en arrière-plan** 🤖 Opus : fabriqué par le worker, progression, lien chiffré.
 
 ## ✋ Le jour où tu lances la vente : **`docs/lancement_fr.md`**
 Tout y est réuni (18.1) : les 4 décisions, les 10 personnes ou sociétés à consulter et leurs questions (comptable, avocat, dispositifs

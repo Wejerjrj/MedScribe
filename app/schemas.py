@@ -1,3 +1,6 @@
+"""Entrées et sorties de l'API (Pydantic) : tout ce qui entre est validé ici (longueurs, formats, téléphone,
+ת״ז, dates), tout ce qui sort y est décrit ; plus le contenu médical partagé par l'IA, l'API et les PDF."""
+
 import re
 from datetime import date, datetime
 from typing import ClassVar, Literal

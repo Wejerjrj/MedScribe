@@ -18,7 +18,14 @@
   --av-0: #342c6e; --av-1: #5a2a4c; --av-2: #1f3d5e; --av-3: #23473a; --av-4: #5a4020; --av-5: #4d4718; --av-ink: #f3f1ff; }
 * { box-sizing: border-box; }
 html { height: 100%; }
-body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
+body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans);
+       -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+       /* iPhone couché (18.7a, viewport-fit=cover) : rien sous l'encoche */
+       padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+/* Écran tactile (18.7a) : Safari d'iPhone agrandit toute la page quand on touche un champ écrit en moins de 16 px. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
 h1, h2, h3 { font-family: var(--sans); font-weight: 700; margin: 0 0 .5rem; letter-spacing: -.02em; }
 h1 { font-size: 1.5rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1rem; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -321,7 +328,8 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .section { margin: 1.6rem 0 .25rem; padding-top: 1rem; border-top: 1px solid var(--line); text-transform: uppercase;
            font-size: .78rem; letter-spacing: .08em; color: var(--muted); }
 .barre-actions { position: sticky; bottom: 0; z-index: 5; background: var(--paper); border-top: 1px solid var(--line);
-                 margin: 1.25rem -1.5rem -1.25rem; padding: .8rem 1.5rem; border-radius: 0 0 12px 12px; }
+                 margin: 1.25rem -1.5rem -1.25rem; padding: .8rem 1.5rem calc(.8rem + env(safe-area-inset-bottom, 0px));
+                 border-radius: 0 0 12px 12px; }
 .barre-actions .msg { margin: .4rem 0 0; min-height: 0; }
 
 /* Éléments */
@@ -496,14 +504,14 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 :root[data-theme="dark"] { --chat-head: #0f1231; --chat-head-ink: #e8ebf6; --chat-bg: #101321; --chat-user: #9aaaff; --chat-user-ink: #11143f; --jarvis-1: #555de3; --jarvis-2: #a839b0; --jarvis-tete-2: #451749;
   --alert-bg: #3a1414; --alert-line: #7f1d1d; --alert-ink: #ffb4ab; --danger-solid: #d93025; }
 .jarvis-fab {
-  position: fixed; bottom: 20px; inset-inline-end: 20px; width: 60px; height: 60px; border-radius: 50%; border: none;
+  position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 20px; width: 60px; height: 60px; border-radius: 50%; border: none;
   background: var(--jarvis-fond); color: #ffffff; font-size: 28px; cursor: pointer; z-index: 10000;
   box-shadow: 0 6px 24px color-mix(in srgb, var(--jarvis-1) 50%, transparent); display: flex; align-items: center; justify-content: center;
   transition: transform .2s ease;
 }
 .jarvis-fab:hover { transform: scale(1.08); }
 .jarvis-panel {
-  position: fixed; bottom: 90px; inset-inline-end: 20px; width: 390px; max-width: 90vw; height: 500px; max-height: 70vh;
+  position: fixed; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 20px; width: 390px; max-width: 90vw; height: 500px; max-height: 70vh;
   display: flex; flex-direction: column; z-index: 9999; overflow: hidden;
   background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 18px;
   box-shadow: 0 18px 50px rgba(20, 15, 70, .28);
@@ -633,13 +641,13 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 
 /* Zikaron, robot flottant des archives (étape 16.3) : en bas à droite, sans lien avec le widget de Jarvis. */
 .zikaron-fab {
-  position: fixed; bottom: 20px; inset-inline-end: 20px; width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--trait);
+  position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 20px; width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--trait);
   background: var(--accent-doux); color: var(--ink); font-size: 28px; cursor: pointer; z-index: 10000;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: center; transition: transform .2s ease;
 }
 .zikaron-fab:hover { transform: scale(1.08); }
 .zikaron-fenetre {
-  position: fixed; bottom: 90px; inset-inline-end: 20px; width: 390px; max-width: 90vw; max-height: min(70vh, calc(100vh - 160px)); overflow-y: auto;
+  position: fixed; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 20px; width: 390px; max-width: 90vw; max-height: min(70vh, calc(100vh - 160px)); overflow-y: auto;
   z-index: 9999; background: var(--paper); border: 1px solid var(--trait); border-radius: 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, .28);
 }
 .zikaron-fenetre[hidden] { display: none; }

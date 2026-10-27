@@ -227,3 +227,15 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+# Site installable (étape 18.7a) : à la racine, car un service worker ne contrôle que les pages sous son adresse.
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifeste():
+    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    # Toujours revérifié : une nouvelle version du service worker est prise au chargement suivant.
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})

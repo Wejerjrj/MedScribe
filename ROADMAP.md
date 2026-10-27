@@ -104,8 +104,10 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   installable tout de suite (gratuit), puis application « coque » Capacitor (le site + 3 modules natifs : micro écran
   verrouillé, Face ID, notifications) ; pas de réécriture native. ✋ Compte Apple en organisation (99 $/an, D-U-N-S) et
   un Mac (ou loué). Plan en 6 sous-étapes au §7 de l'étude.
-  - [ ] **18.7a Site installable sur iPhone (PWA)** 🤖 Sonnet : manifeste, icônes, écran d'accueil, page hors ligne,
-    encoches de l'iPhone ; aucune donnée médicale gardée par le service worker.
+  - [x] **18.7a Site installable (PWA)** 🤖 Sonnet (fait, absence du 28/10) : « Partager → Sur l'écran d'accueil » ouvre
+    MedScribe en plein écran avec son icône (« M » sur le dégradé, `python -m tools.icones`) ; page hors ligne en 6
+    langues ; le service worker (`/sw.js`) ne garde AUCUNE donnée ; plus de zoom de Safari sur les champs ; boutons
+    écartés de l'encoche et de la barre d'accueil. Aperçu sans anomalie. ✋ À essayer sur ton iPhone (en HTTPS).
   - [x] **18.7b Écoute en direct sur Safari d'iPhone** 🤖 Opus (fait, absence du 28/10) : Safari avant 18.4 enregistre
     en MP4/AAC, pas en WebM → avant, un seul fichier à la fin. Le serveur lit maintenant les fragments MP4 (`moof`)
     comme les Clusters WebM (`flux.debuts_de_morceaux`) ; le navigateur envoie ses paquets de 30 s dans les deux

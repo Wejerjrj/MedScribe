@@ -19,3 +19,6 @@ async function boot() {
   renderAuth();
 }
 boot();
+// Site installable (18.7a) : le service worker ne garde aucune donnée (seulement la page « hors ligne ») ; s'il ne
+// s'installe pas, le site marche comme avant.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

@@ -2,9 +2,18 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MedScribe — Espace praticien</title>
-  <link rel="icon" href="data:,">
+  <!-- Site installable (18.7a) : « Ajouter à l'écran d'accueil » ouvre MedScribe comme une application. -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icones/icone-192.png">
+  <link rel="apple-touch-icon" href="/static/icones/icone-180.png">
+  <meta name="apple-mobile-web-app-title" content="MedScribe">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f4f6ff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0e1c" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>

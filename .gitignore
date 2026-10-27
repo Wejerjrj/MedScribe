@@ -18,6 +18,7 @@ evals/jarvis_results.json
 .vscode/
 *.log
 apercu_ui/
+docs/video/
 evals/document_results.json
 evals/son/
 evals/ecoute_results.json

@@ -37,7 +37,7 @@ def _existe(module, nom: str) -> bool:
 
 
 def test_the_scripts_run_by_the_tools_import_only_existing_names():
-    for outil in ("tools/apercu_ui.py", "tools/demo.py"):
+    for outil in ("tools/apercu_ui.py", "tools/demo.py", "tools/video.py"):
         assert imports_introuvables((RACINE / outil).read_text(encoding="utf-8")) == [], outil
 
 

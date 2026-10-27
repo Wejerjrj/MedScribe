@@ -134,6 +134,7 @@ python -m evals.ecoute_eval --son --sans-ia [--whisper <modèle>]  # vrai son �
 python -m evals.ecoute_eval --comparer                    # modèles de Whisper côte à côte (evals/ecoute_son_comparaison.md)
 python -m app.modeles                                   # télécharge les modèles de Whisper (~3 Go, une fois)
 python -m tools.demo [--reset]                          # démo complète du cabinet israélien (demo.db, IA simulée, :8001)
+python -m tools.video                                   # vidéo de présentation en hébreu → docs/video/ (~10 min, gratuit)
 ```
 Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.
 

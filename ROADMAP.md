@@ -9,9 +9,10 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
   de 18.7** (architecture exemplaire : 18.5a-f), **phase 19** (améliorations de 18.3 : renouveler l'ordonnance, aussi par
   Jarvis, médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne, accueil calme, export en
   arrière-plan). GitHub à jour. ~2 950 tests gratuits verts.
-- **En attente de toi** : choix faits pour toi cette nuit (section 🌙 ci-dessous) ; 17.9 espace patient (+ avocat) ;
-  18.6 contenu de la vidéo ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
-- **Ensuite** : 18.6 vidéo, 18.7 (site installable puis application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
+- **Vidéo faite (20.2)** : `docs/video/medscribe_presentation_he.mp4`, à regarder.
+- **En attente de toi** : choix faits pour toi (sections ⏳ et 🌙 ci-dessous) ; 20.4 couleur de la page de rendez-vous ;
+  17.9 espace patient (+ avocat) ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
+- **Ensuite** : 20.3, 18.7 (site installable puis application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
   12.15e) quand tu la décides. Aucun vrai patient avant la fin de la phase 14.
 
 ## Quel modèle pour chaque étape (demande du propriétaire, 24/10/2026)
@@ -19,6 +20,14 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
 Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire choisit le modèle (`/model sonnet` ou
 `/model opus`) avant de lancer l'étape. Toute nouvelle étape écrite ici reçoit sa marque (règle dans `CLAUDE.md`,
 « Méthode de travail »).
+
+## ⏳ Pendant ton absence du 28/10 (« continue tout seul ») : choix faits pour toi, à confirmer
+- Argent dépensé : **0 $** (aucune IA payante).
+- Vidéo 20.2 : textes de la carte « sécurité » limités à ce qui est vrai (« אבטחת מידע בכל שכבה », journal « חתום — כל
+  שינוי מתגלה » au lieu de « impossible à modifier » ; jamais « conforme ») ; boîte mail du médecin de la vidéo
+  `dr.gibli@…` ; la vidéo n'est pas dans git (13 Mo à chaque version ; une commande la refait).
+- Trouvés en tournant la vidéo et ajoutés en 20.3 (faux avertissement de la démo) et 20.4 (✋ couleur de la page de
+  rendez-vous).
 
 ## 🌙 Nuit du 27 au 28/10 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
 - Argent dépensé cette nuit : **≈ 0,002 $** (une éval de Jarvis sur Haiku pour 19.1b), sur tes 0,10 $.
@@ -89,7 +98,7 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   `docs/lancement_fr.md`, démo riche en hébreu, essai complet `docs/essai_complet_fr.md`, nettoyage, **architecture
   exemplaire** (tests 3,5× plus rapides, `app.js` et `llm.py` découpés, doublons rassemblés, ruff plus strict,
   **`docs/architecture.md`**).
-- [ ] **18.6 Vidéo du site en hébreu** 🤖 Sonnet : contenu à décider avec toi le moment venu.
+- [x] **18.6 Vidéo du site en hébreu** : faite en 20.2 (ton contenu du 28/10).
 - [ ] **18.7 Application iOS** 🤖 Opus — **étude faite** (nuit du 27/10) : **`docs/etude_ios_fr.md`**. Conseil : site
   installable tout de suite (gratuit), puis application « coque » Capacitor (le site + 3 modules natifs : micro écran
   verrouillé, Face ID, notifications) ; pas de réécriture native. ✋ Compte Apple en organisation (99 $/an, D-U-N-S) et
@@ -131,14 +140,19 @@ privés, LinkedIn ».
   messagerie, couleur), « תעודת זהות » sans « מספר », plus de grand blanc sous « Manuel » (message vide sans hauteur),
   plus de bandeau « mode simulation » dans la messagerie, volet de lecture seulement pour un message ouvert, couleur
   enregistrée seule (sans aperçu ni boutons, « couleur d'origine » gardée). Suite complète verte, aperçu sans anomalie.
-- [ ] **20.2 Vidéo de présentation en hébreu** 🤖 Opus (= 18.6) — **EN COURS, PAS COMMITÉ** : `tools/video.py` écrit
-  (scénario complet : Miriam Cohen à 10 h, enregistrement + notes en direct, brouillon, JARVIS qui refuse l'Augmentin
-  (allergie), ajoute Strepsils, arrêt maladie, rendez-vous, recherche des diabétiques, tous les PDF, agenda, page de
-  rendez-vous, messagerie, carte sécurité ; médecin ירון גיבלי, vert, fond clair ; images de Chrome → MP4 par PyAV)
-  mais **JAMAIS LANCÉ** : le lancer (`PYTHONIOENCODING=utf-8 python -m tools.video`), corriger les sélecteurs, regarder
-  des images de la vidéo, puis commit avec `requirements-dev.txt` (pypdfium2 5.14.0, déjà installé dans le .venv) et
-  une ligne dans `tests/test_scripts_des_outils.py` (ajouter `tools/video.py`). Sortie : `docs/video/`. À vérifier
-  aussi : bouton « התחלה » de l'accueil, ouverture du bilan sanguin (sélecteur deviné), `fixer_rdv` (décalage horaire).
+- [x] **20.2 Vidéo de présentation en hébreu** 🤖 Opus (= 18.6, fait) : **`docs/video/medscribe_presentation_he.mp4`**
+  (3 min 25, 1600×900, ~13 Mo ; refaite par `PYTHONIOENCODING=utf-8 python -m tools.video`, ~10 min, gratuit). Le vrai
+  site filmé dans Chrome (CSP comprise), ירון גיבלי, vert, fond clair : enregistrement + notes en direct, brouillon,
+  JARVIS (bilan, refus de l'Augmentin pour l'allergie, Strepsils, arrêt maladie, rendez-vous, diabétiques), validation,
+  5 PDF, bilan lu, agenda, page de rendez-vous, messagerie, sécurité. Vidéo hors de git (`.gitignore`). Pas de son ni de
+  voix (sous-titres seulement).
+- [ ] **20.3 Démo : faux avertissement « חלק מההקלטה חסר »** 🤖 Sonnet (trouvé en 20.2) : avec l'IA simulée,
+  `flux.avancer` efface les paquets sans avancer `f.suivant` → à « Terminer », `signaler_manquants` croit tous les
+  paquets perdus et le brouillon de la démo affiche « une partie de l'enregistrement manque ». Le vrai traitement
+  (`_tour`) n'est pas touché. Test qui échoue d'abord, puis correction.
+- [ ] **20.4 Page publique de rendez-vous à la couleur du médecin** 🤖 Sonnet — ✋ à confirmer (trouvé en 20.2) : la
+  page `/rdv/<lien>` reste bleue quand le médecin a choisi le vert ; je conseille qu'elle prenne sa couleur (l'image
+  du cabinet pour le patient), sans rien changer d'autre.
 
 ## ✋ Le jour où tu lances la vente : **`docs/lancement_fr.md`**
 Tout y est réuni (18.1) : les 4 décisions, les 10 personnes ou sociétés à consulter et leurs questions (comptable, avocat, dispositifs

@@ -247,7 +247,10 @@ Ce que fait l'application, et où :
   vraie chaîne `flux` + vrai Whisper (`ecouter`) ; `--sans-ia` = seulement Whisper, gratuit →
   `evals/ecoute_son_rapport.md` ; tests `tests/test_ecoute_son.py`). Historique des mesures : `ROADMAP_archive.md`. **Interface** : `tools/apercu_ui.py` (parcours Playwright, réponses de Jarvis
   simulées par `page.route`, faux micro de Chrome ; navigateur en `fr-FR` : les parcours attendent des textes français ; horloge de la démo à 10 h, serveur
-  et navigateur, pour tourner à toute heure). **Design** (étape 12.12b, style « Indigo » choisi par le
+  et navigateur, pour tourner à toute heure). **Vidéo de présentation** (20.2) : `tools/video.py` reprend son serveur et
+  son faux micro, filme le vrai site (Chrome `Page.startScreencast` → MP4 par PyAV, PDF dessinés par pypdfium2) avec
+  réponses de l'IA écrites dans le script ; habillage (curseur, sous-titres) en `adoptedStyleSheets` (la CSP refuse
+  `<style>` et `wait_for_function`). **Design** (étape 12.12b, style « Indigo » choisi par le
   propriétaire) : toutes les couleurs qui suivent la teinte du site viennent de `app/couleurs.py` (`palette(teinte)`,
   OKLCH, ramenées dans le sRGB, assombries / éclaircies jusqu'au contraste 4,5:1 ; `tests/test_couleurs.py` le
   vérifie pour les 360 teintes). Les valeurs du haut de `style.css` = `palette(DEFAUT)` (indigo) : ne pas les éditer

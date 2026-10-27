@@ -411,6 +411,8 @@ body.en-archives #jarvis-widget { display: none; }
 .sheet.seule { grid-template-columns: minmax(0, 1fr); }  /* consultation manuelle (17.4) : pas de contrôles */
 .paper { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--trait); border-radius: 14px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow); }
 .margin { position: sticky; top: 1rem; font-size: .88rem; }
+.frequents { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; }
+.frequents:empty { display: none; }
 .margin .note, .alertes-manuel .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; padding: .55rem .7rem; margin-bottom: .5rem; }
 .margin .good { color: var(--ok); }
 .item { display: flex; gap: .4rem; margin-bottom: .4rem; }

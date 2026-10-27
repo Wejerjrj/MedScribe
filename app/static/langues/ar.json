@@ -436,6 +436,8 @@
   "med.introuvable": "لم يُعثر على الدواء.",
   "med.etranger": "«{nom}» لا يُباع في إسرائيل. في سجل الأدوية: {molecules}.",
   "med.recherche": "البحث عن دواء (مثال: Acamol)...",
+  "med.frequents": "أدويتك المتكررة:",
+  "med.ajouter_frequent": "إضافة {nom} بجرعتك المعتادة",
   "med.aucun": "لا يوجد علاج.",
   "med.titre": "وصفة آمنة (قاعدة بيانات الأدوية)",
   "compl.aucun": "لا توجد ملاحق.",

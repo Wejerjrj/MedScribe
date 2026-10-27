@@ -146,8 +146,8 @@ numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
   médicament sorti du registre gardé et signalé ; rien envoyé à l'IA ; 7 tests.
 - [ ] **19.1b Renouveler par Jarvis** 🤖 Opus : outil `renouveler_ordonnance` ; ✋ à vérifier sur la vraie API (éval
   Haiku, ≈ 0,01 $) avant d'être livré : pas fait cette nuit (nouvel outil = changement du cache de Jarvis).
-- [ ] **19.2 Mes médicaments fréquents** 🤖 Sonnet : les plus prescrits par CE médecin (ses ordonnances validées),
-  proposés en premier avec leur posologie habituelle.
+- [x] **19.2 Mes médicaments fréquents** 🤖 Sonnet (fait) : prescrits ≥ 2 fois dans ses 500 dernières consultations
+  validées, encore au registre ; un clic les ajoute avec sa posologie habituelle ; jamais un brouillon ni un autre médecin.
 - [ ] **19.3 Envoi au patient expliqué** 🤖 Sonnet : bouton grisé avec la raison quand le patient n'a pas d'accord e-mail.
 - [ ] **19.4 « Supprimer » rangé dans un menu « ⋯ »** sur la fiche 🤖 Sonnet.
 - [ ] **19.5 Pastille des rendez-vous pris en ligne** 🤖 Sonnet (comme celle de la messagerie).

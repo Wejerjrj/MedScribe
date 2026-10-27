@@ -8,11 +8,15 @@ import os
 import re
 import time
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from app.database import get_db
+from app.models import Consultation, Doctor, Patient
 from app.security import current_doctor
 
 log = logging.getLogger("medscribe.medicaments")
@@ -356,6 +360,52 @@ def verifier_medicament(nom: str = Query(..., min_length=1, max_length=200)):
         return {"valide": True, "molecules": []}
     etrangere = marque_etrangere(nom)
     return {"valide": False, "molecules": etrangere.molecules if etrangere else []}
+
+
+# Étape 19.2 : « Mes médicaments fréquents », appris des ordonnances validées du médecin (les plus récentes seulement :
+# ses habitudes d'aujourd'hui, et un calcul borné même après des années).
+FREQUENTS_MAX = 20
+FREQUENTS_FOIS_MIN = 2
+FREQUENTS_CONSULTATIONS = 500
+
+
+def medicaments_frequents(db: Session, doctor_id: int) -> list[dict]:
+    """Les médicaments prescrits au moins `FREQUENTS_FOIS_MIN` fois par ce médecin, du plus au moins fréquent, avec
+    l'écriture et la posologie qu'il emploie le plus. Jamais un brouillon, jamais un médicament sorti du registre."""
+    ordonnances = db.scalars(
+        select(Consultation.ordonnance).join(Patient)
+        .where(Patient.doctor_id == doctor_id, Consultation.status == "validated")
+        .order_by(Consultation.validated_at.desc()).limit(FREQUENTS_CONSULTATIONS))
+    fois: Counter[str] = Counter()
+    ecritures: dict[str, Counter[str]] = defaultdict(Counter)
+    posologies: dict[str, Counter[str]] = defaultdict(Counter)
+    for ordonnance in ordonnances:
+        for m in (ordonnance or {}).get("medicaments") or []:
+            nom = " ".join(str(m.get("nom") or "").split())
+            if not nom:
+                continue
+            cle = nom.casefold()
+            fois[cle] += 1
+            ecritures[cle][nom] += 1
+            if posologie := " ".join(str(m.get("posologie") or "").split()):
+                posologies[cle][posologie] += 1
+    retenus = sorted((cle for cle, n in fois.items() if n >= FREQUENTS_FOIS_MIN), key=lambda c: (-fois[c], c))
+    resultat = []
+    for cle in retenus:
+        nom = ecritures[cle].most_common(1)[0][0]
+        if est_medicament_valide(nom):
+            resultat.append({"nom": nom, "posologie": posologies[cle].most_common(1)[0][0] if posologies[cle] else "",
+                             "fois": fois[cle]})
+        if len(resultat) == FREQUENTS_MAX:
+            break
+    return resultat
+
+
+@router.get("/frequents")
+def frequents(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Proposés en premier dans l'ordonnance (19.2) : ses propres prescriptions, rien d'autre."""
+    rafraichir()
+    return {"medicaments": medicaments_frequents(db, doctor.id)}
 
 
 @router.get("/search")

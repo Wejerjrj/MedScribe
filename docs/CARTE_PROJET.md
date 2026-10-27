@@ -52,6 +52,10 @@ Ce que fait l'application, et où :
   « manuel » (`_brouillon_manuel`, commun avec la consultation sans enregistrement) avec les mêmes médicaments et le
   motif traduit ; médicament sorti du registre gardé et signalé (`warnings`, affichés dans la page) ; bouton
   `boutonRenouveler` (`static/js/consultation.js`).
+  Médicaments fréquents (19.2) : `GET /api/medicaments/frequents` → `medicaments.medicaments_frequents` (≥ 2 fois dans
+  les 500 dernières consultations validées du médecin, écriture et posologie les plus employées, encore au registre,
+  20 au plus) ; dans l'ordonnance, rangée « Vos médicaments fréquents » (`medsField`, 8 boutons) et posologie
+  habituelle pré-remplie.
   **Écoute en direct** (étape 13.1b, `app/flux.py`, tables `flux_audio` / `paquets_audio`) : consultation créée au
   clic « Démarrer » (`POST .../consultations/direct`, consentement vérifié là), paquets WebM de ~30 s
   (`/direct/paquets`, segment + numéro, renvoi ignoré), `/direct/fin` → brouillon par `extract_from_text` comme

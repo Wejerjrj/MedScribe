@@ -416,6 +416,8 @@
   "med.introuvable": "Medicine not found.",
   "med.etranger": "“{nom}” is not sold in Israel. In the registry: {molecules}.",
   "med.recherche": "Search for a medicine (e.g. Acamol)...",
+  "med.frequents": "Your frequent medications:",
+  "med.ajouter_frequent": "Add {nom} with your usual dosage",
   "med.aucun": "No treatment.",
   "med.titre": "Safe prescribing (drug database)",
   "compl.aucun": "No additions.",

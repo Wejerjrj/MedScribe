@@ -88,12 +88,29 @@ function listField(label, arr, locked, id) {
   return h("div", {}, h("label", { id }, label), box);
 }
 
+// Étape 19.2 : les médicaments que le médecin prescrit le plus (ses ordonnances validées), avec sa posologie habituelle.
+async function medicamentsFrequents() {
+  try { return (await api("/medicaments/frequents")).medicaments; } catch { return []; } // proposition seulement
+}
+
 function medsField(arr, locked) {
   const box = h("div", { id: "meds-container" });
   let newMedNom = "";
   let newMedPoso = "";
   let timeoutId = null;
   const listId = "datalist-medicaments";
+  // 19.2 : un clic ajoute le médicament avec la posologie habituelle (modifiable ensuite, comme toute ligne).
+  let frequents = [];
+  const zoneFrequents = h("div", { class: "frequents" });
+  const remplirFrequents = () => {
+    const pris = new Set(arr.map((m) => m.nom.trim().toLocaleLowerCase()));
+    const proposes = frequents.filter((f) => !pris.has(f.nom.toLocaleLowerCase())).slice(0, 8);
+    zoneFrequents.replaceChildren(...(proposes.length ? [h("span", { class: "who" }, tr("med.frequents")),
+      ...proposes.map((f) => h("button", { class: "btn ghost small", type: "button", title: f.posologie,
+        "aria-label": tr("med.ajouter_frequent", { nom: f.nom }),
+        onclick: () => { arr.push({ nom: f.nom, posologie: f.posologie }); draw(); } }, f.nom))] : []));
+  };
+  if (!locked) medicamentsFrequents().then((liste) => { frequents = liste; remplirFrequents(); });
 
   const draw = () => {
     box.replaceChildren();
@@ -167,7 +184,8 @@ function medsField(arr, locked) {
           return;
         }
         clearTimeout(timeoutId);
-        arr.push({ nom, posologie: newMedPoso.trim() });
+        const habituel = frequents.find((f) => f.nom.toLocaleLowerCase() === nom.toLocaleLowerCase());
+        arr.push({ nom, posologie: newMedPoso.trim() || (habituel ? habituel.posologie : "") });
         newMedNom = "";
         newMedPoso = "";
         draw();
@@ -180,7 +198,8 @@ function medsField(arr, locked) {
 
       box.append(h("div", { class: "item", style: "margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: 1rem;" },
         inputNom, inputPoso, btnAdd, errSpan
-      ));
+      ), zoneFrequents);
+      remplirFrequents();
     }
 
     if (!arr.length && locked) box.append(h("p", { class: "who" }, tr("med.aucun")));

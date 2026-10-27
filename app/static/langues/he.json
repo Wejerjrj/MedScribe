@@ -421,6 +421,8 @@
   "med.introuvable": "התרופה לא נמצאה.",
   "med.etranger": "״{nom}״ אינה נמכרת בישראל. בפנקס התרופות: {molecules}.",
   "med.recherche": "חיפוש תרופה (לדוגמה Acamol)...",
+  "med.frequents": "התרופות השכיחות שלך:",
+  "med.ajouter_frequent": "הוספת {nom} עם המינון הרגיל שלך",
   "med.aucun": "אין טיפול.",
   "med.titre": "מרשם בטוח (מאגר תרופות)",
   "compl.aucun": "אין תוספות.",

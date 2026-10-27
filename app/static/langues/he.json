@@ -245,6 +245,11 @@
   "accueil.demarrer_aide": "פתיחת התיק בלשונית \"ביקור חדש\"",
   "accueil.aucun_rdv": "אין תורים קרובים.",
   "taches.titre": "משימות",
+  "taches.groupe_retard": "באיחור",
+  "taches.groupe_aujourdhui": "היום",
+  "taches.groupe_plus_tard": "בהמשך",
+  "taches.groupe_faites": "בוצעו היום",
+  "taches.voir_autres": "הצגת {n} נוספות",
   "taches.a_faire": {
     "one": "משימה אחת לביצוע",
     "two": "שתי משימות לביצוע",

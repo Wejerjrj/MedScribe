@@ -254,6 +254,11 @@
   "accueil.demarrer_aide": "فتح الملف على «استشارة جديدة»",
   "accueil.aucun_rdv": "لا توجد مواعيد قادمة.",
   "taches.titre": "المهام",
+  "taches.groupe_retard": "متأخرة",
+  "taches.groupe_aujourdhui": "اليوم",
+  "taches.groupe_plus_tard": "لاحقًا",
+  "taches.groupe_faites": "أُنجزت اليوم",
+  "taches.voir_autres": "عرض {n} أخرى",
   "taches.a_faire": {
     "zero": "لا مهام",
     "one": "مهمة واحدة متبقية",

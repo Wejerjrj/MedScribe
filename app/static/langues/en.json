@@ -242,6 +242,11 @@
   "accueil.demarrer_aide": "Open the record on “New consultation”",
   "accueil.aucun_rdv": "No upcoming appointments.",
   "taches.titre": "Tasks",
+  "taches.groupe_retard": "Overdue",
+  "taches.groupe_aujourdhui": "Today",
+  "taches.groupe_plus_tard": "Later",
+  "taches.groupe_faites": "Done today",
+  "taches.voir_autres": "Show {n} more",
   "taches.a_faire": {
     "one": "{n} to do",
     "other": "{n} to do"

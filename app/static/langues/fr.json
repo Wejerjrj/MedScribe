@@ -242,6 +242,11 @@
   "accueil.demarrer_aide": "Ouvrir le dossier sur « Nouvelle consultation »",
   "accueil.aucun_rdv": "Aucun rendez-vous à venir.",
   "taches.titre": "Tâches",
+  "taches.groupe_retard": "En retard",
+  "taches.groupe_aujourdhui": "Aujourd'hui",
+  "taches.groupe_plus_tard": "Plus tard",
+  "taches.groupe_faites": "Faites aujourd'hui",
+  "taches.voir_autres": "Voir les {n} autres",
   "taches.a_faire": {
     "one": "{n} à faire",
     "other": "{n} à faire"

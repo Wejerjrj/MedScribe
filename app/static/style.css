@@ -411,6 +411,9 @@ body.en-archives #jarvis-widget { display: none; }
 .sheet.seule { grid-template-columns: minmax(0, 1fr); }  /* consultation manuelle (17.4) : pas de contrôles */
 .paper { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--trait); border-radius: 14px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow); }
 .margin { position: sticky; top: 1rem; font-size: .88rem; }
+.taches-groupe h4 { margin: .9rem 0 .3rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.taches-groupe.retard h4 { color: var(--danger); }
+.taches-autres > summary { cursor: pointer; color: var(--accent); font-size: .9rem; margin: .3rem 0; }
 .badge.nouveau { background: var(--accent-doux); color: var(--accent); font-weight: 600; }
 .nouveaux-rdv ul { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .3rem; }
 .nouveaux-rdv .lien { background: none; border: 0; padding: .15rem 0; color: var(--ink); font: inherit; cursor: pointer;

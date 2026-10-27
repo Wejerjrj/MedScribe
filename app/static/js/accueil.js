@@ -19,6 +19,20 @@ function dansCombien(ms) {
 }
 
 // Tâches et rappels (étape 10.9), à côté des rendez-vous : cochées, elles restent barrées jusqu'au lendemain.
+// Étape 19.6 : chaque groupe de tâches en montre 5, le reste est replié (l'accueil reste calme avec 17 tâches).
+const TACHES_VISIBLES = 5;
+
+function groupeTaches(titre, liste, ligne, classe = "") {
+  if (!liste.length) return null;
+  const visibles = liste.slice(0, TACHES_VISIBLES), autres = liste.slice(TACHES_VISIBLES);
+  return h("div", { class: "taches-groupe " + classe },
+    h("h4", {}, `${titre} (${liste.length})`),
+    h("ul", { class: "taches" }, visibles.map(ligne)),
+    autres.length ? h("details", { class: "taches-autres" },
+      h("summary", {}, tr("taches.voir_autres", { n: autres.length })),
+      h("ul", { class: "taches" }, autres.map(ligne))) : null);
+}
+
 function panneauTaches(taches) {
   const msg = h("p", { class: "msg", role: "alert" });
   const agir = async (url, options) => {
@@ -39,11 +53,19 @@ function panneauTaches(taches) {
       "aria-label": tr("taches.supprimer", { texte: t.texte }),
       onclick: () => agir("/taches/" + t.id, { method: "DELETE" }) }, "✕"));
   const restantes = taches.filter((t) => !t.faite).length;
+  // Groupes (19.6) : le jour est celui de l'appareil, le même que celui du serveur grâce à avecFuseau.
+  const auj = new Date().toLocaleDateString("sv-SE");
+  const aFaire = taches.filter((t) => !t.faite);
+  const groupes = [
+    groupeTaches(tr("taches.groupe_retard"), aFaire.filter((t) => t.en_retard), ligne, "retard"),
+    groupeTaches(tr("taches.groupe_aujourdhui"), aFaire.filter((t) => !t.en_retard && t.echeance <= auj), ligne),
+    groupeTaches(tr("taches.groupe_plus_tard"), aFaire.filter((t) => !t.en_retard && t.echeance > auj), ligne),
+    groupeTaches(tr("taches.groupe_faites"), taches.filter((t) => t.faite), ligne, "faites"),
+  ].filter(Boolean);
   return h("section", { class: "panel taches-panel" },
     h("div", { class: "rdv-tete" }, h("div", {}, h("h3", {}, tr("taches.titre")),
       h("p", { class: "who" }, restantes ? tr("taches.a_faire", { n: restantes }) : tr("taches.rien")))),
-    taches.length ? h("ul", { class: "taches" }, taches.map(ligne))
-      : h("p", { class: "who" }, tr("taches.aide")),
+    taches.length ? groupes : h("p", { class: "who" }, tr("taches.aide")),
     h("form", { class: "tache-ajout", onsubmit: (e) => {
       e.preventDefault();
       agir("/taches", { method: "POST", json: { texte: texte.value.trim(), echeance: echeance.value } });

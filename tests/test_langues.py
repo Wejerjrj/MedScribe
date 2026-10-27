@@ -189,7 +189,7 @@ ECRANS_TRADUITS = ["function renderAuth(", "function renderForgot(", "function r
                    "async function loadPatients(", "function age(", "async function viewReglages(",
                    "function panneauApparence(", "function panneauDonnees(", "function parcoursImport(", "function boutonRenouveler(", "function panneauImport(", "function panneauImportCabinet(", "function panneauLangue(", "function panneau2FA(", "function passwordPanel(",
                    "function afficherBandeau(",
-                   "function libelleJour(", "function dansCombien(", "function panneauTaches(", "async function viewAccueil(",
+                   "function libelleJour(", "function dansCombien(", "function groupeTaches(", "function panneauTaches(", "async function viewAccueil(",
                    "function fenetreRdv(", "async function viewAgenda(",
                    "function formulairePatient(", "function identitePatient(", "function resumeDossier(",
                    "function photoPatient(", "function liensFiche(", "function listeConsultations(",

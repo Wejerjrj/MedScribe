@@ -248,6 +248,11 @@
   "accueil.demarrer_aide": "Открыть карту на вкладке «Новая консультация»",
   "accueil.aucun_rdv": "Предстоящих приёмов нет.",
   "taches.titre": "Задачи",
+  "taches.groupe_retard": "Просрочено",
+  "taches.groupe_aujourdhui": "Сегодня",
+  "taches.groupe_plus_tard": "Позже",
+  "taches.groupe_faites": "Сделано сегодня",
+  "taches.voir_autres": "Показать ещё {n}",
   "taches.a_faire": {
     "one": "{n} задача",
     "few": "{n} задачи",

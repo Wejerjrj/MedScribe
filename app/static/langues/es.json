@@ -242,6 +242,11 @@
   "accueil.demarrer_aide": "Abrir el historial en «Nueva consulta»",
   "accueil.aucun_rdv": "No hay citas próximas.",
   "taches.titre": "Tareas",
+  "taches.groupe_retard": "Atrasadas",
+  "taches.groupe_aujourdhui": "Hoy",
+  "taches.groupe_plus_tard": "Más adelante",
+  "taches.groupe_faites": "Hechas hoy",
+  "taches.voir_autres": "Ver {n} más",
   "taches.a_faire": {
     "one": "{n} pendiente",
     "other": "{n} pendientes"

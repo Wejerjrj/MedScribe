@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit, couleurs, prise_rdv
+from app import audit, couleurs, prise_rdv, push
 from app.config import get_settings
 from app.database import en_utc, get_db
 from app.i18n import ErreurApi, t
@@ -233,6 +233,7 @@ def confirmer(lien: str, jeton: str, body: CodeIn, db: Session = Depends(get_db)
         db.commit()  # l'essai faux est compté
         return _refus(e, doctor.langue)
     db.commit()
+    push.prevenir(doctor.id, "rdv")  # 18.7g
     debut = en_utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
     return JSONResponse({"debut": debut.isoformat(), "duree_minutes": rdv.duree_minutes}, status_code=201)
 

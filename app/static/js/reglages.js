@@ -6,8 +6,68 @@ async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
   main.append(enTete(tr("reglages.titre")),
     panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(), panneauMessagerie(),
-    panneauPriseRdv(),
+    panneauPriseRdv(), panneauNotifications(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel());
+}
+
+// Notifications sur cet appareil (étape 18.7g) : rendez-vous pris en ligne, nouvel e-mail, compte-rendu prêt ; jamais
+// de nom ni de donnée médicale (texte fixé par le serveur, app/push.py). Sur iPhone, seulement une fois MedScribe
+// ajouté à l'écran d'accueil (iOS 16.4 et plus) : le panneau explique comment. Caché si le serveur n'a pas de clé.
+function panneauNotifications() {
+  const msg = h("p", { class: "msg", role: "status" });
+  const bouton = h("button", { class: "btn", type: "button", hidden: true });
+  const panel = h("section", { class: "panel panneau-notifications", hidden: true },
+    h("h3", {}, tr("notifs.titre")), h("div", { class: "row" }, bouton), msg);
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPad se présente comme un Mac
+  const enOctets = (cle) => Uint8Array.from(atob(cle.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const abonnementActuel = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  const montrer = (actif) => {
+    bouton.hidden = false;
+    bouton.textContent = actif ? tr("notifs.desactiver") : tr("notifs.activer");
+    bouton.className = actif ? "btn ghost" : "btn";
+    bouton.dataset.actif = actif ? "1" : "";
+  };
+  (async () => {
+    let cle;
+    try { cle = (await api("/push/cle")).cle; } catch { return; }
+    if (!cle) return; // serveur sans notifications : rien à proposer
+    panel.hidden = false;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !window.Notification) {
+      msg.textContent = iphone ? tr("notifs.iphone") : tr("notifs.impossible"); // iPhone : pas encore sur l'écran d'accueil
+      return;
+    }
+    if (Notification.permission === "denied") { msg.textContent = tr("notifs.refusees"); return; }
+    let actuel = null;
+    try { actuel = await abonnementActuel(); } catch { actuel = null; }
+    if (actuel) {
+      try { await api("/push/abonnements", { method: "POST", json: actuel.toJSON() }); } catch { /* réessayé au clic */ }
+      msg.textContent = tr("notifs.actives");
+    }
+    montrer(Boolean(actuel));
+    bouton.onclick = async () => {
+      bouton.disabled = true;
+      try {
+        if (bouton.dataset.actif) {
+          const s = await abonnementActuel();
+          if (s) {
+            await api("/push/abonnements", { method: "DELETE", json: { endpoint: s.endpoint } });
+            await s.unsubscribe();
+          }
+          montrer(false); flash(msg, tr("notifs.desactivees"), "ok");
+        } else {
+          // Demandé dans le clic : Safari d'iPhone n'affiche la question d'autorisation qu'après un geste du médecin.
+          const s = await (await navigator.serviceWorker.ready).pushManager.subscribe({
+            userVisibleOnly: true, applicationServerKey: enOctets(cle) });
+          await api("/push/abonnements", { method: "POST", json: s.toJSON() });
+          montrer(true); flash(msg, tr("notifs.actives"), "ok");
+        }
+      } catch (e) {
+        flash(msg, Notification.permission === "denied" ? tr("notifs.refusees") : e.message, "err");
+      } finally { bouton.disabled = false; }
+    };
+  })();
+  return panel;
 }
 
 // Boîte MedScribe (étape 16.5c) : le médecin choisit son adresse ; l'ancienne ne reçoit plus rien (elle lui reste,

@@ -81,6 +81,4 @@ def test_offline_page_works_alone_in_every_language_without_inline_code(client):
 
 def test_page_registers_the_service_worker_without_ever_blocking():
     source = source_js()
-    assert 'navigator.serviceWorker.register("/sw.js")' in source
-    debut = source.index('"serviceWorker" in navigator')
-    assert ".catch(" in source[debut:debut + 200]
+    assert 'if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});' in source

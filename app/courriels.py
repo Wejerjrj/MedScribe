@@ -115,6 +115,7 @@ class Resultat:
     livres: int = 0  # copies gardées (une par médecin destinataire)
     doublons: int = 0
     refus: list[str] = field(default_factory=list)  # une raison par destinataire refusé
+    a_prevenir: list[int] = field(default_factory=list)  # médecins à notifier (18.7g) : jamais pour un indésirable
 
 
 # ---------- Adresse du médecin ----------
@@ -358,6 +359,8 @@ def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
         db.flush()
         audit.log(db, doctor_id, "courriel_recu", "courriel", c.id)
         resultat.livres += 1
+        if not indesirable:
+            resultat.a_prevenir.append(doctor_id)
     return resultat
 
 

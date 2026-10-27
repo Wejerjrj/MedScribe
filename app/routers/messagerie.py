@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
-from app import audit, courriels, documents, fichiers
+from app import audit, courriels, documents, fichiers, push
 from app.config import get_settings
 from app.database import SessionLocal, get_db
 from app.i18n import ErreurApi
@@ -254,6 +254,8 @@ def _traiter(entrant: courriels.CourrielEntrant) -> dict:
     with SessionLocal() as db:
         r = courriels.recevoir(db, entrant)
         db.commit()
+    for doctor_id in r.a_prevenir:
+        push.prevenir(doctor_id, "courriel")  # 18.7g, après le commit
     return {"livres": r.livres, "doublons": r.doublons, "refus": r.refus}
 
 

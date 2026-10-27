@@ -134,7 +134,21 @@ function logout(notice = "", revoke = true) {
 async function deconnexionVoulue() {
   if ((await paquetsGardes.consultations()).length && !confirm(tr("direct.deconnexion_audio"))) return;
   await paquetsGardes.toutEffacer();
+  await oublierNotifications();
   logout();
+}
+
+// 18.7g : après une déconnexion voulue, cet appareil ne reçoit plus les notifications de ce médecin (poste partagé).
+// La déconnexion automatique (inactivité) les garde. Jamais bloquant.
+async function oublierNotifications() {
+  try {
+    if (!("serviceWorker" in navigator)) return;
+    const enregistrement = await navigator.serviceWorker.getRegistration();
+    const s = enregistrement && enregistrement.pushManager && await enregistrement.pushManager.getSubscription();
+    if (!s) return;
+    await api("/push/abonnements", { method: "DELETE", json: { endpoint: s.endpoint } }).catch(() => {});
+    await s.unsubscribe();
+  } catch { /* la déconnexion continue */ }
 }
 
 // ---------- Session : déconnexion après inactivité, renouvellement tant que le médecin est actif ----------

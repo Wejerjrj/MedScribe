@@ -425,3 +425,10 @@ def test_settings_let_the_doctor_choose_his_address():
         for cle in ("messagerie.titre", "messagerie.alias", "messagerie.enregistrer",  # 20.1 : sans phrase d'aide
                     "messagerie.enregistree", "serveur.alias_invalide", "serveur.alias_pris"):
             assert textes.get(cle), f"{cle} manque dans {fichier.name}"
+
+
+def test_a_received_email_notifies_the_doctor_devices_but_never_junk(client, auth, boite):
+    """18.7g : « Nouveau message » sur ses appareils pour un e-mail rangé dans sa boîte ; rien pour un indésirable."""
+    r = recevoir(entrant())
+    assert r.a_prevenir == [mon_id(client, auth)]
+    assert recevoir(entrant(verdicts=verdicts(spam="FAIL"))).a_prevenir == []

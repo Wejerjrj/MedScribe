@@ -1084,5 +1084,18 @@
   "rdv.en_ligne": "en línea",
   "rdv.nouveau": "Nuevo",
   "rdv.nouveaux_titre": "Reservadas en línea desde su última visita a la agenda ({n})",
-  "rdv.en_ligne_aide": "Reservada por el paciente en su página de citas en línea (identidad no verificada: solo el teléfono)."
+  "rdv.en_ligne_aide": "Reservada por el paciente en su página de citas en línea (identidad no verificada: solo el teléfono).",
+  "push.rdv": "Nueva cita reservada en línea",
+  "push.courriel": "Nuevo mensaje en su buzón",
+  "push.brouillon": "Un informe está listo para revisar",
+  "serveur.push_coupe": "Las notificaciones no están activadas en este servidor.",
+  "serveur.push_invalide": "No se pudo suscribir este dispositivo a las notificaciones.",
+  "notifs.titre": "Notificaciones en este dispositivo",
+  "notifs.activer": "Activar",
+  "notifs.desactiver": "Desactivar",
+  "notifs.actives": "Activadas en este dispositivo.",
+  "notifs.desactivees": "Desactivadas en este dispositivo.",
+  "notifs.iphone": "En iPhone: en Safari, toque Compartir y luego «Añadir a pantalla de inicio», abra MedScribe desde su icono y vuelva aquí.",
+  "notifs.impossible": "Este navegador no puede recibir notificaciones.",
+  "notifs.refusees": "Notificaciones bloqueadas: permítalas en los ajustes del dispositivo."
 }

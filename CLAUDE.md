@@ -69,6 +69,10 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   enregistrement à la fois. Écoute en direct en WebM (Chrome, Safari ≥ 18.4) ou en MP4/AAC fragmenté (Safari d'iPhone
   plus ancien, 18.7b : `flux.debuts_de_morceaux` choisit Clusters ou fragments `moof` d'après l'en-tête) ; autre
   format : ancien mode d'un seul fichier, coupé en quittant la fiche.
+- Site installable et notifications (18.7a, 18.7g) : `/manifest.webmanifest` et `/sw.js` servis à la racine ; le
+  service worker ne met RIEN en cache sauf la page hors ligne (jamais l'API). Notifications : `app/push.py` (Web Push
+  RFC 8291 + VAPID écrits à la main, vérifiés sur la RFC) ; `push.prevenir(doctor_id, sujet)` APRÈS le commit, sujets
+  fixes de `push.SUJETS` (texte sans nom ni donnée médicale) ; seuls les services de `adresse_permise` sont appelés.
 - Agenda (`app/routers/agenda.py`) : rendez-vous stockés en **UTC** ; le navigateur envoie son fuseau (`?fuseau=`,
   le PC de dev est à l'heure d'Israël !) et des heures exactes (`toISOString`) ; « aujourd'hui » se calcule dans ce
   fuseau (Israël par défaut : `config.FUSEAU` = Asia/Jerusalem depuis 13.5b, aussi pour la date des PDF). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par

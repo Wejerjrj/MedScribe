@@ -333,3 +333,15 @@ def test_public_page_script_is_valid_and_safe():
     esprima.parseScript(re.sub(r"catch\s*\{", "catch (_e) {", source))
     for dangereux in (".innerHTML", ".outerHTML", "insertAdjacentHTML", "document.write", "localStorage", "eval("):
         assert dangereux not in source
+
+
+def test_a_confirmed_online_booking_notifies_the_doctor_devices(client, auth, lien, monkeypatch):
+    """18.7g : « Nouveau rendez-vous pris en ligne » sur ses appareils, après le commit ; pas pour une demande seule."""
+    from app import push
+
+    prevenus = []
+    monkeypatch.setattr(push, "prevenir", lambda doctor_id, sujet: prevenus.append(sujet))
+    r = demander(client, lien)
+    assert prevenus == []
+    assert confirmer(client, lien, r.json()["jeton"], code_envoye()).status_code == 201
+    assert prevenus == ["rdv"]

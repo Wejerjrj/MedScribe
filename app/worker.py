@@ -10,7 +10,7 @@ from celery import Celery
 from celery.schedules import crontab
 from celery.signals import worker_process_init
 
-from app import alertes, audit, cabinet_export, courriels, crypto, flux, llm, notes, retention, sauvegarde
+from app import alertes, audit, cabinet_export, courriels, crypto, flux, llm, notes, push, retention, sauvegarde
 from app.brouillon import remplir_brouillon
 from app.config import get_settings
 from app.database import SessionLocal
@@ -180,6 +180,14 @@ def envoyer_rappels_celery() -> dict:
         return rappels.envoyer_rappels(db)
 
 
+@celery_app.task(name="envoyer_notification")
+def envoyer_notification_celery(doctor_id: int, sujet: int) -> int:
+    """Notification aux appareils du médecin (18.7g) : jamais rien de médical, voir app/push.py. `sujet` : son rang
+    dans `push.SUJETS` (Redis ne voit que des numéros)."""
+    with SessionLocal() as db:
+        return push.envoyer(db, doctor_id, list(push.SUJETS)[sujet])
+
+
 @celery_app.task(name="process_audio_task")
 def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
     """Transcrit et analyse l'audio dans un processus totalement isolé de l'API."""
@@ -205,6 +213,7 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
 
             audit.log(db, doctor_id, "process_audio", "consultation", c.id)
             db.commit()
+            push.prevenir(doctor_id, "brouillon")  # 18.7g : le médecin peut être sur une autre page, ou ailleurs
         except Exception as e:
             log.error("Erreur de traitement audio : %s", type(e).__name__)
             db.rollback()
@@ -258,6 +267,7 @@ def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes:
                 db.delete(c.flux)
                 audit.log(db, doctor_id, "process_audio", "consultation", c.id)
                 db.commit()
+                push.prevenir(doctor_id, "brouillon")
             except Exception as e:
                 log.error("Erreur de l'écoute en direct : %s", type(e).__name__)
                 db.rollback()

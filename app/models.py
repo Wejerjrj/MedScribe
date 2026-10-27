@@ -319,6 +319,22 @@ class ExportCabinet(Base):
     fini_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AbonnementPush(Base):
+    """Appareil du médecin abonné aux notifications (étape 18.7g, app/push.py) : adresse donnée par le service de
+    notification (Apple, Google...) et clés de l'appareil. Aucune donnée de santé ; l'adresse et le secret `auth` sont
+    chiffrés quand même (qui les a peut écrire à l'appareil). `empreinte` : un appareil = une ligne."""
+
+    __tablename__ = "abonnements_push"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(EncryptedText)
+    empreinte: Mapped[str] = mapped_column(String(64), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(100))
+    auth: Mapped[str] = mapped_column(EncryptedText)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 @event.listens_for(Patient, "before_insert")
 @event.listens_for(Patient, "before_update")
 def _empreinte_email(mapper, connection, patient: Patient) -> None:

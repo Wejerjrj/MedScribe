@@ -21,7 +21,9 @@ html { height: 100%; }
 body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans);
        -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
        /* iPhone couché (18.7a, viewport-fit=cover) : rien sous l'encoche */
-       padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+       padding-inline-start: env(safe-area-inset-left); padding-inline-end: env(safe-area-inset-right); }
+/* L'encoche est à gauche ou à droite de l'écran, quelle que soit la langue : en hébreu / arabe, début = droite. */
+[dir="rtl"] body { padding-inline-start: env(safe-area-inset-right); padding-inline-end: env(safe-area-inset-left); }
 /* Écran tactile (18.7a) : Safari d'iPhone agrandit toute la page quand on touche un champ écrit en moins de 16 px. */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px !important; }
@@ -328,7 +330,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .section { margin: 1.6rem 0 .25rem; padding-top: 1rem; border-top: 1px solid var(--line); text-transform: uppercase;
            font-size: .78rem; letter-spacing: .08em; color: var(--muted); }
 .barre-actions { position: sticky; bottom: 0; z-index: 5; background: var(--paper); border-top: 1px solid var(--line);
-                 margin: 1.25rem -1.5rem -1.25rem; padding: .8rem 1.5rem calc(.8rem + env(safe-area-inset-bottom, 0px));
+                 margin: 1.25rem -1.5rem -1.25rem; padding: .8rem 1.5rem; padding-bottom: calc(.8rem + env(safe-area-inset-bottom, 0px));
                  border-radius: 0 0 12px 12px; }
 .barre-actions .msg { margin: .4rem 0 0; min-height: 0; }
 

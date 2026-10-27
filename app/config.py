@@ -2,6 +2,7 @@
 chiffrement invalide, une ancienne clé égale à l'actuelle ou un secret trop court arrêtent le serveur. `get_settings()`
 les garde en cache ; `FUSEAU` = heure d'Israël, par défaut partout."""
 
+import base64
 from functools import lru_cache
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -67,6 +68,11 @@ class Settings(BaseSettings):
     courriel_backend: Literal["simulation", "webhook"] = "simulation"
     courriel_secret: str | None = None
     messagerie_domaine: str = "messagerie.medscribe.local"  # sous-domaine des adresses des médecins (MX chez le fournisseur)
+    # Notifications sur les appareils du médecin (étape 18.7g, app/push.py). Vide : coupées. Clé privée P-256 en
+    # base64url (32 octets) : `python -m app.push` en tire une. Contact donné aux services de notification (RFC 8292).
+    vapid_cle_privee: str | None = None
+    vapid_contact: str = Field(default="mailto:admin@medscribe.local", pattern=r"^(mailto:|https://)\S+$")
+
     courriel_max_mb: int = Field(default=25, ge=1)  # notification entière (pièces jointes en base64 comprises)
     courriels_par_expediteur_heure: int = Field(default=20, ge=1)  # par médecin
     courriels_par_jour: int = Field(default=500, ge=1)  # par médecin, sur 24 heures glissantes
@@ -176,6 +182,19 @@ class Settings(BaseSettings):
                 raise ValueError("ENCRYPTION_OLD_KEYS : une des anciennes clés est invalide.") from e
             if cle == info.data.get("encryption_key"):
                 raise ValueError("ENCRYPTION_OLD_KEYS : la clé actuelle (ENCRYPTION_KEY) n'est pas une ancienne clé.")
+        return v
+
+    @field_validator("vapid_cle_privee")
+    @classmethod
+    def _cle_vapid(cls, v: str | None) -> str | None:
+        if not v:
+            return None
+        try:
+            brut = base64.urlsafe_b64decode(v + "=" * (-len(v) % 4))
+        except ValueError as e:
+            raise ValueError("VAPID_CLE_PRIVEE : base64url illisible (python -m app.push en tire une).") from e
+        if len(brut) != 32:
+            raise ValueError("VAPID_CLE_PRIVEE : 32 octets attendus (python -m app.push en tire une).")
         return v
 
     @model_validator(mode="after")

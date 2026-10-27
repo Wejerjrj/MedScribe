@@ -1084,5 +1084,18 @@
   "rdv.en_ligne": "en ligne",
   "rdv.nouveau": "Nouveau",
   "rdv.nouveaux_titre": "Pris en ligne depuis votre dernière visite de l'agenda ({n})",
-  "rdv.en_ligne_aide": "Pris par le patient sur votre page de rendez-vous en ligne (identité non vérifiée : seul son numéro l'est)."
+  "rdv.en_ligne_aide": "Pris par le patient sur votre page de rendez-vous en ligne (identité non vérifiée : seul son numéro l'est).",
+  "push.rdv": "Nouveau rendez-vous pris en ligne",
+  "push.courriel": "Nouveau message dans votre messagerie",
+  "push.brouillon": "Un compte-rendu est prêt à relire",
+  "serveur.push_coupe": "Les notifications ne sont pas activées sur ce serveur.",
+  "serveur.push_invalide": "Cet appareil n'a pas pu être abonné aux notifications.",
+  "notifs.titre": "Notifications sur cet appareil",
+  "notifs.activer": "Activer",
+  "notifs.desactiver": "Désactiver",
+  "notifs.actives": "Activées sur cet appareil.",
+  "notifs.desactivees": "Désactivées sur cet appareil.",
+  "notifs.iphone": "Sur iPhone : dans Safari, touchez Partager puis « Sur l'écran d'accueil », ouvrez MedScribe depuis son icône, puis revenez ici.",
+  "notifs.impossible": "Ce navigateur ne peut pas recevoir de notifications.",
+  "notifs.refusees": "Notifications refusées : autorisez-les dans les réglages de l'appareil."
 }

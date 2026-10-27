@@ -11,7 +11,9 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
   arrière-plan). GitHub à jour. ~2 950 tests gratuits verts.
 - **Vidéo, 2ᵉ version (20.5)** : `docs/video/medscribe_presentation_he.mp4` (4 min 24), à regarder.
 - **En attente de toi** : choix faits pour toi (sections ⏳ et 🌙 ci-dessous) ; 17.9 espace patient (+ avocat) ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
-- **Ensuite** : 18.7 (site installable puis application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
+- **iPhone (absence du 28/10)** : 18.7a site installable, 18.7b écoute en direct sur Safari, 18.7g notifications : faits, à
+  essayer sur ton iPhone dès que le site est en HTTPS. Reste ✋ 18.7c (compte Apple, Mac) avant l'application.
+- **Ensuite** : 18.7c-f (application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
   12.15e) quand tu la décides. Aucun vrai patient avant la fin de la phase 14.
 
 ## Quel modèle pour chaque étape (demande du propriétaire, 24/10/2026)
@@ -112,6 +114,11 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
     en MP4/AAC, pas en WebM → avant, un seul fichier à la fin. Le serveur lit maintenant les fragments MP4 (`moof`)
     comme les Clusters WebM (`flux.debuts_de_morceaux`) ; le navigateur envoie ses paquets de 30 s dans les deux
     formats. Vrai son AAC encodé puis décodé dans les tests (75 mots, ni perdu ni doublé). ✋ À essayer sur ton iPhone.
+  - [x] **18.7g Notifications sur l'iPhone (site installé), Android, ordinateur** 🤖 Opus (fait, absence du 28/10) :
+    Réglages → « התראות במכשיר זה » ; rendez-vous pris en ligne, nouvel e-mail, compte-rendu prêt ; texte fixe, jamais
+    de nom ni de donnée médicale. Web Push écrit avec `cryptography` (vérifié sur l'exemple officiel RFC 8291), seuls
+    Apple / Google / Mozilla / Microsoft appelés. Clé `VAPID_CLE_PRIVEE` ajoutée à ton `.env` (à garder). ✋ Essai réel :
+    il faut le site en HTTPS (hébergeur, phase 14) puis l'iPhone.
   - [ ] **18.7c** ✋ compte Apple (organisation) + D-U-N-S, accès à un Mac ; **18.7d** 🤖 Opus coque Capacitor (écran
     verrouillé, Face ID, notifications APNs) ; **18.7e** ✋ essai TestFlight ; **18.7f** 🤖 Opus fiche App Store.
 
@@ -119,36 +126,9 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
 Renouveler l'ordonnance (bouton et Jarvis), médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne,
 accueil calme, export du cabinet en arrière-plan (limite mémoire à mesurer en phase 15).
 
-## 🆕 Phase 20 — demandes du 28/10/2026 (matin, avant de dormir : « pas besoin de mon accord »)
-Tes mots (extraits) : « enlève מודפס בראש… » ; « juste תעודת זהות sans le mot מספר » ; « en manuel le bloc est trop gros » ;
-« מצב הדמיה… je ne veux pas que ça soit écrit dans le vrai » ; « un bloc long qui sert à rien, qu'il apparaisse que quand
-on ouvre un message » ; « מראה, שפה… phrase en trop » ; « pas besoin de faire שמירה pour garder la couleur… enlève tout le
-bloc avec le robot » ; « dans Réglages, sous chaque bloc un commentaire en petit… enlève chacun » ; vidéo : « couleur
-verte, fond clair, en hébreu, le docteur ירון גיבלי, toutes les fonctionnalités comme si les meilleures IA marchaient à
-100 %, tous les PDF, l'accent sur JARVIS et l'enregistrement de consultation ; pour des employeurs hi-tech, des médecins
-privés, LinkedIn ».
-- [x] **20.1 Retouches d'écran (tes points 1 à 9)** 🤖 Sonnet (fait) : phrases d'aide retirées (Mon compte, Réglages,
-  messagerie, couleur), « תעודת זהות » sans « מספר », plus de grand blanc sous « Manuel » (message vide sans hauteur),
-  plus de bandeau « mode simulation » dans la messagerie, volet de lecture seulement pour un message ouvert, couleur
-  enregistrée seule (sans aperçu ni boutons, « couleur d'origine » gardée). Suite complète verte, aperçu sans anomalie.
-- [x] **20.2 Vidéo de présentation en hébreu** 🤖 Opus (= 18.6, fait) : **`docs/video/medscribe_presentation_he.mp4`**
-  (3 min 25, 1600×900, ~13 Mo ; refaite par `PYTHONIOENCODING=utf-8 python -m tools.video`, ~10 min, gratuit). Le vrai
-  site filmé dans Chrome (CSP comprise), ירון גיבלי, vert, fond clair : enregistrement + notes en direct, brouillon,
-  JARVIS (bilan, refus de l'Augmentin pour l'allergie, Strepsils, arrêt maladie, rendez-vous, diabétiques), validation,
-  5 PDF, bilan lu, agenda, page de rendez-vous, messagerie, sécurité. Vidéo hors de git (`.gitignore`). Pas de son ni de
-  voix (sous-titres seulement).
-- [x] **20.3 Démo : faux avertissement « חלק מההקלטה חסר »** 🤖 Sonnet (fait) : avec l'IA simulée, `flux.avancer`
-  effaçait les paquets sans les compter → « une partie manque » sur tout enregistrement de la démo. Il compte
-  maintenant les paquets qui se suivent (reprise comprise), comme le vrai traitement (`_tour`, non touché) ; un vrai
-  paquet perdu à la fin reste signalé. 3 tests.
-- [x] **20.4 Page publique de rendez-vous à la couleur du médecin** 🤖 Sonnet (fait ; « couleur vert… tu peux laisser
-  vert en général ») : la page `/rdv/<lien>` et celle d'annulation prennent sa couleur (`--accent` / `--accent-texte`
-  tirés de `couleurs.palette`, clair et sombre, par le CSSOM) ; bleue d'origine s'il n'en a choisi aucune. 3 tests.
-- [x] **20.5 Vidéo, 2ᵉ version** 🤖 Opus (fait ; « sous-titres vers le bas », « agent-based, plein d'agents »,
-  « JARVIS va être son copain ») : 4 min 24. Sous-titres en bas (au-dessus de la barre « אישור » quand elle est là) ;
-  carte « הכירו את הצוות שלכם » avec les 6 agents qui existent vraiment (écoute, rédaction, médicaments, documents,
-  Zikaron, JARVIS), chaque scène nomme son agent ; JARVIS dit bonjour le matin (« בוקר טוב ירון… ») et au revoir le
-  soir ; nouvelle scène Zikaron dans les archives ; page de rendez-vous verte (20.4).
+## Phase 20 — demandes du 28/10/2026 (faite ; détail mot pour mot : `ROADMAP_archive.md`, « Phase 20 »)
+Retouches d'écran, vidéo de présentation en hébreu (`docs/video/medscribe_presentation_he.mp4`, 2ᵉ version),
+faux avertissement de la démo corrigé, page de rendez-vous à la couleur du médecin.
 
 ## ✋ Le jour où tu lances la vente : **`docs/lancement_fr.md`**
 Tout y est réuni (18.1) : les 4 décisions, les 10 personnes ou sociétés à consulter et leurs questions (comptable, avocat, dispositifs

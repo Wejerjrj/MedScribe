@@ -1084,5 +1084,18 @@
   "rdv.en_ligne": "online",
   "rdv.nouveau": "New",
   "rdv.nouveaux_titre": "Booked online since you last opened the calendar ({n})",
-  "rdv.en_ligne_aide": "Booked by the patient on your online booking page (identity not verified: only the phone number is)."
+  "rdv.en_ligne_aide": "Booked by the patient on your online booking page (identity not verified: only the phone number is).",
+  "push.rdv": "New appointment booked online",
+  "push.courriel": "New message in your mailbox",
+  "push.brouillon": "A report is ready for review",
+  "serveur.push_coupe": "Notifications are not enabled on this server.",
+  "serveur.push_invalide": "This device could not be subscribed to notifications.",
+  "notifs.titre": "Notifications on this device",
+  "notifs.activer": "Turn on",
+  "notifs.desactiver": "Turn off",
+  "notifs.actives": "On for this device.",
+  "notifs.desactivees": "Off for this device.",
+  "notifs.iphone": "On iPhone: in Safari, tap Share then “Add to Home Screen”, open MedScribe from its icon, then come back here.",
+  "notifs.impossible": "This browser cannot receive notifications.",
+  "notifs.refusees": "Notifications blocked: allow them in the device settings."
 }

@@ -3822,3 +3822,37 @@ numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
   disque (`EXPORT_DIR`, volume Docker partagé), progression à l'écran, téléchargement déchiffré par morceaux pendant 24 h
   puis effacement ; un export perdu (worker arrêté) ne bloque pas plus de 2 h. 17 tests. Limite : `donnees.json` est
   encore construit en mémoire (gros cabinet = mémoire du worker) → à mesurer en phase 15 (GPU / serveur de vente).
+
+---
+
+<!-- Archivé le 28/10 (absence du propriétaire) : texte de ROADMAP.md, mot pour mot. -->
+## 🆕 Phase 20 — demandes du 28/10/2026 (matin, avant de dormir : « pas besoin de mon accord »)
+Tes mots (extraits) : « enlève מודפס בראש… » ; « juste תעודת זהות sans le mot מספר » ; « en manuel le bloc est trop gros » ;
+« מצב הדמיה… je ne veux pas que ça soit écrit dans le vrai » ; « un bloc long qui sert à rien, qu'il apparaisse que quand
+on ouvre un message » ; « מראה, שפה… phrase en trop » ; « pas besoin de faire שמירה pour garder la couleur… enlève tout le
+bloc avec le robot » ; « dans Réglages, sous chaque bloc un commentaire en petit… enlève chacun » ; vidéo : « couleur
+verte, fond clair, en hébreu, le docteur ירון גיבלי, toutes les fonctionnalités comme si les meilleures IA marchaient à
+100 %, tous les PDF, l'accent sur JARVIS et l'enregistrement de consultation ; pour des employeurs hi-tech, des médecins
+privés, LinkedIn ».
+- [x] **20.1 Retouches d'écran (tes points 1 à 9)** 🤖 Sonnet (fait) : phrases d'aide retirées (Mon compte, Réglages,
+  messagerie, couleur), « תעודת זהות » sans « מספר », plus de grand blanc sous « Manuel » (message vide sans hauteur),
+  plus de bandeau « mode simulation » dans la messagerie, volet de lecture seulement pour un message ouvert, couleur
+  enregistrée seule (sans aperçu ni boutons, « couleur d'origine » gardée). Suite complète verte, aperçu sans anomalie.
+- [x] **20.2 Vidéo de présentation en hébreu** 🤖 Opus (= 18.6, fait) : **`docs/video/medscribe_presentation_he.mp4`**
+  (3 min 25, 1600×900, ~13 Mo ; refaite par `PYTHONIOENCODING=utf-8 python -m tools.video`, ~10 min, gratuit). Le vrai
+  site filmé dans Chrome (CSP comprise), ירון גיבלי, vert, fond clair : enregistrement + notes en direct, brouillon,
+  JARVIS (bilan, refus de l'Augmentin pour l'allergie, Strepsils, arrêt maladie, rendez-vous, diabétiques), validation,
+  5 PDF, bilan lu, agenda, page de rendez-vous, messagerie, sécurité. Vidéo hors de git (`.gitignore`). Pas de son ni de
+  voix (sous-titres seulement).
+- [x] **20.3 Démo : faux avertissement « חלק מההקלטה חסר »** 🤖 Sonnet (fait) : avec l'IA simulée, `flux.avancer`
+  effaçait les paquets sans les compter → « une partie manque » sur tout enregistrement de la démo. Il compte
+  maintenant les paquets qui se suivent (reprise comprise), comme le vrai traitement (`_tour`, non touché) ; un vrai
+  paquet perdu à la fin reste signalé. 3 tests.
+- [x] **20.4 Page publique de rendez-vous à la couleur du médecin** 🤖 Sonnet (fait ; « couleur vert… tu peux laisser
+  vert en général ») : la page `/rdv/<lien>` et celle d'annulation prennent sa couleur (`--accent` / `--accent-texte`
+  tirés de `couleurs.palette`, clair et sombre, par le CSSOM) ; bleue d'origine s'il n'en a choisi aucune. 3 tests.
+- [x] **20.5 Vidéo, 2ᵉ version** 🤖 Opus (fait ; « sous-titres vers le bas », « agent-based, plein d'agents »,
+  « JARVIS va être son copain ») : 4 min 24. Sous-titres en bas (au-dessus de la barre « אישור » quand elle est là) ;
+  carte « הכירו את הצוות שלכם » avec les 6 agents qui existent vraiment (écoute, rédaction, médicaments, documents,
+  Zikaron, JARVIS), chaque scène nomme son agent ; JARVIS dit bonjour le matin (« בוקר טוב ירון… ») et au revoir le
+  soir ; nouvelle scène Zikaron dans les archives ; page de rendez-vous verte (20.4).

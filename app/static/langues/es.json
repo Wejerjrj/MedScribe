@@ -1252,5 +1252,13 @@
   "espacemed.echanges_vide": "El paciente todavía no ha preguntado a Jarvis.",
   "espacemed.question": "Pregunta del paciente",
   "espacemed.reponse": "Respuesta de Jarvis",
-  "espacemed.accueil_titre": "Mensajes de sus pacientes"
+  "espacemed.accueil_titre": "Mensajes de sus pacientes",
+  "serveur.compte_ferme": "Esta cuenta está cerrada. No se borrará antes del {date}: para reabrirla hasta entonces, contacte con MedScribe.",
+  "fermeture.titre": "Cerrar mi cuenta",
+  "fermeture.aide": "Cerrar la cuenta corta el acceso de inmediato: no se puede entrar, la página de citas, los enlaces de PDF y los espacios de sus pacientes se cierran y no sale ningún recordatorio. No se borra nada durante {jours} días: hasta entonces MedScribe puede reabrir la cuenta a petición suya. Exporte primero su consulta (Ajustes, Datos).",
+  "fermeture.avertissement": "A veces hay que conservar un historial médico: MedScribe solo lo borra tras comprobar esas obligaciones. Su exportación es su copia.",
+  "fermeture.code": "Código de doble autenticación (o de respaldo)",
+  "fermeture.confirmer": "Lo entiendo: mi acceso se cerrará de inmediato.",
+  "fermeture.bouton": "Cerrar mi cuenta",
+  "fermeture.fait": "Cuenta cerrada. No se borrará antes del {date}: hasta entonces, contacte con MedScribe para reabrirla."
 }

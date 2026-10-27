@@ -12,7 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit, emails, photos, signatures, totp
+from app import audit, emails, fermeture, photos, signatures, totp
 from app.config import get_settings
 from app.database import en_utc, get_db
 from app.i18n import ErreurApi, t
@@ -21,6 +21,7 @@ from app.schemas import (
     AuditOut,
     CleAudioOut,
     DoctorOut,
+    FermetureIn,
     PasswordChangeIn,
     PasswordForgotIn,
     PasswordResetIn,
@@ -142,6 +143,10 @@ def login(form: OAuth2PasswordRequestForm = Depends(), otp: str | None = Form(de
             _echec(db, doctor, maintenant, CODE_INVALIDE)  # 6 chiffres devinés au hasard : bloqué par le verrouillage
 
     doctor.failed_logins, doctor.locked_until = 0, None
+    if doctor.fermeture_demandee_le is not None:  # 18.7h : dit seulement à qui a le bon mot de passe
+        audit.log(db, doctor.id, "login_refused_closed", "auth", doctor.id)
+        db.commit()
+        raise ErreurApi(403, "serveur.compte_ferme", date=f"{fermeture.fin_du_delai(doctor):%Y-%m-%d}")
     audit.log(db, doctor.id, "login", "auth", doctor.id)
     db.commit()
     return TokenOut(access_token=create_token(doctor))
@@ -194,6 +199,20 @@ def disable_2fa(body: TotpDisableIn, db: Session = Depends(get_db), doctor: Doct
     audit.log(db, doctor.id, "2fa_disabled", "auth", doctor.id)
     db.commit()
     return Response(status_code=204)
+
+
+@router.post("/auth/fermeture", dependencies=[Depends(login_limiter)])
+def fermer_mon_compte(body: FermetureIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """18.7h : ferme le compte (accès coupé tout de suite, rien d'effacé avant le délai de grâce : app/fermeture.py). Exige
+    le mot de passe ET, si la double authentification est activée, un code : un vol de session ne suffit pas."""
+    if not verify_password(body.password, doctor.password_hash) or (
+            doctor.totp_enabled and not (body.code and _second_facteur_valide(db, doctor, body.code))):
+        audit.log(db, doctor.id, "fermeture_refusee", "auth", doctor.id)
+        db.commit()
+        raise ErreurApi(400, "serveur.mdp_ou_code")
+    jusque = fermeture.fermer(db, doctor)
+    db.commit()
+    return {"efface_apres": jusque.isoformat()}
 
 
 @router.put("/auth/photo", response_model=DoctorOut)

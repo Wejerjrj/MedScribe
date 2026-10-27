@@ -109,6 +109,8 @@ class Settings(BaseSettings):
     patient_questions_par_jour: int = Field(default=40, ge=1)
     patient_model: str | None = None
     patient_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    # Fermeture du compte (18.7h) : jours pendant lesquels le compte peut être rouvert (rien n'est effacé automatiquement).
+    compte_grace_jours: int = Field(default=30, ge=1, le=365)
     # PDF au patient par lien sécurisé (16.5e3, app/liens.py ; choix du propriétaire du 25/10) : durée du lien et
     # nombre de ת״ז faux avant blocage.
     lien_document_jours: int = Field(default=14, ge=1, le=90)

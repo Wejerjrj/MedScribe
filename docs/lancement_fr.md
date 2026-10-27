@@ -101,7 +101,7 @@ médecin ↔ MedScribe et la politique de confidentialité. Les questions (ferm�
        patient a ouvert (gardé 7 ans, sans contenu) doit-il lui être montré ?
     g. Droit de rectification : le bouton « demander une modification » (le médecin lit puis corrige) suffit-il ? Délai de réponse ?
 *Conservation et incidents*
-12. Durées de conservation obligatoires : dossier médical, consentements, journal des accès (7 ans prévus), SMS, e-mails (un e-mail non
+12. Durées de conservation obligatoires (le médecin peut désormais **fermer son compte** : accès coupé, rien effacé pendant 30 jours ; ensuite ?) : dossier médical, consentements, journal des accès (7 ans prévus), SMS, e-mails (un e-mail non
     rattaché : 90 jours proposés), comptes de médecins fermés ; que faire du dossier d'un médecin qui quitte MedScribe ?
 13. Noms, prénoms et dates de naissance peuvent-ils rester en clair (pour la recherche) si tout le reste est chiffré ?
 14. En cas de fuite : délais et destinataires du signalement (Autorité, patients, ministère de la Santé) ?

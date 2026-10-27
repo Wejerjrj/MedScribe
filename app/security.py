@@ -92,6 +92,8 @@ def current_doctor(request: Request, token: str = Depends(oauth2_scheme), db: Se
         raise unauthorized
     if datetime.now(UTC) - connexion > timedelta(hours=s.session_max_heures):  # 14.3e : nouvelle connexion
         raise unauthorized
+    if doctor.fermeture_demandee_le is not None:  # 18.7h : compte fermé (ses sessions sont déjà révoquées : double sécurité)
+        raise unauthorized
     if double_auth_exigee(doctor) and request.url.path not in ROUTES_SANS_2FA:
         raise ErreurApi(status.HTTP_403_FORBIDDEN, "serveur.double_auth_requise")
     return doctor

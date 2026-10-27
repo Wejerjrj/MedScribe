@@ -1276,5 +1276,13 @@
   "espacemed.echanges_vide": "لم يسأل المريض Jarvis بعد.",
   "espacemed.question": "سؤال المريض",
   "espacemed.reponse": "إجابة Jarvis",
-  "espacemed.accueil_titre": "رسائل مرضاكم"
+  "espacemed.accueil_titre": "رسائل مرضاكم",
+  "serveur.compte_ferme": "هذا الحساب مغلق. لن يُحذف قبل {date}: لإعادة فتحه قبل ذلك، تواصل مع MedScribe.",
+  "fermeture.titre": "إغلاق حسابي",
+  "fermeture.aide": "إغلاق الحساب يقطع الوصول فورًا: لا دخول، وتُغلق صفحة المواعيد وروابط ملفات PDF والمساحات الشخصية لمرضاك، ولا تُرسل أي تذكيرات. لا يُحذف شيء قبل {jours} يومًا: وحتى ذلك الحين يمكن لـ MedScribe إعادة فتح الحساب بناءً على طلبك. صدّر عيادتك أولًا (الإعدادات، البيانات).",
+  "fermeture.avertissement": "يجب أحيانًا الاحتفاظ بالملف الطبي: لن تحذفه MedScribe إلا بعد التحقق من هذه الالتزامات. نسخة التصدير هي نسختك.",
+  "fermeture.code": "رمز المصادقة الثنائية (أو رمز احتياطي)",
+  "fermeture.confirmer": "أفهم: سيُغلق وصولي فورًا.",
+  "fermeture.bouton": "إغلاق الحساب",
+  "fermeture.fait": "تم إغلاق الحساب. لن يُحذف قبل {date}: وحتى ذلك الحين تواصل مع MedScribe لإعادة فتحه."
 }

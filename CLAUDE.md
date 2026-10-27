@@ -73,6 +73,10 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   service worker ne met RIEN en cache sauf la page hors ligne (jamais l'API). Notifications : `app/push.py` (Web Push
   RFC 8291 + VAPID écrits à la main, vérifiés sur la RFC) ; `push.prevenir(doctor_id, sujet)` APRÈS le commit, sujets
   fixes de `push.SUJETS` (texte sans nom ni donnée médicale) ; seuls les services de `adresse_permise` sont appelés.
+- Fermeture du compte du médecin (18.7h, `app/fermeture.py`, `POST /api/auth/fermeture`, panneau `panneauFermeture`) : accès
+  coupé tout de suite (connexion refusée par `login` et `current_doctor`, pages / liens / espaces patients fermés, plus de
+  rappels) ; **rien n'est effacé** (délai `COMPTE_GRACE_JOURS`, puis avis de l'avocat) : ne jamais ajouter d'effacement
+  ailleurs que dans ce module (un test lit son code). Rouvrir : `python -m app.fermeture --rouvrir <e-mail>`.
 - Espace patient (17.9, `app/espace_patient.py`, `routers/espace_patient.py`, `llm/jarvis_patient.py`, page `static/patient.html` +
   `patient.js` + `patient.css`, écran du médecin `static/js/espace.js`) : **éteint par défaut** (`ESPACE_PATIENT`, la démo
   l'allume ; avocat d'abord, `docs/lancement_fr.md` question 11). Le patient entre par `/patient/<lien>` (lien au hasard, remplaçable,

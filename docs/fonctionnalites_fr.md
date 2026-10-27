@@ -49,6 +49,7 @@ archives). Depuis la nuit du 28/10, le patient peut aussi avoir **son espace** (
 | **Double authentification obligatoire** | code à 6 chiffres (Google Authenticator) + 10 codes de secours ; sans elle, rien d'autre ne s'ouvre | ✅ 🧪 👤 | Réglages → « הפעלת אימות דו-שלבי » → QR avec ton vrai téléphone |
 | Mot de passe oublié | e-mail identique que le compte existe ou non (rien ne se devine) | ✅ 🧪 | Connexion → « שכחת את הסיסמה? » |
 | Photo, signature, préférences de rédaction | la signature (fond retiré, encre seule) est posée sur tes PDF ; les préférences guident l'IA | ✅ 🧪 | menu du compte → « החשבון שלי » |
+| **Fermer son compte** | Réglages → « Fermer mon compte » (mot de passe + code 2FA) : accès coupé tout de suite, rien n'est effacé avant 30 jours (puis avis de l'avocat) | 🧪 | Réglages, en bas |
 | Couleur du site, thème clair / sombre | un arc-en-ciel de 72 teintes, toutes lisibles (test des 360 teintes) | ✅ 🧪 | Réglages → « מראה » |
 
 ### A2. Les patients

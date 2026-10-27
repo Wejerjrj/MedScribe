@@ -1252,5 +1252,13 @@
   "espacemed.echanges_vide": "The patient has not asked Jarvis anything yet.",
   "espacemed.question": "Patient's question",
   "espacemed.reponse": "Jarvis's answer",
-  "espacemed.accueil_titre": "Messages from your patients"
+  "espacemed.accueil_titre": "Messages from your patients",
+  "serveur.compte_ferme": "This account is closed. It will not be erased before {date}: to reopen it until then, contact MedScribe.",
+  "fermeture.titre": "Close my account",
+  "fermeture.aide": "Closing the account cuts access right away: no more login, your booking page, PDF links and your patients' spaces are closed, and no reminder goes out. Nothing is erased for {jours} days: until then MedScribe can reopen the account at your request. Export your practice first (Settings, Data).",
+  "fermeture.avertissement": "A medical record sometimes has to be kept: MedScribe only erases it after checking these obligations. Your export is your copy.",
+  "fermeture.code": "Two-factor code (or backup code)",
+  "fermeture.confirmer": "I understand: my access will be closed right away.",
+  "fermeture.bouton": "Close my account",
+  "fermeture.fait": "Account closed. It will not be erased before {date}: until then, contact MedScribe to reopen it."
 }

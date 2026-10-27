@@ -7,7 +7,7 @@ async function viewReglages(main) {
   main.append(enTete(tr("reglages.titre")),
     panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(), panneauMessagerie(),
     panneauPriseRdv(), panneauNotifications(),
-    h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel());
+    h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(), panneauFermeture());
 }
 
 // Notifications sur cet appareil (étape 18.7g) : rendez-vous pris en ligne, nouvel e-mail, compte-rendu prêt ; jamais
@@ -495,4 +495,30 @@ function panneau2FA() {
       msg,
       h("button", { class: "btn danger", type: "submit" }, tr("double_auth.desactiver"))));
   return panel;
+}
+
+// Fermer son compte (18.7h : règle 5.1.1(v) d'Apple, droit de la personne). Mot de passe + code de double authentification si
+// elle est activée. Accès coupé tout de suite ; RIEN n'est effacé avant le délai de grâce (le serveur donne la date).
+function panneauFermeture() {
+  const msg = h("p", { class: "msg", role: "alert" });
+  const mdp = h("input", { type: "password", autocomplete: "current-password", required: true });
+  const code = h("input", { type: "text", autocomplete: "one-time-code", inputMode: "numeric", maxLength: 20 });
+  const accord = h("input", { type: "checkbox", id: "fermeture-accord" });
+  const bouton = h("button", { class: "btn danger", type: "submit", id: "fermeture-bouton", disabled: true }, tr("fermeture.bouton"));
+  accord.addEventListener("change", () => { bouton.disabled = !accord.checked; });
+  return h("section", { class: "panel" },
+    h("h3", {}, tr("fermeture.titre")),
+    h("p", { class: "who" }, tr("fermeture.aide", { jours: 30 })),
+    h("p", { class: "who" }, tr("fermeture.avertissement")),
+    h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api("/auth/fermeture", { method: "POST", json: { password: mdp.value, code: code.value.trim() || null } });
+        logout(tr("fermeture.fait", { date: fmtDay(r.efface_apres.slice(0, 10)) }), false);
+      } catch (err) { flash(msg, err.message, "err"); }
+    } },
+      field(tr("commun.mot_de_passe"), mdp, "fermeture-mdp"),
+      me && me.totp_enabled ? field(tr("fermeture.code"), code, "fermeture-code") : null,
+      h("label", { class: "accord", for: "fermeture-accord" }, accord, tr("fermeture.confirmer")),
+      msg, bouton));
 }

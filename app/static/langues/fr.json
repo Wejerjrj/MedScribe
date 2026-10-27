@@ -1252,5 +1252,13 @@
   "espacemed.echanges_vide": "Le patient n'a pas encore interrogé Jarvis.",
   "espacemed.question": "Question du patient",
   "espacemed.reponse": "Réponse de Jarvis",
-  "espacemed.accueil_titre": "Messages de vos patients"
+  "espacemed.accueil_titre": "Messages de vos patients",
+  "serveur.compte_ferme": "Ce compte est fermé. Il ne sera pas effacé avant le {date} : pour le rouvrir d'ici là, contactez MedScribe.",
+  "fermeture.titre": "Fermer mon compte",
+  "fermeture.aide": "Fermer le compte coupe l'accès tout de suite : plus de connexion, votre page de rendez-vous, les liens de PDF et les espaces de vos patients sont fermés, plus aucun rappel ne part. Rien n'est effacé avant {jours} jours : d'ici là, MedScribe peut rouvrir le compte à votre demande. Exportez d'abord votre cabinet (Réglages, Données).",
+  "fermeture.avertissement": "Un dossier médical doit parfois être conservé : MedScribe ne l'efface qu'après avoir vérifié ces obligations. Votre export est votre copie.",
+  "fermeture.code": "Code de double authentification (ou code de secours)",
+  "fermeture.confirmer": "Je comprends : mon accès sera fermé tout de suite.",
+  "fermeture.bouton": "Fermer mon compte",
+  "fermeture.fait": "Compte fermé. Il ne sera pas effacé avant le {date} : d'ici là, contactez MedScribe pour le rouvrir."
 }

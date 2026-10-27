@@ -77,6 +77,10 @@ class Doctor(Base):
 
         return double_auth_exigee(self)
 
+    # Fermeture du compte (18.7h, app/fermeture.py) : demandée par le médecin ; accès coupé tout de suite, rien n'est effacé
+    # avant `COMPTE_GRACE_JOURS` (et pas du tout tant que l'avocat n'a pas répondu).
+    fermeture_demandee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     totp_last_step: Mapped[int | None]  # dernier code accepté : un code ne peut pas servir deux fois
     totp_recovery_codes: Mapped[list | None] = mapped_column(EncryptedJSON)
     # Version de session portée par chaque jeton : l'incrémenter révoque toutes les sessions (security.revoquer_sessions).

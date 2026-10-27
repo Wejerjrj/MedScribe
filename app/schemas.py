@@ -225,6 +225,12 @@ class TotpCodeIn(BaseModel):
     code: str = Field(min_length=6, max_length=20)  # 6 chiffres, ou code de secours « XXXX-XXXX »
 
 
+class FermetureIn(BaseModel):
+    """Fermer son compte (18.7h) : le mot de passe, et un code de double authentification s'il est activé."""
+    password: str = Field(min_length=1, max_length=128)
+    code: str | None = Field(default=None, max_length=20)
+
+
 class TotpDisableIn(TotpCodeIn):
     password: str = Field(min_length=1, max_length=128)
 

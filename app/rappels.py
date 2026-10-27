@@ -84,6 +84,7 @@ def envoyer_rappels(db, maintenant: datetime | None = None) -> dict:
     candidats = db.scalars(
         select(RendezVous).join(Patient, RendezVous.patient_id == Patient.id).join(Doctor, RendezVous.doctor_id == Doctor.id)
         .where(Patient.archived_at.is_(None), Patient.doctor_id == RendezVous.doctor_id, Doctor.rappels_actifs,
+               Doctor.fermeture_demandee_le.is_(None),  # 18.7h : jamais de rappel au nom d'un compte fermé
                RendezVous.debut > maintenant + AVANT_MIN, RendezVous.debut <= maintenant + AVANT_MAX)
         .order_by(RendezVous.debut).with_for_update(skip_locked=True)).all()  # deux passages simultanés : pas de doublon
     bilan = {"envoyes": 0, "par_courriel": 0, "ignores": 0}

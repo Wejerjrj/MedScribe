@@ -1552,7 +1552,10 @@ def _parcours(page, url: str):
 
     def rdv_public_jour():
         """Un clic sur un autre jour libre : ses heures remplacent celles du premier jour."""
-        page.locator(".cal-jour.libre[aria-pressed=false]").nth(1).click()
+        # En fin de mois, le mois affiché peut n'avoir qu'un seul autre jour libre (vu le 28/10 : jeudi 29, puis vendredi et
+        # samedi fermés) : on prend alors celui-là.
+        autres = page.locator(".cal-jour.libre[aria-pressed=false]")
+        (autres.nth(1) if autres.count() > 1 else autres.first).click()
         page.wait_for_selector(".cal-jour.libre[aria-pressed=true]")
         if page.locator(".cal-jour.libre[aria-pressed=true]").count() != 1:
             raise RuntimeError("plusieurs jours choisis à la fois dans le calendrier")

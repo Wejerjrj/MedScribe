@@ -3,54 +3,37 @@
 On coche au fur et à mesure. Une étape = un commit propre. **Ce fichier est la source de vérité de l'avancement** :
 une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de travail).
 
-## Où on en est (mis à jour le 28/10/2026, au matin, après la nuit en autonomie)
+## Où on en est (mis à jour le 29/10/2026 au matin, après la nuit du 28 au 29/10 en autonomie)
 
-- **Fait** : phases 0 à 14 (sauf 12.15e, 14.8), 16 (sauf 16.5h), 17 (sauf 17.1b, 17.9, 17.10), **18 sauf 18.6 et la suite
-  de 18.7** (architecture exemplaire : 18.5a-f), **phase 19** (améliorations de 18.3 : renouveler l'ordonnance, aussi par
-  Jarvis, médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne, accueil calme, export en
-  arrière-plan). GitHub à jour. ~2 950 tests gratuits verts.
-- **Vidéo, 2ᵉ version (20.5)** : `docs/video/medscribe_presentation_he.mp4` (4 min 24), à regarder.
-- **En attente de toi** : choix faits pour toi (sections ⏳ et 🌙 ci-dessous) ; 17.9 espace patient (+ avocat) ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
-- **iPhone (absence du 28/10)** : 18.7a site installable, 18.7b écoute en direct sur Safari, 18.7g notifications : faits.
-  **Essai du 28/10 au soir** : site installé sur ton iPhone par un tunnel Cloudflare (la « vérification VPN » venait d'une
-  adresse mal tapée : sites d'arnaque, sans lien avec MedScribe). Corrigés après l'essai : la page remonte en haut au
-  changement d'écran ; pages et scripts revérifiés à chaque ouverture (hors ligne : vraie page « pas de connexion ») ;
-  barre d'actions de la consultation sur deux colonnes (26 % → 17 % de l'écran), rond de Jarvis dans sa case vide.
-  Vérifié en Chrome « iPhone » (WebKit introuvable sur ce réseau). Reste ✋ : notifications et écran verrouillé sur le
-  vrai iPhone ; puis 18.7c (compte Apple, Mac) avant l'application.
-- **Docker (28/10)** : testé en réel, sain (API :8000, worker, beat, PostgreSQL, Redis) ; il reste à créer un compte
-  sur http://localhost:8000 (2FA). Anciens conteneurs du prototype « medscribe-core » supprimés (volume gardé).
-- **Ensuite** : 18.7c-f (application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
-  12.15e) quand tu la décides. Aucun vrai patient avant la fin de la phase 14.
+- **Fait** : phases 0 à 20, sauf ce qui attend un achat, un compte ou un avis (✋ ci-dessous). Cette nuit : **16.5h** (e-mails par
+  Amazon SES), **17.9** (espace patient, éteint jusqu'à l'avocat), **17.10** (grand résumé : **`docs/fonctionnalites_fr.md`**, à lire
+  en premier), **15.1** (`docs/etude_gpu_fr.md`), **12.15e** (PDF de vente refaits), **6.2** (README), **18.7f** préparée
+  (`docs/app_store_fr.md`), **18.7h** (fermeture du compte). ~3 250 tests gratuits verts, aperçu de tous les écrans sans anomalie.
+- **Essayer l'espace patient** : `Lancer la démo.bat` affiche son adresse (patiente מרים כהן, ת״ז 208660241, code affiché à l'écran).
+- **En attente de toi** : relire les choix de cette nuit (section 🌙 ci-dessous) ; l'avocat (questions de `docs/lancement_fr.md`,
+  surtout la 11 sur l'espace patient et la 12 sur la conservation) ; domaine + AWS pour les e-mails (`docs/messagerie_ses_fr.md`) ;
+  fournisseur SMS ; compte Apple + Mac ; ton vrai micro et ton iPhone ; fermer les vieux serveurs 8001-8003.
+- **Il ne reste à Claude que ce qui dépend de toi** : 18.7d (Mac), la phase 15 (louer une carte), 17.1b (prix), 14.8 (société de
+  test d'intrusion), l'effacement des comptes fermés (avocat), une éval payante de Jarvis du patient (≈ 0,01 $ sur Haiku, à ton accord).
+  Aucun vrai patient avant la fin de la phase 14.
+
+## 🌙 Nuit du 28 au 29/10 (« fais toutes tes recommandations, confiance à 100 % ») : choix faits pour toi, à confirmer
+- Argent dépensé : **0 $** (aucune éval payante ; l'éval de Jarvis du patient est écrite et testée, pas lancée).
+- E-mails : **Amazon SES à Tel-Aviv** (la recommandation de l'étude 16.5a), mais branché seulement quand tu auras le domaine et AWS.
+- Espace patient : connexion **ת״ז + code par SMS ou e-mail** à chaque fois (pas de mot de passe à retenir), session de 30 min (8 h au
+  plus), blocage après 15 essais faux ; il voit tout ce que tu as validé **et le diagnostic présumé** (ta décision du 27/10 ; question 11a
+  à l'avocat : faut-il un délai ?) ; ses questions à Jarvis sont **visibles par toi** ; 40 questions par jour ; **éteint par défaut**.
+- PDF de vente : messagerie, rendez-vous en ligne, espace patient et application iPhone mis dans « En préparation » (prêts mais pas ouverts) ;
+  plus rien sur la France ; prix 349 ₪ laissé tel quel (17.1b non décidée).
+- Fermeture du compte : ajoutée (Apple l'exigera) ; **aucun effacement** codé avant l'avocat.
+- Carte graphique : conseil = carte à Tel-Aviv avec le modèle ivrit.ai, plutôt qu'un service de transcription en ligne.
+- Choix des nuits et absences précédentes (26 au 28/10), toujours à confirmer : rangés mot pour mot dans `ROADMAP_archive.md`, « Rangé le 29/10 ».
 
 ## Quel modèle pour chaque étape (demande du propriétaire, 24/10/2026)
 
 Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire choisit le modèle (`/model sonnet` ou
 `/model opus`) avant de lancer l'étape. Toute nouvelle étape écrite ici reçoit sa marque (règle dans `CLAUDE.md`,
 « Méthode de travail »).
-
-## ⏳ Pendant ton absence du 28/10 (« continue tout seul ») : choix faits pour toi, à confirmer
-- Argent dépensé : **0 $** (aucune IA payante).
-- Vidéo 20.2 : textes de la carte « sécurité » limités à ce qui est vrai (« אבטחת מידע בכל שכבה », journal « חתום — כל
-  שינוי מתגלה » au lieu de « impossible à modifier » ; jamais « conforme ») ; boîte mail du médecin de la vidéo
-  `dr.gibli@…` ; la vidéo n'est pas dans git (13 Mo à chaque version ; une commande la refait).
-- Trouvés en tournant la vidéo : 20.3 (faux avertissement de la démo, corrigé) et 20.4 (couleur de la page de
-  rendez-vous, faite avec ton accord).
-- 20.5 : les agents montrés sont seulement les 6 qui existent ; « סוכן התרופות » décrit ce qu'il fait vraiment
-  (allergies, interactions dangereuses, doublons ; pas un contrôle des doses).
-
-## 🌙 Nuit du 27 au 28/10 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
-- Argent dépensé cette nuit : **≈ 0,002 $** (une éval de Jarvis sur Haiku pour 19.1b), sur tes 0,10 $.
-- 18.5c : `tests/__init__.py` ajouté (correction d'un vieux défaut des tests, aucun effet sur le site).
-- 18.7 : étude écrite sans rien acheter ; je conseille le site installable puis une application « coque » (Capacitor).
-- Phase 19 créée : les améliorations de 18.3 sans ✋, faites dans l'ordre de valeur (liste plus bas).
-- 18.5d : seuls les vrais doublons ont été rassemblés ; laissés tels quels car différents en réalité : l'empreinte des
-  demandes de rendez-vous (jeton + code : la changer rendrait illisibles les demandes en cours), les messages
-  « introuvable » de Zikaron, la consultation manuelle de la démo.
-
-## 🌙 Nuits du 26 et du 27/10 (phase 16 et phase 18) : choix faits pour toi, à confirmer
-Texte mot pour mot : `ROADMAP_archive.md`, « Nuits du 26 et du 27/10 » (messagerie et e-mails, page de rendez-vous,
-`docs/BUSINESS.md` retiré, vieux serveurs 8001-8003 à fermer, ≈ 0,13 $ dépensés en tout).
 
 ## Choix faits pour toi avant le 26/10 (à confirmer ; texte complet : `ROADMAP_archive.md`, « Choix faits pour toi »)
 - 24-25/10 : **2FA obligatoire** pour tous les vrais comptes (`DOUBLE_AUTH_OBLIGATOIRE=false` pour revenir en arrière) ; session
@@ -61,7 +44,7 @@ Texte mot pour mot : `ROADMAP_archive.md`, « Nuits du 26 et du 27/10 » (messag
   reconnues comme « Doliprane » ; écoute coupée : audio gardé 48 h sur le poste, 7 jours sur le serveur ; niveau de sécurité
   visé : **élevé** (à confirmer par l'avocat).
 
-## Phase 16 — demandes du 26/10/2026 (faite sauf 16.5h ; détail mot pour mot : `ROADMAP_archive.md`)
+## Phase 16 — demandes du 26/10/2026 (faite ; détail mot pour mot : `ROADMAP_archive.md`)
 Messagerie du médecin (adresse MedScribe), envois aux patients (PDF par lien sécurisé), Jarvis qui lit la boîte, page
 publique de prise de rendez-vous : tout tourne **en simulation** tant qu'aucun fournisseur n'est branché.
 - [x] **16.5h Adaptateur du fournisseur** 🤖 Opus (fait la nuit du 28/10, fournisseur **Amazon SES à Tel-Aviv** = ma
@@ -70,84 +53,16 @@ publique de prise de rendez-vous : tout tourne **en simulation** tant qu'aucun f
   officiel d'AWS). ✋ Reste à toi : domaine + compte AWS + essai réel, pas à pas dans **`docs/messagerie_ses_fr.md`**.
 - ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat. Messagerie entre médecins : plus tard.
 
-## 🆕 Phase 17 — demandes du 27/10/2026 (au réveil ; à faire une par une, avec ton accord)
+## Phase 17 — demandes du 27/10/2026 (faite ; détail mot pour mot : `ROADMAP_archive.md`, « Rangé le 29/10 »)
+Prix (`docs/couts_fr.md`), calendrier de rendez-vous, fiche rangée, consultation manuelle, enregistrement continu,
+**espace patient (17.9, éteint jusqu'à l'avis de l'avocat)**, **grand résumé `docs/fonctionnalites_fr.md` (17.10)**.
+- [ ] ⏸ **17.1b Décider du prix de vente et du modèle d'IA** 🤖 Opus (reportée : tu ne lances pas la vente pour l'instant).
 
-Tes mots (extraits) : « je veux un résumé complet de tous les prix avant de m'engager » ; « un calendrier qui apparaît et
-chaque jour que le client appuie apparaissent les heures disponibles » ; « chaque client aura lui aussi un compte avec
-toutes ses informations… le docteur n'a rien à cacher… Jarvis qui connaît tout sur lui… le patient ne peut changer aucune
-information, un bouton modifier envoie un message au docteur » ; fiche du patient « en désordre », « plein de lignes qui
-ne servent à rien » ; « l'enregistrement en continu jusqu'à ce que le docteur l'arrête » ; « un résumé hyper long de toutes
-les fonctionnalités… tu testes que tout marche en vrai… les étapes pour vérifier moi-même ».
-Ordre conseillé : 17.1 d'abord (tu as besoin des prix pour décider), puis les retouches d'écran, puis les gros morceaux.
-**Tes réponses du 27/10 = décisions** : le patient voit **tout ce que tu as validé** (jamais les brouillons ni les notes en
-direct de l'IA) ; **tu l'invites** (lien par SMS ou e-mail, code SMS à la connexion) ; son Jarvis explique **tout son
-dossier, sans avis médical** (« demandez à votre médecin ») ; consultation manuelle : **plus de question ni de PDF**.
-
-- [x] **17.1 à 17.8 faites** (prix `docs/couts_fr.md`, calendrier de rendez-vous, fiche rangée avec photo, consultation
-  manuelle simplifiée, enregistrement continu, date de l'accueil, petites lignes allégées, Jarvis qui lit la
-  transcription ; détail mot pour mot : `ROADMAP_archive.md`). ✋ 17.5 à essayer avec ton vrai micro.
-- [ ] ⏸ **17.1b Décider du prix de vente et du modèle d'IA** (reportée : le propriétaire ne lance pas la vente pour l'instant, 27/10) 🤖 Opus (avec toi, d'après `docs/couts_fr.md` §6) : prix mensuel,
-  forfait de consultations, Sonnet pour les notes en direct (à remesurer), SMS en option.
-- [ ] **17.9 Espace patient (« côté client »)** 🤖 Opus — plan écrit la nuit du 28/10 (tu m'as laissé trancher) ; **éteint par
-  défaut** (`ESPACE_PATIENT=false`, allumé en démo) tant que l'avocat n'a pas répondu (✋, questions dans `docs/lancement_fr.md`).
-  Décisions : le patient voit **ce que tu as validé** (identité, dossier permanent, consultations validées avec ordonnance et
-  PDF, documents du dossier, rendez-vous à venir) ; **jamais** transcription, brouillons, notes en direct, alertes de l'IA,
-  tâches, e-mails ; il ne modifie rien. Page à son adresse `/patient/<lien>` (lien au hasard, un par médecin, remplaçable ;
-  il n'ouvre rien tout seul) ; connexion = **ת״ז + code reçu par SMS** (ou e-mail), 5 essais par code, session de 30 min
-  (8 h au plus), séparée de celle du médecin ; invitation par toi (SMS ou e-mail, accord déjà coché), révocable.
-  « Demander une modification » = message au médecin (écran du dossier + pastille + notification sans contenu).
-  Jarvis du patient : explique son dossier, **aucun avis médical** (« demandez à votre médecin »), aucune écriture, quota
-  par jour ; ses échanges sont gardés chiffrés et **visibles du médecin**.
-  - [x] **17.9a-c** (accès : invitation, ת״ז + code, session à part, blocage ; dossier en lecture seule + PDF + demandes ;
-  Jarvis du patient sans outil) · [x] **17.9d** page du patient (6 langues, hébreu et arabe de droite à gauche, couleurs du
-  cabinet ; aperçu `python -m tools.apercu_espace`) · [x] **17.9e** écrans du médecin (page `#/p/<id>/espace` : inviter, fermer,
-  changer l'adresse, messages, échanges avec Jarvis ; panneau de l'accueil ; démo : l'espace de מרים כהן est déjà ouvert,
-  `python -m tools.demo` en donne l'adresse) · [x] **17.9f** questions pour l'avocat (`docs/lancement_fr.md` §11), carte des
-  données FR / HE (R19), CLAUDE.md. ✋ **Reste à toi** : l'avis de l'avocat avant d'allumer `ESPACE_PATIENT=true` ; une éval
-  payante de Jarvis du patient (qualité des réponses, ≈ 0,05 $ sur Haiku : à ton accord) ; l'essayer sur ton téléphone.
-- [ ] **17.10 Le grand résumé de toutes les fonctionnalités** 🤖 Sonnet (en plusieurs parties) : chaque fonction décrite,
-  essayée en vrai par moi, avec les étapes pour que tu la vérifies toi-même ; à la fin, pour inclure tout ce qui précède.
-
-## 🆕 Phase 18 — demandes du 27/10/2026 (soir) : préparer le lancement sans payer, démo, qualité exemplaire
-
-Tes mots (extraits) : « je ne démarre pas l'étape de la vente pour l'instant, mais je veux que toutes les informations
-restent ensemble : tout ce qu'il faut acheter, leur prix, tes conseils (hébergeur, carte graphique…), à qui demander avis
-(avocat, docteur…) et quoi leur demander… dès que je décide, je sais quoi faire, où, et combien ça coûte » ; « une démo avec
-masse de données partout, en hébreu, pour voir si mon site est assez beau » avant la vidéo ; « après la vidéo, l'application
-iOS » ; « teste toutes les fonctionnalités de A à Z sans en sauter aucune et cherche tout ce que tu améliorerais pour que mon
-produit soit le meilleur au monde » ; « vérifie qu'aucun dossier n'a de fichiers qui ne servent à rien, de code en trop,
-même la ROADMAP » ; « une architecture exemplaire pour qu'un vrai software engineer soit bluffé ».
-Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo pour que la vidéo montre le produit final) :
-
-- [x] **18.1 à 18.5 faites** (détail mot pour mot : `ROADMAP_archive.md`, « Phase 18 ») : dossier de lancement
-  `docs/lancement_fr.md`, démo riche en hébreu, essai complet `docs/essai_complet_fr.md`, nettoyage, **architecture
-  exemplaire** (tests 3,5× plus rapides, `app.js` et `llm.py` découpés, doublons rassemblés, ruff plus strict,
-  **`docs/architecture.md`**).
-- [x] **18.6 Vidéo du site en hébreu** : faite en 20.2 (ton contenu du 28/10).
-- [ ] **18.7 Application iOS** 🤖 Opus — **étude faite** (nuit du 27/10) : **`docs/etude_ios_fr.md`**. Conseil : site
-  installable tout de suite (gratuit), puis application « coque » Capacitor (le site + 3 modules natifs : micro écran
-  verrouillé, Face ID, notifications) ; pas de réécriture native. ✋ Compte Apple en organisation (99 $/an, D-U-N-S) et
-  un Mac (ou loué). Plan en 6 sous-étapes au §7 de l'étude.
-  - [x] **18.7a Site installable (PWA)** 🤖 Sonnet (fait, absence du 28/10) : « Partager → Sur l'écran d'accueil » ouvre
-    MedScribe en plein écran avec son icône (« M » sur le dégradé, `python -m tools.icones`) ; page hors ligne en 6
-    langues ; le service worker (`/sw.js`) ne garde AUCUNE donnée ; plus de zoom de Safari sur les champs ; boutons
-    écartés de l'encoche et de la barre d'accueil. Aperçu sans anomalie. ✋ À essayer sur ton iPhone (en HTTPS).
-  - [x] **18.7b Écoute en direct sur Safari d'iPhone** 🤖 Opus (fait, absence du 28/10) : Safari avant 18.4 enregistre
-    en MP4/AAC, pas en WebM → avant, un seul fichier à la fin. Le serveur lit maintenant les fragments MP4 (`moof`)
-    comme les Clusters WebM (`flux.debuts_de_morceaux`) ; le navigateur envoie ses paquets de 30 s dans les deux
-    formats. Vrai son AAC encodé puis décodé dans les tests (75 mots, ni perdu ni doublé). ✋ À essayer sur ton iPhone.
-  - [x] **18.7g Notifications sur l'iPhone (site installé), Android, ordinateur** 🤖 Opus (fait, absence du 28/10) :
-    Réglages → « התראות במכשיר זה » ; rendez-vous pris en ligne, nouvel e-mail, compte-rendu prêt ; texte fixe, jamais
-    de nom ni de donnée médicale. Web Push écrit avec `cryptography` (vérifié sur l'exemple officiel RFC 8291), seuls
-    Apple / Google / Mozilla / Microsoft appelés. Clé `VAPID_CLE_PRIVEE` ajoutée à ton `.env` (à garder). ✋ Essai réel :
-    il faut le site en HTTPS (hébergeur, phase 14) puis l'iPhone.
-  - [ ] **18.7c** ✋ compte Apple (organisation) + D-U-N-S, accès à un Mac ; **18.7d** 🤖 Opus coque Capacitor (écran verrouillé, Face ID,
-    notifications APNs : **impossible sans le Mac**, plan dans `docs/app_store_fr.md` §6) ; **18.7e** ✋ essai TestFlight ; **18.7f** 🤖 Opus fiche
-    App Store : **textes prêts** (hébreu et anglais à faire relire, confidentialité à valider par l'avocat) : **`docs/app_store_fr.md`**.
-  - [x] **18.7h Fermeture du compte du médecin** 🤖 Opus (faite la nuit du 28/10 ; trouvée en préparant 18.7f : règle 5.1.1(v) d'Apple) :
-    Réglages → « Fermer mon compte » (mot de passe + 2FA) : accès coupé tout de suite, page de rendez-vous, liens de PDF et espaces
-    patients fermés, plus de rappels ; **rien n'est effacé** (30 jours de grâce, `python -m app.fermeture --rouvrir`). ✋ L'effacement
-    réel attend l'avocat (question 12 de `docs/lancement_fr.md`).
+## Phase 18 — lancement sans payer, démo, qualité (faite sauf l'iPhone ; détail : `ROADMAP_archive.md`, « Rangé le 29/10 »)
+Dossier de lancement, démo riche, essai complet, nettoyage, architecture, vidéo, site installable, notifications,
+fiche App Store prête (`docs/app_store_fr.md`), fermeture du compte (18.7h).
+- [ ] **18.7c** ✋ compte Apple (organisation) + D-U-N-S, accès à un Mac ; puis **18.7d** 🤖 Opus coque Capacitor (plan :
+  `docs/app_store_fr.md` §6) ; **18.7e** ✋ essai TestFlight ; envoi de la fiche (18.7f, textes prêts) après l'avocat.
 
 ## Phase 19 — améliorations de 18.3 (faite le 28/10 ; détail mot pour mot : `ROADMAP_archive.md`, « Phase 19 »)
 Renouveler l'ordonnance (bouton et Jarvis), médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne,
@@ -205,27 +120,10 @@ le prix, ce que je fais ensuite, le budget. Ancienne liste de ce chapitre : `ROA
 
 ---
 
-## Encore ouvert dans les phases 0 à 11 (copie ; le détail est dans `ROADMAP_archive.md`)
-- [x] **0.2** — Dépôt GitHub **privé** + push : fait le 27/10 (`git push` après chaque commit).
-- [x] **6.2** 🤖 Sonnet — README final (fait le 29/10 : espace patient, messagerie, `docs/fonctionnalites_fr.md`) et vidéo (20.2) faits. ✋ Reste : la **démo en ligne** (mode `stub`) : il faut l'hébergeur (14.5) ; le jour venu, `DEMO_MODE=true LLM_BACKEND=stub` suffit.
-- [ ] ~~**6.3**~~ Checklist française de `docs/BUSINESS.md` (HDS…) → **remplacée par la phase 14** (loi israélienne, 18/10).
-- [ ] ~~**6.3d**~~ Hors code (hébergeur HDS…) → **remplacée par la phase 14** (hébergeur, contrats, avocat israélien, assurance).
+## Phases 0 à 11 : faites (6.2 : reste ✋ la démo en ligne avec l'hébergeur ; 6.3 remplacée par la phase 14)
 
-Toutes les étapes faites (phases 0 à 14) sont dans **`ROADMAP_archive.md`** (mot pour mot, avec leurs notes) : ne
-la lire que pour une question précise (chercher le numéro d'étape, par ex. « 11.8c », cité dans le code).
-
-## Phase 12 — Tester l'application comme un vrai médecin (demande du propriétaire, 15/10/2026)
-
-Faite sauf les deux étapes ci-dessous (détail des étapes faites : `ROADMAP_archive.md`).
-
-- [x] **12.15e PDF de vente en hébreu et en anglais** 🤖 Opus (refait la nuit du 28/10 ; PDF français, hébreu et anglais reconstruits et
-  regardés) : plus rien sur la France ; écoute d'une heure, notes en direct, examen et mesures, double authentification obligatoire, journal
-  scellé, sauvegardes, « Vos données vous appartiennent » ; **« En préparation »** : envoi réel des SMS, messagerie et rendez-vous en ligne
-  (fournisseurs), espace patient (avocat), application iPhone. `tools.presentation` réparé (les consultations ont leur page depuis 17.3).
-  ✋ **À toi** : faire relire l'hébreu et l'anglais par des locuteurs natifs ; les chiffres « 24 sur 24 » (comptes-rendus) et « 60 sur 60 »
-  (Jarvis) viennent des dernières évals (13.6) : à remesurer avant d'envoyer le PDF si tu veux les garantir sur la version finale ; le prix
-  349 ₪ reste celui du PDF (17.1b non décidée). Ne pas l'envoyer avant l'avis de l'avocat.
-- [ ] **12.16 Revue complète** → découpée en **18.4** (nettoyage) et **18.5** (architecture) ; texte d'origine : archive.
+## Phase 12 — faite (12.15e : PDF de vente refaits le 29/10 ; ✋ relecture native hébreu / anglais, chiffres à remesurer
+avant envoi, pas d'envoi avant l'avocat ; détail : `ROADMAP_archive.md`)
 
 ## Phase 13 — Israël seulement, langues, consultations d'une heure (terminée le 21/10/2026)
 

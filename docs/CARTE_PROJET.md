@@ -129,6 +129,12 @@ Ce que fait l'application, et où :
   Fin (13.1e) : compte-rendu en UNE requête sur toute la transcription, envoyée en continu (`_ask_claude(en_continu=
   True)`, plafond `EXTRACTION_MAX_TOKENS` = 64 000 : le SDK refuse plus de ~21 000 sans continu) ; coupée → refaite
   une fois en effort `medium`. Transcription d'1 h ≤ `schemas.TRANSCRIPTION_MAX` (120 000 caractères) partout.
+- **Espace patient** (17.9, éteint par défaut : `ESPACE_PATIENT`) : tables `acces_patient`, `demandes_patient`, `echanges_patient` ;
+  `app/espace_patient.py` (invitation SMS / e-mail, code, session à clé séparée, `vue_dossier` = liste blanche de ce que le patient
+  voit, demandes) ; `routers/espace_patient.py` (médecin : `/api/patients/{id}/espace...`, `/api/espace/...`, `/api/demandes-patient/...` ;
+  patient : `/api/public/patient/<lien>...` avant la connexion, `/api/patient/...` ensuite) ; `app/llm/jarvis_patient.py` (assistant
+  sans outil) ; page `static/patient.html` / `patient.js` / `patient.css` ; écran du médecin `static/js/espace.js` (`#/p/<id>/espace`,
+  panneau « messages de vos patients » de l'accueil). Démo : `demo_cabinet_il.ESPACE` (adresse fixe). Tests : `tests/test_espace_patient_*.py`.
 - **Boîte MedScribe du médecin** (16.5, `app/courriels.py`, `routers/messagerie.py`, tables `adresses_messagerie`,
   `courriels`, `pieces_jointes_courriel`) : adresse `alias@MESSAGERIE_DOMAINE` choisie dans Réglages (jamais redonnée à un
   autre médecin) ; `courriels.recevoir` = SEUL point d'entrée d'un e-mail (contrôles : docstring du module) ; point

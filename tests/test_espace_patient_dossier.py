@@ -310,3 +310,40 @@ def test_requests_leave_with_the_patient(client, auth, facteurs):
     assert client.delete(f"/api/patients/{p['id']}", headers=auth).json() == {"resultat": "supprime"}
     with SessionLocal() as db:
         assert db.query(DemandePatient).count() == 0
+
+
+# ---------- Écrans du médecin (17.9e) ----------
+
+def test_the_home_list_shows_open_requests_with_the_patient_name_and_without_the_text(client, auth, monde):
+    demander(client, monde["token"], texte="Phrase très reconnaissable")
+    lignes = client.get("/api/espace/demandes", headers=auth)
+    assert lignes.status_code == 200 and "reconnaissable" not in lignes.text
+    [d] = lignes.json()
+    assert d["patient"] == "Jean Dupont" and d["patient_id"] == monde["pid"] and d["genre"] == "modification"
+    assert d["lue"] is False and d["section"] == "identite"
+    client.post(f"/api/demandes-patient/{d['id']}/lue", headers=auth)
+    assert client.get("/api/espace/demandes", headers=auth).json()[0]["lue"] is True
+    client.post(f"/api/demandes-patient/{d['id']}/traitee", headers=auth)
+    assert client.get("/api/espace/demandes", headers=auth).json() == []
+
+
+def test_the_home_list_is_private_to_the_doctor_and_hides_archived_patients(client, auth, monde):
+    demander(client, monde["token"])
+    autre = make_doctor(client, "autre@example.com")
+    assert client.get("/api/espace/demandes", headers=autre).json() == []
+    assert client.delete(f"/api/patients/{monde['pid']}", headers=auth).json() == {"resultat": "archive"}
+    assert client.get("/api/espace/demandes", headers=auth).json() == []
+
+
+def test_the_patient_file_counts_the_open_requests(client, auth, monde):
+    assert client.get(f"/api/patients/{monde['pid']}/espace", headers=auth).json()["demandes_a_traiter"] == 0
+    demander(client, monde["token"])
+    demander(client, monde["token"])
+    assert client.get(f"/api/patients/{monde['pid']}/espace", headers=auth).json()["demandes_a_traiter"] == 2
+
+
+def test_the_config_tells_the_screen_whether_the_space_is_on(client, monkeypatch):
+    assert client.get("/api/config").json()["espace_patient"] is True  # allumé par la fixture « facteurs »
+    monkeypatch.setattr(get_settings(), "espace_patient", False)
+    assert client.get("/api/config").json()["espace_patient"] is False
+    assert client.get("/api/espace/demandes", headers=make_doctor(client, "x@example.com")).json() == []

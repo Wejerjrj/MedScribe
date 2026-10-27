@@ -115,7 +115,9 @@ def resume(db: Session, doctor: Doctor, patient: Patient) -> dict:
     return {"actif": True, "statut": statut(a), "lien": adresse(a.lien) if a else None,
             "invite_le": a.invite_le if a else None, "invite_canal": a.invite_canal if a else None,
             "connexions": a.connexions if a else 0, "derniere_connexion": a.derniere_connexion if a else None,
-            "canaux": raisons(db, doctor, patient)}
+            "canaux": raisons(db, doctor, patient),
+            "demandes_a_traiter": db.scalar(select(func.count(DemandePatient.id)).where(
+                DemandePatient.patient_id == patient.id, DemandePatient.traitee_le.is_(None))) or 0}
 
 
 # ---------- Invitation, révocation, nouveau lien (médecin) ----------
@@ -424,6 +426,15 @@ def vue_dossier(db: Session, acces: AccesPatient) -> dict:
         "rendez_vous": [{"id": r.id, "debut": en_utc(r.debut), "duree_minutes": r.duree_minutes} for r in rdv],
         "demandes": [demande_vue(d) for d in demandes_du_patient(db, p.id, 50)],
     }
+
+
+def demandes_ouvertes(db: Session, doctor: Doctor, limite: int = 30) -> list[dict]:
+    """Les demandes que le médecin n'a pas encore traitées, de ses patients actifs, la plus récente d'abord (accueil)."""
+    lignes = db.execute(select(DemandePatient, Patient).join(Patient, Patient.id == DemandePatient.patient_id).where(
+        DemandePatient.doctor_id == doctor.id, DemandePatient.traitee_le.is_(None), Patient.archived_at.is_(None))
+        .order_by(DemandePatient.id.desc()).limit(limite))
+    return [{"id": d.id, "patient_id": p.id, "patient": f"{p.prenom} {p.nom}", "genre": d.genre, "section": d.section,
+             "created_at": en_utc(d.created_at), "lue": d.lu_le is not None} for d, p in lignes]
 
 
 def creer_demande(db: Session, acces: AccesPatient, genre: str, section: str | None, texte: str) -> DemandePatient:

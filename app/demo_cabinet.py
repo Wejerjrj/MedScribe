@@ -25,7 +25,16 @@ from app import demo_cabinet_il as israel
 from app.config import FUSEAU, get_settings
 from app.demo import DEMO_EMAIL
 from app.llm import PROMPT_VERSION
-from app.models import Consultation, Doctor, Patient, RendezVous, Tache
+from app.models import (
+    AccesPatient,
+    Consultation,
+    DemandePatient,
+    Doctor,
+    EchangePatient,
+    Patient,
+    RendezVous,
+    Tache,
+)
 from app.pdf import _affichage, _fonts
 from app.routers import agenda
 from app.security import hash_password
@@ -154,6 +163,16 @@ def remplir(db: Session) -> None:
         except sms.EnvoiRefuse:
             continue
         m.created_at, rdv.rappel_pour = veille, rdv.debut
+    # Espace patient (17.9e) : ouvert pour une patiente, avec un message au cabinet et une question à Jarvis.
+    p = patients[israel.ESPACE["nom"]]
+    genre, section, texte = israel.ESPACE["demande"]
+    question, reponse = israel.ESPACE["echange"]
+    db.add(AccesPatient(doctor_id=doc.id, patient_id=p.id, lien=israel.ESPACE["lien"], created_at=instant(3, 10),
+                        invite_le=instant(3, 10), invite_canal="sms", connexions=2, derniere_connexion=instant(1, 20)))
+    db.add(DemandePatient(doctor_id=doc.id, patient_id=p.id, genre=genre, section=section, texte=texte,
+                          created_at=instant(1, 20, 5)))
+    db.add(EchangePatient(doctor_id=doc.id, patient_id=p.id, question=question, reponse=reponse, langue="he",
+                          model="demo", created_at=instant(1, 20, 2)))
     db.commit()
     rappels.envoyer_rappels(db, maintenant)
 

@@ -73,6 +73,18 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   service worker ne met RIEN en cache sauf la page hors ligne (jamais l'API). Notifications : `app/push.py` (Web Push
   RFC 8291 + VAPID écrits à la main, vérifiés sur la RFC) ; `push.prevenir(doctor_id, sujet)` APRÈS le commit, sujets
   fixes de `push.SUJETS` (texte sans nom ni donnée médicale) ; seuls les services de `adresse_permise` sont appelés.
+- Espace patient (17.9, `app/espace_patient.py`, `routers/espace_patient.py`, `llm/jarvis_patient.py`, page `static/patient.html` +
+  `patient.js` + `patient.css`, écran du médecin `static/js/espace.js`) : **éteint par défaut** (`ESPACE_PATIENT`, la démo
+  l'allume ; avocat d'abord, `docs/lancement_fr.md` question 11). Le patient entre par `/patient/<lien>` (lien au hasard, remplaçable,
+  n'ouvre rien seul) avec **son ת״ז + un code à 6 chiffres** envoyé aux coordonnées DU DOSSIER (jamais à une adresse tapée) ;
+  session JWT à **clé séparée** (`espace_patient.cle_session`, `typ = patient`) : un jeton de médecin n'ouvre aucune route du
+  patient ni l'inverse. Ce qu'il voit = la **liste blanche** `espace_patient.vue_dossier` (validé seulement : jamais transcription,
+  brouillons, alertes IA, notes, tâches, e-mails) : toute nouvelle information du dossier n'apparaît chez lui que si elle y est
+  ajoutée. Lecture seule (un test lit l'OpenAPI : seules les routes `demandes`, `session`, `deconnexion`, `jarvis` écrivent) ;
+  « demander une modification » = `DemandePatient` pour le médecin. Jarvis du patient : **aucun outil**, règles fixes « expliquer,
+  jamais conseiller », dossier en données, quota, échanges chiffrés lisibles du médecin. Routes `/api/patient/...` : isolation
+  par la session du patient (testée dans `tests/test_espace_patient_dossier.py`, exclues de l'énumération de `test_isolation`).
+  Fixtures `facteurs` / `invite` / `session` dans `tests/espace.py` (plugin de `conftest`). Aperçu : `python -m tools.apercu_espace`.
 - Agenda (`app/routers/agenda.py`) : rendez-vous stockés en **UTC** ; le navigateur envoie son fuseau (`?fuseau=`,
   le PC de dev est à l'heure d'Israël !) et des heures exactes (`toISOString`) ; « aujourd'hui » se calcule dans ce
   fuseau (Israël par défaut : `config.FUSEAU` = Asia/Jerusalem depuis 13.5b, aussi pour la date des PDF). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par

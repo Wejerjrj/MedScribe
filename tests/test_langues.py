@@ -46,7 +46,9 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
     ("en", "couleur.orange"), ("en", "couleur.turquoise"), ("en", "couleur.indigo"),  # mêmes mots en anglais (12.12c)
     ("en", "messagerie.dossier_patients"), ("en", "messagerie.liste")} | {  # 16.5d
     ("en", "espace.nav_documents"), ("en", "espace.nav_assistant")} | {  # mêmes mots en anglais (17.9d)
-    (code, "espace.medicament_ligne") for code in ("en", "es", "ar", "ru", "he")}  # « {nom} — {posologie} » : sans langue
+    (code, "espace.medicament_ligne") for code in ("en", "es", "ar", "ru", "he")} | {  # « {nom} — {posologie} » : sans langue
+    ("en", "espacemed.par_sms"), ("ru", "espacemed.par_sms"), ("es", "espacemed.par_sms"),  # 17.9e : sigles, mots proches
+    ("en", "espacemed.par_email"), ("ru", "espacemed.par_email"), ("en", "espacemed.genre_question")}
 
 
 def corps_de(signature: str) -> str:

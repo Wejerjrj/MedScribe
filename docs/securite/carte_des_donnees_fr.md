@@ -1,6 +1,6 @@
 # MedScribe — carte des données et analyse des risques (étape 14.1)
 
-*Version du 21/10/2026, mise à jour le 26/10/2026 (messagerie du médecin, étapes 16.5b à 16.5g ; page de rendez-vous, 16.7), établie à partir du
+*Version du 21/10/2026, mise à jour le 29/10/2026 (messagerie du médecin, étapes 16.5b à 16.5h ; page de rendez-vous, 16.7 ; espace patient, 17.9), établie à partir du
 code de l'application à ces dates. Document de travail pour l'avocat
 (vie privée et santé) et pour le propriétaire du projet. **Ce n'est pas un avis juridique** : ce qui touche à la loi
 est écrit sous forme de questions (section 10). Aucune donnée de vrai patient n'a encore été traitée : tous les
@@ -33,6 +33,7 @@ d'e-mails = sous-traitants.
    └── PDF téléchargés, export complet d'un patient (sortent du système, chez le médecin)
  Patient (sans compte) ──(HTTPS)──► page publique /document/<lien> : son ת״ז, puis le PDF (16.5e3)
  Patient (sans compte) ──(HTTPS)──► page publique /rdv/<lien> : créneaux libres, réservation avec un code (16.7)
+ Patient invité ──(HTTPS)──► /patient/<lien> : son ת״ז + un code reçu aux coordonnées du dossier ; lecture seule, Jarvis du patient (17.9, éteint par défaut)
 ```
 
 L'hébergeur du serveur n'est **pas encore choisi** (étape 14.5 ; de préférence des serveurs en Israël).
@@ -65,6 +66,8 @@ lit la base.
 | E-mails envoyés (réponses, confirmations et rappels de rendez-vous, liens vers un PDF) : destinataire, objet, texte, état | base | chiffré (le lien vers un PDF y est **masqué**) | le médecin | comme les e-mails reçus |
 | Page de rendez-vous en ligne : réservation (prénom, nom, portable, e-mail facultatif ; **aucun motif**) | base | chiffré ; téléphone : empreinte HMAC pour les limites ; jetons de la demande, du code et de l'annulation : empreintes seulement | le médecin | demande : tant que le compte existe ; rendez-vous : comme les autres |
 | Lien vers un PDF envoyé au patient | base | **seule l'empreinte SHA-256 du jeton** ; jamais le PDF (refait à chaque ouverture) | le patient qui a le lien ET son ת״ז | **14 jours**, 5 numéros faux puis bloqué, révocable (16.5e3) |
+| Espace patient (17.9, éteint par défaut) : accès du patient (adresse au hasard, état, dernière connexion), empreinte du code de connexion | base | adresse : non secrète ; code : **empreinte HMAC**, 10 min, jamais le code | le patient qui a l'adresse, son ת״ז ET le code reçu ; le médecin voit l'état | tant que le patient existe ; fermé à tout moment par le médecin |
+| Espace patient : messages du patient au médecin ; questions du patient à Jarvis et réponses | base | chiffré | le médecin du patient (le patient relit les siens) | tant que le patient existe (durée à fixer avec l'avocat, question 11) |
 | Journal d'audit : qui, quelle action, sur quoi, quand | base | en clair, **sans contenu médical** | le médecin (le sien) | **aucune durée fixée, rien d'effacé** |
 | Journaux techniques du serveur | disque / console | sans donnée médicale (règle du code) | administrateur du serveur | selon l'hébergeur (non réglé) |
 | Conversation avec Jarvis ou Zikaron | **page du navigateur** seulement | — | le médecin | perdue à la fermeture de la page ; rien gardé sur le serveur |
@@ -152,6 +155,7 @@ lu un e-mail (testé avec un e-mail piégé) ; alertes de rafale d'e-mails, d'en
 | R16 | Lien vers un PDF transféré, deviné ou intercepté | jeton de 256 bits haché, ת״ז demandée, 5 essais, 14 jours, limite par adresse IP, révocable, alerte (16.5e3, 16.5g) | 2e facteur par SMS si l'avocat l'exige (question 2 de l'étude 16.5a, §5) |
 | R17 | Compte de médecin volé qui envoie des e-mails en masse | limites d'envoi par jour et par destinataire, alerte d'envois en masse (16.5e1, 16.5g) | — |
 | R18 | Page de rendez-vous inondée (faux rendez-vous, créneaux bloqués, SMS coûteux) | code à 6 chiffres, créneau tenu 10 min, limites par adresse IP, par téléphone et par médecin, champ piège, lien changeable, alerte `rafale_demandes_rdv` (16.7) | captcha si l'attaque se produit vraiment |
+| R19 | Espace patient : accès par une autre personne (téléphone partagé, SIM échangée, adresse transférée) ; explication erronée de l'IA au patient | ת״ז + code à 6 chiffres envoyé aux coordonnées du dossier (jamais à une adresse tapée), 5 essais par code, blocage après 15 échecs, session de 30 min avec une clé à part, fermeture par le médecin ; IA sans aucun outil, règles « expliquer, jamais conseiller », échanges lisibles du médecin ; éteint par défaut (17.9) | avis de l'avocat (question 11), test d'intrusion (14.8) |
 
 ## 9. Niveau de sécurité visé
 

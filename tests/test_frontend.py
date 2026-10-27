@@ -349,7 +349,7 @@ def test_patient_page_is_tidy():
     fiche = corps("async function viewPatient(")
     assert "/rdv/patient/" not in fiche and "rdvPatient" not in source
     assert "listeConsultations(" not in fiche and "messagesPatient(" not in fiche
-    assert "liensFiche(p, messages)" in fiche and "photoPatient(p, msg)" in fiche and "identitePatient(p)" in fiche
+    assert "liensFiche(p, messages, espace)" in fiche and "photoPatient(p, msg)" in fiche and "identitePatient(p)" in fiche
     liens = corps("function liensFiche(")
     assert '"historique"' in liens and '"messages"' in liens
     routeur = corps("async function route(")

@@ -98,11 +98,13 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   « Demander une modification » = message au médecin (écran du dossier + pastille + notification sans contenu).
   Jarvis du patient : explique son dossier, **aucun avis médical** (« demandez à votre médecin »), aucune écriture, quota
   par jour ; ses échanges sont gardés chiffrés et **visibles du médecin**.
-  - [x] **17.9a** accès (invitation SMS/e-mail, ת״ז + code, session à part, révocation, nouveau lien, blocage) · [x] **17.9b**
-  dossier en lecture + PDF + documents + demandes au médecin (liste blanche `espace_patient.vue_dossier`) · [x] **17.9c** Jarvis
-  du patient (aucun outil, règles « expliquer, jamais conseiller », quota, échanges lisibles par le médecin) : 94 tests, export
-  du cabinet complété. **Reste** : [ ] **17.9d** page du patient (6 langues, téléphone d'abord) · [ ] **17.9e** écrans du
-  médecin (inviter, révoquer, demandes, échanges), démo, aperçu · [ ] **17.9f** questions pour l'avocat, documentation.
+  - [x] **17.9a-c** (accès : invitation, ת״ז + code, session à part, blocage ; dossier en lecture seule + PDF + demandes ;
+  Jarvis du patient sans outil) · [x] **17.9d** page du patient (6 langues, hébreu et arabe de droite à gauche, couleurs du
+  cabinet ; aperçu `python -m tools.apercu_espace`) · [x] **17.9e** écrans du médecin (page `#/p/<id>/espace` : inviter, fermer,
+  changer l'adresse, messages, échanges avec Jarvis ; panneau de l'accueil ; démo : l'espace de מרים כהן est déjà ouvert,
+  `python -m tools.demo` en donne l'adresse) · [x] **17.9f** questions pour l'avocat (`docs/lancement_fr.md` §11), carte des
+  données FR / HE (R19), CLAUDE.md. ✋ **Reste à toi** : l'avis de l'avocat avant d'allumer `ESPACE_PATIENT=true` ; une éval
+  payante de Jarvis du patient (qualité des réponses, ≈ 0,05 $ sur Haiku : à ton accord) ; l'essayer sur ton téléphone.
 - [ ] **17.10 Le grand résumé de toutes les fonctionnalités** 🤖 Sonnet (en plusieurs parties) : chaque fonction décrite,
   essayée en vrai par moi, avec les étapes pour que tu la vérifies toi-même ; à la fin, pour inclure tout ce qui précède.
 
@@ -283,11 +285,9 @@ toute la partie son, puis toute la chaîne de bout en bout, puis les évals sur 
 | Langue d'un passage juste | ~90 % (`base`) |
 | Défauts restants de Whisper | « 100 על 60 » → « מעל 60 » ; noms déformés (« וסק » pour Norvasc) ; langues mêlées dans un paquet |
 
-- [ ] **15.1 Comparaison chiffrée avant d'acheter** 🤖 Sonnet (gratuit, Claude) : serveurs avec carte graphique HÉBERGÉS EN
-  ISRAËL (contrainte de la phase 14 : amendement 13, circulaire 2/2021 du ministère de la Santé), types de carte,
-  coût par mois, combien de consultations en même temps par carte, coût par médecin et par mois (pour le prix de
-  349 ₪) ; et l'autre voie : services de transcription en ligne (qualité de l'hébreu médical, prix par heure, mais le
-  son des patients part chez un tiers : avis de l'avocat). ✋ Choix du propriétaire.
+- [x] **15.1 Comparaison chiffrée avant d'acheter** 🤖 Sonnet (faite la nuit du 28/10, gratuite) : **`docs/etude_gpu_fr.md`** : carte à
+  Tel-Aviv (ivrit.ai, ≈ 30 $ par médecin à 10 médecins) contre services en ligne (≈ 35 à 50 $, hébreu non confirmé, son hors
+  d'Israël) ; conseil : voie carte, service en ligne seulement pour comparer pendant 15.2. ✋ Choix à toi après 15.2 et 15.9.
 - [ ] **15.2 Essai d'un jour sur une carte graphique louée** 🤖 Sonnet (quelques dollars, coût annoncé) avant tout engagement :
   installer, jouer le vrai son, mesurer — on ne s'engage que si le gain est réel.
 - [ ] **15.3 Faire tourner l'application sur la carte** 🤖 Sonnet : réglages `WHISPER_DEVICE` (cuda) et `WHISPER_COMPUTE_TYPE`

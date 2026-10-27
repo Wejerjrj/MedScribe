@@ -84,9 +84,22 @@ médecin ↔ MedScribe et la politique de confidentialité. Les questions (ferm�
    la lecture par une IA ? Que faut-il y ajouter ?
 9. Remettre un PDF médical par lien sécurisé + ת״ז (14 jours, 5 essais) : suffisant, ou faut-il un 2e facteur (code par SMS) ?
 10. L'accord du patient pour recevoir SMS et e-mails : un accord daté coché par le médecin suffit-il ?
-11. L'espace patient prévu (17.9 : le patient voit tout son dossier validé et a son propre assistant IA, sans avis médical) : la loi sur
-    les droits du patient le permet-elle, et à quelles conditions (identité, mineurs, tuteurs) ?
-
+11. **L'espace patient** (étape 17.9, écrit et testé, **éteint** tant que vous n'avez pas la réponse : réglage `ESPACE_PATIENT`) : le
+    patient lit en ligne ce que le médecin a validé, écrit au médecin et interroge un assistant IA qui explique son dossier sans
+    jamais donner d'avis médical (règles : `app/llm/jarvis_patient.py`). Questions fermées :
+    a. Le compte-rendu, le diagnostic présumé et l'ordonnance peuvent-ils apparaître chez le patient dès la validation, sans que le
+       médecin les lui ait annoncés ? Sinon : délai, ou bouton « ne pas montrer au patient » (à coder si oui).
+    b. Connexion par ת״ז + code reçu par SMS ou e-mail aux coordonnées du dossier (5 essais, blocage après 15 échecs, session de
+       30 min, 8 h au plus) : niveau d'identification suffisant pour des données de santé ?
+    c. Mineurs et personnes sous tutelle : l'invitation part au téléphone du dossier (souvent celui d'un parent). À partir de quel
+       âge l'enfant a-t-il son propre accès ? Qui peut ouvrir celui d'un enfant ?
+    d. L'assistant IA face au patient : permis ? Mentions obligatoires (« ne remplace pas votre médecin », 101 en cas d'urgence : déjà
+       affichées) ? Qui est responsable d'une explication erronée ? Les échanges (gardés chiffrés, lisibles par le médecin) : combien
+       de temps les garder ?
+    e. Ses questions partent chez Anthropic (États-Unis) : quelle information ou quel accord du patient ajouter ?
+    f. Les messages du patient au cabinet entrent-ils dans le dossier médical (donc conservés comme lui) ? Le journal de ce que le
+       patient a ouvert (gardé 7 ans, sans contenu) doit-il lui être montré ?
+    g. Droit de rectification : le bouton « demander une modification » (le médecin lit puis corrige) suffit-il ? Délai de réponse ?
 *Conservation et incidents*
 12. Durées de conservation obligatoires : dossier médical, consentements, journal des accès (7 ans prévus), SMS, e-mails (un e-mail non
     rattaché : 90 jours proposés), comptes de médecins fermés ; que faire du dossier d'un médecin qui quitte MedScribe ?

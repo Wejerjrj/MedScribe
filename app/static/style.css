@@ -410,6 +410,16 @@ body.en-archives #jarvis-widget { display: none; }
 .tag.validated { border-color: var(--ok); color: var(--ok); }
 .tag.error { border-color: var(--danger); color: var(--danger); }
 .tag.processing { border-color: var(--accent); color: var(--accent); }
+/* Espace patient, côté médecin (17.9e) */
+.tag.actif, .tag.traitee { border-color: var(--ok); color: var(--ok); }
+.tag.bloque, .tag.revoque { border-color: var(--danger); color: var(--danger); }
+.tag.invite, .tag.lue { border-color: var(--accent); color: var(--accent); }
+.espace-canal { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+.espace-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.espace-liste > li { border: 1px solid var(--line); border-radius: .6rem; padding: .6rem .8rem; background: var(--paper); }
+.espace-demande.envoyee { border-inline-start: 3px solid var(--accent); }
+.espace-texte { margin: .2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.demandes-accueil { margin-bottom: 1rem; }
 .rec { display: flex; align-items: center; gap: .6rem; }
 /* Ondes de la voix pendant l'enregistrement (voiceMeter dans app.js) : couleur = accent du thème */
 .vu { display: block; width: 100%; max-width: 320px; height: 48px; margin-top: .6rem; color: var(--accent); }

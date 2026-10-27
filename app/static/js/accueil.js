@@ -86,7 +86,8 @@ function vignetteDate() {
 }
 
 async function viewAccueil(main) {
-  const [p, taches] = await Promise.all([api(avecFuseau("/rdv/prochains")), api(avecFuseau("/taches"))]);
+  const [p, taches, demandes] = await Promise.all([api(avecFuseau("/rdv/prochains")), api(avecFuseau("/taches")),
+    api("/espace/demandes")]);
   const maintenant = Date.now();
   const enCours = (r) => new Date(r.debut).getTime() <= maintenant && maintenant < new Date(r.fin).getTime();
   const suivant = p.rendez_vous.find((r) => new Date(r.debut).getTime() > maintenant);
@@ -120,6 +121,7 @@ async function viewAccueil(main) {
   const ajouter = h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: p.jour }) },
     tr("accueil.ajouter_rdv"));
   main.append(enTete(tr("accueil.bonjour", { medecin: tr("medecin.titre", { nom: me.full_name }) }), null, vignetteDate()),
+    panneauDemandesAccueil(demandes),
     h("div", { class: "accueil-grille" }, h("section", { class: "panel rdv-panel" },
       h("div", { class: "rdv-tete" },
         h("div", {}, h("h3", {}, tr("accueil.prochains")),

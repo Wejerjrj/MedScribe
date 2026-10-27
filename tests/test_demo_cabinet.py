@@ -310,3 +310,26 @@ def test_launcher_can_use_another_port_and_base(tmp_path):
     autre = demo.arguments(["--port", "8010", "--base", str(tmp_path / "essai.db")])
     assert autre.port == 8010
     assert demo.environnement(autre.base)["DATABASE_URL"] == f"sqlite:///{(tmp_path / 'essai.db').as_posix()}"
+
+
+def test_the_demo_has_one_patient_space_already_open_with_a_message_and_a_jarvis_exchange(client, cabinet):
+    """17.9e : l'espace de la patiente de la démo est ouvert (adresse fixe, ת״ז du dossier) pour essayer tout de suite."""
+    from app.models import AccesPatient, DemandePatient, EchangePatient
+
+    assert compter(AccesPatient) == compter(DemandePatient) == compter(EchangePatient) == 1
+    lien = israel.ESPACE["lien"]
+    tz = next(d["tz"] for d in israel.PATIENTS if d["nom"] == israel.ESPACE["nom"])
+    assert tz_valide(tz) and len(lien) == 16
+    reglages = get_settings()
+    reglages.demo_mode = True
+    try:
+        r = client.post(f"/api/public/patient/{lien}/code", json={"canal": "sms"})
+        assert r.status_code == 200 and r.json()["code_demo"]  # en démo, le code s'affiche : aucun SMS ne part
+        c = client.post(f"/api/public/patient/{lien}/connexion", json={"numero_identite": tz, "code": r.json()["code_demo"]})
+        assert c.status_code == 200, c.text
+        d = client.get("/api/patient/dossier", headers={"Authorization": "Bearer " + c.json()["token"]}).json()
+        assert d["patient"]["prenom"] == "מרים" and len(d["demandes"]) == 1 and d["consultations"]
+        echanges = client.get("/api/patient/jarvis", headers={"Authorization": "Bearer " + c.json()["token"]}).json()
+        assert len(echanges) == 1
+    finally:
+        reglages.demo_mode = False

@@ -165,6 +165,7 @@ async function route() {
   try {
     if (kind === "p" && location.hash.split("/")[3] === "historique") active = await viewHistoriquePatient(stage, +id);
     else if (kind === "p" && location.hash.split("/")[3] === "messages") active = await viewMessagesPatient(stage, +id);
+    else if (kind === "p" && location.hash.split("/")[3] === "espace") active = await viewEspacePatient(stage, +id);
     else if (kind === "p") active = await viewPatient(stage, +id);
     else if (kind === "c") active = await viewConsultation(stage, +id, location.hash.split("/")[3] === "modifier");
     else if (kind === "new") viewNewPatient(stage);

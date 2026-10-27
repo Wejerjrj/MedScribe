@@ -206,12 +206,14 @@ function photoPatient(p, msg) {
 }
 
 // Historique des consultations et messages envoyés (17.3d) : un bouton chacun vers sa propre page.
-function liensFiche(p, messages) {
+function liensFiche(p, messages, espace) {
   const lien = (cible, id, texte, n) => h("a", { class: "lien-fiche", id, href: `#/p/${p.id}/${cible}` },
     h("span", {}, texte), h("span", { class: "compte" }, String(n)), h("span", { class: "fleche", "aria-hidden": "true" }, "›"));
   return h("nav", { class: "liens-fiche" },
     lien("historique", "voir-historique", tr("patient.historique"), p.consultations.length),
-    lien("messages", "voir-messages", tr("messages.titre"), messages.length));
+    lien("messages", "voir-messages", tr("messages.titre"), messages.length),
+    // Espace patient (17.9e) : seulement si le site l'a allumé ; le nombre = ses messages encore à traiter.
+    espace && espace.actif ? lien("espace", "voir-espace", tr("espacemed.lien"), espace.demandes_a_traiter) : null);
 }
 
 const retourFiche = (id) => h("a", { class: "btn ghost small", href: "#/p/" + id }, tr("patient.retour_fiche"));
@@ -273,8 +275,8 @@ function phraseConsentement() {
 }
 
 async function viewPatient(main, id) {
-  const [p, docs, messages] = await Promise.all([api("/patients/" + id), api(`/patients/${id}/documents`),
-    api(`/patients/${id}/messages`)]);
+  const [p, docs, messages, espace] = await Promise.all([api("/patients/" + id), api(`/patients/${id}/documents`),
+    api(`/patients/${id}/messages`), api(`/patients/${id}/espace`)]);
   const msg = h("p", { class: "msg", role: "status" });
   const attendu = `${p.prenom} ${p.nom.toUpperCase()}`;
   const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210,
@@ -431,7 +433,7 @@ async function viewPatient(main, id) {
         h("section", { class: "panel" }, h("h3", {}, tr("patient.nouvelle_consultation")),
           bandeaux, tabs, panes.rec, panes.manuel, consentBloc, ligneGo, msg),
         documentsPatient(p, docs)),
-      h("div", { class: "fiche-droite" }, liensFiche(p, messages), resumeDossier(p))));
+      h("div", { class: "fiche-droite" }, liensFiche(p, messages, espace), resumeDossier(p))));
   main.releaseMic = () => { if (!panes.rec.actif()) panes.rec.reset(); };
   show("rec");
   // « Démarrer la consultation » (depuis un rendez-vous) : on arrive sur le consentement, prêt à commencer. L'adresse

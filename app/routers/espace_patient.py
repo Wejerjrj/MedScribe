@@ -164,6 +164,12 @@ def demande_traitee(did: int, db: Session = Depends(get_db), doctor: Doctor = De
     return espace.demande_vue(d)
 
 
+@router.get("/api/espace/demandes")
+def demandes_ouvertes(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """Pour l'accueil : les messages de patients à traiter (sans leur texte : il se lit dans la fiche du patient)."""
+    return espace.demandes_ouvertes(db, doctor) if espace.actif() else []
+
+
 @router.get("/api/espace/resume")
 def resume(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     """Pour la pastille de l'écran d'accueil : combien de demandes de patients attendent le médecin."""

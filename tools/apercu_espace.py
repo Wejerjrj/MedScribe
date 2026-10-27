@@ -1,4 +1,5 @@
-"""Aperçu de l'ESPACE PATIENT (étape 17.9d) : captures de chaque écran de la page du patient à plusieurs largeurs, avec les
+"""Aperçu de l'ESPACE PATIENT (étapes 17.9d et 17.9e) : captures de chaque écran de la page du patient et de l'écran du
+médecin à plusieurs largeurs, avec les
 mêmes contrôles que `tools.apercu_ui` (texte cassé, clé de traduction affichée, débordement horizontal, erreurs JavaScript).
 
 Même principe : une démo JETABLE (base temporaire, mode démo, IA simulée : aucune donnée réelle, aucun appel payant). Le
@@ -28,8 +29,8 @@ PATIENT = {"nom": NOM, "prenom": PRENOM, "sexe": "F", "date_naissance": "1985-06
            "taille_cm": 167, "groupe_sanguin": "A+", "medecin_traitant": "Dr Lévy"}
 
 
-def _preparer(url: str) -> str:
-    """Le médecin de la démo ouvre l'espace d'une patiente fictive ; renvoie l'adresse de la page du patient."""
+def _preparer(url: str) -> tuple[str, int]:
+    """Le médecin de la démo ouvre l'espace d'une patiente fictive ; renvoie l'adresse de sa page et son dossier."""
     from app.config import get_settings
     from app.demo import DEMO_EMAIL
 
@@ -47,7 +48,7 @@ def _preparer(url: str) -> str:
                headers=entetes).raise_for_status()
         invitation = c.post(f"/api/patients/{pid}/espace/invitation", json={"canal": "sms"}, headers=entetes)
         invitation.raise_for_status()
-        return url.rstrip("/") + "/patient/" + invitation.json()["lien"].rstrip("/").rsplit("/", 1)[-1]
+        return url.rstrip("/") + "/patient/" + invitation.json()["lien"].rstrip("/").rsplit("/", 1)[-1], pid
 
 
 def _parcours(page, adresse: str):
@@ -126,6 +127,47 @@ def _parcours(page, adresse: str):
             ("espace_hebreu_consultations", hebreu_consultations), ("espace_deconnexion", deconnexion)]
 
 
+def _parcours_medecin(page, url: str, pid: int):
+    """Le médecin, après les gestes du patient (message, question à Jarvis) : l'accueil prévenu, la fiche, la page de
+    l'espace du patient, puis le message traité."""
+    def connexion():
+        page.goto(url)
+        page.wait_for_selector("form.auth")
+        page.click("form.auth button[type=submit]")  # identifiants de démo pré-remplis
+        page.wait_for_selector("#plist li button")
+        if page.evaluate("document.documentElement.lang") != "fr":
+            page.evaluate("""() => api("/auth/reglages", { method: "PUT", json: { langue: "fr" } })""")
+            page.reload()
+            page.wait_for_selector("#plist li button")
+
+    def accueil():
+        page.evaluate("location.hash = '#/'")
+        page.wait_for_selector(".demandes-accueil")
+
+    def fiche():
+        page.evaluate(f"location.hash = '#/p/{pid}'")
+        page.wait_for_selector("#voir-espace")
+
+    def espace():
+        page.click("#voir-espace")
+        page.wait_for_selector("#espace-fermer")
+        page.wait_for_selector(".espace-demande")
+        page.wait_for_selector(".espace-echange")
+
+    def traite():
+        page.locator(".espace-demande button", has_text="Marquer comme traité").click()
+        page.wait_for_selector(".espace-demande.traitee")
+
+    def hebreu():
+        page.evaluate("""() => api("/auth/reglages", { method: "PUT", json: { langue: "he" } })""")
+        page.reload()
+        page.wait_for_selector("html[dir=rtl] .panel")
+
+    return [("espace_medecin_connexion", connexion), ("espace_medecin_accueil", accueil),
+            ("espace_medecin_fiche", fiche), ("espace_medecin_espace", espace),
+            ("espace_medecin_traite", traite), ("espace_medecin_hebreu", hebreu)]
+
+
 def main() -> int:
     from playwright.sync_api import sync_playwright
 
@@ -142,7 +184,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         serveur, url = ui._demarrer_demo(Path(tmp), timedelta(0))
         try:
-            adresse = _preparer(url)
+            adresse, pid = _preparer(url)
             with sync_playwright() as p:
                 navigateur = ui._navigateur(p, ui._son_de_test(Path(tmp)))
                 for largeur, theme in affichages:
@@ -152,7 +194,8 @@ def main() -> int:
                     erreurs = []
                     page.on("pageerror", lambda e, erreurs=erreurs: erreurs.append(str(e)))
                     page.on("console", lambda m, erreurs=erreurs: erreurs.append(m.text) if m.type == "error" else None)
-                    for nom, action in _parcours(page, adresse):
+                    etapes = _parcours(page, adresse)
+                    for nom, action in etapes:
                         erreurs.clear()
                         try:
                             action()
@@ -166,6 +209,24 @@ def main() -> int:
                         # Une réponse 4xx attendue (faux code) écrit une erreur de console : seule la capture du faux code.
                         problemes += [f"{prefixe} · {nom} : {a}" for a in ui._anomalies(page, [
                             e for e in erreurs if not (nom == "espace_faux_code" and "status of 403" in e)])]
+                    page.close()
+                    page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800},
+                                               color_scheme=theme, locale="fr-FR")
+                    erreurs = []
+                    page.on("pageerror", lambda e, erreurs=erreurs: erreurs.append(str(e)))
+                    for nom, action in _parcours_medecin(page, url, pid):
+                        erreurs.clear()
+                        try:
+                            action()
+                            page.wait_for_timeout(300)
+                        except Exception as e:
+                            texte = page.inner_text("main") if page.locator("main").count() else ""
+                            problemes.append(f"{prefixe} · {nom} : impossible d'afficher l'écran ({e}) ; erreurs : "
+                                             f"{erreurs} ; page : {texte[:300]!r}")
+                            continue
+                        page.evaluate("window.scrollTo(0, 0)")
+                        page.screenshot(path=str(sortie / f"{prefixe}_{nom}.png"), full_page=True)
+                        problemes += [f"{prefixe} · {nom} : {a}" for a in ui._anomalies(page, erreurs)]
                     page.close()
                 navigateur.close()
         finally:

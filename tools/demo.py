@@ -98,6 +98,10 @@ def main() -> None:
                 print("Démo riche ajoutée (patients, agenda, e-mails…).")
     url = f"http://localhost:{args.port}/"
     print(f"Démo prête : {url}  (compte demo@medscribe.dev, mot de passe affiché sur la page). Ctrl+C pour arrêter.")
+    from app.demo_cabinet_il import ESPACE, PATIENTS
+
+    tz = next(d["tz"] for d in PATIENTS if d["nom"] == ESPACE["nom"])
+    print(f"Espace patient (démo) : {url}patient/{ESPACE['lien']}  (ת״ז {tz} ; le code s'affiche à l'écran)")
     if not args.sans_navigateur:
         threading.Thread(target=lambda: (time.sleep(2), webbrowser.open(url)), daemon=True).start()
     import uvicorn

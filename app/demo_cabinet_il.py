@@ -285,6 +285,14 @@ CORRECTION = ("ביטון", "כאב גב תחתון אחרי",
               {"nom": "Advil 200 mg", "posologie": "טבליה 3 פעמים ביום עם האוכל, 5 ימים"},
               "הבינה המלאכותית שמעה 400 mg במקום 200 mg.")
 # Message de résultats envoyé au patient (étape 11.13) : (patient, examen, ce que le médecin aimerait).
+# Espace patient (17.9e) : l'espace de cette patiente est déjà ouvert dans la démo (adresse `/patient/<lien>`, ת״ז du
+# dossier, le code s'affiche à l'écran en démo) ; elle a déjà écrit au cabinet et posé une question à Jarvis.
+ESPACE = {"nom": "כהן", "lien": "demo-espace-0001",
+          "demande": ("question", "ordonnance", "שלום דוקטור, המרשם לתרופות הסוכרת שלי מסתיים בשבוע הבא. אפשר לחדש אותו?"),
+          "echange": ("למה משמשת התרופה Glucophage שאני לוקחת?",
+                      "Glucophage היא התרופה לסוכרת שרשומה בתיק שלך, ואת נוטלת אותה בבוקר ובערב כפי שהרופאה קבעה. "
+                      "אם יש לך שאלה על המינון או על המשך הטיפול, כדאי לשאול את הרופאה.")}
+
 RESULTATS = ("כהן", "בדיקות הדם", "לראות אותך כדי להתאים את הטיפול")
 # Ce que dit le médecin dans la transcription (elle parle hébreu, quelle que soit la langue du patient).
 DIALOGUE = {"accueil": "— שלום {prenom}, מה מביא אותך היום?", "diagnostic": "נראה שמדובר ב{diagnostic}.",

@@ -121,7 +121,7 @@ async function viewAccueil(main) {
   const ajouter = h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: p.jour }) },
     tr("accueil.ajouter_rdv"));
   main.append(enTete(tr("accueil.bonjour", { medecin: tr("medecin.titre", { nom: me.full_name }) }), null, vignetteDate()),
-    panneauDemandesAccueil(demandes),
+    ...[panneauDemandesAccueil(demandes)].filter(Boolean), // append(null) écrirait « null » dans la page
     h("div", { class: "accueil-grille" }, h("section", { class: "panel rdv-panel" },
       h("div", { class: "rdv-tete" },
         h("div", {}, h("h3", {}, tr("accueil.prochains")),

@@ -90,3 +90,13 @@ def test_a_closed_link_still_shows_the_page_but_says_nothing_about_the_patient(c
 def test_the_dossier_gives_the_cabinet_time_zone_for_appointments(client, auth, session):
     r = client.get("/api/patient/dossier", headers={"Authorization": f"Bearer {session}"})
     assert r.json()["medecin"]["fuseau"] == "Asia/Jerusalem" and "timeZone: fuseau()" in JS
+
+
+def test_the_home_page_never_appends_a_null_panel():
+    """Vu par l'aperçu le 29/10 : `main.append(null)` écrit « null » dans la page ; le panneau des messages de patients est
+    absent quand il n'y en a pas."""
+    from tests.interface import source_js
+
+    source = source_js()
+    assert "...[panneauDemandesAccueil(demandes)].filter(Boolean)" in source
+    assert "if (!demandes.length) return null;" in source

@@ -140,25 +140,7 @@ def test_israeli_drugs_are_recognised(nom):
 
 
 # 13.8a : ~200 noms très courants en Israël (marques et molécules), tous dans le registre officiel du 21/10/2026.
-COURANTS = """Acamol Acamoli Dexamol Paracetamol Optalgin Dipyrone Nurofen Advil Ibuprofen Etopan Voltaren Diclofenac
-Arcoxia Celcox Naxyn Naproxen Tramadex Tramadol Percocet Rokacet Zaldiar Aspirin Cartia Micropirin Moxypen
-Amoxicillin Augmentin Zinnat Cefuroxime Ciprofloxacin Azenil Azithromycin Zithromax Klacid Clarithromycin Doxylin
-Doxycycline Macrobid Nitrofurantoin Monurol Flagyl Metronidazole Dalacin Clindamycin Atenolol Concor Bisoprolol
-Metoprolol Cardiloc Norvasc Amlodipine Enaladex Enalapril Tritace Ramipril Ocsaar Losartan Diovan Valsartan
-Disothiazide Hydrochlorothiazide Fusid Furosemide Aldactone Spironolactone Simvacor Simvastatin Lipitor
-Atorvastatin Crestor Rosuvastatin Ezetrol Plavix Clopidogrel Eliquis Apixaban Xarelto Rivaroxaban Coumadin
-Warfarin Pradaxa Cadex Doxazosin Glucophage Glucomin Metformin Sitagliptin Jardiance Forxiga Trulicity Ozempic
-Saxenda Lantus Tregludec NovoRapid Humalog Amaryl Omepradex Omeprazole Losec Nexium Esomeprazole Lanton
-Lansoprazole Controloc Pantoprazole Pramin Metoclopramide Motilium Normalax Laxadin Avilac Imodium Gaviscon
-Ventolin Salbutamol Aerovent Symbicort Seretide Singulair Montelukast Telfast Fexofenadine Aerius Desloratadine
-Cetirizine Loratadine Avamys Prednisone Dexacort Cipralex Escitalopram Fluoxetine Seroxat Paroxetine Lustral
-Sertraline Recital Citalopram Duloxetine Venlafaxine Wellbutrin Clonex Clonazepam Vaben Xanax Alprazolam
-Bondormin Stilnox Zolpidem Nocturno Ritalin Concerta Methylphenidate Lyrica Pregabalin Neurontin Gabapentin
-Lamictal Depalept Tegretol Keppra Seroquel Quetiapine Risperdal Zyprexa Abilify Eltroxin Euthyrox Levothyroxine
-Yasmin Yaz Microgynon Tamsulosin Solifenacin Avodart Viagra Cialis Allopurinol Colchicine Fosalan Alendronate
-Prolia Humira Methotrexate Plaquenil Cyanocobalamin Sumatriptan Zomig Rizatriptan Mometasone Betamethasone
-Fucidin Bactroban Nizoral Canesten Lamisil Daktarin Aciclovir Zovirax Valtrex Tamiflu Prednisolone
-Hydrocortisone Insulin Heparin Clexane""".split()
+COURANTS = ["Acamol", "Acamoli", "Dexamol", "Paracetamol", "Optalgin", "Dipyrone", "Nurofen", "Advil", "Ibuprofen", "Etopan", "Voltaren", "Diclofenac", "Arcoxia", "Celcox", "Naxyn", "Naproxen", "Tramadex", "Tramadol", "Percocet", "Rokacet", "Zaldiar", "Aspirin", "Cartia", "Micropirin", "Moxypen", "Amoxicillin", "Augmentin", "Zinnat", "Cefuroxime", "Ciprofloxacin", "Azenil", "Azithromycin", "Zithromax", "Klacid", "Clarithromycin", "Doxylin", "Doxycycline", "Macrobid", "Nitrofurantoin", "Monurol", "Flagyl", "Metronidazole", "Dalacin", "Clindamycin", "Atenolol", "Concor", "Bisoprolol", "Metoprolol", "Cardiloc", "Norvasc", "Amlodipine", "Enaladex", "Enalapril", "Tritace", "Ramipril", "Ocsaar", "Losartan", "Diovan", "Valsartan", "Disothiazide", "Hydrochlorothiazide", "Fusid", "Furosemide", "Aldactone", "Spironolactone", "Simvacor", "Simvastatin", "Lipitor", "Atorvastatin", "Crestor", "Rosuvastatin", "Ezetrol", "Plavix", "Clopidogrel", "Eliquis", "Apixaban", "Xarelto", "Rivaroxaban", "Coumadin", "Warfarin", "Pradaxa", "Cadex", "Doxazosin", "Glucophage", "Glucomin", "Metformin", "Sitagliptin", "Jardiance", "Forxiga", "Trulicity", "Ozempic", "Saxenda", "Lantus", "Tregludec", "NovoRapid", "Humalog", "Amaryl", "Omepradex", "Omeprazole", "Losec", "Nexium", "Esomeprazole", "Lanton", "Lansoprazole", "Controloc", "Pantoprazole", "Pramin", "Metoclopramide", "Motilium", "Normalax", "Laxadin", "Avilac", "Imodium", "Gaviscon", "Ventolin", "Salbutamol", "Aerovent", "Symbicort", "Seretide", "Singulair", "Montelukast", "Telfast", "Fexofenadine", "Aerius", "Desloratadine", "Cetirizine", "Loratadine", "Avamys", "Prednisone", "Dexacort", "Cipralex", "Escitalopram", "Fluoxetine", "Seroxat", "Paroxetine", "Lustral", "Sertraline", "Recital", "Citalopram", "Duloxetine", "Venlafaxine", "Wellbutrin", "Clonex", "Clonazepam", "Vaben", "Xanax", "Alprazolam", "Bondormin", "Stilnox", "Zolpidem", "Nocturno", "Ritalin", "Concerta", "Methylphenidate", "Lyrica", "Pregabalin", "Neurontin", "Gabapentin", "Lamictal", "Depalept", "Tegretol", "Keppra", "Seroquel", "Quetiapine", "Risperdal", "Zyprexa", "Abilify", "Eltroxin", "Euthyrox", "Levothyroxine", "Yasmin", "Yaz", "Microgynon", "Tamsulosin", "Solifenacin", "Avodart", "Viagra", "Cialis", "Allopurinol", "Colchicine", "Fosalan", "Alendronate", "Prolia", "Humira", "Methotrexate", "Plaquenil", "Cyanocobalamin", "Sumatriptan", "Zomig", "Rizatriptan", "Mometasone", "Betamethasone", "Fucidin", "Bactroban", "Nizoral", "Canesten", "Lamisil", "Daktarin", "Aciclovir", "Zovirax", "Valtrex", "Tamiflu", "Prednisolone", "Hydrocortisone", "Insulin", "Heparin", "Clexane"]
 
 
 def test_common_israeli_drugs_are_all_in_the_registry():

@@ -49,16 +49,16 @@ if __name__ == "__main__":
     os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
     os.environ["RATE_LIMIT_ENABLED"] = "false"
 
-from app import flux, llm, notes  # noqa: E402
-from app.brouillon import remplir_brouillon  # noqa: E402
-from app.config import get_settings  # noqa: E402
-from app.database import Base, SessionLocal, engine  # noqa: E402
-from app.i18n import langue_courante  # noqa: E402
-from app.models import Consultation, Doctor, FluxAudio, Patient  # noqa: E402
-from evals import ecoute_son as son  # noqa: E402
-from evals.ecoute_scenarios import SCENARIOS, A, M, P  # noqa: E402, F401  (M, P, A : pour les tests)
-from evals.jarvis_eval import ECRITURE_CACHE, ECRITURES, LECTURE_CACHE  # noqa: E402
-from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
+from app import flux, llm, notes
+from app.brouillon import remplir_brouillon
+from app.config import get_settings
+from app.database import Base, SessionLocal, engine
+from app.i18n import langue_courante
+from app.models import Consultation, Doctor, FluxAudio, Patient
+from evals import ecoute_son as son
+from evals.ecoute_scenarios import SCENARIOS, A, M, P
+from evals.jarvis_eval import ECRITURE_CACHE, ECRITURES, LECTURE_CACHE
+from evals.run_eval import PRIX_PAR_MILLION
 
 HERE = Path(__file__).parent
 

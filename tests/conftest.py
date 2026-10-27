@@ -81,7 +81,7 @@ class _RedisInjoignable:
     def set(self, *a, **k):
         raise redis.ConnectionError("injoignable")
 
-    eval = set
+    eval = set  # noqa: A003 (mêmes noms que les méthodes de redis.Redis)
 
 
 @pytest.fixture(autouse=True)

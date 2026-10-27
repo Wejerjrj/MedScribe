@@ -60,7 +60,7 @@ def langue_du_texte(texte: str) -> str | None:
     if parts[alphabet] >= 0.5:
         return alphabet
     mots = [m for m in re.split(r"[^\w]+", texte.lower()) if m and not m.isdigit()]
-    scores = sorted(((sum(m in liste for m in mots) + ("es" == code) * ("¿" in texte or "¡" in texte) * 2, code)
+    scores = sorted(((sum(m in liste for m in mots) + (code == "es") * ("¿" in texte or "¡" in texte) * 2, code)
                      for code, liste in MOTS_DE_LA_LANGUE.items()), reverse=True)
     if scores[0][0] >= 1 and scores[0][0] > scores[1][0]:
         return scores[0][1]

@@ -106,7 +106,7 @@ def decouper(octets: bytes, tailles: list[int]) -> list[bytes]:
     for t in tailles:
         out.append(octets[i:i + t])
         i += t
-    return out + [octets[i:]]
+    return [*out, octets[i:]]
 
 
 def lire(client, auth, cid: int) -> dict:

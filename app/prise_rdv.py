@@ -22,6 +22,7 @@ import hmac
 import re
 import secrets
 from datetime import UTC, datetime, time, timedelta
+from itertools import pairwise
 from zoneinfo import ZoneInfo
 
 import phonenumbers
@@ -74,7 +75,7 @@ def plages_valides(plages: list) -> list[list[str]]:
             raise ValueError("plage vide ou à l'envers")
         propres.append([plage[0], plage[1]])
     propres.sort(key=lambda p: minutes(p[0]))
-    for avant, apres in zip(propres, propres[1:], strict=False):
+    for avant, apres in pairwise(propres):
         if minutes(apres[0]) < minutes(avant[1]):
             raise ValueError("plages qui se chevauchent")
     return propres

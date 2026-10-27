@@ -22,8 +22,10 @@ import logging
 import re
 import sys
 import urllib.request
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
+
+from app.config import FUSEAU
 
 log = logging.getLogger("medscribe.maj_israel")
 
@@ -51,6 +53,11 @@ class FichierInvalide(ValueError):
     pass
 
 
+
+def _aujourdhui() -> date:
+    """Date du jour en Israël (les dates d'annulation du registre sont israéliennes ; le serveur est en UTC)."""
+    return datetime.now(FUSEAU).date()
+
 def _annule(fiche: dict, aujourdhui: date) -> bool:
     if fiche.get("canceled") != OUI:
         return False
@@ -68,7 +75,7 @@ def extraire_compositions(contenu: bytes, aujourdhui: date | None = None) -> dic
     """Nom -> substances actives (triées), étape 12.10c : noms commerciaux anglais et hébreu, et chaque substance pour
     elle-même. Un même nom porté par plusieurs fiches ne garde que les substances communes à toutes."""
     compositions: dict[str, set[str]] = {}
-    for fiche in _fiches_gardees(contenu, aujourdhui or date.today()):
+    for fiche in _fiches_gardees(contenu, aujourdhui or _aujourdhui()):
         substances = {s for c in fiche.get("components") or [] if (s := _propre(c.get("componentDesc")))}
         if not substances:
             continue
@@ -97,7 +104,7 @@ def extraire_marques(contenu: bytes, aujourdhui: date | None = None) -> dict[str
     « פרומניקס » était écrit « Promenix » au lieu de PROMNIX). Une marque hébraïque portée par deux marques latines
     différentes est ambiguë : jamais devinée."""
     paires: dict[str, set[str]] = {}
-    for fiche in _fiches_gardees(contenu, aujourdhui or date.today()):
+    for fiche in _fiches_gardees(contenu, aujourdhui or _aujourdhui()):
         hebreu = _premier_mot(fiche.get("tradeNameHeb"), "א-ת'\"׳״")
         latin = _premier_mot(fiche.get("tradeName"), "A-Za-z")
         # Même son au début, sinon les mots ne sont pas dans le même ordre (« חמצן רפואי » / « MEDICAL OXYGEN »).
@@ -109,7 +116,7 @@ def extraire_marques(contenu: bytes, aujourdhui: date | None = None) -> dict[str
 def extraire_noms(contenu: bytes, aujourdhui: date | None = None) -> list[str]:
     """Noms commerciaux (anglais et hébreu) et substances actives des médicaments humains non annulés, triés."""
     noms = set()
-    for fiche in _fiches_gardees(contenu, aujourdhui or date.today()):
+    for fiche in _fiches_gardees(contenu, aujourdhui or _aujourdhui()):
         substances = [c.get("componentDesc") for c in fiche.get("components") or []]
         for nom in (fiche.get("tradeName"), fiche.get("tradeNameHeb"), *substances):
             if nom := _propre(nom):
@@ -124,7 +131,7 @@ def extraire_noms(contenu: bytes, aujourdhui: date | None = None) -> list[str]:
 def extraire_retires(contenu: bytes, actifs: set[str], aujourdhui: date | None = None) -> dict[str, list[str]]:
     """Étape 13.8b : nom -> substances des médicaments humains ANNULÉS (date passée) dont le nom n'est plus dans la
     liste en vente (`actifs`). Réponse contrôlée comme l'autre : trop courte = refusée, l'ancienne liste reste."""
-    jour = aujourdhui or date.today()
+    jour = aujourdhui or _aujourdhui()
     retires: dict[str, set[str]] = {}
     for fiche in _toutes_les_fiches(contenu):
         if fiche.get("veterinaryUse") == OUI or not _annule(fiche, jour):
@@ -171,7 +178,7 @@ def ecrire(noms: list[str], cible: Path = CIBLE, compositions: dict[str, list[st
     """Une ligne par nom, suivi de ses substances actives après une tabulation quand elles sont connues."""
     compositions = compositions or {}
     entete = (f"# Source : registre des médicaments du ministère de la Santé israélien, {URL_REGISTRE}\n"
-              f"# {quoi}, mis à jour le {date.today():%d/%m/%Y} ({len(noms)} noms : "
+              f"# {quoi}, mis à jour le {_aujourdhui():%d/%m/%Y} ({len(noms)} noms : "
               "nom commercial anglais et hébreu, substances actives ; chacun suivi de ses substances).\n"
               "# Généré par : python -m app.data.maj_israel (ne pas modifier à la main)\n")
     lignes = [f"{nom}\t{SEPARATEUR.join(compositions[nom])}" if compositions.get(nom) else nom for nom in noms]
@@ -185,7 +192,7 @@ def ecrire_marques(marques: dict[str, str], cible: Path = CIBLE_MARQUES) -> None
     """Une ligne par marque : le nom hébreu, une tabulation, le même nom en lettres latines."""
     entete = (f"# Source : registre des médicaments du ministère de la Santé israélien, {URL_REGISTRE}\n"
               f"# Marque hébraïque -> la même marque en lettres latines (nom anglais de la même fiche), mise à jour "
-              f"le {date.today():%d/%m/%Y} ({len(marques)} marques ; ambiguës retirées).\n"
+              f"le {_aujourdhui():%d/%m/%Y} ({len(marques)} marques ; ambiguës retirées).\n"
               "# Généré par : python -m app.data.maj_israel (ne pas modifier à la main)\n")
     temporaire = cible.with_suffix(".tmp")
     temporaire.write_text(entete + "".join(f"{h}\t{latin}\n" for h, latin in marques.items()), encoding="utf-8",
@@ -194,10 +201,10 @@ def ecrire_marques(marques: dict[str, str], cible: Path = CIBLE_MARQUES) -> None
 
 
 def telecharger(demande: dict = DEMANDE) -> bytes:
-    requete = urllib.request.Request(  # noqa: S310 (adresse officielle fixe)
+    requete = urllib.request.Request(
         URL_REGISTRE, data=json.dumps(demande).encode(), method="POST",
         headers={"Content-Type": "application/json", "Accept": "application/json"})
-    with urllib.request.urlopen(requete, timeout=300) as reponse:  # noqa: S310
+    with urllib.request.urlopen(requete, timeout=300) as reponse:
         return reponse.read()
 
 

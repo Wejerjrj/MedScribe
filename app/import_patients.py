@@ -188,8 +188,8 @@ def analyser(db: Session, doctor_id: int, brut: bytes) -> Analyse:
     colonnes: dict[int, str] = {}
     deja: set[str] = set()
     col_archive = None
-    for i, titre in enumerate(entetes):
-        titre = titre.lstrip("﻿").strip()
+    for i, brut in enumerate(entetes):
+        titre = brut.lstrip("﻿").strip()
         champ = INDEX_ALIAS.get(_cle_sans_espace(titre))
         if champ and champ not in deja:
             colonnes[i] = champ

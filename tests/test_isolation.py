@@ -206,7 +206,7 @@ def test_other_doctor_gets_the_same_404_as_an_unknown_id(client, monde, methode,
     if chemin.endswith(("/documents", "/document")) and methode == "POST":
         m["claude"].replies.append(text_reply(sortie()))  # contre-épreuve : le dépôt de A est lu par l'IA
     r_b = _appel(client, methode, chemin, ids_a, m["b"], args)
-    r_inconnu = _appel(client, methode, chemin, {p: INEXISTANT for p in ids_a}, m["b"], args)
+    r_inconnu = _appel(client, methode, chemin, dict.fromkeys(ids_a, INEXISTANT), m["b"], args)
     assert r_inconnu.status_code == 404, r_inconnu.text
     assert r_b.status_code == 404, r_b.text
     assert r_b.json() == r_inconnu.json()  # rien ne dit à B que l'identifiant existe
@@ -300,7 +300,7 @@ def _outils(ids):
     }
 
 
-OUTILS_JARVIS = sorted(_outils({k: 1 for k in ("P", "C", "T", "R")}))
+OUTILS_JARVIS = sorted(_outils(dict.fromkeys(("P", "C", "T", "R"), 1)))
 
 
 def test_every_jarvis_tool_with_an_identifier_is_checked():

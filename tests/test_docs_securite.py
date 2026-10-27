@@ -17,10 +17,10 @@ def _texte(chemin: Path) -> str:
 
 
 def _plan(texte: str) -> dict:
-    return {"titres": re.findall(r"^## (\d+)\.", texte, re.M),
-            "lignes_de_tableau": len(re.findall(r"^\|", texte, re.M)),
-            "questions": re.findall(r"^(\d+)\. ", texte, re.M),
-            "risques": re.findall(r"^\| (R\d+) \|", texte, re.M)}
+    return {"titres": re.findall(r"^## (\d+)\.", texte, re.MULTILINE),
+            "lignes_de_tableau": len(re.findall(r"^\|", texte, re.MULTILINE)),
+            "questions": re.findall(r"^(\d+)\. ", texte, re.MULTILINE),
+            "risques": re.findall(r"^\| (R\d+) \|", texte, re.MULTILINE)}
 
 
 def test_french_and_hebrew_versions_have_the_same_plan():
@@ -90,5 +90,5 @@ def test_key_procedure_names_the_real_settings_and_command(chemin):
 
 def test_hebrew_key_procedure_is_written_from_right_to_left():
     texte = _texte(CLES[1])
-    lettres = [c for c in re.sub(r"`[^`]*`|```.*?```", "", texte, flags=re.S) if c.isalpha()]
+    lettres = [c for c in re.sub(r"`[^`]*`|```.*?```", "", texte, flags=re.DOTALL) if c.isalpha()]
     assert texte.startswith('<div dir="rtl">') and sum("֐" <= c <= "׿" for c in lettres) / len(lettres) > 0.7

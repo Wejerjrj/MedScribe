@@ -243,7 +243,7 @@ def test_very_long_text_is_cut_and_flagged(client, auth, boite):
 
 
 def test_control_characters_are_removed_from_subject_and_name(client, auth, boite):
-    recevoir(entrant(sujet="Rendez\r\nBcc: x@y.com\x00", expediteur_nom="Dana‮Cohen"))
+    recevoir(entrant(sujet="Rendez\r\nBcc: x@y.com\x00", expediteur_nom="Dana\u202eCohen"))
     c = tous()[0]
     assert c.sujet == "Rendez Bcc: x@y.com" and c.expediteur_nom == "DanaCohen"
 

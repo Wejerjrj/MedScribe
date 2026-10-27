@@ -7,6 +7,7 @@ serveur (Fernet : relue aussi par les anciennes clés, 14.3f), puis l'audio en m
 marqué : un morceau modifié, retiré, déplacé ou ajouté rend le fichier illisible."""
 
 import io
+from pathlib import Path
 
 import pytest
 from cryptography.fernet import Fernet
@@ -55,7 +56,7 @@ def test_the_shared_folder_never_holds_the_audio_in_clear(client, auth, patient,
     monkeypatch.setattr(consultations.process_audio_task_celery, "delay", lambda *args: taches.append(args))
     assert _envoyer(client, auth, patient).status_code == 202
     chemin = taches[0][2]
-    brut = open(chemin, "rb").read()
+    brut = Path(chemin).read_bytes()
     assert b"OggS" not in brut and "pénicilline".encode() not in brut and b"voix du patient" not in brut
     assert crypto.lire_chiffre(chemin) == SON
 

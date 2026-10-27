@@ -21,7 +21,7 @@ AVANT = "e9f0a1b2c3d4"  # dernière migration d'avant 13.5d
 def alembic(base: Path, *arguments: str) -> subprocess.CompletedProcess:
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{base}", "PYTHONIOENCODING": "utf-8"}
     return subprocess.run([sys.executable, "-m", "alembic", *arguments], cwd=RACINE, env=env, capture_output=True,
-                          text=True, encoding="utf-8", timeout=300)
+                          text=True, encoding="utf-8", timeout=300, check=False)  # le test lit le code
 
 
 def monter(base: Path, cible: str) -> None:

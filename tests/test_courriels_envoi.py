@@ -12,6 +12,7 @@ import json
 import logging
 from datetime import UTC, datetime, timedelta
 from email import policy
+from typing import ClassVar
 
 import httpx
 import pytest
@@ -54,8 +55,8 @@ def actions() -> list[str]:
 
 class FauxSMTP:
     """Retient les messages remis ; `panne` = le serveur refuse."""
-    remis: list = []
-    enveloppes: list = []
+    remis: ClassVar[list] = []
+    enveloppes: ClassVar[list] = []
     panne = False
 
     def __init__(self, hote, port, timeout=None):
@@ -300,9 +301,8 @@ def test_envoyer_refuses_without_an_active_address(client, auth, boite):
 
 @pytest.mark.parametrize("adresse", ["pas-une-adresse", "a@b", "dana@example.com\r\nBcc: x@y.z", ""])
 def test_envoyer_refuses_an_invalid_recipient(client, auth, boite, adresse):
-    with SessionLocal() as db:
-        with pytest.raises(courriels.EnvoiRefuse):
-            courriels.envoyer(db, db.get(Doctor, boite), destinataire=adresse, sujet="x", texte="y", genre="reponse")
+    with SessionLocal() as db, pytest.raises(courriels.EnvoiRefuse):
+        courriels.envoyer(db, db.get(Doctor, boite), destinataire=adresse, sujet="x", texte="y", genre="reponse")
 
 
 def test_doctor_name_cannot_inject_a_header(client, auth, boite, smtp):

@@ -191,8 +191,8 @@ def test_celery_task_failures_are_logged_without_the_exception_text(caplog):
     except ValueError as e:
         contexte = {"name": "transcrire_flux", "id": "1", "description": "raised unexpected", "exc": repr(e),
                     "traceback": "Traceback ... ValueError: " + allergie, "args": "(1, 2)", "kwargs": "{}"}
-        logging.getLogger("celery.app.trace").error("Task %(name)s[%(id)s] %(description)s: %(exc)s", contexte,
-                                                    exc_info=True)
+        logging.getLogger("celery.app.trace").error(  # noqa: G201 (écrit comme le fait Celery lui-même)
+            "Task %(name)s[%(id)s] %(description)s: %(exc)s", contexte, exc_info=True)
     assert "transcrire_flux" in caplog.text and "ValueError" in caplog.text and allergie not in caplog.text
 
 

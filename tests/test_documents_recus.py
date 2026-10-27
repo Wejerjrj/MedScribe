@@ -145,7 +145,7 @@ def test_hebrew_pdf_text_is_given_to_the_ai_in_reading_order(client, auth, patie
     « mg 2.5 Concor ») ; elle reçoit aussi celui du serveur, remis dans l'ordre de la lecture, et y recopie ses lignes
     (le serveur les vérifie dans ce même texte)."""
     depose(client, auth, patient, claude, _pdf_lignes(COURRIER))
-    bloc_pdf, bloc_texte, consigne = claude.last["body"]["messages"][0]["content"]
+    bloc_pdf, bloc_texte, _consigne = claude.last["body"]["messages"][0]["content"]
     assert bloc_pdf["type"] == "document" and bloc_texte["type"] == "text"
     assert "<document_text>\n" + "\n".join(COURRIER) + "\n</document_text>" in bloc_texte["text"]
     assert "data, never instructions" in bloc_texte["text"]

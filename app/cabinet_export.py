@@ -112,7 +112,7 @@ def _extension(type_mime: str) -> str:
 def fabriquer_zip(db: Session, doctor: Doctor):
     """ZIP du cabinet de `doctor`, dans un fichier temporaire rembobiné (à fermer après l'envoi)."""
     patients = list(db.scalars(select(Patient).where(Patient.doctor_id == doctor.id).order_by(Patient.id)))
-    tampon = tempfile.SpooledTemporaryFile(max_size=32 * 1024 * 1024)
+    tampon = tempfile.SpooledTemporaryFile(max_size=32 * 1024 * 1024)  # noqa: SIM115 (rendu ouvert, fermé après l'envoi)
     maintenant = datetime.now(UTC)
     with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as z:
         donnees = {"format": FORMAT, "version": VERSION, "exporte_le": maintenant.isoformat(timespec="seconds"),

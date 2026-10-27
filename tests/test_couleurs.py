@@ -28,7 +28,7 @@ HEX = re.compile(r"#[0-9a-f]{6}")
 
 def _jetons(selecteur: str) -> dict[str, str]:
     trouve = {}
-    for sel, corps in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)):
+    for sel, corps in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.DOTALL)):
         if sel.strip() == selecteur:
             trouve.update((k, v.strip()) for k, v in re.findall(r"--([\w-]+)\s*:\s*([^;]+)", corps))
     return trouve

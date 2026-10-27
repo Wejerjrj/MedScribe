@@ -7,6 +7,7 @@ d'autocomplétion ni de contrôle français, plus de mise à jour.
 """
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -47,7 +48,7 @@ def test_not_a_foreign_brand(nom):
 def test_the_french_list_is_frozen_and_only_used_for_foreign_brands():
     """Plus de script de mise à jour ; le fichier dit ce qu'il est ; jamais d'autocomplétion française."""
     france = medicaments.ETRANGERES["France"]
-    entete = open(france.fichier, encoding="utf-8").read(2000)
+    entete = Path(france.fichier).read_text(encoding="utf-8")[:2000]
     assert entete.startswith("# Source : BDPM") and "figée" in entete and "maj_bdpm" not in entete
     assert not france.index and france.debuts_de_noms
     assert not os.path.exists(os.path.join(medicaments.DOSSIER_DATA, "maj_bdpm.py"))
@@ -72,7 +73,7 @@ def test_foreign_brand_is_not_added_and_jarvis_gets_a_proposal(client, auth_il, 
 
 
 def test_proposal_without_duplicate_says_nothing_about_one(client, auth_il, brouillon_acamol, claude):  # noqa: F811
-    patient, cid = brouillon_acamol
+    patient, _cid = brouillon_acamol
     jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Clamoxyl 1 g", posologie="2 x/j")
     chat(client, auth_il)
     contenu = resultat_outil(claude)["content"]

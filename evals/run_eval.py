@@ -21,9 +21,9 @@ from cryptography.fernet import Fernet
 os.environ.setdefault("SECRET_KEY", "evaluation-only-" + "x" * 32)
 os.environ.setdefault("ENCRYPTION_KEY", Fernet.generate_key().decode())
 
-from app import llm  # noqa: E402
-from app.config import get_settings  # noqa: E402
-from evals.scoring import score_case, summarize  # noqa: E402
+from app import llm
+from app.config import get_settings
+from evals.scoring import score_case, summarize
 
 HERE = Path(__file__).parent
 

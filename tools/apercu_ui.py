@@ -518,6 +518,7 @@ def _parcours(page, url: str):
             reponse = route.fetch()
             route.fulfill(response=reponse, body=json.dumps({**reponse.json(), "analyse": ANALYSE_DEMO,
                                                              "alertes": ALERTES_DEMO}))
+            return None
 
         depot = re.compile(r".*/api/patients/\d+/documents$")
         page.route(depot, lu_par_ia)
@@ -557,7 +558,7 @@ def _parcours(page, url: str):
         page.locator("details.compte summary:visible").first.click()  # Réglages : menu du compte (étape 12.2)
         page.locator(".compte[open] .compte-menu button", has_text="Réglages").click()
         page.wait_for_selector("text=Apparence")
-        appareil = page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") and "dark" or "light"
+        appareil = (page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") and "dark") or "light"
         page.locator(".choix-theme", has_text="Sombre").click()
         page.wait_for_selector("text=Apparence enregistrée.")
         page.reload()
@@ -1057,6 +1058,7 @@ def _parcours(page, url: str):
             return "ignorer"
         page.click(".menu-btn")
         page.wait_for_timeout(300)
+        return None
 
     def fenetre_rdv():
         page.evaluate("location.hash = '#/'")
@@ -1419,6 +1421,7 @@ def _parcours(page, url: str):
             reponse = route.fetch()
             route.fulfill(response=reponse, body=json.dumps({**reponse.json(), "analyse": ANALYSE_DEMO,
                                                              "alertes": ALERTES_DEMO}))
+            return None
 
         depot = re.compile(r".*/api/patients/\d+/documents$")
         page.route(depot, lu_par_ia)
@@ -1678,7 +1681,7 @@ def main() -> int:
         del args[i:i + 2]
     sortie = Path(args[0] if args else RACINE / "apercu_ui")
     sortie.mkdir(parents=True, exist_ok=True)
-    reel = datetime.now()
+    reel = datetime.now().astimezone()  # heure du PC, avec son fuseau
     decalage = reel.replace(hour=HEURE_DEMO, minute=0, second=0, microsecond=0) - reel
     problemes = []
     # ignore_cleanup_errors : sous Windows, la base reste verrouillée un instant après l'arrêt du serveur.
@@ -1692,7 +1695,7 @@ def main() -> int:
                     # Navigateur en français : l'écran de connexion suit la langue du navigateur (étape 11.7).
                     page = navigateur.new_page(viewport={"width": largeur, "height": 900 if largeur > 500 else 800},
                                                color_scheme=theme, locale="fr-FR")
-                    page.clock.install(time=datetime.now() + decalage)  # même heure que le serveur de démo
+                    page.clock.install(time=datetime.now().astimezone() + decalage)  # même heure que le serveur de démo
                     prefixe = f"{largeur}{'_sombre' if theme == 'dark' else ''}"
                     erreurs = []
                     page.on("pageerror", lambda e, erreurs=erreurs: erreurs.append(str(e)))

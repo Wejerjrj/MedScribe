@@ -50,7 +50,7 @@ def test_same_answer_whether_the_account_exists_or_not(client, auth, boite):
 
 def test_full_reset_flow(client, auth, boite):
     demander(client)
-    dest, sujet, texte, langue = boite[0]
+    _dest, sujet, texte, langue = boite[0]
     assert "Réinitialisation" in sujet and "http://localhost:8000/#/reinitialiser/" in texte and "30 minutes" in texte
     assert texte.startswith("Bonjour Dr Test Docteur,") and langue == "fr"
     assert reinitialiser(client, jeton_recu(boite)).status_code == 204

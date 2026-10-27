@@ -8,9 +8,20 @@ target-version = "py311"
 extend-exclude = ["migrations"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-ignore = ["B008"]  # Depends() dans les arguments : idiome FastAPI
+# 18.5e : en plus du style, les familles qui trouvent de vrais défauts : dates sans fuseau (DTZ), attributs de classe
+# partagés, noqa périmés, caractères invisibles (RUF, PLE), fichiers non fermés et conditions mal écrites (SIM),
+# variables de boucle écrasées, sous-processus sans contrôle (PLW), retour implicite (RET5), journaux (G, LOG).
+select = ["E", "F", "I", "B", "UP", "DTZ", "RUF", "SIM", "C4", "PIE", "RET5", "PERF", "FURB", "G", "LOG", "A", "PLE", "PLW"]
+ignore = [
+    "B008",  # Depends() dans les arguments : idiome FastAPI
+    "RUF001", "RUF002", "RUF003",  # « », apostrophes et lettres hébraïques : voulus dans un produit en 6 langues
+    "PLW0603",  # `global` : caches de module documentés (clés de chiffrement, registre des médicaments, journaux)
+    "PERF401",  # boucle + append plutôt que compréhension : question de lecture, pas un défaut
+]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["E501"]
+"tests/*" = ["E501", "DTZ001", "DTZ011", "PLW0108"]  # dates fixes sans fuseau voulues ; lambdas de monkeypatch
 "evals/*" = ["E501"]
+# PDF de vente gelés jusqu'à l'étape 12.15e (décision du propriétaire, 20/10/2026) : pas retouchés d'ici là.
+"tools/presentation.py" = ["DTZ005"]
+"tests/test_presentation.py" = ["DTZ005", "RUF005"]

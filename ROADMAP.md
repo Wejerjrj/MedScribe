@@ -123,7 +123,10 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
     création d'un dossier (`patients.creer_patient` : formulaire, import, Jarvis), parcours d'import (`parcoursImport`),
     erreur du worker, `telephone_infos`. Garde-fous : `tests/test_regles_communes.py`, et `test_scripts_des_outils.py` (un
     import cassé dans un script de l'aperçu, vu et corrigé). 2 882 tests verts, aperçu sans anomalie.
-  - [ ] **18.5e Outillage** 🤖 Sonnet : règles `ruff` plus strictes là où elles trouvent de vrais défauts.
+  - [x] **18.5e Outillage** 🤖 Sonnet (fait sur Opus, nuit du 27/10) : ruff passe de 5 à 18 familles de règles (dates sans
+    fuseau, attributs partagés, fichiers non fermés, caractères invisibles, variables écrasées…), raisons des exclusions
+    dans `pyproject.toml`. **1 vrai défaut trouvé et corrigé** : un bébé né en Israël entre minuit et 3 h était refusé
+    (« né dans le futur », date du serveur en UTC) ; 3 fichiers de test jamais fermés ; 33 `noqa` périmés retirés.
   - [ ] **18.5f Architecture écrite** 🤖 Opus : `docs/architecture.md` (schéma, modules, flux d'une consultation,
     sécurité, décisions) + README à jour.
 - [ ] **18.6 Vidéo du site en hébreu** 🤖 Sonnet : contenu à décider avec toi le moment venu.

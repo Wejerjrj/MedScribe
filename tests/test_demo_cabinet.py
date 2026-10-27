@@ -11,6 +11,7 @@ supprimé ; la démo, les PDF de vente et la démo publique sont israéliens."""
 import inspect
 import unicodedata
 from datetime import timedelta
+from itertools import pairwise
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -155,7 +156,7 @@ def test_agenda_of_the_week_is_busy_and_without_overlap(cabinet):
         rdvs = sorted(db.query(RendezVous).all(), key=lambda r: r.debut)
     du_jour = [r for r in rdvs if en_utc(r.debut).astimezone(FUSEAU).date() == aujourd_hui]
     assert len(du_jour) >= 6 and any(r.nom_libre for r in rdvs)  # un nouveau patient sans dossier
-    for a, b in zip(rdvs, rdvs[1:], strict=False):
+    for a, b in pairwise(rdvs):
         assert en_utc(a.debut) + timedelta(minutes=a.duree_minutes) <= en_utc(b.debut)
 
 
@@ -193,7 +194,7 @@ def test_practice_is_sound_whatever_the_day(client, monkeypatch, jour):
         rdvs = sorted(db.query(RendezVous).all(), key=lambda r: en_utc(r.debut))
         taches = jours_des_taches(db, fuseau)
         en_retard = [t for t in db.query(Tache) if t.faite_le is None and t.echeance < moment.date()]
-    for a, b in zip(rdvs, rdvs[1:], strict=False):
+    for a, b in pairwise(rdvs):
         assert en_utc(a.debut) + timedelta(minutes=a.duree_minutes) <= en_utc(b.debut)
     jours = [en_utc(r.debut).astimezone(fuseau).date() for r in rdvs]
     assert not [j for j in jours + taches if j.weekday() in JOURS_FERMES and j != moment.date()]

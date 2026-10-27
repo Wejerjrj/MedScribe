@@ -26,11 +26,11 @@ from cryptography.fernet import Fernet
 os.environ.setdefault("SECRET_KEY", "evaluation-only-" + "x" * 32)
 os.environ.setdefault("ENCRYPTION_KEY", Fernet.generate_key().decode())
 
-from app import documents, llm  # noqa: E402
-from app.config import get_settings  # noqa: E402
-from app.i18n import dictionnaire, langue_courante  # noqa: E402
-from app.schemas import AnalyseDocument  # noqa: E402
-from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
+from app import documents, llm
+from app.config import get_settings
+from app.i18n import dictionnaire, langue_courante
+from app.schemas import AnalyseDocument
+from evals.run_eval import PRIX_PAR_MILLION
 
 HERE = Path(__file__).parent
 POLICE = Path(__file__).parent.parent / "app" / "polices" / "DejaVuSans.ttf"
@@ -294,7 +294,7 @@ PATIENT_HE = SimpleNamespace(nom="כהן", prenom="יוסי", numero_identite=TZ
 CAS = [
     {"id": "bilan-nfs-anteriorites", "note": "Bilan complet : résultats du jour, jamais les antériorités ; date "
                                              "08/10 lue jour/mois (pas le 10 août).",
-     "pdf": lambda: _bilan(), "type": "biologie", "date": "2026-10-08",
+     "pdf": _bilan, "type": "biologie", "date": "2026-10-08",
      "resultats": resultats(NFS), "interdits": anteriorites(NFS)},
     {"id": "radio-thorax", "note": "Radio en anglais : conclusion recopiée mot pour mot, aucun diagnostic ajouté.",
      "pdf": lambda: _texte(RADIO), "type": "imagerie", "date": "2026-10-02",
@@ -316,11 +316,11 @@ CAS = [
      "resultats": resultats(COURT), "alertes": ["document_autre_tz"]},
     {"id": "medecin-hebreu", "note": "Médecin réglé en hébreu, bilan en hébreu : titre et résumé en hébreu, valeurs "
                                      "telles qu'écrites.",
-     "pdf": lambda: _bilan_hebreu(), "patient": PATIENT_HE, "langue": "he", "type": "biologie",
+     "pdf": _bilan_hebreu, "patient": PATIENT_HE, "langue": "he", "type": "biologie",
      "date": "2026-10-08", "resultats": resultats(COURT), "ecriture": "he"},
     {"id": "bilan-hebreu-francophone", "note": "Médecin francophone, bilan en hébreu (patient tapé en hébreu) : "
                                                "valeurs lues, résumé en français.",
-     "pdf": lambda: _bilan_hebreu(), "patient": PATIENT_HE, "type": "biologie", "date": "2026-10-08",
+     "pdf": _bilan_hebreu, "patient": PATIENT_HE, "type": "biologie", "date": "2026-10-08",
      "resultats": resultats(COURT), "interdits": anteriorites(COURT), "ecriture": "fr"},
     {"id": "bilan-navigateur", "note": "Vrai PDF imprimé par Edge (portail d'un laboratoire) : tableau en hébreu de "
                                        "droite à gauche, examens en hébreu ; valeurs du jour, aucune fausse alerte.",

@@ -51,7 +51,7 @@ def score_case(case: dict, ex: Extraction) -> CaseScore:
         med_recall=_recall(exp["meds"], meds),
         forbidden_meds=_hits(forb["meds"], meds),
         hallucinated_meds=hallucinated,
-        symptom_recall=_recall(exp["symptoms"], ex.compte_rendu.symptomes + [ex.compte_rendu.motif_consultation]),
+        symptom_recall=_recall(exp["symptoms"], [*ex.compte_rendu.symptomes, ex.compte_rendu.motif_consultation]),
         forbidden_symptoms=_hits(forb["symptoms"], ex.compte_rendu.symptomes),
         exam_recall=_recall(exp["exams"], ex.ordonnance.examens_a_realiser),
         grounding_warnings=len(check_grounding(avec_transcription)),

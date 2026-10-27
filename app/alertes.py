@@ -62,7 +62,7 @@ def _envoyer(alerte: dict) -> None:
     try:
         with urllib.request.urlopen(req, timeout=5):
             pass
-    except Exception:  # noqa: BLE001 — un canal d'alerte en panne ne doit jamais casser la détection
+    except Exception:
         log.error("Alerte de sécurité non envoyée au webhook (canal injoignable)")
 
 
@@ -107,9 +107,9 @@ def detecter(db: Session) -> list[dict]:
     if essais >= SEUIL_ESSAIS_LIENS and (a := _lever(db, "essais_liens", None, essais)):
         nouvelles.append(a)
     r = audit.verifier(db)
-    if r["alterees"] or r["manquantes"]:
-        if a := _lever(db, "journal_altere", None, len(r["alterees"]) + len(r["manquantes"])):
-            nouvelles.append(a)
+    if (r["alterees"] or r["manquantes"]) and (
+            a := _lever(db, "journal_altere", None, len(r["alterees"]) + len(r["manquantes"]))):
+        nouvelles.append(a)
     return nouvelles
 
 

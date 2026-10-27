@@ -17,6 +17,7 @@ suivant avec tout le texte. Modèle, effort et intervalle sont des réglages (`N
 
 import json
 import logging
+from itertools import pairwise
 
 from sqlalchemy.orm import Session
 
@@ -160,7 +161,7 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
         f.notes_le = maintenant  # même si l'appel échoue : on réessaie à l'intervalle suivant, pas à chaque paquet
         db.commit()
         bornes = [0, *coupes, len(texte)]
-        morceaux = [texte[a:b] for a, b in zip(bornes, bornes[1:], strict=False)]
+        morceaux = [texte[a:b] for a, b in pairwise(bornes)]
         resp = llm.client._ask_claude(model=s.notes_model,
                                **requete(morceaux, f.notes or [], langue, llm.dossier_medical(c.patient)))
         if resp.stop_reason == "max_tokens":

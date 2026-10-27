@@ -2,6 +2,7 @@
 démo de base (tests et aperçu) ni inventer une vraie personne (photos dessinées, ת״ז tirées au hasard mais valides)."""
 
 from datetime import timedelta
+from itertools import pairwise
 
 from sqlalchemy import func, select
 
@@ -33,7 +34,7 @@ def test_rich_demo_fills_every_screen(cabinet):  # noqa: F811
         tz = [p.numero_identite for p in db.scalars(select(Patient)) if p.numero_identite]
         assert all(tz_valide(n) for n in tz) and len(set(tz)) == len(tz)
         rdvs = sorted(db.scalars(select(RendezVous)), key=lambda r: r.debut)
-        assert all(a.debut + timedelta(minutes=a.duree_minutes) <= b.debut for a, b in zip(rdvs, rdvs[1:], strict=False))
+        assert all(a.debut + timedelta(minutes=a.duree_minutes) <= b.debut for a, b in pairwise(rdvs))
 
 
 def test_rich_demo_is_added_once_and_keeps_screens_working(client, cabinet):  # noqa: F811

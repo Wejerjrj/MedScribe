@@ -16,6 +16,7 @@ import json
 import subprocess
 import tempfile
 from functools import cache
+from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 from xml.sax.saxutils import escape
@@ -107,7 +108,7 @@ def _powershell(*arguments: str) -> str:
         script = Path(dossier) / "voix.ps1"
         script.write_text(SCRIPT_PS, encoding="utf-8-sig")  # BOM : PowerShell 5.1 lit alors le script en UTF-8
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                            str(script), *arguments], capture_output=True, text=True)
+                            str(script), *arguments], capture_output=True, text=True, check=False)  # code lu juste après
     if r.returncode:
         raise RuntimeError(f"synthèse vocale de Windows en échec : {r.stderr.strip()[:500]}")
     return r.stdout
@@ -236,4 +237,4 @@ def paquets(octets: bytes, ecritures: list[tuple[float, int]], morceau_s: float)
             coupes.append((n + suivant) // 2)
             k += 1
     bornes = sorted({0, *(c for c in coupes if 0 < c < len(octets)), len(octets)})
-    return [octets[a:b] for a, b in zip(bornes, bornes[1:], strict=False)]
+    return [octets[a:b] for a, b in pairwise(bornes)]

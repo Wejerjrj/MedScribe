@@ -28,12 +28,12 @@ if __name__ == "__main__":
     os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
     os.environ["RATE_LIMIT_ENABLED"] = "false"
 
-from app import llm  # noqa: E402
-from app.config import FUSEAU, get_settings  # noqa: E402
-from app.database import Base, SessionLocal, engine  # noqa: E402
-from app.models import Consultation, Doctor, Fichier, Message, Patient, RendezVous, Tache  # noqa: E402
-from app.routers.medicaments import substances  # noqa: E402
-from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
+from app import llm
+from app.config import FUSEAU, get_settings
+from app.database import Base, SessionLocal, engine
+from app.models import Consultation, Doctor, Fichier, Message, Patient, RendezVous, Tache
+from app.routers.medicaments import substances
+from evals.run_eval import PRIX_PAR_MILLION
 
 ECRITURE_CACHE, LECTURE_CACHE = 1.25, 0.05  # × prix d'entrée (cache 5 min ; lecture à 0,20 $/MTok sur Opus 5.5)
 

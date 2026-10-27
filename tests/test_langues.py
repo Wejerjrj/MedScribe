@@ -210,8 +210,8 @@ def textes_en_dur(code: str) -> list[str]:
     code = re.sub(r"/(?:\\.|\[[^\]\n]*\]|[^/\n\\\[])+/[a-z]*\.test\(", "regex.test(", code)
     litteraux = re.findall(r"\"((?:[^\"\\\n]|\\.)*)\"", code) + re.findall(r"`([^`]*)`", code)
     trouves = []
-    for texte in litteraux:
-        texte = re.sub(r"\$\{[^}]*\}", "", texte)
+    for litteral in litteraux:
+        texte = re.sub(r"\$\{[^}]*\}", "", litteral)
         # Nom du produit (le même partout), nom de touche du clavier, condition d'écran (CSS) : pas des textes.
         if texte in ("MedScribe", "Enter") or re.fullmatch(r"\((max|min)-width: \d+px\)", texte):
             continue
@@ -363,7 +363,7 @@ PROPRIETES_PHYSIQUES = re.compile(
 def test_css_uses_only_start_and_end_sides():
     """Hébreu et arabe : dir="rtl" retourne la page entière, à condition que le CSS dise « début / fin »
     (inline-start / inline-end) et jamais « gauche / droite ». Exceptions : les règles écrites pour [dir="rtl"]."""
-    sans_commentaires = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    sans_commentaires = re.sub(r"/\*.*?\*/", "", CSS, flags=re.DOTALL)
     for regle in re.findall(r"[^{}]+\{[^{}]*\}", sans_commentaires):
         selecteur = regle.split("{")[0]
         if '[dir="rtl"]' in selecteur:

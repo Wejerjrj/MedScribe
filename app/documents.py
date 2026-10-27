@@ -84,7 +84,7 @@ def lire_pdf(contenu: bytes) -> tuple[str, int, bytes]:
 # à droite), puis chaque ligne est remise dans l'ordre de la lecture.
 
 CASES = re.compile(r" {2,}")  # deux espaces ou plus dans la page affichée : on passe à une autre case d'un tableau
-ATOMES = re.compile(r"[^\W\d_]+|\d+|.", re.S)  # mots, nombres, autres signes un par un
+ATOMES = re.compile(r"[^\W\d_]+|\d+|.", re.DOTALL)  # mots, nombres, autres signes un par un
 TEXTE_IA_MAX = 60_000  # caractères du texte donné à l'IA (20 pages d'un bilan chargé) ; le serveur vérifie tout
 
 
@@ -165,7 +165,7 @@ def texte_pour_ia(texte: str) -> str:
     peut pas être refermé par le document."""
     if not droite_a_gauche(texte):
         return ""
-    return re.sub(r"</?\s*document_text\s*>", "", texte, flags=re.I)[:TEXTE_IA_MAX]
+    return re.sub(r"</?\s*document_text\s*>", "", texte, flags=re.IGNORECASE)[:TEXTE_IA_MAX]
 
 
 def compact(s: str) -> str:

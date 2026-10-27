@@ -289,7 +289,7 @@ def test_models_are_compared_side_by_side_from_their_saved_listenings():
     resultats = [{"whisper": "small", "ecoutes": [ecoute(dit.replace("Acamol", "a comal"), [10.0, 45.0])]},
                  {"whisper": "ivrit-ai/whisper-large-v3-turbo-ct2", "ecoutes": [ecoute(dit, [20.0, 25.0])]}]
     md = ev.comparer(resultats, [MINI])
-    lignes = [x for x in md.splitlines() if x.startswith("| small") or x.startswith("| ivrit")]
+    lignes = [x for x in md.splitlines() if x.startswith(("| small", "| ivrit"))]
     assert len(lignes) == 4  # une ligne par modèle dans le tableau d'ensemble ET dans celui par scénario
     ensemble = {x.split("|")[1].strip(): x for x in lignes[:2]}
     assert "❌" in ensemble["small"] and "✅" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"]  # tour de 45 s

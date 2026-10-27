@@ -170,7 +170,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     # Il y attend chiffré (étape 14.3f2) : le worker ne le déchiffre qu'en mémoire, pour Whisper.
     if settings.audio_tmp_dir:
         os.makedirs(settings.audio_tmp_dir, exist_ok=True)
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".audio", dir=settings.audio_tmp_dir or None)
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".audio", dir=settings.audio_tmp_dir or None)  # noqa: SIM115 (gardé pour le worker)
     try:
         chiffre = FichierChiffre(tmp)
         size = 0

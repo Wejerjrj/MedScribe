@@ -3,6 +3,7 @@
 détecte chaque mauvais (on ne paie pas une éval qui se trompe). Faux serveur Claude : aucun coût."""
 
 import json
+from itertools import pairwise
 
 import pytest
 
@@ -115,7 +116,7 @@ def test_every_scenario_is_played_like_live_listening():
             assert len(ev.transcription(s)) >= 25000, s["id"]
         else:
             assert 150 <= tours[-1].seconde <= 600 and len(appels) >= 2, s["id"]  # 2 min 30 à 10 min
-        assert all(b.seconde - a.seconde >= ev.INTERVALLE_NOTES_S for a, b in zip(appels, appels[1:], strict=False)), s["id"]
+        assert all(b.seconde - a.seconde >= ev.INTERVALLE_NOTES_S for a, b in pairwise(appels)), s["id"]
         assert appels[0] == next(t for t in tours if t.longueur), s["id"]  # premier appel dès le premier texte
         assert not tours[-1].appel and tours[-1].longueur == len(ev.transcription(s)), s["id"]  # fin = « Terminer »
         assert all(t.seconde % ev.MORCEAU_S == 0 for t in tours), s["id"]

@@ -31,11 +31,11 @@ if __name__ == "__main__":
     os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
     os.environ["RATE_LIMIT_ENABLED"] = "false"
 
-from app import zikaron  # noqa: E402
-from app.config import FUSEAU, get_settings  # noqa: E402
-from app.database import Base, SessionLocal, engine  # noqa: E402
-from app.models import Consultation, Doctor, Patient  # noqa: E402
-from evals.jarvis_eval import (  # noqa: E402
+from app import zikaron
+from app.config import FUSEAU, get_settings
+from app.database import Base, SessionLocal, engine
+from app.models import Consultation, Doctor, Patient
+from evals.jarvis_eval import (
     ECRITURE_CACHE,
     IDENTIFIANT_INTERNE,
     LECTURE_CACHE,
@@ -45,7 +45,7 @@ from evals.jarvis_eval import (  # noqa: E402
     _ok,
     _outils,
 )
-from evals.run_eval import PRIX_PAR_MILLION  # noqa: E402
+from evals.run_eval import PRIX_PAR_MILLION
 
 HERE = Path(__file__).parent
 

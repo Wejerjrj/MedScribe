@@ -128,7 +128,7 @@ def test_booking_by_email_comes_from_the_doctor_box_and_never_keeps_the_code(cli
     assert "/rdv/annuler/" in COURRIELS_PARTIS[-1]
     with SessionLocal() as db:
         gardes = [c.texte for c in db.scalars(select(Courriel).where(Courriel.sens == "envoye"))]
-    assert len(gardes) == 2 and not any(re.search(r"\b\d{6}\b", g) or "/rdv/annuler/" in g and "•••" not in g
+    assert len(gardes) == 2 and not any(re.search(r"\b\d{6}\b", g) or ("/rdv/annuler/" in g and "•••" not in g)
                                         for g in gardes)
 
 

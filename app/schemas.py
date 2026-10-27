@@ -5,6 +5,7 @@ from typing import ClassVar, Literal
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
 from app import couleurs, telephones
+from app.config import FUSEAU
 from app.crypto import normaliser_email
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT, LANGUES
@@ -315,7 +316,8 @@ class PatientIn(BaseModel):
     @field_validator("date_naissance")
     @classmethod
     def _naissance_plausible(cls, v):
-        if v is not None and not date(1900, 1, 1) <= v <= date.today():
+        # « Aujourd'hui » en Israël, pas sur l'horloge du serveur (UTC) : un bébé né après minuit n'est pas dans le futur.
+        if v is not None and not date(1900, 1, 1) <= v <= datetime.now(FUSEAU).date():
             raise ValueError(t("serveur.naissance_invalide"))
         return v
 

@@ -17,7 +17,8 @@ import logging
 import threading
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
+from itertools import pairwise
 
 import numpy as np
 import redis
@@ -93,7 +94,7 @@ def _decoder_sans_perte(tete: bytes, octets: bytes, alertes: set[str]) -> np.nda
         log.warning("Audio illisible : décodage Cluster par Cluster.")
     bornes = sorted({0, *debuts_de_cluster(octets), len(octets)})
     morceaux = []
-    for a, b in zip(bornes, bornes[1:], strict=False):
+    for a, b in pairwise(bornes):
         try:
             morceaux.append(_decoder(tete + octets[a:b]))
         except Exception:
@@ -257,10 +258,9 @@ def _prendre_redis(cid: int, jeton: str, attendre: bool) -> bool | None:
 
 
 def _rendre_redis(cid: int, jeton: str) -> None:
-    try:  # seulement s'il est encore à nous (expiré puis repris par un autre : on n'y touche pas)
+    # Seulement s'il est encore à nous (expiré puis repris par un autre : on n'y touche pas). Redis absent : il expirera.
+    with suppress(redis.RedisError):
         redis_client.eval(_LIBERER, 1, cle_verrou(cid), jeton)
-    except redis.RedisError:
-        pass  # il expirera tout seul
 
 
 @contextmanager

@@ -315,7 +315,7 @@ def test_cost_accounts_for_cache_reads_and_writes(claude):
 
     res = run(scenarios=[PAR_ID["patient-inconnu"]])
     assert res["resume"]["tokens_cache_lu_par_message"] == 0  # le faux serveur ne renvoie pas de cache
-    prix_in, prix_out = je.PRIX_PAR_MILLION["claude-opus-5-5"]
+    prix_in, _prix_out = je.PRIX_PAR_MILLION["claude-opus-5-5"]
     assert (je.ECRITURE_CACHE, je.LECTURE_CACHE) == (1.25, 0.05) and prix_in == 4.0
     assert "Cache par message" in to_markdown(res)
 

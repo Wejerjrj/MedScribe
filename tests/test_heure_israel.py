@@ -5,7 +5,7 @@ date de l'en-tête) portaient la date d'hier. Même horloge pour l'agenda, Jarvi
 n'envoie pas son fuseau, et pour la date des tâches de l'export.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -33,7 +33,7 @@ def textes_pdf(client, auth, url, monkeypatch) -> str:
 
 
 def test_default_time_zone_is_israel():
-    assert FUSEAU == ZoneInfo("Asia/Jerusalem")
+    assert ZoneInfo("Asia/Jerusalem") == FUSEAU
     assert Doctor.__table__.c.fuseau.default.arg == "Asia/Jerusalem"
     assert DoctorOut.model_fields["fuseau"].default == "Asia/Jerusalem"
 
@@ -58,3 +58,24 @@ def test_paris_time_is_gone_from_the_application():
     app = Path(__file__).parent.parent / "app"
     assert not (app / "pays.py").exists()
     assert not sorted(f.name for f in app.rglob("*.py") if "Europe/Paris" in f.read_text(encoding="utf-8"))
+
+
+def test_a_baby_born_after_midnight_in_israel_is_not_born_in_the_future(monkeypatch):
+    """18.5e (trouvé par la règle DTZ de ruff) : la date de naissance était comparée à `date.today()` du serveur, en UTC.
+    Entre minuit et 2 ou 3 h en Israël, le serveur est encore la veille : un bébé né la nuit était refusé."""
+    import pytest
+    from pydantic import ValidationError
+
+    from app import schemas
+
+    nuit = datetime(2027, 1, 1, 22, 30, tzinfo=UTC)  # 2/1 à 0 h 30 à Tel-Aviv, encore le 1/1 en UTC
+
+    class Nuit(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return nuit.astimezone(tz) if tz else nuit.replace(tzinfo=None)
+
+    monkeypatch.setattr(schemas, "datetime", Nuit)
+    assert schemas.PatientIn(nom="Levi", prenom="Noa", date_naissance=date(2027, 1, 2)).date_naissance == date(2027, 1, 2)
+    with pytest.raises(ValidationError):
+        schemas.PatientIn(nom="Levi", prenom="Noa", date_naissance=date(2027, 1, 3))

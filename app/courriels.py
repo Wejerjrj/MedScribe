@@ -176,9 +176,9 @@ def _lien_sur(href: str) -> str | None:
 class _Texte(HTMLParser):
     """HTML → texte. Rien n'est exécuté ni chargé : scripts, styles et en-tête ignorés, images oubliées ; un lien
     devient « texte (adresse) » s'il mène vers une page web ou une adresse e-mail, son seul texte sinon."""
-    IGNORES = {"script", "style", "head", "title", "template", "noscript", "svg", "math", "object", "iframe"}
-    BLOCS = {"address", "article", "blockquote", "br", "div", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header",
-             "hr", "li", "ol", "p", "pre", "section", "table", "td", "th", "tr", "ul"}
+    IGNORES = frozenset({"script", "style", "head", "title", "template", "noscript", "svg", "math", "object", "iframe"})
+    BLOCS = frozenset({"address", "article", "blockquote", "br", "div", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
+                       "header", "hr", "li", "ol", "p", "pre", "section", "table", "td", "th", "tr", "ul"})
 
     def __init__(self):
         super().__init__(convert_charrefs=True)

@@ -146,7 +146,7 @@ def _texte_cherche(c: Consultation) -> str:
     return _norm(" ".join(str(p) for p in parties))
 
 
-def _lire_date(valeur: str) -> date | None | str:
+def _lire_date(valeur: str) -> date | str | None:
     """« AAAA-MM-JJ » → date ; vide → None ; sinon le message d'erreur."""
     if not valeur.strip():
         return None

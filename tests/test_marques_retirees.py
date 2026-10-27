@@ -6,6 +6,8 @@ même dose et attend l'accord du médecin. Liste tirée du même registre (fiche
 Choix recommandé, fait pendant la nuit du 20 au 21/10 (à confirmer par le propriétaire).
 """
 
+from pathlib import Path
+
 import pytest
 
 from app.data import maj_israel
@@ -54,7 +56,7 @@ def test_too_short_retired_list_is_refused():
 
 
 def test_shipped_retired_list_is_generated_from_the_registry():
-    entete = open(medicaments.FICHIER_RETIRES, encoding="utf-8").read(1000)
+    entete = Path(medicaments.FICHIER_RETIRES).read_text(encoding="utf-8")[:1000]
     assert entete.startswith("# Source : registre") and "fiches annulées" in entete and "ne pas modifier" in entete
     assert not medicaments.ETRANGERES["Israël"].index  # jamais proposée par l'autocomplétion
 

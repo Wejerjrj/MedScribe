@@ -1081,5 +1081,7 @@
   "rdvpub.trop_tard": "It is too late to cancel online: please contact the practice.",
   "rdvpub.trop_tard_tel": "It is too late to cancel online: please call the practice on {telephone}.",
   "rdv.en_ligne": "online",
+  "rdv.nouveau": "New",
+  "rdv.nouveaux_titre": "Booked online since you last opened the calendar ({n})",
   "rdv.en_ligne_aide": "Booked by the patient on your online booking page (identity not verified: only the phone number is)."
 }

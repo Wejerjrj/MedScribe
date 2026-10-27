@@ -22,15 +22,9 @@ function texteAlerteCourriel(a) {
   return null;
 }
 
-// Pastille du menu : nombre d'e-mails non lus (cachée à zéro). Un confort : une erreur ne dérange pas.
+// Pastille du menu : nombre d'e-mails non lus.
 async function majPastilleMessagerie() {
-  const pastille = document.getElementById("pastille-messagerie");
-  if (!pastille) return;
-  try {
-    const n = (await api("/messagerie?dossier=non_lus&limite=1")).compteurs.non_lus;
-    pastille.textContent = n > 99 ? "99+" : String(n);
-    pastille.hidden = n === 0;
-  } catch { /* rien */ }
+  await majPastille("pastille-messagerie", async () => (await api("/messagerie?dossier=non_lus&limite=1")).compteurs.non_lus);
 }
 
 // « De : Nom (adresse) » : le nom suit son propre sens d'écriture, l'adresse reste de gauche à droite, même dans une

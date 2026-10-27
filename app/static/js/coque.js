@@ -30,7 +30,8 @@ function renderShell() {
         h("button", { class: "btn side-new", onclick: () => { location.hash = "#/new"; } }, tr("menu.nouveau_patient")),
         // Agenda du mois (étape 9.3) : une petite icône, en évidence quand la page est ouverte (markActive).
         h("button", { class: "side-agenda", id: "lien-agenda", type: "button", "aria-label": tr("menu.agenda"),
-          title: tr("menu.agenda"), onclick: () => { location.hash = "#/agenda"; } }, "📅"),
+          title: tr("menu.agenda"), onclick: () => { location.hash = "#/agenda"; } },
+        "📅", h("span", { class: "pastille", id: "pastille-agenda", hidden: true })),
         // Messagerie (étape 16.5d) : la boîte MedScribe du médecin, avec le nombre d'e-mails non lus.
         h("button", { class: "side-agenda side-messagerie", id: "lien-messagerie", type: "button",
           "aria-label": tr("messagerie.menu"), title: tr("messagerie.menu"), onclick: () => { location.hash = "#/messagerie"; } },
@@ -187,6 +188,19 @@ async function route() {
   main.replaceChildren(...stage.childNodes);
   markActive();
   majPastilleMessagerie();
+  majPastilleAgenda();
+}
+
+// Pastille d'une icône du menu (messagerie 16.5d, agenda 19.5) : un nombre, cachée à zéro, « 99+ » au-delà.
+// Un confort : une erreur ne dérange pas.
+async function majPastille(id, compter) {
+  const pastille = document.getElementById(id);
+  if (!pastille) return;
+  try {
+    const n = await compter();
+    pastille.textContent = n > 99 ? "99+" : String(n);
+    pastille.hidden = n === 0;
+  } catch { /* rien */ }
 }
 window.addEventListener("hashchange", route);
 

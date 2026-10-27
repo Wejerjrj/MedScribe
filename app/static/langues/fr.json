@@ -1081,5 +1081,7 @@
   "rdvpub.trop_tard": "Il est trop tard pour annuler en ligne : contactez le cabinet.",
   "rdvpub.trop_tard_tel": "Il est trop tard pour annuler en ligne : appelez le cabinet au {telephone}.",
   "rdv.en_ligne": "en ligne",
+  "rdv.nouveau": "Nouveau",
+  "rdv.nouveaux_titre": "Pris en ligne depuis votre dernière visite de l'agenda ({n})",
   "rdv.en_ligne_aide": "Pris par le patient sur votre page de rendez-vous en ligne (identité non vérifiée : seul son numéro l'est)."
 }

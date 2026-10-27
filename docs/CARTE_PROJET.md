@@ -59,6 +59,9 @@ Ce que fait l'application, et où :
   Envoi au patient expliqué (19.3) : `liens.obstacle` (pas validée, pas d'adresse, pas d'accord, pas de ת״ז, pas de
   boîte MedScribe) sert à l'envoi ET à `GET /api/consultations/{id}/envoi-possible` ; l'écran grise le bouton et écrit
   la raison (`envoiAuPatient`).
+  Rendez-vous pris en ligne pas encore vus (19.5) : colonne `rendez_vous.vu_le` ; `GET /api/rdv/nouveaux` (nombre +
+  les 20 plus proches) et `POST /api/rdv/nouveaux/vus` ; pastille `#pastille-agenda` (`majPastilleAgenda`, même
+  `majPastille` que la messagerie) ; l'agenda les montre en tête (« Nouveau ») puis les marque vus.
   **Écoute en direct** (étape 13.1b, `app/flux.py`, tables `flux_audio` / `paquets_audio`) : consultation créée au
   clic « Démarrer » (`POST .../consultations/direct`, consentement vérifié là), paquets WebM de ~30 s
   (`/direct/paquets`, segment + numéro, renvoi ignoré), `/direct/fin` → brouillon par `extract_from_text` comme

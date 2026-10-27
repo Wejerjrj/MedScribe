@@ -13,6 +13,11 @@ const rangDansSemaine = (d) => (d.getDay() - premierJourSemaine() + 7) % 7;
 // « Lundi 19 octobre » (sans « Aujourd'hui » : dans le calendrier, c'est la date qui compte).
 const libelleCase = (d) => majuscule(d.toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long" }));
 
+// Étape 19.5 : pastille de l'agenda = rendez-vous pris en ligne, à venir, pas encore vus.
+async function majPastilleAgenda() {
+  await majPastille("pastille-agenda", async () => (await api(avecFuseau("/rdv/nouveaux"))).nombre);
+}
+
 async function viewAgenda(main) {
   const [, , moisTexte, jourTexte] = location.hash.split("/");
   const auj = cleJour(new Date());
@@ -23,7 +28,8 @@ async function viewAgenda(main) {
   const debut = new Date(an, mois - 1, 1 - rangDansSemaine(premier));
   const dernier = new Date(an, mois, 0);
   const fin = new Date(an, mois - 1, dernier.getDate() + 6 - rangDansSemaine(dernier));
-  const rdvs = await api(avecFuseau(`/rdv?debut=${cleJour(debut)}&fin=${cleJour(fin)}`));
+  const [rdvs, nouveaux] = await Promise.all([api(avecFuseau(`/rdv?debut=${cleJour(debut)}&fin=${cleJour(fin)}`)),
+    api(avecFuseau("/rdv/nouveaux"))]);
   const parJour = {};
   for (const r of rdvs) (parJour[jourDe(r.debut)] = parJour[jourDe(r.debut)] || []).push(r);
 
@@ -65,14 +71,25 @@ async function viewAgenda(main) {
       onclick: () => { if (r.patient_id) location.hash = "#/p/" + r.patient_id; else fenetreRdv(r); } },
       h("strong", {}, isoler(r.patient)), h("span", {}, r.motif ? isoler(r.motif) : tr("accueil.sans_motif")),
       r.patient_id == null ? h("span", { class: "badge" }, tr("rdv.nouveau_patient")) : null,
-      r.en_ligne ? h("span", { class: "badge en-ligne", title: tr("rdv.en_ligne_aide") }, "🌐 " + tr("rdv.en_ligne")) : null),
+      r.en_ligne ? h("span", { class: "badge en-ligne", title: tr("rdv.en_ligne_aide") }, "🌐 " + tr("rdv.en_ligne")) : null,
+      r.nouveau ? h("span", { class: "badge nouveau" }, tr("rdv.nouveau")) : null),
     h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(r) }, tr("commun.modifier")));
+
+  // 19.5 : les rendez-vous pris en ligne pas encore vus, en tête (même s'ils tombent un autre mois), puis marqués vus.
+  const bandeauNouveaux = nouveaux.rendez_vous.length ? h("section", { class: "panel nouveaux-rdv", role: "status" },
+    h("h3", {}, "🌐 " + tr("rdv.nouveaux_titre", { n: nouveaux.nombre })),
+    h("ul", {}, nouveaux.rendez_vous.map((r) => h("li", {},
+      h("button", { class: "lien", type: "button", onclick: () => aller(jourDe(r.debut).slice(0, 7), jourDe(r.debut)) },
+        h("span", { class: "badge nouveau" }, tr("rdv.nouveau")), " ", libelleJour(jourDe(r.debut)), " · ",
+        heureDe(r.debut), " · ", isoler(r.patient)))))) : null;
+  if (nouveaux.nombre) api("/rdv/nouveaux/vus", { method: "POST" }).then(majPastilleAgenda).catch(() => {});
 
   main.append(
     enTete(tr("agenda.titre"), null,
       h("button", { class: "btn ghost small", type: "button", onclick: () => aller(cleJour(new Date()).slice(0, 7), auj) },
         libelleJour(auj)),
       h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: choisi }) }, tr("accueil.ajouter_rdv"))),
+    ...[bandeauNouveaux].filter(Boolean), // append() écrirait « null »
     h("section", { class: "panel calendrier" },
       h("div", { class: "cal-tete" },
         // ‹ et › se retournent d'eux-mêmes en hébreu et en arabe (caractères « miroir ») : « précédent » pointe vers la droite.

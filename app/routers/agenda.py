@@ -10,12 +10,12 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app import audit, courriels_patients, telephones
 from app.config import FUSEAU
-from app.database import en_utc, get_db
+from app.database import en_utc, get_db, pour_requete
 from app.i18n import ErreurApi
 from app.models import Doctor, Patient, RendezVous
 from app.routers.patients import get_patient_or_404
@@ -62,7 +62,8 @@ def rdv_out(r: RendezVous, fuseau: ZoneInfo = FUSEAU) -> RdvOut:
     return RdvOut(id=r.id, debut=debut, fin=debut + timedelta(minutes=r.duree_minutes), duree_minutes=r.duree_minutes,
                   patient_id=r.patient_id, patient=nom, motif=r.motif, en_ligne=r.source == "en_ligne",
                   contact_telephone=telephones.affiche(r.contact_telephone), contact_telephone_e164=r.contact_telephone,
-                  contact_telephone_infos=telephones.decrire(r.contact_telephone), contact_email=r.contact_email)
+                  contact_telephone_infos=telephones.decrire(r.contact_telephone), contact_email=r.contact_email,
+                  nouveau=r.source == "en_ligne" and r.vu_le is None)
 
 
 def _visibles(doctor_id: int):
@@ -150,6 +151,37 @@ def rdv_a_venir(db: Session, doctor_id: int, patient_id: int, fuseau: ZoneInfo, 
     proches = db.scalars(_visibles(doctor_id).where(RendezVous.patient_id == patient_id, RendezVous.debut >= now - DUREE_MAX)
                          .order_by(RendezVous.debut).limit(limite + 10))  # marge pour ceux déjà terminés, écartés ici
     return [r for r in proches if en_utc(r.debut) + timedelta(minutes=r.duree_minutes) > now][:limite]
+
+
+def _nouveaux(db: Session, doctor: Doctor):
+    """Rendez-vous pris en ligne, à venir, pas encore vus (19.5) ; ceux d'un patient archivé restent masqués."""
+    return _visibles(doctor.id).where(RendezVous.source == "en_ligne", RendezVous.vu_le.is_(None),
+                                      RendezVous.debut >= pour_requete(db, maintenant(UTC)))
+
+
+NOUVEAUX_LISTES = 20
+
+
+@router.get("/nouveaux")
+def nouveaux(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
+             doctor: Doctor = Depends(current_doctor)):
+    """Pastille de l'agenda (19.5) : nombre de rendez-vous pris en ligne que le médecin n'a pas encore vus, et les
+    plus proches (l'agenda les montre en tête, même s'ils tombent un autre mois)."""
+    nombre = db.scalar(select(func.count()).select_from(_nouveaux(db, doctor).subquery())) or 0
+    proches = db.scalars(_nouveaux(db, doctor).order_by(RendezVous.debut).limit(NOUVEAUX_LISTES))
+    return {"nombre": nombre, "rendez_vous": [rdv_out(r, fuseau) for r in proches]}
+
+
+@router.post("/nouveaux/vus")
+def marquer_vus(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """L'agenda ouvert les a montrés (« Nouveau ») : ils sont vus."""
+    vus = list(db.scalars(_nouveaux(db, doctor)))
+    for r in vus:
+        r.vu_le = datetime.now(UTC)
+    if vus:
+        audit.log(db, doctor.id, "rdv_en_ligne_vus", "agenda", doctor.id)
+        db.commit()
+    return {"nombre": 0}
 
 
 @router.get("/patient/{patient_id}", response_model=list[RdvOut])

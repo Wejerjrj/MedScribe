@@ -565,7 +565,7 @@ class RdvIn(BaseModel):
 
 class RdvOut(BaseModel):
     id: int
-    debut: datetime  # heure de Paris, avec le décalage (+01:00 / +02:00)
+    debut: datetime  # dans le fuseau du médecin, avec le décalage (+02:00 / +03:00 en Israël)
     fin: datetime
     duree_minutes: int
     patient_id: int | None
@@ -577,6 +577,7 @@ class RdvOut(BaseModel):
     contact_telephone_e164: str | None = None
     contact_telephone_infos: dict | None = None  # pour pré-remplir le dossier (même forme que PatientOut)
     contact_email: str | None = None
+    nouveau: bool = False  # en ligne et pas encore vu par le médecin (19.5)
 
 
 class ProchainsOut(BaseModel):

@@ -268,7 +268,7 @@ class RendezVous(Base):
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
     nom_libre: Mapped[str | None] = mapped_column(EncryptedText)  # « M. Leroy (nouveau patient) »
-    # Toujours en UTC (SQLite ne garde pas le fuseau) ; affiché en heure de Paris par routers/agenda.py.
+    # Toujours en UTC (SQLite ne garde pas le fuseau) ; affiché dans le fuseau du médecin par routers/agenda.py.
     debut: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     duree_minutes: Mapped[int] = mapped_column(default=20)
     motif: Mapped[str | None] = mapped_column(EncryptedText)
@@ -281,6 +281,8 @@ class RendezVous(Base):
     contact_telephone: Mapped[str | None] = mapped_column(EncryptedText)
     contact_email: Mapped[str | None] = mapped_column(EncryptedText)
     annulation_empreinte: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Rendez-vous en ligne vu par le médecin (19.5) : vide = il allume la pastille de l'agenda tant qu'il est à venir.
+    vu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     patient: Mapped[Patient | None] = relationship(back_populates="rendez_vous")
 

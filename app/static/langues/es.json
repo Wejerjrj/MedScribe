@@ -1081,5 +1081,7 @@
   "rdvpub.trop_tard": "Es demasiado tarde para cancelar en línea: contacte con la consulta.",
   "rdvpub.trop_tard_tel": "Es demasiado tarde para cancelar en línea: llame a la consulta al {telephone}.",
   "rdv.en_ligne": "en línea",
+  "rdv.nouveau": "Nuevo",
+  "rdv.nouveaux_titre": "Reservadas en línea desde su última visita a la agenda ({n})",
   "rdv.en_ligne_aide": "Reservada por el paciente en su página de citas en línea (identidad no verificada: solo el teléfono)."
 }

@@ -152,7 +152,8 @@ numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
   pas d'accord, pas de ת״ז, pas de boîte MedScribe) ; une seule règle (`liens.obstacle`) pour l'écran et l'envoi.
 - [x] **19.4 « Supprimer » rangé dans un menu « ⋯ »** sur la fiche 🤖 Sonnet (fait) : « Supprimer le dossier » dans un
   menu « ⋯ » (élément natif, clavier et lecteur d'écran) ; garde-fou : toute variable CSS utilisée est définie.
-- [ ] **19.5 Pastille des rendez-vous pris en ligne** 🤖 Sonnet (comme celle de la messagerie).
+- [x] **19.5 Pastille des rendez-vous pris en ligne** 🤖 Sonnet (fait) : nombre sur l'icône de l'agenda (en ligne, à venir,
+  pas vus) ; l'agenda les montre en tête avec « Nouveau » puis les marque vus ; colonne `vu_le` (migration testée).
 - [ ] **19.6 Accueil calme** 🤖 Sonnet : tâches groupées (en retard / aujourd'hui / plus tard), repliées au-delà de 5.
 - [ ] **19.7 Export du cabinet en arrière-plan** 🤖 Opus : fabriqué par le worker, progression, lien chiffré.
 

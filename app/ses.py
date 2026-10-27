@@ -18,6 +18,7 @@ from app.config import get_settings
 
 ALGORITHME = "AWS4-HMAC-SHA256"
 SERVICE = "ses"
+VIDE = hashlib.sha256(b"").hexdigest()  # empreinte d'une demande sans contenu (S3 l'exige en en-tête signé)
 DELAI = 10  # secondes : au-delà, l'envoi est noté en échec (le médecin le voit et peut renvoyer)
 
 

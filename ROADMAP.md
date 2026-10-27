@@ -64,9 +64,10 @@ Texte mot pour mot : `ROADMAP_archive.md`, « Nuits du 26 et du 27/10 » (messag
 ## Phase 16 — demandes du 26/10/2026 (faite sauf 16.5h ; détail mot pour mot : `ROADMAP_archive.md`)
 Messagerie du médecin (adresse MedScribe), envois aux patients (PDF par lien sécurisé), Jarvis qui lit la boîte, page
 publique de prise de rendez-vous : tout tourne **en simulation** tant qu'aucun fournisseur n'est branché.
-- [ ] **16.5h Adaptateur du fournisseur choisi** 🤖 Opus (après ✋ ton choix du fournisseur) : traduire sa notification
-  en `CourrielEntrant` (SES : vérifier la signature SNS d'AWS, lire l'e-mail dans S3 puis l'y effacer) ; essai réel avec
-  ton domaine (MX, SPF, DKIM, DMARC) ; régler `COURRIEL_ENVOI=ses`.
+- [x] **16.5h Adaptateur du fournisseur** 🤖 Opus (fait la nuit du 28/10, fournisseur **Amazon SES à Tel-Aviv** = ma
+  recommandation) : `app/ses_reception.py`, `COURRIEL_BACKEND=ses` ; notification SNS vérifiée (certificat d'AWS seulement,
+  notre rubrique, âge), e-mail relu dans notre seau S3 puis effacé, 58 tests (faux AWS, vrai RSA ; signature S3 = exemple
+  officiel d'AWS). ✋ Reste à toi : domaine + compte AWS + essai réel, pas à pas dans **`docs/messagerie_ses_fr.md`**.
 - ✋ **Mode (b), Gmail / Outlook du médecin trié par Jarvis** : bloqué jusqu'à l'avis de l'avocat. Messagerie entre médecins : plus tard.
 
 ## 🆕 Phase 17 — demandes du 27/10/2026 (au réveil ; à faire une par une, avec ton accord)

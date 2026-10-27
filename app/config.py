@@ -64,9 +64,14 @@ class Settings(BaseSettings):
 
     # Boîte MedScribe du médecin (étape 16.5c, app/courriels.py, docs/etude_messagerie.md). « simulation » : rien n'arrive
     # de l'extérieur (point d'entrée fermé) ; « webhook » : le fournisseur (ou son adaptateur) envoie chaque e-mail reçu,
-    # signé avec COURRIEL_SECRET (HMAC-SHA256 + horodatage).
-    courriel_backend: Literal["simulation", "webhook"] = "simulation"
+    # signé avec COURRIEL_SECRET (HMAC-SHA256 + horodatage) ; « ses » (16.5h, app/ses_reception.py) : Amazon SES range
+    # chaque e-mail dans le seau S3 `ses_seau` et prévient par une notification SNS signée par AWS (rubrique
+    # `ses_sns_rubrique`) ; mêmes clés d'accès que l'envoi, région `ses_region`, `ses_prefixe` = début des noms d'objets.
+    courriel_backend: Literal["simulation", "webhook", "ses"] = "simulation"
     courriel_secret: str | None = None
+    ses_sns_rubrique: str | None = Field(default=None, pattern=r"^arn:aws:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]{1,256}$")
+    ses_seau: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")  # sans point (HTTPS)
+    ses_prefixe: str = Field(default="", pattern=r"^([A-Za-z0-9_-]+/)*$", max_length=200)
     messagerie_domaine: str = "messagerie.medscribe.local"  # sous-domaine des adresses des médecins (MX chez le fournisseur)
     # Notifications sur les appareils du médecin (étape 18.7g, app/push.py). Vide : coupées. Clé privée P-256 en
     # base64url (32 octets) : `python -m app.push` en tire une. Contact donné aux services de notification (RFC 8292).
@@ -201,6 +206,13 @@ class Settings(BaseSettings):
     def _secret_courriel(self):
         if self.courriel_backend == "webhook" and len(self.courriel_secret or "") < 32:
             raise ValueError("COURRIEL_SECRET : 32 caractères au moins quand COURRIEL_BACKEND=webhook.")
+        if self.courriel_backend == "ses":
+            if not (self.ses_access_key_id and self.ses_secret_access_key):
+                raise ValueError("SES_ACCESS_KEY_ID et SES_SECRET_ACCESS_KEY sont requis quand COURRIEL_BACKEND=ses.")
+            if not self.ses_sns_rubrique:
+                raise ValueError("SES_SNS_RUBRIQUE est requis quand COURRIEL_BACKEND=ses.")
+            if not self.ses_seau:
+                raise ValueError("SES_SEAU est requis quand COURRIEL_BACKEND=ses.")
         if self.courriel_envoi == "smtp" and not self.smtp_host:
             raise ValueError("SMTP_HOST est requis quand COURRIEL_ENVOI=smtp.")
         if self.courriel_envoi == "ses" and not (self.ses_access_key_id and self.ses_secret_access_key):

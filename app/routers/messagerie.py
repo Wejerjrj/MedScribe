@@ -6,6 +6,7 @@ Un e-mail d'un autre médecin, d'un patient archivé ou inexistant donne le mêm
 journalisé (sans contenu) ; ouvrir une pièce jointe aussi. Les pièces sont servies en téléchargement (`attachment`,
 `nosniff`) avec le type établi à la réception d'après le contenu."""
 
+import json
 import logging
 import re
 from datetime import UTC, datetime
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
-from app import audit, courriels, documents, fichiers, push
+from app import audit, courriels, documents, fichiers, push, ses_reception
 from app.config import get_settings
 from app.database import SessionLocal, get_db
 from app.i18n import ErreurApi
@@ -259,12 +260,72 @@ def _traiter(entrant: courriels.CourrielEntrant) -> dict:
     return {"livres": r.livres, "doublons": r.doublons, "refus": r.refus}
 
 
+SNS_MAX = 300 * 1024  # SNS plafonne ses messages à 256 Ko
+
+
+def _traiter_ses(message: dict) -> dict:
+    """Notification SNS DÉJÀ vérifiée (signature, rubrique, âge). Bloquant (AWS, base) : à lancer hors de la boucle."""
+    genre = message["Type"]
+    if genre == "SubscriptionConfirmation":
+        ses_reception.confirmer_abonnement(message)
+        return {"abonnement": "confirme"}
+    if genre != "Notification":
+        log.warning("Abonnement SNS annulé côté AWS : les e-mails n'arriveront plus.")
+        return {}
+    notif = ses_reception.lire_notification(message["Message"])
+    if notif is None:
+        return {"ignore": True}
+    try:
+        brut = ses_reception.lire_objet(notif.cle)
+    except ses_reception.ObjetAbsent:  # déjà traité puis effacé (AWS renvoie parfois la même notification)
+        return {"livres": 0, "doublons": 0, "refus": [], "absent": True}
+    except ses_reception.ObjetTropGros:
+        ses_reception.effacer_objet(notif.cle)
+        return {"livres": 0, "doublons": 0, "refus": ["trop_gros"]}
+    entrant = ses_reception.courriel_depuis_mime(notif, brut)
+    resultat = _traiter(entrant) if entrant is not None else {"livres": 0, "doublons": 0, "refus": ["illisible"]}
+    ses_reception.effacer_objet(notif.cle)  # l'e-mail est chez nous (ou refusé) : plus rien à garder chez AWS
+    return resultat
+
+
+async def _entrant_ses(request: Request) -> dict:
+    corps = bytearray()
+    async for morceau in request.stream():  # SNS envoie du JSON déclaré « text/plain »
+        corps += morceau
+        if len(corps) > SNS_MAX:
+            raise ErreurApi(413, "serveur.courriel_trop_gros")
+    try:
+        message = json.loads(bytes(corps))
+    except ValueError:
+        raise ErreurApi(400, "serveur.courriel_illisible") from None
+    if not isinstance(message, dict):
+        raise ErreurApi(400, "serveur.courriel_illisible")
+
+    def traiter() -> dict:
+        ses_reception.verifier_sns(message)
+        return _traiter_ses(message)
+
+    try:
+        return await run_in_threadpool(traiter)
+    except ses_reception.SnsInvalide as e:
+        log.warning("Notification SNS refusée (%s).", e)
+        raise ErreurApi(401, "serveur.signature_invalide") from None
+    except ses_reception.NotificationRefusee as e:
+        log.warning("Notification SES refusée (%s).", e)
+        raise ErreurApi(400, "serveur.courriel_illisible") from None
+    except ses_reception.AwsIndisponible as e:
+        log.warning("AWS indisponible : %s", e)
+        raise HTTPException(502) from None  # AWS réessaiera ; l'e-mail reste dans le seau
+
+
 @router.post("/courriels/entrant", include_in_schema=False, dependencies=[Depends(entrant_limiter)])
 async def courriel_entrant(request: Request):
     """Notification du fournisseur : refusée sans signature valable (401), trop grosse (413) ou illisible (400).
     Un e-mail refusé par les contrôles répond quand même 200 (sinon le fournisseur le renverrait sans fin).
-    En simulation, cette adresse n'existe pas (404)."""
+    En simulation, cette adresse n'existe pas (404). Mode « ses » (16.5h) : notification SNS signée par AWS."""
     s = get_settings()
+    if s.courriel_backend == "ses":
+        return await _entrant_ses(request)
     if s.courriel_backend != "webhook" or not s.courriel_secret:
         raise HTTPException(404)
     limite = s.courriel_max_mb * 1024 * 1024

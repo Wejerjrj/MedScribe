@@ -132,7 +132,7 @@ Ce que fait l'application, et où :
 - **Boîte MedScribe du médecin** (16.5, `app/courriels.py`, `routers/messagerie.py`, tables `adresses_messagerie`,
   `courriels`, `pieces_jointes_courriel`) : adresse `alias@MESSAGERIE_DOMAINE` choisie dans Réglages (jamais redonnée à un
   autre médecin) ; `courriels.recevoir` = SEUL point d'entrée d'un e-mail (contrôles : docstring du module) ; point
-  d'entrée HTTP `/api/courriels/entrant` signé, fermé en simulation ; purge nocturne `purger_courriels`. E-mail du patient
+  d'entrée HTTP `/api/courriels/entrant` signé (HMAC, ou notification SNS d'Amazon SES : `app/ses_reception.py`, 16.5h, guide `docs/messagerie_ses_fr.md`), fermé en simulation ; purge nocturne `purger_courriels`. E-mail du patient
   + empreinte : 16.5b (`patients_par_email`). Étude : `docs/etude_messagerie.md`.
   Écran « Messagerie » (16.5d, `viewMessagerie` / `afficherCourriel` dans `js/messagerie.js`, route `#/messagerie/<dossier>/<id>`,
   pastille du menu `majPastilleMessagerie`) : `GET /api/messagerie` (dossiers recus / non_lus / patients / inconnus /

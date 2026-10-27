@@ -128,12 +128,13 @@ stroke='white' stroke-width='1.6' stroke-linejoin='round'/></svg>"); }
     .v-onde { position: fixed; z-index: 2147483646; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
       border: 3px solid #16a34a; pointer-events: none; animation: v-onde .5s ease-out forwards; }
     @keyframes v-onde { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
-    #v-sous-titre { position: fixed; z-index: 2147483645; top: 16px; left: 50%; transform: translate(-50%, -8px);
-      max-width: 62%; padding: 12px 26px; border-radius: 999px; direction: rtl; text-align: center;
-      font: 600 25px/1.35 "Segoe UI", system-ui, sans-serif; color: #fff; background: rgba(13, 84, 50, .93);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, .18); opacity: 0; transition: opacity .35s, transform .35s;
+    #v-sous-titre { position: fixed; z-index: 2147483645; bottom: 16px; left: 50%; transform: translate(-50%, 8px);
+      width: max-content; max-width: 78vw; padding: 11px 26px; border-radius: 999px; direction: rtl; text-align: center;
+      font: 600 24px/1.35 "Segoe UI", system-ui, sans-serif; color: #fff; background: rgba(13, 84, 50, .94);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .2); opacity: 0; transition: opacity .35s, transform .35s, bottom .35s;
       pointer-events: none; }
     #v-sous-titre.visible { opacity: 1; transform: translate(-50%, 0); }
+    #v-sous-titre.visible.cache { opacity: 0; }
     #v-carte { position: fixed; inset: 0; z-index: 2147483644; display: grid; place-items: center; direction: rtl;
       background: radial-gradient(circle at 30% 20%, #e9fbef, #c9f0d6 45%, #9fe0b6); color: #0d3d24;
       opacity: 0; transition: opacity .6s; pointer-events: none; text-align: center; font-family: "Segoe UI", system-ui; }
@@ -144,8 +145,19 @@ stroke='white' stroke-width='1.6' stroke-linejoin='round'/></svg>"); }
     #v-carte .points { display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); gap: 18px 40px; margin-top: 34px;
       font: 600 27px/1.4 "Segoe UI", system-ui; text-align: start; }
     #v-carte .points span::before { content: "✓  "; color: #16a34a; }
+    #v-carte .agents { display: grid; grid-template-columns: repeat(3, 330px); gap: 22px; margin-top: 36px; }
+    #v-carte .agent { padding: 22px 20px; border-radius: 20px; background: rgba(255, 255, 255, .78); text-align: center;
+      box-shadow: 0 12px 30px rgba(13, 84, 50, .12); opacity: 0; animation: v-agent .5s ease-out forwards; }
+    #v-carte .agent.jarvis { background: #0f5132; color: #fff; }
+    #v-carte .agent .icone { font-size: 44px; line-height: 1; }
+    #v-carte .agent b { display: block; margin-top: 10px; font: 700 26px/1.3 "Segoe UI", system-ui; }
+    #v-carte .agent span { display: block; margin-top: 6px; font: 400 20px/1.4 "Segoe UI", system-ui; }
+    @keyframes v-agent { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    #v-carte .agent:nth-child(2) { animation-delay: .35s; } #v-carte .agent:nth-child(3) { animation-delay: .7s; }
+    #v-carte .agent:nth-child(4) { animation-delay: 1.05s; } #v-carte .agent:nth-child(5) { animation-delay: 1.4s; }
+    #v-carte .agent:nth-child(6) { animation-delay: 1.9s; }
     #v-pdf { position: fixed; inset: 0; z-index: 2147483643; display: flex; align-items: center; justify-content: center;
-      gap: 28px; padding-top: 96px; background: rgba(233, 246, 238, .97); opacity: 0; transition: opacity .45s;
+      gap: 28px; padding-bottom: 92px; background: rgba(233, 246, 238, .97); opacity: 0; transition: opacity .45s;
       pointer-events: none; }
     #v-pdf.visible { opacity: 1; }
     #v-pdf figure { margin: 0; text-align: center; font: 600 22px "Segoe UI", system-ui; color: #0d3d24; direction: rtl; }
@@ -170,6 +182,14 @@ stroke='white' stroke-width='1.6' stroke-linejoin='round'/></svg>"); }
       o.style.top = e.clientY + "px"; document.body.append(o); setTimeout(() => o.remove(), 600);
     }, true);
     document.addEventListener("mouseup", () => document.getElementById("v-curseur").classList.remove("clic"), true);
+    // La barre de boutons collée en bas de la consultation (« אישור », PDF) reste visible : le sous-titre se pose
+    // juste au-dessus d'elle quand elle est à l'écran.
+    setInterval(() => {
+      const barre = [...document.querySelectorAll(".barre-actions")].find((b) => b.getClientRects().length);
+      const haut = barre ? barre.getBoundingClientRect().top : innerHeight;
+      const bas = haut < innerHeight - 4 ? innerHeight - haut + 12 : 16;
+      document.getElementById("v-sous-titre").style.bottom = bas + "px";
+    }, 250);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", poser); else poser();
   window.vSousTitre = (texte) => {
@@ -177,6 +197,8 @@ stroke='white' stroke-width='1.6' stroke-linejoin='round'/></svg>"); }
     if (!texte) { s.classList.remove("visible"); return; }
     s.textContent = texte; s.classList.add("visible");
   };
+  // Un clic tout en bas (bouton « אישור », champ de Jarvis) : le sous-titre s'efface un instant pour ne rien cacher.
+  window.vSousTitreCache = (cache) => document.getElementById("v-sous-titre").classList.toggle("cache", cache);
   window.vCarte = (html) => {
     const c = document.getElementById("v-carte");
     if (html) { c.innerHTML = html; c.classList.add("visible"); } else c.classList.remove("visible");
@@ -337,9 +359,14 @@ class Tournage:
 
     def cliquer(self, cible, apres: int = 600) -> None:
         x, y = self.viser(cible)
+        en_bas = y > HAUTEUR - 130  # zone du sous-titre : il s'efface le temps du geste
+        if en_bas:
+            self.page.evaluate("window.vSousTitreCache(true)")
         self.pause(180)
         self.page.mouse.click(x, y)
         self.pause(apres)
+        if en_bas:
+            self.page.evaluate("window.vSousTitreCache(false)")
 
     def taper(self, cible, texte: str, delai: int = 55) -> None:
         self.cliquer(cible, 200)
@@ -370,6 +397,7 @@ class Tournage:
         p.route(lambda u: u.split("?")[0].rstrip("/").split("/")[-2:-1] == ["consultations"]
                 and u.split("?")[0].rstrip("/").split("/")[-1].isdigit(), self._brouillon)
         p.route("**/api/copilot/chat", self._jarvis)
+        p.route("**/api/archives/zikaron", self._zikaron)
         p.on("dialog", lambda d: d.accept())
 
     def _paquets_plus_courts(self, route) -> None:
@@ -407,14 +435,17 @@ class Tournage:
         route.fulfill(json=c)
 
     def _jarvis(self, route) -> None:
-        self.jarvis_route = route  # la réponse part plus tard (Jarvis « réfléchit » un instant à l'écran)
+        self.jarvis_route = route  # la réponse part plus tard (l'agent « réfléchit » un instant à l'écran)
 
-    def jarvis(self, question: str, reponse, reflexion: int = 1700, lecture: int = 4500) -> None:
-        """`reponse` : dict renvoyé tel quel, ou fonction appelée au moment de répondre (actions réelles d'abord)."""
-        champ = self.page.locator(".jarvis-input input[type=text]")
-        self.taper(champ, question, 45)
+    def _zikaron(self, route) -> None:
+        self.jarvis_route = route
+
+    def agent(self, champ: str, envoyer: str, question: str, reponse, reflexion: int, lecture: int) -> None:
+        """Question tapée à un agent (Jarvis, Zikaron) ; `reponse` : dict renvoyé tel quel, ou fonction appelée au
+        moment de répondre (actions réelles d'abord)."""
+        self.taper(self.page.locator(champ), question, 45)
         self.jarvis_route = None
-        self.cliquer(self.page.locator(".jarvis-send"), 100)
+        self.cliquer(self.page.locator(envoyer), 100)
         for _ in range(100):
             if self.jarvis_route is not None:
                 break
@@ -422,6 +453,9 @@ class Tournage:
         self.pause(reflexion)
         self.jarvis_route.fulfill(json=reponse() if callable(reponse) else reponse)
         self.pause(lecture)
+
+    def jarvis(self, question: str, reponse, reflexion: int = 1700, lecture: int = 4500) -> None:
+        self.agent(".jarvis-input input[type=text]", ".jarvis-send", question, reponse, reflexion, lecture)
 
     def montrer_pdfs(self, pdfs: list[tuple[bytes, str]], ms: int) -> None:
         self.page.evaluate("i => window.vPdf(i)", [[_pdf_en_image(b), legende] for b, legende in pdfs])
@@ -431,6 +465,15 @@ class Tournage:
 
 
 HEURES_DITES = {9: "בתשע", 10: "בעשר", 11: "באחת עשרה"}
+# Les agents du produit (icône, nom, rôle, classe) ; seulement ce qu'ils font vraiment.
+AGENTS = [
+    ("🎧", "סוכן ההאזנה", "מקשיב לביקור ורושם בזמן אמת את מה שחשוב", ""),
+    ("✍️", "סוכן הכתיבה", "מנסח סיכום ומרשם, ובודק כל משפט מול מה שנאמר", ""),
+    ("💊", "סוכן התרופות", "בודק אלרגיות, אינטראקציות מסוכנות וכפילויות מול התיק", ""),
+    ("🔬", "סוכן המסמכים", "קורא תוצאות מעבדה ומסמן ערכים חריגים", ""),
+    ("👾", "Zikaron", "סוכן הארכיון: מוצא כל תיק ישן, בשנייה", ""),
+    ("🤖", "JARVIS", "העוזר האישי שלך: מדבר איתך, זוכר הכול ועושה בשבילך", " jarvis"),
+]
 
 
 def _creneau_libre(api: Api, jour) -> datetime:
@@ -455,12 +498,16 @@ def scenario(t: Tournage) -> None:
     # 1. Ouverture
     p.goto(t.url)
     p.wait_for_selector("input[type=password]")
-    t.carte("<div><div class='marque'>MedScribe</div><div class='titre'>העוזר החכם של הרופא</div>"
-            "<div class='texte'>מקליט את הביקור, מסכם אותו וכותב את המרשם — בזמן שאתם מטפלים במטופל</div>"
+    t.carte("<div><div class='marque'>MedScribe</div><div class='titre'>צוות של סוכני AI שעובד בשביל הרופא</div>"
+            "<div class='texte'>מקשיבים לביקור, כותבים את הסיכום והמרשם, בודקים כל תרופה — בזמן שאתם מטפלים במטופל</div>"
             "<div class='texte'>ד״ר ירון גיבלי · רפואת המשפחה</div></div>", 5200)
+    # Les 6 agents qui existent vraiment dans le produit (app/notes.py, app/llm/*, app/zikaron.py), JARVIS en dernier.
+    t.carte("<div><div class='titre'>הכירו את הצוות שלכם</div><div class='agents'>"
+            + "".join(f"<div class='agent{classe}'><div class='icone'>{icone}</div><b>{nom}</b><span>{role}</span></div>"
+                      for icone, nom, role, classe in AGENTS) + "</div></div>", 7600)
     t.carte(None, 700)
 
-    # 2. Connexion et accueil
+    # 2. Connexion et accueil : JARVIS dit bonjour, il connaît déjà la journée
     t.sous_titre("כניסה מאובטחת לחשבון הרופא")
     mot_de_passe = p.locator("input[type=password]")
     mot_de_passe.fill("")
@@ -468,7 +515,20 @@ def scenario(t: Tournage) -> None:
     t.cliquer(p.locator("form.auth button[type=submit]"), 1500)
     p.wait_for_selector(".frise-item")
     api.jeton = p.evaluate("sessionStorage.getItem('ms_token')")
-    t.sous_titre("מסך הבית: התורים של היום, המטופלת שבחדר עכשיו, משימות ותזכורות", 4200)
+    t.sous_titre("מסך הבית: התורים של היום, המטופלת שבחדר עכשיו, משימות ותזכורות", 3600)
+    jour = aujourd_hui.isoformat()
+    nb_rdv = len(api.appel("GET", f"/rdv?debut={jour}&fin={jour}"))
+    restants = len(api.appel("GET", "/rdv/prochains")["rendez_vous"])  # le nombre affiché par l'accueil
+    en_ligne = api.appel("GET", "/rdv/nouveaux")["nombre"]
+    t.sous_titre("JARVIS, העוזר האישי שלך, כבר מכיר את היום שלך")
+    t.cliquer(p.locator(".jarvis-fab"), 1000)
+    t.jarvis("בוקר טוב ג׳רביס! מה מחכה לי היום?", {
+        "status": "chat", "action": None,
+        "reply": f"בוקר טוב ירון! יש לך היום {nb_rdv} תורים, עוד {restants} לפניך.\n"
+                 "- ב-10:00 מרים כהן: תוצאות בדיקות הדם שלה הגיעו, וה-HbA1c עלה ל-7.8%. כדאי לדבר איתה על האיזון.\n"
+                 f"- {en_ligne} מטופלים קבעו תור אונליין מאז אתמול, כבר ביומן.\n"
+                 "אני כאן כל היום. רק תגיד מה צריך 🙂"}, lecture=6800)
+    t.cliquer(p.locator(".jarvis-fab"), 700)
 
     # 3. La patiente du rendez-vous en cours
     t.sous_titre("לחיצה אחת — ותיק המטופלת נפתח")
@@ -481,7 +541,7 @@ def scenario(t: Tournage) -> None:
     t.taper(p.locator("#consent"), "מרים כהן", 90)
     t.cliquer(p.get_by_role("button", name=T["enreg.demarrer"], exact=True), 900)
     t.sous_titre("ההקלטה רצה. הרופא מסתכל על המטופלת — לא על המקלדת", 5000)
-    t.sous_titre("תוך כדי השיחה, ה-AI רושם את הנקודות החשובות — כל נקודה מגובה בציטוט מדויק")
+    t.sous_titre("🎧 סוכן ההאזנה רושם תוך כדי שיחה את מה שחשוב — כל נקודה עם ציטוט מדויק")
     p.locator("section.notes-direct").scroll_into_view_if_needed()
     p.wait_for_selector("section.notes-direct li", timeout=60000)
     # Attentes par sélecteur : `wait_for_function` évalue du texte, ce que la CSP du site interdit (pas d'eval).
@@ -494,19 +554,19 @@ def scenario(t: Tournage) -> None:
     terminer = p.get_by_role("button", name=T["enreg.terminer"], exact=True, disabled=False)
     terminer.wait_for(timeout=30000)
     t.cliquer(terminer, 300)
-    t.sous_titre("ה-AI כותב את סיכום הביקור ואת המרשם...")
+    t.sous_titre("✍️ סוכן הכתיבה מנסח את סיכום הביקור ואת המרשם...")
     p.wait_for_selector("#c-consentement", timeout=90000)
     t.pause(1200)
-    t.sous_titre("סיכום הביקור והמרשם מוכנים תוך שניות — רק ממה שנאמר בחדר", 3600)
+    t.sous_titre("מוכן תוך שניות — וכל משפט נבדק מול מה שנאמר בחדר", 3600)
     t.defiler(420)
-    t.sous_titre("כל תרופה נבדקת מול מאגר התרופות של משרד הבריאות", 3600)
+    t.sous_titre("💊 סוכן התרופות בדק כל תרופה מול מאגר משרד הבריאות ומול התיק", 3600)
     t.defiler(-420)
 
     # 5. JARVIS
     patiente = next(x for x in api.appel("GET", "/patients?q=" + urllib.request.quote(PATIENTE[1]) + "&limit=50")
                     if x["prenom"] == PATIENTE[0])
     pid, cid = patiente["id"], t.consultation
-    t.sous_titre("JARVIS — טייס המשנה של הרופא: מכיר את כל התיקים, ופועל בשבילכם")
+    t.sous_titre("🤖 JARVIS — החבר שלך לעבודה: מכיר כל מטופל, זוכר הכול ועושה בשבילך")
     t.cliquer(p.locator(".jarvis-fab"), 1200)
     il_y_a_8 = (aujourd_hui - timedelta(days=8)).strftime("%d/%m/%Y")
     t.jarvis("מה היו התוצאות של בדיקות הדם שלה?", {
@@ -514,7 +574,7 @@ def scenario(t: Tournage) -> None:
         "reply": f"בבדיקות הדם מ-{il_y_a_8} (מעבדת הפארק):\n- HbA1c 7.8% — מעל היעד, ועלה לעומת 7.1% בבדיקה הקודמת\n"
                  "- סוכר בצום 142 mg/dL — גבוה\n- LDL 118 mg/dL — מעל היעד\n- קריאטינין 0.82 mg/dL — תקין"},
         lecture=6200)
-    t.sous_titre("בטיחות: JARVIS בודק אלרגיות לפני כל תרופה")
+    t.sous_titre("JARVIS שומר עליך: בודק אלרגיות לפני כל תרופה")
     t.jarvis("תרשום לה Augmentin 875", {
         "status": "chat", "action": None,
         "reply": "לא הוספתי Augmentin: למרים כהן יש אלרגיה לפניצילין (סרפדת ב-2015), ו-Augmentin מכיל אמוקסיצילין. "
@@ -528,7 +588,7 @@ def scenario(t: Tournage) -> None:
         return {"status": "action", "reply": "הוספתי Strepsils למרשם: טבלית מציצה כל 3 שעות לפי הצורך.",
                 "action": "ajouter_medicament", "payload": {"patient_id": pid, **medicament},
                 "actions": [{"action": "ajouter_medicament", "payload": {"patient_id": pid, **medicament}}]}
-    t.sous_titre("מבקשים — והמרשם מתעדכן מול העיניים")
+    t.sous_titre("מבקשים כמו מחבר — והמרשם מתעדכן מול העיניים")
     t.jarvis("תוסיף לה Strepsils לכאב הגרון", ajouter_strepsils, lecture=1200)
     p.locator("#meds-container").scroll_into_view_if_needed()
     t.pause(3800)
@@ -589,22 +649,33 @@ def scenario(t: Tournage) -> None:
                     (api.appel("GET", f"/fichiers/{c['consentement_id']}", brut=True), "אישור הקלטה")], 7000)
 
     # 9. Résultats d'analyse lus par l'IA
-    t.sous_titre("תוצאות מעבדה נקראות אוטומטית — ערכים חריגים מסומנים")
+    t.sous_titre("🔬 סוכן המסמכים קרא את תוצאות המעבדה וסימן את הערכים החריגים")
     p.evaluate(f"location.hash = '#/p/{pid}'")
     p.wait_for_selector(".fiche-id h1")
     t.pause(900)
-    document = p.locator(".documents-patient button, .doc-ligne button, section button", has_text="בדיקות דם").first
-    if document.count():
-        t.cliquer(document, 3800)
-        p.keyboard.press("Escape")
-        t.pause(600)
-    else:
-        t.pause(2500)
+    t.cliquer(p.locator("section button", has_text="בדיקות דם").first, 3800)
+    p.keyboard.press("Escape")
+    t.pause(600)
 
-    # 10. Agenda, page de rendez-vous en ligne, messagerie
+    # 10. Zikaron, l'agent des archives : un vrai patient parti de la démo
+    parti = api.appel("GET", "/archives")["patients"][0]
+    nom_parti = f"{parti['prenom']} {parti['nom']}"
+    p.evaluate("location.hash = '#/archives'")
+    p.wait_for_selector(".zikaron-fab")
+    t.sous_titre("👾 Zikaron, סוכן הארכיון, מוצא כל תיק ישן — גם של מטופלים שעזבו")
+    t.cliquer(p.locator(".zikaron-fab"), 900)
+    t.agent("#zikaron-question", ".zikaron-fenetre button[type=submit]", f"תמצא לי את התיק של {nom_parti}", {
+        "status": "chat", "action": None,
+        "reply": f"מצאתי את התיק של {nom_parti}: הועבר לארכיון ב-{parti['archived_at'][8:10]}/{parti['archived_at'][5:7]}"
+                 f"/{parti['archived_at'][:4]}, עם {parti['consultations']} ביקורים. לחצו על הכרטיס כדי לפתוח אותו.",
+        "resultats": [{"type": "patient", "id": parti["id"], "nom": nom_parti, "consultations": parti["consultations"]}]},
+        reflexion=1500, lecture=2600)
+    t.cliquer(p.locator(".zikaron-cartes button").first, 3200)
+
+    # 11. Agenda, page de rendez-vous en ligne, messagerie
     t.sous_titre("יומן חכם — כולל תורים שהמטופלים קבעו לבד, אונליין")
-    t.cliquer(p.locator("#lien-agenda"), 2200)
-    t.pause(2600)
+    p.evaluate("location.hash = '#/agenda'")
+    t.pause(4200)
     lien = api.appel("GET", "/prise-rdv")
     reglages = {k: v for k, v in lien.items() if k not in ("lien", "url")}
     lien = api.appel("PUT", "/prise-rdv", {**reglages, "active": True, "horizon_jours": 30})["lien"]
@@ -619,7 +690,15 @@ def scenario(t: Tournage) -> None:
     # Un message de patient (badge du dossier), pas celui d'un confrère « rattaché à aucun patient ».
     t.cliquer(p.locator(".courriel-ligne").filter(has=p.locator("span.badge")).first, 3800)
 
-    # 11. Sécurité puis fin
+    # 12. Fin de journée : on remercie JARVIS comme un collègue
+    t.sous_titre("בסוף היום")
+    t.cliquer(p.locator(".jarvis-fab"), 1000)
+    t.jarvis("תודה ג׳רביס, חסכת לי היום המון זמן", {
+        "status": "chat", "action": None,
+        "reply": "בכיף, ירון! בשביל זה אני כאן. מחר בבוקר אכין לך את התורים והתוצאות שהגיעו. נתראה 👋"},
+        lecture=4600)
+
+    # 13. Sécurité puis fin
     t.sous_titre(None)
     # Seulement ce qui est vrai (rien n'est encore validé par un avocat) : le journal est scellé, une retouche s'y voit.
     t.carte("<div><div class='titre'>אבטחת מידע בכל שכבה</div><div class='points'>"
@@ -627,8 +706,8 @@ def scenario(t: Tournage) -> None:
             "<span>יומן גישה חתום — כל שינוי מתגלה</span><span>הפרדה מלאה בין רופאים</span>"
             "<span>תמלול על השרת — ההקלטה לא נשלחת לאף גורם</span><span>גיבוי מוצפן כל לילה</span></div></div>", 6500)
     t.carte("<div><div class='marque'>MedScribe</div><div class='titre'>פחות הקלדה. יותר רפואה.</div>"
-            "<div class='texte'>הקלטת ביקור · סיכום ומרשם אוטומטיים · JARVIS<br>יומן ותורים אונליין · כל המסמכים ב-PDF</div>"
-            "</div>", 6000)
+            "<div class='texte'>צוות של סוכני AI עובד בשבילך<br>JARVIS — העוזר האישי שלך — תמיד לצידך</div>"
+            "</div>", 6500)
 
 
 def main(args: list[str]) -> int:

@@ -9,9 +9,8 @@ une nouvelle session commence par le lire (avec `CLAUDE.md` pour la méthode de 
   de 18.7** (architecture exemplaire : 18.5a-f), **phase 19** (améliorations de 18.3 : renouveler l'ordonnance, aussi par
   Jarvis, médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne, accueil calme, export en
   arrière-plan). GitHub à jour. ~2 950 tests gratuits verts.
-- **Vidéo faite (20.2)** : `docs/video/medscribe_presentation_he.mp4`, à regarder.
-- **En attente de toi** : choix faits pour toi (sections ⏳ et 🌙 ci-dessous) ; 20.4 couleur de la page de rendez-vous ;
-  17.9 espace patient (+ avocat) ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
+- **Vidéo, 2ᵉ version (20.5)** : `docs/video/medscribe_presentation_he.mp4` (4 min 24), à regarder.
+- **En attente de toi** : choix faits pour toi (sections ⏳ et 🌙 ci-dessous) ; 17.9 espace patient (+ avocat) ; 18.7 compte Apple ; essayer 17.5 avec ton vrai micro ; fermer les vieux serveurs 8001-8003.
 - **Ensuite** : 18.7 (site installable puis application), 17.9, 17.10 ; la vente (17.1b, 14.8, phase 15,
   12.15e) quand tu la décides. Aucun vrai patient avant la fin de la phase 14.
 
@@ -26,8 +25,10 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 - Vidéo 20.2 : textes de la carte « sécurité » limités à ce qui est vrai (« אבטחת מידע בכל שכבה », journal « חתום — כל
   שינוי מתגלה » au lieu de « impossible à modifier » ; jamais « conforme ») ; boîte mail du médecin de la vidéo
   `dr.gibli@…` ; la vidéo n'est pas dans git (13 Mo à chaque version ; une commande la refait).
-- Trouvés en tournant la vidéo : 20.3 (faux avertissement de la démo, corrigé) et 20.4 (✋ couleur de la page de
-  rendez-vous : pas faite sans ton accord, c'est l'image de ton cabinet pour les patients).
+- Trouvés en tournant la vidéo : 20.3 (faux avertissement de la démo, corrigé) et 20.4 (couleur de la page de
+  rendez-vous, faite avec ton accord).
+- 20.5 : les agents montrés sont seulement les 6 qui existent ; « סוכן התרופות » décrit ce qu'il fait vraiment
+  (allergies, interactions dangereuses, doublons ; pas un contrôle des doses).
 
 ## 🌙 Nuit du 27 au 28/10 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
 - Argent dépensé cette nuit : **≈ 0,002 $** (une éval de Jarvis sur Haiku pour 19.1b), sur tes 0,10 $.
@@ -130,9 +131,14 @@ privés, LinkedIn ».
   effaçait les paquets sans les compter → « une partie manque » sur tout enregistrement de la démo. Il compte
   maintenant les paquets qui se suivent (reprise comprise), comme le vrai traitement (`_tour`, non touché) ; un vrai
   paquet perdu à la fin reste signalé. 3 tests.
-- [ ] **20.4 Page publique de rendez-vous à la couleur du médecin** 🤖 Sonnet — ✋ à confirmer (trouvé en 20.2) : la
-  page `/rdv/<lien>` reste bleue quand le médecin a choisi le vert ; je conseille qu'elle prenne sa couleur (l'image
-  du cabinet pour le patient), sans rien changer d'autre.
+- [x] **20.4 Page publique de rendez-vous à la couleur du médecin** 🤖 Sonnet (fait ; « couleur vert… tu peux laisser
+  vert en général ») : la page `/rdv/<lien>` et celle d'annulation prennent sa couleur (`--accent` / `--accent-texte`
+  tirés de `couleurs.palette`, clair et sombre, par le CSSOM) ; bleue d'origine s'il n'en a choisi aucune. 3 tests.
+- [x] **20.5 Vidéo, 2ᵉ version** 🤖 Opus (fait ; « sous-titres vers le bas », « agent-based, plein d'agents »,
+  « JARVIS va être son copain ») : 4 min 24. Sous-titres en bas (au-dessus de la barre « אישור » quand elle est là) ;
+  carte « הכירו את הצוות שלכם » avec les 6 agents qui existent vraiment (écoute, rédaction, médicaments, documents,
+  Zikaron, JARVIS), chaque scène nomme son agent ; JARVIS dit bonjour le matin (« בוקר טוב ירון… ») et au revoir le
+  soir ; nouvelle scène Zikaron dans les archives ; page de rendez-vous verte (20.4).
 
 ## ✋ Le jour où tu lances la vente : **`docs/lancement_fr.md`**
 Tout y est réuni (18.1) : les 4 décisions, les 10 personnes ou sociétés à consulter et leurs questions (comptable, avocat, dispositifs

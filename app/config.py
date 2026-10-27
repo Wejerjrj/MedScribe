@@ -93,6 +93,22 @@ class Settings(BaseSettings):
     ses_secret_access_key: str | None = None
     courriels_envoyes_par_jour: int = Field(default=200, ge=1)  # par médecin, sur 24 heures glissantes
     courriels_envoyes_par_destinataire: int = Field(default=10, ge=1)  # par médecin et par adresse, sur 24 heures
+    # Espace patient (étape 17.9, app/espace_patient.py) : ÉTEINT tant que l'avocat n'a pas répondu (la démo l'allume).
+    # Le patient se connecte avec son ת״ז et un code reçu par SMS ou e-mail ; session courte, séparée de celle du médecin.
+    espace_patient: bool = False
+    patient_session_minutes: int = Field(default=30, ge=5, le=240)  # sans activité (renouvelée à chaque écran)
+    patient_session_max_heures: int = Field(default=8, ge=1, le=24)  # depuis la connexion, renouvellements compris
+    patient_code_minutes: int = Field(default=10, ge=2, le=30)
+    patient_code_essais: int = Field(default=5, ge=3, le=10)  # par code
+    patient_codes_par_heure: int = Field(default=5, ge=1, le=20)
+    patient_echecs_max: int = Field(default=15, ge=5, le=100)  # essais faux depuis la dernière connexion : accès bloqué
+    # Demandes du patient à son médecin (17.9b) : par 24 h, et en tout tant que le médecin n'a pas traité les anciennes.
+    patient_demandes_par_jour: int = Field(default=5, ge=1, le=50)
+    patient_demandes_ouvertes_max: int = Field(default=20, ge=1, le=200)
+    # Jarvis du patient (17.9c) : questions par jour, modèle (vide = ANTHROPIC_MODEL ; essais : claude-haiku-5-5).
+    patient_questions_par_jour: int = Field(default=40, ge=1)
+    patient_model: str | None = None
+    patient_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     # PDF au patient par lien sécurisé (16.5e3, app/liens.py ; choix du propriétaire du 25/10) : durée du lien et
     # nombre de ת״ז faux avant blocage.
     lien_document_jours: int = Field(default=14, ge=1, le=90)
@@ -201,6 +217,11 @@ class Settings(BaseSettings):
         if len(brut) != 32:
             raise ValueError("VAPID_CLE_PRIVEE : 32 octets attendus (python -m app.push en tire une).")
         return v
+
+    @property
+    def espace_patient_actif(self) -> bool:
+        """L'espace patient répond : réglage allumé, ou démo (données fictives)."""
+        return self.espace_patient or self.demo_mode
 
     @model_validator(mode="after")
     def _secret_courriel(self):

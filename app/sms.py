@@ -22,7 +22,7 @@ from app.i18n import t
 from app.models import Message
 
 SEGMENTS_MAX = 6  # au-delà, un message coûte cher et se lit mal sur un téléphone
-TYPES = ("rappel_rdv", "resultats")
+TYPES = ("rappel_rdv", "resultats", "portail")  # portail : invitation à l'espace patient (17.9)
 # Alphabet SMS de base (GSM 03.38) : 160 caractères par SMS, 153 quand le message est découpé. Un seul caractère hors de
 # cet alphabet (hébreu, arabe, russe, « ê », emoji...) fait passer tout le message à 70 caractères, puis 67.
 GSM_BASE = set("@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿"

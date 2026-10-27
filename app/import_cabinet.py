@@ -237,7 +237,8 @@ def analyser(db: Session, doctor_id: int, brut: bytes) -> Analyse:
             continue
         dans_le_fichier.setdefault((p.nom.casefold(), p.prenom.casefold()), []).append(p.date_naissance)
         a.prets.append(pret)
-        a.messages_ignores += sum(len(entree[cle]) for cle in ("messages", "courriels") if isinstance(entree.get(cle), list))
+        a.messages_ignores += sum(len(entree[cle]) if isinstance(entree.get(cle), list) else 0
+                                  for cle in ("messages", "courriels", "demandes_patient", "echanges_patient"))
     return a
 
 

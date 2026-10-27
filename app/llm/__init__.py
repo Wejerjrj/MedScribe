@@ -15,6 +15,7 @@
   ordonnance, compléments, résumé, patientèle, message de résultats.
 - `jarvis_agenda` : Ce que font les outils de Jarvis sur l'agenda : tâches, rendez-vous, messagerie (lecture seule).
 - `jarvis` : Jarvis : règles (fixes, en cache), aiguillage des outils et boucle de conversation avec Claude.
+- `jarvis_patient` : Jarvis du patient (17.9c) : explique son dossier, sans outil ni avis médical.
 - `pharmaco` : Audit pharmacologique : la prescription comparée au dossier du patient.
 
 `from app import llm` puis `llm.dossier_medical(...)` marche comme avant. Les fonctions qu'un test remplace
@@ -30,6 +31,7 @@ from app.llm import (  # noqa: F401 (llm.transcription, llm.compte_rendu...)
     jarvis_agenda,
     jarvis_dossiers,
     jarvis_outils,
+    jarvis_patient,
     lecture_documents,
     pharmaco,
     transcription,

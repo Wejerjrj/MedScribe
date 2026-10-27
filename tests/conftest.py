@@ -7,6 +7,9 @@ import httpx2
 import redis
 from cryptography.fernet import Fernet
 
+# Fixtures de l'espace patient (17.9) : `facteurs`, `invite`, `session` (tests/espace.py).
+pytest_plugins = ["tests.espace"]
+
 # L'environnement de test doit être posé AVANT l'import de l'application.
 _tmp = tempfile.mkdtemp()
 os.environ.update({

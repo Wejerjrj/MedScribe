@@ -38,7 +38,7 @@ def trace_sans_message(exc: BaseException) -> str:
 
 
 # Liens vers un PDF (16.5e3), demande de rendez-vous et lien d'annulation (16.7c).
-_JETONS = re.compile(r"(/document/|/rdv/annuler/|/rdv-annulation/|/demandes/)[^/?#\s]+")
+_JETONS = re.compile(r"(/document/|/rdv/annuler/|/rdv-annulation/|/demandes/|/patient/|/api/public/patient/)[^/?#\s]+")
 
 
 def masquer_jetons(chemin: str) -> str:

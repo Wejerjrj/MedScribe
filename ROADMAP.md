@@ -88,9 +88,21 @@ dossier, sans avis médical** (« demandez à votre médecin ») ; consultation 
   transcription ; détail mot pour mot : `ROADMAP_archive.md`). ✋ 17.5 à essayer avec ton vrai micro.
 - [ ] ⏸ **17.1b Décider du prix de vente et du modèle d'IA** (reportée : le propriétaire ne lance pas la vente pour l'instant, 27/10) 🤖 Opus (avec toi, d'après `docs/couts_fr.md` §6) : prix mensuel,
   forfait de consultations, Sonnet pour les notes en direct (à remesurer), SMS en option.
-- [ ] **17.9 Espace patient (« côté client »)** 🤖 Opus : compte du patient, tout son dossier, son Jarvis qui ne connaît
-  que lui, bouton « demander une modification » → message au médecin. **À détailler avec toi** (questions du 27/10) et
-  ✋ avec l'avocat (loi sur les droits du patient, IA face au patient) avant de coder.
+- [ ] **17.9 Espace patient (« côté client »)** 🤖 Opus — plan écrit la nuit du 28/10 (tu m'as laissé trancher) ; **éteint par
+  défaut** (`ESPACE_PATIENT=false`, allumé en démo) tant que l'avocat n'a pas répondu (✋, questions dans `docs/lancement_fr.md`).
+  Décisions : le patient voit **ce que tu as validé** (identité, dossier permanent, consultations validées avec ordonnance et
+  PDF, documents du dossier, rendez-vous à venir) ; **jamais** transcription, brouillons, notes en direct, alertes de l'IA,
+  tâches, e-mails ; il ne modifie rien. Page à son adresse `/patient/<lien>` (lien au hasard, un par médecin, remplaçable ;
+  il n'ouvre rien tout seul) ; connexion = **ת״ז + code reçu par SMS** (ou e-mail), 5 essais par code, session de 30 min
+  (8 h au plus), séparée de celle du médecin ; invitation par toi (SMS ou e-mail, accord déjà coché), révocable.
+  « Demander une modification » = message au médecin (écran du dossier + pastille + notification sans contenu).
+  Jarvis du patient : explique son dossier, **aucun avis médical** (« demandez à votre médecin »), aucune écriture, quota
+  par jour ; ses échanges sont gardés chiffrés et **visibles du médecin**.
+  - [x] **17.9a** accès (invitation SMS/e-mail, ת״ז + code, session à part, révocation, nouveau lien, blocage) · [x] **17.9b**
+  dossier en lecture + PDF + documents + demandes au médecin (liste blanche `espace_patient.vue_dossier`) · [x] **17.9c** Jarvis
+  du patient (aucun outil, règles « expliquer, jamais conseiller », quota, échanges lisibles par le médecin) : 94 tests, export
+  du cabinet complété. **Reste** : [ ] **17.9d** page du patient (6 langues, téléphone d'abord) · [ ] **17.9e** écrans du
+  médecin (inviter, révoquer, demandes, échanges), démo, aperçu · [ ] **17.9f** questions pour l'avocat, documentation.
 - [ ] **17.10 Le grand résumé de toutes les fonctionnalités** 🤖 Sonnet (en plusieurs parties) : chaque fonction décrite,
   essayée en vrai par moi, avec les étapes pour que tu la vérifies toi-même ; à la fin, pour inclure tout ce qui précède.
 

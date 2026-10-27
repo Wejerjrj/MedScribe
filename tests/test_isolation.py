@@ -16,7 +16,7 @@ import pytest
 
 from app.database import SessionLocal
 from app.main import app
-from app.models import LienDocument, Patient
+from app.models import DemandePatient, LienDocument, Patient
 from tests.conftest import AUDIO, CONSENTEMENT, TEXTE, make_doctor, text_reply
 from tests.test_courriels import choisir, entrant, piece, recevoir, tous
 from tests.test_documents_recus import depose, pdf, sortie
@@ -94,6 +94,11 @@ def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
         db.commit()
         ids["LD"] = lien.id
     ids["E"] = client.post("/api/export/cabinet", headers=auth).json()["id"]  # export du cabinet de A (19.7)
+    with SessionLocal() as db:  # demande d'un patient de A à son médecin (17.9b), posée directement
+        demande = DemandePatient(doctor_id=db.get(Patient, P).doctor_id, patient_id=P, genre="question", texte="Question")
+        db.add(demande)
+        db.commit()
+        ids["DP"] = demande.id
     return {"ids": ids, "a": auth, "b": make_doctor(client, "autre@example.com"), "claude": claude}
 
 
@@ -152,6 +157,15 @@ ROUTES = [
     ("POST", "/api/consultations/{cid}/envoi-courriel", {"cid": "C"}, lambda c, m: {"json": {"kind": "cr"}}),
     ("GET", "/api/consultations/{cid}/liens", {"cid": "C"}, None),
     ("POST", "/api/liens/{lid}/revoquer", {"lid": "LD"}, None),
+    # 17.9a : espace patient (éteint dans ce test : contre-épreuve = 200 ou 409, jamais 404).
+    ("GET", "/api/patients/{pid}/espace", {"pid": "P"}, None),
+    ("POST", "/api/patients/{pid}/espace/invitation", {"pid": "P"}, lambda c, m: {"json": {"canal": "sms"}}),
+    ("POST", "/api/patients/{pid}/espace/revoquer", {"pid": "P"}, None),
+    ("POST", "/api/patients/{pid}/espace/nouveau-lien", {"pid": "P"}, None),
+    ("GET", "/api/patients/{pid}/espace/demandes", {"pid": "P"}, None),
+    ("GET", "/api/patients/{pid}/espace/echanges", {"pid": "P"}, None),
+    ("POST", "/api/demandes-patient/{did}/lue", {"did": "DP"}, None),
+    ("POST", "/api/demandes-patient/{did}/traitee", {"did": "DP"}, None),
     ("DELETE", "/api/consultations/{cid}", {"cid": "D"}, None),
     ("POST", "/api/consultations/{cid}/restore", {"cid": "CA"}, None),
     ("GET", "/api/patients/{patient_id}/documents", {"patient_id": "P"}, None),
@@ -194,8 +208,11 @@ ROUTES = [
 
 def test_every_route_with_an_identifier_is_checked():
     # Schéma OpenAPI : toutes les routes de l'API (FastAPI 0.143 ne met plus celles des routeurs dans app.routes).
-    routes = {(methode.upper(), chemin) for chemin, operations in app.openapi()["paths"].items() if "{" in chemin
-              for methode in operations}
+    # Les routes du PATIENT (/api/patient/...) s'ouvrent avec SA session, pas celle d'un médecin : leur isolation (un
+    # patient n'atteint ni la consultation ni le fichier d'un autre, même 404 qu'un identifiant inconnu) est vérifiée dans
+    # tests/test_espace_patient_dossier.py.
+    routes = {(methode.upper(), chemin) for chemin, operations in app.openapi()["paths"].items()
+              if "{" in chemin and not chemin.startswith("/api/patient/") for methode in operations}
     assert routes == {(m, p) for m, p, _, _ in ROUTES}
 
 

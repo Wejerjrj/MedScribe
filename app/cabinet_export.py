@@ -53,6 +53,10 @@ Ces fichiers contiennent des donnees de sante : conservez-les chiffres et ne les
 """
 
 
+def _iso(quand) -> str | None:
+    return quand.isoformat() if quand is not None else None
+
+
 def _courriel(c) -> dict:
     """E-mail rattaché à un patient (reçu ou réponse du médecin), pièces jointes comprises (étape 16.5d). Ceux qui ne
     sont rattachés à personne sont effacés au bout de 90 jours : ils ne sont pas exportés."""
@@ -84,6 +88,12 @@ def dossier_complet(p: Patient) -> dict:
         "messages": [MessageOut.model_validate(m).model_dump(mode="json") for m in p.messages],
         # E-mails de la boîte MedScribe (étape 16.5d) : reçus et réponses.
         "courriels": [_courriel(c) for c in sorted(p.courriels, key=lambda c: (c.recu_le, c.id))],
+        # Espace patient (17.9) : ses demandes au médecin et ce que Jarvis lui a expliqué (le dossier doit être complet).
+        "demandes_patient": [{"genre": d.genre, "section": d.section, "texte": d.texte, "created_at": _iso(d.created_at),
+                              "lu_le": _iso(d.lu_le), "traitee_le": _iso(d.traitee_le)}
+                             for d in sorted(p.demandes_patient, key=lambda d: d.id)],
+        "echanges_patient": [{"question": e.question, "reponse": e.reponse, "langue": e.langue,
+                              "created_at": _iso(e.created_at)} for e in sorted(p.echanges_patient, key=lambda e: e.id)],
         # Document reçu : aussi ce qui en a été relu et validé (étape 11.10).
         "fichiers": [{**FichierOut.model_validate(f).model_dump(mode="json"), "type_mime": f.type_mime,
                       **(DocumentOut.model_validate(f).model_dump(

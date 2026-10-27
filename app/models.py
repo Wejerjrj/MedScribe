@@ -152,6 +152,11 @@ class Patient(Base):
     courriels: Mapped[list["Courriel"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
     # Liens vers ses PDF (16.5e3) : effacés avec lui (SQLite n'applique pas les ON DELETE sans PRAGMA).
     liens_documents: Mapped[list["LienDocument"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
+    # Espace patient (17.9) : son accès, ses demandes au médecin et ses échanges avec Jarvis, effacés avec lui.
+    acces: Mapped["AccesPatient | None"] = relationship(back_populates="patient", cascade="all, delete-orphan",
+                                                        uselist=False)
+    demandes_patient: Mapped[list["DemandePatient"]] = relationship(cascade="all, delete-orphan")
+    echanges_patient: Mapped[list["EchangePatient"]] = relationship(cascade="all, delete-orphan")
 
 
 class Consultation(Base):
@@ -548,6 +553,71 @@ class DemandeRendezVous(Base):
     expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     confirmee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rdv_id: Mapped[int | None] = mapped_column(ForeignKey("rendez_vous.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class AccesPatient(Base):
+    """Accès d'UN patient à son espace (étape 17.9, app/espace_patient.py), ouvert par son médecin. `lien` : l'adresse
+    `/patient/<lien>`, tirée au hasard, une par patient, remplaçable : ce n'est pas un secret qui ouvre des données (il
+    faut encore le ת״ז et un code reçu sur le téléphone ou l'e-mail du dossier). Le code n'est gardé qu'en empreinte
+    HMAC, 10 minutes, `code_essais` faux au plus. `session_version` : l'incrémenter coupe toutes les sessions du patient.
+    Statut : jamais invité (pas de ligne) | invité (jamais connecté) | actif | bloqué (trop d'échecs) | révoqué."""
+
+    __tablename__ = "acces_patient"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), unique=True)
+    lien: Mapped[str] = mapped_column(String(32), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    invite_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invite_canal: Mapped[str | None] = mapped_column(String(6))  # « sms » | « email »
+    revoque_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bloque_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    session_version: Mapped[int] = mapped_column(default=0, server_default="0")
+    derniere_connexion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    connexions: Mapped[int] = mapped_column(default=0, server_default="0")
+    code_empreinte: Mapped[str | None] = mapped_column(String(64))
+    code_canal: Mapped[str | None] = mapped_column(String(6))
+    code_expire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    code_essais: Mapped[int] = mapped_column(default=0, server_default="0")
+    echecs: Mapped[int] = mapped_column(default=0, server_default="0")  # depuis la dernière connexion réussie
+    codes_debut: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # fenêtre de la limite de codes
+    codes_nb: Mapped[int] = mapped_column(default=0, server_default="0")
+
+    patient: Mapped[Patient] = relationship(back_populates="acces")
+
+
+class DemandePatient(Base):
+    """Demande faite par le patient depuis son espace (17.9b) : « modifier » une information, poser une question. Il ne
+    change rien lui-même : le médecin lit, agit, puis marque « traitée ». Texte chiffré ; effacée avec le patient."""
+
+    __tablename__ = "demandes_patient"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    genre: Mapped[str] = mapped_column(String(12))  # « modification » | « question » | « autre »
+    section: Mapped[str | None] = mapped_column(String(20))  # l'endroit de l'espace concerné (liste fermée)
+    texte: Mapped[str] = mapped_column(EncryptedText)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    lu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    traitee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EchangePatient(Base):
+    """Une question du patient à son Jarvis et la réponse (17.9c). Gardés chiffrés ET visibles du médecin : il peut voir ce
+    que l'IA a expliqué à son patient. Effacés avec le patient."""
+
+    __tablename__ = "echanges_patient"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    question: Mapped[str] = mapped_column(EncryptedText)
+    reponse: Mapped[str] = mapped_column(EncryptedText)
+    langue: Mapped[str] = mapped_column(String(5))
+    model: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 

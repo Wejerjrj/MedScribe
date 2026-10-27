@@ -36,7 +36,7 @@ log = logging.getLogger("medscribe.push")
 
 # Ce qui peut être annoncé : texte (clé écrite en toutes lettres, test_langues) et écran ouvert quand on la touche.
 SUJETS = {"rdv": ("push.rdv", "/#/agenda"), "courriel": ("push.courriel", "/#/messagerie"),
-          "brouillon": ("push.brouillon", "/#/")}
+          "brouillon": ("push.brouillon", "/#/"), "demande_patient": ("push.demande_patient", "/#/")}
 SERVICES = {"web.push.apple.com", "fcm.googleapis.com", "updates.push.services.mozilla.com"}
 SERVICES_SUFFIXE = (".notify.windows.com",)  # Edge (WNS) : un nom par région
 ABONNEMENTS_MAX = 10  # appareils d'un même médecin

@@ -28,6 +28,7 @@ from app.routers import (
     consultations,
     copilot,
     documents,
+    espace_patient,
     export,
     fichiers,
     import_donnees,
@@ -134,6 +135,7 @@ app.include_router(zikaron.router)
 app.include_router(messagerie.router)
 app.include_router(liens.router)
 app.include_router(prise_rdv.router)
+app.include_router(espace_patient.router)
 app.include_router(push.router)
 
 CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; form-action 'self'; "

@@ -26,10 +26,10 @@ BASE = RACINE / "demo.db"
 PORT = 8001
 
 
-def environnement() -> dict[str, str]:
+def environnement(base: Path = BASE) -> dict[str, str]:
     """Variables de la démo : elles l'emportent sur le .env (pydantic-settings lit l'environnement en premier)."""
     return {
-        "DATABASE_URL": f"sqlite:///{BASE.as_posix()}",
+        "DATABASE_URL": f"sqlite:///{Path(base).as_posix()}",
         "DEMO_MODE": "true",
         "LLM_BACKEND": "stub",
         "ANTHROPIC_API_KEY": "",  # même si la clé est dans le .env : jamais d'appel à la vraie IA ici
@@ -44,6 +44,10 @@ def arguments(args: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--reset", action="store_true", help="efface demo.db et recrée la démo")
     parser.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur (vérifications)")
     parser.add_argument("--riche", action="store_true", help="ajoute beaucoup de données partout (app/demo_volume.py)")
+    # Un ancien serveur de démo tient encore le port 8001 et `demo.db` (verrouillée sous Windows) : en lancer une neuve
+    # ailleurs, sans y toucher.
+    parser.add_argument("--port", type=int, default=PORT, help=f"port du serveur (défaut : {PORT})")
+    parser.add_argument("--base", type=Path, default=BASE, help="fichier de la base de démo (défaut : demo.db)")
     return parser.parse_args(args)
 
 
@@ -72,13 +76,14 @@ def migrer() -> None:
 
 def main() -> None:
     args = arguments()
-    os.environ.update(environnement())  # avant d'importer l'application (elle lit sa configuration à l'import)
-    if args.reset and BASE.exists():
-        BASE.unlink()
+    base = args.base.resolve()
+    os.environ.update(environnement(base))  # avant d'importer l'application (elle lit sa configuration à l'import)
+    if args.reset and base.exists():
+        base.unlink()
         print("Démo remise à zéro.")
     migrer()  # d'abord : une très ancienne démo n'a pas encore toutes les colonnes
-    if cabinet_a_remplacer(BASE):
-        BASE.unlink()
+    if cabinet_a_remplacer(base):
+        base.unlink()
         print("La démo contenait l'ancien cabinet de Paris : elle est recréée avec le cabinet israélien.")
         migrer()
     from app import demo_cabinet
@@ -91,13 +96,13 @@ def main() -> None:
 
             if demo_volume.remplir_volume(db):
                 print("Démo riche ajoutée (patients, agenda, e-mails…).")
-    url = f"http://localhost:{PORT}/"
+    url = f"http://localhost:{args.port}/"
     print(f"Démo prête : {url}  (compte demo@medscribe.dev, mot de passe affiché sur la page). Ctrl+C pour arrêter.")
     if not args.sans_navigateur:
         threading.Thread(target=lambda: (time.sleep(2), webbrowser.open(url)), daemon=True).start()
     import uvicorn
 
-    uvicorn.run("app.main:app", port=PORT, log_level="warning")
+    uvicorn.run("app.main:app", port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":

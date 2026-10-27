@@ -298,3 +298,15 @@ def test_simulated_jarvis_says_so_clearly(client, cabinet, monkeypatch):
     monkeypatch.setattr(get_settings(), "llm_backend", "stub")
     r = client.post("/api/copilot/chat", json={"message": "תוסיפי Acamol למרים כהן"}, headers=cabinet)
     assert r.status_code == 200 and r.json()["reply"] == t("serveur.jarvis_demo", "he")  # langue du médecin
+
+
+def test_launcher_can_use_another_port_and_base(tmp_path):
+    """Nuit du 27/10 : de vieux serveurs tenaient le port 8001 et `demo.db` (fichier verrouillé sous Windows) ; une démo
+    neuve doit pouvoir partir ailleurs sans les toucher. Par défaut : le port 8001 et `demo.db`, comme avant."""
+    from tools import demo
+
+    defaut = demo.arguments([])
+    assert defaut.port == demo.PORT == 8001 and defaut.base == demo.BASE
+    autre = demo.arguments(["--port", "8010", "--base", str(tmp_path / "essai.db")])
+    assert autre.port == 8010
+    assert demo.environnement(autre.base)["DATABASE_URL"] == f"sqlite:///{(tmp_path / 'essai.db').as_posix()}"

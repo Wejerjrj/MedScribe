@@ -77,6 +77,13 @@ def envoyer_document(cid: int, body: EnvoiDocumentIn, db: Session = Depends(get_
     return EnvoiDocumentOut(lien=_sortie(lien), envoi=courriel.envoi)
 
 
+@router.get("/api/consultations/{cid}/envoi-possible")
+def envoi_possible(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """19.3 : l'écran grise « Envoyer au patient » et dit pourquoi, avant le clic (même règle que l'envoi)."""
+    refus = liens.obstacle(db, doctor, _get_consultation(db, doctor, cid))
+    return {"possible": refus is None, "code": refus.code if refus else None, "raison": refus.detail if refus else None}
+
+
 @router.get("/api/consultations/{cid}/liens", response_model=list[LienOut])
 def liens_de_la_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     c = _get_consultation(db, doctor, cid)

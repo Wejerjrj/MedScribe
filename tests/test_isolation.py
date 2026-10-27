@@ -143,6 +143,7 @@ ROUTES = [
     ("POST", "/api/consultations/{cid}/validate", {"cid": "D"}, None),
     ("POST", "/api/consultations/{cid}/complements", {"cid": "C"}, lambda c, m: {"json": {"texte": "Bilan normal"}}),
     ("POST", "/api/consultations/{cid}/renouveler", {"cid": "C"}, None),
+    ("GET", "/api/consultations/{cid}/envoi-possible", {"cid": "C"}, None),
     ("GET", "/api/consultations/{cid}/pdf", {"cid": "C"}, None),
     # 16.5e3 : lien sécurisé vers le PDF (contre-épreuve de l'envoi = 409 : pas d'accord e-mail).
     ("POST", "/api/consultations/{cid}/envoi-courriel", {"cid": "C"}, lambda c, m: {"json": {"kind": "cr"}}),

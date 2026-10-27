@@ -148,7 +148,8 @@ numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
   Haiku, ≈ 0,01 $) avant d'être livré : pas fait cette nuit (nouvel outil = changement du cache de Jarvis).
 - [x] **19.2 Mes médicaments fréquents** 🤖 Sonnet (fait) : prescrits ≥ 2 fois dans ses 500 dernières consultations
   validées, encore au registre ; un clic les ajoute avec sa posologie habituelle ; jamais un brouillon ni un autre médecin.
-- [ ] **19.3 Envoi au patient expliqué** 🤖 Sonnet : bouton grisé avec la raison quand le patient n'a pas d'accord e-mail.
+- [x] **19.3 Envoi au patient expliqué** 🤖 Sonnet (fait) : bouton grisé et raison écrite avant le clic (pas d'adresse,
+  pas d'accord, pas de ת״ז, pas de boîte MedScribe) ; une seule règle (`liens.obstacle`) pour l'écran et l'envoi.
 - [ ] **19.4 « Supprimer » rangé dans un menu « ⋯ »** sur la fiche 🤖 Sonnet.
 - [ ] **19.5 Pastille des rendez-vous pris en ligne** 🤖 Sonnet (comme celle de la messagerie).
 - [ ] **19.6 Accueil calme** 🤖 Sonnet : tâches groupées (en retard / aujourd'hui / plus tard), repliées au-delà de 5.

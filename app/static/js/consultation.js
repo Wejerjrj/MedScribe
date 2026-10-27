@@ -499,11 +499,20 @@ function envoiAuPatient(id) {
       flash(msg, a.texte, a.genre);
       await dessiner();
     } catch (e) { flash(msg, e.message, "err"); }
-    bouton.disabled = false;
+    verifier().catch(() => { bouton.disabled = false; });
   } }, "✉️ " + tr("envoi.envoyer_document"));
+  // 19.3 : un envoi impossible se dit AVANT le clic (pas d'adresse, pas d'accord du patient, pas de ת״ז, pas de boîte
+  // MedScribe) : bouton grisé et raison écrite, avec la même règle que l'envoi.
+  const pourquoi = h("p", { class: "who", id: "c-envoi-pourquoi" });
+  const verifier = async () => {
+    const r = await api(`/consultations/${id}/envoi-possible`);
+    bouton.disabled = !r.possible;
+    pourquoi.textContent = r.raison || "";
+  };
+  verifier().catch(() => {}); // sans réponse : bouton laissé actif, l'envoi dira lui-même ce qui ne va pas
   dessiner().catch((e) => flash(msg, e.message, "err"));
   return h("section", { class: "envoi-patient" }, h("h3", { class: "section" }, tr("envoi.titre")),
-    h("p", { class: "who" }, tr("envoi.aide")), h("div", { class: "row" }, genre, bouton), msg, liste);
+    h("p", { class: "who" }, tr("envoi.aide")), h("div", { class: "row" }, genre, bouton), pourquoi, msg, liste);
 }
 
 // Versions remplacées d'une consultation corrigée après validation (étape 12.5), la plus récente d'abord : ce qui

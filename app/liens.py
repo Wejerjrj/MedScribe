@@ -65,16 +65,30 @@ def bon_numero(lien: LienDocument, saisie: str) -> bool:
     return numero is not None and bool(attendu) and hmac.compare_digest(numero, attendu)
 
 
+def obstacle(db: Session, doctor: Doctor, consultation: Consultation) -> ErreurApi | None:
+    """Ce qui empêche d'envoyer ce document au patient, ou None. La même règle sert à l'envoi et à l'écran, qui grise
+    le bouton et dit pourquoi AVANT le clic (19.3). Les limites d'envoi par jour restent vérifiées à l'envoi."""
+    if consultation.status != "validated":
+        return ErreurApi(409, "serveur.pdf_non_valide")
+    try:
+        courriels_patients.adresse_du_patient(consultation.patient)
+    except courriels.EnvoiRefuse as refus:
+        return refus
+    if not consultation.patient.numero_identite:
+        return ErreurApi(409, "serveur.lien_sans_identite")
+    if courriels.adresse_de(db, doctor)["adresse"] is None:
+        return courriels.EnvoiRefuse(409, "serveur.pas_d_adresse")
+    return None
+
+
 def creer_et_envoyer(db: Session, doctor: Doctor, consultation: Consultation, genre: str) -> tuple[LienDocument,
                                                                                                     Courriel]:
     """Crée le lien et l'envoie au patient (le commit est fait par l'appelant, qui a vérifié que la consultation est au
-    médecin). EnvoiRefuse / ErreurApi sans rien garder si le patient ne peut pas le recevoir."""
-    if consultation.status != "validated":
-        raise ErreurApi(409, "serveur.pdf_non_valide")
+    médecin). EnvoiRefuse / ErreurApi sans rien garder si le patient ne peut pas le recevoir (voir `obstacle`)."""
+    if (refus := obstacle(db, doctor, consultation)) is not None:
+        raise refus
     patient = consultation.patient
     adresse = courriels_patients.adresse_du_patient(patient)
-    if not patient.numero_identite:
-        raise ErreurApi(409, "serveur.lien_sans_identite")
     s = get_settings()
     maintenant = datetime.now(UTC)
     jeton = secrets.token_urlsafe(32)

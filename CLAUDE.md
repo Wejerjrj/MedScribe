@@ -66,7 +66,9 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
   panneau `recorderPane` vivant + patient) ; la fiche quittée ne fait `reset()` que si `!rec.actif()` ; la fiche
   rouverte reprend ce panneau et le `rebrancher()` (callbacks de la nouvelle page, jamais ceux d'une page détachée) ;
   barre `majBarreEnregistrement` (toutes les 500 ms) ; déconnexion = `arreterEnregistrementGlobal()`. Un seul
-  enregistrement à la fois. Navigateur sans webm (Safari) : ancien mode d'un seul fichier, coupé en quittant la fiche.
+  enregistrement à la fois. Écoute en direct en WebM (Chrome, Safari ≥ 18.4) ou en MP4/AAC fragmenté (Safari d'iPhone
+  plus ancien, 18.7b : `flux.debuts_de_morceaux` choisit Clusters ou fragments `moof` d'après l'en-tête) ; autre
+  format : ancien mode d'un seul fichier, coupé en quittant la fiche.
 - Agenda (`app/routers/agenda.py`) : rendez-vous stockés en **UTC** ; le navigateur envoie son fuseau (`?fuseau=`,
   le PC de dev est à l'heure d'Israël !) et des heures exactes (`toISOString`) ; « aujourd'hui » se calcule dans ce
   fuseau (Israël par défaut : `config.FUSEAU` = Asia/Jerusalem depuis 13.5b, aussi pour la date des PDF). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par

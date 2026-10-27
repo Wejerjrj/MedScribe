@@ -152,6 +152,45 @@ def test_clusters_are_found_and_random_bytes_are_not():
     assert flux.en_tete(b"pas du webm" + octets) is None
 
 
+def boite(type_: bytes, corps: bytes = b"") -> bytes:
+    """Boîte MP4 : taille sur 4 octets (en-tête compris), type, contenu."""
+    return (8 + len(corps)).to_bytes(4, "big") + type_ + corps
+
+
+def test_mp4_fragments_like_iphone_safari_are_found_by_reading_the_boxes():
+    """18.7b : Safari d'iPhone (avant 18.4) enregistre en MP4/AAC fragmenté : `ftyp` + `moov` (l'en-tête) puis un
+    fragment par seconde (`moof` + `mdat`). Les boîtes se lisent l'une après l'autre : un `moof` apparu par hasard
+    dans l'audio n'est jamais pris pour un fragment."""
+    tete = boite(b"ftyp", b"iso5") + boite(b"moov", b"x" * 20)
+    frag = boite(b"moof", b"m" * 10) + boite(b"mdat", b"a" * 12 + b"moof" + b"a" * 14)
+    octets = tete + frag * 3
+    assert flux.en_tete(octets) == tete
+    assert flux.debuts_de_fragment(octets) == [len(tete) + i * len(frag) for i in range(3)]
+    assert flux.debuts_de_morceaux(tete, octets[len(tete):]) == [0, len(frag), 2 * len(frag)]
+    # Fragment coupé par l'envoi : son début compte dès que les 8 octets de sa boîte sont là ; la suite attend.
+    assert flux.debuts_de_fragment(frag + frag[:5]) == [0]
+    assert flux.debuts_de_fragment(frag + frag[:12]) == [0, len(frag)]
+    # Taille sur 8 octets (taille 1) ; taille impossible : on s'arrête là.
+    grande = (1).to_bytes(4, "big") + b"mdat" + (20).to_bytes(8, "big") + b"abcd"
+    assert flux.debuts_de_fragment(boite(b"moof") + grande + boite(b"moof")) == [0, 8 + len(grande)]
+    assert flux.debuts_de_fragment(boite(b"moof") + (3).to_bytes(4, "big") + b"moof" + boite(b"moof")) == [0]
+    # Pas un début d'enregistrement : pas d'en-tête (le serveur refuse ce premier paquet).
+    assert flux.en_tete(frag) is None
+    assert flux.en_tete(boite(b"ftyp") + frag) is None  # sans `moov`
+    assert flux.en_tete(boite(b"ftyp") + boite(b"moov")) is None  # MP4 non fragmenté : rien à écouter en direct
+    # Un en-tête WebM garde la recherche des Clusters.
+    assert flux.debuts_de_morceaux(EN_TETE, webm([1, 2])[len(EN_TETE):]) == [0, len(cluster(0))]
+
+
+def test_first_mp4_packet_is_accepted_and_a_header_less_one_refused(client, auth, direct):
+    tete = boite(b"ftyp", b"iso5") + boite(b"moov", b"x" * 20)
+    frag = boite(b"moof", b"m" * 10) + boite(b"mdat", b"a" * 30)
+    assert envoyer(client, auth, direct["id"], 0, frag).status_code == 422
+    with SessionLocal() as db:
+        c = db.get(Consultation, direct["id"])
+        assert flux.recevoir(db, c.flux, 0, 0, tete + frag)
+
+
 # ---------- Démarrage ----------
 
 def test_start_requires_the_patient_consent(client, auth, patient):

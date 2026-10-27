@@ -578,8 +578,9 @@ def _dit(scenario: dict, fins: list[float], transcrit_s: float) -> int:
     return max((n for fin, n in zip(fins, longueurs, strict=True) if fin <= transcrit_s + MARGE_S), default=0)
 
 
-def ecouter(scenario: dict, enr: son.Enregistrement) -> dict:
-    """Le son passe par la VRAIE chaîne du serveur, comme dans le worker : un paquet WebM toutes les 30 s
+def ecouter(scenario: dict, enr: son.Enregistrement, conteneur=son.webm) -> dict:
+    """Le son passe par la VRAIE chaîne du serveur, comme dans le worker : un paquet WebM (ou MP4 d'iPhone :
+    `conteneur=son.mp4`) toutes les 30 s
     (`flux.recevoir`), puis un tour de transcription (`flux.avancer` : Clusters complets, silences, vrai Whisper) ;
     « Terminer » avec le dernier paquet ; une coupure = un nouvel enregistreur (segment). Aucun appel à Claude : les
     notes sont rejouées ensuite par `jouer` sur les mêmes tours (même règle d'appel que `deroule`)."""
@@ -596,7 +597,7 @@ def ecouter(scenario: dict, enr: son.Enregistrement) -> dict:
         with SessionLocal() as db:
             c = _preparer(db, scenario)
             for segment, pcm in enumerate(enr.segments):
-                morceaux = son.paquets(*son.webm(pcm), MORCEAU_S)
+                morceaux = son.paquets(*conteneur(pcm), MORCEAU_S)
                 duree = len(pcm) / son.TAUX
                 for numero, p in enumerate(morceaux):
                     fin = segment == len(enr.segments) - 1 and numero == len(morceaux) - 1

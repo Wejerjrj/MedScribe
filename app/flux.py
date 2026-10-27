@@ -1,8 +1,9 @@
 """Écoute de la consultation en direct (étape 13.1b) : l'audio arrive par paquets PENDANT la consultation, il est
 transcrit au fil de l'eau et effacé dès qu'il l'est.
 
-Le navigateur fait UN enregistrement continu (WebM/Opus) et en envoie un paquet toutes les ~30 s. Seul le premier
-paquet d'un enregistrement porte l'en-tête WebM : le serveur le garde et le remet devant chaque nouveau morceau.
+Le navigateur fait UN enregistrement continu (WebM/Opus ; MP4/AAC sur iPhone, 18.7b) et en envoie un paquet toutes
+les ~30 s. Seul le premier paquet d'un enregistrement porte l'en-tête : le serveur le garde et le remet devant chaque
+nouveau morceau.
 Un morceau ne se décode sans perte qu'à partir du début d'un « Cluster » (essai du 18/10 : coupé ailleurs, jusqu'à un
 Cluster entier d'audio perdu) : on ne décode que des Clusters complets, le dernier attend le paquet suivant, quelle
 que soit la façon dont le navigateur découpe ses envois. Puis on ne transcrit que jusqu'au DERNIER SILENCE : jamais
@@ -74,13 +75,62 @@ def debuts_de_cluster(octets: bytes) -> list[int]:
 
 
 def en_tete(premier_paquet: bytes) -> bytes | None:
-    """En-tête WebM (tout ce qui précède le premier Cluster) ; None si ce n'est pas le début d'un enregistrement."""
-    debuts = debuts_de_cluster(premier_paquet)
-    return premier_paquet[:debuts[0]] if premier_paquet.startswith(EBML) and debuts else None
+    """En-tête (WebM : tout ce qui précède le premier Cluster ; MP4 : `ftyp` + `moov`, avant le premier fragment) ;
+    None si ce n'est pas le début d'un enregistrement."""
+    if premier_paquet.startswith(EBML):
+        debuts = debuts_de_cluster(premier_paquet)
+        return premier_paquet[:debuts[0]] if debuts else None
+    if est_mp4(premier_paquet):
+        debuts = debuts_de_fragment(premier_paquet)
+        tete = premier_paquet[:debuts[0]] if debuts else b""
+        return tete if MOOV in {type_ for _, type_ in _boites(tete)} else None
+    return None
+
+
+# ---------- MP4 fragmenté (Safari d'iPhone, étape 18.7b) ----------
+# Safari avant 18.4 n'enregistre pas en WebM mais en MP4/AAC : avec un envoi toutes les secondes, `ftyp` + `moov`
+# (l'en-tête) puis un fragment par seconde (`moof` + `mdat`). Même principe que les Clusters : l'en-tête est remis
+# devant des fragments complets. Les boîtes se lisent l'une après l'autre (taille puis type) : un « moof » apparu par
+# hasard dans l'audio n'est jamais pris pour un fragment, contrairement aux Clusters qu'il faut chercher.
+
+FTYP, MOOV, MOOF = b"ftyp", b"moov", b"moof"
+
+
+def est_mp4(octets: bytes) -> bool:
+    return octets[4:8] == FTYP
+
+
+def _boites(octets: bytes):
+    """(position, type) des boîtes de premier niveau, depuis le début ; s'arrête à une boîte dont les 8 premiers
+    octets manquent ou dont la taille est impossible (la dernière, coupée par l'envoi, est quand même donnée)."""
+    i = 0
+    while i + 8 <= len(octets):
+        taille, type_ = int.from_bytes(octets[i:i + 4], "big"), octets[i + 4:i + 8]
+        if taille == 1:  # taille sur 8 octets
+            if i + 16 > len(octets):
+                yield i, type_  # sa taille n'est pas encore arrivée
+                return
+            taille = int.from_bytes(octets[i + 8:i + 16], "big")
+        if 0 < taille < 8:
+            return  # impossible : pas une boîte
+        yield i, type_
+        if not taille:  # 0 = « jusqu'à la fin du fichier » : rien après
+            return
+        i += taille
+
+
+def debuts_de_fragment(octets: bytes) -> list[int]:
+    """Positions des fragments (boîtes `moof`) ; `octets` commence au début d'une boîte."""
+    return [i for i, type_ in _boites(octets) if type_ == MOOF]
+
+
+def debuts_de_morceaux(tete: bytes | None, octets: bytes) -> list[int]:
+    """Où l'audio qui suit cet en-tête peut se couper sans perte : fragments en MP4, Clusters en WebM."""
+    return debuts_de_fragment(octets) if tete and est_mp4(tete) else debuts_de_cluster(octets)
 
 
 def _decoder(octets: bytes) -> np.ndarray:
-    """WebM → audio 16 kHz mono (float32), par la même bibliothèque que Whisper (PyAV)."""
+    """WebM ou MP4 → audio 16 kHz mono (float32), par la même bibliothèque que Whisper (PyAV)."""
     from faster_whisper.audio import decode_audio
 
     return decode_audio(io.BytesIO(octets), sampling_rate=TAUX)
@@ -92,7 +142,7 @@ def _decoder_sans_perte(tete: bytes, octets: bytes, alertes: set[str]) -> np.nda
         return _decoder(tete + octets)
     except Exception:
         log.warning("Audio illisible : décodage Cluster par Cluster.")
-    bornes = sorted({0, *debuts_de_cluster(octets), len(octets)})
+    bornes = sorted({0, *debuts_de_morceaux(tete, octets), len(octets)})
     morceaux = []
     for a, b in pairwise(bornes):
         try:
@@ -387,7 +437,7 @@ def _tour(db: Session, c: Consultation, f: FluxAudio) -> bool:
     if fini:
         a_decoder, f.octets = octets, None
     else:
-        debuts = debuts_de_cluster(octets)
+        debuts = debuts_de_morceaux(f.en_tete, octets)
         coupe = debuts[-1] if debuts else 0
         a_decoder, f.octets = octets[:coupe], octets[coupe:] or None
 

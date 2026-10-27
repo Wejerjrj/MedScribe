@@ -65,12 +65,15 @@ def test_consent_is_the_patient_typing_their_full_name():
 
 def test_recorder_listens_live_when_the_browser_records_webm():
     """Étape 13.1b2 : en WebM (Chrome, Edge, Firefox), un paquet part toutes les 30 s à 32 kbit/s, numéroté, et
-    « Terminer » envoie la fin avec le nombre de paquets ; sinon (ancien Safari), un seul fichier comme avant."""
+    « Terminer » envoie la fin avec le nombre de paquets ; sinon, un seul fichier comme avant. 18.7b : en MP4
+    (Safari d'iPhone avant 18.4) aussi, les paquets portant le type du navigateur, jamais « webm » écrit en dur."""
     source = source_js()
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
     assert "const PAQUET_MS = 30000;" in source and "const DEBIT_AUDIO = 32000;" in source
-    assert 'const enDirect = mime === "audio/webm";' in enregistreur
+    assert 'const enDirect = mime === "audio/webm" || mime === "audio/mp4";' in enregistreur
+    assert '"audio/webm" })' not in source  # paquets en MP4 sur iPhone : le Blob prend le type de l'enregistreur
+    assert '"paquet.webm"' not in enregistreur
     assert "audioBitsPerSecond: DEBIT_AUDIO" in enregistreur
     assert "/direct/paquets" in enregistreur and 'fd.append("numero"' in enregistreur
     assert "/direct/fin" in enregistreur and "paquets: e.numero" in enregistreur

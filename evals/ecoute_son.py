@@ -30,6 +30,7 @@ SONS = Path(__file__).parent / "son"
 TAUX = 48000  # Opus du navigateur
 DEBIT = 32000  # 32 kbit/s, comme l'enregistreur (13.1b2)
 TRAME = 960  # 20 ms
+TRAME_AAC = 1024  # trame de l'AAC (MP4 de Safari)
 
 ALPHABETS = {"he": (0x0590, 0x05FF), "ru": (0x0400, 0x04FF), "ar": (0x0600, 0x06FF)}
 
@@ -222,6 +223,27 @@ def webm(pcm: np.ndarray) -> tuple[bytes, list[tuple[float, int]]]:
             for p in piste.encode(trame):
                 conteneur.mux(p)
             ecritures.append(((i + TRAME) / TAUX, len(sortie.octets)))
+        for p in piste.encode(None):
+            conteneur.mux(p)
+    return bytes(sortie.octets), ecritures
+
+
+def mp4(pcm: np.ndarray) -> tuple[bytes, list[tuple[float, int]]]:
+    """Audio → MP4/AAC fragmenté, un fragment par seconde : ce que Safari d'iPhone envoie (18.7b). Mêmes retours que
+    `webm`."""
+    sortie, ecritures = _Sortie(), []
+    s16 = np.clip(np.round(pcm * 32767), -32768, 32767).astype(np.int16)
+    s16 = np.pad(s16, (0, -len(s16) % TRAME_AAC))
+    options = {"movflags": "frag_keyframe+empty_moov+default_base_moof", "frag_duration": "1000000"}
+    with av.open(sortie, "w", format="mp4", options=options) as conteneur:
+        piste = conteneur.add_stream("aac", rate=TAUX, layout="mono")
+        piste.bit_rate = DEBIT
+        for i in range(0, len(s16), TRAME_AAC):
+            trame = av.AudioFrame.from_ndarray(s16[i:i + TRAME_AAC].reshape(1, -1), format="s16", layout="mono")
+            trame.rate, trame.pts = TAUX, i
+            for p in piste.encode(trame):
+                conteneur.mux(p)
+            ecritures.append(((i + TRAME_AAC) / TAUX, len(sortie.octets)))
         for p in piste.encode(None):
             conteneur.mux(p)
     return bytes(sortie.octets), ecritures

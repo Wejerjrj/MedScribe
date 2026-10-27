@@ -160,7 +160,7 @@ const paquetsGardes = (() => {
         if (p && p.segment === m.segment && p.numero === m.numero) { p.parts.push(audio); p.duree += m.duree; }
         else paquets.push({ segment: m.segment, numero: m.numero, duree: m.duree, parts: [audio] });
       }
-      return paquets.map(({ parts, ...p }) => ({ ...p, blob: new Blob(parts, { type: "audio/webm" }) }));
+      return paquets.map(({ parts, ...p }) => ({ ...p, blob: new Blob(parts) })); // le serveur reconnaît WebM ou MP4
     },
   };
 })();
@@ -244,7 +244,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct, qui) {
   const arreterOndes = () => { if (vu) vu.arreter(); vu = null; ondes.hidden = true; };
   const preview = h("audio", { controls: true, hidden: true });
   const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
-  const enDirect = mime === "audio/webm";
+  const enDirect = mime === "audio/webm" || mime === "audio/mp4"; // MP4 : Safari d'iPhone avant 18.4 (18.7b)
   // enr : l'enregistrement en direct (consultation, paquets pas encore envoyés). Il survit à reset() : la fiche
   // quittée, il finit d'envoyer ce qu'il a, la consultation reste ouverte et la fiche proposera « Reprendre ».
   let mr = null, chunks = [], stream = null, t0 = 0, timer = null, enr = null;
@@ -281,7 +281,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct, qui) {
       const p = e.file[0];
       const fd = new FormData();
       fd.append("segment", String(p.segment)); fd.append("numero", String(p.numero));
-      fd.append("duree_ms", String(Math.min(Math.round(p.duree), 600000))); fd.append("paquet", p.blob, "paquet.webm");
+      fd.append("duree_ms", String(Math.min(Math.round(p.duree), 600000))); fd.append("paquet", p.blob, "paquet." + (mime === "audio/mp4" ? "mp4" : "webm"));
       try {
         const r = await api(`/consultations/${e.cid}/direct/paquets`, { method: "POST", form: fd });
         if (!e.fin && r && r.notes && afficheurNotes && afficheurNotes.cid === e.cid) afficheurNotes.afficher(r.notes);
@@ -303,7 +303,7 @@ function recorderPane(onAudio, consentOk, avantEnregistrement, direct, qui) {
   })().finally(() => { e.envoi = null; }));
   const couper = (e) => {
     if (e.chunks.length) {
-      e.file.push({ segment: e.segment, numero: e.numero++, duree: e.duree, blob: new Blob(e.chunks, { type: "audio/webm" }) });
+      e.file.push({ segment: e.segment, numero: e.numero++, duree: e.duree, blob: new Blob(e.chunks, { type: mime }) });
     }
     e.chunks = []; e.duree = 0; e.morceau = 0; e.debut = Date.now();
     envoyer(e).catch(() => {}); // pendant l'enregistrement, aucun échec n'arrête l'envoi

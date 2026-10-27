@@ -145,6 +145,28 @@ def test_real_webm_through_the_server_chain_loses_and_doubles_nothing(faux_whisp
     assert 0 < tours[0].dit < tours[-1].dit  # au 1er appel, seule la 1re réplique (22 s) est finie et transcrite
 
 
+def test_mp4_like_iphone_safari_is_aac_in_one_second_fragments_cut_in_the_middle_of_a_fragment():
+    """18.7b : ce que fait Safari d'iPhone avec `MediaRecorder` en `audio/mp4` (un fragment par seconde)."""
+    octets, ecritures = son.mp4(tonalite(75))
+    morceaux = son.paquets(octets, ecritures, 30)
+    assert len(morceaux) == 3 and b"".join(morceaux) == octets
+    assert octets[4:8] == b"ftyp" and flux.en_tete(morceaux[0]) is not None
+    assert flux.en_tete(morceaux[1]) is None
+    coupes = [len(morceaux[0]), len(morceaux[0]) + len(morceaux[1])]
+    assert not set(coupes) & set(flux.debuts_de_fragment(octets))  # coupé au milieu d'un fragment
+    assert len(flux.debuts_de_fragment(octets)) == pytest.approx(75, abs=2)
+    assert len(flux._decoder(octets)) / flux.TAUX == pytest.approx(75, abs=0.1)
+
+
+def test_real_iphone_mp4_through_the_server_chain_loses_and_doubles_nothing(faux_whisper):
+    sons = [rafales(15) for _ in MINI["repliques"]]
+    e = son.assembler(MINI, sons, pause_s=0)
+    ecoute = ev.ecouter(MINI, e, conteneur=son.mp4)
+    assert ecoute["transcription"].split() == ["mot"] * 75 and ecoute["alertes"] == [] and ecoute["termine"]
+    tours = [ev.Tour(**t) for t in ecoute["tours"]]
+    assert len(tours) == 4 and 0 < tours[0].dit < tours[-1].dit  # transcrit au fil de l'eau, pas seulement à la fin
+
+
 def test_a_real_cut_through_the_server_chain_loses_nothing(faux_whisper):
     r = MINI["repliques"]
     coupe = {**MINI, "coupure": r[1][1][-12:], "repliques": [r[0], (*r[1], 120), *r[2:]]}

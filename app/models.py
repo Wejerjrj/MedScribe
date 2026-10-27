@@ -218,7 +218,7 @@ class FluxAudio(Base):
     # Enregistreur en cours (un nouveau à chaque reprise, 13.1c) et prochain paquet attendu de celui-ci.
     segment: Mapped[int] = mapped_column(default=0)
     suivant: Mapped[int] = mapped_column(default=0)
-    en_tete: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # en-tête WebM de l'enregistreur en cours
+    en_tete: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # en-tête WebM ou MP4 de l'enregistreur en cours
     octets: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # WebM du dernier Cluster, pas encore complet
     audio: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # décodé (16 kHz, 16 bits) après le dernier silence
     octets_recus: Mapped[int] = mapped_column(default=0)

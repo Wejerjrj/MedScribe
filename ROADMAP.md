@@ -104,6 +104,14 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
   installable tout de suite (gratuit), puis application « coque » Capacitor (le site + 3 modules natifs : micro écran
   verrouillé, Face ID, notifications) ; pas de réécriture native. ✋ Compte Apple en organisation (99 $/an, D-U-N-S) et
   un Mac (ou loué). Plan en 6 sous-étapes au §7 de l'étude.
+  - [ ] **18.7a Site installable sur iPhone (PWA)** 🤖 Sonnet : manifeste, icônes, écran d'accueil, page hors ligne,
+    encoches de l'iPhone ; aucune donnée médicale gardée par le service worker.
+  - [x] **18.7b Écoute en direct sur Safari d'iPhone** 🤖 Opus (fait, absence du 28/10) : Safari avant 18.4 enregistre
+    en MP4/AAC, pas en WebM → avant, un seul fichier à la fin. Le serveur lit maintenant les fragments MP4 (`moof`)
+    comme les Clusters WebM (`flux.debuts_de_morceaux`) ; le navigateur envoie ses paquets de 30 s dans les deux
+    formats. Vrai son AAC encodé puis décodé dans les tests (75 mots, ni perdu ni doublé). ✋ À essayer sur ton iPhone.
+  - [ ] **18.7c** ✋ compte Apple (organisation) + D-U-N-S, accès à un Mac ; **18.7d** 🤖 Opus coque Capacitor (écran
+    verrouillé, Face ID, notifications APNs) ; **18.7e** ✋ essai TestFlight ; **18.7f** 🤖 Opus fiche App Store.
 
 ## Phase 19 — améliorations de 18.3 (faite le 28/10 ; détail mot pour mot : `ROADMAP_archive.md`, « Phase 19 »)
 Renouveler l'ordonnance (bouton et Jarvis), médicaments fréquents, envoi expliqué, menu « ⋯ », pastille des rendez-vous en ligne,

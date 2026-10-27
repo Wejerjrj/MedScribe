@@ -45,6 +45,16 @@
     return { ok: r.ok, statut: r.status, corps };
   }
 
+  // 20.4 : la couleur du cabinet (choisie par le médecin), moitié claire ou sombre selon le téléphone. Par le CSSOM :
+  // la CSP refuse un attribut style.
+  function poserCouleurs(couleurs) {
+    if (!couleurs) return;
+    const theme = matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair";
+    for (const [cle, valeur] of Object.entries(couleurs[theme] || {})) {
+      document.documentElement.style.setProperty("--" + cle, valeur);
+    }
+  }
+
   async function choisirLangue(code) {
     langue = code in LANGUES ? code : "he";
     try {
@@ -292,6 +302,7 @@
       const r = await api(`rdv-annulation/${encodeURIComponent(annulation)}`);
       if (r.ok) {
         infoAnnulation = r.corps;
+        poserCouleurs(r.corps.couleurs);
         if (!(prefere in LANGUES)) await choisirLangue(r.corps.langue);
       } else erreur = r.statut === 404 ? tr("rdvpub.annulation_inconnue") : texteErreur(r);
       return dessiner();
@@ -299,6 +310,7 @@
     const r = await api(`rdv/${encodeURIComponent(lien)}`);
     if (r.ok) {
       page = r.corps;
+      poserCouleurs(page.couleurs);
       if (!(prefere in LANGUES)) await choisirLangue(page.langue);
     } else erreur = r.statut === 404 ? tr("rdvpub.indisponible") : texteErreur(r);
     dessiner();

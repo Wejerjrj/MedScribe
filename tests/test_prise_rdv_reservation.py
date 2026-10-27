@@ -264,6 +264,7 @@ def test_the_patient_cancels_with_the_link(client, auth, lien):
     r = client.get(f"/api/public/rdv-annulation/{jeton}")
     assert r.status_code == 200 and r.json()["debut"] == CRENEAU and r.json()["annulable"] is True
     assert "Dana" not in r.text  # rien que l'heure et le médecin
+    assert r.json()["couleurs"] is None  # 20.4 : la couleur du cabinet, ici celle d'origine (aucune choisie)
     r = client.post(f"/api/public/rdv-annulation/{jeton}")
     assert r.status_code == 200
     assert rdvs() == [] and CRENEAU in heures_libres(client, lien)

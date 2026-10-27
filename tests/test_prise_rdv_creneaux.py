@@ -132,6 +132,29 @@ def test_public_api_gives_the_calendar_bounds(client, auth):
     assert corps["aujourdhui"] == "2026-10-15" and corps["dernier_jour"] == "2026-10-22"
 
 
+def test_public_page_takes_the_doctors_color(client, auth):
+    """20.4 : la page du cabinet prend la couleur choisie par le médecin (le vert de la vidéo), en clair et en sombre,
+    avec les couleurs lisibles de `couleurs.palette` ; sans choix, elle garde ses couleurs d'origine."""
+    from app import couleurs
+
+    page = regler(client, auth, jeudi=[["08:00", "09:00"]])
+    assert client.get(f"/api/public/rdv/{page['lien']}").json()["couleurs"] is None
+    with SessionLocal() as db:
+        db.get(Doctor, 1).couleur = 140
+        db.commit()
+    p = couleurs.palette(140)
+    assert client.get(f"/api/public/rdv/{page['lien']}").json()["couleurs"] == {
+        theme: {"accent": p[theme]["accent"], "accent-texte": p[theme]["accent-ink"]} for theme in ("clair", "sombre")}
+
+
+def test_public_page_applies_the_color_through_the_cssom():
+    """La CSP de la page refuse un attribut style : la couleur passe par setProperty, choisie selon le thème."""
+    from pathlib import Path
+
+    source = (Path(__file__).parent.parent / "app" / "static" / "rdv.js").read_text(encoding="utf-8")
+    assert "setProperty(\"--\" + cle" in source and "prefers-color-scheme: dark" in source
+
+
 def test_calendar_today_is_the_cabinet_day(client, auth, monkeypatch):
     """23 h 30 à Paris le 14 = 0 h 30 le 15 en Israël : le calendrier commence le 15."""
     from app.routers import agenda

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit, prise_rdv
+from app import audit, couleurs, prise_rdv
 from app.config import get_settings
 from app.database import en_utc, get_db
 from app.i18n import ErreurApi, t
@@ -138,7 +138,17 @@ def creneaux_publics(lien: str, db: Session = Depends(get_db)):
                          "telephone": doctor.telephone, "message": page.message or "", "langue": doctor.langue,
                          "duree_minutes": page.duree_minutes, "jours": jours, "aujourdhui": aujourd_hui.isoformat(),
                          "dernier_jour": (aujourd_hui + timedelta(days=page.horizon_jours)).isoformat(),
-                         "canaux": prise_rdv.canaux(db, doctor)}, headers={"Cache-Control": "no-store"})
+                         "canaux": prise_rdv.canaux(db, doctor), "couleurs": couleurs_de_la_page(doctor)},
+                        headers={"Cache-Control": "no-store"})
+
+
+def couleurs_de_la_page(doctor: Doctor) -> dict | None:
+    """20.4 : la couleur choisie par le médecin (lisible, `couleurs.palette`), aux noms des variables de
+    `document.css` ; None = les couleurs d'origine de la page."""
+    if doctor.couleur is None:
+        return None
+    p = couleurs.palette(doctor.couleur)
+    return {theme: {"accent": p[theme]["accent"], "accent-texte": p[theme]["accent-ink"]} for theme in ("clair", "sombre")}
 
 
 # ---------- Réserver (16.7c) ----------
@@ -233,7 +243,7 @@ def rdv_a_annuler(jeton: str, db: Session = Depends(get_db)):
     rdv, doctor, annulable = prise_rdv.rdv_a_annuler(db, jeton)
     debut = en_utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
     return {"debut": debut.isoformat(), "medecin": doctor.full_name, "telephone": doctor.telephone,
-            "langue": doctor.langue, "annulable": annulable}
+            "langue": doctor.langue, "annulable": annulable, "couleurs": couleurs_de_la_page(doctor)}
 
 
 @router.post("/api/public/rdv-annulation/{jeton}", include_in_schema=False, dependencies=[Depends(annulation_limiter)])

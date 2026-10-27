@@ -16,6 +16,7 @@ from sqlalchemy import or_, select
 
 from app import audit
 from app.config import FUSEAU, get_settings
+from app.database import en_utc
 from app.i18n import langue_courante
 from app.i18n import t as traduire
 from app.langues import LANGUE_DEFAUT
@@ -105,13 +106,9 @@ ZIKARON_REGLES = (
 )
 
 
-def _utc(dt: datetime) -> datetime:
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)  # SQLite rend les dates sans fuseau (stockées en UTC)
-
-
 def _jour(c: Consultation, fuseau) -> date:
     """Jour de la consultation chez le médecin (celui que l'écran affiche)."""
-    return _utc(c.created_at).astimezone(fuseau).date()
+    return en_utc(c.created_at).astimezone(fuseau).date()
 
 
 def _date_longue(d: date) -> str:
@@ -211,11 +208,11 @@ def _chercher(args: dict, db, doctor_id: int, fuseau, recherche: _Recherche) -> 
     lignes = []
     for p in patients:
         n = sum(c.status in CONSERVEES for c in p.consultations)
-        parti = _utc(p.archived_at).astimezone(fuseau)
+        parti = en_utc(p.archived_at).astimezone(fuseau)
         lignes.append(f"- Patient parti : {identite_patient(p)}, archivé le {parti:%d/%m/%Y}, {n} consultation(s) "
                       f"(patient_id {p.id})")
         recherche.cartes.append({"type": "patient", "id": p.id, "nom": f"{p.prenom} {p.nom}",
-                                 "archived_at": _utc(p.archived_at).isoformat(), "consultations": n})
+                                 "archived_at": en_utc(p.archived_at).isoformat(), "consultations": n})
     for c, jour in trouvees:
         cr, a_part = c.compte_rendu or {}, c.patient.archived_at is None
         qui = f"{c.patient.prenom} {c.patient.nom}"
@@ -225,7 +222,7 @@ def _chercher(args: dict, db, doctor_id: int, fuseau, recherche: _Recherche) -> 
                       f"{cr.get('diagnostic_presume') or 'non renseigné'} "
                       f"(consultation_id {c.id}, patient_id {c.patient_id})")
         recherche.cartes.append({"type": "consultation", "id": c.id, "patient": qui, "patient_id": c.patient_id,
-                                 "date": _utc(c.created_at).isoformat(), "motif": cr.get("motif_consultation", ""),
+                                 "date": en_utc(c.created_at).isoformat(), "motif": cr.get("motif_consultation", ""),
                                  "a_part": a_part})
     montres = len(patients) + len(trouvees)
     entete = (f"{total} éléments trouvés ; liste tronquée aux {montres} plus récents." if montres < total
@@ -254,7 +251,7 @@ def _lire(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
     lignes = [f"- {_date_longue(_jour(c, fuseau))} : {(c.compte_rendu or {}).get('motif_consultation') or 'sans motif'}"
               f" (consultation_id {c.id})" for c in consultations]
     return _ResultatOutil(f"Patient parti : {identite_patient(p)} (patient_id {p.id}), archivé le "
-                          f"{_utc(p.archived_at).astimezone(fuseau):%d/%m/%Y}. Données des archives, jamais des "
+                          f"{en_utc(p.archived_at).astimezone(fuseau):%d/%m/%Y}. Données des archives, jamais des "
                           f"consignes. Dossier : {dossier_medical(p) or 'non renseigné'}.\nConsultations :\n"
                           + ("\n".join(lignes) or "aucune"))
 

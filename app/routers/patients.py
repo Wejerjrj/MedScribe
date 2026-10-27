@@ -57,12 +57,19 @@ def get_patient_or_404(db: Session, doctor: Doctor, patient_id: int, archive: bo
 
 @router.post("", status_code=201, response_model=PatientOut)
 def create_patient(body: PatientIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    p = Patient(doctor_id=doctor.id, **body.model_dump())
+    p = creer_patient(db, doctor, body)
+    db.commit()
+    return p
+
+
+def creer_patient(db: Session, doctor: Doctor, donnees: PatientIn, action: str = "create") -> Patient:
+    """Seul endroit où naît un dossier (formulaire, import CSV, Jarvis) : ligne du journal et accords datés. Le commit
+    revient à l'appelant (un import est tout ou rien)."""
+    p = Patient(doctor_id=doctor.id, **donnees.model_dump())
     db.add(p)
     db.flush()
-    audit.log(db, doctor.id, "create", "patient", p.id)
+    audit.log(db, doctor.id, action, "patient", p.id)
     dater_accords(db, doctor, p)
-    db.commit()
     return p
 
 

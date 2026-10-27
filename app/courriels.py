@@ -48,6 +48,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, crypto, emails, photos, ses
 from app.config import get_settings
+from app.database import en_utc, pour_requete
 from app.fichiers import FichierInvalide, taille_max, verifier_pdf
 from app.i18n import ErreurApi
 from app.langues import LANGUE_DEFAUT
@@ -286,11 +287,6 @@ def _pieces(entrant: CourrielEntrant, alertes: list) -> list[tuple[str, str, byt
 
 # ---------- Réception ----------
 
-def _date(db: Session, quand: datetime) -> datetime:
-    """SQLite compare des dates sans fuseau (toujours UTC chez nous)."""
-    return quand.replace(tzinfo=None) if db.bind.dialect.name == "sqlite" else quand
-
-
 def _compter(db: Session, *conditions) -> int:
     return db.scalar(select(func.count(Courriel.id)).where(*conditions)) or 0
 
@@ -326,7 +322,7 @@ def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
     pieces = _pieces(entrant, alertes) if refus_message is None else []
     empreinte_message = hashlib.sha256(entrant.message_id.strip().encode()).hexdigest()
     recu_le = entrant.recu_le or maintenant
-    recu_le = (recu_le if recu_le.tzinfo else recu_le.replace(tzinfo=UTC)).astimezone(UTC)
+    recu_le = en_utc(recu_le).astimezone(UTC)
 
     for doctor_id in medecins:
         raison = refus_message
@@ -337,10 +333,10 @@ def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
         if raison is None and _compter(
                 db, Courriel.doctor_id == doctor_id, Courriel.sens == "recu",
                 Courriel.expediteur_empreinte.in_(crypto.empreintes_email(doctor_id, expediteur)),
-                Courriel.created_at > _date(db, maintenant - timedelta(hours=1))) >= s.courriels_par_expediteur_heure:
+                Courriel.created_at > pour_requete(db, maintenant - timedelta(hours=1))) >= s.courriels_par_expediteur_heure:
             raison = "trop_de_courriels"
         if raison is None and _compter(db, Courriel.doctor_id == doctor_id, Courriel.sens == "recu",
-                                       Courriel.created_at > _date(
+                                       Courriel.created_at > pour_requete(
                 db, maintenant - timedelta(days=1))) >= s.courriels_par_jour:
             raison = "boite_pleine"
         if raison is not None:
@@ -410,7 +406,7 @@ def envoyer(db: Session, doctor: Doctor, *, destinataire: str, sujet: str, texte
     if len(a) > 254 or not EMAIL_PATIENT_RE.fullmatch(a):
         raise EnvoiRefuse(422, "serveur.courriel_destinataire_invalide")
     maintenant = datetime.now(UTC)
-    depuis = _date(db, maintenant - timedelta(hours=24))
+    depuis = pour_requete(db, maintenant - timedelta(hours=24))
     envoyes = (Courriel.doctor_id == doctor.id, Courriel.sens == "envoye", Courriel.created_at > depuis)
     if _compter(db, *envoyes) >= s.courriels_envoyes_par_jour:
         raise EnvoiRefuse(429, "serveur.courriel_limite", max=s.courriels_envoyes_par_jour)
@@ -486,9 +482,9 @@ def purger(db: Session, maintenant: datetime | None = None) -> int:
     maintenant = maintenant or datetime.now(UTC)
     vieux = select(Courriel).where(
         (Courriel.patient_id.is_(None)
-         & (Courriel.created_at < _date(db, maintenant - timedelta(days=s.courriels_inconnus_jours))))
+         & (Courriel.created_at < pour_requete(db, maintenant - timedelta(days=s.courriels_inconnus_jours))))
         | (Courriel.indesirable.is_(True)
-           & (Courriel.created_at < _date(db, maintenant - timedelta(days=s.courriels_indesirables_jours)))))
+           & (Courriel.created_at < pour_requete(db, maintenant - timedelta(days=s.courriels_indesirables_jours)))))
     n = 0
     for c in db.scalars(vieux).all():
         db.delete(c)

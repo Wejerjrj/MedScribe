@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from app import audit, import_cabinet, import_patients
 from app.database import get_db
-from app.models import Doctor, Patient
-from app.routers.patients import dater_accords
+from app.models import Doctor
+from app.routers.patients import creer_patient
 from app.security import RateLimiter, current_doctor
 
 router = APIRouter(prefix="/api/import", tags=["import"])
@@ -33,11 +33,7 @@ def apercu(fichier: UploadFile = File(...), db: Session = Depends(get_db), docto
 def importer(fichier: UploadFile = File(...), db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     a = import_patients.analyser(db, doctor.id, _lire(fichier))
     for _, saisie in a.importables:
-        p = Patient(doctor_id=doctor.id, **saisie.model_dump())
-        db.add(p)
-        db.flush()
-        audit.log(db, doctor.id, "create", "patient", p.id)
-        dater_accords(db, doctor, p)
+        creer_patient(db, doctor, saisie)
     audit.log(db, doctor.id, "import_patients", "cabinet", doctor.id)
     db.commit()  # tout ou rien
     return {"crees": len(a.importables), "doublons_ignores": len(a.doublons), "invalides": len(a.invalides)}

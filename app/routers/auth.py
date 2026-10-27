@@ -1,5 +1,4 @@
 import base64
-import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -11,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, emails, photos, signatures, totp
 from app.config import get_settings
-from app.database import get_db
+from app.database import en_utc, get_db
 from app.i18n import ErreurApi, t
 from app.models import AuditLog, Doctor
 from app.schemas import (
@@ -37,6 +36,7 @@ from app.security import (
     connexion_du_jeton,
     create_token,
     current_doctor,
+    empreinte_jeton,
     hash_password,
     login_limiter,
     oauth2_scheme,
@@ -82,8 +82,7 @@ CODE_INVALIDE = "serveur.code_invalide"
 def _verrouille(doctor: Doctor, maintenant: datetime) -> bool:
     if doctor.locked_until is None:
         return False
-    fin = doctor.locked_until if doctor.locked_until.tzinfo else doctor.locked_until.replace(tzinfo=UTC)  # SQLite
-    return maintenant < fin
+    return maintenant < en_utc(doctor.locked_until)
 
 
 def _echec(db: Session, doctor: Doctor | None, maintenant: datetime, cle: str):
@@ -312,10 +311,6 @@ def set_preferences(body: PreferencesIO, db: Session = Depends(get_db), doctor: 
 MESSAGE_OUBLI = "serveur.oubli"  # réponse identique que le compte existe ou non
 
 
-def _empreinte_jeton(jeton: str) -> str:
-    return hashlib.sha256(jeton.encode()).hexdigest()  # jeton aléatoire de 256 bits : SHA-256 suffit
-
-
 @router.post("/auth/password/forgot", status_code=202, dependencies=[Depends(login_limiter)])
 def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Session = Depends(get_db)):
     """Toujours la même réponse, et l'e-mail part en arrière-plan (même temps de réponse) : on ne révèle pas quels
@@ -325,7 +320,7 @@ def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Ses
     doctor = db.scalar(select(Doctor).where(Doctor.email == body.email.strip().lower()))
     if doctor is not None:
         jeton = secrets.token_urlsafe(32)
-        doctor.reset_token_hash = _empreinte_jeton(jeton)
+        doctor.reset_token_hash = empreinte_jeton(jeton)
         doctor.reset_token_expires = datetime.now(UTC) + timedelta(minutes=s.password_reset_minutes)
         audit.log(db, doctor.id, "password_reset_requested", "auth", doctor.id)
         db.commit()
@@ -342,10 +337,8 @@ def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Ses
 def reset_password(body: PasswordResetIn, db: Session = Depends(get_db)):
     """Nouveau mot de passe via le lien reçu : usage unique, sessions fermées, verrouillage levé. La double
     authentification reste exigée à la connexion (l'accès à la boîte mail ne suffit pas)."""
-    doctor = db.scalar(select(Doctor).where(Doctor.reset_token_hash == _empreinte_jeton(body.token)))
-    expire = doctor.reset_token_expires if doctor else None
-    if expire is not None and expire.tzinfo is None:
-        expire = expire.replace(tzinfo=UTC)  # SQLite rend des dates naïves
+    doctor = db.scalar(select(Doctor).where(Doctor.reset_token_hash == empreinte_jeton(body.token)))
+    expire = en_utc(doctor.reset_token_expires) if doctor else None
     if doctor is None or expire is None or datetime.now(UTC) > expire:
         raise ErreurApi(400, "serveur.lien_invalide")
     doctor.password_hash = hash_password(body.new_password)

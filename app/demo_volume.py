@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app import courriels, photos, prise_rdv, resultats, sms, telephones
 from app.config import FUSEAU, get_settings
+from app.database import en_utc
 from app.demo import DEMO_EMAIL
 from app.demo_cabinet import _consultation, _pdf
 from app.demo_cabinet_il import JOURS_FERMES
@@ -223,10 +224,7 @@ def remplir_volume(db: Session) -> bool:
                       statut="draft")
 
     # Agenda de 2 semaines passées à 3 semaines à venir, ~55 % des créneaux de 20 min pris, sans chevauchement.
-    def utc(d: datetime) -> datetime:  # SQLite rend les heures sans fuseau : elles sont en UTC
-        return d if d.tzinfo else d.replace(tzinfo=UTC)
-
-    occupes = [(utc(r.debut), utc(r.debut) + timedelta(minutes=r.duree_minutes))
+    occupes = [(en_utc(r.debut), en_utc(r.debut) + timedelta(minutes=r.duree_minutes))
                for r in db.scalars(select(RendezVous).where(RendezVous.doctor_id == doc.id))]
     for jours in range(14, -22, -1):
         jour = maintenant.date() - timedelta(days=jours)

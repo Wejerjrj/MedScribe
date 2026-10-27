@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, prise_rdv
 from app.config import get_settings
-from app.database import get_db
+from app.database import en_utc, get_db
 from app.i18n import ErreurApi, t
 from app.langues import LANGUE_DEFAUT, LANGUES
 from app.models import Doctor, PageRendezVous
@@ -207,7 +207,7 @@ def demander(lien: str, body: DemandeIn, db: Session = Depends(get_db)):
                                               telephone=body.telephone, email=body.email or None, canal=body.canal,
                                               langue=body.langue)
     db.commit()
-    reponse = {"jeton": jeton, "canal": demande.canal, "expire_le": prise_rdv._utc(demande.expire_le).isoformat()}
+    reponse = {"jeton": jeton, "canal": demande.canal, "expire_le": en_utc(demande.expire_le).isoformat()}
     if get_settings().demo_mode:  # démo publique, données fictives : aucun SMS ne part, le code s'affiche
         reponse["code_demo"] = code
     return JSONResponse(reponse, status_code=201)
@@ -223,7 +223,7 @@ def confirmer(lien: str, jeton: str, body: CodeIn, db: Session = Depends(get_db)
         db.commit()  # l'essai faux est compté
         return _refus(e, doctor.langue)
     db.commit()
-    debut = prise_rdv._utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
+    debut = en_utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
     return JSONResponse({"debut": debut.isoformat(), "duree_minutes": rdv.duree_minutes}, status_code=201)
 
 
@@ -231,7 +231,7 @@ def confirmer(lien: str, jeton: str, body: CodeIn, db: Session = Depends(get_db)
 def rdv_a_annuler(jeton: str, db: Session = Depends(get_db)):
     """L'heure du rendez-vous et le médecin, rien d'autre (le lien circule dans un SMS ou un e-mail)."""
     rdv, doctor, annulable = prise_rdv.rdv_a_annuler(db, jeton)
-    debut = prise_rdv._utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
+    debut = en_utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
     return {"debut": debut.isoformat(), "medecin": doctor.full_name, "telephone": doctor.telephone,
             "langue": doctor.langue, "annulable": annulable}
 

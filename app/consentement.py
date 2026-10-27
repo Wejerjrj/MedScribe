@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app import fichiers
+from app.database import en_utc
 from app.i18n import ErreurApi
 from app.models import Consultation, Doctor, Fichier, Patient
 from app.pdf import render_consentement
@@ -113,8 +114,7 @@ def rattacher(db: Session, doctor: Doctor, patient: Patient, consentement_id: in
     if f is None or f.doctor_id != doctor.id or f.patient_id != patient.id or f.categorie != "consentement" \
             or f.consultation_id is not None:
         raise ErreurApi(422, INUTILISABLE)
-    cree = f.created_at if f.created_at.tzinfo else f.created_at.replace(tzinfo=UTC)  # SQLite oublie le fuseau
-    if datetime.now(UTC) - cree > VALIDITE:
+    if datetime.now(UTC) - en_utc(f.created_at) > VALIDITE:
         raise ErreurApi(422, INUTILISABLE)
     return f
 

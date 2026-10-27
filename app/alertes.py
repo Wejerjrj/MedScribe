@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.config import get_settings
+from app.database import pour_requete
 from app.models import AuditLog
 
 log = logging.getLogger("medscribe.alertes")
@@ -44,14 +45,10 @@ SILENCE = timedelta(hours=1)
 ACTIONS_LECTURE = ("view", "view_archive", "export", "resume_pdf")
 
 
-def _date(db: Session, quand: datetime) -> datetime:
-    return quand.replace(tzinfo=None) if db.bind.dialect.name == "sqlite" else quand
-
-
 def _deja_signalee(db: Session, type_: str, medecin: int | None) -> bool:
     q = select(func.count()).select_from(AuditLog).where(
         AuditLog.action == "alerte_securite", AuditLog.entity == type_,
-        AuditLog.created_at > _date(db, datetime.now(UTC) - SILENCE))
+        AuditLog.created_at > pour_requete(db, datetime.now(UTC) - SILENCE))
     q = q.where(AuditLog.entity_id == medecin) if medecin is not None else q.where(AuditLog.entity_id.is_(None))
     return bool(db.scalar(q))
 
@@ -82,7 +79,7 @@ def _lever(db: Session, type_: str, medecin: int | None, nombre: int) -> dict | 
 
 def detecter(db: Session) -> list[dict]:
     """Cherche les sept signaux et renvoie les alertes NOUVELLES (déjà journalisées et envoyées)."""
-    depuis = _date(db, datetime.now(UTC) - FENETRE)
+    depuis = pour_requete(db, datetime.now(UTC) - FENETRE)
     nouvelles = []
     lus: dict[int, set] = {}
     for medecin, entite, ident in db.execute(

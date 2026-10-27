@@ -17,12 +17,12 @@ suivant avec tout le texte. Modèle, effort et intervalle sont des réglages (`N
 
 import json
 import logging
-from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
 from app import llm
 from app.config import get_settings
+from app.database import en_utc
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT, NOMS_EN_ANGLAIS
 from app.models import Consultation, utcnow
@@ -138,10 +138,6 @@ def verifier(donnees, transcription: str, deja: list[dict]) -> list[dict]:
     return gardes[:max(0, NOTES_MAX - len(deja))]
 
 
-def _aware(d: datetime) -> datetime:
-    return d if d.tzinfo else d.replace(tzinfo=UTC)  # SQLite rend des dates naïves
-
-
 def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFAUT) -> bool:
     """Appelé par le worker après un tour de transcription, pendant l'enregistrement. True si Claude a été lu. Ne lève
     jamais : un échec des notes ne doit rien coûter à la transcription."""
@@ -158,7 +154,7 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
     if not texte[coupes[-1] if coupes else 0:].strip():
         return False  # rien de nouveau depuis le dernier appel
     maintenant = utcnow()
-    if f.notes_le and (maintenant - _aware(f.notes_le)).total_seconds() < s.notes_intervalle_s:
+    if f.notes_le and (maintenant - en_utc(f.notes_le)).total_seconds() < s.notes_intervalle_s:
         return False
     try:
         f.notes_le = maintenant  # même si l'appel échoue : on réessaie à l'intervalle suivant, pas à chaque paquet

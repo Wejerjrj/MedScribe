@@ -211,6 +211,9 @@ def test_settings_screen_has_the_import_flow_preview_before_confirmation():
     assert "panneauImport()" in _fonction(source, "function panneauDonnees(")
     corps = _fonction(source, "function panneauImport(")
     assert corps.index('"/import/patients/apercu"') < corps.index('"/import/patients"')
-    assert '"/import/patients/exemple.csv"' in corps and "FormData" in corps
-    assert "confirmer.disabled = true" in corps  # pas d'import sans aperçu
+    assert '"/import/patients/exemple.csv"' in corps and "parcoursImport(" in corps
+    parcours = _fonction(source, "function parcoursImport(")  # parcours commun aux deux imports (18.5d)
+    assert "FormData" in parcours and "confirmer.hidden = true" in parcours
+    assert parcours.index("envoi(apercu)") < parcours.index("envoi(importer)")
+    assert "confirmer.disabled = true" in parcours  # pas d'import sans aperçu
     assert 'tr("donnees.import_ignorees"' in corps and 'tr("donnees.import_non_reprises"' in corps

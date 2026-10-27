@@ -6,6 +6,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 from app import audit, doublons
+from app.database import en_utc
 from app.i18n import t as traduire
 from app.langues import NOMS_POUR_JARVIS
 from app.llm.contexte import _norm, de, dossier_medical, identite_patient
@@ -86,7 +87,8 @@ def _creer_patient(args: dict, db, doctor_id: int) -> _ResultatOutil:
     la création tant que le médecin n'a pas confirmé qu'il s'agit d'une autre personne (pas de dossier en double)."""
     from pydantic import ValidationError
 
-    from app.models import Patient
+    from app.models import Doctor, Patient
+    from app.routers.patients import creer_patient
     from app.schemas import PatientIn
 
     champs = {k: (args.get(k) or "").strip() or None
@@ -105,10 +107,7 @@ def _creer_patient(args: dict, db, doctor_id: int) -> _ResultatOutil:
             return _ResultatOutil(f"Aucun dossier créé : un patient du même nom existe déjà ({liste}). Demande au "
                                   "médecin s'il s'agit de la même personne ; s'il confirme que c'est une autre "
                                   "personne, rappelle creer_patient avec confirmer_homonyme=true.")
-    p = Patient(doctor_id=doctor_id, **donnees.model_dump())
-    db.add(p)
-    db.flush()
-    audit.log(db, doctor_id, "jarvis_creer_patient", "patient", p.id)
+    p = creer_patient(db, db.get(Doctor, doctor_id), donnees, action="jarvis_creer_patient")
     db.commit()
     return _ResultatOutil(f"Dossier créé : {identite_patient(p)} (ID {p.id}). {dossier_medical(p)}".strip(),
                           action={"action": "creer_patient",
@@ -499,13 +498,13 @@ def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatO
                     .filter(*validees).group_by(Consultation.patient_id).all()) if ids else {}
 
     def date_locale(d) -> str:
-        return (d if d.tzinfo else d.replace(tzinfo=UTC)).astimezone(fuseau).strftime("%d/%m/%Y")
+        return en_utc(d).astimezone(fuseau).strftime("%d/%m/%Y")
 
     if jours:
         limite = datetime.now(UTC) - timedelta(days=jours)
         # Jamais vu en consultation validée : pas « perdu de vue » (nouveau dossier, ou suivi ailleurs).
         patients = [p for p in patients if p.id in derniere
-                    and (derniere[p.id] if derniere[p.id].tzinfo else derniere[p.id].replace(tzinfo=UTC)) < limite]
+                    and en_utc(derniere[p.id]) < limite]
 
     trouves: dict[int, list[str]] = {}
     # Étape 13.6a2b : un médicament se cherche aussi par ses molécules (« metformine » → Metformin, Glucophage).

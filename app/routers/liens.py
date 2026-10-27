@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, liens, rappels
 from app.config import get_settings
-from app.database import get_db
+from app.database import en_utc, get_db
 from app.i18n import ErreurApi, t
 from app.models import Doctor, LienDocument
 from app.pdf import render_pdf
@@ -60,9 +60,9 @@ class EnvoiDocumentOut(BaseModel):
 
 
 def _sortie(lien: LienDocument) -> LienOut:
-    return LienOut(id=lien.id, genre=lien.genre, created_at=liens._utc(lien.created_at),
-                   expire_le=liens._utc(lien.expire_le), etat=liens.etat(lien), ouvertures=lien.ouvertures,
-                   essais_rates=lien.essais_rates, derniere_ouverture=liens._utc(lien.derniere_ouverture),
+    return LienOut(id=lien.id, genre=lien.genre, created_at=en_utc(lien.created_at),
+                   expire_le=en_utc(lien.expire_le), etat=liens.etat(lien), ouvertures=lien.ouvertures,
+                   essais_rates=lien.essais_rates, derniere_ouverture=en_utc(lien.derniere_ouverture),
                    envoi=lien.courriel.envoi if lien.courriel is not None else None)
 
 
@@ -116,7 +116,7 @@ def _etat_public(db: Session, lien: LienDocument) -> dict:
     langue = rappels.langue_du_patient(lien.patient, doctor)
     return {"etat": liens.etat(lien), "langue": langue, "medecin": t("medecin.titre", langue, nom=doctor.full_name),
             "essais_restants": max(0, get_settings().lien_document_essais - lien.essais_rates),
-            "expire_le": liens._utc(lien.expire_le)}
+            "expire_le": en_utc(lien.expire_le)}
 
 
 @router.get("/api/public/document/{jeton}", include_in_schema=False, dependencies=[Depends(etat_limiter)])

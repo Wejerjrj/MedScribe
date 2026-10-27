@@ -4,6 +4,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 
 from app import audit
+from app.database import en_utc, pour_requete
 from app.i18n import t as traduire
 from app.llm.jarvis_outils import _ResultatOutil
 
@@ -265,8 +266,7 @@ def _lire_messagerie(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
     jours = args.get("jours") or 0
     if jours > 0:
         depuis = datetime.now(UTC) - timedelta(days=jours)
-        conditions.append(Courriel.recu_le >= (depuis.replace(tzinfo=None) if db.bind.dialect.name == "sqlite"
-                                               else depuis))
+        conditions.append(Courriel.recu_le >= pour_requete(db, depuis))
     total = db.scalar(select(func.count(Courriel.id)).where(*conditions)) or 0
     if not total:
         if courriels.adresse_de(db, doctor)["adresse"] is None:
@@ -278,7 +278,7 @@ def _lire_messagerie(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
     blocs = []
     for c in lignes:
         audit.log(db, doctor_id, "jarvis_lecture_courriel", "courriel", c.id)
-        quand = (c.recu_le if c.recu_le.tzinfo else c.recu_le.replace(tzinfo=UTC)).astimezone(fuseau)
+        quand = en_utc(c.recu_le).astimezone(fuseau)
         texte = c.texte.replace("«««", "«").replace("»»»", "»")  # le texte ne sort jamais de son cadre
         if len(texte) > COURRIEL_JARVIS_CARACTERES:
             texte = texte[:COURRIEL_JARVIS_CARACTERES] + " […suite coupée]"

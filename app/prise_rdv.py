@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, courriels, crypto, rappels, sms, telephones
 from app.config import FUSEAU, get_settings
+from app.database import en_utc, pour_requete
 from app.i18n import ErreurApi, t
 from app.models import DemandeRendezVous, Doctor, PageRendezVous, RendezVous, Tache
 
@@ -94,31 +95,21 @@ def fuseau_du_cabinet(doctor: Doctor) -> ZoneInfo:
     return ZoneInfo(doctor.fuseau) if doctor.fuseau else FUSEAU
 
 
-def _utc(d: datetime) -> datetime:
-    return d if d.tzinfo else d.replace(tzinfo=UTC)  # SQLite rend des dates sans fuseau (stockées en UTC)
-
-
 def occupes(db: Session, doctor: Doctor, debut: datetime, fin: datetime) -> list[tuple[datetime, datetime]]:
     """(début, fin) en UTC des rendez-vous du médecin qui peuvent toucher [debut, fin[ — tous, même d'un patient
     archivé (`agenda._visibles` les masque à l'écran, mais l'heure est prise)."""
     lignes = db.scalars(select(RendezVous).where(RendezVous.doctor_id == doctor.id,
-                                                 RendezVous.debut >= _sqlite(db, debut - DUREE_MAX_RDV),
-                                                 RendezVous.debut < _sqlite(db, fin)))
-    return [(_utc(r.debut), _utc(r.debut) + timedelta(minutes=r.duree_minutes)) for r in lignes]
-
-
-def _sqlite(db: Session, d: datetime) -> datetime:
-    """SQLite compare des dates sans fuseau, gardées en UTC : on convertit en UTC AVANT d'ôter le fuseau (une heure
-    d'Israël comparée telle quelle serait décalée de 2 ou 3 heures)."""
-    return d.astimezone(UTC).replace(tzinfo=None) if db.bind.dialect.name == "sqlite" else d
+                                                 RendezVous.debut >= pour_requete(db, debut - DUREE_MAX_RDV),
+                                                 RendezVous.debut < pour_requete(db, fin)))
+    return [(en_utc(r.debut), en_utc(r.debut) + timedelta(minutes=r.duree_minutes)) for r in lignes]
 
 
 def tenus(db: Session, doctor: Doctor, maintenant: datetime, sauf: int | None = None) -> list[tuple[datetime, datetime]]:
     """Créneaux tenus par une demande en cours (ni confirmée, ni expirée, ni bloquée), `sauf` la demande donnée."""
     lignes = db.scalars(select(DemandeRendezVous).where(
         DemandeRendezVous.doctor_id == doctor.id, DemandeRendezVous.confirmee_le.is_(None),
-        DemandeRendezVous.essais < CODE_ESSAIS, DemandeRendezVous.expire_le > _sqlite(db, maintenant)))
-    return [(_utc(d.debut), _utc(d.debut) + timedelta(minutes=d.duree_minutes)) for d in lignes if d.id != sauf]
+        DemandeRendezVous.essais < CODE_ESSAIS, DemandeRendezVous.expire_le > pour_requete(db, maintenant)))
+    return [(en_utc(d.debut), en_utc(d.debut) + timedelta(minutes=d.duree_minutes)) for d in lignes if d.id != sauf]
 
 
 def creneaux_libres(db: Session, page: PageRendezVous, doctor: Doctor, maintenant: datetime,
@@ -207,7 +198,7 @@ def demander(db: Session, page: PageRendezVous, doctor: Doctor, *, debut: dateti
     if canal == "email" and "email" not in canaux(db, doctor):
         raise ErreurApi(409, "serveur.prise_rdv_canal_indisponible")
     empreintes = crypto.empreintes_email(doctor.id, numero)
-    hier = _sqlite(db, maintenant - timedelta(hours=24))
+    hier = pour_requete(db, maintenant - timedelta(hours=24))
     par_telephone = _compter(db, DemandeRendezVous.doctor_id == doctor.id,
                              DemandeRendezVous.telephone_empreinte.in_(empreintes), DemandeRendezVous.created_at > hier)
     par_medecin = _compter(db, DemandeRendezVous.doctor_id == doctor.id, DemandeRendezVous.created_at > hier)
@@ -216,7 +207,7 @@ def demander(db: Session, page: PageRendezVous, doctor: Doctor, *, debut: dateti
     a_venir = db.scalar(
         select(func.count(RendezVous.id)).join(DemandeRendezVous, DemandeRendezVous.rdv_id == RendezVous.id)
         .where(DemandeRendezVous.doctor_id == doctor.id, DemandeRendezVous.telephone_empreinte.in_(empreintes),
-               RendezVous.debut > _sqlite(db, maintenant))) or 0
+               RendezVous.debut > pour_requete(db, maintenant))) or 0
     if a_venir >= RDV_A_VENIR_PAR_TELEPHONE:
         raise ErreurApi(429, "serveur.prise_rdv_trop_de_rdv")
     jeton, code = secrets.token_urlsafe(24), f"{secrets.randbelow(10**6):06d}"
@@ -255,7 +246,7 @@ def confirmer(db: Session, page: PageRendezVous, doctor: Doctor, jeton: str, cod
     if demande.essais >= CODE_ESSAIS:
         raise Refus(410, "serveur.prise_rdv_demande_bloquee")
     maintenant = _maintenant()
-    if _utc(demande.expire_le) <= maintenant:
+    if en_utc(demande.expire_le) <= maintenant:
         raise Refus(410, "serveur.prise_rdv_demande_expiree")
     if not hmac.compare_digest(_empreinte(jeton, (code or "").strip()), demande.code_empreinte):
         demande.essais += 1
@@ -263,7 +254,7 @@ def confirmer(db: Session, page: PageRendezVous, doctor: Doctor, jeton: str, cod
         if demande.essais >= CODE_ESSAIS:
             raise Refus(410, "serveur.prise_rdv_demande_bloquee")
         raise Refus(403, "serveur.prise_rdv_code_faux", CODE_ESSAIS - demande.essais)
-    debut = _utc(demande.debut)
+    debut = en_utc(demande.debut)
     libres = {c.astimezone(UTC) for c in creneaux_libres(db, page, doctor, maintenant, sauf_demande=demande.id)}
     if debut not in libres:  # le médecin a pris ce créneau entre-temps, ou changé ses heures d'ouverture
         raise Refus(409, "serveur.prise_rdv_creneau_pris")
@@ -299,7 +290,7 @@ def rdv_a_annuler(db: Session, jeton: str) -> tuple[RendezVous, Doctor, bool]:
     doctor = db.get(Doctor, rdv.doctor_id)
     page = db.scalars(select(PageRendezVous).where(PageRendezVous.doctor_id == doctor.id)).first()
     delai = timedelta(hours=page.delai_heures if page else 2)
-    return rdv, doctor, _utc(rdv.debut) - delai > _maintenant()
+    return rdv, doctor, en_utc(rdv.debut) - delai > _maintenant()
 
 
 def annuler(db: Session, jeton: str) -> None:
@@ -308,7 +299,7 @@ def annuler(db: Session, jeton: str) -> None:
     if not annulable:
         raise ErreurApi(409, "serveur.prise_rdv_trop_tard")
     fuseau = fuseau_du_cabinet(doctor)
-    quand = _utc(rdv.debut).astimezone(fuseau)
+    quand = en_utc(rdv.debut).astimezone(fuseau)
     langue = doctor.langue or "he"
     db.add(Tache(doctor_id=doctor.id, echeance=_maintenant().astimezone(fuseau).date(),
                  texte=t("tache.rdv_annule_en_ligne", langue, nom=rdv.nom_libre or "",

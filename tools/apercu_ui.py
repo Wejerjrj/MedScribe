@@ -101,7 +101,7 @@ with SessionLocal() as db:
     # Étape 16.5e3 : une consultation validée d'un patient d'accord pour les e-mails, avec son ת״ז, et un lien au jeton
     # connu pour voir la page publique (un vrai jeton n'est jamais lisible : seule son empreinte est gardée).
     from datetime import UTC, datetime, timedelta
-    from app.liens import empreinte
+    from app.security import empreinte_jeton
     from app.models import Consultation, LienDocument
     c = (db.query(Consultation).filter_by(patient_id=patient.id, status="validated").order_by(Consultation.id.desc()).first()
          or db.query(Consultation).join(Patient).filter(Patient.doctor_id == medecin.id, Consultation.status == "validated",
@@ -110,9 +110,9 @@ with SessionLocal() as db:
     p.email = p.email or "famille.demo@example.com"
     p.email_accepte, p.email_accepte_le = True, p.email_accepte_le or datetime.now(UTC)
     p.numero_identite = p.numero_identite or "039337423"
-    if not db.query(LienDocument).filter_by(jeton_empreinte=empreinte(sys.argv[1])).first():
+    if not db.query(LienDocument).filter_by(jeton_empreinte=empreinte_jeton(sys.argv[1])).first():
         db.add(LienDocument(doctor_id=medecin.id, patient_id=p.id, consultation_id=c.id, genre="ordonnance",
-                            jeton_empreinte=empreinte(sys.argv[1]), expire_le=datetime.now(UTC) + timedelta(days=14)))
+                            jeton_empreinte=empreinte_jeton(sys.argv[1]), expire_le=datetime.now(UTC) + timedelta(days=14)))
     db.commit()
     print(c.id)
 """

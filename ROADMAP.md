@@ -19,6 +19,12 @@ Chaque étape ouverte porte **🤖 Sonnet** ou **🤖 Opus** : le propriétaire 
 `/model opus`) avant de lancer l'étape. Toute nouvelle étape écrite ici reçoit sa marque (règle dans `CLAUDE.md`,
 « Méthode de travail »).
 
+## 🌙 Nuit du 27 au 28/10 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
+- 18.5c : `tests/__init__.py` ajouté (correction d'un vieux défaut des tests, aucun effet sur le site).
+- 18.5d : seuls les vrais doublons ont été rassemblés ; laissés tels quels car différents en réalité : l'empreinte des
+  demandes de rendez-vous (jeton + code : la changer rendrait illisibles les demandes en cours), les messages
+  « introuvable » de Zikaron, la consultation manuelle de la démo.
+
 ## 🌙 Nuit de la phase 18 (tu dormais, « fais ce que tu recommandes ») : choix faits pour toi, à confirmer
 - 18.4 : `docs/BUSINESS.md` supprimé (ancien, marché français ; il reste dans l'historique git). 3 vieux serveurs de démo
   (ports 8001 du 25/10, 8002, 8003) tournent encore avec l'ANCIEN code : le système m'a refusé de les arrêter → ✋ ferme
@@ -112,7 +118,11 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
     `app/llm/__init__.py` ; `from app import llm` marche ; une fonction remplacée par un test l'est dans SON module).
     Défaut ancien corrigé : sans `tests/__init__.py`, conftest se chargeait deux fois (2e clé, 2e base) → test de la
     sauvegarde cassé selon l'ordre ; test ajouté. Suite complète verte.
-  - [ ] **18.5d Doublons** 🤖 Opus : logique répétée entre modules → une seule fonction (preuve par les tests).
+  - [x] **18.5d Doublons** 🤖 Opus (fait : détecteur maison, fenêtres de lignes + fonctions identiques) : dates de la
+    base (`database.en_utc` / `pour_requete`, réécrites dans 16 modules), empreinte d'un jeton (`security.empreinte_jeton`),
+    création d'un dossier (`patients.creer_patient` : formulaire, import, Jarvis), parcours d'import (`parcoursImport`),
+    erreur du worker, `telephone_infos`. Garde-fous : `tests/test_regles_communes.py`, et `test_scripts_des_outils.py` (un
+    import cassé dans un script de l'aperçu, vu et corrigé). 2 882 tests verts, aperçu sans anomalie.
   - [ ] **18.5e Outillage** 🤖 Sonnet : règles `ruff` plus strictes là où elles trouvent de vrais défauts.
   - [ ] **18.5f Architecture écrite** 🤖 Opus : `docs/architecture.md` (schéma, modules, flux d'une consultation,
     sécurité, décisions) + README à jour.

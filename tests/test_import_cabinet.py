@@ -223,7 +223,7 @@ def test_settings_screen_imports_a_medscribe_export_after_a_preview():
     assert "panneauImportCabinet()" in _fonction(source, "function panneauDonnees(")
     corps = _fonction(source, "function panneauImportCabinet(")
     assert corps.index('"/import/cabinet/apercu"') < corps.index('"/import/cabinet"')
-    assert "confirmer.disabled = true" in corps and 'tr("donnees.cabinet_messages"' in corps
+    assert "parcoursImport(" in corps and 'tr("donnees.cabinet_messages"' in corps  # aperçu puis confirmation (18.5d)
 
 
 def test_a_consultation_without_recording_is_restored(client, auth, patient, fake_llm):

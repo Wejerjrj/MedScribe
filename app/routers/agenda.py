@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, courriels_patients, telephones
 from app.config import FUSEAU
-from app.database import get_db
+from app.database import en_utc, get_db
 from app.i18n import ErreurApi
 from app.models import Doctor, Patient, RendezVous
 from app.routers.patients import get_patient_or_404
@@ -51,18 +51,13 @@ def _depuis_saisie(dt: datetime) -> datetime:
     return (dt if dt.tzinfo else dt.replace(tzinfo=FUSEAU)).astimezone(UTC)
 
 
-def _depuis_base(dt: datetime) -> datetime:
-    """SQLite rend des dates sans fuseau : ce sont des heures UTC."""
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-
-
 def _minuit(jour: date, fuseau: ZoneInfo) -> datetime:
     """Début du jour dans le fuseau du médecin, en UTC (gère le changement d'heure)."""
     return datetime.combine(jour, time(), fuseau).astimezone(UTC)
 
 
 def rdv_out(r: RendezVous, fuseau: ZoneInfo = FUSEAU) -> RdvOut:
-    debut = _depuis_base(r.debut).astimezone(fuseau)
+    debut = en_utc(r.debut).astimezone(fuseau)
     nom = f"{r.patient.prenom} {r.patient.nom.upper()}" if r.patient else r.nom_libre
     return RdvOut(id=r.id, debut=debut, fin=debut + timedelta(minutes=r.duree_minutes), duree_minutes=r.duree_minutes,
                   patient_id=r.patient_id, patient=nom, motif=r.motif, en_ligne=r.source == "en_ligne",
@@ -86,7 +81,7 @@ def _verifier_creneau(db: Session, doctor: Doctor, debut: datetime, duree: int, 
                       ignorer: int | None = None) -> None:
     fin = debut + timedelta(minutes=duree)
     for autre in _entre(db, doctor, debut - DUREE_MAX, fin):  # un rendez-vous dure au plus DUREE_MAX
-        autre_debut = _depuis_base(autre.debut)
+        autre_debut = en_utc(autre.debut)
         if autre.id != ignorer and autre_debut < fin and autre_debut + timedelta(minutes=autre.duree_minutes) > debut:
             sortie = rdv_out(autre, fuseau)
             raise ErreurApi(409, "serveur.chevauchement", heure=f"{sortie.debut:%H:%M}", patient=sortie.patient,
@@ -137,14 +132,14 @@ def prochains(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(
     aujourd_hui = now.date()
     demain = _minuit(aujourd_hui + timedelta(days=1), fuseau)
     restants = [r for r in _entre(db, doctor, _minuit(aujourd_hui, fuseau), demain)
-                if _depuis_base(r.debut) + timedelta(minutes=r.duree_minutes) > now]  # en cours compris
+                if en_utc(r.debut) + timedelta(minutes=r.duree_minutes) > now]  # en cours compris
     if restants:
         return ProchainsOut(jour=aujourd_hui, libelle=_libelle(aujourd_hui, aujourd_hui),
                             rendez_vous=[rdv_out(r, fuseau) for r in restants])
     suivant = db.scalar(_visibles(doctor.id).where(RendezVous.debut >= demain).order_by(RendezVous.debut).limit(1))
     if suivant is None:
         return ProchainsOut(jour=None, libelle=None, rendez_vous=[])
-    jour = _depuis_base(suivant.debut).astimezone(fuseau).date()
+    jour = en_utc(suivant.debut).astimezone(fuseau).date()
     rdvs = _entre(db, doctor, _minuit(jour, fuseau), _minuit(jour + timedelta(days=1), fuseau))
     return ProchainsOut(jour=jour, libelle=_libelle(jour, aujourd_hui), rendez_vous=[rdv_out(r, fuseau) for r in rdvs])
 
@@ -154,7 +149,7 @@ def rdv_a_venir(db: Session, doctor_id: int, patient_id: int, fuseau: ZoneInfo, 
     now = maintenant(fuseau)
     proches = db.scalars(_visibles(doctor_id).where(RendezVous.patient_id == patient_id, RendezVous.debut >= now - DUREE_MAX)
                          .order_by(RendezVous.debut).limit(limite + 10))  # marge pour ceux déjà terminés, écartés ici
-    return [r for r in proches if _depuis_base(r.debut) + timedelta(minutes=r.duree_minutes) > now][:limite]
+    return [r for r in proches if en_utc(r.debut) + timedelta(minutes=r.duree_minutes) > now][:limite]
 
 
 @router.get("/patient/{patient_id}", response_model=list[RdvOut])
@@ -203,7 +198,7 @@ def confirmer_par_courriel(rid: int, db: Session = Depends(get_db), doctor: Doct
     r = _rdv_ou_404(db, doctor, rid)
     if r.patient is None:
         raise ErreurApi(409, "serveur.rdv_sans_patient")
-    if _depuis_base(r.debut) <= maintenant(UTC):
+    if en_utc(r.debut) <= maintenant(UTC):
         raise ErreurApi(409, "serveur.rdv_passe")
     c = courriels_patients.confirmer_rdv(db, doctor, r)
     db.commit()

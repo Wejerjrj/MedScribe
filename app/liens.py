@@ -10,7 +10,6 @@
 - Chaque ouverture, chaque échec, le blocage et la révocation : une ligne du journal des accès (sans contenu).
 - Le PDF est refait à chaque ouverture depuis la consultation (version validée en cours, corrections comprises)."""
 
-import hashlib
 import hmac
 import re
 import secrets
@@ -22,19 +21,13 @@ from sqlalchemy.orm import Session
 
 from app import audit, courriels, courriels_patients, rappels
 from app.config import FUSEAU, get_settings
+from app.database import en_utc
 from app.i18n import ErreurApi, t
 from app.models import Consultation, Courriel, Doctor, LienDocument
+from app.security import empreinte_jeton
 
 JETON_RE = re.compile(r"[A-Za-z0-9_-]{40,60}")  # secrets.token_urlsafe(32) : 43 caractères
 MASQUE = "•••"
-
-
-def empreinte(jeton: str) -> str:
-    return hashlib.sha256(jeton.encode()).hexdigest()
-
-
-def _utc(d: datetime | None) -> datetime | None:
-    return d if d is None or d.tzinfo else d.replace(tzinfo=UTC)  # SQLite rend des dates sans fuseau (UTC)
 
 
 def etat(lien: LienDocument, maintenant: datetime | None = None) -> str:
@@ -47,7 +40,7 @@ def etat(lien: LienDocument, maintenant: datetime | None = None) -> str:
         return "revoque"
     if lien.bloque_le is not None:
         return "bloque"
-    if _utc(lien.expire_le) <= maintenant:
+    if en_utc(lien.expire_le) <= maintenant:
         return "expire"
     return "valide"
 
@@ -57,7 +50,7 @@ def trouver(db: Session, jeton: str, verrou: bool = False) -> LienDocument | Non
     commit (deux essais simultanés ne comptent pas pour un)."""
     if not JETON_RE.fullmatch(jeton or ""):
         return None
-    requete = select(LienDocument).where(LienDocument.jeton_empreinte == empreinte(jeton))
+    requete = select(LienDocument).where(LienDocument.jeton_empreinte == empreinte_jeton(jeton))
     return db.scalars(requete.with_for_update() if verrou else requete).first()
 
 
@@ -86,7 +79,7 @@ def creer_et_envoyer(db: Session, doctor: Doctor, consultation: Consultation, ge
     maintenant = datetime.now(UTC)
     jeton = secrets.token_urlsafe(32)
     lien = LienDocument(doctor_id=doctor.id, patient_id=patient.id, consultation_id=consultation.id, genre=genre,
-                        jeton_empreinte=empreinte(jeton), created_at=maintenant,
+                        jeton_empreinte=empreinte_jeton(jeton), created_at=maintenant,
                         expire_le=maintenant + timedelta(days=s.lien_document_jours))
     db.add(lien)
     db.flush()

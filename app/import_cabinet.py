@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, photos
 from app.cabinet_export import FORMAT, VERSION
+from app.database import en_utc
 from app.fichiers import FichierInvalide, nom_propre, verifier_pdf
 from app.i18n import ErreurApi
 from app.import_patients import _est_doublon, _existants
@@ -253,7 +254,7 @@ def apercu(a: Analyse) -> dict:
 
 
 def _utc(d: datetime | None) -> datetime | None:
-    return None if d is None else (d if d.tzinfo else d.replace(tzinfo=UTC)).astimezone(UTC)
+    return None if d is None else en_utc(d).astimezone(UTC)
 
 
 def ecrire(db: Session, doctor_id: int, a: Analyse) -> dict:

@@ -20,6 +20,7 @@ from sqlalchemy import select
 
 from app import sms
 from app.config import FUSEAU
+from app.database import en_utc
 from app.i18n import t
 from app.langues import LANGUE_DEFAUT
 from app.models import Doctor, Patient, RendezVous
@@ -28,10 +29,6 @@ log = logging.getLogger("medscribe.rappels")
 
 AVANT_MAX = timedelta(hours=24)  # le rappel part dès que le rendez-vous entre dans les 24 heures
 AVANT_MIN = timedelta(hours=2)  # en deçà, trop tard : pas de rappel
-
-
-def _utc(d: datetime) -> datetime:
-    return d if d.tzinfo else d.replace(tzinfo=UTC)  # SQLite rend des dates sans fuseau (stockées en UTC)
 
 
 def _date(d, langue: str) -> str:
@@ -46,7 +43,7 @@ def langue_du_patient(patient: Patient, doctor: Doctor) -> str:
 
 def debut_au_cabinet(rdv: RendezVous, doctor: Doctor) -> datetime:
     """Début du rendez-vous à l'heure du CABINET (pas celle du serveur ni du patient)."""
-    return _utc(rdv.debut).astimezone(ZoneInfo(doctor.fuseau) if doctor.fuseau else FUSEAU)
+    return en_utc(rdv.debut).astimezone(ZoneInfo(doctor.fuseau) if doctor.fuseau else FUSEAU)
 
 
 def date_lisible(d, langue: str) -> str:
@@ -83,7 +80,7 @@ def envoyer_rappels(db, maintenant: datetime | None = None) -> dict:
         from app.routers import agenda
 
         maintenant = agenda.maintenant(UTC)  # remplacée dans les tests et la démo
-    maintenant = _utc(maintenant)
+    maintenant = en_utc(maintenant)
     candidats = db.scalars(
         select(RendezVous).join(Patient, RendezVous.patient_id == Patient.id).join(Doctor, RendezVous.doctor_id == Doctor.id)
         .where(Patient.archived_at.is_(None), Patient.doctor_id == RendezVous.doctor_id, Doctor.rappels_actifs,
@@ -91,7 +88,7 @@ def envoyer_rappels(db, maintenant: datetime | None = None) -> dict:
         .order_by(RendezVous.debut).with_for_update(skip_locked=True)).all()  # deux passages simultanés : pas de doublon
     bilan = {"envoyes": 0, "par_courriel": 0, "ignores": 0}
     for rdv in candidats:
-        if rdv.rappel_pour is not None and _utc(rdv.rappel_pour) == _utc(rdv.debut):
+        if rdv.rappel_pour is not None and en_utc(rdv.rappel_pour) == en_utc(rdv.debut):
             continue  # déjà rappelé pour cet horaire
         doctor, patient = db.get(Doctor, rdv.doctor_id), rdv.patient
         try:

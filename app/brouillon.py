@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from app import llm
 from app.config import get_settings
+from app.database import en_utc
 from app.i18n import langue_courante, t
 from app.models import Consultation
 from app.schemas import Extraction
@@ -22,7 +23,7 @@ def expirer_si_bloquee(c: Consultation) -> bool:
         return False
     # Écoute en direct (13.1b) : le délai court depuis le dernier paquet reçu, pas depuis le début de la consultation.
     depuis = c.flux.mis_a_jour if c.flux is not None else c.created_at
-    depuis = depuis if depuis.tzinfo else depuis.replace(tzinfo=UTC)  # SQLite rend des dates naïves
+    depuis = en_utc(depuis)
     if datetime.now(UTC) - depuis < timedelta(minutes=get_settings().audio_processing_timeout_minutes):
         return False
     c.status = "error"

@@ -29,6 +29,21 @@ def telephone_international(saisie: str | None, pays: str | None) -> str | None:
         raise ValueError(str(e)) from None
 
 
+def sans_blanc(v):
+    """Texte saisi : espaces retirés autour ; vide = non renseigné (None)."""
+    return (v.strip() or None) if isinstance(v, str) else v
+
+
+class _InfosTelephone(BaseModel):
+    """Sortie qui porte un `telephone` (médecin, patient) : le numéro décrit pour l'écran."""
+
+    @computed_field
+    @property
+    def telephone_infos(self) -> dict[str, str] | None:
+        """Pays, indicatif, forme nationale et lisible du numéro (None : ancien numéro sans indicatif, à vérifier)."""
+        return telephones.decrire(self.telephone)
+
+
 # ---------- Contenu médical (partagé entre LLM, API et PDF) ----------
 class Medicament(BaseModel):
     nom: str = Field(max_length=200)
@@ -107,7 +122,7 @@ class ProfilIn(BaseModel):
     def _sans_espaces_autour(cls, v):
         """Espaces retirés champ par champ (pas via la config du modèle : RegisterIn en hérite, et le mot de passe ne
         doit jamais être modifié). Champ vide = non renseigné (refusé s'il est obligatoire)."""
-        return (v.strip() or None) if isinstance(v, str) else v
+        return sans_blanc(v)
 
     @field_validator("numero_licence")
     @classmethod
@@ -162,7 +177,7 @@ class RegisterIn(ProfilIn):
     langue: Literal[LANGUES] | None = None
 
 
-class DoctorOut(BaseModel):
+class DoctorOut(_InfosTelephone):
     model_config = ConfigDict(from_attributes=True)
     id: int
     email: str
@@ -188,12 +203,6 @@ class DoctorOut(BaseModel):
     def palette(self) -> dict[str, dict[str, str]] | None:
         """Couleurs du site pour la teinte choisie (clair et sombre), posées par l'interface dès la connexion."""
         return None if self.couleur is None else couleurs.palette(self.couleur)
-
-    @computed_field
-    @property
-    def telephone_infos(self) -> dict[str, str] | None:
-        """Pays, indicatif, forme nationale et lisible du numéro (None : ancien numéro sans indicatif, à vérifier)."""
-        return telephones.decrire(self.telephone)
 
     @computed_field
     @property
@@ -358,7 +367,7 @@ class DossierChampIn(BaseModel):
     valeur: str | float | None = None
 
 
-class PatientOut(PatientIn):
+class PatientOut(PatientIn, _InfosTelephone):
     model_config = ConfigDict(from_attributes=True)
     verifier_telephone: ClassVar[bool] = False
     id: int
@@ -366,12 +375,6 @@ class PatientOut(PatientIn):
     sms_accepte_le: datetime | None = None  # date de l'accord du patient (étape 11.11)
     email_accepte_le: datetime | None = None  # date de l'accord du patient pour les e-mails (16.5b)
     a_photo: bool = False  # photo sur la fiche (17.3e) ; l'image elle-même : GET /patients/{id}/photo
-
-    @computed_field
-    @property
-    def telephone_infos(self) -> dict[str, str] | None:
-        """Pays, indicatif, forme nationale et lisible du numéro (None : ancien numéro sans indicatif, à vérifier)."""
-        return telephones.decrire(self.telephone)
 
 
 class ConsultationSummary(BaseModel):
@@ -546,7 +549,7 @@ class RdvIn(BaseModel):
     @field_validator("nom_libre", "motif", mode="before")
     @classmethod
     def _vide_si_blanc(cls, v):
-        return (v.strip() or None) if isinstance(v, str) else v
+        return sans_blanc(v)
 
     @model_validator(mode="after")
     def _une_seule_personne(self):

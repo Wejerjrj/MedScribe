@@ -187,13 +187,19 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
             db.rollback()
             c = db.get(Consultation, cid)
             if c is not None:
-                c.status = "error"
-                c.warnings = [str(e) if isinstance(e, llm.LLMError) else t("serveur.analyse_erreur_inattendue")]
-                db.commit()
+                _en_erreur(db, c, e)
         finally:
             langue_courante.reset(jeton)
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
+
+
+def _en_erreur(db, c: Consultation, e: Exception) -> None:
+    """La consultation passe en erreur ; le médecin lit le message de l'IA, sinon un message général (jamais le détail
+    d'une exception, qui pourrait contenir une donnée)."""
+    c.status = "error"
+    c.warnings = [str(e) if isinstance(e, llm.LLMError) else t("serveur.analyse_erreur_inattendue")]
+    db.commit()
 
 
 @celery_app.task(name="transcrire_flux")
@@ -234,8 +240,6 @@ def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes:
                 db.rollback()
                 c = db.get(Consultation, cid)
                 if c is not None and c.flux is not None and c.flux.termine:
-                    c.status = "error"
-                    c.warnings = [str(e) if isinstance(e, llm.LLMError) else t("serveur.analyse_erreur_inattendue")]
-                    db.commit()
+                    _en_erreur(db, c, e)
             finally:
                 langue_courante.reset(jeton)

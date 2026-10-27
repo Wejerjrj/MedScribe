@@ -21,6 +21,12 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 SCRYPT_N = 2**14  # coût du hachage (lent exprès) ; les tests le baissent (tests/conftest.py), jamais l'application
 
 
+def empreinte_jeton(jeton: str) -> str:
+    """Ce qu'on garde d'un jeton aléatoire envoyé par lien (mot de passe oublié, document, rendez-vous) : 256 bits
+    tirés au hasard, SHA-256 suffit (pas de sel ni de hachage lent, il ne se devine pas)."""
+    return hashlib.sha256(jeton.encode()).hexdigest()
+
+
 def hash_password(password: str) -> str:
     salt = os.urandom(16)
     dk = hashlib.scrypt(password.encode(), salt=salt, n=SCRYPT_N, r=8, p=1, dklen=32)

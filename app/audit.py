@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.database import en_utc, pour_requete
 from app.models import AuditLog
 
 DELAI_SCEAU = timedelta(minutes=2)
@@ -31,17 +32,10 @@ def _cle() -> bytes:
 
 
 def _empreinte(precedente: str, ligne: AuditLog) -> str:
-    quand = ligne.created_at
-    if quand.tzinfo is None:  # SQLite rend des dates sans fuseau (toujours UTC chez nous)
-        quand = quand.replace(tzinfo=UTC)
+    quand = en_utc(ligne.created_at)
     contenu = "|".join([precedente, str(ligne.id), str(ligne.doctor_id), ligne.action, ligne.entity,
                         str(ligne.entity_id), quand.astimezone(UTC).isoformat(timespec="seconds")])
     return hmac.new(_cle(), contenu.encode(), hashlib.sha256).hexdigest()
-
-
-def _date(db: Session, quand: datetime) -> datetime:
-    """SQLite compare des dates sans fuseau."""
-    return quand.replace(tzinfo=None) if db.bind.dialect.name == "sqlite" else quand
 
 
 def sceller(db: Session) -> int:
@@ -50,7 +44,7 @@ def sceller(db: Session) -> int:
                           .order_by(AuditLog.id.desc()).limit(1)).first()
     precedente = derniere.empreinte if derniere else ""
     q = select(AuditLog).where(AuditLog.empreinte.is_(None),
-                               AuditLog.created_at < _date(db, datetime.now(UTC) - DELAI_SCEAU))
+                               AuditLog.created_at < pour_requete(db, datetime.now(UTC) - DELAI_SCEAU))
     if derniere:
         q = q.where(AuditLog.id > derniere.id)
     n = 0
@@ -80,7 +74,7 @@ def verifier(db: Session) -> dict:
 def purger(db: Session) -> int:
     """Efface les lignes SCELLÉES plus vieilles que la durée de conservation (les autres restent). Renvoie leur nombre."""
     limite = datetime.now(UTC) - timedelta(days=365 * get_settings().audit_conservation_ans)
-    n = db.query(AuditLog).filter(AuditLog.empreinte.is_not(None), AuditLog.created_at < _date(db, limite)).delete()
+    n = db.query(AuditLog).filter(AuditLog.empreinte.is_not(None), AuditLog.created_at < pour_requete(db, limite)).delete()
     db.commit()
     return n
 

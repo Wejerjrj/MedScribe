@@ -19,7 +19,7 @@ import pytest
 from app import demo_cabinet, documents
 from app import demo_cabinet_il as israel
 from app.config import get_settings
-from app.database import SessionLocal
+from app.database import SessionLocal, en_utc
 from app.demo import DEMO_EMAIL
 from app.i18n import t
 from app.models import Consultation, Doctor, Fichier, Message, Patient, RendezVous, Tache
@@ -153,18 +153,18 @@ def test_agenda_of_the_week_is_busy_and_without_overlap(cabinet):
     aujourd_hui = agenda.maintenant(FUSEAU).date()
     with SessionLocal() as db:
         rdvs = sorted(db.query(RendezVous).all(), key=lambda r: r.debut)
-    du_jour = [r for r in rdvs if agenda._depuis_base(r.debut).astimezone(FUSEAU).date() == aujourd_hui]
+    du_jour = [r for r in rdvs if en_utc(r.debut).astimezone(FUSEAU).date() == aujourd_hui]
     assert len(du_jour) >= 6 and any(r.nom_libre for r in rdvs)  # un nouveau patient sans dossier
     for a, b in zip(rdvs, rdvs[1:], strict=False):
-        assert agenda._depuis_base(a.debut) + timedelta(minutes=a.duree_minutes) <= agenda._depuis_base(b.debut)
+        assert en_utc(a.debut) + timedelta(minutes=a.duree_minutes) <= en_utc(b.debut)
 
 
 def test_no_appointment_or_consultation_on_a_closed_day_except_today(cabinet):
     fuseau = FUSEAU
     aujourd_hui = agenda.maintenant(fuseau).date()
     with SessionLocal() as db:
-        jours = [agenda._depuis_base(r.debut).astimezone(fuseau).date() for r in db.query(RendezVous)]
-        jours += [agenda._depuis_base(c.created_at).astimezone(fuseau).date() for c in db.query(Consultation)
+        jours = [en_utc(r.debut).astimezone(fuseau).date() for r in db.query(RendezVous)]
+        jours += [en_utc(c.created_at).astimezone(fuseau).date() for c in db.query(Consultation)
                   if c.status == "validated"]
         jours += jours_des_taches(db, fuseau)
     assert not [j for j in jours if j.weekday() in JOURS_FERMES and j != aujourd_hui]
@@ -176,7 +176,7 @@ def jours_des_taches(db, fuseau) -> list:
     jours = []
     for tache in db.query(Tache):
         jours.append(tache.echeance)
-        jours += [agenda._depuis_base(m).astimezone(fuseau).date() for m in (tache.created_at, tache.faite_le) if m]
+        jours += [en_utc(m).astimezone(fuseau).date() for m in (tache.created_at, tache.faite_le) if m]
     return jours
 
 
@@ -190,12 +190,12 @@ def test_practice_is_sound_whatever_the_day(client, monkeypatch, jour):
     monkeypatch.setattr(agenda, "maintenant", lambda f: moment.astimezone(f))
     with SessionLocal() as db:
         demo_cabinet.remplir(db)
-        rdvs = sorted(db.query(RendezVous).all(), key=lambda r: agenda._depuis_base(r.debut))
+        rdvs = sorted(db.query(RendezVous).all(), key=lambda r: en_utc(r.debut))
         taches = jours_des_taches(db, fuseau)
         en_retard = [t for t in db.query(Tache) if t.faite_le is None and t.echeance < moment.date()]
     for a, b in zip(rdvs, rdvs[1:], strict=False):
-        assert agenda._depuis_base(a.debut) + timedelta(minutes=a.duree_minutes) <= agenda._depuis_base(b.debut)
-    jours = [agenda._depuis_base(r.debut).astimezone(fuseau).date() for r in rdvs]
+        assert en_utc(a.debut) + timedelta(minutes=a.duree_minutes) <= en_utc(b.debut)
+    jours = [en_utc(r.debut).astimezone(fuseau).date() for r in rdvs]
     assert not [j for j in jours + taches if j.weekday() in JOURS_FERMES and j != moment.date()]
     assert en_retard  # la tâche en retard le reste une fois décalée
     assert sum(j == moment.date() for j in jours) >= 6  # aujourd'hui ne bouge jamais, même un jour fermé

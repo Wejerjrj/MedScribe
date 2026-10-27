@@ -34,8 +34,7 @@
   <div class="etapes">
     <div><b>1</b>Le patient écrit son nom pour accepter l'enregistrement : un PDF de consentement est rangé dans son
       dossier.</div>
-    <div><b>2</b>Vous cliquez sur « Démarrer l'enregistrement » et vous menez la consultation, dans n'importe quelle
-      langue.</div>
+    <div><b>2</b>Vous cliquez sur « Démarrer l'enregistrement » et vous menez la consultation, dans n'importe quelle langue, jusqu'à une heure ; si la page ou le réseau tombe, rien n'est perdu.</div>
     <div><b>3</b>L'IA rédige le compte-rendu et l'ordonnance, dans votre langue, avec les citations qui le prouvent.</div>
     <div><b>4</b>Vous relisez, corrigez si besoin et validez. Le PDF est prêt, à l'en-tête de votre cabinet. Une
       erreur vue plus tard ? Corrigez-la : chaque version est gardée.</div>
@@ -46,12 +45,12 @@
       <ul>
         <li>Chaque élément du compte-rendu s'appuie sur une phrase réellement dite (citation affichée).</li>
         <li>Un symptôme nié n'est jamais noté comme présent ; un chiffre d'examen jamais dit est signalé.</li>
-        <li>Les médicaments sont vérifiés dans la base officielle de votre pays (registre du ministère de la Santé
-          en Israël, base de l'ANSM en France) ; un nom inconnu est signalé, tout comme une même molécule prescrite
+        <li>Les médicaments sont vérifiés dans la base officielle de votre pays (registre du ministère de la Santé en Israël) ; un nom inconnu est signalé, tout comme une même molécule prescrite
           deux fois (Acamol + Paracetamol), avec la dose totale par jour.</li>
         <li>L'ordonnance est comparée aux allergies et aux traitements du patient : une alerte s'affiche en cas de
           danger.</li>
         <li>Rien n'est validé sans vous : l'IA prépare, le médecin décide.</li>
+              <li>Pendant que vous parlez, des notes en direct relèvent l'essentiel ; l'examen et les mesures du jour (poids, taille) vont dans le compte-rendu.</li>
       </ul>
     </div>
     <div>
@@ -65,7 +64,7 @@
         vous laisse tout écrire vous-même, et le dossier garde la vraie raison.</p>
     </div>
   </div>
-  <img class="capture" src="captures/fr/consultation.png" alt="" style="max-height:64mm;margin-top:3mm">
+  <img class="capture" src="captures/fr/consultation.png" alt="" style="max-height:36mm;margin-top:3mm">
   <p class="legende">Une consultation validée : compte-rendu, ordonnance et contrôles de l'IA (données fictives).</p>
   <div class="pied"><span>MedScribe</span><span>2</span></div>
 </section>
@@ -135,12 +134,11 @@
       dans la langue du patient, envoyés seulement sur votre clic. Et en un clic, un résumé médical en PDF à lui
       remettre : allergies, traitements, dernières consultations et résultats.</div>
     <div class="carte"><h3>Six langues</h3>Hébreu, arabe, français, anglais, russe, espagnol : l'application, les PDF
-      et Jarvis parlent votre langue ; le patient peut parler la sienne pendant la consultation. Cabinet en Israël
-      ou en France : l'heure des rappels et les téléphones suivent votre pays, et les SMS ne partent que vers ses
-      numéros. En Israël, la <bdi style="white-space:nowrap">ת״ז</bdi> du patient (vérifiée), sa caisse maladie
+      et Jarvis parlent votre langue ; le patient peut parler la sienne pendant la consultation. Cabinet en Israël : l'heure des rappels est celle du cabinet, et les SMS ne partent que vers des portables israéliens. En Israël, la <bdi style="white-space:nowrap">ת״ז</bdi> du patient (vérifiée), sa caisse maladie
       (<bdi style="white-space:nowrap">קופת חולים</bdi>) et votre numéro de licence figurent sur vos PDF.</div>
+    <div class="carte"><h3>Vos données vous appartiennent</h3>Un fichier chiffré avec tout le cabinet, à tout moment ; vos patients importés depuis un fichier Excel ; les dossiers archivés restent lisibles : vous pouvez partir avec vos dossiers.</div>
   </div>
-  <img class="capture" src="captures/fr/document.png" alt="" style="margin-top:7mm;max-height:110mm;object-fit:contain">
+  <img class="capture" src="captures/fr/document.png" alt="" style="margin-top:4mm;max-height:70mm;object-fit:contain">
   <p class="legende">Un bilan reçu en PDF, lu par l'IA puis validé par le médecin (données fictives).</p>
   <div class="pied"><span>MedScribe</span><span>4</span></div>
 </section>
@@ -154,10 +152,10 @@
       <ul>
         <li><strong>Données chiffrées</strong> dans la base : dossiers, consultations, documents et messages.</li>
         <li><strong>L'audio est effacé</strong> dès la transcription terminée.</li>
-        <li><strong>Double authentification</strong> (code sur votre téléphone), verrouillage après plusieurs mots de
-          passe faux, déconnexion après 15 minutes d'inactivité.</li>
+        <li><strong>Double authentification</strong> obligatoire (code sur votre téléphone), verrouillage après plusieurs mots de passe faux, déconnexion après 15 minutes d'inactivité.</li>
         <li><strong>Chaque médecin ne voit que ses patients</strong>, même pour Jarvis.</li>
-        <li><strong>Journal des actions</strong> : qui a ouvert ou modifié quoi, et quand (sans contenu médical).</li>
+        <li><strong>Journal des actions</strong> : qui a ouvert ou modifié quoi, et quand (sans contenu médical), scellé : une modification après coup se voit.</li>
+        <li><strong>Sauvegardes chiffrées</strong> chaque nuit, relues aussitôt ; alertes en cas d'accès en masse.</li>
         <li><strong>Consentement du patient</strong> recueilli et rangé en PDF avant chaque enregistrement ; en
           Israël, le patient lit ce consentement en hébreu.</li>
         <li><strong>Votre signature</strong>, dessinée à l'écran ou prise en photo, apposée comme un tampon sur vos
@@ -175,11 +173,14 @@
         le lancement auprès de vrais patients.</div>
     </div>
   </div>
-  <div class="bientot" id="bientot" style="margin-top:7mm">
+  <div class="bientot" id="bientot" style="margin-top:4mm">
     <h3>En préparation</h3>
     <ul>
       <li>L'envoi réel des SMS (rappels et résultats) : choix de l'opérateur en cours ; tout est prêt côté
         application.</li>
+          <li>La messagerie MedScribe (e-mails de vos patients, PDF par lien protégé) et la prise de rendez-vous en ligne : prêtes, elles s'ouvrent avec le choix du fournisseur d'e-mails et de l'opérateur.</li>
+          <li>L'espace patient (lecture de son dossier validé, messages, assistant qui n'explique que son dossier) : prêt, il ne s'ouvrira qu'après l'avis d'un avocat.</li>
+          <li>L'application iPhone : le site s'installe déjà sur l'écran d'accueil ; l'application App Store est en préparation.</li>
     </ul>
   </div>
   <div class="pied"><span>MedScribe</span><span>5</span></div>
@@ -203,7 +204,7 @@
   <div class="contact">
     <p style="margin:0">[Votre nom]<br>[Téléphone] · [E-mail]<br>[Site internet]</p>
   </div>
-  <p class="legende date">Document de présentation, version du 18/10/2026. Les
+  <p class="legende date">Document de présentation, version du 29/10/2026. Les
     captures montrent des données fictives.</p>
   <div class="pied"><span>MedScribe</span><span>6</span></div>
 </section>

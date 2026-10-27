@@ -31,7 +31,7 @@
   <p class="chapeau">You talk with your patient. MedScribe takes care of the rest.</p>
   <div class="etapes">
     <div><b>1</b>The patient types their name to accept the recording: a consent PDF is filed in their record.</div>
-    <div><b>2</b>You click “Start recording” and lead the consultation, in any language.</div>
+    <div><b>2</b>You click “Start recording” and lead the consultation, in any language, for up to an hour; if the page or the network goes down, nothing is lost.</div>
     <div><b>3</b>The AI drafts the report and the prescription, in your language, with the quotes that prove it.</div>
     <div><b>4</b>You review, correct if needed and validate. The PDF is ready, on your practice letterhead. Spot a
       mistake later? Correct it: every version is kept.</div>
@@ -42,12 +42,12 @@
       <ul>
         <li>Every item of the report rests on a sentence that was actually spoken (the quote is shown).</li>
         <li>A denied symptom is never recorded as present; an exam figure never said is flagged.</li>
-        <li>Drugs are checked against your country's official database (Ministry of Health registry in Israel, ANSM
-          database in France); an unknown name is flagged, as is the same molecule prescribed twice (Acamol +
+        <li>Drugs are checked against your country's official database (Ministry of Health registry in Israel); an unknown name is flagged, as is the same molecule prescribed twice (Acamol +
           Paracetamol), with the total daily dose.</li>
         <li>The prescription is compared with the patient's allergies and treatments: an alert appears if there is a
           danger.</li>
         <li>Nothing is validated without you: the AI prepares, the doctor decides.</li>
+              <li>While you talk, live notes pick out the essentials; the examination and the day's measurements (weight, height) go into the report.</li>
       </ul>
     </div>
     <div>
@@ -61,7 +61,7 @@
         lets you write everything yourself, and the record keeps the real reason.</p>
     </div>
   </div>
-  <img class="capture" src="captures/en/consultation.png" alt="" style="max-height:64mm;margin-top:3mm">
+  <img class="capture" src="captures/en/consultation.png" alt="" style="max-height:36mm;margin-top:3mm">
   <p class="legende">A validated consultation: report, prescription and the AI's checks (fictitious data).</p>
   <div class="pied"><span>MedScribe</span><span>2</span></div>
 </section>
@@ -129,12 +129,12 @@
       patient's language, sent only when you click. And in one click, a medical summary as PDF to hand to them:
       allergies, treatments, latest consultations and results.</div>
     <div class="carte"><h3>Six languages</h3>Hebrew, Arabic, French, English, Russian, Spanish: the application, the
-      PDFs and Jarvis speak your language; the patient can speak their own during the consultation. Practice in
-      Israel or in France: reminder times and phone numbers follow your country, and SMS only go to its numbers. In
+      PDFs and Jarvis speak your language; the patient can speak their own during the consultation. Practice in Israel: reminder times are those of the practice, and SMS only go to Israeli mobile phones. In
       Israel, the patient's <bdi style="white-space:nowrap">ת״ז</bdi> (checked), their health fund
       (<bdi style="white-space:nowrap">קופת חולים</bdi>) and your licence number appear on your PDFs.</div>
+    <div class="carte"><h3>Your data belongs to you</h3>One encrypted file with the whole practice, at any time; your patients imported from an Excel file; archived records stay readable: you can leave with your records.</div>
   </div>
-  <img class="capture" src="captures/en/document.png" alt="" style="margin-top:7mm;max-height:110mm;object-fit:contain">
+  <img class="capture" src="captures/en/document.png" alt="" style="margin-top:4mm;max-height:70mm;object-fit:contain">
   <p class="legende">A blood test received as PDF, read by the AI then validated by the doctor (fictitious data).</p>
   <div class="pied"><span>MedScribe</span><span>4</span></div>
 </section>
@@ -148,10 +148,10 @@
       <ul>
         <li><strong>Encrypted data</strong> in the database: records, consultations, documents and messages.</li>
         <li><strong>The audio is deleted</strong> as soon as the transcription is done.</li>
-        <li><strong>Two-factor authentication</strong> (a code on your phone), lock after several wrong passwords,
-          logout after 15 minutes of inactivity.</li>
+        <li><strong>Two-factor authentication</strong> is mandatory (a code on your phone), lock after several wrong passwords, logout after 15 minutes of inactivity, sessions of 12 hours at most.</li>
         <li><strong>Each doctor sees only their own patients</strong>, Jarvis included.</li>
-        <li><strong>Activity log</strong>: who opened or changed what, and when (without medical content).</li>
+        <li><strong>Activity log</strong>: who opened or changed what, and when (without medical content); it is sealed, so a line changed afterwards shows.</li>
+        <li><strong>Encrypted backups</strong> every night, read back at once; alerts on mass access or a tampered log.</li>
         <li><strong>Patient consent</strong> collected and filed as PDF before each recording; in Israel, the patient
           reads this consent in Hebrew.</li>
         <li><strong>Your signature</strong>, drawn on screen or photographed, stamped on your prescriptions, reports,
@@ -168,11 +168,14 @@
         <strong>will be checked by a lawyer</strong> before launch with real patients.</div>
     </div>
   </div>
-  <div class="bientot" id="bientot" style="margin-top:7mm">
+  <div class="bientot" id="bientot" style="margin-top:4mm">
     <h3>Coming soon</h3>
     <ul>
       <li>The real sending of SMS (reminders and results): the operator is being chosen; everything is ready in the
         application.</li>
+          <li>MedScribe mailbox (your patients' e-mails, PDFs through a protected link) and online booking: ready, they open once the e-mail provider and the operator are chosen.</li>
+          <li>The patient space (reading their validated record, messages, an assistant that only explains their record): ready, it opens only after a lawyer's opinion.</li>
+          <li>The iPhone app: the site can already be installed on the home screen; the App Store app is in preparation.</li>
     </ul>
   </div>
   <div class="pied"><span>MedScribe</span><span>5</span></div>
@@ -196,7 +199,7 @@
   <div class="contact">
     <p style="margin:0">[Your name]<br>[Phone] · [Email]<br>[Website]</p>
   </div>
-  <p class="legende date">Presentation document, version of 18/10/2026. The screenshots show fictitious data.</p>
+  <p class="legende date">Presentation document, version of 29/10/2026. The screenshots show fictitious data.</p>
   <div class="pied"><span>MedScribe</span><span>6</span></div>
 </section>
 

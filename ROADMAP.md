@@ -213,12 +213,13 @@ la lire que pour une question précise (chercher le numéro d'étape, par ex. «
 
 Faite sauf les deux étapes ci-dessous (détail des étapes faites : `ROADMAP_archive.md`).
 
-- [ ] **12.15e PDF de vente en hébreu et en anglais** 🤖 Opus (→ faite APRÈS la phase 13, voir sa fin) : captures prises dans le cabinet israélien, réponse de
-  Jarvis de la capture réécrite pour une patiente israélienne, PDF reconstruits et regardés (captures + Jarvis déjà
-  faits en 13.3). **PDF gelés jusque-là** (propriétaire, 20/10 : « finir le projet et après construire le PDF de
-  vente ») : aucune mise à jour étape par étape ; en 12.15e, TOUT ce qui a changé depuis 12.15 est décrit en une
-  fois (écoute en direct d'1 h, examen clinique, Israël seulement, sécurité de la phase 14…), `tools.presentation`
-  et ses tests réparés s'ils ont cassé entre-temps.
+- [x] **12.15e PDF de vente en hébreu et en anglais** 🤖 Opus (refait la nuit du 28/10 ; PDF français, hébreu et anglais reconstruits et
+  regardés) : plus rien sur la France ; écoute d'une heure, notes en direct, examen et mesures, double authentification obligatoire, journal
+  scellé, sauvegardes, « Vos données vous appartiennent » ; **« En préparation »** : envoi réel des SMS, messagerie et rendez-vous en ligne
+  (fournisseurs), espace patient (avocat), application iPhone. `tools.presentation` réparé (les consultations ont leur page depuis 17.3).
+  ✋ **À toi** : faire relire l'hébreu et l'anglais par des locuteurs natifs ; les chiffres « 24 sur 24 » (comptes-rendus) et « 60 sur 60 »
+  (Jarvis) viennent des dernières évals (13.6) : à remesurer avant d'envoyer le PDF si tu veux les garantir sur la version finale ; le prix
+  349 ₪ reste celui du PDF (17.1b non décidée). Ne pas l'envoyer avant l'avis de l'avocat.
 - [ ] **12.16 Revue complète** → découpée en **18.4** (nettoyage) et **18.5** (architecture) ; texte d'origine : archive.
 
 ## Phase 13 — Israël seulement, langues, consultations d'une heure (terminée le 21/10/2026)

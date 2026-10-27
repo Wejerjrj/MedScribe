@@ -116,7 +116,8 @@ def test_done_steps_are_presented_as_available():
     """Étapes faites (12.5 à 12.14) : présentées comme disponibles, plus dans « En préparation »."""
     assert "chaque version est gardée" in TEXTE and "résumé médical en PDF" in TEXTE
     assert "Votre signature" in TEXTE
-    assert "Cabinet en Israël ou en France" in TEXTE and "les SMS ne partent que vers ses numéros" in TEXTE  # 12.8
+    assert "Cabinet en Israël : l'heure des rappels est celle du cabinet" in TEXTE and "portables israéliens" in TEXTE  # 12.8
+    assert "France" not in TEXTE and "ANSM" not in HTML  # 13.5c : produit vendu en Israël seulement
     assert "קופת חולים" in TEXTE and "קופת חולים" not in BIENTOT and "numéro de licence" in TEXTE  # 12.9
     assert "le patient lit ce consentement en hébreu" in TEXTE and "hébreu" not in BIENTOT  # 12.11
     assert "registre du ministère de la Santé en Israël" in TEXTE and "médicaments" not in BIENTOT  # 12.10
@@ -125,6 +126,20 @@ def test_done_steps_are_presented_as_available():
     assert "Zikaron</strong>, l'assistant des archives" in HTML and "Jarvis, lui, n'y a pas accès" in TEXTE
     for fait in ("résumé médical", "historique", "signature"):
         assert fait not in BIENTOT.lower(), fait
+
+
+def test_what_is_ready_but_not_open_is_announced_as_coming_and_the_rest_is_described_as_available():
+    """12.15e (29/10) : ce qui est écrit et testé mais pas encore ouvert (messagerie et rendez-vous en ligne : fournisseurs ;
+    espace patient : avocat ; application iPhone) est « En préparation » ; l'écoute d'une heure, les notes en direct, l'examen
+    clinique, la double authentification obligatoire, le journal scellé et les sauvegardes sont décrits comme disponibles."""
+    for fait in ("jusqu'à une heure", "notes en direct", "(poids, taille)", "Double authentification</strong> obligatoire",
+                 "scellé : une modification après coup se voit", "Sauvegardes chiffrées", "Vos données vous appartiennent"):
+        assert fait in HTML, fait
+        assert fait.replace("</strong>", "") not in BIENTOT
+    for annonce in ("La messagerie MedScribe", "rendez-vous en ligne", "L'espace patient", "après l'avis d'un avocat",
+                    "L'application iPhone"):
+        assert annonce in BIENTOT, annonce
+        assert annonce not in TEXTE.replace(BIENTOT, "")
 
 
 @pytest.mark.parametrize("langue", ("he", "en"))

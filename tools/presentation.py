@@ -173,6 +173,7 @@ def _captures(page, url: str, langue: str) -> None:
 
     page.locator("#plist li button", has_text=PATIENTE).first.click()
     page.wait_for_selector(historique)
+    page.click("#voir-historique")  # depuis 17.3, les consultations sont sur leur propre page
     page.locator(".clist button", has_text=CONSULTATION).first.click()
     page.wait_for_selector(".paper")
     # Sans le menu des patients : à gauche en français et en anglais, à droite en hébreu.

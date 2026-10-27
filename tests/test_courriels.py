@@ -422,6 +422,6 @@ def test_settings_let_the_doctor_choose_his_address():
     assert '"/messagerie/adresse"' in source and 'id: "alias-messagerie"' in source and "panneauMessagerie()" in source
     for fichier in (racine / "langues").glob("*.json"):
         textes = json.loads(fichier.read_text(encoding="utf-8"))
-        for cle in ("messagerie.titre", "messagerie.aide", "messagerie.alias", "messagerie.enregistrer",
-                    "messagerie.enregistree", "messagerie.simulation", "serveur.alias_invalide", "serveur.alias_pris"):
+        for cle in ("messagerie.titre", "messagerie.alias", "messagerie.enregistrer",  # 20.1 : sans phrase d'aide
+                    "messagerie.enregistree", "serveur.alias_invalide", "serveur.alias_pris"):
             assert textes.get(cle), f"{cle} manque dans {fichier.name}"

@@ -119,6 +119,27 @@ numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
   puis effacement ; un export perdu (worker arrêté) ne bloque pas plus de 2 h. 17 tests. Limite : `donnees.json` est
   encore construit en mémoire (gros cabinet = mémoire du worker) → à mesurer en phase 15 (GPU / serveur de vente).
 
+## 🆕 Phase 20 — demandes du 28/10/2026 (matin, avant de dormir : « pas besoin de mon accord »)
+Tes mots (extraits) : « enlève מודפס בראש… » ; « juste תעודת זהות sans le mot מספר » ; « en manuel le bloc est trop gros » ;
+« מצב הדמיה… je ne veux pas que ça soit écrit dans le vrai » ; « un bloc long qui sert à rien, qu'il apparaisse que quand
+on ouvre un message » ; « מראה, שפה… phrase en trop » ; « pas besoin de faire שמירה pour garder la couleur… enlève tout le
+bloc avec le robot » ; « dans Réglages, sous chaque bloc un commentaire en petit… enlève chacun » ; vidéo : « couleur
+verte, fond clair, en hébreu, le docteur ירון גיבלי, toutes les fonctionnalités comme si les meilleures IA marchaient à
+100 %, tous les PDF, l'accent sur JARVIS et l'enregistrement de consultation ; pour des employeurs hi-tech, des médecins
+privés, LinkedIn ».
+- [x] **20.1 Retouches d'écran (tes points 1 à 9)** 🤖 Sonnet (fait) : phrases d'aide retirées (Mon compte, Réglages,
+  messagerie, couleur), « תעודת זהות » sans « מספר », plus de grand blanc sous « Manuel » (message vide sans hauteur),
+  plus de bandeau « mode simulation » dans la messagerie, volet de lecture seulement pour un message ouvert, couleur
+  enregistrée seule (sans aperçu ni boutons, « couleur d'origine » gardée). Suite complète verte, aperçu sans anomalie.
+- [ ] **20.2 Vidéo de présentation en hébreu** 🤖 Opus (= 18.6) — **EN COURS, PAS COMMITÉ** : `tools/video.py` écrit
+  (scénario complet : Miriam Cohen à 10 h, enregistrement + notes en direct, brouillon, JARVIS qui refuse l'Augmentin
+  (allergie), ajoute Strepsils, arrêt maladie, rendez-vous, recherche des diabétiques, tous les PDF, agenda, page de
+  rendez-vous, messagerie, carte sécurité ; médecin ירון גיבלי, vert, fond clair ; images de Chrome → MP4 par PyAV)
+  mais **JAMAIS LANCÉ** : le lancer (`PYTHONIOENCODING=utf-8 python -m tools.video`), corriger les sélecteurs, regarder
+  des images de la vidéo, puis commit avec `requirements-dev.txt` (pypdfium2 5.14.0, déjà installé dans le .venv) et
+  une ligne dans `tests/test_scripts_des_outils.py` (ajouter `tools/video.py`). Sortie : `docs/video/`. À vérifier
+  aussi : bouton « התחלה » de l'accueil, ouverture du bilan sanguin (sélecteur deviné), `fixer_rdv` (décalage horaire).
+
 ## ✋ Le jour où tu lances la vente : **`docs/lancement_fr.md`**
 Tout y est réuni (18.1) : les 4 décisions, les 10 personnes ou sociétés à consulter et leurs questions (comptable, avocat, dispositifs
 médicaux, ministère, Anthropic, test d'intrusion, assurance, médecins pilotes, IMA, SMS), les achats dans l'ordre avec mon conseil et

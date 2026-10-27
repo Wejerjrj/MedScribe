@@ -576,8 +576,8 @@ def _parcours(page, url: str):
         return page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
 
     def couleur_site():
-        """Étape 12.12c : barre arc-en-ciel des Réglages : le site prend la couleur en direct, « Annuler » remet
-        l'indigo, « Enregistrer » la garde après un rechargement (capture : le site en vert)."""
+        """Étape 12.12c : barre arc-en-ciel des Réglages : le site prend la couleur en direct ; 20.1 : elle est retenue
+        seule dès que le curseur s'arrête et reste après un rechargement (capture : le site en vert)."""
         page.evaluate("location.hash = '#/reglages'")
         page.wait_for_selector("#r-couleur:not([disabled])")
         origine = accent()
@@ -585,11 +585,6 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=Couleur : Vert")
         if accent() == origine:
             raise RuntimeError("le site ne change pas de couleur pendant que le curseur glisse")
-        page.locator("button", has_text="Annuler").click()
-        if accent() != origine:
-            raise RuntimeError("« Annuler » ne remet pas la couleur d'avant")
-        page.locator("#r-couleur").fill("140")
-        page.locator("button", has_text="Enregistrer").first.click()
         page.wait_for_selector("text=Couleur enregistrée.")
         vert = accent()
         page.reload()
@@ -599,9 +594,8 @@ def _parcours(page, url: str):
         DEMO["accent_origine"] = origine
 
     def couleur_retour():
-        """« Couleur d'origine » puis « Enregistrer » : l'indigo revient (les écrans suivants sont dans leur couleur)."""
+        """« Couleur d'origine » : l'indigo revient et reste (les écrans suivants sont dans leur couleur)."""
         page.locator("button", has_text="Couleur d'origine").click()
-        page.locator("button", has_text="Enregistrer").first.click()
         page.wait_for_selector("text=Couleur enregistrée.")
         if accent() != DEMO.pop("accent_origine"):
             raise RuntimeError("« Couleur d'origine » ne remet pas l'indigo")
@@ -609,13 +603,12 @@ def _parcours(page, url: str):
 
     def messagerie_adresse():
         """Étape 16.5c : Réglages → « Ma boîte MedScribe » : adresse choisie (mise en minuscules), affichée avec le
-        domaine ; mode simulation annoncé. Le même médecin reprend la même adresse à chaque largeur."""
+        domaine. Le même médecin reprend la même adresse à chaque largeur."""
         page.evaluate("location.hash = '#/reglages'")
         page.wait_for_selector("#alias-messagerie")
         page.fill("#alias-messagerie", "Dr.Demo")
         page.locator(".panneau-messagerie button", has_text="Enregistrer l'adresse").click()
         page.wait_for_selector("text=Adresse actuelle : dr.demo@messagerie.medscribe.local")
-        page.wait_for_selector("text=Mode simulation : aucun e-mail")
         page.locator(".panneau-messagerie").scroll_into_view_if_needed()
 
     def semer_courriels():

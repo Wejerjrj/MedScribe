@@ -78,9 +78,9 @@ def test_settings_page_has_the_rainbow_panel():
     panneau = corps_de(JS, "function panneauCouleur(")
     assert 'type: "range"' in panneau and "step: 5" in panneau and 'class: "arc-en-ciel"' in panneau
     assert 'api("/couleurs")' in panneau
-    for cle in ("couleur.titre", "couleur.origine", "commun.enregistrer", "commun.annuler"):
+    for cle in ("couleur.titre", "couleur.origine"):
         assert f'tr("{cle}")' in panneau
-    assert "oninput" in panneau  # aperçu en direct, avant d'enregistrer
+    assert "oninput" in panneau and "setTimeout(enregistrer" in panneau  # en direct, puis retenue seule (20.1)
     assert '"aria-valuetext"' in panneau  # le nom de la couleur est lu au lecteur d'écran
 
 

@@ -81,10 +81,9 @@ async function viewMessagerie(main) {
   }
   // h() ignore les éléments absents (null) : un append() du navigateur écrirait « null » à l'écran.
   main.append(h("div", {}, enTete(tr("messagerie.page_titre"), adresse.adresse || tr("messagerie.aucune")),
-    adresse.simulation || adresse.envoi_simulation ? h("p", { class: "who" }, [adresse.simulation ? tr("messagerie.simulation") : "",
-      adresse.envoi_simulation ? tr("messagerie.simulation_envoi") : ""].filter(Boolean).join(" ")) : null,
     h("div", { class: "messagerie" + (ouvert === null ? "" : " ouvert") },
-      h("div", { class: "messagerie-liste" }, onglets, vide, items, voirPlus), volet)));
+      // Étape 20.1 : sans message ouvert, pas de volet de lecture vide à côté de la liste.
+      h("div", { class: "messagerie-liste" }, onglets, vide, items, voirPlus), ouvert === null ? null : volet)));
 }
 
 function afficherCourriel(volet, c, dossier) {

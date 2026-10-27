@@ -35,7 +35,6 @@ function profilPanel() {
   const msg = h("p", { class: "msg", role: "alert" });
   return h("section", { class: "panel", id: "profil" },
     h("h3", {}, tr("compte.profil_titre")),
-    h("p", { class: "who" }, tr("compte.profil_aide")),
     h("form", { onsubmit: async (e) => {
       e.preventDefault();
       try {

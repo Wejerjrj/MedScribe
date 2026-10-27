@@ -4,7 +4,7 @@
 // Réglages de l'application (étapes 11.6, 11.7) : apparence, langue, archives, sécurité.
 async function viewReglages(main) {
   me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
-  main.append(enTete(tr("reglages.titre"), tr("reglages.sous_titre")),
+  main.append(enTete(tr("reglages.titre")),
     panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(), panneauMessagerie(),
     panneauPriseRdv(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel());
@@ -18,12 +18,10 @@ function panneauMessagerie() {
   const champ = h("input", { type: "text", id: "alias-messagerie", maxLength: 40, dir: "ltr", autocomplete: "off",
     spellcheck: false, placeholder: "dr.cohen" });
   const domaine = h("span", { class: "alias-domaine" });
-  const simulation = h("p", { class: "who", hidden: true }, tr("messagerie.simulation"));
   const montrer = (r) => {
     champ.value = r.alias || "";
     domaine.textContent = "@" + r.domaine;
     actuelle.textContent = r.adresse ? tr("messagerie.actuelle", { adresse: r.adresse }) : tr("messagerie.aucune");
-    simulation.hidden = !r.simulation;
   };
   const form = h("form", { onsubmit: async (e) => {
     e.preventDefault();
@@ -37,7 +35,7 @@ function panneauMessagerie() {
   h("button", { class: "btn", type: "submit" }, tr("messagerie.enregistrer")));
   api("/messagerie/adresse").then(montrer).catch((err) => flash(msg, err.message, "err"));
   return h("section", { class: "panel panneau-messagerie" }, h("h3", {}, tr("messagerie.titre")),
-    h("p", { class: "who" }, tr("messagerie.aide")), actuelle, form, simulation, msg);
+    actuelle, form, msg);
 }
 
 // Prise de rendez-vous en ligne (étape 16.7a) : page publique éteinte par défaut, à un lien tiré au hasard (changeable),
@@ -123,14 +121,13 @@ function panneauPriseRdv() {
   h("button", { class: "btn", type: "submit" }, tr("commun.enregistrer")));
   api("/prise-rdv").then(montrer).catch((err) => flash(msg, err.message, "err"));
   return h("section", { class: "panel panneau-prise-rdv" }, h("h3", {}, tr("prise_rdv.titre")),
-    h("p", { class: "who" }, tr("prise_rdv.aide")), form, msg);
+    form, msg);
 }
 
 // Porte de l'espace « Archives » (étape 12.13, demande du propriétaire : « un bloc Archives dans les Réglages qui fait
 // entrer dans les archives »).
 function panneauArchives() {
   return h("section", { class: "panel panneau-archives" }, h("h3", {}, tr("archives.titre")),
-    h("p", { class: "who" }, tr("reglages.archives_aide")),
     h("button", { class: "btn ghost", type: "button", id: "entrer-archives",
       onclick: () => { location.hash = "#/archives"; } }, "🗄️ " + tr("archives.entrer")));
 }
@@ -178,7 +175,7 @@ function panneauDonnees() {
   });
   api("/export/cabinet").then(afficher).catch(() => {}); // un export en cours ou prêt, retrouvé en revenant
   return h("div", {}, h("section", { class: "panel" }, h("h3", {}, tr("donnees.titre")),
-    h("p", { class: "who" }, tr("donnees.aide")), h("div", { class: "row" }, bouton, telecharger), barre, etat, msg),
+    h("div", { class: "row" }, bouton, telecharger), barre, etat, msg),
     panneauImport(), panneauImportCabinet());
 }
 
@@ -247,7 +244,7 @@ function panneauImport() {
     catch (e) { flash(msg, e.message, "err"); }
   });
   return h("section", { class: "panel" }, h("h3", {}, tr("donnees.import_titre")),
-    h("p", { class: "who" }, tr("donnees.import_aide")), exemple, h("div", { class: "row" }, champ), resume, confirmer, msg);
+    exemple, h("div", { class: "row" }, champ), resume, confirmer, msg);
 }
 
 // Import d'un export MedScribe (étape 16.2c) : même parcours (aperçu sans rien écrire, puis confirmation).
@@ -273,7 +270,7 @@ function panneauImportCabinet() {
       a.messages_ignores ? h("p", { class: "msg err", role: "note" }, tr("donnees.cabinet_messages", { n: a.messages_ignores })) : null,
     ] });
   return h("section", { class: "panel" }, h("h3", {}, tr("donnees.cabinet_titre")),
-    h("p", { class: "who" }, tr("donnees.cabinet_aide")), h("div", { class: "row" }, champ), resume, confirmer, msg);
+    h("div", { class: "row" }, champ), resume, confirmer, msg);
 }
 
 function panneauApparence() {
@@ -294,32 +291,32 @@ function panneauApparence() {
 }
 
 // Couleur du site (étape 12.12c, demande du propriétaire : « un arc-en-ciel, bien présenté, pas une liste de 30
-// couleurs ») : une barre arc-en-ciel et son curseur ; tout le site change en direct pendant qu'il glisse. Rien n'est
-// retenu avant « Enregistrer » : « Annuler » ou une autre page remettent la couleur d'avant.
+// couleurs ») : une barre arc-en-ciel et son curseur ; tout le site change en direct pendant qu'il glisse. Étape 20.1
+// (demande du 28/10) : retenue toute seule dès que le curseur s'arrête, comme le thème clair / sombre ; plus de bouton
+// « Enregistrer » ni de bloc d'aperçu.
 function panneauCouleur() {
   const msg = h("p", { class: "msg", role: "status" });
   const ligneNom = h("p", { class: "couleur-nom", "aria-hidden": "true" });
-  let table = null;
+  let table = null, attente = null;
   const retenue = () => (me.couleur == null ? table.defaut : (Math.round(me.couleur / table.pas) * table.pas) % 360);
   const curseur = h("input", { type: "range", class: "arc-en-ciel", id: "r-couleur", min: 0, max: 355, step: 5,
-    disabled: true, "aria-label": tr("couleur.titre"), oninput: () => montrer() });
-  const enregistrer = h("button", { class: "btn", type: "button", disabled: true, onclick: async () => {
+    disabled: true, "aria-label": tr("couleur.titre"),
+    oninput: () => { montrer(); clearTimeout(attente); attente = setTimeout(enregistrer, 500); } });
+  async function enregistrer() {
+    if (Number(curseur.value) === retenue()) return;
     try {
       me = await api("/auth/reglages", { method: "PUT", json: { couleur: Number(curseur.value) } });
-      appliquerCouleurs(me.palette); montrer(); flash(msg, tr("couleur.enregistree"), "ok");
-    } catch (e) { flash(msg, e.message, "err"); }
-  } }, tr("commun.enregistrer"));
-  const annuler = h("button", { class: "btn ghost", type: "button", disabled: true,
-    onclick: () => { curseur.value = retenue(); montrer(); } }, tr("commun.annuler"));
+      appliquerCouleurs(me.palette); flash(msg, tr("couleur.enregistree"), "ok");
+    } catch (e) { flash(msg, e.message, "err"); curseur.value = retenue(); montrer(); }
+  }
   const origine = h("button", { class: "btn ghost", type: "button", disabled: true,
-    onclick: () => { curseur.value = table.defaut; montrer(); } }, tr("couleur.origine"));
+    onclick: () => { curseur.value = table.defaut; montrer(); enregistrer(); } }, tr("couleur.origine"));
   function montrer() {
     const teinte = Number(curseur.value), p = table.palettes.find((x) => x.teinte === teinte);
-    appliquerCouleurs({ clair: p.clair, sombre: p.sombre }, false); // aperçu sur tout le site, pas encore retenu
+    appliquerCouleurs({ clair: p.clair, sombre: p.sombre }, false); // tout le site change pendant qu'il glisse
     ligneNom.textContent = tr("couleur.nom", { nom: nomCouleur(teinte) });
     curseur.setAttribute("aria-valuetext", nomCouleur(teinte));
     curseur.style.setProperty("--pouce", p.vive);
-    enregistrer.disabled = annuler.disabled = teinte === retenue();
     origine.disabled = teinte === table.defaut;
   }
   api("/couleurs").then((t) => {
@@ -328,16 +325,7 @@ function panneauCouleur() {
     curseur.value = retenue(); curseur.disabled = false; montrer();
   }).catch((e) => flash(msg, e.message, "err"));
   return h("section", { class: "panel" }, h("h3", {}, tr("couleur.titre")),
-    h("p", { class: "who" }, tr("couleur.aide")),
-    ligneNom, curseur,
-    // Aperçu : ce qui prend la couleur (menu, bouton, rendez-vous en cours, Jarvis), utile sur téléphone où le menu
-    // est caché.
-    h("div", { class: "apercu-couleur", "aria-hidden": "true" },
-      h("span", { class: "apercu-menu" }, h("span", { class: "brand-mark" }, "M"), "MedScribe"),
-      h("span", { class: "btn small" }, tr("accueil.demarrer")),
-      h("span", { class: "badge en-cours" }, tr("accueil.en_cours")),
-      h("span", { class: "apercu-jarvis" }, "🤖")),
-    h("div", { class: "row" }, enregistrer, annuler, origine), msg);
+    ligneNom, curseur, h("div", { class: "row" }, origine), msg);
 }
 
 // Nom de la teinte (degrés du cercle des couleurs d'app/couleurs.py), lu sous la barre et par le lecteur d'écran.

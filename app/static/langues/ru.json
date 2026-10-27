@@ -351,6 +351,8 @@
   "patient.age_naissance": "{age} (дата рождения: {date})",
   "patient.modifier_dossier": "Изменить карту",
   "patient.resume_medical": "Медицинская выписка (PDF)",
+  "patient.plus_actions": "Другие действия",
+  "patient.supprimer_dossier": "Удалить карту",
   "patient.supprimer_confirmation": "Убрать этого пациента из списка? Если у него есть подтверждённые консультации или документы, его карта будет перенесена в архив (хранение по закону, просмотр и восстановление: Настройки → Архив); иначе она будет удалена навсегда.",
   "patient.nouvelle_consultation": "Новая консультация",
   "patient.historique": "История консультаций",

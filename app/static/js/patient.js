@@ -415,11 +415,15 @@ async function viewPatient(main, id) {
           try { await ouvrirPdf(`/patients/${id}/resume-medical`, `resume_medical_${id}.pdf`); }
           catch (e) { flash(msg, e.message, "err"); }
         } }, tr("patient.resume_medical")),
-        h("button", { class: "btn danger small", onclick: async () => {
-          if (!confirm(tr("patient.supprimer_confirmation"))) return;
-          try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }
-          catch (e) { flash(msg, e.message, "err"); }
-        } }, tr("commun.supprimer")))),
+        // 19.4 : « Supprimer » rangé dans un menu « ⋯ », loin de « Modifier » (un doigt de travers sur téléphone).
+        h("details", { class: "plus-actions" },
+          h("summary", { class: "btn ghost small", "aria-label": tr("patient.plus_actions"), title: tr("patient.plus_actions") }, "⋯"),
+          h("div", { class: "plus-menu" },
+            h("button", { class: "btn danger small", type: "button", onclick: async () => {
+              if (!confirm(tr("patient.supprimer_confirmation"))) return;
+              try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }
+              catch (e) { flash(msg, e.message, "err"); }
+            } }, tr("patient.supprimer_dossier")))))),
     // Aucune allergie notée : rien (append() écrirait « null » pour un élément absent).
     ...[bandeauAllergies(p)].filter(Boolean),
     h("div", { class: "fiche" },

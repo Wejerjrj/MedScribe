@@ -361,6 +361,8 @@
   "patient.age_naissance": "{age} (تاريخ الميلاد: {date})",
   "patient.modifier_dossier": "تعديل الملف",
   "patient.resume_medical": "ملخص طبي (PDF)",
+  "patient.plus_actions": "إجراءات أخرى",
+  "patient.supprimer_dossier": "حذف الملف",
   "patient.supprimer_confirmation": "هل تريد إزالة هذا المريض من قائمتك؟ إذا كانت لديه استشارات أو مستندات مُعتمدة، يُؤرشف ملفه (حفظ قانوني، يمكن الاطلاع عليه واستعادته من الإعدادات ← الأرشيف)؛ وإلا يُحذف نهائيًا.",
   "patient.nouvelle_consultation": "استشارة جديدة",
   "patient.historique": "سجل الاستشارات",

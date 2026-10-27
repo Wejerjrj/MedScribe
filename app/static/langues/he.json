@@ -346,6 +346,8 @@
   "patient.age_naissance": "{age} (תאריך לידה: {date})",
   "patient.modifier_dossier": "עריכת התיק",
   "patient.resume_medical": "סיכום רפואי (PDF)",
+  "patient.plus_actions": "פעולות נוספות",
+  "patient.supprimer_dossier": "מחיקת התיק",
   "patient.supprimer_confirmation": "להסיר את המטופל מהרשימה? אם יש לו ביקורים או מסמכים מאושרים, התיק יועבר לארכיון (שמירה על פי חוק, אפשר לעיין בו ולשחזר אותו בהגדרות ← ארכיון); אחרת הוא יימחק לצמיתות.",
   "patient.nouvelle_consultation": "ביקור חדש",
   "patient.historique": "היסטוריית ביקורים",

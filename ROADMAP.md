@@ -150,7 +150,8 @@ numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
   validées, encore au registre ; un clic les ajoute avec sa posologie habituelle ; jamais un brouillon ni un autre médecin.
 - [x] **19.3 Envoi au patient expliqué** 🤖 Sonnet (fait) : bouton grisé et raison écrite avant le clic (pas d'adresse,
   pas d'accord, pas de ת״ז, pas de boîte MedScribe) ; une seule règle (`liens.obstacle`) pour l'écran et l'envoi.
-- [ ] **19.4 « Supprimer » rangé dans un menu « ⋯ »** sur la fiche 🤖 Sonnet.
+- [x] **19.4 « Supprimer » rangé dans un menu « ⋯ »** sur la fiche 🤖 Sonnet (fait) : « Supprimer le dossier » dans un
+  menu « ⋯ » (élément natif, clavier et lecteur d'écran) ; garde-fou : toute variable CSS utilisée est définie.
 - [ ] **19.5 Pastille des rendez-vous pris en ligne** 🤖 Sonnet (comme celle de la messagerie).
 - [ ] **19.6 Accueil calme** 🤖 Sonnet : tâches groupées (en retard / aujourd'hui / plus tard), repliées au-delà de 5.
 - [ ] **19.7 Export du cabinet en arrière-plan** 🤖 Opus : fabriqué par le worker, progression, lien chiffré.

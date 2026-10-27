@@ -141,8 +141,11 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
 ## 🆕 Phase 19 — améliorations de 18.3 choisies pour toi (nuit du 27 au 28/10 : « fais celui que tu recommandes »)
 Tirées du §4 de `docs/essai_complet_fr.md`, dans l'ordre de valeur pour le médecin ; les ✋ (rôle secrétaire, ordonnance
 numérique des caisses, reçus) restent à toi. Aucune ne coûte d'argent.
-- [ ] **19.1 « Renouveler l'ordonnance » en un clic** 🤖 Opus : nouvelle consultation manuelle pré-remplie avec les
-  médicaments d'une consultation validée, à relire et valider ; aussi par Jarvis.
+- [x] **19.1 « Renouveler l'ordonnance » en un clic** 🤖 Opus (fait) : bouton sur une consultation validée → brouillon
+  « sans enregistrement » avec les mêmes médicaments et posologies, motif « Renouvellement d'ordonnance » (6 langues) ;
+  médicament sorti du registre gardé et signalé ; rien envoyé à l'IA ; 7 tests.
+- [ ] **19.1b Renouveler par Jarvis** 🤖 Opus : outil `renouveler_ordonnance` ; ✋ à vérifier sur la vraie API (éval
+  Haiku, ≈ 0,01 $) avant d'être livré : pas fait cette nuit (nouvel outil = changement du cache de Jarvis).
 - [ ] **19.2 Mes médicaments fréquents** 🤖 Sonnet : les plus prescrits par CE médecin (ses ordonnances validées),
   proposés en premier avec leur posologie habituelle.
 - [ ] **19.3 Envoi au patient expliqué** 🤖 Sonnet : bouton grisé avec la raison quand le patient n'a pas d'accord e-mail.

@@ -48,6 +48,10 @@ Ce que fait l'application, et où :
   (`poids_kg`, `taille_cm` mesurés ce jour, sinon null) ; alertes `chiffres_non_dits` ; à la VALIDATION seulement,
   poids / taille remplacent ceux du dossier (`_mesures_au_dossier`, choix du propriétaire) ; enregistrer un
   compte-rendu reçu par `CompteRenduOut.a_enregistrer()` (jamais `exclude_none` : les mesures vides comptent).
+  Renouveler l'ordonnance (19.1) : `POST /consultations/{id}/renouveler` (validée, avec des médicaments) → brouillon
+  « manuel » (`_brouillon_manuel`, commun avec la consultation sans enregistrement) avec les mêmes médicaments et le
+  motif traduit ; médicament sorti du registre gardé et signalé (`warnings`, affichés dans la page) ; bouton
+  `boutonRenouveler` (`static/js/consultation.js`).
   **Écoute en direct** (étape 13.1b, `app/flux.py`, tables `flux_audio` / `paquets_audio`) : consultation créée au
   clic « Démarrer » (`POST .../consultations/direct`, consentement vérifié là), paquets WebM de ~30 s
   (`/direct/paquets`, segment + numéro, renvoi ignoré), `/direct/fin` → brouillon par `extract_from_text` comme

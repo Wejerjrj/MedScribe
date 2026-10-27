@@ -352,7 +352,7 @@ async function viewConsultation(main, id, modification = false, archive = false)
       } }, tr("consult.enregistrer_modification")),
        h("button", { class: "btn ghost", type: "button", onclick: () => { location.hash = "#/c/" + id; } }, tr("commun.annuler"))]
     : locked
-    ? [...pdfs(),
+    ? [...pdfs(), boutonRenouveler(c, msg),
        h("button", { class: "btn ghost", type: "button", id: "c-modifier", onclick: () => { location.hash = `#/c/${id}/modifier`; } },
          tr("consult.modifier"))]
     : [h("button", { class: "btn ghost", onclick: async () => { try { await save(); flash(msg, tr("consult.enregistre"), "ok"); } catch (e) { flash(msg, e.message, "err"); } } }, tr("commun.enregistrer")),
@@ -398,6 +398,9 @@ async function viewConsultation(main, id, modification = false, archive = false)
               : tr("consult.a_relire")))),
         corrige && field(tr("consult.raison_modification"), raison, "c-raison"),
         manuel && field(tr("consult.notes"), notes, "c-notes"),
+        // Renouvellement (19.1) : un médicament sorti du registre depuis est signalé ici (pas de colonne des contrôles).
+        manuel && !locked && warnList.length > 0 && h("div", { class: "alertes-manuel" },
+          warnList.map((w) => h("div", { class: "note", role: "note" }, w))),
         h("h3", { class: "section" }, tr("consult.compte_rendu")),
         textField(tr("consult.motif"), cr, "motif_consultation", locked, "c-motif"),
         // Ancien champ (comptes-rendus d'avant l'étape 7.2) : affiché seulement s'il existe ; le dossier patient le remplace.
@@ -431,6 +434,17 @@ async function viewConsultation(main, id, modification = false, archive = false)
         warnings, h("p", { class: "who" }, tr("consult.genere_par")))));
 
   return c.patient_id;
+}
+
+// Étape 19.1 : « Renouveler l'ordonnance » sur une consultation validée qui a des médicaments : un brouillon sans
+// enregistrement reprend les mêmes médicaments et posologies, à relire et valider (rien n'est envoyé à l'IA).
+function boutonRenouveler(c, msg) {
+  if (c.status !== "validated" || !c.ordonnance.medicaments.length) return null;
+  return h("button", { class: "btn ghost", type: "button", id: "c-renouveler", title: tr("consult.renouveler_aide"),
+    onclick: async () => {
+      try { location.hash = "#/c/" + (await api(`/consultations/${c.id}/renouveler`, { method: "POST" })).id; }
+      catch (e) { flash(msg, e.message, "err"); }
+    } }, tr("consult.renouveler"));
 }
 
 // Étape 16.5e3 : le PDF part au patient par un lien sécurisé (il tape son ת״ז ; 14 jours, 5 essais, révocable), jamais

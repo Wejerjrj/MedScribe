@@ -22,6 +22,7 @@ from app.models import Consultation, Doctor, Fichier, FluxAudio, Patient
 from app.pdf import render_pdf
 from app.routers import agenda
 from app.routers.agenda import fuseau_medecin
+from app.routers.medicaments import est_medicament_valide
 from app.routers.patients import get_patient_or_404
 from app.schemas import (
     ComplementIn,
@@ -32,6 +33,7 @@ from app.schemas import (
     DirectIn,
     Extraction,
     FichierOut,
+    Medicament,
     ModificationIn,
     PaquetOut,
     SuppressionOut,
@@ -116,15 +118,42 @@ def create_manuelle(patient_id: int, db: Session = Depends(get_db), doctor: Doct
     les mêmes cases qu'une consultation enregistrée, que le médecin rédige lui-même. Étape 17.4 (décision du
     propriétaire) : plus de raison demandée ni de PDF rangé au dossier ; un ancien écran qui envoie encore
     « raison » est accepté (corps ignoré)."""
-    patient = get_patient_or_404(db, doctor, patient_id)
+    c = _brouillon_manuel(db, get_patient_or_404(db, doctor, patient_id))
+    audit.log(db, doctor.id, "create_manuelle", "consultation", c.id)
+    db.commit()
+    return c
+
+
+def _brouillon_manuel(db: Session, patient: Patient, motif: str = "", medicaments: list[dict] | None = None,
+                      alertes: list[str] | None = None) -> Consultation:
+    """Brouillon « sans enregistrement » avec toutes les cases d'une consultation enregistrée (12.4, 17.4, 19.1)."""
     c = Consultation(patient_id=patient.id, source="manuel", status="draft", transcription="",
-                     compte_rendu={"motif_consultation": "", "symptomes": [], "examen_clinique": [],
+                     compte_rendu={"motif_consultation": motif, "symptomes": [], "examen_clinique": [],
                                    "diagnostic_presume": "", "mesures": {"poids_kg": None, "taille_cm": None}},
-                     ordonnance={"medicaments": [], "examens_a_realiser": [], "recommandations_generales": ""},
-                     warnings=[], model="", prompt_version="")
+                     ordonnance={"medicaments": medicaments or [], "examens_a_realiser": [],
+                                 "recommandations_generales": ""},
+                     warnings=alertes or [], model="", prompt_version="")
     db.add(c)
     db.flush()
-    audit.log(db, doctor.id, "create_manuelle", "consultation", c.id)
+    return c
+
+
+@router.post("/consultations/{cid}/renouveler", status_code=201, response_model=ConsultationOut)
+def renouveler(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
+    """« Renouveler l'ordonnance » (étape 19.1) : depuis une consultation validée, un brouillon sans enregistrement avec
+    les mêmes médicaments et posologies, et le motif « Renouvellement d'ordonnance » dans la langue du médecin, à relire
+    et valider. Rien n'est envoyé à l'IA et l'origine ne change pas ; un médicament sorti du registre depuis est gardé
+    et signalé : c'est au médecin de décider."""
+    origine = _get_consultation(db, doctor, cid)
+    if origine.status != "validated":
+        raise ErreurApi(409, "serveur.renouvellement_brouillon")
+    medicaments = [Medicament.model_validate(m).model_dump() for m in (origine.ordonnance or {}).get("medicaments") or []]
+    if not medicaments:
+        raise ErreurApi(422, "serveur.renouvellement_sans_medicament")
+    alertes = [t("serveur.renouvellement_hors_registre", doctor.langue, nom=m["nom"])
+               for m in medicaments if not est_medicament_valide(m["nom"])]
+    c = _brouillon_manuel(db, origine.patient, t("serveur.renouvellement_motif", doctor.langue), medicaments, alertes)
+    audit.log(db, doctor.id, "renouveler_ordonnance", "consultation", c.id)
     db.commit()
     return c
 

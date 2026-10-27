@@ -87,7 +87,7 @@ PAYLOAD = {
 
 def test_extraction_request_and_response(claude):
     claude.replies.append(text_reply(json.dumps(PAYLOAD)))
-    ex = llm.extract_from_text("Bonjour, je tousse depuis hier.")
+    ex = llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     body = claude.last["body"]
     assert ex.compte_rendu.motif_consultation == "Toux" and llm.model_name(ex) == "claude-opus-5-5"
     assert body["model"] == get_settings().anthropic_model
@@ -100,20 +100,20 @@ def test_extraction_request_and_response(claude):
 def test_model_used_is_the_one_that_answered(claude):
     """Si le repli a servi, c'est le modèle de repli qui doit être enregistré dans la consultation."""
     claude.replies.append(text_reply(json.dumps(PAYLOAD), model="claude-opus-4-8"))
-    assert llm.model_name(llm.extract_from_text("Bonjour, je tousse depuis hier.")) == "claude-opus-4-8"
+    assert llm.model_name(llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")) == "claude-opus-4-8"
 
 
 def test_truncated_answer_gives_clear_error(claude):
     claude.replies += [text_reply('{"compte_rendu": {"motif', stop="max_tokens")] * 2  # refaite une fois (13.1e)
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_text("Bonjour, je tousse depuis hier.")
+        llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == 422 and "trop longue" in str(e.value)
 
 
 def test_refusal_gives_clear_error(claude):
     claude.replies.append({"content": [], "stop_reason": "refusal"})
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_text("Bonjour, je tousse depuis hier.")
+        llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == 422
 
 
@@ -126,7 +126,7 @@ def test_refusal_gives_clear_error(claude):
 def test_api_errors_are_translated(claude, reply, status):
     claude.replies.append(reply)
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_text("Bonjour, je tousse depuis hier.")
+        llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == status
     if status == 503:
         assert "surchargé" in str(e.value)
@@ -135,22 +135,22 @@ def test_api_errors_are_translated(claude, reply, status):
 def test_connection_error_is_translated(claude):
     claude.replies.append(httpx2.ConnectError("réseau coupé"))
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_text("Bonjour, je tousse depuis hier.")
+        llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == 502 and "injoignable" in str(e.value)
 
 
 def test_missing_api_key(monkeypatch):
     monkeypatch.setattr(get_settings(), "anthropic_api_key", None)
-    llm._client.cache_clear()
+    llm.client._client.cache_clear()
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_text("Bonjour, je tousse depuis hier.")
+        llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == 500
-    llm._client.cache_clear()
+    llm.client._client.cache_clear()
 
 
 def test_stub_backend_needs_no_api(monkeypatch):
     monkeypatch.setattr(get_settings(), "llm_backend", "stub")
-    assert llm.model_name(llm.extract_from_text("Bonjour, je tousse depuis hier soir.")) == llm.STUB_MODEL
+    assert llm.model_name(llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier soir.")) == llm.STUB_MODEL
 
 
 # ---------- Jarvis ----------
@@ -199,41 +199,41 @@ def test_jarvis_api_error_is_reported_not_raised(claude):
 
 def test_pharmaco_alert_containing_ras_inside_a_word_is_kept(claude):
     claude.replies.append(text_reply("Risque grave : allergie croisée (bras gonflé lors d'une prise précédente)."))
-    alerte = llm.audit_pharmacologique({"medicaments": [{"nom": "Moxypen"}]}, "Allergie à la pénicilline")
+    alerte = llm.pharmaco.audit_pharmacologique({"medicaments": [{"nom": "Moxypen"}]}, "Allergie à la pénicilline")
     assert alerte and "ALERTE PHARMACOLOGIQUE" in alerte
     assert "temperature" not in claude.last["body"]
 
 
 def test_pharmaco_ras_means_no_alert(claude):
     claude.replies.append(text_reply("RAS."))
-    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "Asthme") is None
+    assert llm.pharmaco.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "Asthme") is None
 
 
 def test_pharmaco_is_told_a_renewal_is_not_a_duplicate(claude):
     """13.1f3d : patiente avec Concor au dossier, le médecin le renouvelle → Haiku alertait « duplication
     thérapeutique ». La règle dit qu'un renouvellement ou la poursuite d'un traitement de fond n'est pas un danger."""
     claude.replies.append(text_reply("RAS"))
-    llm.audit_pharmacologique({"medicaments": [{"nom": "Concor", "posologie": "5 mg le matin, continuer"}]},
+    llm.pharmaco.audit_pharmacologique({"medicaments": [{"nom": "Concor", "posologie": "5 mg le matin, continuer"}]},
                               "Traitements de fond : Concor 5 mg le matin.")
     consigne = claude.last["body"]["messages"][0]["content"].lower()
     assert "renouvel" in consigne and "doublon" in consigne
 
 
 def test_pharmaco_skipped_without_drugs_or_history(claude):
-    assert llm.audit_pharmacologique({"medicaments": []}, "Asthme") is None
-    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "RAS") is None
+    assert llm.pharmaco.audit_pharmacologique({"medicaments": []}, "Asthme") is None
+    assert llm.pharmaco.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "RAS") is None
     assert claude.requests == []
 
 
 def test_pharmaco_failure_never_blocks_the_consultation(claude):
     claude.replies.append(api_error(500, "api_error"))
-    assert llm.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "Asthme") is None
+    assert llm.pharmaco.audit_pharmacologique({"medicaments": [{"nom": "Acamol"}]}, "Asthme") is None
 
 
 def test_extraction_reports_token_usage(claude):
     """Les tokens consommés remontent jusqu'à l'évaluation : c'est ce qui permet de chiffrer le coût par consultation."""
     claude.replies.append(text_reply(json.dumps(PAYLOAD)))
-    assert llm.extract_from_text("Bonjour, je tousse depuis hier.")._usage == {"input_tokens": 1, "output_tokens": 1}
+    assert llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")._usage == {"input_tokens": 1, "output_tokens": 1}
 
 
 def test_unknown_but_spoken_drug_is_not_called_an_invention():
@@ -271,7 +271,7 @@ class FakeWhisper:
 @pytest.fixture
 def whisper(monkeypatch):
     def installer(modele):
-        monkeypatch.setattr(llm, "_get_whisper", lambda *_: modele)
+        monkeypatch.setattr(llm.transcription, "_get_whisper", lambda *_: modele)
         return modele
     return installer
 
@@ -279,22 +279,22 @@ def whisper(monkeypatch):
 def test_audio_is_transcribed_then_summarised(whisper, monkeypatch):
     whisper(FakeWhisper([" Bonjour docteur, ", "je tousse depuis trois jours. "]))
     textes = []
-    monkeypatch.setattr(llm, "extract_from_text", lambda t, *_: textes.append(t) or fake_extraction(t))
-    ex = llm.extract_from_audio("consultation.webm")
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", lambda t, *_: textes.append(t) or fake_extraction(t))
+    ex = llm.compte_rendu.extract_from_audio("consultation.webm")
     assert textes == ["Bonjour docteur, je tousse depuis trois jours."] and ex.transcription == textes[0]
 
 
 def test_silent_audio_gives_clear_error(whisper):
     whisper(FakeWhisper(["euh"]))
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_audio("silence.webm")
+        llm.compte_rendu.extract_from_audio("silence.webm")
     assert e.value.status == 422 and "parole" in str(e.value)
 
 
 def test_unreadable_audio_gives_clear_error(whisper):
     whisper(FakeWhisper(erreur=RuntimeError("Invalid data found when processing input")))
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_audio("corrompu.webm")
+        llm.compte_rendu.extract_from_audio("corrompu.webm")
     assert e.value.status == 422 and "illisible" in str(e.value)
 
 
@@ -302,17 +302,17 @@ def test_whisper_load_failure_gives_503(monkeypatch):
     def echec(*_):
         raise OSError("modèle introuvable")
 
-    monkeypatch.setattr(llm, "_get_whisper", echec)
+    monkeypatch.setattr(llm.transcription, "_get_whisper", echec)
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_audio("a.webm")
+        llm.compte_rendu.extract_from_audio("a.webm")
     assert e.value.status == 503
 
 
 def test_whisper_settings_are_passed(whisper, monkeypatch):
     modele = whisper(FakeWhisper(["Bonjour docteur, j'ai mal à la tête."]))
     monkeypatch.setattr(get_settings(), "whisper_language", "he")
-    monkeypatch.setattr(llm, "extract_from_text", lambda texte, *_: fake_extraction(texte))
-    llm.extract_from_audio("a.webm")
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", lambda texte, *_: fake_extraction(texte))
+    llm.compte_rendu.extract_from_audio("a.webm")
     appel = modele.appels[0]
     assert appel["language"] == "he" and appel["initial_prompt"] == llm.VOCABULAIRE_WHISPER["he"] and appel["vad_filter"]
 
@@ -320,4 +320,4 @@ def test_whisper_settings_are_passed(whisper, monkeypatch):
 def test_stub_backend_transcribes_nothing(whisper, monkeypatch):
     modele = whisper(FakeWhisper(["ne doit pas servir"]))
     monkeypatch.setattr(get_settings(), "llm_backend", "stub")
-    assert llm.model_name(llm.extract_from_audio("a.webm")) == llm.STUB_MODEL and modele.appels == []
+    assert llm.model_name(llm.compte_rendu.extract_from_audio("a.webm")) == llm.STUB_MODEL and modele.appels == []

@@ -47,7 +47,7 @@ def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None, lang
     try:
         warnings = llm.check_grounding(ex)
         # Audit pharmacologique : la prescription comparée au dossier (allergies, antécédents, traitements de fond).
-        alerte = llm.audit_pharmacologique(c.ordonnance, dossier or "", langue)
+        alerte = llm.pharmaco.audit_pharmacologique(c.ordonnance, dossier or "", langue)
     finally:
         langue_courante.reset(jeton)
     if alerte:

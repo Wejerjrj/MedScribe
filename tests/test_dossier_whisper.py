@@ -16,8 +16,8 @@ DOSSIER = "Allergies : non renseignées. Antécédents : hypertension. Traitemen
 
 def test_report_request_gives_the_patient_file_after_the_transcription(claude):
     claude.replies += [text_reply(json.dumps(SORTIE, ensure_ascii=False))] * 2
-    llm.extract_from_text("וסק 10 מג נוסף לפני שבועיים.", None, "he", DOSSIER)
-    llm.extract_from_text("וסק 10 מג נוסף לפני שבועיים.", None, "he")
+    llm.compte_rendu.extract_from_text("וסק 10 מג נוסף לפני שבועיים.", None, "he", DOSSIER)
+    llm.compte_rendu.extract_from_text("וסק 10 מג נוסף לפני שבועיים.", None, "he")
     avec, sans = (r["body"]["messages"][0]["content"] for r in claude.requests)
     assert avec.startswith("Transcription:\n") and avec.index("PATIENT FILE") > avec.index("וסק")
     assert "Norvasc 10 mg" in avec.split("PATIENT FILE")[1]
@@ -43,8 +43,8 @@ def test_every_report_path_passes_the_patient_file(client, auth, patient, monkey
         recus.append(dossier)
         return fake_extraction()
 
-    monkeypatch.setattr(llm, "extract_from_text", faux)
-    monkeypatch.setattr(llm, "extract_from_audio", faux)
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", faux)
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_audio", faux)
     client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     client.post(f"/api/patients/{patient['id']}/consultations/audio", data={"consentement": CONSENTEMENT},
                 files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)

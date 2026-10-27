@@ -118,7 +118,7 @@ def test_drug_safety_alert_is_written_in_the_doctor_language(claude, monkeypatch
 
     monkeypatch.setattr(get_settings(), "llm_backend", "anthropic")
     claude.replies.append(text_reply("Аллергия на пенициллин: амоксициллин противопоказан."))
-    alerte = llm.audit_pharmacologique({"medicaments": [{"nom": "Amoxicillin"}]}, "Allergies : pénicilline.", "ru")
+    alerte = llm.pharmaco.audit_pharmacologique({"medicaments": [{"nom": "Amoxicillin"}]}, "Allergies : pénicilline.", "ru")
     assert alerte == t("serveur.alerte_pharmaco", "ru", texte="Аллергия на пенициллин: амоксициллин противопоказан.")
     assert "en russe (Русский)" in claude.last["body"]["messages"][0]["content"]
 
@@ -132,7 +132,7 @@ def test_audio_worker_works_in_the_doctor_language(client, auth, patient, monkey
         recu.append(langue)
         raise RuntimeError("panne")
 
-    monkeypatch.setattr(llm, "extract_from_audio", panne)
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_audio", panne)
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio", data=AUDIO,
                     files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()

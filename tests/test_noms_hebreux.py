@@ -58,7 +58,7 @@ def test_brands_heard_in_hebrew_with_their_prefix_letters():
 
 def test_report_request_gives_the_latin_names_of_brands_heard(claude):
     claude.replies.append(text_reply(json.dumps(SORTIE, ensure_ascii=False)))
-    llm.extract_from_text("יש לה חום. אקמול 500 מ\"ג שלוש פעמים ביום, ופרומניקס 0.4 בערב.", None, "he")
+    llm.compte_rendu.extract_from_text("יש לה חום. אקמול 500 מ\"ג שלוש פעמים ביום, ופרומניקס 0.4 בערב.", None, "he")
     message = claude.requests[0]["body"]["messages"][0]["content"]
     assert message.startswith("Transcription:\n")
     bloc = message.split("ISRAELI REGISTRY BRANDS HEARD")[1]
@@ -68,15 +68,15 @@ def test_report_request_gives_the_latin_names_of_brands_heard(claude):
 
 def test_no_block_without_a_hebrew_brand(claude):
     claude.replies += [text_reply(json.dumps(SORTIE, ensure_ascii=False))] * 2
-    llm.extract_from_text("יש לה חום וכאבי ראש.", None, "he")
-    llm.extract_from_text("Fièvre, je prescris du Doliprane.", None, "fr")
+    llm.compte_rendu.extract_from_text("יש לה חום וכאבי ראש.", None, "he")
+    llm.compte_rendu.extract_from_text("Fièvre, je prescris du Doliprane.", None, "fr")
     assert all("ISRAELI REGISTRY BRANDS HEARD" not in r["body"]["messages"][0]["content"] for r in claude.requests)
 
 
 def test_a_hebrew_brand_said_in_a_french_consultation_gets_the_block(claude):
     """13.5a : tous les cabinets sont en Israël ; un médecin francophone peut dire « אקמול » au milieu du français."""
     claude.replies.append(text_reply(json.dumps(SORTIE, ensure_ascii=False)))
-    llm.extract_from_text("Fièvre, je prescris de l'אקמול.", None, "fr")
+    llm.compte_rendu.extract_from_text("Fièvre, je prescris de l'אקמול.", None, "fr")
     assert "אקמול = Acamol" in claude.requests[0]["body"]["messages"][0]["content"]
 
 

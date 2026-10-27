@@ -114,8 +114,8 @@ def paroles_de(plateaux):
 def faux(monkeypatch):
     def installer(langues):
         w = FauxWhisper(langues)
-        monkeypatch.setattr(llm, "langues_probables", w.probables)
-        monkeypatch.setattr(llm, "transcrire_audio", w.transcrire)
+        monkeypatch.setattr(llm.transcription, "langues_probables", w.probables)
+        monkeypatch.setattr(llm.transcription, "transcrire_audio", w.transcrire)
         return w
     return installer
 
@@ -169,9 +169,9 @@ class FauxModeleLangue:
 
 def test_language_model_reads_the_first_30_seconds_padded(monkeypatch):
     m = FauxModeleLangue()
-    monkeypatch.setattr(llm, "_get_whisper_langue", lambda: m)
-    assert llm.langues_probables(np.zeros(2 * TAUX, np.float32)) == {"ru": 0.7, "he": 0.2}
-    assert llm.langues_probables(np.zeros(45 * TAUX, np.float32)) == {"ru": 0.7, "he": 0.2}
+    monkeypatch.setattr(llm.transcription, "_get_whisper_langue", lambda: m)
+    assert llm.transcription.langues_probables(np.zeros(2 * TAUX, np.float32)) == {"ru": 0.7, "he": 0.2}
+    assert llm.transcription.langues_probables(np.zeros(45 * TAUX, np.float32)) == {"ru": 0.7, "he": 0.2}
     assert m.encodes == [(80, 3000), (80, 3000)]  # toujours une fenêtre de 30 s, ni plus ni moins
 
 
@@ -184,10 +184,10 @@ def test_forced_language_and_word_timestamps_are_passed_to_whisper(monkeypatch):
             mot = SimpleNamespace(start=0.0, end=0.4, word=" Да")
             return [SimpleNamespace(text=" Да", words=[mot])], SimpleNamespace(language="ru", language_probability=1)
 
-    monkeypatch.setattr(llm, "_get_whisper", lambda *_: Modele())
-    t = llm.transcrire_audio(np.zeros(TAUX, np.float32), "ru", mots=True)
+    monkeypatch.setattr(llm.transcription, "_get_whisper", lambda *_: Modele())
+    t = llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "ru", mots=True)
     assert t.texte == "Да" and t.langue == "ru" and t.mots == ((0.0, 0.4, " Да"),)
     assert appels[0]["language"] == "ru" and appels[0]["word_timestamps"] is True
-    t = llm.transcrire_audio(np.zeros(TAUX, np.float32), "he")
+    t = llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "he")
     assert appels[1]["initial_prompt"] == llm.VOCABULAIRE_WHISPER["he"] and appels[1]["word_timestamps"] is False
     assert t.mots == ()

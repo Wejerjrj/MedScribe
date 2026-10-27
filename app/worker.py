@@ -173,7 +173,7 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
                 dossier = llm.dossier_medical(avant.patient) if avant is not None else ""
             # Audio chiffré sur le disque (14.3f2) : déchiffré en mémoire seulement ; modifié ou illisible → erreur.
             audio = io.BytesIO(crypto.lire_chiffre(tmp_path))
-            ex = llm.extract_from_audio(audio, doctor.prompt_personnalise if doctor else None, langue, dossier)
+            ex = llm.compte_rendu.extract_from_audio(audio, doctor.prompt_personnalise if doctor else None, langue, dossier)
 
             c = db.get(Consultation, cid)
             if c is None or c.status != "processing":
@@ -221,8 +221,8 @@ def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes:
                     return
                 if len(c.transcription or "") < 10:
                     raise llm.LLMError(t("serveur.aucune_parole"), status=422)
-                ex = llm.extract_from_text(c.transcription, doctor.prompt_personnalise if doctor else None, langue,
-                                           llm.dossier_medical(c.patient))
+                ex = llm.compte_rendu.extract_from_text(c.transcription, doctor.prompt_personnalise if doctor else None,
+                                                        langue, llm.dossier_medical(c.patient))
                 alertes = [t(cle) for cle in c.flux.alertes or []]
                 remplir_brouillon(c, ex, llm.dossier_medical(c.patient), langue)
                 c.warnings = alertes + c.warnings

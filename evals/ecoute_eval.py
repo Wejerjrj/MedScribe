@@ -384,7 +384,7 @@ def juger(scenario: dict, notes_: list[dict], cr: dict | None, ordonnance: dict 
     appels = []
     for effort in ("high", "medium"):
         debut = time.perf_counter()
-        resp = llm._ask_claude(model=modele, en_continu=True, max_tokens=JUGE_MAX_TOKENS,
+        resp = llm.client._ask_claude(model=modele, en_continu=True, max_tokens=JUGE_MAX_TOKENS,
                                output_config={"effort": effort,
                                               "format": {"type": "json_schema", "schema": JUGE_SCHEMA}},
                                system=JUGE_REGLES,
@@ -463,7 +463,7 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
     """Rejoue un scénario sur une base vierge et renvoie son résultat (avec les défauts trouvés). `ecoute` (vrai son,
     `ecouter`) : les notes et le compte-rendu lisent ce que Whisper a écrit, aux moments où il l'a écrit."""
     appels: list[dict] = []
-    ask_original = llm._ask_claude
+    ask_original = llm.client._ask_claude
 
     def ask_espion(**kwargs):  # chaque appel à Claude mesuré : type, durée, tokens, points proposés
         systeme = kwargs.get("system")
@@ -493,7 +493,7 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
         res["transcription"] = texte
     else:
         texte, tours = transcription(scenario), deroule(scenario)
-    llm._ask_claude = ask_espion
+    llm.client._ask_claude = ask_espion
     jeton = langue_courante.set(langue)
     try:
         with SessionLocal() as db:
@@ -523,14 +523,14 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                                       f"({plafond[1] // 60} min {plafond[1] % 60:02d} s) : plus aucune note pendant "
                                       f"{sans_notes} appel(s), jusqu'à la fin")
             try:  # « Terminer » : le compte-rendu sur toute la transcription, comme le worker
-                ex = llm.extract_from_text(c.transcription, None, langue, llm.dossier_medical(patient))
+                ex = llm.compte_rendu.extract_from_text(c.transcription, None, langue, llm.dossier_medical(patient))
                 remplir_brouillon(c, ex, llm.dossier_medical(patient), langue)
                 res["compte_rendu"], res["ordonnance"], res["alertes"] = c.compte_rendu, c.ordonnance, c.warnings
             except Exception as e:
                 res["erreurs"].append(f"compte-rendu en échec : {type(e).__name__} {e}")
             res["coupe"] = any(a["type"] == "compte-rendu" and a.get("stop") == "max_tokens" for a in appels)
     finally:
-        llm._ask_claude = ask_original
+        llm.client._ask_claude = ask_original
         langue_courante.reset(jeton)
     try:
         res["juge"], appels_juge = juger(scenario, res["notes"], res["compte_rendu"], res["ordonnance"],
@@ -704,12 +704,12 @@ def choisir_whisper(modele: str | None, hebreu: str | None = None):
     avant = s.whisper_model, s.whisper_model_hebreu
     s.whisper_model = modele or avant[0]
     s.whisper_model_hebreu = avant[1] if hebreu is None else hebreu
-    llm._modeles_whisper.clear()
+    llm.transcription._modeles_whisper.clear()
     try:
         yield s.whisper_model, s.whisper_model_hebreu
     finally:
         s.whisper_model, s.whisper_model_hebreu = avant
-        llm._modeles_whisper.clear()
+        llm.transcription._modeles_whisper.clear()
 
 
 def etiquette_son(modele: str, hebreu: str = "") -> str:

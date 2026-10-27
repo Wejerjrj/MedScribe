@@ -101,7 +101,7 @@ def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db
     moment = agenda.maintenant(fuseau)  # heure du consentement : avant l'analyse de l'IA
     # Style et langue du médecin (étape 11.9) : compte-rendu rédigé dans SA langue, quelle que soit celle parlée.
     # Dossier du patient (13.1f3c) : pour reconnaître un nom mal transcrit, jamais une source de faits du jour.
-    ex = _llm_call(llm.extract_from_text, body.transcription, doctor.prompt_personnalise, doctor.langue,
+    ex = _llm_call(llm.compte_rendu.extract_from_text, body.transcription, doctor.prompt_personnalise, doctor.langue,
                    llm.dossier_medical(patient))
     return _store(db, doctor, patient, ex, "texte", body.consentement, moment)
 

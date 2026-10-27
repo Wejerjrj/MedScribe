@@ -25,7 +25,7 @@ def test_dictation_is_transcribed(client, auth, whisper):  # noqa: F811
 def test_the_dictation_is_transcribed_from_memory(client, auth, monkeypatch):
     """Jamais écrite sur le disque (étape 14.3f2, voir aussi test_audio_chiffre.py)."""
     recu = []
-    monkeypatch.setattr(llm, "transcrire", lambda source: recu.append(source.read()) or "Ouvre l'agenda.")
+    monkeypatch.setattr(llm.transcription, "transcrire", lambda source: recu.append(source.read()) or "Ouvre l'agenda.")
     assert dicter(client, auth).status_code == 200 and recu == [b"fake-audio"]
 
 
@@ -33,7 +33,7 @@ def test_a_failed_transcription_gives_its_error(client, auth, monkeypatch):
     def echec(source):
         raise llm.LLMError("Impossible d'extraire la voix de ce fichier audio (format illisible ?).", status=422)
 
-    monkeypatch.setattr(llm, "transcrire", echec)
+    monkeypatch.setattr(llm.transcription, "transcrire", echec)
     r = dicter(client, auth)
     assert r.status_code == 422 and "illisible" in r.json()["detail"]
 
@@ -48,7 +48,7 @@ def test_silence_is_reported(client, auth, whisper):  # noqa: F811
                                               ("dictee.webm", b"0" * (5 * 1024 * 1024 + 1), 413)],
                          ids=["format", "vide", "trop_lourd"])
 def test_bad_files_are_refused(client, auth, monkeypatch, nom, contenu, code):
-    monkeypatch.setattr(llm, "transcrire", lambda path: pytest.fail("rien ne doit être transcrit"))
+    monkeypatch.setattr(llm.transcription, "transcrire", lambda path: pytest.fail("rien ne doit être transcrit"))
     assert dicter(client, auth, contenu, nom).status_code == code
 
 
@@ -60,7 +60,7 @@ def test_whisper_unavailable(client, auth, monkeypatch):
     def indisponible(*_):
         raise RuntimeError("modèle absent")
 
-    monkeypatch.setattr(llm, "_get_whisper", indisponible)
+    monkeypatch.setattr(llm.transcription, "_get_whisper", indisponible)
     assert dicter(client, auth).status_code == 503
 
 
@@ -68,10 +68,10 @@ def test_consultation_audio_still_uses_the_same_transcription(whisper, monkeypat
     """Refactorisation : extract_from_audio passe par transcrire() (même Whisper, mêmes réglages)."""
     whisper(FakeWhisper([" Bonjour docteur, je tousse depuis trois jours. "]))
     recu = []
-    monkeypatch.setattr(llm, "extract_from_text", lambda texte, *a: recu.append(texte) or "ok")
-    assert llm.extract_from_audio("a.webm") == "ok" and recu == ["Bonjour docteur, je tousse depuis trois jours."]
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", lambda texte, *a: recu.append(texte) or "ok")
+    assert llm.compte_rendu.extract_from_audio("a.webm") == "ok" and recu == ["Bonjour docteur, je tousse depuis trois jours."]
 
 
 def test_each_doctor_can_dictate(client, monkeypatch):
-    monkeypatch.setattr(llm, "transcrire", lambda path: "Bonjour Jarvis.")
+    monkeypatch.setattr(llm.transcription, "transcrire", lambda path: "Bonjour Jarvis.")
     assert dicter(client, make_doctor(client, "autre@example.com")).json() == {"texte": "Bonjour Jarvis."}

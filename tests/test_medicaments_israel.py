@@ -260,7 +260,7 @@ def test_israeli_consultation_end_to_end(client, auth_il, claude):
 
 
 def test_audio_worker_checks_the_israeli_registry_for_a_french_speaking_doctor(client, auth, monkeypatch):
-    monkeypatch.setattr(llm, "extract_from_audio", lambda *_, **__: extraction("Acamol 500 mg"))
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_audio", lambda *_, **__: extraction("Acamol 500 mg"))
     patient = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth).json()
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio", data={"consentement": CONSENTEMENT},
                     files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)

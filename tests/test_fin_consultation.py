@@ -44,7 +44,7 @@ def coupee() -> dict:
 
 def test_report_request_is_streamed_with_room_for_one_hour(claude):
     claude.replies.append(reponse(["je tousse"]))
-    llm.extract_from_text("Bonjour, je tousse depuis hier.")
+    llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     body = claude.last["body"]
     # Sans envoi en continu, le SDK refuse tout plafond au-dessus de ~21 000 tokens (10 minutes estimées).
     assert body["stream"] is True and body["max_tokens"] == llm.EXTRACTION_MAX_TOKENS >= 64000
@@ -53,7 +53,7 @@ def test_report_request_is_streamed_with_room_for_one_hour(claude):
 
 def test_one_hour_transcript_is_sent_whole(claude):
     claude.replies.append(reponse([phrase(0), phrase(PHRASES - 1)]))
-    ex = llm.extract_from_text(UNE_HEURE)
+    ex = llm.compte_rendu.extract_from_text(UNE_HEURE)
     assert claude.last["body"]["messages"][0]["content"] == f"Transcription:\n{UNE_HEURE}"  # rien de coupé
     assert ex.transcription == UNE_HEURE and llm.check_grounding(ex) == []
 
@@ -61,7 +61,7 @@ def test_one_hour_transcript_is_sent_whole(claude):
 def test_cut_answer_is_redone_once_with_less_thinking(claude):
     """La réflexion compte dans le plafond : refaite en effort moyen, la même rédaction tient (une seule fois)."""
     claude.replies += [coupee(), reponse(["je tousse"])]
-    ex = llm.extract_from_text("Bonjour, je tousse depuis hier.")
+    ex = llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert ex.compte_rendu.motif_consultation == "Douleur du genou"
     assert [r["body"]["output_config"]["effort"] for r in claude.requests] == ["high", "medium"]
     assert ex._usage == {"input_tokens": 2, "output_tokens": 2}  # les deux appels sont comptés (coût réel)
@@ -70,7 +70,7 @@ def test_cut_answer_is_redone_once_with_less_thinking(claude):
 def test_answer_cut_twice_gives_a_clear_error(claude):
     claude.replies += [coupee(), coupee()]
     with pytest.raises(llm.LLMError) as e:
-        llm.extract_from_text("Bonjour, je tousse depuis hier.")
+        llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == 422 and "trop longue" in str(e.value) and len(claude.requests) == 2
 
 
@@ -94,9 +94,9 @@ def heure_en_direct(monkeypatch):
     restants = list(blocs)
     monkeypatch.setattr(flux, "_decoder", decoder_factice)
     monkeypatch.setattr(flux, "_paroles", lambda audio: [(a, b) for a, b, _ in runs(np.where(audio != 0, 1.0, 0.0))])
-    monkeypatch.setattr(llm, "transcrire_audio", lambda audio, langue=None, mots=False: llm.Transcription(
+    monkeypatch.setattr(llm.transcription, "transcrire_audio", lambda audio, langue=None, mots=False: llm.Transcription(
         " ".join(restants.pop(0) for _ in runs(np.round(audio, 4))), "he", 0.99))
-    monkeypatch.setattr(llm, "langues_probables", lambda audio: {"he": 1.0})
+    monkeypatch.setattr(llm.transcription, "langues_probables", lambda audio: {"he": 1.0})
     return len(blocs)
 
 

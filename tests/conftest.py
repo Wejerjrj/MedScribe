@@ -117,8 +117,8 @@ def client():
 def fake_llm(monkeypatch):
     """Remplace la transcription et l'appel à Claude par une extraction fixe."""
     state = {"extra_med": None}
-    monkeypatch.setattr(llm, "extract_from_text", lambda t, *_: fake_extraction(t, state["extra_med"]))
-    monkeypatch.setattr(llm, "extract_from_audio", lambda p, *_: fake_extraction(state.get("audio_text", TRANSCRIPTION)))
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", lambda t, *_: fake_extraction(t, state["extra_med"]))
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_audio", lambda p, *_: fake_extraction(state.get("audio_text", TRANSCRIPTION)))
     return state
 
 
@@ -218,7 +218,7 @@ def claude(monkeypatch):
     fake = FakeClaude()
     client = anthropic.Anthropic(api_key="fake", max_retries=0,
                                  http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(fake.handler)))
-    monkeypatch.setattr(llm, "_client", lambda: client)
+    monkeypatch.setattr(llm.client, "_client", lambda: client)
     return fake
 
 

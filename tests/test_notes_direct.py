@@ -219,8 +219,8 @@ def test_notes_have_room_to_think_on_a_long_consultation():
 
 def test_model_override_reaches_the_api(claude):
     claude.replies.append(text_reply("ok"))
-    llm._ask_claude(model="claude-haiku-5-5", max_tokens=10, messages=[{"role": "user", "content": "x"}])
+    llm.client._ask_claude(model="claude-haiku-5-5", max_tokens=10, messages=[{"role": "user", "content": "x"}])
     assert corps(claude.last)["model"] == "claude-haiku-5-5"
     claude.replies.append(text_reply("ok"))
-    llm._ask_claude(max_tokens=10, messages=[{"role": "user", "content": "x"}])
+    llm.client._ask_claude(max_tokens=10, messages=[{"role": "user", "content": "x"}])
     assert corps(claude.last)["model"] == get_settings().anthropic_model

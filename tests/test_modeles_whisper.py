@@ -101,7 +101,7 @@ def test_main_succeeds_when_everything_is_there(reglages, depot):
 
 def test_preload_loads_each_model_once(reglages, monkeypatch):
     charges = []
-    monkeypatch.setattr(llm, "_charger_whisper", lambda nom: charges.append(nom))
+    monkeypatch.setattr(llm.transcription, "_charger_whisper", lambda nom: charges.append(nom))
     llm.precharger_whisper()
     assert charges == ["general", "hebreu", "langue"]
 
@@ -113,7 +113,7 @@ def test_no_preload_without_real_worker(reglages, monkeypatch, cle, valeur):
 
     monkeypatch.setattr(reglages, cle, valeur)
     charges = []
-    monkeypatch.setattr(llm, "_charger_whisper", lambda nom: charges.append(nom))
+    monkeypatch.setattr(llm.transcription, "_charger_whisper", lambda nom: charges.append(nom))
     worker.precharger()
     assert charges == []
 
@@ -125,7 +125,7 @@ def test_worker_preloads_at_process_start(reglages, monkeypatch):
 
     monkeypatch.setattr(reglages, "audio_traitement_local", False)
     charges = []
-    monkeypatch.setattr(llm, "_charger_whisper", lambda nom: charges.append(nom))
+    monkeypatch.setattr(llm.transcription, "_charger_whisper", lambda nom: charges.append(nom))
     worker_process_init.send(sender=None)
     assert charges == ["general", "hebreu", "langue"]
 
@@ -139,7 +139,7 @@ def test_preload_failure_never_stops_the_worker(reglages, monkeypatch):
     def panne(nom):
         raise RuntimeError("fichier abîmé")
 
-    monkeypatch.setattr(llm, "_charger_whisper", panne)
+    monkeypatch.setattr(llm.transcription, "_charger_whisper", panne)
     worker.precharger()
 
 

@@ -91,7 +91,7 @@ def transcrire_dictee(audio: UploadFile = File(...), doctor: Doctor = Depends(cu
     if not contenu:
         raise ErreurApi(400, "serveur.dictee_vide")
     try:
-        texte = llm.transcrire(io.BytesIO(contenu))
+        texte = llm.transcription.transcrire(io.BytesIO(contenu))
     except llm.LLMError as e:
         raise HTTPException(e.status, str(e)) from None
     if not texte.strip():

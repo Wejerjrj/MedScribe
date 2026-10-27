@@ -380,7 +380,7 @@ def test_jarvis_history_without_validated_consultation(client, auth, patient, cl
 def test_jarvis_history_is_capped_to_most_recent(client, auth, patient, fake_llm, claude, monkeypatch):
     from app import llm
 
-    monkeypatch.setattr(llm, "HISTORIQUE_MAX", 2)
+    monkeypatch.setattr(llm.jarvis_dossiers, "HISTORIQUE_MAX", 2)
     ancienne, recente1, recente2 = (consultation_validee(client, auth, patient["id"]) for _ in range(3))
     jarvis_appelle(claude, "consulter_historique", patient_id=patient["id"])
     chat(client, auth, "Historique ?")

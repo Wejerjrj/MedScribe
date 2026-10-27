@@ -165,7 +165,7 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
         db.commit()
         bornes = [0, *coupes, len(texte)]
         morceaux = [texte[a:b] for a, b in zip(bornes, bornes[1:], strict=False)]
-        resp = llm._ask_claude(model=s.notes_model,
+        resp = llm.client._ask_claude(model=s.notes_model,
                                **requete(morceaux, f.notes or [], langue, llm.dossier_medical(c.patient)))
         if resp.stop_reason == "max_tokens":
             raise ValueError("réponse coupée")

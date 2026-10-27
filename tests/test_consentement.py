@@ -30,7 +30,7 @@ def test_full_name_in_either_order_is_accepted(client, auth, patient, fake_llm, 
                                     "   "], ids=lambda s: repr(s))
 def test_anything_else_is_refused_before_calling_the_ai(client, auth, patient, monkeypatch, saisie):
     appels = []
-    monkeypatch.setattr(llm, "extract_from_text", lambda *a: appels.append(a))
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", lambda *a: appels.append(a))
     r = texte(client, auth, patient["id"], saisie)
     assert r.status_code == 422 and appels == []
     assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"] == []

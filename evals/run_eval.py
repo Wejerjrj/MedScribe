@@ -33,7 +33,7 @@ PRIX_PAR_MILLION = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 1
 
 
 def run(repeat: int = 1, extractor=None, only: list[str] | None = None) -> dict:
-    extractor = extractor or llm.extract_from_text
+    extractor = extractor or llm.compte_rendu.extract_from_text
     cases = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
     if only:  # rejouer seulement certains cas (moins cher)
         cases = [c for c in cases if c["id"] in only]

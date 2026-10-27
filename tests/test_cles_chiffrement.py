@@ -6,6 +6,7 @@ ancienne clé peut être retirée."""
 
 import inspect
 import logging
+import os
 
 import pytest
 from cryptography.fernet import Fernet
@@ -45,6 +46,14 @@ def _brut(table: str, colonne: str, ident: int):
 
 
 # ---------- Réglages ----------
+
+def test_the_test_environment_draws_a_single_key():
+    """18.5c : sans `tests/__init__.py`, `from tests.conftest import ...` rechargeait conftest sous un autre nom ; il
+    tirait une 2e clé et une 2e base, et la sauvegarde relue après `get_settings.cache_clear()` devenait illisible."""
+    import tests.conftest  # noqa: F401
+    assert os.environ["ENCRYPTION_KEY"] == get_settings().encryption_key
+    assert os.environ["DATABASE_URL"] == get_settings().database_url
+
 
 def test_old_keys_are_read_after_the_current_key():
     actuelle, ancienne = _cle(), _cle()

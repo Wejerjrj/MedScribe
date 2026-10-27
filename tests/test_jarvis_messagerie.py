@@ -74,7 +74,7 @@ def test_messages_of_one_patient_with_their_text(client, auth, boite, claude):
 
 
 def test_whole_box_newest_first_and_bounded(client, auth, boite, claude, monkeypatch):
-    monkeypatch.setattr(llm, "COURRIELS_JARVIS_MAX", 3)
+    monkeypatch.setattr(llm.jarvis_agenda, "COURRIELS_JARVIS_MAX", 3)
     for i in range(5):
         recevoir(entrant(expediteur=f"p{i}@example.com", sujet=f"Message {i}", texte=f"Texte numéro {i}"))
     texte = lire(client, auth, claude)
@@ -83,7 +83,7 @@ def test_whole_box_newest_first_and_bounded(client, auth, boite, claude, monkeyp
 
 
 def test_long_email_is_cut(client, auth, boite, claude, monkeypatch):
-    monkeypatch.setattr(llm, "COURRIEL_JARVIS_CARACTERES", 100)
+    monkeypatch.setattr(llm.jarvis_agenda, "COURRIEL_JARVIS_CARACTERES", 100)
     recevoir(entrant(texte="a" * 500 + "FIN-DU-MESSAGE"))
     texte = lire(client, auth, claude)
     assert "FIN-DU-MESSAGE" not in texte and "coupé" in texte

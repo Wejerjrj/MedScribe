@@ -137,7 +137,7 @@ def test_old_report_pdf_has_no_empty_exam_section(monkeypatch):
 def brouillon(client, auth, patient, monkeypatch):
     """Un brouillon dont l'examen a mesuré 88 kg ; le dossier du patient pèse 84 kg."""
     etat = {"mesures": Mesures(poids_kg=88)}
-    monkeypatch.setattr(llm, "extract_from_text", lambda t, *_: extraction(mesures=etat["mesures"], texte=t))
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", lambda t, *_: extraction(mesures=etat["mesures"], texte=t))
     client.put(f"/api/patients/{patient['id']}", json={"nom": "Dupont", "prenom": "Jean", "poids_kg": 84,
                                                          "taille_cm": 175}, headers=auth)
     texte = {**TEXTE, "transcription": TRANSCRIPTION}

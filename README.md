@@ -21,7 +21,7 @@ flowchart LR
     R -->|audio| Q[(Redis)]
     Q --> W[Worker Celery<br/>Whisper local]
     W --> L
-    R -->|texte| L[llm.py<br/>sortie structurée<br/>+ vérification d'ancrage]
+    R -->|texte| L[app/llm/<br/>sortie structurée<br/>+ vérification d'ancrage]
     R --> J[Jarvis<br/>outils sur la base]
     L --> C[(API Claude)]
     J --> C

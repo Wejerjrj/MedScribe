@@ -54,7 +54,7 @@ Ce que fait l'application, et où :
   avant. Journal des accès scellé (14.4a, `app/audit.py` : chaîne HMAC posée chaque heure par `worker.sceller_journal`, `python -m app.audit` vérifie, 7 ans puis effacé) ; audio oublié dans `AUDIO_TMP_DIR` effacé après 24 h (14.4b, `app/retention.py`) ; sauvegardes chiffrées de la base + relecture chaque nuit (14.4c, `app/sauvegarde.py`, `BACKUP_DIR`). Détection d'incidents toutes les 15 min (14.6, `app/alertes.py`, `ALERT_WEBHOOK_URL`, exercice `python -m app.alertes exercice`). Tâche `worker.transcrire_flux_celery`, un tour à la fois, tous processus confondus (`flux.verrou` : verrou local + verrou Redis `verrou_flux:<id>` de 20 min au plus ; Redis injoignable = verrou local seul) : on ne décode QUE des Clusters
   WebM complets avec l'en-tête remis devant (coupé ailleurs = audio perdu, vu le 18/10), puis on transcrit jusqu'au
   dernier silence (VAD) ; texte ajouté et paquets effacés dans la même transaction. Tests : faux Clusters qui portent
-  chacun un mot (`tests/test_ecoute_directe.py`) ; `flux._decoder`, `flux._paroles`, `llm.transcrire_audio` se
+  chacun un mot (`tests/test_ecoute_directe.py`) ; `flux._decoder`, `flux._paroles`, `llm.transcription.transcrire_audio` se
   remplacent dans les tests.
   Navigateur (13.1b2, `recorderPane`) : en WebM, un paquet toutes les 30 s (`PAQUET_MS`, 32 kbit/s), envoyés dans
   l'ordre et réessayés ; « Terminer » envoie la fin avec le nombre de paquets puis ouvre le brouillon ; sans WebM
@@ -83,17 +83,17 @@ Ce que fait l'application, et où :
   `notes-direct` sous l'enregistreur (`afficherNotes`, réponse des paquets et de la reprise), résumé replié sur le
   bandeau « interrompue » ; aperçu : étape `ecoute_notes`.
   Langues (13.1f1e1) : la langue de CHAQUE passage (VAD) est reconnue par un petit modèle (`WHISPER_MODEL_LANGUE`,
-  `base` : 0,9 s par passage ; turbo en met 12, Whisper lit toujours 30 s), `llm.langues_probables`, choisie parmi
+  `base` : 0,9 s par passage ; turbo en met 12, Whisper lit toujours 30 s), `llm.transcription.langues_probables`, choisie parmi
   `flux.langues_attendues` (patient, médecin, hébreu) + langues entendues sûrement (2 passages sûrs à 90 % d'au
   moins 3 s : UN seul a déjà ajouté l'arabe à tort pour toute une heure d'hébreu ; `flux_audio.langues`, avec la
   langue du dernier passage) ; peu sûr → langue du passage d'avant (`flux.choisir_langues`). Régler ces seuils sur
   de VRAIS passages du serveur (vraie chaîne `flux`), jamais sur les passages de synthèse seuls. Une seule langue →
   le morceau entier en un appel, langue imposée ; plusieurs → un appel par langue (passages mis bout à bout) et
   chaque mot remis à sa place (`transcrire_audio(..., mots=True)`). Dans les tests, remplacer AUSSI
-  `llm.langues_probables`.
+  `llm.transcription.langues_probables`.
   Deux modèles (13.1f1e2, choix du propriétaire) : `WHISPER_MODEL` = large-v3-turbo pour tout sauf l'hébreu,
   `WHISPER_MODEL_HEBREU` = ivrit.ai pour les passages en hébreu (`llm.modele_whisper(langue)`), chargés une fois
-  chacun (`llm._modeles_whisper`, ~3 Go de mémoire avec `base`), `WHISPER_CPU_THREADS` = 8, au plus une nouvelle
+  chacun (`llm.transcription._modeles_whisper`, ~3 Go de mémoire avec `base`), `WHISPER_CPU_THREADS` = 8, au plus une nouvelle
   tentative (`WHISPER_TEMPERATURES`). Fichier entier (dictée à Jarvis, ancien envoi d'un bloc) : `transcrire` lit
   d'abord la langue par `base` ; hébreu à 50 % → ivrit.ai, sinon turbo qui reconnaît la langue. Tests : un seul
   modèle (`WHISPER_MODEL_HEBREU` vide dans `conftest`) ; `_get_whisper` prend la langue (faux : `lambda *_:`).
@@ -186,7 +186,7 @@ Ce que fait l'application, et où :
   règle seule (répond en français, la langue des règles) : mesurer la langue sur Opus.
 - **Agenda** (`routers/agenda.py`) : rendez-vous sans chevauchement, frise de l'accueil (`/prochains`), mois
   (`#/agenda/AAAA-MM/AAAA-MM-JJ`). **Tâches** (`routers/taches.py`) : rappels datés, bloc à droite de l'accueil.
-- **Jarvis** (`routers/copilot.py` + `llm.py`) : chat (texte, image, dictée micro transcrite en local par
+- **Jarvis** (`routers/copilot.py` + `llm/jarvis*.py`) : chat (texte, image, dictée micro transcrite en local par
   `/api/copilot/transcrire`, lecture à voix haute). 26 outils dans `JARVIS_TOOLS` (dont `ajouter_examen_clinique`, 13.1f2b3) : patients (rechercher, créer,
   dossier, supprimer avec confirmation), brouillon et ordonnance (médicaments, examens, symptômes, diagnostic,
   recommandations), compléments, historique, résumé avant consultation, recherche dans la patientèle, documents

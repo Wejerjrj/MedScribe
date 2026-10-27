@@ -68,7 +68,7 @@ def test_another_doctors_or_archived_consultation_is_refused(client, auth, patie
 
 
 def test_a_very_long_transcription_is_cut_and_says_so(client, auth, patient, fake_llm, claude, monkeypatch):
-    monkeypatch.setattr(llm, "TRANSCRIPTION_JARVIS_MAX", 50)
+    monkeypatch.setattr(llm.jarvis_dossiers, "TRANSCRIPTION_JARVIS_MAX", 50)
     cid = consultation(client, auth, patient["id"])
     jarvis_appelle(claude, "lire_consultation", consultation_id=cid)
     chat(client, auth, "Lis tout")

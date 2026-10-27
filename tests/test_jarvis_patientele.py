@@ -119,7 +119,7 @@ def test_archived_and_other_doctors_patients_are_excluded(client, auth, claude, 
 def test_results_are_capped(client, auth, claude, monkeypatch):
     from app import llm
 
-    monkeypatch.setattr(llm, "PATIENTELE_MAX", 2)
+    monkeypatch.setattr(llm.jarvis_dossiers, "PATIENTELE_MAX", 2)
     for i in range(3):
         creer(client, auth, f"Patient{i}", "Test", antecedents="Hypertension")
     texte, r = rechercher(client, auth, claude, terme="hypertension")

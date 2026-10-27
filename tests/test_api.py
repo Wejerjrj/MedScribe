@@ -151,7 +151,7 @@ def audit_espion(monkeypatch):
         appels.append((ordonnance, antecedents))
         return "🚨 ALERTE PHARMACOLOGIQUE : allergie à la pénicilline."
 
-    monkeypatch.setattr(llm, "audit_pharmacologique", audit)
+    monkeypatch.setattr(llm.pharmaco, "audit_pharmacologique", audit)
     return appels
 
 
@@ -209,7 +209,7 @@ def test_audio_failure_marks_consultation_in_error(client, auth, patient, monkey
     def boom(*_):
         raise llm.LLMError("Aucune parole exploitable détectée dans l'audio.", status=422)
 
-    monkeypatch.setattr(llm, "extract_from_audio", boom)
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_audio", boom)
     r = client.post(f"/api/patients/{patient['id']}/consultations/audio",
                     data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
@@ -222,7 +222,7 @@ def test_llm_failure_returns_502(client, auth, patient, monkeypatch):
     def boom(*_):
         raise llm.LLMError("Le service d'IA est momentanément indisponible.")
 
-    monkeypatch.setattr(llm, "extract_from_text", boom)
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", boom)
     r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     assert r.status_code == 502 and "indisponible" in r.json()["detail"]
 
@@ -277,7 +277,7 @@ def test_overloaded_ai_returns_503_and_keeps_nothing(client, auth, patient, monk
     def overloaded(*_):
         raise llm.LLMError("Le service d'IA est surchargé en ce moment. Réessayez dans quelques instants.", status=503)
 
-    monkeypatch.setattr(llm, "extract_from_text", overloaded)
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", overloaded)
     r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     assert r.status_code == 503 and "surchargé" in r.json()["detail"]
     assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"] == []

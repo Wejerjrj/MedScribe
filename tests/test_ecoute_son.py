@@ -121,9 +121,9 @@ def paroles_par_energie(audio: np.ndarray) -> list[tuple[int, int]]:
 def faux_whisper(monkeypatch):
     """Un mot par passage de parole : on compte à la fin si un passage a été perdu ou transcrit deux fois."""
     monkeypatch.setattr(flux, "_paroles", paroles_par_energie)
-    monkeypatch.setattr(llm, "transcrire_audio", lambda audio, langue=None, mots=False: llm.Transcription(
+    monkeypatch.setattr(llm.transcription, "transcrire_audio", lambda audio, langue=None, mots=False: llm.Transcription(
         " ".join("mot" for _ in paroles_par_energie(audio)), "fr", 1.0))
-    monkeypatch.setattr(llm, "langues_probables", lambda audio: {"fr": 1.0})
+    monkeypatch.setattr(llm.transcription, "langues_probables", lambda audio: {"fr": 1.0})
 
 
 def rafales(n: int) -> np.ndarray:
@@ -249,12 +249,12 @@ def test_whisper_model_is_chosen_for_the_run_then_restored(monkeypatch):
     from app.config import get_settings
     s = get_settings()
     avant, avant_hebreu = s.whisper_model, s.whisper_model_hebreu
-    monkeypatch.setattr(llm, "_modeles_whisper", {"small": object()})  # modèle déjà chargé : il doit être rechargé
+    monkeypatch.setattr(llm.transcription, "_modeles_whisper", {"small": object()})  # modèle déjà chargé : il doit être rechargé
     with ev.choisir_whisper("ivrit-ai/whisper-large-v3-turbo-ct2", "") as choix:
         assert choix == ("ivrit-ai/whisper-large-v3-turbo-ct2", "")
         assert s.whisper_model == "ivrit-ai/whisper-large-v3-turbo-ct2" and s.whisper_model_hebreu == ""
-        assert llm._modeles_whisper == {}
-    assert (s.whisper_model, s.whisper_model_hebreu) == (avant, avant_hebreu) and llm._modeles_whisper == {}
+        assert llm.transcription._modeles_whisper == {}
+    assert (s.whisper_model, s.whisper_model_hebreu) == (avant, avant_hebreu) and llm.transcription._modeles_whisper == {}
     with ev.choisir_whisper(None, None) as choix:  # rien de demandé : les réglages
         assert choix == (avant, avant_hebreu)
     assert ev.fichier_son("ivrit-ai/whisper-large-v3-turbo-ct2").name == "ecoute_son_ivrit-ai-whisper-large-v3-turbo-ct2.json"

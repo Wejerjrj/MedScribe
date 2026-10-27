@@ -40,7 +40,7 @@ class FauxModele:
 @pytest.fixture
 def modele(monkeypatch):
     m = FauxModele()
-    monkeypatch.setattr(llm, "_get_whisper", lambda *_: m)
+    monkeypatch.setattr(llm.transcription, "_get_whisper", lambda *_: m)
     monkeypatch.setattr(get_settings(), "whisper_initial_prompt", "")
     return m
 
@@ -49,20 +49,20 @@ def modele(monkeypatch):
 
 @pytest.mark.parametrize("langue", LANGUES)
 def test_each_language_of_the_app_gets_its_medical_vocabulary(modele, langue):
-    llm.transcrire_audio(np.zeros(TAUX, np.float32), langue)
+    llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), langue)
     assert modele.appels[0]["initial_prompt"] == llm.VOCABULAIRE_WHISPER[langue]
 
 
 def test_unknown_language_gets_no_vocabulary(modele):
     """Langue reconnue par Whisper lui-même : une liste dans une autre langue le pousserait à traduire."""
-    llm.transcrire_audio(np.zeros(TAUX, np.float32), None)
-    llm.transcrire_audio(np.zeros(TAUX, np.float32), "de")
+    llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), None)
+    llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "de")
     assert [a["initial_prompt"] for a in modele.appels] == [None, None]
 
 
 def test_the_setting_still_wins(modele, monkeypatch):
     monkeypatch.setattr(get_settings(), "whisper_initial_prompt", "  Mots du cabinet.  ")
-    llm.transcrire_audio(np.zeros(TAUX, np.float32), "he")
+    llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "he")
     assert modele.appels[0]["initial_prompt"] == "Mots du cabinet."
 
 
@@ -116,23 +116,23 @@ def test_vocabulary_fits_in_whisper_prompt(langue):
 def fichier(modele, monkeypatch):
     monkeypatch.setattr(get_settings(), "whisper_model_hebreu", "hebreu")
     monkeypatch.setattr(get_settings(), "whisper_language", "")
-    monkeypatch.setattr(llm, "_lire_fichier_audio", lambda path: np.zeros(3 * TAUX, np.float32))
+    monkeypatch.setattr(llm.transcription, "_lire_fichier_audio", lambda path: np.zeros(3 * TAUX, np.float32))
 
     def langues(probas):
-        monkeypatch.setattr(llm, "langues_probables", lambda audio: probas)
+        monkeypatch.setattr(llm.transcription, "langues_probables", lambda audio: probas)
     return langues
 
 
 def test_a_dictation_in_a_sure_language_gets_that_language_and_its_vocabulary(fichier, modele):
     fichier({"ru": 0.97, "he": 0.02})
-    llm.transcrire("dictee.webm")
+    llm.transcription.transcrire("dictee.webm")
     assert modele.appels[0]["language"] == "ru"
     assert modele.appels[0]["initial_prompt"] == llm.VOCABULAIRE_WHISPER["ru"]
 
 
 def test_an_unsure_dictation_is_left_to_whisper(fichier, modele):
     fichier({"he": 0.4, "ar": 0.35})
-    llm.transcrire("dictee.webm")
+    llm.transcription.transcrire("dictee.webm")
     assert modele.appels[0]["language"] is None and modele.appels[0]["initial_prompt"] is None
 
 
@@ -162,14 +162,14 @@ def test_a_segment_ending_after_the_sound_is_invented(monkeypatch, langue, vrai,
     """Mesuré : la phrase inventée « dure » jusqu'à 34,6 s pour 30,8 s de son (39,8 → 69,8 s pour 40 s) ; les vrais
     segments finissent tous avant la fin du son."""
     m = ModeleQuiInvente([seg(vrai, duree - 3.6, duree - 0.4), seg(invente, duree - 0.2, duree + 3.8)], duree)
-    monkeypatch.setattr(llm, "_get_whisper", lambda *_: m)
-    assert llm.transcrire_audio(np.zeros(int(duree * TAUX), np.float32), langue).texte == vrai
+    monkeypatch.setattr(llm.transcription, "_get_whisper", lambda *_: m)
+    assert llm.transcription.transcrire_audio(np.zeros(int(duree * TAUX), np.float32), langue).texte == vrai
 
 
 def test_a_real_segment_ending_right_at_the_end_of_the_sound_is_kept(monkeypatch):
     m = ModeleQuiInvente([seg("לא, ממש לא.", 30.0, 32.5)], 32.4)  # vu le 19/10 : fin à 32,5 s pour 32,4 s de son
-    monkeypatch.setattr(llm, "_get_whisper", lambda *_: m)
-    assert llm.transcrire_audio(np.zeros(TAUX, np.float32), "he").texte == "לא, ממש לא."
+    monkeypatch.setattr(llm.transcription, "_get_whisper", lambda *_: m)
+    assert llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "he").texte == "לא, ממש לא."
 
 
 @pytest.mark.parametrize("phrase", ["Thank you for watching!", "Sous-titres réalisés par la communauté d'Amara.org",
@@ -178,14 +178,14 @@ def test_known_invented_phrases_are_removed_even_inside_the_sound(monkeypatch, p
     """Phrases bien connues de Whisper (fins de vidéos et génériques de sous-titres) : jamais dites en consultation.
     Seulement un segment ENTIER : une vraie phrase qui en contient les mots est gardée."""
     m = ModeleQuiInvente([seg("Bonjour docteur.", 0, 2), seg(phrase, 2, 4), seg("J'ai mal.", 4, 6)], 10.0)
-    monkeypatch.setattr(llm, "_get_whisper", lambda *_: m)
-    assert llm.transcrire_audio(np.zeros(TAUX, np.float32), "fr").texte == "Bonjour docteur. J'ai mal."
+    monkeypatch.setattr(llm.transcription, "_get_whisper", lambda *_: m)
+    assert llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "fr").texte == "Bonjour docteur. J'ai mal."
 
 
 def test_a_real_sentence_containing_those_words_is_kept(monkeypatch):
     m = ModeleQuiInvente([seg("Thank you for watching over my mother, doctor.", 0, 3)], 10.0)
-    monkeypatch.setattr(llm, "_get_whisper", lambda *_: m)
-    assert llm.transcrire_audio(np.zeros(TAUX, np.float32), "en").texte == ("Thank you for watching over my mother, "
+    monkeypatch.setattr(llm.transcription, "_get_whisper", lambda *_: m)
+    assert llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "en").texte == ("Thank you for watching over my mother, "
                                                                            "doctor.")
 
 
@@ -194,6 +194,6 @@ def test_removed_words_are_not_put_back_by_their_timestamps(monkeypatch):
     vrai = SimpleNamespace(text=" نعم", start=37.8, end=39.8, words=[SimpleNamespace(start=37.8, end=39.8, word=" نعم")])
     faux = SimpleNamespace(text=" اشتركوا في القناة", start=39.8, end=69.8,
                            words=[SimpleNamespace(start=39.8, end=69.8, word=" اشتركوا")])
-    monkeypatch.setattr(llm, "_get_whisper", lambda *_: ModeleQuiInvente([vrai, faux], 40.0))
-    t = llm.transcrire_audio(np.zeros(TAUX, np.float32), "ar", mots=True)
+    monkeypatch.setattr(llm.transcription, "_get_whisper", lambda *_: ModeleQuiInvente([vrai, faux], 40.0))
+    t = llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "ar", mots=True)
     assert t.texte == "نعم" and t.mots == ((37.8, 39.8, " نعم"),)

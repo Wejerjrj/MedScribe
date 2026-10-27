@@ -130,7 +130,7 @@ def test_imported_file_or_pasted_text_get_their_consent_pdf_at_creation(client, 
 def test_failed_ai_on_text_leaves_no_consent_pdf(client, auth, patient, monkeypatch):
     def panne(*_):
         raise llm.LLMError("Service surchargé", 503)
-    monkeypatch.setattr(llm, "extract_from_text", panne)
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_text", panne)
     r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     assert r.status_code == 503 and consentements() == []
 

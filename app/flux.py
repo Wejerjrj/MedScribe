@@ -161,10 +161,10 @@ def transcrire_passage(audio: np.ndarray, paroles: list[tuple[int, int]], attend
     mot remis à la place de son passage (horaires de Whisper). Pas de parole : Whisper n'est pas appelé."""
     if not paroles:
         return ""
-    langues = choisir_langues([llm.langues_probables(audio[a:b]) for a, b in paroles],
+    langues = choisir_langues([llm.transcription.langues_probables(audio[a:b]) for a, b in paroles],
                               [b - a for a, b in paroles], attendues, etat)
     if len(set(langues)) == 1:
-        return llm.transcrire_audio(audio, langues[0]).texte
+        return llm.transcription.transcrire_audio(audio, langues[0]).texte
     log.info("Morceau en plusieurs langues (%s) : un appel par langue.", ", ".join(dict.fromkeys(langues)))
     textes: list[list[str]] = [[] for _ in paroles]
     joint = np.zeros(JOINT, np.float32)
@@ -176,7 +176,7 @@ def transcrire_passage(audio: np.ndarray, paroles: list[tuple[int, int]], attend
             morceaux += [audio[a:b], joint]
             places.append((debut, debut + b - a))
             debut += b - a + JOINT
-        t = llm.transcrire_audio(np.concatenate(morceaux), langue, mots=True)
+        t = llm.transcription.transcrire_audio(np.concatenate(morceaux), langue, mots=True)
         for debut_s, fin_s, mot in t.mots:
             milieu = (debut_s + fin_s) / 2 * TAUX
             k = min(range(len(places)), key=lambda j: 0 if places[j][0] <= milieu < places[j][1]

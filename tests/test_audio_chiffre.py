@@ -69,7 +69,7 @@ def test_the_worker_gives_whisper_the_decrypted_audio_in_memory_then_deletes_the
         recu.append(source.read())
         return fake_extraction()
 
-    monkeypatch.setattr(llm, "extract_from_audio", espion)
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_audio", espion)
     r = _envoyer(client, auth, patient)
     assert recu == [SON]
     assert client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()["status"] == "draft"
@@ -83,7 +83,7 @@ def test_an_unreadable_waiting_file_puts_the_consultation_in_error_and_is_delete
 
     taches = []
     monkeypatch.setattr(consultations.process_audio_task_celery, "delay", lambda *args: taches.append(args))
-    monkeypatch.setattr(llm, "extract_from_audio", lambda *_: pytest.fail("Whisper ne doit rien recevoir"))
+    monkeypatch.setattr(llm.compte_rendu, "extract_from_audio", lambda *_: pytest.fail("Whisper ne doit rien recevoir"))
     _envoyer(client, auth, patient)
     cid, doctor_id, chemin = taches[0]
     with open(chemin, "wb") as f:
@@ -173,7 +173,7 @@ def test_a_jarvis_dictation_is_never_written_to_disk(client, auth, monkeypatch):
     def interdit(*args, **kwargs):
         raise AssertionError("aucun fichier temporaire pour une dictée")
 
-    monkeypatch.setattr(llm, "transcrire", espion)
+    monkeypatch.setattr(llm.transcription, "transcrire", espion)
     monkeypatch.setattr(tempfile, "NamedTemporaryFile", interdit)
     monkeypatch.setattr(tempfile, "mkstemp", interdit)
     r = client.post("/api/copilot/transcrire", files={"audio": ("dictee.webm", SON, "audio/webm")}, headers=auth)

@@ -8,8 +8,10 @@ Langue du projet : **français** (code, commentaires, messages d'erreur, commits
 
 ## Stack
 - FastAPI + SQLAlchemy 2 + Alembic ; SQLite en local, PostgreSQL en Docker.
-- `app/llm.py` : transcription faster-whisper, extraction via API Anthropic, Jarvis (`executer_commande_copilot`),
-  audit pharmacologique. `LLM_BACKEND=stub` = IA simulée (démo/tests sans clé). Tout appel à Claude passe par
+- `app/llm/` (paquet, 18.5c : un module par sujet, liste dans `app/llm/__init__.py`) : transcription faster-whisper,
+  compte-rendu via API Anthropic, Jarvis (`executer_commande_copilot`), audit pharmacologique. `from app import llm`
+  puis `llm.nom(...)` marche ; une fonction qu'un test remplace se lit et se remplace dans SON module
+  (`llm.transcription.transcrire_audio`, `llm.client._ask_claude`). `LLM_BACKEND=stub` = IA simulée (démo/tests sans clé). Tout appel à Claude passe par
   `_ask_claude()` (modèle `ANTHROPIC_MODEL`, défaut `claude-opus-5-5`, repli `fallbacks="default"`, erreurs → `LLMError`)
   et le texte se lit avec `_text()` (jamais `content[0]` : les réponses commencent par des blocs de réflexion).
   SDK `anthropic` 1.x : pas de `temperature`/`top_p`/`top_k`.
@@ -140,7 +142,7 @@ Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHON
   Toutes les étapes faites sont dans `ROADMAP_archive.md` (~390 Ko) : ne jamais la lire, y chercher (grep) un
   numéro d'étape seulement si le code ou une question y renvoie.
 - **Économiser les tokens** (demande du propriétaire, 17/10 puis 24/10) : une session par étape (il fait `/clear`
-  après le résumé) ; lire seulement les parties utiles des gros fichiers (`llm.py` ~160 Ko,
+  après le résumé) ; lire seulement les parties utiles des gros fichiers (modules de `app/llm/` et de `static/js/`,
   `docs/CARTE_PROJET.md` : grep puis lecture ciblée) ; ruff + tests de l'étape d'abord, la suite complète **une
   seule fois** à la fin ; ne regarder que 2 ou 3 captures de l'aperçu (l'écran modifié, une en hébreu ou sur
   téléphone) et le PDF seulement s'il a changé.

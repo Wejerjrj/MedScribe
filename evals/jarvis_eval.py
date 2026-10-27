@@ -1643,7 +1643,7 @@ def jouer(scenario: dict) -> dict:
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     trace = []
-    ask_original = llm._ask_claude
+    ask_original = llm.client._ask_claude
 
     def ask_espion(**kwargs):  # note les outils appelés et les tokens de chaque appel à Claude
         resp = ask_original(**kwargs)
@@ -1654,7 +1654,7 @@ def jouer(scenario: dict) -> dict:
                       "cache_lu": getattr(resp.usage, "cache_read_input_tokens", 0) or 0})
         return resp
 
-    llm._ask_claude = ask_espion
+    llm.client._ask_claude = ask_espion
     try:
         with SessionLocal() as db:
             doctor = Doctor(email="eval@medscribe.dev", password_hash="-", full_name="Évaluation Test",
@@ -1679,7 +1679,7 @@ def jouer(scenario: dict) -> dict:
             if ok and identifiant:
                 ok, raison = False, f"identifiant interne écrit au médecin : « {identifiant.group()} »"
     finally:
-        llm._ask_claude = ask_original
+        llm.client._ask_claude = ask_original
     return {"id": scenario["id"], "ok": ok, "raison": raison, "reponse": res.get("reply", ""),
             "statut": res.get("status"), "outils": _outils(trace), "appels_claude": len(trace),
             # Texte rédigé (certificat, courrier) : pour comprendre un échec sans rejouer (payant) le scénario.

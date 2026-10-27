@@ -108,8 +108,10 @@ Ordre conseillé (ton ordre, avec le nettoyage et l'architecture avant la vidéo
     classiques : mêmes variables partagées, aucun changement de comportement ; les modules ES demanderaient de réécrire
     tout l'état partagé, risque trop grand pour un gain nul pour le médecin) ; les tests lisent les fichiers dans l'ordre
     de `index.html`.
-  - [ ] **18.5c `llm.py` en paquet `app/llm/`** 🤖 Opus : client Claude, compte-rendu et contrôles, Whisper, documents
-    reçus, outils et boucle de Jarvis, audit pharmaco ; `from app import llm` marche toujours ; cache de Jarvis intact.
+  - [x] **18.5c `llm.py` en paquet `app/llm/`** 🤖 Opus (fait : 10 modules de 50 à 602 lignes, liste dans
+    `app/llm/__init__.py` ; `from app import llm` marche ; une fonction remplacée par un test l'est dans SON module).
+    Défaut ancien corrigé : sans `tests/__init__.py`, conftest se chargeait deux fois (2e clé, 2e base) → test de la
+    sauvegarde cassé selon l'ordre ; test ajouté. Suite complète verte.
   - [ ] **18.5d Doublons** 🤖 Opus : logique répétée entre modules → une seule fonction (preuve par les tests).
   - [ ] **18.5e Outillage** 🤖 Sonnet : règles `ruff` plus strictes là où elles trouvent de vrais défauts.
   - [ ] **18.5f Architecture écrite** 🤖 Opus : `docs/architecture.md` (schéma, modules, flux d'une consultation,

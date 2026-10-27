@@ -81,8 +81,8 @@ def whisper(monkeypatch, fake_llm):
     w = FauxWhisper()
     monkeypatch.setattr(flux, "_decoder", decoder_factice)
     monkeypatch.setattr(flux, "_paroles", lambda audio: [(a, b) for a, b, _ in runs(np.where(audio != 0, 1.0, 0.0))])
-    monkeypatch.setattr(llm, "transcrire_audio", w)
-    monkeypatch.setattr(llm, "langues_probables", w.probables)
+    monkeypatch.setattr(llm.transcription, "transcrire_audio", w)
+    monkeypatch.setattr(llm.transcription, "langues_probables", w.probables)
     return w
 
 
@@ -579,8 +579,8 @@ def test_real_opus_stream_cut_anywhere_loses_nothing(client, auth, direct, fake_
         return [(a * 160, b * 160) for a, b, _ in runs(actif.astype(np.float32))]
 
     monkeypatch.setattr(flux, "_paroles", paroles)
-    monkeypatch.setattr(llm, "transcrire_audio", whisper)
-    monkeypatch.setattr(llm, "langues_probables", lambda audio: {"he": 1.0})
+    monkeypatch.setattr(llm.transcription, "transcrire_audio", whisper)
+    monkeypatch.setattr(llm.transcription, "langues_probables", lambda audio: {"he": 1.0})
     taille = len(octets) // 5
     for n, p in enumerate(decouper(octets, [taille - 7, taille + 13, taille, taille - 31])):
         assert envoyer(client, auth, direct["id"], n, p).status_code == 202

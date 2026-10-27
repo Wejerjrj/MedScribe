@@ -23,7 +23,6 @@ from app.llm import (
     CACHE,
     LLMError,
     _arguments_invalides,
-    _ask_claude,
     _norm,
     _ResultatOutil,
     _resume_consultation,
@@ -33,6 +32,7 @@ from app.llm import (
     identite_patient,
     rappel_langue,
 )
+from app.llm.client import _ask_claude  # zikaron._ask_claude : remplacé par evals/zikaron_eval.py
 from app.models import Consultation, Patient
 from app.routers.agenda import JOURS
 from app.routers.archives import CONSERVEES

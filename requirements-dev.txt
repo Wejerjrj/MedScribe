@@ -6,3 +6,4 @@ esprima==4.0.1
 playwright==1.63.0  # tools/apercu_ui.py (captures de l'interface) ; utilise Chrome/Edge déjà installé
 pip-audit==2.10.0  # failles connues des bibliothèques : python -m pip_audit -r requirements.txt (14.3a)
 pypdfium2==5.14.0  # tools/video.py : les PDF dessinés en images pour la vidéo de présentation (20.2)
+edge-tts==7.3.1  # tools/video.py : voix off en hébreu (voix Microsoft « Hila », gratuite, sans compte) (21.1)

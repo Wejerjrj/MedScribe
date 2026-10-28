@@ -72,6 +72,16 @@ accueil calme, export du cabinet en arrière-plan (limite mémoire à mesurer en
 Retouches d'écran, vidéo de présentation en hébreu (`docs/video/medscribe_presentation_he.mp4`, 2ᵉ version),
 faux avertissement de la démo corrigé, page de rendez-vous à la couleur du médecin.
 
+## Phase 21 — demande du 29/10/2026 : la vidéo avec une voix
+Ses mots : « les sous-titres ne se voient pas, je préfère les enlever et mettre à la place une voix qui explique tout ! je veux
+une femme, attractive, vendeuse, qui attire les gens [...] maintenant en 20 secondes ça t'ennuie déjà ».
+- [x] **21.1 Vidéo courte avec voix off féminine en hébreu, sans sous-titres** 🤖 Opus — fait le 29/10 : **1 min 42** au lieu
+  de 4 min 23 (`docs/video/medscribe_presentation_he.mp4` ; l'ancienne : `ancienne_version_sous_titres.mp4`). Voix **Hila**
+  (Microsoft, gratuite, choix du propriétaire « gratuit gratuit »), 13 phrases générées d'abord : leur durée règle chaque scène ;
+  accroche dès la 1ʳᵉ seconde, connexion hors caméra, zooms au montage, musique composée par le script (aucun droit) qui baisse
+  sous la voix. Prononciation vérifiée par ivrit.ai (« מֶד-סְקְרַייבּ » avec tiret, sinon « מאץ קרייב »), aucun blanc > 2,6 s.
+  14 tests (`tests/test_video.py`). ✋ Reste : relecture du texte hébreu par le propriétaire (`NARRATION` dans `tools/video.py`).
+
 ## ✋ Le jour où tu lances la vente : **`docs/lancement_fr.md`**
 Tout y est réuni (18.1) : les 4 décisions, les 10 personnes ou sociétés à consulter et leurs questions (comptable, avocat, dispositifs
 médicaux, ministère, Anthropic, test d'intrusion, assurance, médecins pilotes, IMA, SMS), les achats dans l'ordre avec mon conseil et

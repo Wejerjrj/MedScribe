@@ -1,222 +1,274 @@
-# MedScribe — notes pour Claude
+# MedScribe — notes for Claude
 
-Assistant de documentation médicale : le praticien dicte/enregistre la consultation → transcription (Whisper local)
-→ Claude rédige un **brouillon** de compte-rendu + ordonnance → le praticien corrige et **valide** (verrouillage) → PDF.
-Plus un copilote conversationnel « Jarvis » qui agit sur la base via tool use.
+Medical documentation assistant: the doctor dictates/records the consultation → transcription (local Whisper)
+→ Claude writes a **draft** report + prescription → the doctor corrects and **validates** it (locked) → PDF.
+Plus a conversational copilot, "Jarvis", that acts on the database through tool use.
 
-Langue du projet : **français** (code, commentaires, messages d'erreur, commits). Le plan de travail est dans `ROADMAP.md`.
+**Status (owner's decision, 29/12/2026): public portfolio project, not for sale.** It is shown to recruiters and
+interviewers; it is not launched and has never had a real patient. Nothing may claim it is ready for launch.
+
+Languages: the **code** (identifiers, comments, error messages, older commits) is in **French**, the original working
+language: keep new code consistent with it. **Documentation for readers** (README, `docs/architecture.md`,
+`docs/features.md`, this file, `ROADMAP.md`) and **new commit messages** are in **English** since 30/12/2026. The
+documents written for an Israeli lawyer (`docs/securite/`, `docs/clients/`) stay in French and Hebrew (tests check
+that both versions keep the same plan). The work plan is in `ROADMAP.md`.
 
 ## Stack
-- FastAPI + SQLAlchemy 2 + Alembic ; SQLite en local, PostgreSQL en Docker.
-- `app/llm/` (paquet, 18.5c : un module par sujet, liste dans `app/llm/__init__.py`) : transcription faster-whisper,
-  compte-rendu via API Anthropic, Jarvis (`executer_commande_copilot`), audit pharmacologique. `from app import llm`
-  puis `llm.nom(...)` marche ; une fonction qu'un test remplace se lit et se remplace dans SON module
-  (`llm.transcription.transcrire_audio`, `llm.client._ask_claude`). `LLM_BACKEND=stub` = IA simulée (démo/tests sans clé). Tout appel à Claude passe par
-  `_ask_claude()` (modèle `ANTHROPIC_MODEL`, défaut `claude-opus-5-5`, repli `fallbacks="default"`, erreurs → `LLMError`)
-  et le texte se lit avec `_text()` (jamais `content[0]` : les réponses commencent par des blocs de réflexion).
-  SDK `anthropic` 1.x : pas de `temperature`/`top_p`/`top_k`.
-- `app/worker.py` : Celery + Redis traite l'audio en arrière-plan (statut `processing` → `draft` | `error`).
-- `app/security.py` : scrypt, JWT HS256, limiteur de débit Redis (fail-open). Jeton (14.3e) : `ver` (révocation),
-  `auth` = heure de la connexion, gardée au renouvellement (`/auth/refresh`) → session de `SESSION_MAX_HEURES` (12)
-  au plus ; un jeton sans `auth` est refusé. Documentation de l'API fermée sauf `DOCS_API=true` ; derrière un
-  proxy, `FORWARDED_ALLOW_IPS` (sinon HSTS jamais envoyé, limites de débit pour une seule adresse). En-têtes dans
-  `main.security_and_logging` (CSP, COOP / CORP same-origin).
-- `app/crypto.py` : colonnes `EncryptedText` / `EncryptedBytes` / `EncryptedJSON` (Fernet) pour toutes les données
-  de santé. Rotation (14.3f) : `ENCRYPTION_KEY` chiffre, `ENCRYPTION_OLD_KEYS` relit ; `python -m app.rotation_cles`
-  rechiffre (toute nouvelle colonne chiffrée est prise d'office). Audio en attente du worker (14.3f2) : chiffré sur le
-  disque (`FichierChiffre` / `lire_chiffre`), déchiffré en mémoire seulement ; jamais de son en clair sur le disque. E-mail du patient (16.5b) : `email` chiffré + `email_empreinte` (HMAC « médecin|adresse », clé tirée de `ENCRYPTION_KEY`, posée par l'événement de `models.Patient`, jamais à la main) ; recherche par `routers.patients.patients_par_email` (toutes les clés connues : marche pendant une rotation, que `rotation_cles` termine en recalculant les empreintes, liste `rotation_cles.EMPREINTES`). E-mails reçus (16.5c) : `courriels.recevoir` est le SEUL point d'entrée (ne jamais créer un `Courriel` ailleurs) ; aucun HTML gardé ni affiché. Fournisseur SES (16.5h, `app/ses_reception.py`, `COURRIEL_BACKEND=ses`, guide `docs/messagerie_ses_fr.md`) : notification SNS crue seulement si signée (certificat téléchargé UNIQUEMENT de `sns.<région>.amazonaws.com`), de NOTRE rubrique et récente ; e-mail relu dans NOTRE seau S3 (jamais cru d'après la notification) puis effacé ; S3 en panne = 502 (AWS réessaie) ; un autre fournisseur = un adaptateur qui remplit `CourrielEntrant`. Envoi (16.5e1) : `courriels.envoyer` est le SEUL point d'envoi (adresse active du médecin, jamais de « Répondre à », limites 24 h par médecin et par destinataire via `destinataire_empreinte`, `COURRIEL_ENVOI` = simulation | smtp | ses ; `app/ses.py` = API SESv2 signée AWS v4 à la main, vérifiée sur les exemples officiels) ; `envoi` = simule / envoye / echec (échec gardé, jamais levé) ; réponse du médecin (16.5d) : `courriels.repondre` (expéditeur vérifié, à son « De : » seulement) passe par lui ; un e-mail de patient archivé n'est ni rattaché ni listé. E-mails aux patients (16.5e2, `app/courriels_patients.py`) : accord e-mail exigé (`adresse_du_patient`), AUCUNE donnée médicale ; PDF par lien sécurisé (16.5e3, `app/liens.py`, `routers/liens.py`) : jeton gardé HACHÉ seulement (l'historique « Envoyés » garde le lien masqué, `texte_garde`), ת״ז + 5 essais, 14 jours, révocable, page publique `/document/<jeton>` + `static/document.js` ; le jeton ne doit jamais entrer dans un journal (`journaux.masquer_jetons`, appliqué aux journaux d'accès). Jarvis et la boîte (16.5f) : `lire_messagerie` seul (lecture, jamais les pourriels, ne marque pas lu) ; après lui, la boucle de `_executer_commande_copilot` refuse tout outil hors `llm.OUTILS_LECTURE` pendant le même tour (un e-mail ne fait jamais agir Jarvis) : un nouvel outil qui ne change rien doit y être ajouté. Prise de rendez-vous en ligne (16.7, `app/prise_rdv.py`, `routers/prise_rdv.py`, pages `static/rdv.html` + `rdv.js`) : lien public au hasard ; créneaux = heures d'ouverture − TOUS les rendez-vous du médecin − demandes tenues (code à 6 chiffres, 10 min, 5 essais) ; rendez-vous `source = « en_ligne »`, jamais rattaché seul à un dossier ; jetons de demande et d'annulation hachés et masqués dans les journaux ; dates SQLite : `database.pour_requete` convertit en UTC AVANT d'ôter le fuseau (18.5d : toute date lue en base passe par `database.en_utc`, toute date comparée en SQL par `pour_requete`). Écoute en direct (14.3g) : `flux.verrou` = verrou local + verrou Redis (SET NX EX, rendu seulement si c'est le nôtre) ; les tests ont un Redis injoignable instantané (`conftest.verrou_sans_redis`, une vraie connexion refusée coûte ~2 s sous Windows). Journal des accès (14.4a) : `audit.log` ; scellé par une chaîne HMAC (`audit.sceller` / `verifier` / `purger`, tâche horaire du worker) ; une nouvelle colonne ou action n'a rien à faire. Sauvegardes (14.4c) : `app/sauvegarde.py`, copie chiffrée + relue chaque nuit si `BACKUP_DIR`. Incidents (14.6) : `app/alertes.py` détecte toutes les 15 min (accès en masse, rafale d'échecs, journal altéré) → journal + `ALERT_WEBHOOK_URL` ; procédure `docs/securite/incident_*.md`. 2FA (14.3e2) : `DOUBLE_AUTH_OBLIGATOIRE` (vrai par défaut, faux dans les tests, démo exemptée) : `security.current_doctor` refuse (403 `serveur.double_auth_requise`) tout sauf `ROUTES_SANS_2FA` tant que `totp_enabled` est faux ; le front montre alors le seul écran `renderDoubleAuthObligatoire` (`me.double_auth_requise`). Journaux : `app/journaux.py` (installé par
-  `app/__init__.py`) retire les messages d'exception et les paramètres d'adresse : ne jamais journaliser une donnée.
-- Dossier patient **permanent** (allergies, antécédents, traitements de fond, mesures, ת״ז) ≠ consultation (le jour
-  même). L'IA lit le dossier via `llm.dossier_medical(patient)` (audit pharmaco, Jarvis) ; ne pas remettre de champ
-  « antécédents » dans le compte-rendu (`historique_medical` ne subsiste que pour les anciens comptes-rendus).
-- Mémoire patient de Jarvis : **pas de base vectorielle** (décision du 13/10/2026). L'historique est relu dans PostgreSQL
-  (consultations validées, déjà chiffrées, isolées, effacées en cascade) et donné à Claude. Ne pas réintroduire ChromaDB/torch.
-- `app/routers/medicaments.py` : **le registre israélien est la seule base** (étape 13.5a, `REGISTRE`) :
-  `app/data/medicaments_il.txt` (~11 000 noms : marques anglaises et hébraïques + substances actives du registre du
-  ministère de la Santé, `python -m app.data.maj_israel`) ; ne jamais l'éditer à la main. Autocomplétion et
-  `est_medicament_valide(nom)` : alertes du brouillon (`check_grounding(ex)`), outils de Jarvis, ajout à la main dans
-  l'ordonnance (`GET /api/medicaments/verifier`, 18.3b), pour TOUS les
-  comptes (plus de paramètre `pays`). `ETRANGERES` = listes d'autres pays seulement RECONNUES, jamais proposées ni
-  acceptées : `app/data/marques_francaises.txt` = BDPM figée le 18/10/2026 (choix du propriétaire, plus de mise à
-  jour ni d'autocomplétion) → `marque_etrangere(nom)` (« Doliprane » → Jarvis propose « Paracetamol »). Avant
-  elle, `ETRANGERES["Israël"]` = marques RETIRÉES du registre (13.8b, `medicaments_il_retires.txt`, fiches annulées,
-  même script) : « Prozac » → « Fluoxetine » ; texte du refus dans `PROVENANCES`. `maj_israel` refuse une liste trop
-  courte OU sans un `ESSENTIELS` (13.8a) et contrôle tout avant d'écrire ; fichiers écrits en fins de ligne Unix.
-  Mise à jour automatique (13.8c) : tâche Celery `maj_registre_israel` (dimanche 1 h UTC) → `maj_israel.mettre_a_jour`
-  dans `MEDICAMENTS_MAJ_DIR` (volume Docker `medicaments`, API + worker) ; l'API lit la plus récente des listes
-  (`medicaments.plus_recente`, date de l'en-tête) et la relit seule (`rafraichir`, au plus toutes les 10 min ; dans un
-  test, `rafraichir(force=True)` et remettre la liste livrée à la fin). Ne jamais tenir une copie de `REGISTRE.index`. Le prompt
-  du compte-rendu (`CONSIGNE_MEDICAMENTS_ISRAEL`) et la règle 15 de `JARVIS_REGLES` demandent les noms du registre
-  en lettres latines (« Acamol », « Amoxicillin »). Marques dites en hébreu : leur forme latine exacte
-  vient de `app/data/medicaments_il_marques.txt` (même fiche du registre, `marques_entendues`, bloc après la
-  transcription, étape 13.1f3b). Le dossier du patient (`dossier_medical`) va aussi au compte-rendu et aux notes, APRÈS
-  la transcription (`bloc_dossier`, 13.1f3c) : reconnaître un nom déformé par Whisper, jamais une source de faits. Chaque ligne de ces listes porte aussi les
-  molécules du médicament après une tabulation (étape 12.10c : substances du registre ; `CIS_COMPO_bdpm.txt`
-  pour la liste française figée) ; `medicaments.substances(nom)` = molécules communes à TOUS les produits qui commencent
-  par ce nom ; `app/doublons.py` signale la même molécule deux fois (alerte du brouillon, résultat des outils
-  ajouter / modifier un médicament de Jarvis) avec la dose totale par jour seulement si elle se lit sans doute.
-- Cache de prompt de Jarvis (`llm.JARVIS_REGLES`, `JARVIS_TOOLS`) : **aucun contenu variable** (patient, médecin, date)
-  dans les règles ni dans les outils, ordre des outils fixe ; ce qui change va dans le dernier bloc système. Sinon le
-  cache casse et le coût par message est multiplié par ~4 (`tests/test_cache_jarvis.py` le vérifie).
-- Front : `app/static/js/*.js` (18.5b : un fichier par écran, scripts classiques chargés dans l'ordre de `index.html`,
-  variables partagées ; `noyau.js` d'abord, `demarrage.js` en dernier ; un nouveau fichier s'ajoute à `index.html`),
-  JS sans dépendance, **jamais d'innerHTML** (helper `h()`), CSP stricte. Les tests lisent ces scripts bout à bout
-  (`tests/interface.py`, `source_js()`).
-- Enregistrement continu (17.5) : une écoute en direct survit au changement de page (`enregistrementGlobal` = le
-  panneau `recorderPane` vivant + patient) ; la fiche quittée ne fait `reset()` que si `!rec.actif()` ; la fiche
-  rouverte reprend ce panneau et le `rebrancher()` (callbacks de la nouvelle page, jamais ceux d'une page détachée) ;
-  barre `majBarreEnregistrement` (toutes les 500 ms) ; déconnexion = `arreterEnregistrementGlobal()`. Un seul
-  enregistrement à la fois. Écoute en direct en WebM (Chrome, Safari ≥ 18.4) ou en MP4/AAC fragmenté (Safari d'iPhone
-  plus ancien, 18.7b : `flux.debuts_de_morceaux` choisit Clusters ou fragments `moof` d'après l'en-tête) ; autre
-  format : ancien mode d'un seul fichier, coupé en quittant la fiche.
-- Site installable et notifications (18.7a, 18.7g) : `/manifest.webmanifest` et `/sw.js` servis à la racine ; le
-  service worker ne met RIEN en cache sauf la page hors ligne (jamais l'API). Notifications : `app/push.py` (Web Push
-  RFC 8291 + VAPID écrits à la main, vérifiés sur la RFC) ; `push.prevenir(doctor_id, sujet)` APRÈS le commit, sujets
-  fixes de `push.SUJETS` (texte sans nom ni donnée médicale) ; seuls les services de `adresse_permise` sont appelés.
-- Fermeture du compte du médecin (18.7h, `app/fermeture.py`, `POST /api/auth/fermeture`, panneau `panneauFermeture`) : accès
-  coupé tout de suite (connexion refusée par `login` et `current_doctor`, pages / liens / espaces patients fermés, plus de
-  rappels) ; **rien n'est effacé** (délai `COMPTE_GRACE_JOURS`, puis avis de l'avocat) : ne jamais ajouter d'effacement
-  ailleurs que dans ce module (un test lit son code). Rouvrir : `python -m app.fermeture --rouvrir <e-mail>`.
-- Espace patient (17.9, `app/espace_patient.py`, `routers/espace_patient.py`, `llm/jarvis_patient.py`, page `static/patient.html` +
-  `patient.js` + `patient.css`, écran du médecin `static/js/espace.js`) : **éteint par défaut** (`ESPACE_PATIENT`, la démo
-  l'allume ; avocat d'abord, `docs/lancement_fr.md` question 11). Le patient entre par `/patient/<lien>` (lien au hasard, remplaçable,
-  n'ouvre rien seul) avec **son ת״ז + un code à 6 chiffres** envoyé aux coordonnées DU DOSSIER (jamais à une adresse tapée) ;
-  session JWT à **clé séparée** (`espace_patient.cle_session`, `typ = patient`) : un jeton de médecin n'ouvre aucune route du
-  patient ni l'inverse. Ce qu'il voit = la **liste blanche** `espace_patient.vue_dossier` (validé seulement : jamais transcription,
-  brouillons, alertes IA, notes, tâches, e-mails) : toute nouvelle information du dossier n'apparaît chez lui que si elle y est
-  ajoutée. Lecture seule (un test lit l'OpenAPI : seules les routes `demandes`, `session`, `deconnexion`, `jarvis` écrivent) ;
-  « demander une modification » = `DemandePatient` pour le médecin. Jarvis du patient : **aucun outil**, règles fixes « expliquer,
-  jamais conseiller », dossier en données, quota, échanges chiffrés lisibles du médecin. Routes `/api/patient/...` : isolation
-  par la session du patient (testée dans `tests/test_espace_patient_dossier.py`, exclues de l'énumération de `test_isolation`).
-  Fixtures `facteurs` / `invite` / `session` dans `tests/espace.py` (plugin de `conftest`). Aperçu : `python -m tools.apercu_espace`.
-- Agenda (`app/routers/agenda.py`) : rendez-vous stockés en **UTC** ; le navigateur envoie son fuseau (`?fuseau=`,
-  le PC de dev est à l'heure d'Israël !) et des heures exactes (`toISOString`) ; « aujourd'hui » se calcule dans ce
-  fuseau (Israël par défaut : `config.FUSEAU` = Asia/Jerusalem depuis 13.5b, aussi pour la date des PDF). Ne jamais comparer des heures sans fuseau. « Maintenant » passe toujours par
-  `agenda.maintenant(fuseau)` (agenda, tâches `app/routers/taches.py`, date du jour de Jarvis) : une seule horloge,
-  fixée dans les tests.
-- Outils de Jarvis : le mode `strict` est réservé à `llm.OUTILS_STRICTS` (écriture de contenu médical). L'API
-  limite les outils stricts (20 au plus ET une grammaire compilée de taille bornée : erreurs 400 le 14/10) et le faux
-  serveur des tests ne le voit pas : tout ajout à `OUTILS_STRICTS` se vérifie par UNE requête réelle (refusée = non
-  facturée). Les arguments de tous les outils sont revérifiés par `llm._arguments_invalides`.
-- Réponses de Jarvis : jamais d'identifiant interne (« ID 3 », « n°12 ») écrit au médecin (règle 12) ; l'éval le
-  refuse dans tous les scénarios (`IDENTIFIANT_INTERNE`). Une action de Jarvis qui porte `patient_id` dans son payload
-  emmène le médecin sur ce dossier : ne pas en mettre pour une action qui ne doit pas naviguer (tâche, recherche).
+- FastAPI + SQLAlchemy 2 + Alembic; SQLite locally, PostgreSQL in Docker.
+- `app/llm/` (package, 18.5c: one module per topic, listed in `app/llm/__init__.py`): faster-whisper transcription,
+  report via the Anthropic API, Jarvis (`executer_commande_copilot`), pharmacological check. `from app import llm`
+  then `llm.name(...)` works; a function that a test replaces is read and replaced in ITS module
+  (`llm.transcription.transcrire_audio`, `llm.client._ask_claude`). `LLM_BACKEND=stub` = simulated AI (demo/tests
+  without a key). Every call to Claude goes through `_ask_claude()` (model `ANTHROPIC_MODEL`, default
+  `claude-opus-5-5`, fallback `fallbacks="default"`, errors → `LLMError`) and text is read with `_text()` (never
+  `content[0]`: answers start with thinking blocks). `anthropic` SDK 1.x: no `temperature`/`top_p`/`top_k`.
+- `app/worker.py`: Celery + Redis processes audio in the background (status `processing` → `draft` | `error`).
+- `app/security.py`: scrypt, JWT HS256, Redis rate limiter (fail-open). Token (14.3e): `ver` (revocation), `auth` =
+  login time, kept on renewal (`/auth/refresh`) → a session of `SESSION_MAX_HEURES` (12) at most; a token without
+  `auth` is refused. API documentation closed unless `DOCS_API=true`; behind a proxy, `FORWARDED_ALLOW_IPS`
+  (otherwise HSTS is never sent and rate limits apply to a single address). Headers in `main.security_and_logging`
+  (CSP, COOP / CORP same-origin).
+- `app/crypto.py`: `EncryptedText` / `EncryptedBytes` / `EncryptedJSON` columns (Fernet) for all health data.
+  Rotation (14.3f): `ENCRYPTION_KEY` encrypts, `ENCRYPTION_OLD_KEYS` reads old data; `python -m app.rotation_cles`
+  re-encrypts (any new encrypted column is picked up automatically). Audio waiting for the worker (14.3f2): encrypted
+  on disk (`FichierChiffre` / `lire_chiffre`), decrypted in memory only; never clear audio on disk.
+  Patient e-mail (16.5b): `email` encrypted + `email_empreinte` (HMAC "doctor|address", key derived from
+  `ENCRYPTION_KEY`, set by the `models.Patient` event, never by hand); lookup through
+  `routers.patients.patients_par_email` (all known keys: works during a rotation, which `rotation_cles` finishes by
+  recomputing the fingerprints, list `rotation_cles.EMPREINTES`).
+  Received e-mails (16.5c): `courriels.recevoir` is the ONLY entry point (never create a `Courriel` elsewhere); no
+  HTML kept or displayed. SES provider (16.5h, `app/ses_reception.py`, `COURRIEL_BACKEND=ses`, guide
+  `docs/messagerie_ses_fr.md`): an SNS notification is trusted only if signed (certificate downloaded ONLY from
+  `sns.<region>.amazonaws.com`), from OUR topic and recent; the e-mail is re-read from OUR S3 bucket (never trusted
+  from the notification) then deleted; S3 down = 502 (AWS retries); another provider = an adapter that fills
+  `CourrielEntrant`.
+  Sending (16.5e1): `courriels.envoyer` is the ONLY sending point (the doctor's active address, never a "Reply-To",
+  24 h limits per doctor and per recipient through `destinataire_empreinte`, `COURRIEL_ENVOI` = simulation | smtp |
+  ses; `app/ses.py` = SESv2 API with AWS v4 signing written by hand, checked against the official examples); `envoi` =
+  simule / envoye / echec (failure kept, never raised); the doctor's reply (16.5d): `courriels.repondre` (verified
+  sender, to its "From:" only) goes through it; an e-mail from an archived patient is neither attached nor listed.
+  E-mails to patients (16.5e2, `app/courriels_patients.py`): e-mail consent required (`adresse_du_patient`), NO
+  medical data; PDF through a secure link (16.5e3, `app/liens.py`, `routers/liens.py`): token stored HASHED only
+  (the "Sent" history keeps the link masked, `texte_garde`), Israeli ID + 5 attempts, 14 days, revocable, public page
+  `/document/<token>` + `static/document.js`; the token must never enter a log (`journaux.masquer_jetons`, applied
+  to access logs).
+  Jarvis and the mailbox (16.5f): `lire_messagerie` only (read, never spam, does not mark as read); after it, the
+  loop of `_executer_commande_copilot` refuses every tool outside `llm.OUTILS_LECTURE` during the same turn (an
+  e-mail never makes Jarvis act): a new tool that changes nothing must be added there.
+  Online booking (16.7, `app/prise_rdv.py`, `routers/prise_rdv.py`, pages `static/rdv.html` + `rdv.js`): random
+  public link; slots = opening hours − ALL of the doctor's appointments − pending requests (6-digit code, 10 min, 5
+  attempts); appointment `source = "en_ligne"`, never attached to a record on its own; request and cancellation
+  tokens hashed and masked in logs; SQLite dates: `database.pour_requete` converts to UTC BEFORE removing the time
+  zone (18.5d: every date read from the database goes through `database.en_utc`, every date compared in SQL through
+  `pour_requete`).
+  Live listening (14.3g): `flux.verrou` = local lock + Redis lock (SET NX EX, released only if it is ours); tests
+  have an instantly unreachable Redis (`conftest.verrou_sans_redis`, a real refused connection costs ~2 s on
+  Windows).
+  Access log (14.4a): `audit.log`; sealed by an HMAC chain (`audit.sceller` / `verifier` / `purger`, hourly worker
+  task); a new column or action has nothing to do. Backups (14.4c): `app/sauvegarde.py`, encrypted copy, read back
+  every night if `BACKUP_DIR`. Incidents (14.6): `app/alertes.py` detects every 15 min (bulk access, bursts of
+  failures, tampered log) → log + `ALERT_WEBHOOK_URL`; procedure `docs/securite/incident_*.md`.
+  2FA (14.3e2): `DOUBLE_AUTH_OBLIGATOIRE` (true by default, false in tests, demo exempt): `security.current_doctor`
+  refuses (403 `serveur.double_auth_requise`) everything except `ROUTES_SANS_2FA` while `totp_enabled` is false; the
+  front end then shows only the `renderDoubleAuthObligatoire` screen (`me.double_auth_requise`).
+  Logs: `app/journaux.py` (installed by `app/__init__.py`) removes exception messages and address parameters: never
+  log any data.
+- The **permanent** patient record (allergies, history, long-term treatments, measurements, Israeli ID) ≠ the
+  consultation (that day). The AI reads the record through `llm.dossier_medical(patient)` (pharmacological check,
+  Jarvis); do not put a "history" field back into the report (`historique_medical` only remains for old reports).
+- Jarvis's patient memory: **no vector database** (decision of 13/10/2026). History is re-read from PostgreSQL
+  (validated consultations, already encrypted, isolated, deleted in cascade) and given to Claude. Do not bring back
+  ChromaDB/torch.
+- `app/routers/medicaments.py`: **the Israeli registry is the only drug database** (step 13.5a, `REGISTRE`):
+  `app/data/medicaments_il.txt` (~11,000 names: English and Hebrew brands + active substances from the Ministry of
+  Health registry, `python -m app.data.maj_israel`); never edit it by hand. Autocomplete and
+  `est_medicament_valide(nom)`: draft warnings (`check_grounding(ex)`), Jarvis tools, adding by hand to the
+  prescription (`GET /api/medicaments/verifier`, 18.3b), for ALL accounts (no more `pays` parameter).
+  `ETRANGERES` = lists from other countries that are only RECOGNISED, never suggested or accepted:
+  `app/data/marques_francaises.txt` = the French BDPM frozen on 18/10/2026 (owner's choice, no more updates or
+  autocomplete) → `marque_etrangere(nom)` ("Doliprane" → Jarvis suggests "Paracetamol"). Before it,
+  `ETRANGERES["Israël"]` = brands WITHDRAWN from the registry (13.8b, `medicaments_il_retires.txt`, cancelled entries,
+  same script): "Prozac" → "Fluoxetine"; refusal text in `PROVENANCES`. `maj_israel` refuses a list that is too
+  short OR missing one of the `ESSENTIELS` (13.8a) and checks everything before writing; files written with Unix
+  line endings. Automatic update (13.8c): Celery task `maj_registre_israel` (Sunday 1 am UTC) →
+  `maj_israel.mettre_a_jour` into `MEDICAMENTS_MAJ_DIR` (Docker volume `medicaments`, API + worker); the API reads the
+  most recent list (`medicaments.plus_recente`, header date) and reloads it on its own (`rafraichir`, at most every
+  10 min; in a test, `rafraichir(force=True)` and put the shipped list back at the end). Never keep a copy of
+  `REGISTRE.index`. The report prompt (`CONSIGNE_MEDICAMENTS_ISRAEL`) and rule 15 of `JARVIS_REGLES` ask for
+  registry names in Latin letters ("Acamol", "Amoxicillin"). Brands said in Hebrew: their exact Latin form comes
+  from `app/data/medicaments_il_marques.txt` (same registry entry, `marques_entendues`, block after the transcript,
+  step 13.1f3b). The patient record (`dossier_medical`) also goes to the report and notes, AFTER the transcript
+  (`bloc_dossier`, 13.1f3c): to recognise a name distorted by Whisper, never as a source of facts. Each line of these
+  lists also carries the drug's molecules after a tab (step 12.10c: registry substances; `CIS_COMPO_bdpm.txt` for the
+  frozen French list); `medicaments.substances(nom)` = molecules common to ALL products starting with that name;
+  `app/doublons.py` flags the same molecule twice (draft warning, result of Jarvis's add / edit drug tools) with the
+  total daily dose only when it can be read without doubt.
+- Jarvis prompt cache (`llm.JARVIS_REGLES`, `JARVIS_TOOLS`): **no variable content** (patient, doctor, date) in the
+  rules or the tools, fixed tool order; whatever changes goes into the last system block. Otherwise the cache breaks
+  and the cost per message is multiplied by ~4 (`tests/test_cache_jarvis.py` checks it).
+- Front end: `app/static/js/*.js` (18.5b: one file per screen, classic scripts loaded in the order of `index.html`,
+  shared variables; `noyau.js` first, `demarrage.js` last; a new file is added to `index.html`), dependency-free
+  JS, **never innerHTML** (`h()` helper), strict CSP. Tests read these scripts end to end (`tests/interface.py`,
+  `source_js()`).
+- Continuous recording (17.5): live listening survives a page change (`enregistrementGlobal` = the live
+  `recorderPane` panel + patient); the file being left only calls `reset()` if `!rec.actif()`; the reopened file
+  takes that panel back and `rebrancher()` it (callbacks of the new page, never those of a detached page); bar
+  `majBarreEnregistrement` (every 500 ms); logout = `arreterEnregistrementGlobal()`. One recording at a time. Live
+  listening in WebM (Chrome, Safari ≥ 18.4) or fragmented MP4/AAC (older iPhone Safari, 18.7b:
+  `flux.debuts_de_morceaux` picks Clusters or `moof` fragments from the header); any other format: the old
+  single-file mode, cut when leaving the file.
+- Installable site and notifications (18.7a, 18.7g): `/manifest.webmanifest` and `/sw.js` served at the root; the
+  service worker caches NOTHING except the offline page (never the API). Notifications: `app/push.py` (Web Push RFC
+  8291 + VAPID written by hand, checked against the RFC); `push.prevenir(doctor_id, sujet)` AFTER the commit, fixed
+  subjects from `push.SUJETS` (text without any name or medical data); only the services of `adresse_permise` are
+  called.
+- Closing the doctor's account (18.7h, `app/fermeture.py`, `POST /api/auth/fermeture`, panel `panneauFermeture`):
+  access cut immediately (login refused by `login` and `current_doctor`, pages / links / patient spaces closed, no
+  more reminders); **nothing is erased** (delay `COMPTE_GRACE_JOURS`, then the lawyer's advice): never add erasing
+  anywhere but this module (a test reads its code). Reopen: `python -m app.fermeture --rouvrir <e-mail>`.
+- Patient space (17.9, `app/espace_patient.py`, `routers/espace_patient.py`, `llm/jarvis_patient.py`, page
+  `static/patient.html` + `patient.js` + `patient.css`, the doctor's screen `static/js/espace.js`): **off by
+  default** (`ESPACE_PATIENT`, the demo turns it on; lawyer first, `docs/lancement_fr.md` question 11). The patient
+  enters through `/patient/<link>` (random link, replaceable, opens nothing on its own) with **their Israeli ID + a
+  6-digit code** sent to the contact details OF THE RECORD (never to a typed address); JWT session with a **separate
+  key** (`espace_patient.cle_session`, `typ = patient`): a doctor's token opens no patient route and vice versa.
+  What they see = the **allow-list** `espace_patient.vue_dossier` (validated only: never the transcript, drafts, AI
+  warnings, notes, tasks, e-mails): any new record information only appears for them if it is added there.
+  Read-only (a test reads the OpenAPI: only the `demandes`, `session`, `deconnexion`, `jarvis` routes write);
+  "request a change" = a `DemandePatient` for the doctor. Patient Jarvis: **no tools**, fixed rules "explain, never
+  advise", record as data, quota, encrypted exchanges readable by the doctor. `/api/patient/...` routes: isolation by
+  the patient's session (tested in `tests/test_espace_patient_dossier.py`, excluded from the enumeration of
+  `test_isolation`). Fixtures `facteurs` / `invite` / `session` in `tests/espace.py` (a `conftest` plugin). Preview:
+  `python -m tools.apercu_espace`.
+- Calendar (`app/routers/agenda.py`): appointments stored in **UTC**; the browser sends its time zone (`?fuseau=`,
+  the dev PC is on Israel time!) and exact times (`toISOString`); "today" is computed in that time zone (Israel by
+  default: `config.FUSEAU` = Asia/Jerusalem since 13.5b, also for the PDF date). Never compare times without a time
+  zone. "Now" always goes through `agenda.maintenant(fuseau)` (calendar, tasks `app/routers/taches.py`, Jarvis's
+  date of the day): one single clock, frozen in tests.
+- Jarvis tools: `strict` mode is reserved for `llm.OUTILS_STRICTS` (writing medical content). The API limits strict
+  tools (20 at most AND a compiled grammar of bounded size: 400 errors on 14/10) and the fake server of the tests
+  does not see it: any addition to `OUTILS_STRICTS` is checked with ONE real request (refused = not billed). The
+  arguments of every tool are re-checked by `llm._arguments_invalides`.
+- Jarvis's answers: never an internal id ("ID 3", "#12") written to the doctor (rule 12); the eval refuses it in
+  every scenario (`IDENTIFIANT_INTERNE`). A Jarvis action that carries `patient_id` in its payload takes the doctor
+  to that record: do not put one on an action that must not navigate (task, search).
 
-## Carte du projet
-Dans `docs/CARTE_PROJET.md` (ce que fait l'application et dans quels fichiers) : **ne pas la lire en entier**,
-y chercher (grep) le module ou l'écran de l'étape, puis lire seulement ces lignes.
+## Project map
+In `docs/CARTE_PROJET.md` (French: what the application does and in which files): **do not read it whole**, grep
+it for the module or screen of the step, then read only those lines.
 
-## Nouvelles demandes du propriétaire
-**Décision du 18/10/2026 (phase 13 de la ROADMAP)** : le produit est vendu en **Israël seulement** ; la France
-(cabinet de démo, RPPS, NIR, consentement français, colonne du pays…) est retirée du produit (13.2 à 13.5d ; les
-évals en 13.6) : ne plus rien ajouter pour la France. Les **6 langues** de l'interface restent (médecins israéliens francophones,
-russophones, arabophones…). Évals : accord du propriétaire quel que soit le coût, mais **toujours le prévenir
-du coût AVANT** (il vérifie le solde du compte).
-**Modèles d'IA (choix du 18/10)** : pour la vente, le MEILLEUR modèle quel que soit le coût (il augmentera le prix) ;
-pour tout ce qui est essai / mise au point, presque rien à payer. Donc tout modèle est un réglage (`ANTHROPIC_MODEL`,
-`NOTES_MODEL`...), jamais écrit en dur ; tests = faux serveur, démo = IA simulée, essais réels et mise au point des
-évals = Haiku 5.5, vérification finale seulement sur le modèle de vente (coût annoncé avant). Fable 5.1 (le plus
-capable) exige 30 jours de rétention chez Anthropic : choix final avec l'avocat en 14.5.
-**Carte graphique (phase 15, demandée le 20/10, « très important »)** : tout ce qui a été réglé pour le portable sans
-carte graphique (modèles turbo, `base` pour la langue, seuils, 8 cœurs, paquets de 30 s, son effacé tout de suite...)
-est listé dans la phase 15 de la ROADMAP avec les chiffres à battre : la refaire vers la fin, avant de clôturer. Tout
-nouveau réglage choisi « parce que le portable est lent » doit y être ajouté.
-**Sécurité (phase 14, demandée le 18/10, « très important »)** : niveau exigé par la loi israélienne (amendement 13,
-règlements de 2017 sur la sécurité des données, circulaires du ministère de la Santé) ; **aucun vrai patient avant la
-fin de la phase 14** ; ne jamais écrire « conforme » ou « validé par un avocat » tant que ce n'est pas vrai.
-Les écrire d'abord dans `ROADMAP.md` (nouvelle phase, étapes numérotées, en reprenant ses mots), poser une question
-seulement si un choix lui revient vraiment (avec une option recommandée), puis les faire **une par une** avec la
-méthode ci-dessous. Il veut un résultat soigné (« parfait ») plutôt que rapide, et des explications en français simple.
+## Owner's decisions
+**Portfolio, not for sale (29/12/2026).** The project is public on GitHub for interviewers; the README states
+honestly that the owner directed Claude Code agents which wrote most of the code, and the owner must never be
+presented as an expert in the frameworks. Earlier decisions below were made when it was meant to be sold; they
+still describe the product.
+**Israel only (18/10/2026, phase 13 of the ROADMAP)**: France (demo practice, RPPS, NIR, French consent, country
+column…) was removed from the product (13.2 to 13.5d; evals in 13.6): add nothing for France any more. The **6
+interface languages** stay (French-, Russian-, Arabic-speaking Israeli doctors…). Evals: **always announce the cost
+BEFORE** and get the owner's approval (he checks the account balance); the owner's standing rule since 29/12: spend
+no money without approval.
+**AI models (18/10)**: every model is a setting (`ANTHROPIC_MODEL`, `NOTES_MODEL`...), never hard-coded; tests =
+fake server, demo = simulated AI, real trials and eval tuning = Haiku 5.5, final check only on the best model (cost
+announced first). Fable 5.1 (the most capable) requires 30-day retention at Anthropic: a choice for a lawyer (14.5).
+**GPU (phase 15, asked on 20/10, "very important")**: everything tuned for the laptop without a GPU (turbo models,
+`base` for language detection, thresholds, 8 cores, 30 s chunks, audio deleted immediately...) is listed in phase 15
+of the ROADMAP with the numbers to beat: redo it near the end. Any new setting chosen "because the laptop is slow"
+must be added there.
+**Security (phase 14, asked on 18/10, "very important")**: the level required by Israeli law (amendment 13, 2017
+data security regulations, Ministry of Health circulars); **no real patient before the end of phase 14**; never
+write "compliant" or "validated by a lawyer" (in any language) while it is not true.
+New requests: write them first in `ROADMAP.md` (new phase, numbered steps, using the owner's words), ask a question
+only if a choice really belongs to him (with a recommended option), then do them **one by one** with the method
+below. He wants a careful ("perfect") result rather than a fast one, and explanations in simple words, in his
+language.
 
-## Invariants à respecter
-- Isolation par médecin : tout accès passe par `get_patient_or_404` / `_get_consultation` (même 404 qu'un id inexistant).
-- Aucune donnée médicale en clair en base, dans les logs ou dans `audit_logs`.
-- Une consultation `validated` ne se modifie plus par le PATCH ; PDF seulement si validée. Deux exceptions : des
-  **compléments datés** s'y ajoutent (`POST /consultations/{id}/complements`), jamais modifiés ni supprimés ; et une
-  **correction** (`POST /consultations/{id}/modification`, étape 12.5) qui range d'abord l'ancienne version dans
-  `consultations.versions` (chiffré). Rien n'est jamais effacé du dossier médical.
-- Chaque action métier écrit une ligne d'audit (`app.audit.log`, commit par l'appelant).
-- `prompt_version` ≤ 10 caractères, `model` ≤ 60 (contrainte PostgreSQL).
-- L'IA ne doit rien inventer : citations mot pour mot vérifiées par `check_grounding`.
+## Invariants
+- Per-doctor isolation: every access goes through `get_patient_or_404` / `_get_consultation` (same 404 as a
+  non-existent id).
+- No medical data in clear text in the database, the logs or `audit_logs`.
+- A `validated` consultation can no longer be changed by PATCH; PDF only if validated. Two exceptions: **dated
+  addenda** are added to it (`POST /consultations/{id}/complements`), never modified or deleted; and a
+  **correction** (`POST /consultations/{id}/modification`, step 12.5) that first stores the previous version in
+  `consultations.versions` (encrypted). Nothing is ever erased from the medical record.
+- Every business action writes an audit line (`app.audit.log`, commit by the caller).
+- `prompt_version` ≤ 10 characters, `model` ≤ 60 (PostgreSQL constraint).
+- The AI must invent nothing: word-for-word quotes checked by `check_grounding`.
 
-## Commandes
+## Commands
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
 pytest --cov=app
-python -m pip_audit -r requirements.txt -r requirements-dev.txt   # failles connues des bibliothèques (14.3a)
+python -m pip_audit -r requirements.txt -r requirements-dev.txt   # known vulnerabilities in libraries (14.3a)
 alembic upgrade head && uvicorn app.main:app --reload
 docker compose up --build          # api + worker + postgres + redis
-python -m evals.run_eval --repeat 3                     # comptes-rendus (vraie API, payant)
-python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (vraie API, payant)
-python -m evals.document_eval --repeat 2                 # documents reçus (vraie API, payant)
-python -m evals.zikaron_eval --repeat 2                  # Zikaron, agent des archives (vraie API, payant)
-python -m evals.ecoute_eval [--modele claude-haiku-5-5]  # écoute en direct : notes + compte-rendu (vraie API, payant)
-python -m evals.ecoute_eval --son --sans-ia [--whisper <modèle>]  # vrai son → vrai Whisper, sans Claude (gratuit, lent)
-python -m evals.ecoute_eval --comparer                    # modèles de Whisper côte à côte (evals/ecoute_son_comparaison.md)
-python -m app.modeles                                   # télécharge les modèles de Whisper (~3 Go, une fois)
-python -m tools.demo [--reset]                          # démo complète du cabinet israélien (demo.db, IA simulée, :8001)
-python -m tools.video                                   # vidéo de présentation en hébreu → docs/video/ (~10 min, gratuit)
+python -m evals.run_eval --repeat 3                     # reports (real API, paid)
+python -m evals.jarvis_eval --repeat 3 --only <ids...>    # Jarvis (real API, paid)
+python -m evals.document_eval --repeat 2                 # received documents (real API, paid)
+python -m evals.zikaron_eval --repeat 2                  # Zikaron, the archives agent (real API, paid)
+python -m evals.ecoute_eval [--modele claude-haiku-5-5]  # live listening: notes + report (real API, paid)
+python -m evals.ecoute_eval --son --sans-ia [--whisper <model>]  # real audio → real Whisper, no Claude (free, slow)
+python -m evals.ecoute_eval --comparer                    # Whisper models side by side (evals/ecoute_son_comparaison.md)
+python -m app.modeles                                   # downloads the Whisper models (~3 GB, once)
+python -m tools.demo [--reset] [--langue en]            # full demo of the Israeli practice (demo.db, simulated AI, :8001)
+python -m tools.video                                   # Hebrew presentation video → docs/video/ (~10 min, free)
 ```
-Sous Windows, préfixer les scripts Python qui affichent des accents par `PYTHONIOENCODING=utf-8`.
+On Windows, prefix Python scripts that print accents with `PYTHONIOENCODING=utf-8`.
 
-## Méthode de travail (demandée par le propriétaire)
-- **Commencer chaque session par `ROADMAP.md`** : état, actions en attente côté propriétaire, prochaine étape.
-  Toutes les étapes faites sont dans `ROADMAP_archive.md` (~390 Ko) : ne jamais la lire, y chercher (grep) un
-  numéro d'étape seulement si le code ou une question y renvoie.
-- **Économiser les tokens** (demande du propriétaire, 17/10 puis 24/10) : une session par étape (il fait `/clear`
-  après le résumé) ; lire seulement les parties utiles des gros fichiers (modules de `app/llm/` et de `static/js/`,
-  `docs/CARTE_PROJET.md` : grep puis lecture ciblée) ; ruff + tests de l'étape d'abord, la suite complète **une
-  seule fois** à la fin ; ne regarder que 2 ou 3 captures de l'aperçu (l'écran modifié, une en hébreu ou sur
-  téléphone) et le PDF seulement s'il a changé.
-- **Garder `ROADMAP.md` court (~25 Ko au plus)** : la note d'une étape cochée tient en 2 à 4 lignes ; quand une
-  étape ou une phase est terminée, son détail part **tel quel** dans `ROADMAP_archive.md` (il n'en reste qu'une
-  ligne). « Où on en est » reste un résumé de quelques lignes, jamais un historique.
-- **Modèle conseillé pour chaque étape** (demande du propriétaire, 24/10) : toute étape écrite dans la ROADMAP
-  porte **🤖 Sonnet** ou **🤖 Opus**, et la proposition de l'étape suivante le rappelle (« prochaine étape : 14.3g,
-  🤖 Sonnet ») : il change de modèle avant de la lancer. **Opus** : chiffrement, sécurité, risque de perte de
-  données, architecture, concurrence, prompts de Jarvis / des comptes-rendus, revue complète, textes de vente ou
-  juridiques, défaut que Sonnet n'a pas su corriger. **Sonnet** : tout le reste (étape bien décrite, écran, tests,
-  documentation, mesures, changements mécaniques). Si, en cours d'étape sur Sonnet, elle se révèle plus délicate
-  que prévu : s'arrêter et le dire (« passe sur Opus pour la suite »).
-- **Une étape de la ROADMAP à la fois** : coder → tester → cocher l'étape dans ROADMAP.md avec une note (ce qui a
-  été fait, chiffres, limites) → **un commit** en français expliquant le pourquoi → résumé au propriétaire →
-  proposer l'étape suivante (avec son 🤖 modèle) et attendre son accord.
-- Prouver un bug par un test qui échoue avant de le corriger ; un bug connu non corrigé = `xfail(strict=True)`.
-  Pour une fonctionnalité aussi : écrire les tests, **les voir échouer**, puis coder.
-- Un échec d'éval se lit avant d'être corrigé : vérifier si c'est Jarvis ou le vérificateur qui se trompe (faux
-  négatif déjà vu le 14/10), et le dire honnêtement au propriétaire.
-- **Les évaluations appellent la vraie API et coûtent de l'argent : toujours annoncer le coût et demander l'accord**
-  avant de les lancer (`--only` pour ne rejouer que quelques cas). Les tests, eux, n'appellent jamais la vraie API
-  (faux serveur Claude : fixture `claude` de `tests/conftest.py`).
-- Toute modification du prompt d'extraction → incrémenter `PROMPT_VERSION` puis re-mesurer.
-- **PDF de vente** (`docs/presentation/presentation_{fr,he,en}.html` + `presentation.css` →
-  `python -m tools.presentation [fr|he|en]`, étapes 12.3 et 12.15) : **GELÉS jusqu'à 12.15e** (décision du
-  propriétaire, 20/10 : « finir le projet et après construire le PDF de vente », trop de changements d'ici là). Ne
-  plus les modifier ni les reconstruire à chaque étape ; ne pas réparer `tools.presentation` s'il casse, ni ses
-  tests liés aux données de la démo : tout est refait en une fois en 12.15e. Ils décrivent encore l'ancien produit
-  (France comprise) : à ne pas envoyer aux médecins d'ici là. En 12.15e : les trois langues, n'y écrire que ce qui
-  est vrai, même plan et mêmes listes (test), une page qui déborde est refusée à la construction et par les tests.
-- Nouvelle colonne → migration Alembic écrite à la main, testée en montée/descente + `alembic check` sur une base
-  jetable, puis appliquée à la base locale (`alembic upgrade head`).
-- Front : `tests/test_frontend.py` vérifie la syntaxe des scripts de `static/js` ; **après toute modification de l'interface, lancer
-  `python -m tools.apercu_ui`** (démo jetable, IA simulée, gratuit) puis **regarder les captures** (`apercu_ui/`,
-  4 largeurs) : l'outil signale texte cassé, débordement horizontal et erreurs JS, mais pas un écran laid ou confus.
-  Le micro, le vrai téléphone (2FA) et l'envoi d'e-mails restent à valider par le propriétaire.
+## Working method (asked by the owner)
+- **Start every session with `ROADMAP.md`**: status, actions waiting on the owner, next step. All finished steps are
+  in `ROADMAP_archive.md` (~460 KB, French): never read it, grep it for a step number only if the code or a question
+  points to it.
+- **Save tokens** (owner's request, 17/10 then 24/10): one session per step (he runs `/clear` after the summary);
+  read only the useful parts of large files (modules of `app/llm/` and `static/js/`, `docs/CARTE_PROJET.md`: grep
+  then a targeted read); ruff + the step's tests first, the full suite **only once** at the end; look at only 2 or 3
+  screenshots of the preview (the changed screen, one in Hebrew or on a phone) and at the PDF only if it changed.
+- **Keep `ROADMAP.md` short (~25 KB at most)**: the note of a ticked step is 2 to 4 lines; when a step or a phase is
+  finished, its detail moves **as is** into `ROADMAP_archive.md` (one line remains). "Where we are" stays a summary of
+  a few lines, never a history.
+- **Recommended model for each step** (owner's request, 24/10): every step written in the ROADMAP carries
+  **🤖 Sonnet** or **🤖 Opus**, and the proposal of the next step repeats it ("next step: 14.3g, 🤖 Sonnet"): he
+  changes model before running it. **Opus**: encryption, security, risk of data loss, architecture, concurrency,
+  Jarvis / report prompts, full reviews, legal texts, a defect Sonnet could not fix. **Sonnet**: everything else
+  (well-described step, screen, tests, documentation, measurements, mechanical changes). If a step on Sonnet turns
+  out to be harder than expected: stop and say so ("switch to Opus for the rest").
+- **One ROADMAP step at a time**: code → test → tick the step in ROADMAP.md with a note (what was done, numbers,
+  limits) → **one commit** explaining why → summary to the owner → propose the next step (with its 🤖 model) and
+  wait for his approval.
+- Prove a bug with a failing test before fixing it; a known unfixed bug = `xfail(strict=True)`. For a feature too:
+  write the tests, **watch them fail**, then code.
+- An eval failure is read before it is fixed: check whether Jarvis or the checker is wrong (false negative already
+  seen on 14/10), and tell the owner honestly.
+- **Evaluations call the real API and cost money: always announce the cost and ask for approval** before running
+  them (`--only` to replay only a few cases). Tests never call the real API (fake Claude server: `claude` fixture of
+  `tests/conftest.py`).
+- Any change to the extraction prompt → increment `PROMPT_VERSION` then measure again.
+- **Presentation PDFs** (`docs/presentation/presentation_{fr,he,en}.html` + `presentation.css` →
+  `python -m tools.presentation [fr|he|en]`, steps 12.3 and 12.15): rebuilt in 12.15e; do not rebuild them at
+  every step. The layout tests measure the pages with a Windows font (Segoe UI): they are skipped on other systems.
+  Write only what is true in them; a page that overflows is refused at build time and by the tests.
+- New column → hand-written Alembic migration, tested up/down + `alembic check` on a throwaway database, then applied
+  to the local database (`alembic upgrade head`).
+- Front end: `tests/test_frontend.py` checks the syntax of the `static/js` scripts; **after any interface change,
+  run `python -m tools.apercu_ui`** (throwaway demo, simulated AI, free) then **look at the screenshots**
+  (`apercu_ui/`, 4 widths): the tool flags broken text, horizontal overflow and JS errors, but not an ugly or
+  confusing screen. The microphone, a real phone (2FA) and sending e-mails remain for the owner to validate.
 
-## Pièges connus de cet environnement (Windows + OneDrive)
-- Pour modifier du code contenant `\n` ou des antislashs, utiliser l'outil d'édition, **pas** un script Python dans
-  un heredoc bash (les `\n` y deviennent de vrais retours à la ligne et cassent les chaînes).
-- La console peut être en page de codes hébraïque (cp1255) : un `print` d'accent (« é ») y plante. Lancer les
-  outils (`tools.apercu_ui`, `tools.presentation`) avec `PYTHONIOENCODING=utf-8` (vu le 18/10 en 12.15b).
-- OneDrive peut verrouiller un fichier pendant un test (`OSError: [Errno 22]`) : relancer.
-- Le port 6379 peut être tenu par Docker Desktop sans répondre : les tests ne dépendent d'aucun Redis réel.
-- Avant d'arrêter un processus par son port, vérifier son nom (un `Stop-Process` a déjà tué Docker Desktop).
-- Un serveur `uvicorn` lancé pour un test (sans `--reload`) doit être **arrêté à la fin** : resté ouvert, il garde
-  l'ancien code Python mais sert l'interface à jour → écrans cassés (bug 11.1 : serveur du 13/10 encore actif le 14/10).
-  L'interface l'annonce désormais (bandeau « redémarrez-le », `code_a_jour` dans `/api/config`).
-- Pendant `tools.apercu_ui`, ne modifier **aucun fichier .py de `app/`** : l'empreinte du code change et l'aperçu signale à
-  tort « redémarrez le serveur » (vu le 26/10) ; pas de nouvelle migration non plus (la base paraît « pas à jour », vu le 27/10). Pour lancer la suite complète en travaillant à côté : une copie par
-  `git -c core.longpaths=true worktree add --detach <dossier> HEAD` (noms de fichiers longs sous Windows).
-- Après une nouvelle migration, **mettre à jour la base locale** (`alembic upgrade head`) : elle était restée avant
-  la table des tâches (10.9) jusqu'au 14/10. L'interface le signale aussi (`base_a_jour` dans `/api/config`).
+## Known pitfalls of this environment (Windows + OneDrive)
+- To change code containing `\n` or backslashes, use the edit tool, **not** a Python script in a bash heredoc (the
+  `\n` become real line breaks there and break the strings).
+- The console can be on the Hebrew code page (cp1255): a `print` of an accent ("é") crashes there. Run the tools
+  (`tools.apercu_ui`, `tools.presentation`) with `PYTHONIOENCODING=utf-8` (seen on 18/10 in 12.15b).
+- OneDrive can lock a file during a test (`OSError: [Errno 22]`): run it again.
+- Port 6379 can be held by Docker Desktop without answering: the tests depend on no real Redis.
+- Before stopping a process by its port, check its name (a `Stop-Process` once killed Docker Desktop).
+- A `uvicorn` server started for a test (without `--reload`) must be **stopped at the end**: left open, it keeps the
+  old Python code but serves the updated interface → broken screens (bug 11.1: a server from 13/10 still running on
+  14/10). The interface now announces it ("restart it" banner, `code_a_jour` in `/api/config`).
+- While `tools.apercu_ui` runs, change **no .py file in `app/`**: the code fingerprint changes and the preview
+  wrongly reports "restart the server" (seen on 26/10); no new migration either (the database looks "not up to
+  date", seen on 27/10). To run the full suite while working: a copy with
+  `git -c core.longpaths=true worktree add --detach <folder> HEAD` (long file names on Windows).
+- After a new migration, **update the local database** (`alembic upgrade head`): it had stayed before the tasks table
+  (10.9) until 14/10. The interface also reports it (`base_a_jour` in `/api/config`).
+- Evals wipe their database: run them with a throwaway `DATABASE_URL`, never on `medscribe.db`.

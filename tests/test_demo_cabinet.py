@@ -261,6 +261,43 @@ def test_launcher_never_touches_the_real_base_or_the_real_ai():
         assert "tools.demo" in contenu and ".venv" in contenu
 
 
+def test_a_fresh_clone_without_env_file_gets_its_own_stable_demo_keys(tmp_path, monkeypatch):
+    """29/12: on a fresh clone (an interviewer trying the project) there is no .env, and the demo stopped at once
+    (SECRET_KEY / ENCRYPTION_KEY missing). The demo now makes its own random keys once, next to its base, and reuses
+    them on the next launch, so demo.db stays readable."""
+    from cryptography.fernet import Fernet
+
+    from tools import demo
+
+    for nom in ("SECRET_KEY", "ENCRYPTION_KEY"):
+        monkeypatch.delenv(nom, raising=False)
+    base = tmp_path / "demo.db"
+    cles = demo.cles_de_demo(base, fichier_env=tmp_path / ".env")
+    assert set(cles) == {"SECRET_KEY", "ENCRYPTION_KEY"} and len(cles["SECRET_KEY"]) >= 32
+    Fernet(cles["ENCRYPTION_KEY"].encode())  # a valid Fernet key
+    assert (tmp_path / "demo.keys").exists()
+    assert demo.cles_de_demo(base, fichier_env=tmp_path / ".env") == cles  # same keys at the next launch
+
+
+def test_demo_keeps_the_keys_of_an_existing_env_file(tmp_path, monkeypatch):
+    """On the owner's computer the .env already has both keys: nothing changes for his demo.db."""
+    from tools import demo
+
+    for nom in ("SECRET_KEY", "ENCRYPTION_KEY"):
+        monkeypatch.delenv(nom, raising=False)
+    env = tmp_path / ".env"
+    env.write_text("SECRET_KEY=abc\nENCRYPTION_KEY=def\n", encoding="utf-8")
+    assert demo.cles_de_demo(tmp_path / "demo.db", fichier_env=env) == {}
+    assert not (tmp_path / "demo.keys").exists()
+    env.write_text("SECRET_KEY=abc\nENCRYPTION_KEY=\n", encoding="utf-8")  # an empty key does not count
+    assert set(demo.cles_de_demo(tmp_path / "demo.db", fichier_env=env)) == {"SECRET_KEY", "ENCRYPTION_KEY"}
+
+
+def test_demo_keys_file_is_never_committed():
+    ignores = (RACINE / ".gitignore").read_text(encoding="utf-8").split()
+    assert "*.keys" in ignores
+
+
 def test_launcher_has_no_country_choice_any_more():
     """Étape 13.3 : « Lancer la démo » ouvre le seul cabinet, israélien ; `--pays` n'existe plus."""
     from tools import demo

@@ -39,6 +39,44 @@ def environnement(base: Path = BASE) -> dict[str, str]:
     }
 
 
+CLES = ("SECRET_KEY", "ENCRYPTION_KEY")
+
+
+def _cles_du_fichier_env(fichier_env: Path) -> set[str]:
+    """Names of the keys that the .env file gives a non-empty value."""
+    if not fichier_env.exists():
+        return set()
+    trouvees = set()
+    for ligne in fichier_env.read_text(encoding="utf-8").splitlines():
+        nom, egal, valeur = ligne.strip().partition("=")
+        if egal and nom.strip() in CLES and valeur.strip().strip("\"'"):
+            trouvees.add(nom.strip())
+    return trouvees
+
+
+def cles_de_demo(base: Path = BASE, fichier_env: Path = RACINE / ".env") -> dict[str, str]:
+    """Keys for a clone that has no .env (for example an interviewer trying the project).
+
+    The application refuses to start without SECRET_KEY and ENCRYPTION_KEY. When neither the environment nor the
+    .env gives them, the demo makes random ones ONCE and keeps them in `demo.keys` next to its base (never committed:
+    `*.keys` in .gitignore), so the encrypted demo base stays readable at the next launch. When the .env has them
+    (the owner's computer), nothing changes."""
+    deja = {nom for nom in CLES if os.environ.get(nom)} | _cles_du_fichier_env(fichier_env)
+    if deja >= set(CLES):
+        return {}
+    import json
+    import secrets
+
+    from cryptography.fernet import Fernet
+
+    fichier = Path(base).with_suffix(".keys")
+    if fichier.exists():
+        return json.loads(fichier.read_text(encoding="utf-8"))
+    cles = {"SECRET_KEY": secrets.token_urlsafe(48), "ENCRYPTION_KEY": Fernet.generate_key().decode()}
+    fichier.write_text(json.dumps(cles), encoding="utf-8")
+    return cles
+
+
 def arguments(args: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--reset", action="store_true", help="efface demo.db et recrée la démo")
@@ -80,7 +118,9 @@ def main() -> None:
     os.environ.update(environnement(base))  # avant d'importer l'application (elle lit sa configuration à l'import)
     if args.reset and base.exists():
         base.unlink()
+        base.with_suffix(".keys").unlink(missing_ok=True)  # a new demo base can get new keys
         print("Démo remise à zéro.")
+    os.environ.update(cles_de_demo(base))  # a clone without .env (interviewer): the demo's own keys
     migrer()  # d'abord : une très ancienne démo n'a pas encore toutes les colonnes
     if cabinet_a_remplacer(base):
         base.unlink()

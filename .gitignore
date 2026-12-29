@@ -24,3 +24,4 @@ evals/son/
 evals/ecoute_results.json
 evals/ecoute_son_*.json
 evals/zikaron_results.json
+*.keys

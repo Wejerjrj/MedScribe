@@ -24,7 +24,7 @@ pillow==13.0.0  # photo du médecin (app/photos.py) ; déjà requise par reportl
 phonenumbers==9.0.41  # numéros de téléphone par pays (app/telephones.py)
 python-bidi==0.6.11  # PDF en hébreu et en arabe : ordre d'affichage de droite à gauche (app/pdf.py)
 arabic-reshaper==3.0.1  # PDF en arabe : lettres reliées entre elles (app/pdf.py)
-pypdf==6.20.1  # documents reçus : texte du PDF, pour vérifier chaque valeur lue par l'IA (app/documents.py)
+pypdf==7.4.2  # 7.4.2 (30/12/2026) : 15 failles de la 6.20.1 corrigées (PDF reçus de l'extérieur) ; documents reçus : texte du PDF, pour vérifier chaque valeur lue par l'IA (app/documents.py)
 psycopg[binary]==3.3.6
 
 # Tâches asynchrones (File d'attente & Limiteur de débit)

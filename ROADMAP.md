@@ -42,6 +42,12 @@ only the e-mail address rewritten in the history, all MedScribe folders merged i
   built), `docs/architecture.md`, `docs/features.md` (was `fonctionnalites_fr.md`), `CLAUDE.md`, this ROADMAP,
   `docs/README.md` (index; the lawyer documents stay in French and Hebrew), fresh English screenshots. The code
   itself stays in French.
+- [x] **22.8 Known vulnerabilities** 🤖 Sonnet: `pip-audit` found 15 advisories in `pypdf` 6.20.1, which reads PDFs
+  coming from outside (lab results, e-mail attachments): upgraded to 7.4.2 (857 PDF tests, then the full suite,
+  green). Left: one Pillow advisory without a fix yet (ImageMath on a crafted TIFF; the code never uses ImageMath).
+- [x] **22.9 Checked like an interviewer would** 🤖 Sonnet: fresh clone + brand-new Python 3.12 environment +
+  `pip install -r requirements.txt` + `python -m tools.demo --riche --langue en`: server up in 15 s, login works, 63
+  patients, English interface. Full suite on the final commit: 3,246 passed, 0 failed (Windows).
 - [x] **22.5 Private e-mail removed from the history** 🤖 Opus: author and committer of every commit rewritten to the
   GitHub noreply address (messages and dates unchanged); a full backup bundle of the old history is kept outside
   the repository.

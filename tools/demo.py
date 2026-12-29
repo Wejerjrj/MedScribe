@@ -86,7 +86,20 @@ def arguments(args: list[str] | None = None) -> argparse.Namespace:
     # ailleurs, sans y toucher.
     parser.add_argument("--port", type=int, default=PORT, help=f"port du serveur (défaut : {PORT})")
     parser.add_argument("--base", type=Path, default=BASE, help="fichier de la base de démo (défaut : demo.db)")
+    from app.langues import LANGUES
+
+    parser.add_argument("--langue", choices=LANGUES, default="he",
+                        help="interface language of the demo account (default: he; 'en' for English)")
     return parser.parse_args(args)
+
+
+def choisir_langue(db, langue: str) -> None:
+    """Sets the interface language of the demo account (the clinic's data stays as it is)."""
+    from app.demo import DEMO_EMAIL
+    from app.models import Doctor
+
+    db.query(Doctor).filter_by(email=DEMO_EMAIL).update({"langue": langue})
+    db.commit()
 
 
 def cabinet_a_remplacer(base: Path) -> bool:
@@ -136,6 +149,7 @@ def main() -> None:
 
             if demo_volume.remplir_volume(db):
                 print("Démo riche ajoutée (patients, agenda, e-mails…).")
+        choisir_langue(db, args.langue)
     url = f"http://localhost:{args.port}/"
     print(f"Démo prête : {url}  (compte demo@medscribe.dev, mot de passe affiché sur la page). Ctrl+C pour arrêter.")
     from app.demo_cabinet_il import ESPACE, PATIENTS

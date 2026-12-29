@@ -293,6 +293,24 @@ def test_demo_keeps_the_keys_of_an_existing_env_file(tmp_path, monkeypatch):
     assert set(demo.cles_de_demo(tmp_path / "demo.db", fichier_env=env)) == {"SECRET_KEY", "ENCRYPTION_KEY"}
 
 
+def test_demo_interface_language_can_be_chosen_for_a_visitor(client):
+    """29/12: an interviewer may not read Hebrew. `--langue en` opens the same Israeli clinic with the interface in
+    English (the data stays Hebrew, like a real Israeli clinic); Hebrew stays the default."""
+    from app.models import Doctor
+    from tools import demo
+
+    assert demo.arguments([]).langue == "he" and demo.arguments(["--langue", "en"]).langue == "en"
+    with pytest.raises(SystemExit):
+        demo.arguments(["--langue", "xx"])
+    with SessionLocal() as db:
+        demo_cabinet.remplir(db)
+        demo.choisir_langue(db, "en")
+    with SessionLocal() as db:
+        assert db.query(Doctor).filter_by(email=DEMO_EMAIL).one().langue == "en"
+    r = client.get("/api/auth/me", headers=connexion(client))
+    assert r.status_code == 200 and r.json()["langue"] == "en"
+
+
 def test_demo_keys_file_is_never_committed():
     ignores = (RACINE / ".gitignore").read_text(encoding="utf-8").split()
     assert "*.keys" in ignores

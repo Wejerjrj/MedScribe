@@ -14,7 +14,7 @@ full text is in `ROADMAP_archive.md` (French, never read whole: grep a step numb
 - **Not done, and said so in the README**: no real patient ever; no lawyer review, penetration test or real
   providers (SMS, e-mail, hosting); the GPU pass (phase 15); never used by a real doctor for a full day.
 - **Waiting on the owner**: read the night's choices (🌙 below); a backup copy of `ENCRYPTION_KEY` (14.3f); the old
-  history backup `MedScribe-old-history-2026-12-29.bundle` in the user folder (keep or delete).
+  history backup in `_personal/backup/` (keep it, or delete it once you are sure).
 
 ## 🌙 Night of 29–30/12/2026 ("you have every approval, as long as it costs nothing"): choices made for you
 See phase 22 below for each step. Money spent: **$0** (no paid evaluation, no API call).
@@ -51,9 +51,14 @@ only the e-mail address rewritten in the history, all MedScribe folders merged i
 - [x] **22.5 Private e-mail removed from the history** 🤖 Opus: author and committer of every commit rewritten to the
   GitHub noreply address (messages and dates unchanged); a full backup bundle of the old history is kept outside
   the repository.
-- [x] **22.6 Published** 🤖 Sonnet: repository public, CI run on GitHub.
-- [x] **22.7 One folder** 🤖 Sonnet: `Coding/MedScribe` holds everything (the showcase folder merged in, the old copy
-  and the empty folder moved to the Recycle Bin after checking that nothing in them was unique).
+- [x] **22.6 Published** 🤖 Sonnet: the private repository (old history) deleted and recreated public with the
+  clean history; CI green on GitHub for the first time since 27/10 (Linux: 3,233 passed, 13 skipped = the Windows-font
+  layout tests; Docker build and audio decoding OK).
+- [x] **22.7 One folder** 🤖 Sonnet: `Coding/medscribe` holds everything. The showcase folder, the two early
+  prototypes from Downloads (1 and 5/10/2026, older than the history) and the old-history backup are in
+  `_personal/` (excluded from Git in `.git/info/exclude`, never published). The old copy `medscribe_base` (all 279
+  files found byte for byte in the history) and the empty `medscribe-core` went to the Recycle Bin. The rename to
+  `MedScribe` was refused by Windows while VS Code had the folder open: close VS Code and rename it if you want.
 
 ## Phase 21 — request of 29/10/2026: the video with a voice
 - [x] **21.1 Short video with a Hebrew female voice-over, no subtitles** 🤖 Opus — done on 29/10: **1 min 42** instead

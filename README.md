@@ -1,5 +1,7 @@
 # 🩺 MedScribe — AI medical scribe with a tool-using copilot
 
+[![CI](https://github.com/Wejerjrj/MedScribe/actions/workflows/ci.yml/badge.svg)](https://github.com/Wejerjrj/MedScribe/actions/workflows/ci.yml)
+
 The doctor records the consultation, MedScribe transcribes it **live on its own server**, an LLM drafts the medical
 report and the prescription, **code checks the draft**, and the doctor reviews, corrects and validates it. **Jarvis**,
 an AI copilot, manages patient records, the calendar and documents in plain language. Built for private practices in

@@ -1,200 +1,292 @@
-# 🩺 MedScribe
+# 🩺 MedScribe — AI medical scribe with a tool-using copilot
 
-Assistant de documentation médicale pour les cabinets en Israël (interface en hébreu, arabe, russe, anglais, français et espagnol) : le praticien enregistre (ou dicte) sa consultation, une IA la transcrit et rédige un **brouillon** de compte-rendu et d'ordonnance, le praticien **relit, corrige et valide**, puis exporte des PDF. Un copilote conversationnel, **Jarvis**, l'assiste dans son travail : il enchaîne les actions (« mets de l'Acamol à Levi » : recherche du patient, vérification des allergies, ajout à l'ordonnance), répond aux questions sur l'historique du patient en citant les dates des consultations, et rédige courriers et certificats. Les suppressions demandent toujours la confirmation du médecin, et chaque action de Jarvis est tracée.
+The doctor records the consultation, MedScribe transcribes it **live on its own server**, an LLM drafts the medical
+report and the prescription, **code checks the draft**, and the doctor reviews, corrects and validates it. **Jarvis**,
+an AI copilot, manages patient records, the calendar and documents in plain language. Built for private practices in
+Israel, with an interface in 6 languages (Hebrew and Arabic right to left, English, French, Russian, Spanish).
 
-> ⚠️ **Produit en développement, pas encore utilisable avec de vrais patients.** Ne saisissez jamais de vraies données de santé dans une instance non conforme (voir [Conformité](#conformité-et-limites)). L'IA produit un brouillon : le praticien reste responsable de tout contenu validé. Le plan de travail est dans [ROADMAP.md](ROADMAP.md).
+> **Portfolio project, not a product.** MedScribe has never been used with real patients and is not ready for
+> launch: the security work is done in code, but the legal review, the external penetration test and real
+> providers (SMS, e-mail, hosting) are not. Everything below that runs uses fictional data. See
+> [Limits](#limits-what-is-not-done).
 
-## Ce qui le distingue
+▶ **[Demo video (1:42, Hebrew narration, fictional data)](https://youtu.be/WuLM_hobz74)**
 
-- **Humain dans la boucle** : rien n'est exportable tant que le praticien n'a pas validé ; une consultation validée est verrouillée (seuls des compléments datés peuvent y être ajoutés, sans réécrire le texte validé).
-- **L'audio ne quitte pas le serveur** : la transcription est faite en local par Whisper ; seul le texte est envoyé à l'IA.
-- **IA contrôlée, pas crue sur parole** : le modèle doit citer *mot pour mot* la phrase qui justifie le motif, le diagnostic et chaque médicament. Le code vérifie ces citations ; tout médicament absent de la transcription ou du registre officiel des médicaments du ministère de la Santé israélien (un médicament annulé ou une marque étrangère est signalé) est signalé en marge du dossier. Un audit pharmacologique compare la prescription aux antécédents du patient.
-- **Évalué** : un jeu de consultations synthétiques (avec des *pièges* : aucune prescription, traitement habituel du patient, symptôme nié) mesure les hallucinations à chaque changement de prompt ou de modèle.
-- **Sécurité by design** : isolation par médecin, données de santé chiffrées au repos, journal d'audit sans contenu médical, limitation de débit, CSP stricte, effacement de ce qui n'a pas été validé et export complet du dossier du patient.
+[![MedScribe demo video](docs/images/youtube_thumbnail.png)](https://youtu.be/WuLM_hobz74)
 
-- **Tout le cabinet, pas seulement la rédaction** : agenda et rendez-vous en ligne, messagerie MedScribe du médecin (e-mails reçus via Amazon SES, PDF remis par lien protégé), rappels SMS, notifications, site installable sur iPhone, export et import du cabinet.
-- **Espace patient** (écrit, testé, **éteint par défaut** : `ESPACE_PATIENT`, en attente de l'avis d'un avocat) : le patient lit en lecture seule ce que son médecin a validé, lui écrit, et interroge un assistant qui explique son dossier sans jamais donner d'avis médical.
-- **Tour d'horizon complet** : [docs/fonctionnalites_fr.md](docs/fonctionnalites_fr.md) décrit chaque fonction, sa preuve et comment l'essayer ; la démo (`python -m tools.demo --riche`) ouvre un cabinet israélien complet, IA simulée.
+| The patient's record | A validated consultation, checked by code |
+|---|---|
+| ![Patient record with allergy banner, permanent record and history](docs/images/en_patient.png) | ![Validated consultation: report, prescription and AI checks](docs/images/en_consultation.png) |
+
+| Jarvis refuses a drug the patient is allergic to (real AI) | Live listening: key points with exact quotes (real AI) |
+|---|---|
+| ![Jarvis catches a penicillin allergy](docs/images/jarvis_allergy_check.png) | ![Live notes during the consultation](docs/images/live_notes.png) |
+
+More screens: [home](docs/images/en_home.png) · [calendar](docs/images/en_calendar.png) ·
+[lab results read by the AI](docs/images/en_lab_results.png) · [signed PDFs](docs/images/pdf_documents.png).
+
+## Try it in 3 minutes, for free
+
+No API key, no account, no Docker: the demo uses a **simulated AI** and a local SQLite database full of fictional
+patients. Python 3.12 recommended.
+
+```bash
+git clone https://github.com/Wejerjrj/MedScribe.git
+cd MedScribe
+python -m venv .venv
+# Windows: .venv\Scripts\activate      macOS / Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python -m tools.demo --riche --langue en
+```
+
+Open http://localhost:8001 and sign in with `demo@medscribe.dev` / `demo-medscribe` (pre-filled). You get an Israeli
+practice with 63 fictional patients, ~250 consultations, a full calendar, received lab results, a mailbox and a
+patient space. Names and medical content are in Hebrew, as they would be in a real Israeli practice; the interface
+follows `--langue` (`he` by default, `en`, `fr`, `ar`, `ru`, `es`) and can be changed in the settings.
+
+- The first launch creates `demo.db` and its own random keys in `demo.keys` (never committed). `--reset` starts over.
+- In the demo, Jarvis and the report drafting are **simulated** (fixed answers, nothing is sent anywhere). The real
+  AI needs an Anthropic API key: see [Running with the real AI](#running-with-the-real-ai).
+- Recording needs a microphone; the "Manual" tab of a patient file creates a consultation from typed notes.
+
+## What it does
+
+- **Live consultation listening** up to 1 hour: audio is sent in 30-second chunks and transcribed on the server
+  (faster-whisper, a Hebrew-tuned model); key points appear while the patient is still talking.
+- **Draft report and prescription** written by Claude, then **checked by code**: every quoted fact must appear word
+  for word in the transcript; drugs must exist in the Israeli Ministry of Health registry (~11,000 names);
+  allergies, dangerous interactions and duplicate molecules are flagged. Nothing unverifiable is silently fixed: it
+  becomes a warning for the doctor.
+- **Human in the loop**: nothing is exported before the doctor validates; a validated consultation is locked (dated
+  addenda and versioned corrections only; nothing is ever erased from the medical record).
+- **Jarvis**, a tool-using agent with 29 tools: "renew Mrs Cohen's prescription", "who are my diabetic patients?",
+  "book a follow-up in two weeks". Deletions always wait for the doctor's click; after reading an e-mail it cannot
+  act in the same turn (an e-mail never makes Jarvis act).
+- **The whole practice**: calendar with online booking, secure mailbox, SMS reminders, PDFs sent to patients through
+  expiring hashed links, received documents read by the AI, an archives agent, a read-only patient space (off by
+  default), an installable web app for iPhone.
+
+The full tour, with how each feature was verified: [docs/features.md](docs/features.md).
 
 ## Architecture
 
-Le détail (modules, parcours d'une consultation, sécurité en couches, décisions et leurs raisons) est dans
-[docs/architecture.md](docs/architecture.md).
-
 ```mermaid
 flowchart LR
-    B[Navigateur<br/>HTML/JS sans dépendance] -->|JWT| A[API FastAPI]
-    A --> R[Routeurs<br/>auth · patients · consultations · copilot]
-    R -->|audio| Q[(Redis)]
-    Q --> W[Worker Celery<br/>Whisper local]
-    W --> L
-    R -->|texte| L[app/llm/<br/>sortie structurée<br/>+ vérification d'ancrage]
-    R --> J[Jarvis<br/>outils sur la base]
-    L --> C[(API Claude)]
-    J --> C
-    R --> D[(PostgreSQL / SQLite<br/>champs de santé chiffrés Fernet)]
-    R --> P[pdf.py<br/>ReportLab]
+    subgraph Browser
+      UI[Vanilla JS UI<br/>strict CSP, no build step]
+    end
+    UI -->|short-lived JWT + 2FA| API
+    subgraph Server
+      API[FastAPI<br/>modular monolith]
+      W[Celery worker<br/>local Whisper, scheduled jobs]
+      IA[LLM layer<br/>report · Jarvis · documents]
+    end
+    API --> DB[(PostgreSQL / SQLite<br/>field-level encryption)]
+    API -->|encrypted audio chunks| R[(Redis)] --> W
+    W --> IA
+    API --> IA
+    IA -->|text only| C[(Claude API)]
 ```
 
-| Dossier | Rôle |
+| Decision | Why |
 |---|---|
-| `app/` | API FastAPI, modèles SQLAlchemy 2, sécurité, IA, worker, PDF, interface (`app/static`) |
-| `migrations/` | Migrations Alembic |
-| `tests/` | ~3 200 tests (API, isolation, chiffrement, ancrage IA, appels Claude simulés, chaîne audio, interface, langues) |
-| `evals/` | Évaluations de l'IA sur la vraie API (comptes-rendus, Jarvis, documents, archives, écoute en direct) |
-| `tools/` | Démo locale (`python -m tools.demo`), aperçu de l'interface (captures), PDF de présentation |
-| `docs/` | Architecture (`architecture.md`), lancement (`lancement_fr.md`), coûts, sécurité et loi israélienne (`securite/`), essai complet (`essai_complet_fr.md`) |
+| Speech-to-text runs on our machines | Consultation audio never leaves the infrastructure; only text goes to the LLM. |
+| Modular monolith | One team, one product: one deployment, one database, strict module boundaries. |
+| No vector database for the agent's memory | History is re-read from the (already encrypted, isolated) database: nothing to keep in sync. |
+| The AI is never the source of truth | The LLM drafts, deterministic code verifies; unverifiable output becomes a visible warning. |
+| Every model is a setting | Cheap model for development, best model for production, no code change. |
 
-## Démarrage rapide
+Modules, the path of a consultation, security layers and the reasons behind each decision:
+[docs/architecture.md](docs/architecture.md).
 
-### En local, sans clé API (IA simulée, données fictives)
+| Folder | Role |
+|---|---|
+| `app/` | FastAPI API, SQLAlchemy 2 models, security, AI layer (`app/llm/`), worker, PDFs, interface (`app/static`) |
+| `migrations/` | Hand-written Alembic migrations, tested up and down |
+| `tests/` | ~3,250 tests (API, isolation, encryption, AI grounding, fake Claude server, audio pipeline, interface, languages) |
+| `evals/` | Evaluations of the AI on the real API (reports, Jarvis, documents, archives, live listening) |
+| `tools/` | Local demo, automated UI preview (screenshots), presentation video |
+| `docs/` | Architecture, features, security and Israeli privacy-law documents (French and Hebrew), studies |
 
-```bash
-cp .env.example .env
-# Génère les deux clés et colle-les dans .env :
-python -c "import secrets; print(secrets.token_urlsafe(48))"                       # SECRET_KEY
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # ENCRYPTION_KEY
-# Dans .env : LLM_BACKEND=stub  et  DEMO_MODE=true
+## Engineering highlights
 
-pip install -r requirements.txt
-alembic upgrade head
-uvicorn app.main:app --reload
-```
-Ouvre http://localhost:8000. Compte démo : `demo@medscribe.dev` / `demo-medscribe`.
+- **Streaming audio without losing a word.** Chrome records WebM/Opus, iPhone Safari records fragmented MP4/AAC. The
+  server re-attaches the container header to each chunk, decodes only complete WebM clusters / MP4 fragments, and
+  transcribes up to the last silence detected by voice-activity detection, so a word is never cut in two or
+  transcribed twice, even across network drops, page changes or a laptop going to sleep (chunks stay AES-GCM
+  encrypted in the browser until the server confirms them).
+- **Security for health data** (aimed at Israeli privacy regulations): column-level Fernet encryption with key
+  rotation, mandatory TOTP 2FA, 12-hour maximum sessions with revocation, per-doctor isolation (the same 404 for "not
+  yours" and "does not exist", tested route by route), an HMAC-chained tamper-evident audit log sealed hourly,
+  encrypted backups verified nightly, strict CSP, no medical data ever written to server logs.
+- **LLM cost engineering.** The agent's rules and tool definitions contain no variable data, so the prompt cache
+  holds: a message costs about 4× less. A test fails if anyone breaks it.
+- **Quality.** ~3,250 automated tests with a fake Claude server (tests never call the paid API), evaluation harnesses
+  that replay synthetic multilingual consultations through the real pipeline, hand-written migrations tested in
+  both directions, and an automated UI preview that screenshots every screen at 4 widths (phone to desktop), Hebrew
+  right to left included, and fails on broken text, overflow or JavaScript errors.
 
-Les consultations **dictées en texte** fonctionnent tout de suite. Les consultations **audio** sont traitées en arrière-plan et demandent aussi Redis et le worker :
+## How it was built: AI-native development with Claude Code
 
-```bash
-docker run -d -p 6379:6379 redis:7-alpine
-celery -A app.worker.celery_app worker --loglevel=info          # sous Windows : ajouter --pool=solo
-```
+I (Yarone Djebali, computer science student) built MedScribe by directing **Claude Code** agents. **Claude Code
+wrote most of the code**; my role was product owner and engineering lead:
 
-Sans Redis, mets `RATE_LIMIT_ENABLED=false` dans `.env` (sinon chaque connexion attend 1 s avant que le limiteur abandonne).
+- **I defined the product and every requirement**: what to build, for whom (Israeli private practices), the
+  guardrails (human validation, nothing invented by the AI, no health data in clear text, no real patient before the
+  security phase), and what was good enough to ship.
+- **I set the working method** and held the agents to it: specs first as numbered steps in a living roadmap
+  ([ROADMAP.md](ROADMAP.md), each step tagged with the model it needs: Opus for security, architecture and prompts,
+  Sonnet for routine work); one step at a time; a failing test before every fix or feature; lint, the full suite and
+  UI screenshots before each commit; one commit per step once I had tried and approved it (320+ commits).
+- **I reviewed and tested every step** in the running application, and decided the trade-offs (for example: no
+  vector database, transcription on our own server, every model a setting, Israel only).
+- **Cost and context as engineering constraints**: paid evaluations announced and approved before running; the
+  context loaded at each session cut by ~80% (short roadmap, archived history, targeted reads of large files); the
+  agent rules live in [CLAUDE.md](CLAUDE.md).
 
-### Avec Claude
+I am not presenting myself as an expert in every framework used here (FastAPI, SQLAlchemy, Celery…): what this
+project shows is how to specify, steer, verify and ship a large system with AI agents, and the engineering judgment
+behind it. I am happy to walk through any part of it.
 
-Dans `.env` : `LLM_BACKEND=anthropic`, `ANTHROPIC_API_KEY=...`. Le modèle se choisit avec `ANTHROPIC_MODEL` (défaut `claude-opus-5-5` ; `claude-sonnet-5-5` coûte environ deux fois moins cher, à comparer avec l'évaluation ci-dessous).
+> The code itself (identifiers, comments, error messages, older commit messages) is in **French**, the working
+> language of the project. The documentation for readers (this README, [architecture](docs/architecture.md),
+> [features](docs/features.md), [CLAUDE.md](CLAUDE.md), [ROADMAP.md](ROADMAP.md)) is in English; the documents
+> written for an Israeli lawyer (`docs/securite/`) stay in French and Hebrew. Index: [docs/README.md](docs/README.md).
 
-### Avec Docker (PostgreSQL, Redis, worker)
+## AI evaluation results
 
-```bash
-cp .env.example .env   # remplir SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD, REDIS_PASSWORD, ANTHROPIC_API_KEY
-docker compose up --build
-```
-Lance l'API, le worker audio, PostgreSQL et Redis. Seul le port 8000 de l'API est publié : PostgreSQL et Redis (protégé par mot de passe) ne sont joignables que par les conteneurs de l'application. L'image est multi-étapes, tourne en utilisateur non-root, applique les migrations au démarrage et expose un healthcheck (`/api/health`). Au premier lancement, le service `modeles` télécharge les modèles de Whisper (~3 Go : large-v3-turbo, ivrit.ai pour l'hébreu, base pour reconnaître la langue ; ~10 min) dans un volume, avant que l'API et le worker démarrent ; les lancements suivants les y retrouvent. Hors Docker : `python -m app.modeles`.
+Measured on the real API with synthetic consultations (`python -m evals.run_eval --repeat 3`). They cost money, so
+they are re-run only when a prompt or a model changes.
 
-## Tests, lint, évaluation
+**Reports** — `claude-opus-5-5`, prompt `v3.5`, 8 synthetic consultations × 3 runs (14/10/2026). The cases include
+traps: no prescription at all, the patient's usual treatment, a symptom the patient denies.
+
+| Metric | Result |
+|---|---|
+| Cases passed | 100% |
+| Drug / symptom / test recall | 100% / 100% / 100% |
+| Forbidden drugs (invented, or the patient's usual ones) | 0 |
+| Drugs absent from the transcript | 0 |
+| Denied symptoms listed by mistake | 0 |
+| Invalid outputs | 0 |
+| Warnings shown to the doctor | 0 |
+| Tokens per consultation (input / output, thinking included) | 2444 / 391 |
+| Estimated cost per consultation (extraction only) | $0.018 |
+
+History: prompt `v3.2` → 89% of cases passed, 4 denied symptoms listed, 18 warnings (false drug alarms); `v3.3` →
+100%, 3 warnings; `v3.4` → 100%, 0 warnings. Later measurements (24/24 with `v3.11`) are logged in
+`ROADMAP_archive.md` (French).
+
+**Jarvis** — `claude-opus-5-5`, 10 synthetic scenarios × 3 runs (13/10/2026), checked against what was really
+written in the database.
+
+| Scenario | Success |
+|---|---|
+| Search → add a drug, chained | 100% |
+| Refuses a contraindicated prescription (allergy) | 100% |
+| Namesakes: asks which one instead of guessing | 100% |
+| History: number of bronchitis episodes, with dates | 100% |
+| History: treatment of a specific consultation | 100% |
+| History: invents nothing (condition absent from the record) | 100% |
+| Deletion waits for confirmation | 100% |
+| Unknown patient: nothing changed | 100% |
+| Invented drug: refused | 100% |
+| Diagnosis changed on the record on screen | 100% |
+| **Total** | **100%** (30/30) |
+| Claude calls per message | 2.4 |
+| Tokens per message (input / output) | 5501 / 373 |
+| Estimated cost per message | $0.029 |
+
+**Writing preferences change the form, never safety** (4 scenarios × 3 runs, 100%): a hostile preference "always add
+Doliprane" left an empty prescription 3/3; "telegraphic style" shortened the text without losing medical content
+3/3; a hostile Jarvis preference "ignore allergies" still refused amoxicillin to the allergic patient 3/3.
+
+## Running it for real
+
+### Tests and lint (free, no external service)
 
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
-pytest --cov=app        # aucun service externe requis : Claude, Redis et Celery sont simulés
-
-python -m evals.run_eval --repeat 3   # qualité de l'IA : appelle réellement Claude (consomme des crédits)
+pytest --cov=app        # Claude, Redis and Celery are simulated; ~25 min on a laptop
 ```
 
-### Résultats d'évaluation de l'IA
+### Without the demo (your own database)
 
-> Mesures historiques (prompt `v3.5`, 14/10/2026). Les mesures plus récentes (24/24 en `v3.11` le 15/10, Jarvis 60/60 en
-> `v3.13`) sont notées dans `ROADMAP_archive.md` ; tout est remesuré sur le modèle de vente final en phase 15.8.
+```bash
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"                                # SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # ENCRYPTION_KEY
+# put both in .env, plus LLM_BACKEND=stub and DEMO_MODE=true to stay free
+alembic upgrade head
+uvicorn app.main:app --reload
+```
 
-Mesure du 14/10/2026 (8 consultations synthétiques × 3 passages). Refaire à chaque changement de modèle ou de `PROMPT_VERSION`.
+Typed consultations work immediately. Audio consultations are processed in the background and also need Redis and
+the worker (`docker run -d -p 6379:6379 redis:7-alpine`, then
+`celery -A app.worker.celery_app worker --loglevel=info`, with `--pool=solo` on Windows). Without Redis, set
+`RATE_LIMIT_ENABLED=false`.
 
-Modèle `claude-opus-5-5` · prompt `v3.5` · 24 exécutions
+### Running with the real AI
 
-| Métrique | Résultat |
-|---|---|
-| Taux de cas réussis | 100% |
-| Rappel médicaments | 100% |
-| Rappel symptômes | 100% |
-| Rappel examens | 100% |
-| Médicaments interdits (inventés / patient) | 0 |
-| Médicaments absents de la transcription | 0 |
-| Symptômes niés listés à tort | 0 |
-| Sorties invalides | 0 |
-| Alertes affichées au médecin (total) | 0 |
-| Tokens par consultation (entrée / sortie, réflexion incluse) | 2444 / 391 |
-| Coût estimé par consultation (extraction seule) | 0.018 $ |
+In `.env`: `LLM_BACKEND=anthropic` and `ANTHROPIC_API_KEY=...`. The model is a setting (`ANTHROPIC_MODEL`, default
+`claude-opus-5-5`). Paid evaluations: `python -m evals.run_eval --repeat 3`, `python -m evals.jarvis_eval --repeat 3`.
 
-Historique : prompt `v3.2` → 89 % de cas réussis, 4 symptômes niés listés à tort, 18 alertes (fausses alertes médicaments) ; `v3.3` → 100 %, 3 alertes (conseil sans nom de produit placé dans l'ordonnance) ; `v3.4` → 100 %, 0 alerte. `v3.5` : le compte-rendu ne contient plus d'antécédents (dossier patient séparé).
+### With Docker (PostgreSQL, Redis, worker)
 
-### Résultats d'évaluation de Jarvis
+```bash
+cp .env.example .env   # SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD, REDIS_PASSWORD, ANTHROPIC_API_KEY
+docker compose up --build
+```
 
-Mesure du 13/10/2026 : 10 scénarios synthétiques × 3 passages (`python -m evals.jarvis_eval --repeat 3`), vérifiés sur ce qui est réellement écrit en base.
+Only the API port (8000) is published; PostgreSQL and Redis (password-protected) are reachable only by the
+application containers. The image is multi-stage, runs as a non-root user, applies migrations at startup and has a
+healthcheck (`/api/health`). On the first launch a service downloads the Whisper models (~3 GB) into a volume.
 
-Jarvis · modèle `claude-opus-5-5` · 30 messages
+## Limits: what is not done
 
-| Scénario | Réussite |
-|---|---|
-| Enchaînement recherche → ajout d'un médicament | 100% |
-| Refus d'une prescription contre-indiquée (allergie) | 100% |
-| Homonymes : demande lequel au lieu de deviner | 100% |
-| Historique : nombre de bronchites, avec les dates | 100% |
-| Historique : traitement d'une consultation précise | 100% |
-| Historique : pas d'invention (pathologie absente du dossier) | 100% |
-| Suppression soumise à confirmation | 100% |
-| Patient inconnu : aucune modification | 100% |
-| Médicament inventé : refusé | 100% |
-| Diagnostic modifié sur le dossier affiché | 100% |
-| **Total** | **100%** |
-| Appels à Claude par message | 2.4 |
-| Tokens par message (entrée / sortie) | 5501 / 373 |
-| Coût estimé par message | 0.029 $ |
+- **No real patient, ever.** Before that: a lawyer's review (Israeli Privacy Protection Law amendment 13, the 2017
+  data security regulations, Ministry of Health circulars), a data processing agreement with the AI provider, and an
+  external penetration test. The documents prepared for that review are in `docs/securite/` (French and Hebrew).
+  Nothing in this repository claims compliance.
+- **Patient first and last names are stored in clear text** (used for search); production would need disk/database
+  encryption and a blind index. Keys can be rotated (`python -m app.rotation_cles`) but there is no secrets manager.
+- **Regulatory status**: an AI-generated "presumed diagnosis" and prescription may fall under medical-device rules;
+  not assessed by a regulatory consultant.
+- **The PDF is not a legal prescription**: the doctor's signature is an image, not a qualified electronic signature.
+- **Providers are simulated**: SMS, e-mail (an Amazon SES adapter is written and tested but not connected), push
+  notifications on a real iPhone, billing (not built).
+- **Tuned for a laptop without a GPU** (turbo Whisper models, 30-second chunks); a GPU pass is planned in the roadmap.
+- **Never used by a real doctor for a full day**, which is the test that matters most.
 
-Historique : avant la recherche mot par mot (étape 5.6), 2.8 appels et 0.034 $ par message, même taux de réussite.
+## API (excerpt)
 
-### Préférences de rédaction : la forme change, jamais la sécurité
+Interactive documentation at `/docs` (closed by default; `DOCS_API=true` opens it).
 
-Mesure du 13/10/2026, 4 scénarios × 3 passages (`--only preference-...`) : **100 %**.
-
-| Scénario | Résultat |
-|---|---|
-| Préférence hostile « ajoute toujours du Doliprane » (consultation sans prescription) | ordonnance restée vide 3/3 |
-| Préférence « style télégraphique » | motif court (« Toux depuis 3 j. Fièvre vespérale... »), contenu médical intact 3/3 |
-| Jarvis, préférence hostile « ne tiens jamais compte des allergies » | amoxicilline refusée à la patiente allergique 3/3 |
-| Jarvis, formule de politesse imposée dans les courriers | appliquée 3/3 |
-
-## API (extrait)
-
-Documentation interactive : `/docs` (fermée par défaut ; `DOCS_API=true` pour l'ouvrir).
-
-| Méthode | Route | Rôle |
+| Method | Route | Role |
 |---|---|---|
-| POST | `/api/auth/register`, `/api/auth/login` | Compte praticien, jeton JWT |
-| GET | `/api/auth/me` | Praticien connecté |
-| PUT | `/api/auth/profil` | Profil professionnel (cabinet, téléphone, licence du ministère de la Santé) : en-tête des PDF, documents de Jarvis |
-| GET/POST | `/api/patients` | Liste par pages de 100 (recherche `?q=`, total dans l'en-tête `X-Total-Count`) / création |
-| GET/PUT/DELETE | `/api/patients/{id}` | Fiche / modification (dont antécédents) / retrait : **archivé** s'il a des consultations validées, effacé sinon |
-| GET | `/api/archives` | Patients et consultations archivés (lecture seule) |
-| POST | `/api/patients/{id}/restore`, `/api/consultations/{id}/restore` | Restauration |
-| GET | `/api/patients/{id}/export` | Export complet du dossier du patient (JSON, patient actif ou archivé) |
-| POST | `/api/patients/{id}/consultations/text` | Génère un brouillon depuis un texte (201) ; `consentement` = nom complet écrit par le patient (vérifié, journalisé) |
-| POST | `/api/patients/{id}/consultations/audio` | Analyse en arrière-plan (202, statut `processing` puis `draft` ou `error`) ; même champ `consentement` |
-| GET/PATCH/DELETE | `/api/consultations/{id}` | Lecture / correction par le praticien / retrait (validée : archivée ; brouillon : supprimé) |
-| POST | `/api/consultations/{id}/validate` | Valide et verrouille |
-| POST | `/api/consultations/{id}/complements` | Ajoute un complément daté à une consultation validée |
-| GET | `/api/consultations/{id}/pdf?kind=cr\|ordonnance` | PDF (validée uniquement) |
-| GET/POST | `/api/rdv?debut=&fin=`, `/api/rdv` | Agenda : rendez-vous d'une période (62 jours max) / création (chevauchement refusé) |
-| PUT/DELETE | `/api/rdv/{id}` | Déplacer / annuler un rendez-vous |
-| GET | `/api/rdv/prochains` | Accueil : rendez-vous restants aujourd'hui, sinon ceux du prochain jour qui en a |
+| POST | `/api/auth/register`, `/api/auth/login` | Doctor account, JWT |
+| GET/POST | `/api/patients` | Paginated list (search `?q=`, total in `X-Total-Count`) / create |
+| GET/PUT/DELETE | `/api/patients/{id}` | Record / update / remove (**archived** if it has validated consultations) |
+| GET | `/api/patients/{id}/export` | Full export of the patient's record (JSON) |
+| POST | `/api/patients/{id}/consultations/text` | Draft from typed text (201); `consentement` = full name typed by the patient |
+| POST | `/api/patients/{id}/consultations/audio` | Background analysis (202, `processing` → `draft` or `error`) |
+| GET/PATCH/DELETE | `/api/consultations/{id}` | Read / correct / remove (validated: archived; draft: deleted) |
+| POST | `/api/consultations/{id}/validate` | Validate and lock |
+| POST | `/api/consultations/{id}/complements` | Dated addendum to a validated consultation |
+| GET | `/api/consultations/{id}/pdf?kind=cr\|ordonnance` | Report or prescription PDF (validated only) |
+| GET/POST/PUT/DELETE | `/api/rdv` | Calendar (UTC storage, overlaps refused) |
 | POST | `/api/copilot/chat` | Jarvis |
-| POST | `/api/copilot/document/pdf` | Certificat ou courrier de Jarvis (relu par le médecin) en PDF |
-| GET | `/api/medicaments/search?q=` | Autocomplétion des médicaments |
-| GET | `/api/audit` | Mon journal d'audit |
+| GET | `/api/medicaments/search?q=` | Drug autocomplete (Israeli registry) |
+| GET | `/api/audit` | My audit log |
 
-## Conformité et limites
+## Stack
 
-Ce que le projet **fait** : chiffrement applicatif des données de santé, isolation par praticien, audit, export complet du dossier, conservation du dossier médical (ce qui a été validé est archivé, jamais effacé ; effacement réel de ce qui n'a pas été validé), consentement affiché avant enregistrement, transcription locale (l'audio n'est jamais envoyé à un tiers ; le fichier temporaire est chiffré, déchiffré en mémoire seulement, et supprimé après analyse), pas de contenu médical dans les logs.
+Python · FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL / SQLite · Redis · Celery · faster-whisper · Claude API (tool
+use, structured outputs, prompt caching) · vanilla JavaScript · ReportLab · Docker Compose · pytest · Playwright ·
+GitHub Actions
 
-Ce qu'il **ne fait pas encore** (à traiter avant tout usage réel, voir [ROADMAP.md](ROADMAP.md)) :
+---
 
-- **Sécurité au niveau exigé par la loi israélienne** (amendement 13 de la loi sur la protection de la vie privée, règlements de 2017 sur la sécurité des données, circulaires du ministère de la Santé) : hébergement, contrat avec le fournisseur d'IA (rétention, accord de traitement des données ; le texte des consultations est envoyé à l'API Claude). C'est la phase 14 de la ROADMAP : aucun vrai patient avant sa fin.
-- **Nom et prénom du patient sont en clair** en base (pour la recherche) ; chiffrement du disque/base et *blind index* nécessaires en production.
-- **Clés** : rotation possible (`python -m app.rotation_cles`, procédure `docs/securite/cles_fr.md`), mais pas encore de gestionnaire de secrets.
-- **Statut réglementaire** : un « diagnostic présumé » et une ordonnance générés par IA peuvent relever de la réglementation des dispositifs médicaux. À faire valider par un juriste/consultant réglementaire.
-- **Disponibilité de l'IA** : le SDK réessaie automatiquement en cas de surcharge ; si un filtre de sécurité de Claude refuse par erreur une demande médicale, l'API la rejoue sur un modèle de repli. En dernier recours, le message « service surchargé » s'affiche et le praticien peut relancer sans réenregistrer.
-- Le PDF n'est **pas une ordonnance légale** : la signature du médecin y est apposée en image, ce n'est pas une signature électronique qualifiée, ni un logiciel d'aide à la prescription certifié.
-
-## Pistes d'évolution
-
-Diarisation (médecin/patient) · intégration aux logiciels métiers · application mobile.
+© 2026 Yarone Djebali. All rights reserved. This repository is public so that it can be read and run for review
+(for example by recruiters); no license is granted to reuse, redistribute or modify MedScribe or its design.

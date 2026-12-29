@@ -3,6 +3,7 @@ propriétaire l'envoie à des médecins : il ne doit promettre que ce qui existe
 apparaître que dans « En préparation ». Les trois langues disent la même chose, et aucune page ne déborde."""
 
 import re
+import sys
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -195,6 +196,11 @@ def test_pdf_is_built_and_up_to_date_with_its_source(langue):
 
 @pytest.fixture(scope="module")
 def document():
+    # The sheets are laid out with "Segoe UI" (presentation.css), a Windows font that cannot be installed elsewhere.
+    # On Linux (GitHub Actions) the browser falls back to a font with other widths, so every measured page would
+    # "overflow": the measure only means something where the PDFs are actually built.
+    if sys.platform != "win32":
+        pytest.skip("page layout is measured with Segoe UI, a Windows font (PDFs are built on Windows)")
     sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
     with sync_playwright() as p:
         navigateur = None

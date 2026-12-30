@@ -178,8 +178,8 @@ traps: no prescription at all, the patient's usual treatment, a symptom the pati
 | Estimated cost per consultation (extraction only) | $0.018 |
 
 History: prompt `v3.2` → 89% of cases passed, 4 denied symptoms listed, 18 warnings (false drug alarms); `v3.3` →
-100%, 3 warnings; `v3.4` → 100%, 0 warnings. Later measurements (24/24 with `v3.11`) are logged in
-`ROADMAP_archive.md` (French).
+100%, 3 warnings; `v3.4` → 100%, 0 warnings. Later measurements (24/24 with `v3.11`) are logged in the
+full notes of the work plan (`git show 2143cf6:ROADMAP_archive.md`, French).
 
 **Jarvis** — `claude-opus-5-5`, 10 synthetic scenarios × 3 runs (13/10/2026), checked against what was really
 written in the database.

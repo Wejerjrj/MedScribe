@@ -1,8 +1,8 @@
 # MedScribe — work plan
 
 Ticked as we go. One step = one clean commit. **This file is the source of truth for progress**: a new session
-starts by reading it (with `CLAUDE.md` for the working method). Steps before 30/12/2026 were written in French; their
-full text is in `ROADMAP_archive.md` (French, never read whole: grep a step number).
+starts by reading it (with `CLAUDE.md` for the working method). Finished steps are summarised in
+`ROADMAP_archive.md` (one line each); their full French notes are in the git history (`git show 2143cf6:ROADMAP_archive.md`).
 
 ## Where we are (updated on 30/12/2026)
 
@@ -15,7 +15,7 @@ full text is in `ROADMAP_archive.md` (French, never read whole: grep a step numb
 - **Not done, and said so in the README**: no real patient ever; no full lawyer review (a lawyer was consulted on
   recording consent only), penetration test or real providers (SMS, e-mail, hosting); the GPU pass (phase 15); never
   used by a real doctor for a full day.
-- **Now: phase 23**, the whole project in English. **Next step: 23.1c (English archive), 🤖 Sonnet**, one session per
+- **Now: phase 23**, the whole project in English. **Next step: 23.2 (comments and messages in English), 🤖 Sonnet**, one session per
   step.
 - **Waiting on the owner**: read the night's choices (🌙 below); a backup copy of `ENCRYPTION_KEY` (14.3f); the old
   history backup in `_personal/backup/` (keep it, or delete it once you are sure).
@@ -47,8 +47,8 @@ a product feature), drug names and data files (`app/data/`), Hebrew content of t
   `regulatory_documents`, `hosting`, `incident`, `penetration_test`, `clients/client_texts`), French translated to
   `*_en.md`, Hebrew renamed and kept; `tests/test_security_docs.py` compares EN/HE plans and forbids any French
   version or "compliant" claim. 🤖 Opus
-- [ ] **23.1c** `ROADMAP_archive.md` (460 KB, French): replaced by an English archive (each finished step in 1–3
-  lines, numbers kept); the French original stays readable in the git history. 🤖 Sonnet
+- [x] **23.1c** `ROADMAP_archive.md` (30/12): the 460 KB French archive replaced by an English one (~300 steps, one
+  line each, by phase); the French original stays in the git history (`git show 2143cf6:ROADMAP_archive.md`). 🤖 Sonnet
 - [ ] **23.2** Comments, docstrings, log and error messages, CLI help, report generators of `evals/` → English,
   module by module (`app/`, `tools/`, `evals/`, `tests/`); the eval reports in `evals/*.md` regenerated or translated.
   🤖 Sonnet (Opus for `app/llm/`, `app/security.py`, `app/crypto.py`)
@@ -110,7 +110,7 @@ only the e-mail address rewritten in the history, all MedScribe folders merged i
   "Hila"; scenes timed on the generated sentences; music composed by the script (no rights). 14 tests
   (`tests/test_video.py`).
 
-## Phases 16 to 20 — done (full text, word for word: `ROADMAP_archive.md`)
+## Phases 16 to 20 — done (one line per step: `ROADMAP_archive.md`)
 - **16** (26/10): the doctor's MedScribe mailbox, sending to patients (PDF through a secure link), Jarvis reading the
   mailbox, public online booking page — all **simulated** until a provider is connected. 16.5h: Amazon SES adapter
   (58 tests; ✋ domain + AWS account, `docs/mailbox_ses.md`). ✋ Mode (b), the doctor's Gmail sorted by Jarvis:

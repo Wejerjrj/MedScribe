@@ -149,5 +149,5 @@ https://www.safenames.net/domain-names/domain-name-regulations/IL · Penetration
 https://getautonoma.com/blog/penetration-testing-cost,
 https://www.blazeinfosec.com/post/how-much-does-penetration-testing-cost/, https://www.synack.com/?p=27316 · Circular
 2/2021: https://gkh-law.com/israeli-healthcare-legal-update-february-2021-2 · Insurance:
-https://www.bizportal.co.il/globalmarkets/news/article/809029 · MedScribe measurements: `ROADMAP_archive.md` (13.1f3,
+https://www.bizportal.co.il/globalmarkets/news/article/809029 · MedScribe measurements: the full work-plan notes, `git show 2143cf6:ROADMAP_archive.md` (13.1f3,
 the Opus eval step of 20/10) and `evals/jarvis_results.json` (26/10).

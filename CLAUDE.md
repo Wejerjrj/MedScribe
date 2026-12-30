@@ -217,14 +217,14 @@ On Windows, prefix Python scripts that print accents with `PYTHONIOENCODING=utf-
 
 ## Working method (asked by the owner)
 - **Start every session with `ROADMAP.md`**: status, actions waiting on the owner, next step. All finished steps are
-  in `ROADMAP_archive.md` (~460 KB, French): never read it, grep it for a step number only if the code or a question
-  points to it.
+  in `ROADMAP_archive.md` (one English line per step); the full French notes of phases 0 to 20 are in the git history
+  (`git show 2143cf6:ROADMAP_archive.md`, ~460 KB: never read it whole, grep it for a step number if needed).
 - **Save tokens** (owner's request, 17/10 then 24/10): one session per step (he runs `/clear` after the summary);
   read only the useful parts of large files (modules of `app/llm/` and `static/js/`, `docs/CARTE_PROJET.md`: grep
   then a targeted read); ruff + the step's tests first, the full suite **only once** at the end; look at only 2 or 3
   screenshots of the preview (the changed screen, one in Hebrew or on a phone) and at the PDF only if it changed.
 - **Keep `ROADMAP.md` short (~25 KB at most)**: the note of a ticked step is 2 to 4 lines; when a step or a phase is
-  finished, its detail moves **as is** into `ROADMAP_archive.md` (one line remains). "Where we are" stays a summary of
+  finished, it moves into `ROADMAP_archive.md` as one or two lines (its full note stays in the git history). "Where we are" stays a summary of
   a few lines, never a history.
 - **Recommended model for each step** (owner's request, 24/10): every step written in the ROADMAP carries
   **🤖 Sonnet** or **🤖 Opus**, and the proposal of the next step repeats it ("next step: 14.3g, 🤖 Sonnet"): he

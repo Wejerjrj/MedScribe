@@ -4,7 +4,7 @@ Ticked as we go. One step = one clean commit. **This file is the source of truth
 starts by reading it (with `CLAUDE.md` for the working method). Steps before 30/12/2026 were written in French; their
 full text is in `ROADMAP_archive.md` (French, never read whole: grep a step number).
 
-## Where we are (updated on the night of 29–30/12/2026)
+## Where we are (updated on 30/12/2026)
 
 - **Decision of 29/12/2026: MedScribe is a public portfolio project, not a product for sale.** The repository is
   public on GitHub for interviewers, with an English README, a free demo (`python -m tools.demo --riche --langue en`)
@@ -12,8 +12,11 @@ full text is in `ROADMAP_archive.md` (French, never read whole: grep a step numb
   specifications and review).
 - **Done**: phases 0 to 21, except what waits for a purchase, an account or legal advice (✋ below), and phase 22
   (this publication). ~3,250 free tests green.
-- **Not done, and said so in the README**: no real patient ever; no full lawyer review (a lawyer was consulted on recording consent only), penetration test or real
-  providers (SMS, e-mail, hosting); the GPU pass (phase 15); never used by a real doctor for a full day.
+- **Not done, and said so in the README**: no real patient ever; no full lawyer review (a lawyer was consulted on
+  recording consent only), penetration test or real providers (SMS, e-mail, hosting); the GPU pass (phase 15); never
+  used by a real doctor for a full day.
+- **Now: phase 23**, the whole project in English. **Next step: 23.1a (documentation), 🤖 Sonnet**, one session per
+  step.
 - **Waiting on the owner**: read the night's choices (🌙 below); a backup copy of `ENCRYPTION_KEY` (14.3f); the old
   history backup in `_personal/backup/` (keep it, or delete it once you are sure).
 
@@ -24,6 +27,41 @@ See phase 22 below for each step. Money spent: **$0** (no paid evaluation, no AP
 
 Every open step carries **🤖 Sonnet** or **🤖 Opus**: the owner picks the model (`/model sonnet` or `/model opus`)
 before running the step. Every new step written here gets its tag (rule in `CLAUDE.md`, "Working method").
+
+## Phase 23 — the whole project in English (owner's request, 30/12/2026)
+His words: "make sure the code of MedScribe is not written in French — an interviewer does not understand French,
+in the README or in the documentation either". His choices: **everything, in stages** (docs, then comments and
+messages, then every identifier); the lawyer documents become **Hebrew + English** (French removed). Free work, no
+paid evaluation. Each step: one session, the full suite green, one commit, pushed to GitHub (owner's rule: "update
+GitHub whenever you make changes"). **Never translated**: the French *interface language* (`static/langues/fr.json`,
+a product feature), drug names and data files (`app/data/`), Hebrew content of the demo.
+
+- [ ] **23.1a** Documentation in English: every `docs/*_fr.md` and other French doc (`couts`, `lancement`,
+  `petites_lignes`, `essai_complet`, `etude_*`, `app_store`, `messagerie_ses`, `faux_rendez_vous`) translated, file
+  names in English, links and `docs/README.md` updated. 🤖 Sonnet
+- [ ] **23.1b** Lawyer documents: `docs/securite/*_fr.md` and `docs/clients/textes_clients_fr.md` → English
+  (`*_en.md`), the Hebrew kept; the tests that compare the FR/HE plans now compare EN/HE. Legal wording: careful,
+  nothing may say "compliant". 🤖 Opus
+- [ ] **23.1c** `ROADMAP_archive.md` (460 KB, French): replaced by an English archive (each finished step in 1–3
+  lines, numbers kept); the French original stays readable in the git history. 🤖 Sonnet
+- [ ] **23.2** Comments, docstrings, log and error messages, CLI help, report generators of `evals/` → English,
+  module by module (`app/`, `tools/`, `evals/`, `tests/`); the eval reports in `evals/*.md` regenerated or translated.
+  🤖 Sonnet (Opus for `app/llm/`, `app/security.py`, `app/crypto.py`)
+- [ ] **23.3a** Identifiers of the data layer: models, columns and tables → English names, with a hand-written Alembic
+  migration (rename only, tested up/down on a throwaway database, then applied to the local database and `demo.db`
+  rebuilt). Never lose data: backup of `medscribe.db` first. 🤖 Opus
+- [ ] **23.3b** Identifiers of `app/` (functions, variables, modules, file names), API routes, Celery tasks; the front
+  end (`static/js`) follows the routes. 🤖 Opus
+- [ ] **23.3c** Settings (`.env` names such as `ESPACE_PATIENT`, `DOUBLE_AUTH_OBLIGATOIRE`) → English; the owner's
+  `.env` updated in the same step (old names refused with a clear message). 🤖 Opus
+- [ ] **23.3d** `tools/`, `evals/`, `tests/` names and commands (`python -m tools.demo --riche --langue` → English
+  flags), README and CLAUDE.md commands updated. 🤖 Sonnet
+- [ ] **23.4** ✋ **Prompts sent to Claude** (report, Jarvis, notes, documents, Zikaron) are in French and tuned by
+  paid evaluations: translating them changes the AI's behaviour, so it needs a re-measure (cost announced first, the
+  owner decides). Until then they stay as they are and the README says why.
+- [ ] **23.5** `docs/CARTE_PROJET.md` → English (`docs/PROJECT_MAP.md`) with the new names; `CLAUDE.md` language
+  rule rewritten ("everything in English"); final check: a search for French words, full suite, CI green, demo
+  started from a fresh clone, 2–3 screenshots. 🤖 Sonnet
 
 ## Phase 22 — public portfolio (owner's request, 29/12/2026)
 His words: "I want this project to be public ... I know the project is not finished, but it is not a problem to tell

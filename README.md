@@ -146,9 +146,8 @@ wrote most of the code**; my role was product owner and engineering lead:
   context loaded at each session cut by ~80% (short roadmap, archived history, targeted reads of large files); the
   agent rules live in [CLAUDE.md](CLAUDE.md).
 
-I am not presenting myself as an expert in every framework used here (FastAPI, SQLAlchemy, Celery…): what this
-project shows is how to specify, steer, verify and ship a large system with AI agents, and the engineering judgment
-behind it. I am happy to walk through any part of it.
+What this project shows is how to specify, steer, verify and ship a large system with AI agents, and the
+engineering judgment behind it. I am happy to walk through any part of it.
 
 > The code itself (identifiers, comments, error messages, older commit messages) is in **French**, the working
 > language of the project. The documentation for readers (this README, [architecture](docs/architecture.md),

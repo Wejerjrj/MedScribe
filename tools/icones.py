@@ -1,8 +1,8 @@
-"""Icônes de l'application installée (étape 18.7a) : le « M » blanc du logo sur le dégradé du site (couleurs de la
-teinte par défaut), dans les tailles qu'attendent l'iPhone (180, carré plein : iOS arrondit lui-même), Android et
-l'ordinateur (192 et 512 arrondis) et l'icône « maskable » d'Android (512, carré plein, « M » dans la zone sûre).
+"""Icons of the installed application (step 18.7a): the white "M" of the logo on the site's gradient (colours of the default
+hue), in the sizes the iPhone expects (180, full square: iOS rounds it itself), Android and the computer (192 and 512
+rounded) and Android's "maskable" icon (512, full square, "M" in the safe zone).
 
-    python -m tools.icones     → app/static/icones/*.png (gratuit, quelques secondes)
+    python -m tools.icones     → app/static/icones/*.png (free, a few seconds)
 """
 
 from pathlib import Path
@@ -15,7 +15,7 @@ from app import couleurs
 RACINE = Path(__file__).resolve().parent.parent
 SORTIE = RACINE / "app" / "static" / "icones"
 POLICE = RACINE / "app" / "polices" / "DejaVuSans-Bold.ttf"
-SUR = 4  # dessin 4 fois plus grand puis réduit : bords lisses
+SUR = 4  # drawn 4 times larger then reduced: smooth edges
 
 
 def _rgb(hexa: str) -> tuple[int, int, int]:
@@ -23,11 +23,11 @@ def _rgb(hexa: str) -> tuple[int, int, int]:
 
 
 def icone(taille: int, arrondi: bool, lettre: float) -> Image.Image:
-    """`lettre` : hauteur du « M » par rapport à l'icône."""
+    """`lettre`: height of the "M" relative to the icon."""
     palette = couleurs.palette(couleurs.DEFAUT)["clair"]
     a, b = _rgb(palette["accent"]), _rgb(palette["accent-2"])
     n = taille * SUR
-    # Dégradé à 135° (haut gauche → bas droite), comme `--accent-fond`.
+    # Gradient at 135° (top left → bottom right), like `--accent-fond`.
     xy = np.arange(n)
     t = Image.fromarray(((xy[:, None] + xy[None, :]) * 255 // (2 * n - 2)).astype(np.uint8), "L")
     fond = Image.composite(Image.new("RGB", (n, n), b), Image.new("RGB", (n, n), a), t)
@@ -47,7 +47,7 @@ ICONES = {
     "icone-180.png": (180, False, 0.52),  # iPhone (apple-touch-icon) : pas de transparence, iOS arrondit
     "icone-192.png": (192, True, 0.52),
     "icone-512.png": (512, True, 0.52),
-    "icone-maskable-512.png": (512, False, 0.40),  # Android découpe un cercle : « M » dans les 80 % du centre
+    "icone-maskable-512.png": (512, False, 0.40),  # Android cuts out a circle: "M" in the central 80 %
 }
 
 

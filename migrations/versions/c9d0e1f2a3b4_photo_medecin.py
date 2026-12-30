@@ -25,5 +25,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-    with op.batch_alter_table('doctors') as batch:  # SQLite : suppression de colonne par recréation de la table
+    with op.batch_alter_table('doctors') as batch:  # SQLite: column dropped by recreating the table
         batch.drop_column('photo')

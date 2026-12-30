@@ -1,8 +1,8 @@
-"""Scénario d'1 h de l'éval de l'écoute en direct (étape 13.1f1b), en hébreu : premier rendez-vous d'un patient de
-72 ans qui vient de déménager de Haïfa, avec sa femme. Plusieurs problèmes, 8 médicaments + un anti-inflammatoire
-pris sans ordonnance, 2 allergies, des corrections (poids, dose du Concor, Enalapril), des négations, un long examen
-(silences), une insuffisance cardiaque qui s'aggrave et beaucoup d'explications du médecin, comme dans un vrai
-rendez-vous long. Même forme que les scénarios de `evals/ecoute_scenarios.py`.
+"""1-hour scenario of the live listening eval (step 13.1f1b), in Hebrew: first appointment of a 72-year-old patient who has
+just moved from Haifa, with his wife. Several problems, 8 drugs + an anti-inflammatory taken without a prescription, 2
+allergies, corrections (weight, Concor dose, Enalapril), negations, a long examination (silences), heart failure getting
+worse and many explanations from the doctor, as in a real long appointment. Same shape as the scenarios of
+`evals/ecoute_scenarios.py`.
 """
 
 M, P, A = "médecin", "patient", "accompagnant"

@@ -1,15 +1,15 @@
-"""PDF de présentation et de vente (étapes 12.3 et 12.15) : captures prises dans le cabinet de démo, puis mise en page A4,
-en français, hébreu et anglais.
+"""Presentation PDFs (steps 12.3 and 12.15): screenshots taken in the demo practice, then laid out on A4, in French, Hebrew
+and English.
 
     python -m tools.presentation         # → docs/presentation/MedScribe_presentation_{he,en}.pdf
-    python -m tools.presentation he      # une seule langue (+ captures/he/*.png)
+    python -m tools.presentation he      # a single language (+ captures/he/*.png)
 
-Démo JETABLE (base temporaire, cabinet de `app/demo_cabinet.py`, IA simulée, horloge à 10 h comme l'aperçu de
-l'interface), pilotée par Chrome ou Edge déjà installés (Playwright). Gratuit : aucun appel à la vraie IA. Les captures
-montrent l'interface dans la langue du PDF (langue du compte changée comme dans les Réglages) ; les données sont celles
-du cabinet israélien (étape 13.3, le seul : en hébreu, même dans le PDF en français, comme chez un médecin francophone
-en Israël). La réponse de Jarvis sur sa capture est une illustration (le chat est
-simulé dans la démo). Un PDF dont une page déborde n'est pas construit (`debordements`).
+THROWAWAY demo (temporary database, practice from `app/demo_cabinet.py`, simulated AI, clock at 10 am like the interface
+preview), driven by the Chrome or Edge already installed (Playwright). Free: no call to the real AI. The screenshots show the
+interface in the PDF's language (account language changed as in the Settings); the data are those of the Israeli practice
+(step 13.3, the only one: in Hebrew, even in the French PDF, as at a French-speaking doctor's in Israel). Jarvis's answer on
+its screenshot is an illustration (the chat is simulated in the demo). A PDF with an overflowing page is not built
+(`debordements`).
 """
 
 import json
@@ -43,12 +43,12 @@ from app.database import SessionLocal
 with SessionLocal() as db:
     demo_cabinet.remplir(db)
 """
-# Patiente des captures (nom de famille dans `app/demo_cabinet_il.py`), la consultation et le document ouverts.
+# Patient of the screenshots (last name in `app/demo_cabinet_il.py`), the consultation and the document opened.
 PATIENTE, CONSULTATION, DOCUMENT = "כהן", "ביקורת סוכרת וחידוש מרשמים", "בדיקות דם"
-# Question et réponse de Jarvis montrées sur la capture, dans la langue du médecin : ce que fait réellement l'outil
-# « résumé avant consultation » sur ce dossier de démo (allergie, maladies, traitements, dernier bilan, suivi). Les
-# valeurs sont citées telles qu'écrites dans le bilan (laboratoire israélien : point décimal), comme Jarvis le fait ;
-# le nom reste écrit comme dans le dossier (`tests/test_presentation.py` le vérifie).
+# Jarvis's question and answer shown on the screenshot, in the doctor's language: what the "summary before consultation" tool
+# really does on this demo record (allergy, illnesses, treatments, latest test results, follow-up). The values are quoted as
+# written in the results (Israeli laboratory: decimal point), as Jarvis does; the name stays written as in the record
+# (`tests/test_presentation.py` checks it).
 JARVIS = {
     "he": ("תדריך אותי על מרים כהן לפני הביקור",
            "**מרים כהן, בת 68**\n"
@@ -63,9 +63,9 @@ JARVIS = {
            "- Last blood test (8 days ago): HbA1c **7.8 %** (lab range 4.0 - 6.0), fasting glucose 142 mg/dL.\n"
            "- Right knee X-ray: cartilage wear confirmed. Results already sent by SMS; she is coming to discuss them."),
 }
-# Étape 12.15 : une page dont le contenu sort de la feuille, ou passe sous un élément posé en position absolue (le pied
-# de page, la capture de la couverture), est refusée. Vu en 12.10d : une ligne de plus poussait la capture sur le pied
-# de page, et rien ne le signalait. Seuls les éléments les plus profonds en faute sont nommés.
+# Step 12.15: a page whose content goes off the sheet, or under an element placed in absolute position (the footer, the cover
+# screenshot), is refused. Seen in 12.10d: one more line pushed the screenshot onto the footer, and nothing reported it. Only
+# the deepest elements at fault are named.
 MESURE = """() => {
   const fautes = [];
   document.querySelectorAll("section.page").forEach((feuille, n) => {
@@ -99,7 +99,7 @@ def sortie(langue: str) -> Path:
 
 
 def debordements(page) -> list[str]:
-    """Pages de la source ouverte dans `page` qui débordent, mesurées comme à l'impression (liste vide = tout tient)."""
+    """Pages of the source opened in `page` that overflow, measured as when printing (empty list = everything fits)."""
     page.emulate_media(media="print")
     return page.evaluate(MESURE)
 
@@ -127,8 +127,8 @@ def _demarrer(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen, str
 
 
 def masquer_demo(page, mention: str = "simulation") -> None:
-    """Sans le bandeau « Mode démo » (les légendes du PDF disent que les données sont fictives)."""
-    # Par script : la politique de sécurité (CSP) de l'application interdit d'injecter du style, et c'est voulu.
+    """Without the "Demo mode" banner (the PDF captions say the data are fictitious)."""
+    # By script: the application's security policy (CSP) forbids injecting style, and that is on purpose.
     page.evaluate("""(mention) => { const b = document.getElementById("banner"); if (b) b.hidden = true;
       document.documentElement.style.setProperty("--bandeau", "0px");
       document.querySelectorAll(".panel p.who").forEach((p) => {  // mention propre à la démo (SMS simulés)
@@ -137,7 +137,7 @@ def masquer_demo(page, mention: str = "simulation") -> None:
 
 
 def _textes(langue: str) -> dict:
-    """Textes de l'interface dans cette langue (le français sert de base, comme dans l'application)."""
+    """Interface texts in this language (French is the base, as in the application)."""
     dossier = RACINE / "app" / "static" / "langues"
     base = json.loads((dossier / "fr.json").read_text(encoding="utf-8"))
     return {**base, **json.loads((dossier / f"{langue}.json").read_text(encoding="utf-8"))}
@@ -158,7 +158,7 @@ def _captures(page, url: str, langue: str) -> None:
     page.wait_for_selector("form.auth")
     page.click("form.auth button[type=submit]")
     page.wait_for_selector("#plist li button")
-    # La langue du compte, comme le médecin la choisit dans les Réglages (elle l'emporte sur celle du navigateur).
+    # The account's language, as the doctor chooses it in the Settings (it wins over the browser's).
     page.evaluate("""(langue) => api("/auth/reglages", { method: "PUT", json: { langue } })""", langue)
     page.reload()
     page.wait_for_selector(f"html[lang={langue}] #plist li button")
@@ -166,10 +166,10 @@ def _captures(page, url: str, langue: str) -> None:
 
     page.locator("#plist li button", has_text=PATIENTE).first.click()
     page.wait_for_selector(historique)
-    page.click("#voir-historique")  # depuis 17.3, les consultations sont sur leur propre page
+    page.click("#voir-historique")  # since 17.3, consultations are on their own page
     page.locator(".clist button", has_text=CONSULTATION).first.click()
     page.wait_for_selector(".paper")
-    # Sans le menu des patients : à gauche en français et en anglais, à droite en hébreu.
+    # Without the patient menu: on the left in French and English, on the right in Hebrew.
     capture("consultation", {"x": 0 if langue == "he" else 270, "y": 60, "width": 1170, "height": 840})
 
     page.locator("#plist li button", has_text=PATIENTE).first.click()
@@ -177,7 +177,7 @@ def _captures(page, url: str, langue: str) -> None:
     page.locator(".clist button", has_text=DOCUMENT).first.click()
     page.wait_for_selector(f"dialog.large >> text={textes['docs.valide_le'].split('{date}')[0].strip()}")
     masquer_demo(page, textes["messages.simulation"])
-    page.locator("dialog.large").screenshot(path=str(dossier / "document.png"))  # la fenêtre du document
+    page.locator("dialog.large").screenshot(path=str(dossier / "document.png"))  # the document window
     page.keyboard.press("Escape")
 
     page.route("**/api/copilot/chat", lambda route: route.fulfill(status=200, content_type="application/json",
@@ -213,7 +213,7 @@ def construire(langues: tuple[str, ...] = LANGUES) -> list[Path]:
                 for langue in langues:
                     contexte = navigateur.new_context(viewport={"width": 1440, "height": 900},
                                                       locale={"he": "he-IL", "en": "en-GB"}[langue],
-                                                      device_scale_factor=2)  # captures nettes une fois imprimées
+                                                      device_scale_factor=2)  # sharp screenshots once printed
                     page = contexte.new_page()
                     page.clock.install(time=datetime.now() + decalage)
                     _captures(page, url, langue)

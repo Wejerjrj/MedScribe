@@ -1,4 +1,4 @@
-"""message de résultats lié au document reçu
+"""results message linked to the received document
 
 Revision ID: b0c1d2e3f4a5
 Revises: a9b0c1d2e3f4

@@ -1,4 +1,4 @@
-"""documents médicaux reçus : lecture par l'IA, relecture et validation par le médecin
+"""received medical documents: reading by the AI, review and validation by the doctor
 
 Revision ID: e7f8a9b0c1d2
 Revises: d6e7f8a9b0c1
@@ -24,7 +24,7 @@ def upgrade() -> None:
     """Upgrade schema."""
     op.add_column('fichiers', sa.Column('statut', sa.String(length=10), nullable=True))
     op.add_column('fichiers', sa.Column('valide_le', sa.DateTime(timezone=True), nullable=True))
-    # JSON chiffré (Fernet) : stocké comme du texte, comme les autres colonnes EncryptedJSON.
+    # Encrypted JSON (Fernet): stored as text, like the other EncryptedJSON columns.
     op.add_column('fichiers', sa.Column('analyse', sa.Text(), nullable=True))
     op.add_column('fichiers', sa.Column('alertes', sa.Text(), nullable=True))
     op.add_column('fichiers', sa.Column('model', sa.String(length=60), nullable=True))

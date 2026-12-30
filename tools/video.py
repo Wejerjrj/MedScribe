@@ -1,20 +1,20 @@
-"""Vidéo de présentation de MedScribe, en hébreu (étape 20.2, puis 21.1 : voix off au lieu des sous-titres).
+"""Presentation video of MedScribe, in Hebrew (step 20.2, then 21.1: voice-over instead of captions).
 
-Pour des employeurs du hi-tech, des médecins du privé et LinkedIn : vert, fond clair, le docteur ירון גיבלי, l'accent
-sur JARVIS et l'enregistrement de la consultation, les PDF. 21.1 (29/10, « en 20 secondes ça t'ennuie déjà ») : ~1 min 45,
-une voix de femme qui vend (Microsoft « Hila », gratuite, sans compte), une accroche dès la première seconde, une idée
-toutes les quelques secondes, des zooms sur l'action, une musique douce sous la voix (composée ici : aucun droit à payer).
+For hi-tech employers, private doctors and LinkedIn: green, light background, the doctor ירון גיבלי, the focus on JARVIS and
+the recording of the consultation, the PDFs. 21.1 (29/10, "after 20 seconds you're already bored"): ~1 min 45, a woman's
+voice that sells (Microsoft "Hila", free, no account), a hook from the first second, one idea every few seconds, zooms on the
+action, soft music under the voice (composed here: no rights to pay).
 
-Un vrai Chrome pilote le VRAI site (cabinet de démo israélien, base jetable, horloge à 10 h) et le filme image par image
-(Chrome envoie chaque image affichée, encodée ensuite en MP4 H.264 par PyAV). La démo n'appelle aucune IA : ses réponses
-sont écrites ici, en hébreu (notes en direct, compte-rendu, réponses de Jarvis), et tout ce qu'elles déclenchent passe
-par les vraies routes (médicament ajouté, rendez-vous, PDF). Le produit n'a rien de spécial pour la vidéo ; ne jamais y
-écrire ni y dire « conforme à la loi » (rien n'est encore validé par un avocat).
+A real Chrome drives the REAL site (Israeli demo practice, throwaway database, clock at 10 am) and films it frame by frame
+(Chrome sends each frame shown, then encoded as MP4 H.264 by PyAV). The demo calls no AI: its answers are written here, in
+Hebrew (live notes, report, Jarvis's answers), and everything they trigger goes through the real routes (drug added,
+appointment, PDF). The product has nothing special for the video; never write or say in it "compliant with the law" (nothing
+is validated by a lawyer yet).
 
-Chaque phrase de la voix est générée AVANT le tournage : sa durée règle la scène filmée (l'action se joue pendant
-qu'elle parle), puis la voix est posée à l'instant exact où la scène a commencé.
+Each sentence of the voice is generated BEFORE filming: its length sets the filmed scene (the action plays while it speaks),
+then the voice is placed at the exact moment the scene started.
 
-    python -m tools.video [sortie.mp4]        (≈ 5 minutes : voix, tournage puis encodage ; Internet pour la voix)
+    python -m tools.video [output.mp4]        (≈ 5 minutes: voice, filming then encoding; Internet for the voice)
 """
 
 import asyncio
@@ -39,18 +39,18 @@ from tools.apercu_ui import HEURE_DEMO, LANCEUR, _navigateur, _port_libre
 RACINE = Path(__file__).resolve().parent.parent
 T = json.loads((RACINE / "app" / "static" / "langues" / "he.json").read_text(encoding="utf-8"))
 LARGEUR, HAUTEUR, IMAGES_PAR_SECONDE = 1600, 900, 30
-# Voix : Hila (he-IL), un peu plus vive et plus haute que d'origine (échantillon « Hila plus énergique » du 29/10).
+# Voice: Hila (he-IL), a little livelier and higher than the original (sample "Hila more energetic" of 29/10).
 VOIX, DEBIT_VOIX, HAUTEUR_VOIX = "he-IL-HilaNeural", "+8%", "+15Hz"
-CACHE_VOIX = Path(tempfile.gettempdir()) / "medscribe_video_voix"  # une phrase inchangée n'est pas redemandée
+CACHE_VOIX = Path(tempfile.gettempdir()) / "medscribe_video_voix"  # an unchanged sentence is not requested again
 TAUX_AUDIO = 44100
-MUSIQUE_VOLUME, MUSIQUE_SOUS_VOIX = 0.16, 0.35  # la musique tombe à 35 % de son volume quand la voix parle
-TRANSITION = 0.6  # secondes pour entrer dans un zoom ou en sortir
+MUSIQUE_VOLUME, MUSIQUE_SOUS_VOIX = 0.16, 0.35  # the music drops to 35 % of its volume when the voice speaks
+TRANSITION = 0.6  # seconds to go into a zoom or out of it
 
-# Ce que dit la voix, scène par scène (clé = `with t.voix("clé")` dans le scénario). Hébreu seulement, marques écrites
-# en hébreu (Hila lit mal l'alphabet latin), au pluriel pour parler aux médecins hommes et femmes. Que du vrai.
+# What the voice says, scene by scene (key = `with t.voix("key")` in the scenario). Hebrew only, brands written in Hebrew
+# (Hila reads the Latin alphabet badly), in the plural to speak to male and female doctors. Only true things.
 NARRATION = {
     "accroche": "עוד ערב שלם של הקלדת תיקים, אחרי יום ארוך במרפאה?",
-    "marque": "מספיק! תכירו את מֶד-סְקְרַייבּ.",  # sans le tiret, Hila dit « מאץ קרייב » ici (vérifié par ivrit.ai)
+    "marque": "מספיק! תכירו את מֶד-סְקְרַייבּ.",  # without the hyphen, Hila says "מאץ קרייב" here (checked with ivrit.ai)
     "equipe": "צוות של סוכני בינה מלאכותית שעובד בשבילכם: מקשיב לביקור, כותב את הסיכום ואת המרשם, ובודק כל תרופה.",
     "matin": "בבוקר, ג'ארוויס, העוזר האישי שלכם, כבר מכיר את היום: מי מגיע, אילו תוצאות חזרו, ועל מה כדאי לדבר.",
     "dossier": "לחיצה אחת, והתיק של המטופלת פתוח. היא מאשרת את ההקלטה, ומתחילים.",
@@ -66,11 +66,11 @@ NARRATION = {
     "fin": "מֶד סְקְרַייבּ. פחות הקלדה, יותר רפואה.",
 }
 MEDECIN = "ירון גיבלי"
-BOITE = "dr.gibli"  # adresse de la messagerie MedScribe du médecin (la démo riche la crée sous un autre nom)
+BOITE = "dr.gibli"  # address of the doctor's MedScribe mailbox (the rich demo creates it under another name)
 VERT = 140  # teinte de app/couleurs.py (« Vert »)
-PATIENTE = ("מרים", "כהן")  # rendez-vous « en cours » à 10 h dans le cabinet de démo (demo_cabinet_il.AGENDA)
+PATIENTE = ("מרים", "כהן")  # appointment "in progress" at 10 am in the demo practice (demo_cabinet_il.AGENDA)
 
-# Démo remplie comme `python -m tools.demo --riche`, à la même horloge que le serveur, puis le médecin de la vidéo.
+# Demo filled like `python -m tools.demo --riche`, with the same clock as the server, then the video's doctor.
 SEMER = """
 import sys
 from datetime import datetime, timedelta
@@ -93,8 +93,8 @@ with SessionLocal() as db:
     db.query(AdresseMessagerie).filter_by(alias=demo_volume.ALIAS).one().alias = sys.argv[4]  # boîte à son nom
     db.commit()
 """
-# Ce que « l'IA » a entendu et rédigé pour la consultation filmée (écrit dans la base : le brouillon est un vrai
-# brouillon, que le médecin valide pour de vrai).
+# What "the AI" heard and wrote for the filmed consultation (written into the database: the draft is a real draft, which the
+# doctor really validates).
 ENRICHIR = """
 import json
 import sys
@@ -149,7 +149,7 @@ CERTIFICAT = ("אישור מחלה\n\nהריני לאשר כי הגב' מרים 
               "בביתה למשך שלושה ימים, מ-{du} עד {au} (כולל), עקב מחלה חריפה.\n\nבברכה,\nד״ר ירון גיבלי\n"
               "רפואת המשפחה")
 
-# Superpositions de la vidéo : bandeau de démo caché, curseur visible, cartes de titre (vert, fond clair).
+# Video overlays: demo banner hidden, cursor visible, title cards (green, light background).
 HABILLAGE = """
 (() => {
   const css = `
@@ -233,7 +233,7 @@ stroke='white' stroke-width='1.6' stroke-linejoin='round'/></svg>"); }
 """
 
 
-# ---------- Serveur de démo ----------
+# ---------- Demo server ----------
 
 def _demarrer(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen, str, dict]:
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{(dossier / 'video.db').as_posix()}", "DEMO_MODE": "true",
@@ -258,7 +258,7 @@ def _demarrer(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen, str
 
 
 class Api:
-    """Appels à l'API avec le jeton du médecin connecté (ce que ferait l'interface, ou Jarvis côté serveur)."""
+    """Calls to the API with the logged-in doctor's token (what the interface would do, or Jarvis on the server side)."""
 
     def __init__(self, url: str):
         self.url, self.jeton = url.rstrip("/"), None
@@ -273,7 +273,7 @@ class Api:
 
 
 def _son(dossier: Path) -> Path:
-    """Faux micro : une voix imitée (bruit modulé comme une parole), pour que le niveau du micro bouge à l'écran."""
+    """Fake microphone: an imitated voice (noise modulated like speech), so that the microphone level moves on screen."""
     import math
     import random
     import struct
@@ -282,7 +282,8 @@ def _son(dossier: Path) -> Path:
     chemin, taux, alea = dossier / "voix.wav", 16000, random.Random(7)
     echantillons = []
     for s in range(240):  # 4 minutes, par syllabes de ~0,25 s
-        # Niveau à l'écran ≈ voix normale (0,3 à 0,6), sous VU_FORT même au sommet d'une syllabe (« éloignez le micro »).
+        # Level on screen ≈ normal voice (0.3 to 0.6), under VU_FORT even at the peak of a syllable ("move the microphone
+        # away").
         volume = 0.0 if alea.random() < 0.18 else alea.uniform(0.12, 0.24)
         for i in range(taux // 4):
             enveloppe = math.sin(math.pi * i / (taux // 4))
@@ -296,7 +297,7 @@ def _son(dossier: Path) -> Path:
     return chemin
 
 
-# ---------- Caméra : chaque image affichée par Chrome ----------
+# ---------- Camera: every frame shown by Chrome ----------
 
 # ---------- Voix off et musique ----------
 
@@ -307,7 +308,8 @@ def _parler(texte: str, chemin: Path) -> None:
 
 
 def synthetiser(lignes: dict[str, str], cache: Path = CACHE_VOIX) -> dict[str, Path]:
-    """Chaque phrase en MP3 ; le nom du fichier vient du texte et de la voix : une phrase inchangée n'est pas redemandée."""
+    """Each sentence as an MP3; the file name comes from the text and the voice: an unchanged sentence is not requested
+    again."""
     cache.mkdir(parents=True, exist_ok=True)
     fichiers = {}
     for cle, texte in lignes.items():
@@ -320,7 +322,7 @@ def synthetiser(lignes: dict[str, str], cache: Path = CACHE_VOIX) -> dict[str, P
 
 
 def lire_audio(chemin: Path) -> np.ndarray:
-    """Le MP3 en échantillons mono flottants à TAUX_AUDIO."""
+    """The MP3 as mono float samples at TAUX_AUDIO."""
     import av
 
     morceaux = []
@@ -333,8 +335,8 @@ def lire_audio(chemin: Path) -> np.ndarray:
 
 
 def musique(duree: float) -> np.ndarray:
-    """Fond musical doux et entraînant, composé ici (aucun droit) : nappe d'accords Do-Sol-Lam-Fa, arpège en croches,
-    battement léger, 100 battements par minute ; entrée et sortie en fondu."""
+    """Soft, upbeat background music, composed here (no rights): pad of C-G-Am-F chords, arpeggio in eighth notes, light
+    beat, 100 beats per minute; fade in and out."""
     n, taux = int(duree * TAUX_AUDIO), TAUX_AUDIO
     son = np.zeros(n, dtype=np.float64)
     temps = 60 / 100
@@ -351,7 +353,7 @@ def musique(duree: float) -> np.ndarray:
     mesure, t0 = 4 * temps, 0.0
     while t0 < duree:
         accord = accords[round(t0 / mesure) % len(accords)]
-        # Nappe : chaque note de l'accord, attaque et relâche lentes.
+        # Pad: each note of the chord, slow attack and release.
         x = np.arange(int((mesure + 0.4) * taux)) / taux
         enveloppe = np.minimum(1, x / 0.35) * np.minimum(1, np.maximum(0, (mesure + 0.4 - x) / 0.5))
         for m in accord[1:]:
@@ -359,13 +361,13 @@ def musique(duree: float) -> np.ndarray:
             poser(t0, 0.05 * enveloppe * (np.sin(2 * np.pi * f * x) + 0.25 * np.sin(4 * np.pi * f * x + 0.3)))
         basse = note(accord[0] - 12)
         poser(t0, 0.12 * enveloppe * np.sin(2 * np.pi * basse * x))
-        # Arpège : croches pincées, une octave au-dessus.
+        # Arpeggio: plucked eighth notes, one octave above.
         x = np.arange(int(0.45 * taux)) / taux
         for k in range(8):
             f = note(accord[1:][[0, 1, 2, 3, 2, 1, 2, 3][k]] + 12)
             pince = np.exp(-x * 9) * np.minimum(1, x / 0.004)
             poser(t0 + k * temps / 2, 0.075 * pince * (np.sin(2 * np.pi * f * x) + 0.3 * np.sin(6 * np.pi * f * x)))
-        # Battement : grosse caisse douce sur 1 et 3, souffle léger entre les temps.
+        # Beat: soft bass drum on 1 and 3, light breath between the beats.
         x = np.arange(int(0.25 * taux)) / taux
         for k in (0, 2):
             phase = 2 * np.pi * np.cumsum(50 + 90 * np.exp(-x * 30)) / taux
@@ -383,7 +385,7 @@ def musique(duree: float) -> np.ndarray:
 
 
 def mixer(duree: float, voix: list[tuple[float, np.ndarray]], fond: np.ndarray) -> np.ndarray:
-    """La piste finale : chaque phrase à son instant, la musique baisse sous la voix (avec un glissé de 0,3 s)."""
+    """The final track: each sentence at its moment, the music drops under the voice (with a 0.3 s glide)."""
     n = int(duree * TAUX_AUDIO)
     parole, gain = np.zeros(n, dtype=np.float64), np.ones(n, dtype=np.float64)
     for debut, son in voix:
@@ -396,7 +398,7 @@ def mixer(duree: float, voix: list[tuple[float, np.ndarray]], fond: np.ndarray) 
     glisse = int(0.3 * TAUX_AUDIO)
     noyau = np.ones(glisse) / glisse
     lisse = np.convolve(np.pad(gain, glisse, mode="edge"), noyau, mode="same")[glisse:glisse + n]
-    gain = np.minimum(gain, lisse)  # baisse juste avant la voix, remonte juste après
+    gain = np.minimum(gain, lisse)  # drops just before the voice, rises just after
     piste = parole + np.pad(fond, (0, max(0, n - len(fond))))[:n] * gain
     crete = np.abs(piste).max() if n else 0
     if crete > 0.98:
@@ -405,19 +407,19 @@ def mixer(duree: float, voix: list[tuple[float, np.ndarray]], fond: np.ndarray) 
 
 
 def placer(repliques: list[tuple[float, str]], decalage: float, debut: float) -> list[tuple[float, str]]:
-    """Heure murale de début de chaque phrase → seconde de la vidéo (horloge des images de Chrome, `decalage` près)."""
+    """Wall-clock start time of each sentence → second of the video (Chrome's frame clock, up to `decalage`)."""
     return [(round(mur - decalage - debut, 6), cle) for mur, cle in repliques]
 
 
 def cadrage(t: float, zooms: list[tuple[float, float, tuple[float, float, float, float], float]]) -> tuple:
-    """Partie de l'écran montée à l'instant `t` : (x0, y0, x1, y1). Un zoom (début, fin, cible x/y/l/h, facteur) se
-    resserre sur sa cible en TRANSITION secondes à partir du début, et s'en écarte pendant TRANSITION après la fin."""
+    """Part of the screen shown at time `t`: (x0, y0, x1, y1). A zoom (start, end, target x/y/w/h, factor) closes in on
+    its target in TRANSITION seconds from the start, and moves away from it during TRANSITION after the end."""
     plein = (0, 0, LARGEUR, HAUTEUR)
     for debut, fin, (x, y, w, h), facteur in zooms:
         if not debut <= t < fin + TRANSITION:
             continue
         p = min(1.0, (t - debut) / TRANSITION) if t < fin else max(0.0, 1 - (t - fin) / TRANSITION)
-        p = p * p * (3 - 2 * p)  # départ et arrivée en douceur
+        p = p * p * (3 - 2 * p)  # smooth start and arrival
         lw, lh = LARGEUR / facteur, HAUTEUR / facteur
         cx = min(max(x + w / 2, lw / 2), LARGEUR - lw / 2)
         cy = min(max(y + h / 2, lh / 2), HAUTEUR - lh / 2)
@@ -438,22 +440,22 @@ class Camera:
         chemin = self.dossier / f"{len(self.images):06d}.jpg"
         chemin.write_bytes(base64.b64decode(ev["data"]))
         self.images.append((ev["metadata"]["timestamp"], chemin))
-        self.ecarts.append(time.time() - ev["metadata"]["timestamp"])  # reçue après sa date, jamais avant
-        with contextlib.suppress(Exception):  # page fermée pendant l'accusé de réception
+        self.ecarts.append(time.time() - ev["metadata"]["timestamp"])  # received after its date, never before
+        with contextlib.suppress(Exception):  # page closed during the acknowledgement
             self.cdp.send("Page.screencastFrameAck", {"sessionId": ev["sessionId"]})
 
     def arreter(self) -> None:
         self.cdp.send("Page.stopScreencast")
 
     def decalage(self) -> float:
-        """Écart entre l'horloge de Python et celle des images : le plus petit retard de réception observé."""
+        """Gap between Python's clock and the frames' clock: the smallest reception delay observed."""
         return min(self.ecarts) if self.ecarts else 0.0
 
 
 def encoder(images: list[tuple[float, Path]], sortie: Path, fin: float | None = None, zooms=(), audio=None) -> float:
-    """MP4 H.264 à images par seconde fixes : chaque instant montre la dernière image reçue de Chrome, recadrée selon
-    les zooms (secondes de la vidéo), jusqu'à `fin` (horloge des images ; Chrome n'envoie rien sur un écran immobile) ;
-    `audio` : fonction (durée) → piste mono à TAUX_AUDIO, encodée en AAC."""
+    """MP4 H.264 at a fixed frame rate: each moment shows the last frame received from Chrome, cropped according to the
+    zooms (seconds of the video), until `fin` (frame clock; Chrome sends nothing on a still screen); `audio`: function
+    (duration) → mono track at TAUX_AUDIO, encoded as AAC."""
     import av
     from PIL import Image
 
@@ -514,10 +516,10 @@ class Tournage:
         self.page, self.url, self.api, self.env = page, url, api, env
         self.jarvis_route, self.consultation, self.paquets, self.enrichies = None, None, 0, set()
         self.durees = durees or {}  # secondes de chaque phrase de la voix
-        self.repliques, self.zooms, self.retards = [], [], []  # (heure, clé) ; (début, fin, cible, facteur) ; (clé, s)
+        self.repliques, self.zooms, self.retards = [], [], []  # (time, key); (start, end, target, factor); (key, s)
         self._zoom = None
 
-    # Voix : la scène dure au moins le temps de sa phrase (l'action se joue pendant qu'elle parle).
+    # Voice: the scene lasts at least as long as its sentence (the action plays while it speaks).
     @contextlib.contextmanager
     def voix(self, cle: str, respiration: float = 0.25):
         debut = time.time()
@@ -526,10 +528,10 @@ class Tournage:
         reste = debut + self.durees.get(cle, 0) + respiration - time.time()
         if reste > 0:
             self.pause(int(reste * 1000))
-        elif reste < -1.5:  # l'action a duré bien plus longtemps que la phrase : un blanc dans la voix
+        elif reste < -1.5:  # the action lasted much longer than the sentence: a gap in the voice
             self.retards.append((cle, round(-reste, 1)))
 
-    # Zoom de montage (fait à l'encodage) : se resserre sur `cible` jusqu'au zoom suivant ou à `zoom(None)`.
+    # Editing zoom (done at encoding time): closes in on `cible` until the next zoom or `zoom(None)`.
     def zoom(self, cible, facteur: float = 1.6) -> None:
         maintenant = time.time()
         if self._zoom:
@@ -539,7 +541,7 @@ class Tournage:
             b = cible.bounding_box()
             self._zoom = (maintenant, (b["x"], b["y"], b["width"], b["height"]), facteur)
 
-    # Gestes visibles : le curseur se déplace, clique, tape comme une personne (vite : pas de temps mort).
+    # Visible actions: the cursor moves, clicks, types like a person (fast: no dead time).
     def pause(self, ms: int) -> None:
         self.page.wait_for_timeout(ms)
 
@@ -571,7 +573,7 @@ class Tournage:
             self.page.mouse.wheel(0, pixels / pas)
             self.pause(90)
 
-    # Réseau : réponses de « l'IA » écrites à l'avance.
+    # Network: answers of "the AI" written in advance.
     def brancher(self) -> None:
         p = self.page
         p.route("**/static/js/enregistrement.js*", self._paquets_plus_courts)
@@ -584,7 +586,7 @@ class Tournage:
         p.on("dialog", lambda d: d.accept())
 
     def _paquets_plus_courts(self, route) -> None:
-        # Un paquet de son toutes les 4 s au lieu de 30 s : les notes arrivent pendant la courte scène filmée.
+        # One audio chunk every 4 s instead of 30 s: the notes arrive during the short filmed scene.
         r = route.fetch()
         route.fulfill(response=r, body=r.text().replace("const PAQUET_MS = 30000;", "const PAQUET_MS = 4000;"))
 
@@ -609,7 +611,7 @@ class Tournage:
             route.fallback()
             return
         c = self.api.appel("GET", f"/consultations/{cid}")
-        if c["status"] == "draft":  # « l'IA » a fini : ce qu'elle a entendu et rédigé entre dans la base
+        if c["status"] == "draft":  # "the AI" has finished: what it heard and wrote goes into the database
             subprocess.run([sys.executable, "-c", ENRICHIR, str(cid)], cwd=RACINE, env=self.env, check=True,
                            input=json.dumps({"transcription": TRANSCRIPTION, **BROUILLON}), text=True,
                            encoding="utf-8", capture_output=True)
@@ -618,14 +620,14 @@ class Tournage:
         route.fulfill(json=c)
 
     def _jarvis(self, route) -> None:
-        self.jarvis_route = route  # la réponse part plus tard (l'agent « réfléchit » un instant à l'écran)
+        self.jarvis_route = route  # the answer goes out later (the agent "thinks" for a moment on screen)
 
     def _zikaron(self, route) -> None:
         self.jarvis_route = route
 
     def agent(self, champ: str, envoyer: str, question: str, reponse, reflexion: int, lecture: int) -> None:
-        """Question tapée à un agent (Jarvis, Zikaron) ; `reponse` : dict renvoyé tel quel, ou fonction appelée au
-        moment de répondre (actions réelles d'abord)."""
+        """Question typed to an agent (Jarvis, Zikaron); `reponse`: dict returned as it is, or function called at the
+        moment of answering (real actions first)."""
         self.taper(self.page.locator(champ), question, 18)
         self.jarvis_route = None
         self.cliquer(self.page.locator(envoyer), 80)
@@ -648,7 +650,7 @@ class Tournage:
 
 
 HEURES_DITES = {9: "בתשע", 10: "בעשר", 11: "באחת עשרה"}
-# Les agents du produit (icône, nom, rôle, classe) ; seulement ce qu'ils font vraiment.
+# The product's agents (icon, name, role, class); only what they really do.
 AGENTS = [
     ("🎧", "סוכן ההאזנה", "מקשיב לביקור ורושם בזמן אמת את מה שחשוב", ""),
     ("✍️", "סוכן הכתיבה", "מנסח סיכום ומרשם, ובודק כל משפט מול מה שנאמר", ""),
@@ -660,8 +662,8 @@ AGENTS = [
 
 
 def _creneau_libre(api: Api, jour) -> datetime:
-    """Premier début (9 h, 10 h ou 11 h) sans rendez-vous qui chevauche ses 20 minutes, à partir de `jour` (ni vendredi
-    ni samedi)."""
+    """First start (9 am, 10 am or 11 am) with no appointment overlapping its 20 minutes, from `jour` (neither Friday nor
+    Saturday)."""
     for _ in range(14):
         if jour.weekday() not in (4, 5):
             pris = [(datetime.fromisoformat(r["debut"]), datetime.fromisoformat(r["fin"]))
@@ -678,7 +680,7 @@ ACCROCHE = "<div><div class='choc'>עוד ערב שלם של הקלדת תיקי
 
 
 def connexion(t: Tournage) -> None:
-    """Hors caméra : la vidéo s'ouvre directement sur l'accroche, puis sur le produit déjà connecté."""
+    """Off camera: the video opens directly on the hook, then on the product already logged in."""
     p = t.page
     p.goto(t.url)
     p.wait_for_selector("input[type=password]")
@@ -693,8 +695,8 @@ def scenario(t: Tournage) -> None:
     aujourd_hui = datetime.now().astimezone().date()
     fab = p.locator(".jarvis-fab")
 
-    # 1. Accroche : la question qui fait mal, la marque, l'équipe d'agents (ceux qui existent vraiment : app/notes.py,
-    # app/llm/*, app/zikaron.py), JARVIS en dernier.
+    # 1. Hook: the painful question, the brand, the team of agents (those that really exist: app/notes.py, app/llm/*,
+    #    app/zikaron.py), JARVIS last.
     with t.voix("accroche"):
         t.carte(ACCROCHE)
     with t.voix("marque", 0.1):
@@ -705,10 +707,10 @@ def scenario(t: Tournage) -> None:
                           "</div>" for icone, nom, role, classe in AGENTS) + "</div></div>")
     t.carte(None, 350)
 
-    # 2. Le matin : JARVIS connaît déjà la journée
+    # 2. The morning: JARVIS already knows the day
     jour = aujourd_hui.isoformat()
     nb_rdv = len(api.appel("GET", f"/rdv?debut={jour}&fin={jour}"))
-    restants = len(api.appel("GET", "/rdv/prochains")["rendez_vous"])  # le nombre affiché par l'accueil
+    restants = len(api.appel("GET", "/rdv/prochains")["rendez_vous"])  # the number shown by the home screen
     en_ligne = api.appel("GET", "/rdv/nouveaux")["nombre"]
     with t.voix("matin"):
         t.cliquer(fab, 500)
@@ -722,25 +724,25 @@ def scenario(t: Tournage) -> None:
     t.zoom(None)
     t.cliquer(fab, 350)
 
-    # 3. La patiente du rendez-vous en cours : son dossier, son accord, l'enregistrement démarre
+    # 3. The patient of the current appointment: her record, her consent, the recording starts
     with t.voix("dossier"):
         t.cliquer(p.locator(".frise-item.actif button", has_text=T["accueil.demarrer"]).first, 900)
         p.wait_for_selector("#consent")
         t.taper(p.locator("#consent"), "מרים כהן", 35)
         t.cliquer(p.get_by_role("button", name=T["enreg.demarrer"], exact=True), 300)
 
-    # 4. L'écoute en direct (le cœur du produit) : les notes arrivent, chacune avec sa citation
+    # 4. Live listening (the heart of the product): the notes arrive, each with its quote
     with t.voix("ecoute"):
         notes = p.locator("section.notes-direct")
         notes.scroll_into_view_if_needed()
-        # Attentes par sélecteur : `wait_for_function` évalue du texte, ce que la CSP du site interdit (pas d'eval).
+        # Waits by selector: `wait_for_function` evaluates text, which the site's CSP forbids (no eval).
         p.wait_for_selector("section.notes-direct li", timeout=60000)
         t.zoom(notes, 1.4)
         p.locator("section.notes-direct li").nth(len(NOTES) - 1).wait_for(timeout=30000)
         t.cliquer(p.locator("section.notes-direct summary").nth(2), 900)
     t.zoom(None)
 
-    # 5. Fin de la visite : compte-rendu et ordonnance rédigés
+    # 5. End of the visit: report and prescription written
     with t.voix("redaction"):
         terminer = p.get_by_role("button", name=T["enreg.terminer"], exact=True, disabled=False)
         terminer.wait_for(timeout=30000)
@@ -749,7 +751,7 @@ def scenario(t: Tournage) -> None:
         t.pause(500)
         t.defiler(420)
 
-    # 6. JARVIS protège : l'allergie à la pénicilline
+    # 6. JARVIS protects: the penicillin allergy
     patiente = next(x for x in api.appel("GET", "/patients?q=" + urllib.request.quote(PATIENTE[1]) + "&limit=50")
                     if x["prenom"] == PATIENTE[0])
     pid, cid = patiente["id"], t.consultation
@@ -762,7 +764,7 @@ def scenario(t: Tournage) -> None:
                      "אם יידרש אנטיביוטיקה, אפשר לשקול Azenil (אזיתרומיצין)."}, lecture=2200)
     t.zoom(None)
 
-    # 7. JARVIS agit : médicament ajouté, certificat rédigé, rendez-vous fixé (par les vraies routes)
+    # 7. JARVIS acts: drug added, certificate written, appointment set (through the real routes)
     def ajouter_strepsils():
         c = api.appel("GET", f"/consultations/{cid}")
         medicament = {"nom": "Strepsils", "posologie": "טבלית מציצה כל 3 שעות לפי הצורך"}
@@ -773,9 +775,9 @@ def scenario(t: Tournage) -> None:
                 "actions": [{"action": "ajouter_medicament", "payload": {"patient_id": pid, **medicament}}]}
     du, au = aujourd_hui, aujourd_hui + timedelta(days=2)
     certificat = CERTIFICAT.format(du=du.strftime("%d/%m/%Y"), au=au.strftime("%d/%m/%Y"))
-    # L'agenda de la démo est plein : le premier créneau libre de 20 min (dans une semaine, le matin), choisi avant la
-    # question pour que la demande et la réponse de Jarvis disent la même heure. Heure du PC (Israël) CE jour-là : le
-    # décalage suit l'heure d'été ou d'hiver du rendez-vous.
+    # The demo calendar is full: the first free 20-minute slot (in a week, in the morning), chosen before the question so
+    # that Jarvis's request and answer give the same time. Time of the PC (Israel) ON that day: the offset follows the summer
+    # or winter time of the appointment.
     rdv_debut = _creneau_libre(api, aujourd_hui + timedelta(days=7))
 
     def fixer_rdv():
@@ -798,7 +800,7 @@ def scenario(t: Tournage) -> None:
         t.jarvis(f"תקבע לה ביקורת {quand} {HEURES_DITES[rdv_debut.hour]} בבוקר", fixer_rdv, reflexion=350,
                  lecture=700)
 
-    # 8. Validation par le médecin, puis les PDF
+    # 8. Validation by the doctor, then the PDFs
     with t.voix("pdf"):
         t.cliquer(fab, 250)
         t.cliquer(p.get_by_role("button", name=T["consult.valider"]), 900)
@@ -809,7 +811,7 @@ def scenario(t: Tournage) -> None:
                                                                       "patient_id": pid}, brut=True), "אישור מחלה")],
                        3800)
 
-    # 9. Et aussi : l'agenda, la page de rendez-vous en ligne
+    # 9. And also: the calendar, the online booking page
     lien = api.appel("GET", "/prise-rdv")
     reglages = {k: v for k, v in lien.items() if k not in ("lien", "url")}
     lien = api.appel("PUT", "/prise-rdv", {**reglages, "active": True, "horizon_jours": 30})["lien"]
@@ -818,10 +820,10 @@ def scenario(t: Tournage) -> None:
         t.pause(2300)
         p.goto(t.url.rstrip("/") + "/rdv/" + lien)
         p.wait_for_selector("button.creneau", timeout=20000)
-        t.cliquer(p.locator("button.cal-jour.libre").nth(1), 700)  # le jour suivant : plus de créneaux
+        t.cliquer(p.locator("button.cal-jour.libre").nth(1), 700)  # the next day: no more slots
         t.cliquer(p.locator("button.creneau").nth(1), 600)
 
-    # 10. Sécurité puis fin. Seulement ce qui est vrai (rien n'est encore validé par un avocat).
+    # 10. Security then the end. Only what is true (nothing is validated by a lawyer yet).
     with t.voix("securite"):
         t.carte("<div><div class='titre'>אבטחת מידע בכל שכבה</div><div class='points'>"
                 "<span>הצפנה של כל נתוני הבריאות</span><span>אימות דו-שלבי</span>"
@@ -856,12 +858,12 @@ def main(args: list[str]) -> int:
                 t = Tournage(page, url, Api(url), env, durees)
                 t.brancher()
                 connexion(t)
-                t.carte(ACCROCHE, 700)  # la première image de la vidéo est déjà l'accroche
+                t.carte(ACCROCHE, 700)  # the first frame of the video is already the hook
                 camera = Camera(page, images)
                 try:
                     scenario(t)
                     fin = time.time()
-                except Exception:  # l'écran au moment de l'échec, pour corriger le sélecteur sans tout refaire
+                except Exception:  # the screen at the moment of the failure, to fix the selector without redoing everything
                     page.screenshot(path=str(sortie.with_suffix(".echec.png")))
                     raise
                 finally:
@@ -875,7 +877,7 @@ def main(args: list[str]) -> int:
         finally:
             serveur.kill()
     print(f"Vidéo : {sortie} ({duree:.0f} s, {LARGEUR}x{HAUTEUR}, {sortie.stat().st_size / 1e6:.1f} Mo)")
-    for cle, retard in t.retards:  # blanc dans la voix : l'action de cette scène est à raccourcir
+    for cle, retard in t.retards:  # gap in the voice: this scene's action must be shortened
         print(f"  scène « {cle} » : l'action a duré {retard} s de plus que la phrase")
     return 0
 

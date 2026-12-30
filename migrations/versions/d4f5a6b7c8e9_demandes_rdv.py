@@ -1,4 +1,4 @@
-"""réservation sur la page publique : demandes tenues par un code, rendez-vous « pris en ligne » (16.7c)
+"""booking on the public page: requests held by a code, appointments "booked online" (16.7c)
 
 Revision ID: d4f5a6b7c8e9
 Revises: c3e4a5b6d7f8
@@ -22,8 +22,8 @@ def upgrade() -> None:
     """Upgrade schema."""
     with op.batch_alter_table('rendez_vous') as lot:
         lot.add_column(sa.Column('source', sa.String(length=10), nullable=True))
-        lot.add_column(sa.Column('contact_telephone', sa.Text(), nullable=True))  # chiffré (Fernet)
-        lot.add_column(sa.Column('contact_email', sa.Text(), nullable=True))  # chiffré (Fernet)
+        lot.add_column(sa.Column('contact_telephone', sa.Text(), nullable=True))  # encrypted (Fernet)
+        lot.add_column(sa.Column('contact_email', sa.Text(), nullable=True))  # encrypted (Fernet)
         lot.add_column(sa.Column('annulation_empreinte', sa.String(length=64), nullable=True))
         lot.create_unique_constraint('uq_rendez_vous_annulation_empreinte', ['annulation_empreinte'])
     op.create_table(
@@ -34,11 +34,11 @@ def upgrade() -> None:
         sa.Column('code_empreinte', sa.String(length=64), nullable=False),
         sa.Column('debut', sa.DateTime(timezone=True), nullable=False),
         sa.Column('duree_minutes', sa.Integer(), nullable=False),
-        sa.Column('prenom', sa.Text(), nullable=False),  # chiffré
-        sa.Column('nom', sa.Text(), nullable=False),  # chiffré
-        sa.Column('telephone', sa.Text(), nullable=False),  # chiffré
+        sa.Column('prenom', sa.Text(), nullable=False),  # encrypted
+        sa.Column('nom', sa.Text(), nullable=False),  # encrypted
+        sa.Column('telephone', sa.Text(), nullable=False),  # encrypted
         sa.Column('telephone_empreinte', sa.String(length=64), nullable=False),
-        sa.Column('email', sa.Text(), nullable=True),  # chiffré
+        sa.Column('email', sa.Text(), nullable=True),  # encrypted
         sa.Column('canal', sa.String(length=6), nullable=False),
         sa.Column('langue', sa.String(length=5), nullable=False),
         sa.Column('essais', sa.Integer(), server_default='0', nullable=False),

@@ -1,4 +1,4 @@
-"""écran Messagerie : réponse du médecin, pièce versée aux documents reçus (étape 16.5d)
+"""Mailbox screen: the doctor's reply, attachment filed in the received documents (step 16.5d)
 
 Revision ID: e6f7a8b9c0d1
 Revises: d5e6f7a8b9c0
@@ -21,7 +21,7 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     with op.batch_alter_table('courriels') as lot:
-        lot.add_column(sa.Column('destinataire', sa.Text(), nullable=True))  # chiffré (Fernet)
+        lot.add_column(sa.Column('destinataire', sa.Text(), nullable=True))  # encrypted (Fernet)
         lot.add_column(sa.Column('envoi', sa.String(length=10), nullable=True))
         lot.add_column(sa.Column('reponse_a_id', sa.Integer(), nullable=True))
         lot.create_foreign_key('fk_courriels_reponse_a', 'courriels', ['reponse_a_id'], ['id'], ondelete='SET NULL')

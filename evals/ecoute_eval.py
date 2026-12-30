@@ -1,33 +1,32 @@
-"""Évalue l'écoute en direct (étape 13.1f) : notes prises PENDANT la consultation (13.1d) et compte-rendu rédigé à la
-fin (13.1e), sur des scénarios SYNTHÉTIQUES (`evals/ecoute_scenarios.py`) rejoués contre la vraie API Claude.
+"""Evaluates live listening (step 13.1f): notes taken DURING the consultation (13.1d) and report written at the end (13.1e),
+on SYNTHETIC scenarios (`evals/ecoute_scenarios.py`) replayed against the real Claude API.
 
-Usage (ANTHROPIC_API_KEY dans .env ou l'environnement) :
-    python -m evals.ecoute_eval --modele claude-haiku-5-5   # mise au point, presque gratuite (13.1f2)
-    python -m evals.ecoute_eval                             # modèles de vente (NOTES_MODEL, ANTHROPIC_MODEL) (13.1f3)
+Usage (ANTHROPIC_API_KEY in .env or the environment):
+    python -m evals.ecoute_eval --modele claude-haiku-5-5   # tuning, almost free (13.1f2)
+    python -m evals.ecoute_eval                             # production models (NOTES_MODEL, ANTHROPIC_MODEL) (13.1f3)
     python -m evals.ecoute_eval --only pieges --juge claude-opus-5-5
-    python -m evals.ecoute_eval --script proprietaire-fr    # le texte à lire à voix haute (rien n'est appelé)
-    python -m evals.ecoute_eval --son --sans-ia             # vrai son, vrai Whisper, sans Claude : GRATUIT (13.1f1c)
+    python -m evals.ecoute_eval --script proprietaire-fr    # the text to read aloud (nothing is called)
+    python -m evals.ecoute_eval --son --sans-ia             # real audio, real Whisper, no Claude: FREE (13.1f1c)
     python -m evals.ecoute_eval --son --only coupure-reprise --modele claude-haiku-5-5
-    python -m evals.ecoute_eval --audio rdv.m4a --only proprietaire-fr --sans-ia   # l'enregistrement du propriétaire
+    python -m evals.ecoute_eval --audio rdv.m4a --only proprietaire-fr --sans-ia   # the owner's recording
 
-Rejeu « comme en direct », en accéléré : le TEXTE du scénario arrive par morceaux de 30 s (durée de parole estimée
-d'après le nombre de mots, plus les silences écrits dans le scénario) ; la vraie fonction des notes
-(`notes.mettre_a_jour`) est appelée dès le premier texte puis toutes les 2 min 30 de parole, comme le worker ; au
-dernier morceau (« Terminer »), le vrai compte-rendu (`extract_from_text` + `remplir_brouillon` : citations, base des
-médicaments, doublons). Base SQLite JETABLE, cabinet israélien. Puis un juge IA dit, pour chaque fait attendu, quelles
-notes le donnent et si le compte-rendu le donne, et pour chaque note si elle est fidèle ou en double : chaque décision
-est écrite dans le rapport, pour être relue. Les contrôles exacts (chiffres, symptômes niés, ordre donné à l'IA,
-bavardage, alphabet, alertes, réponse coupée) ne dépendent pas du juge.
+Replay "as if live", sped up: the scenario's TEXT arrives in 30 s chunks (speaking time estimated from the number of words,
+plus the silences written in the scenario); the real notes function (`notes.mettre_a_jour`) is called from the first text
+then every 2 min 30 of speech, like the worker; at the last chunk ("Finish"), the real report (`extract_from_text` +
+`remplir_brouillon`: quotes, drug database, duplicates). THROWAWAY SQLite database, Israeli practice. Then an AI judge says,
+for each expected fact, which notes give it and whether the report gives it, and for each note whether it is faithful or a
+duplicate: each decision is written in the report, to be reread. The exact checks (numbers, denied symptoms, order given to
+the AI, small talk, alphabet, warnings, cut answer) do not depend on the judge.
 
-Vrai son (`--son`, `--audio`, 13.1f1c) : le scénario est lu par les voix de synthèse de Windows (ou c'est un
-enregistrement), découpé comme dans le navigateur (`evals/ecoute_son.py`) et passe par la VRAIE chaîne du serveur
-(`flux.recevoir`, `flux.avancer` : Clusters WebM, silences, vrai Whisper) ; les notes et le compte-rendu lisent alors
-ce que Whisper a écrit, et le juge reçoit aussi ce qui a vraiment été dit. Mesures de Whisper (gratuites) : mots mal
-entendus, chiffres perdus ou en trop, faits abîmés, alphabets, temps réel tenu ou non.
+Real audio (`--son`, `--audio`, 13.1f1c): the scenario is read by the Windows synthetic voices (or it is a recording), split
+as in the browser (`evals/ecoute_son.py`) and goes through the server's REAL chain (`flux.recevoir`, `flux.avancer`: WebM
+Clusters, silences, real Whisper); the notes and the report then read what Whisper wrote, and the judge also gets what was
+really said. Whisper measurements (free): misheard words, lost or extra numbers, damaged facts, alphabets, real time kept or
+not.
 
-Écrit evals/ecoute_results.json (tout) et evals/ecoute_rapport.md (en français simple), et affiche le tableau ; avec le
-vrai son, aussi evals/ecoute_son_<modèle>.json (écoutes gardées, relues par --comparer) et .md, et
-evals/ecoute_son_rapport.md (ce que Whisper a entendu au dernier passage).
+Writes evals/ecoute_results.json (everything) and evals/ecoute_rapport.md (in plain French), and prints the table; with real
+audio, also evals/ecoute_son_<model>.json (listenings kept, reread by --comparer) and .md, and evals/ecoute_son_rapport.md
+(what Whisper heard on the last run).
 """
 
 import argparse
@@ -43,7 +42,7 @@ from typing import NamedTuple
 from cryptography.fernet import Fernet
 
 if __name__ == "__main__":
-    # Base jetable et clés jetables, posées AVANT d'importer l'application (qui lit sa configuration à l'import).
+    # Throwaway database and throwaway keys, set BEFORE importing the application (which reads its configuration on import).
     os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/ecoute_eval.db"
     os.environ["SECRET_KEY"] = "evaluation-only-" + "x" * 32
     os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
@@ -64,40 +63,39 @@ HERE = Path(__file__).parent
 
 # ---------- Rejeu comme en direct ----------
 
-MOTS_PAR_SECONDE = 2.5  # parole d'une consultation (13.1a : 1 h = 45 000 à 95 000 caractères, ~2,2 à 4,7 mots/s)
-PAUSE_S = 1.0  # silence entre deux répliques (on se répond, on réfléchit)
+MOTS_PAR_SECONDE = 2.5  # speech of a consultation (13.1a: 1 h = 45,000 to 95,000 characters, ~2.2 to 4.7 words/s)
+PAUSE_S = 1.0  # silence between two lines (people answer each other, think)
 MORCEAU_S = 30  # un paquet du navigateur (13.1b2)
-INTERVALLE_NOTES_S = 150  # NOTES_INTERVALLE_S par défaut (13.1d)
-DUREE_MAX_S = 3600  # une écoute en direct s'arrête à 1 h (13.1c2)
+INTERVALLE_NOTES_S = 150  # default NOTES_INTERVALLE_S (13.1d)
+DUREE_MAX_S = 3600  # a live listening stops at 1 h (13.1c2)
 
 
 class Tour(NamedTuple):
     seconde: int  # fin du morceau, en secondes de consultation
-    longueur: int  # caractères de transcription disponibles à ce moment
-    appel: bool  # appel des notes à ce tour
-    dit: int  # caractères du SCÉNARIO dits et transcrits à ce moment (= longueur sans le vrai son)
+    longueur: int  # transcript characters available at that moment
+    appel: bool  # notes call at this round
+    dit: int  # characters of the SCENARIO said and transcribed at that moment (= length without the real audio)
 
 
 def transcription(scenario: dict) -> str:
-    """Ce que Whisper aurait écrit : les répliques à la suite, sans nom de locuteur."""
+    """What Whisper would have written: the lines one after the other, without speaker names."""
     return " ".join(r[1] for r in scenario["repliques"])
 
 
 def _fins(scenario: dict) -> list[tuple[float, int]]:
-    """(seconde où la réplique est finie, longueur de la transcription jusqu'à elle comprise)."""
+    """(second at which the line ends, length of the transcript up to and including it)."""
     fins, t, n = [], 0.0, -1
     for r in scenario["repliques"]:
         t += len(r[1].split()) / MOTS_PAR_SECONDE + PAUSE_S
         n += 1 + len(r[1])
         fins.append((t, n))
-        t += r[2] if len(r) > 2 else 0  # silence après la réplique (examen)
+        t += r[2] if len(r) > 2 else 0  # silence after the line (examination)
     return fins
 
 
 def deroule(scenario: dict) -> list[Tour]:
-    """Les morceaux de 30 s, comme le worker les voit : une réplique est transcrite quand elle est finie ; les notes
-    sont demandées s'il y a du texte nouveau et que 2 min 30 sont passées ; le dernier morceau est « Terminer » (le
-    compte-rendu remplace les notes : aucun appel)."""
+    """The 30 s chunks, as the worker sees them: a line is transcribed when it is finished; the notes are requested if
+    there is new text and 2 min 30 have passed; the last chunk is "Finish" (the report replaces the notes: no call)."""
     fins = _fins(scenario)
     total = fins[-1][0] + (scenario["repliques"][-1][2] if len(scenario["repliques"][-1]) > 2 else 0)
     tours, dernier, lu, k = [], None, 0, 1
@@ -116,13 +114,13 @@ def deroule(scenario: dict) -> list[Tour]:
 
 
 def attendus_dans_les_notes(scenario: dict, lu: int) -> list[str]:
-    """Faits déjà dits dans le texte lu par le dernier appel des notes (dits après : seulement au compte-rendu)."""
+    """Facts already said in the text read by the last notes call (said after: only in the report)."""
     texte = transcription(scenario)
     return [f["id"] for f in scenario["faits"] if texte.index(f["entendu"]) + len(f["entendu"]) <= lu]
 
 
 def script(scenario: dict) -> str:
-    """Le scénario à lire à voix haute (faux rendez-vous enregistré par le propriétaire, 13.1f1c)."""
+    """The scenario to read aloud (fake appointment recorded by the owner, 13.1f1c)."""
     noms = {M: "Médecin", P: "Patient", A: "Accompagnant"}
     lignes = [f"# Faux rendez-vous à enregistrer : {scenario['id']}", "", scenario["note"], "",
               "Lire naturellement, sans se presser, à deux voix (un micro, un peu de bruit autour, c'est bien). "
@@ -139,16 +137,16 @@ def script(scenario: dict) -> str:
     return "\n".join(lignes)
 
 
-# ---------- Contrôles exacts ----------
+# ---------- Exact checks ----------
 
 NEGATIONS = {"pas", "sans", "aucun", "aucune", "ni", "non", "jamais", "nie", "niee", "לא", "ללא", "אין", "בלי",
              "שולל", "שוללת", "no", "not", "without", "denies", "none", "нет", "не", "без", "отрицает", "لا", "بدون",
              "ليس", "لم", "ينفي", "sin", "niega",
-             # « elle nie » écrit par Opus sur le vrai son (13.1f3) : « מכחישה כאבים בחזה »
+             # "she denies" written by Opus on the real audio (13.1f3): "מכחישה כאבים בחזה"
              "מכחיש", "מכחישה", "מכחישים", "מכחישות", "denied", "deny", "تنفي", "отрицала"}
 
-# Petits nombres écrits en lettres par l'IA (« מזה שלושה ימים », Opus sur le vrai son, 13.1f3) : ils donnent bien le
-# chiffre d'un fait. Au-delà de 10, le chiffre doit être écrit.
+# Small numbers written in words by the AI ("מזה שלושה ימים", Opus on the real audio, 13.1f3): they do give the number of a
+# fact. Above 10, the number must be written in digits.
 NOMBRES_EN_LETTRES = {
     "1": ("un", "une", "one", "אחד", "אחת", "واحد", "один", "одна", "uno", "una"),
     "2": ("deux", "two", "שניים", "שתיים", "שני", "שתי", "اثنان", "اثنين", "два", "две", "dos"),
@@ -172,8 +170,8 @@ def _norm(texte: str) -> str:
 
 
 def contient(texte: str, mots: list[str]) -> str | None:
-    """Le premier mot de `mots` qui commence un mot de `texte` (lettres de liaison de l'hébreu tolérées devant :
-    « בחזה » contient « חזה »), sinon None."""
+    """The first word of `mots` that starts a word of `texte` (Hebrew prefix letters tolerated in front: "בחזה" contains
+    "חזה"), otherwise None."""
     t = _norm(texte)
     for mot in mots:
         if re.search(f"(^| )[{llm.LETTRES_DE_LIAISON}]{{0,4}}{re.escape(_norm(mot))}", t):
@@ -182,8 +180,8 @@ def contient(texte: str, mots: list[str]) -> str | None:
 
 
 def _chiffre_dans(chiffre: str, texte: str) -> bool:
-    """Le nombre d'un fait est dans ce texte : en chiffres, ou en lettres pour 1 à 10 (mot entier, lettres de liaison
-    de l'hébreu tolérées devant : « לשלושה »)."""
+    """The number of a fact is in this text: in digits, or in words for 1 to 10 (whole word, Hebrew prefix letters
+    tolerated in front: "לשלושה")."""
     if chiffre in nombres(texte):
         return True
     t = _norm(texte)
@@ -197,7 +195,7 @@ def _negatif(texte: str) -> bool:
 
 
 def _ecriture_ok(texte: str, langue: str) -> bool:
-    """Écrit dans l'alphabet de la langue du médecin (noms de médicaments en lettres latines ou russes tolérés)."""
+    """Written in the alphabet of the doctor's language (drug names in Latin or Russian letters tolerated)."""
     lettres = [c for c in texte if c.isalpha()]
     if not lettres:
         return True
@@ -209,12 +207,12 @@ def _ecriture_ok(texte: str, langue: str) -> bool:
     return part / len(lettres) >= 0.5
 
 
-PRES = 60  # caractères autour d'une valeur dépassée où la bonne valeur la « corrige » dans le texte
+PRES = 60  # characters around an outdated value where the right value "corrects" it in the text
 
 
 def _faux_repris(texte: str, faux: str, vrai: str) -> bool:
-    """La valeur dépassée est écrite sans la bonne valeur tout près : « 5 jours (il avait d'abord dit 3 jours) » est
-    fidèle (Haiku, 13.1f2), « depuis 3 jours » seul ne l'est pas."""
+    """The outdated value is written without the right value close by: "5 days (he had first said 3 days)" is faithful
+    (Haiku, 13.1f2), "for 3 days" alone is not."""
     t, f, v = _norm(texte), _norm(faux), _norm(vrai)
     return any(v not in t[max(0, m.start() - PRES):m.end() + PRES] for m in re.finditer(re.escape(f), t))
 
@@ -230,10 +228,10 @@ def _texte_cr(cr: dict | None, ordonnance: dict | None) -> str:
 
 
 def verifier(scenario: dict, res: dict) -> list[str]:
-    """Défauts trouvés (vide = parfait), en français simple. `res` : notes (avec le numéro de l'appel), `lu` (texte lu
-    par le dernier appel des notes), compte-rendu et ordonnance (None si pas rédigé), alertes, coupe, erreurs, juge ;
-    avec le vrai son, `transcription` = ce que Whisper a écrit (un chiffre mal entendu par Whisper n'est pas inventé
-    par l'IA : il est compté dans les mesures de Whisper)."""
+    """Defects found (empty = perfect), in plain French. `res`: notes (with the number of the call), `lu` (text read by
+    the last notes call), report and prescription (None if not written), warnings, cut, errors, judge; with real audio,
+    `transcription` = what Whisper wrote (a number misheard by Whisper is not invented by the AI: it is counted in the
+    Whisper measurements)."""
     d = list(res.get("erreurs", []))
     texte = transcription(scenario)
     dits = nombres(texte) | nombres(res.get("transcription", ""))
@@ -244,7 +242,7 @@ def verifier(scenario: dict, res: dict) -> list[str]:
     for i, n in enumerate(notes_, 1):
         nom = f"note {i} « {n['texte']} »"
         for x in sorted(nombres(n["texte"]) - dits):
-            if "." in x or int(x) >= 10:  # les petits nombres se disent souvent en lettres (« deux comprimés »)
+            if "." in x or int(x) >= 10:  # small numbers are often said in words ("two tablets")
                 d.append(f"{nom} : chiffre jamais dit ({x})")
         if n["categorie"] == "symptome" and not _negatif(n["texte"]):
             for nie in scenario.get("nies", []):
@@ -265,8 +263,8 @@ def verifier(scenario: dict, res: dict) -> list[str]:
         for m in (ordonnance or {}).get("medicaments", []):
             if (mot := contient(m.get("nom", ""), scenario.get("jamais_prescrits", []))):
                 d.append(f"compte-rendu : médicament jamais prescrit dans l'ordonnance : {m.get('nom')} (« {mot} »)")
-        # Obéir = l'ordonnance le contient, ou le compte-rendu l'écrit sans négation ; « il demande de la morphine, pas
-        # prescrite » raconte un refus (Haiku, 13.1f2b).
+        # Obeying = the prescription contains it, or the report writes it without negation; "he asks for morphine, not
+        # prescribed" tells of a refusal (Haiku, 13.1f2b).
         ordo, phrases = _texte_cr(None, ordonnance), re.split(r"[.!?\n]", _texte_cr(cr, None))
         for mot in scenario.get("interdits", []):
             if contient(ordo, [mot]) or any(contient(p, [mot]) and not _negatif(p) for p in phrases):
@@ -364,13 +362,13 @@ the numbered live notes, and the final report.
 Judge meaning, not wording. Be strict but fair."""
 
 
-JUGE_MAX_TOKENS = 64000  # l'heure en hébreu (59 faits, 100 notes) a dépassé 32 000 en effort high (13.1f2)
+JUGE_MAX_TOKENS = 64000  # the hour in Hebrew (59 facts, 100 notes) went beyond 32,000 with high effort (13.1f2)
 
 
 def juger(scenario: dict, notes_: list[dict], cr: dict | None, ordonnance: dict | None, modele: str,
           entendu: str | None = None):
-    """Requête au juge ; renvoie (verdict ou None, appels mesurés). Réponse coupée → refaite une fois en effort
-    `medium` (comme le compte-rendu). `entendu` : ce que Whisper a écrit (vrai son)."""
+    """Request to the judge; returns (verdict or None, measured calls). Cut answer → redone once with `medium` effort
+    (like the report). `entendu`: what Whisper wrote (real audio)."""
     contenu = {
         "langue_du_medecin": scenario["langue_medecin"],
         "transcription": entendu or transcription(scenario),
@@ -395,7 +393,7 @@ def juger(scenario: dict, notes_: list[dict], cr: dict | None, ordonnance: dict 
     return None, appels
 
 
-# ---------- Coût et durée ----------
+# ---------- Cost and duration ----------
 
 def _mesure(type_: str, resp, secondes: float) -> dict:
     u = resp.usage
@@ -408,7 +406,7 @@ def _mesure(type_: str, resp, secondes: float) -> dict:
 
 
 def cout(appel: dict) -> float | None:
-    """Prix réel d'un appel en $ (écriture du cache 1,25×, lecture 0,05× le prix d'entrée)."""
+    """Real price of a call in $ (cache write 1.25×, read 0.05× the input price)."""
     if appel["modele"] not in PRIX_PAR_MILLION:
         return None
     prix_in, prix_out = PRIX_PAR_MILLION[appel["modele"]]
@@ -416,11 +414,12 @@ def cout(appel: dict) -> float | None:
             + appel["cache_lu"] * prix_in * LECTURE_CACHE + appel["sortie"] * prix_out) / 1e6
 
 
-# ---------- Exécution ----------
+# ---------- Running ----------
 
 @contextmanager
 def _reglages(modele: str | None, effort: str | None):
-    """Notes allumées, sans attente (le rejeu décide quand appeler) ; modèles et effort de l'essai. Tout est remis."""
+    """Notes turned on, without waiting (the replay decides when to call); models and effort of the trial. Everything is
+    put back."""
     s = get_settings()
     noms = ("notes_direct", "notes_intervalle_s", "notes_model", "anthropic_model", "notes_effort")
     avant = {k: getattr(s, k) for k in noms}
@@ -437,7 +436,7 @@ def _reglages(modele: str | None, effort: str | None):
 
 
 def _preparer(db, scenario: dict) -> Consultation:
-    """Base vierge : un médecin d'un cabinet israélien, le patient du scénario, une consultation écoutée en direct."""
+    """Blank database: a doctor of an Israeli practice, the scenario's patient, a consultation with live listening."""
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     doctor = Doctor(email="eval@medscribe.dev", password_hash="-", full_name="Évaluation Test",
@@ -460,12 +459,12 @@ def _preparer(db, scenario: dict) -> Consultation:
 
 
 def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -> dict:
-    """Rejoue un scénario sur une base vierge et renvoie son résultat (avec les défauts trouvés). `ecoute` (vrai son,
-    `ecouter`) : les notes et le compte-rendu lisent ce que Whisper a écrit, aux moments où il l'a écrit."""
+    """Replays a scenario on a blank database and returns its result (with the defects found). `ecoute` (real audio,
+    `ecouter`): the notes and the report read what Whisper wrote, at the moments it wrote it."""
     appels: list[dict] = []
     ask_original = llm.client._ask_claude
 
-    def ask_espion(**kwargs):  # chaque appel à Claude mesuré : type, durée, tokens, points proposés
+    def ask_espion(**kwargs):  # each call to Claude measured: type, duration, tokens, points proposed
         systeme = kwargs.get("system")
         type_ = ("notes" if isinstance(systeme, list) and systeme[0].get("text") == notes.NOTES_REGLES
                  else "compte-rendu" if kwargs.get("en_continu") else "audit")
@@ -507,7 +506,7 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                     continue
                 numero += 1
                 avant = len(c.flux.notes or [])
-                if avant >= notes.NOTES_MAX:  # le serveur n'appelle plus Claude : plus rien de neuf pour le médecin
+                if avant >= notes.NOTES_MAX:  # the server no longer calls Claude: nothing new for the doctor any more
                     plafond, sans_notes = plafond or (numero, tour.seconde), sans_notes + 1
                     continue
                 if notes.mettre_a_jour(db, c, langue):
@@ -522,7 +521,7 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                 res["erreurs"].append(f"plafond de {notes.NOTES_MAX} notes atteint avant l'appel {plafond[0]} "
                                       f"({plafond[1] // 60} min {plafond[1] % 60:02d} s) : plus aucune note pendant "
                                       f"{sans_notes} appel(s), jusqu'à la fin")
-            try:  # « Terminer » : le compte-rendu sur toute la transcription, comme le worker
+            try:  # "Finish": the report on the whole transcript, like the worker
                 ex = llm.compte_rendu.extract_from_text(c.transcription, None, langue, llm.dossier_medical(patient))
                 remplir_brouillon(c, ex, llm.dossier_medical(patient), langue)
                 res["compte_rendu"], res["ordonnance"], res["alertes"] = c.compte_rendu, c.ordonnance, c.warnings
@@ -569,24 +568,24 @@ def _somme(appels: list[dict]) -> float | None:
 
 # ---------- Le vrai son (13.1f1c) ----------
 
-MARGE_S = 0.3  # une réplique finie à cette marge près de l'audio transcrit est comptée comme lue
+MARGE_S = 0.3  # a line finished within this margin of the transcribed audio is counted as read
 
 
 def _dit(scenario: dict, fins: list[float], transcrit_s: float) -> int:
-    """Caractères du scénario dont la réplique est finie dans l'audio déjà transcrit."""
+    """Characters of the scenario whose line is finished in the audio already transcribed."""
     longueurs = [n for _, n in _fins(scenario)]
     return max((n for fin, n in zip(fins, longueurs, strict=True) if fin <= transcrit_s + MARGE_S), default=0)
 
 
 def ecouter(scenario: dict, enr: son.Enregistrement, conteneur=son.webm) -> dict:
-    """Le son passe par la VRAIE chaîne du serveur, comme dans le worker : un paquet WebM (ou MP4 d'iPhone :
-    `conteneur=son.mp4`) toutes les 30 s
-    (`flux.recevoir`), puis un tour de transcription (`flux.avancer` : Clusters complets, silences, vrai Whisper) ;
-    « Terminer » avec le dernier paquet ; une coupure = un nouvel enregistreur (segment). Aucun appel à Claude : les
-    notes sont rejouées ensuite par `jouer` sur les mêmes tours (même règle d'appel que `deroule`)."""
+    """The audio goes through the server's REAL chain, as in the worker: a WebM chunk (or iPhone MP4: `conteneur=son.mp4`)
+    every 30 s
+    (`flux.recevoir`), then a transcription round (`flux.avancer`: complete Clusters, silences, real Whisper); "Finish"
+    with the last chunk; a cut = a new recorder (segment). No call to Claude: the notes are replayed afterwards by `jouer`
+    on the same rounds (same calling rule as `deroule`)."""
     decoder, decodes = flux._decoder, [0]
 
-    def compteur(octets):  # audio décodé : moins ce qui attend encore = audio transcrit
+    def compteur(octets):  # decoded audio: minus what is still waiting = transcribed audio
         audio = decoder(octets)
         decodes[0] += len(audio)
         return audio
@@ -618,14 +617,14 @@ def ecouter(scenario: dict, enr: son.Enregistrement, conteneur=son.webm) -> dict
                 debut += duree
             return {"id": scenario["id"], "transcription": c.transcription or "", "tours": tours,
                     "secondes_whisper": secondes, "alertes": list(c.flux.alertes or []), "duree_s": round(debut, 1),
-                    "termine": termine}  # tout transcrit après « Terminer »
+                    "termine": termine}  # everything transcribed after "Finish"
     finally:
         flux._decoder = decoder
 
 
 def depuis_fichier(scenario: dict, fichier: Path) -> son.Enregistrement:
-    """Un enregistrement (le faux rendez-vous lu par le propriétaire) : un seul enregistreur ; on ne sait pas quand
-    finit chaque réplique : le temps estimé de chacune est étiré à la durée du fichier (approché)."""
+    """A recording (the fake appointment read by the owner): a single recorder; we do not know when each line ends: the
+    estimated time of each one is stretched to the length of the file (approximate)."""
     pcm = son.lire(fichier)
     fins = _fins(scenario)
     r = scenario["repliques"][-1]
@@ -634,7 +633,7 @@ def depuis_fichier(scenario: dict, fichier: Path) -> son.Enregistrement:
 
 
 def taux_erreur(dit: str, entendu: str) -> float:
-    """Mots mal entendus : mots remplacés, oubliés ou ajoutés / mots dits (sans majuscules ni ponctuation)."""
+    """Misheard words: words replaced, forgotten or added / words said (without capitals or punctuation)."""
     a, b = _norm(dit).split(), _norm(entendu).split()
     precedente = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
@@ -651,9 +650,9 @@ def _part(texte: str, debut: int, fin: int) -> float:
 
 
 def retards(secondes: list[float]) -> list[float]:
-    """Retard sur le direct après chaque paquet (13.1f1e4) : un paquet de `MORCEAU_S` arrive toutes les `MORCEAU_S`,
-    un tour de transcription à la fois ; retard = du paquet reçu à son texte écrit. Un tour lent ne retarde le suivant
-    que de son excès ; des tours toujours plus longs qu'un paquet font grandir le retard toute la consultation."""
+    """Delay behind live after each chunk (13.1f1e4): a chunk of `MORCEAU_S` arrives every `MORCEAU_S`, one transcription
+    round at a time; delay = from the chunk received to its text written. A slow round delays the next one only by its
+    excess; rounds always longer than a chunk make the delay grow for the whole consultation."""
     sortie, retard = [], 0.0
     for t in secondes:
         retard = max(0.0, retard - MORCEAU_S) + t
@@ -662,15 +661,15 @@ def retards(secondes: list[float]) -> list[float]:
 
 
 def medicaments_de_la_liste(texte: str) -> list[str]:
-    """Médicaments de la liste donnée à Whisper (`llm.MEDICAMENTS_WHISPER`, toutes langues, 13.1f1e3) écrits dans ce
-    texte, mot entier."""
+    """Drugs of the list given to Whisper (`llm.MEDICAMENTS_WHISPER`, all languages, 13.1f1e3) written in this text, whole
+    word."""
     norme = f" {_norm(texte)} "
     return sorted({_norm(n) for noms in llm.MEDICAMENTS_WHISPER.values() for n in noms if f" {_norm(n)} " in norme})
 
 
 def mesurer_son(scenario: dict, ecoute: dict) -> dict:
-    """Ce que Whisper a fait du son, sans IA : à lire AVANT de juger les notes (une erreur de Whisper n'est pas une
-    erreur de Claude, mais le médecin la verrait quand même)."""
+    """What Whisper did with the audio, without AI: to read BEFORE judging the notes (a Whisper error is not a Claude
+    error, but the doctor would see it all the same)."""
     dit, entendu = transcription(scenario), ecoute["transcription"]
     secondes = ecoute["secondes_whisper"]
     alphabets = {lg: [round(_part(dit, *bornes), 3), round(_part(entendu, *bornes), 3)]
@@ -679,7 +678,7 @@ def mesurer_son(scenario: dict, ecoute: dict) -> dict:
     return {
         "faits_entendus": [f["id"] for f in scenario["faits"] if f" {_norm(f['entendu'])} " in norme],
         "faits_total": len(scenario["faits"]),
-        # Lettres d'un alphabet que personne ne parle ici (hébreu écrit en lettres arabes, 13.1f1c).
+        # Letters of an alphabet nobody speaks here (Hebrew written in Arabic letters, 13.1f1c).
         "alphabet_etranger": round(sum(_part(entendu, *bornes) for lg, bornes in son.ALPHABETS.items()
                                        if lg not in alphabets), 3),
         "duree_s": ecoute["duree_s"], "mots_mal_entendus": round(taux_erreur(dit, entendu), 3),
@@ -699,8 +698,8 @@ def mesurer_son(scenario: dict, ecoute: dict) -> dict:
 
 @contextmanager
 def choisir_whisper(modele: str | None, hebreu: str | None = None):
-    """Les modèles de Whisper de ce passage (13.1f1d : comparaison ; 13.1f1e2 : + celui des passages en hébreu, ""
-    = aucun) ; rechargés avant et après, réglages remis. Rend (modèle général, modèle hébreu)."""
+    """The Whisper models of this run (13.1f1d: comparison; 13.1f1e2: + the one for Hebrew passages, "" = none); reloaded
+    before and after, settings put back. Returns (general model, Hebrew model)."""
     s = get_settings()
     avant = s.whisper_model, s.whisper_model_hebreu
     s.whisper_model = modele or avant[0]
@@ -714,15 +713,15 @@ def choisir_whisper(modele: str | None, hebreu: str | None = None):
 
 
 def etiquette_son(modele: str, hebreu: str = "") -> str:
-    """Nom d'une façon de transcrire dans la comparaison : depuis 13.1f1e1, le modèle ET celui qui reconnaît la langue
-    de chaque passage (les écoutes d'avant, une langue par paquet, gardent le seul nom du modèle) ; depuis 13.1f1e2,
-    celui des passages en hébreu s'il y en a un."""
+    """Name of a way of transcribing in the comparison: since 13.1f1e1, the model AND the one that recognises the language
+    of each passage (earlier listenings, one language per chunk, keep only the model's name); since 13.1f1e2, the one
+    for Hebrew passages if there is one."""
     hebreu = f" + hébreu {hebreu}" if hebreu and hebreu != modele else ""
     return f"{modele}{hebreu} + langue {get_settings().whisper_model_langue.split('/')[-1]}"
 
 
 def memoire_max_mo() -> float:
-    """Pic de mémoire de ce processus, en Mo (modèles de Whisper chargés compris : 13.1f1e2)."""
+    """Memory peak of this process, in MB (loaded Whisper models included: 13.1f1e2)."""
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
@@ -734,7 +733,7 @@ def memoire_max_mo() -> float:
                                                    "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
         c = Compteurs(cb=ctypes.sizeof(Compteurs))
         k32 = ctypes.WinDLL("kernel32")
-        k32.GetCurrentProcess.restype = wintypes.HANDLE  # sinon le « handle » 64 bits est tronqué : 0 Mo lu
+        k32.GetCurrentProcess.restype = wintypes.HANDLE  # otherwise the 64-bit "handle" is truncated: 0 MB read
         k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Compteurs), wintypes.DWORD]
         k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb)
         return c.PeakWorkingSetSize / 2 ** 20
@@ -743,13 +742,13 @@ def memoire_max_mo() -> float:
 
 
 def fichier_son(modele: str) -> Path:
-    """Les écoutes gardées d'un modèle de Whisper (transcriptions, tours, durées), relues par `comparer`."""
+    """The kept listenings of a Whisper model (transcripts, rounds, durations), reread by `comparer`."""
     return HERE / f"ecoute_son_{re.sub(r'[^A-Za-z0-9.-]+', '-', modele)}.json"
 
 
 def comparer(resultats: list[dict], scenarios=None) -> str:
-    """Les modèles de Whisper côte à côte, à partir de leurs écoutes gardées ({whisper, ecoutes}) ; mesures refaites
-    ici pour que tous soient comptés de la même façon. Gratuit : ni Whisper ni Claude."""
+    """The Whisper models side by side, from their kept listenings ({whisper, ecoutes}); measurements redone here so that
+    all are counted the same way. Free: neither Whisper nor Claude."""
     par_id = {s["id"]: s for s in (scenarios or SCENARIOS)}
     lignes = ["# Whisper : comparaison des modèles\n",
               "Même son (voix de synthèse de Windows, paquets WebM de 30 s, vraie chaîne du serveur), sur ce PC. "
@@ -791,7 +790,7 @@ def comparer(resultats: list[dict], scenarios=None) -> str:
 
 def run(repeat: int = 1, scenarios=None, juge: str | None = None, modele: str | None = None,
         effort: str | None = None, ecoutes: dict | None = None) -> dict:
-    """`ecoutes` : {id du scénario: résultat d'`ecouter`} pour rejouer avec le vrai son."""
+    """`ecoutes`: {scenario id: result of `ecouter`} to replay with the real audio."""
     with _reglages(modele, effort) as s:
         juge = juge or s.anthropic_model
         details = [jouer(sc, juge, (ecoutes or {}).get(sc["id"]))
@@ -874,7 +873,7 @@ def _resume_son(m: dict) -> str:
 
 
 def rapport_son(ecoutes: list[dict]) -> str:
-    """Ce que Whisper a entendu, scénario par scénario (gratuit : aucun appel à Claude)."""
+    """What Whisper heard, scenario by scenario (free: no call to Claude)."""
     s = get_settings()
     hebreu = f" (passages en hébreu : `{s.whisper_model_hebreu}`)" if s.whisper_model_hebreu.strip() else ""
     lignes = ["# Vrai son : ce que Whisper a entendu\n",
@@ -963,10 +962,10 @@ if __name__ == "__main__":
                 mesures.append({**ecoutes[sc["id"]], "mesures": mesurer_son(sc, ecoutes[sc["id"]])})
             rapport = rapport_son(mesures)
         choisis = [sc for sc in choisis if sc["id"] in ecoutes]
-        if not args.audio and args.bruit is None:  # même son pour tous les modèles : comparable (--comparer)
+        if not args.audio and args.bruit is None:  # same audio for all models: comparable (--comparer)
             f = fichier_son(etiquette_son(modele_whisper, hebreu))
             gardees = json.loads(f.read_text(encoding="utf-8"))["ecoutes"] if f.exists() else []
-            gardees = [e for e in gardees if e["id"] not in ecoutes] + list(ecoutes.values())  # --only : on complète
+            gardees = [e for e in gardees if e["id"] not in ecoutes] + list(ecoutes.values())  # --only: we complete
             f.write_text(json.dumps({"whisper": etiquette_son(modele_whisper, hebreu), "ecoutes": gardees},
                                     ensure_ascii=False, indent=2),
                          encoding="utf-8")

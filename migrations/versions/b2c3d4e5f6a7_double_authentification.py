@@ -9,7 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
-# Types de colonnes chiffrées (EncryptedText / EncryptedJSON) : l'autogénération les écrit « app.crypto.XXX() ».
+# Encrypted column types (EncryptedText / EncryptedJSON): autogenerate writes them as "app.crypto.XXX()".
 import app.crypto  # noqa: F401
 
 

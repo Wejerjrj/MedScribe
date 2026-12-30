@@ -1,4 +1,4 @@
-"""langue de l'application choisie par le médecin (Réglages)
+"""application language chosen by the doctor (Settings)
 
 Revision ID: c5d6e7f8a9b0
 Revises: b4c5d6e7f8a9

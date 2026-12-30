@@ -1,4 +1,4 @@
-"""Couleur du site choisie par le médecin dans les Réglages (étape 12.12c)
+"""Site colour chosen by the doctor in the Settings (step 12.12c)
 
 Revision ID: a5b6c7d8e9f0
 Revises: f4a5b6c7d8e9
@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Teinte de 0 à 359° ; vide pour tous les comptes existants = couleur d'origine (indigo).
+    # Hue from 0 to 359°; empty for all existing accounts = original colour (indigo).
     op.add_column('doctors', sa.Column('couleur', sa.SmallInteger(), nullable=True))
 
 

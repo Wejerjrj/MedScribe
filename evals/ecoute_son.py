@@ -1,14 +1,14 @@
-"""Le vrai son de l'éval de l'écoute en direct (étape 13.1f1c) : une consultation des scénarios lue par les voix de
-synthèse de Windows, enregistrée comme dans le navigateur (WebM/Opus 32 kbit/s, un paquet toutes les 30 s), pour
-passer par la vraie chaîne du serveur (`app/flux.py`, vrai Whisper) dans `evals/ecoute_eval.py`.
+"""The real audio of the live listening eval (step 13.1f1c): a consultation from the scenarios read by the Windows synthetic
+voices, recorded as in the browser (WebM/Opus 32 kbit/s, one chunk every 30 s), to go through the server's real chain
+(`app/flux.py`, real Whisper) in `evals/ecoute_eval.py`.
 
-Voix OneCore installées sur le PC du propriétaire (19/10) : hébreu (Asaf seulement), russe, anglais, arabe ; AUCUNE voix
-française : un scénario en français ne se joue qu'avec un enregistrement (`--audio`, le faux rendez-vous du
-propriétaire). Une réplique qui mêle deux langues (« הבנתי. Мама, пить... ») est lue par deux voix. Les sons sont gardés
-dans `evals/son/` (nom = empreinte du texte : un texte changé est relu).
+OneCore voices installed on the owner's PC (19/10): Hebrew (Asaf only), Russian, English, Arabic; NO French voice: a scenario
+in French can only be played with a recording (`--audio`, the owner's fake appointment). A line that mixes two languages
+("הבנתי. Мама, пить...") is read by two voices. The sounds are kept in `evals/son/` (name = fingerprint of the text: a
+changed text is read again).
 
-Les voix de synthèse sont plus propres qu'un vrai cabinet (ni bruit, ni accent, ni deux personnes qui parlent en même
-temps) : `bruit_db` ajoute un bruit de fond ; le vrai test reste l'enregistrement du propriétaire, puis de vrais médecins.
+Synthetic voices are cleaner than a real practice (no noise, no accent, no two people speaking at once): `bruit_db` adds
+background noise; the real test remains the owner's recording, then real doctors.
 """
 
 import hashlib
@@ -34,8 +34,8 @@ TRAME_AAC = 1024  # trame de l'AAC (MP4 de Safari)
 
 ALPHABETS = {"he": (0x0590, 0x05FF), "ru": (0x0400, 0x04FF), "ar": (0x0600, 0x06FF)}
 
-# (voix, langue SSML, hauteur) par langue et par personne. Une seule voix hébraïque : le patient parle plus aigu,
-# l'accompagnant plus grave, pour que ce ne soit pas une seule voix du début à la fin.
+# (voice, SSML language, pitch) per language and per person. A single Hebrew voice: the patient speaks higher, the companion
+# lower, so that it is not a single voice from start to finish.
 VOIX = {
     "he": {M: ("Microsoft Asaf", "he-IL", "+0%"), P: ("Microsoft Asaf", "he-IL", "+35%"),
            A: ("Microsoft Asaf", "he-IL", "-20%")},
@@ -47,7 +47,7 @@ VOIX = {
            A: ("Microsoft Hoda", "ar-EG", "+25%")},
 }
 
-# WinRT depuis Windows PowerShell 5.1 : une liste de demandes (SSML → fichier WAV) lue dans un JSON en UTF-8.
+# WinRT from Windows PowerShell 5.1: a list of requests (SSML → WAV file) read from a JSON in UTF-8.
 SCRIPT_PS = r"""param([string]$demandes)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and
@@ -77,8 +77,8 @@ def _alphabet(mot: str) -> str | None:
 
 
 def passages(texte: str, langues_parlees: list[str]) -> list[tuple[str, str]]:
-    """Une réplique en passages d'une seule langue, chacun pour sa voix. Les mots sans alphabet propre (chiffres,
-    « TSH ») sont lus par la voix du passage ; une réplique toute en lettres latines est en anglais ou en français."""
+    """A line split into single-language passages, each for its voice. Words without their own alphabet (digits, "TSH")
+    are read by the passage's voice; a line all in Latin letters is in English or French."""
     morceaux: list[list] = []  # [langue ou None, mots]
     for mot in texte.split():
         langue = _alphabet(mot)
@@ -92,7 +92,7 @@ def passages(texte: str, langues_parlees: list[str]) -> list[tuple[str, str]]:
 
 
 def manque(scenario: dict) -> str | None:
-    """Pourquoi ce scénario ne peut pas être lu par les voix de synthèse (None : il peut l'être)."""
+    """Why this scenario cannot be read by the synthetic voices (None: it can be)."""
     langues = {lg for r in scenario["repliques"] for lg, _ in passages(r[1], scenario["langues_parlees"])}
     sans = sorted(langues - set(VOIX))
     return f"pas de voix de synthèse pour : {', '.join(sans)} (rejouer un enregistrement : --audio)" if sans else None
@@ -109,7 +109,7 @@ def _powershell(*arguments: str) -> str:
         script = Path(dossier) / "voix.ps1"
         script.write_text(SCRIPT_PS, encoding="utf-8-sig")  # BOM : PowerShell 5.1 lit alors le script en UTF-8
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                            str(script), *arguments], capture_output=True, text=True, check=False)  # code lu juste après
+                            str(script), *arguments], capture_output=True, text=True, check=False)  # code read right after
     if r.returncode:
         raise RuntimeError(f"synthèse vocale de Windows en échec : {r.stderr.strip()[:500]}")
     return r.stdout
@@ -121,7 +121,7 @@ def voix_installees() -> frozenset[str]:
 
 
 def synthetiser(demandes: list[tuple[str, Path]]) -> None:
-    """Chaque SSML lu dans son fichier WAV, en un seul appel de PowerShell (son démarrage coûte ~1 s)."""
+    """Each SSML read into its WAV file, in a single PowerShell call (its start costs ~1 s)."""
     with tempfile.TemporaryDirectory() as dossier:
         liste = Path(dossier) / "demandes.json"
         liste.write_text(json.dumps([{"ssml": x, "fichier": str(f)} for x, f in demandes], ensure_ascii=False),
@@ -135,7 +135,7 @@ def synthetiser(demandes: list[tuple[str, Path]]) -> None:
 # ---------- Le son ----------
 
 def lire(fichier: Path) -> np.ndarray:
-    """N'importe quel fichier son (WAV, M4A du magnétophone de Windows, WebM...) → mono 48 kHz, float32."""
+    """Any audio file (WAV, M4A from the Windows recorder, WebM...) → mono 48 kHz, float32."""
     convertir = av.AudioResampler(format="s16", layout="mono", rate=TAUX)
     morceaux = []
     with av.open(str(fichier)) as f:
@@ -146,13 +146,13 @@ def lire(fichier: Path) -> np.ndarray:
 
 
 class Enregistrement(NamedTuple):
-    segments: list[np.ndarray]  # un par enregistreur (une coupure arrête le premier, « Reprendre » en lance un autre)
-    fins: list[float]  # fin de chaque réplique, en secondes d'audio ENREGISTRÉ (le temps coupé n'existe pas)
+    segments: list[np.ndarray]  # one per recorder (a cut stops the first, "Resume" starts another)
+    fins: list[float]  # end of each line, in seconds of RECORDED audio (the cut time does not exist)
 
 
 def assembler(scenario: dict, sons: list[np.ndarray], pause_s: float, bruit_db: float | None = None) -> Enregistrement:
-    """Les répliques à la suite : une pause après chacune, puis le silence écrit dans le scénario (examen) ; après la
-    réplique de la `coupure`, ce silence n'est pas enregistré : un nouvel enregistreur reprend."""
+    """The lines one after the other: a pause after each, then the silence written in the scenario (examination); after
+    the line of the `coupure`, this silence is not recorded: a new recorder takes over."""
     segments, courant, fins, n = [], [], [], 0
     pause = np.zeros(int(pause_s * TAUX), np.float32)
     for r, s in zip(scenario["repliques"], sons, strict=True):
@@ -170,7 +170,7 @@ def assembler(scenario: dict, sons: list[np.ndarray], pause_s: float, bruit_db: 
             n += len(courant[-1])
     if courant:
         segments.append(np.concatenate(courant))
-    if bruit_db is not None:  # bruit de fond, le même à chaque essai
+    if bruit_db is not None:  # background noise, the same at every trial
         hasard = np.random.default_rng(0)
         segments = [s + hasard.normal(0, 10 ** (bruit_db / 20), len(s)).astype(np.float32) for s in segments]
     return Enregistrement(segments, fins)
@@ -178,7 +178,7 @@ def assembler(scenario: dict, sons: list[np.ndarray], pause_s: float, bruit_db: 
 
 def enregistrement(scenario: dict, pause_s: float, bruit_db: float | None = None,
                    repertoire: Path = SONS) -> Enregistrement:
-    """Le scénario lu par les voix de synthèse (sons déjà lus repris du répertoire)."""
+    """The scenario read by the synthetic voices (sounds already read taken from the folder)."""
     repertoire.mkdir(parents=True, exist_ok=True)
     demandes, par_replique = [], []
     for r in scenario["repliques"]:
@@ -198,8 +198,8 @@ def enregistrement(scenario: dict, pause_s: float, bruit_db: float | None = None
 # ---------- Comme le navigateur ----------
 
 class _Sortie:
-    """Sortie qu'on ne peut pas rembobiner : le muxer écrit chaque Cluster une fois fini, comme un enregistrement en
-    direct (les octets déjà « envoyés » ne changent plus)."""
+    """Output that cannot be rewound: the muxer writes each Cluster once finished, like a live recording (bytes already
+    "sent" no longer change)."""
 
     def __init__(self):
         self.octets = bytearray()
@@ -210,7 +210,7 @@ class _Sortie:
 
 
 def webm(pcm: np.ndarray) -> tuple[bytes, list[tuple[float, int]]]:
-    """Audio → WebM/Opus 32 kbit/s, et après chaque trame de 20 ms : (secondes encodées, octets déjà écrits)."""
+    """Audio → WebM/Opus 32 kbit/s, and after each 20 ms frame: (seconds encoded, bytes already written)."""
     sortie, ecritures = _Sortie(), []
     s16 = np.clip(np.round(pcm * 32767), -32768, 32767).astype(np.int16)
     s16 = np.pad(s16, (0, -len(s16) % TRAME))
@@ -229,8 +229,7 @@ def webm(pcm: np.ndarray) -> tuple[bytes, list[tuple[float, int]]]:
 
 
 def mp4(pcm: np.ndarray) -> tuple[bytes, list[tuple[float, int]]]:
-    """Audio → MP4/AAC fragmenté, un fragment par seconde : ce que Safari d'iPhone envoie (18.7b). Mêmes retours que
-    `webm`."""
+    """Audio → fragmented MP4/AAC, one fragment per second: what iPhone Safari sends (18.7b). Same returns as `webm`."""
     sortie, ecritures = _Sortie(), []
     s16 = np.clip(np.round(pcm * 32767), -32768, 32767).astype(np.int16)
     s16 = np.pad(s16, (0, -len(s16) % TRAME_AAC))
@@ -250,8 +249,8 @@ def mp4(pcm: np.ndarray) -> tuple[bytes, list[tuple[float, int]]]:
 
 
 def paquets(octets: bytes, ecritures: list[tuple[float, int]], morceau_s: float) -> list[bytes]:
-    """Un paquet toutes les `morceau_s` secondes, coupé au MILIEU du Cluster en cours d'écriture : le navigateur envoie
-    ce qu'il a, le serveur doit attendre le Cluster complet (le cas difficile de 13.1b)."""
+    """One chunk every `morceau_s` seconds, cut in the MIDDLE of the Cluster being written: the browser sends what it has,
+    the server must wait for the complete Cluster (the hard case of 13.1b)."""
     coupes, k = [], 1
     for j, (t, n) in enumerate(ecritures):
         if t >= k * morceau_s:

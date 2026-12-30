@@ -1,4 +1,4 @@
-"""thème de l'application choisi par le médecin (Réglages)
+"""application theme chosen by the doctor (Settings)
 
 Revision ID: b4c5d6e7f8a9
 Revises: a3b4c5d6e7f8

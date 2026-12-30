@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Liste JSON chiffrée (Fernet) : stockée comme du texte, comme les autres colonnes EncryptedJSON.
+    # Encrypted JSON list (Fernet): stored as text, like the other EncryptedJSON columns.
     op.add_column('consultations', sa.Column('complements', sa.Text(), nullable=True))
 
 

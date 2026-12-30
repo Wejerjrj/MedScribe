@@ -1,4 +1,4 @@
-"""envoi des e-mails de la boîte du médecin : genre, référence chez le fournisseur, empreinte du destinataire (16.5e1)
+"""sending e-mails from the doctor's mailbox: kind, reference at the provider, fingerprint of the recipient (16.5e1)
 
 Revision ID: a1c2e3f4b5d6
 Revises: e6f7a8b9c0d1
@@ -25,7 +25,8 @@ def upgrade() -> None:
         lot.add_column(sa.Column('reference', sa.String(length=200), nullable=True))
         lot.add_column(sa.Column('destinataire_empreinte', sa.String(length=64), nullable=True))
         lot.create_index('ix_courriels_destinataire_empreinte', ['destinataire_empreinte'])
-    # Réponses de 16.5d (simulées, sans empreinte) : rien ne part plus d'elles, elles ne comptent pas dans les limites.
+    # Replies from 16.5d (simulated, without a fingerprint): nothing goes out from them any more, they do not count in the
+    # limits.
     op.execute("UPDATE courriels SET genre = 'reponse' WHERE sens = 'envoye'")
 
 

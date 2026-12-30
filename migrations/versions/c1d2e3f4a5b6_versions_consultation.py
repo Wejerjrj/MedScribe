@@ -1,4 +1,4 @@
-"""consultation validée corrigée : versions remplacées gardées (historique), date de la dernière modification
+"""validated consultation corrected: replaced versions kept (history), date of the last change
 
 Revision ID: c1d2e3f4a5b6
 Revises: b0c1d2e3f4a5
@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Liste JSON chiffrée (Fernet) : stockée comme du texte, comme les autres colonnes EncryptedJSON.
+    # Encrypted JSON list (Fernet): stored as text, like the other EncryptedJSON columns.
     op.add_column('consultations', sa.Column('versions', sa.Text(), nullable=True))
     op.add_column('consultations', sa.Column('modifiee_le', sa.DateTime(timezone=True), nullable=True))
 

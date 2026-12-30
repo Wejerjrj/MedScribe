@@ -1,4 +1,4 @@
-"""fermeture du compte du médecin (18.7h)
+"""closing the doctor's account (18.7h)
 
 Revision ID: 5e1f9a7b4c6d
 Revises: 4d0e8f6a3b5c

@@ -1,4 +1,4 @@
-"""signature du médecin : PNG transparent chiffré, apposé sur ses PDF (étape 12.7)
+"""the doctor's signature: encrypted transparent PNG, placed on their PDFs (step 12.7)
 
 Revision ID: d2e3f4a5b6c7
 Revises: c1d2e3f4a5b6
@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Jeton Fernet stocké en binaire, comme les fichiers du dossier (EncryptedBytes).
+    # Fernet token stored as binary, like the record files (EncryptedBytes).
     op.add_column('doctors', sa.Column('signature', sa.LargeBinary(), nullable=True))
 
 

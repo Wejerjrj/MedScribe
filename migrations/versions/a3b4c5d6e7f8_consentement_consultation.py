@@ -1,4 +1,4 @@
-"""fichier rattaché à une consultation (PDF de consentement)
+"""file attached to a consultation (consent PDF)
 
 Revision ID: a3b4c5d6e7f8
 Revises: f2a3b4c5d6e7
@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Mode « batch » : SQLite ne sait pas ajouter une clé étrangère à une table existante (la table est recréée).
+    # "Batch" mode: SQLite cannot add a foreign key to an existing table (the table is recreated).
     with op.batch_alter_table('fichiers') as batch:
         batch.add_column(sa.Column('consultation_id', sa.Integer(), nullable=True))
         batch.create_foreign_key('fk_fichiers_consultation_id', 'consultations', ['consultation_id'], ['id'],

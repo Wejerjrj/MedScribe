@@ -1,4 +1,4 @@
-"""liens sécurisés vers le PDF d'une consultation, envoyés au patient par e-mail (16.5e3)
+"""secure links to the PDF of a consultation, sent to the patient by e-mail (16.5e3)
 
 Revision ID: b2d3f4a5c6e7
 Revises: a1c2e3f4b5d6
@@ -27,7 +27,7 @@ def upgrade() -> None:
         sa.Column('patient_id', sa.Integer(), nullable=False),
         sa.Column('consultation_id', sa.Integer(), nullable=False),
         sa.Column('genre', sa.String(length=12), nullable=False),
-        sa.Column('jeton_empreinte', sa.String(length=64), nullable=False),  # SHA-256 du jeton, jamais le jeton
+        sa.Column('jeton_empreinte', sa.String(length=64), nullable=False),  # SHA-256 of the token, never the token
         sa.Column('courriel_id', sa.Integer(), nullable=True),
         sa.Column('expire_le', sa.DateTime(timezone=True), nullable=False),
         sa.Column('revoque_le', sa.DateTime(timezone=True), nullable=True),

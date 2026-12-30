@@ -1,4 +1,4 @@
-"""Écoute en direct : durée de l'audio reçu, pour reprendre après une coupure (étape 13.1c)
+"""Live listening: duration of the audio received, to resume after a cut (step 13.1c)
 
 Revision ID: c7d8e9f0a1b2
 Revises: b6c7d8e9f0a1

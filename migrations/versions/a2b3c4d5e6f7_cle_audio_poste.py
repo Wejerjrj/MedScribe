@@ -1,4 +1,4 @@
-"""clé de l'audio gardé sur le poste : 32 octets chiffrés par médecin, donnés au médecin connecté (étape 14.3b2)
+"""key of the audio kept on the computer: 32 encrypted bytes per doctor, given to the logged-in doctor (step 14.3b2)
 
 Revision ID: a2b3c4d5e6f7
 Revises: f0a1b2c3d4e5
@@ -20,12 +20,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Jeton Fernet stocké en binaire (EncryptedBytes) ; vide jusqu'à la première demande du médecin.
+    # Fernet token stored as binary (EncryptedBytes); empty until the doctor's first request.
     op.add_column('doctors', sa.Column('cle_audio', sa.LargeBinary(), nullable=True))
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    # L'audio gardé sur les postes avec cette clé devient illisible (48 h au plus, puis effacé par le navigateur).
+    # The audio kept on computers with this key becomes unreadable (48 h at most, then erased by the browser).
     with op.batch_alter_table('doctors') as batch:
         batch.drop_column('cle_audio')

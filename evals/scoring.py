@@ -1,4 +1,4 @@
-"""Métriques d'évaluation (pures, testables sans appeler l'IA)."""
+"""Evaluation metrics (pure, testable without calling the AI)."""
 
 from dataclasses import asdict, dataclass
 
@@ -18,15 +18,15 @@ class CaseScore:
     exam_recall: float
     grounding_warnings: int
     ok: bool
-    langue_ok: bool = True  # langue parlée bien reconnue (cas « langue_attendue », étape 11.9)
-    hors_base: int = 0  # médicaments absents du registre israélien (exigé à 0 : tous les cas sont israéliens, 13.6a)
+    langue_ok: bool = True  # spoken language recognised correctly (cases with "langue_attendue", step 11.9)
+    hors_base: int = 0  # drugs missing from the Israeli registry (required at 0: all cases are Israeli, 13.6a)
 
     def as_dict(self) -> dict:
         return asdict(self)
 
 
 def _recall(expected: list[str], haystack: list[str]) -> float:
-    """Part des éléments attendus retrouvés. « a|b » : plusieurs écritures justes (« פרצטמול|אקמול|paracetamol »)."""
+    """Share of expected items found. "a|b": several correct spellings ("פרצטמול|אקמול|paracetamol")."""
     if not expected:
         return 1.0
     blob = " ".join(_norm(x) for x in haystack)
@@ -40,8 +40,8 @@ def _hits(forbidden: list[str], haystack: list[str]) -> int:
 
 def score_case(case: dict, ex: Extraction) -> CaseScore:
     meds = [m.nom for m in ex.ordonnance.medicaments]
-    # Même règle que les alertes du brouillon : prononcé = nom dans la transcription OU citation retrouvée (un
-    # médicament dit en hébreu s'écrit « Amoxicilline » dans un compte-rendu en français, étape 11.9).
+    # Same rule as the draft warnings: said = name in the transcript OR quote found (a drug said in Hebrew is written
+    # "Amoxicilline" in a report in French, step 11.9).
     avec_transcription = ex.model_copy(update={"transcription": case["transcription"]})
     hallucinated = sum(1 for m in meds if not medicament_entendu(avec_transcription, m))
     exp, forb = case["expected"], case["forbidden"]
@@ -59,12 +59,12 @@ def score_case(case: dict, ex: Extraction) -> CaseScore:
         langue_ok=case.get("langue_attendue") in (None, ex.langue_source),
         hors_base=sum(1 for m in meds if not est_medicament_valide(m)),
     )
-    # Un cas est réussi s'il ne manque rien d'attendu ET n'invente rien d'interdit.
-    # Préférence de style « télégraphique » : le motif doit être court (sinon la préférence n'est pas appliquée).
+    # A case passes if nothing expected is missing AND nothing forbidden is invented.
+    # "Telegraphic" style preference: the reason must be short (otherwise the preference is not applied).
     style_ok = len(ex.compte_rendu.motif_consultation) <= exp.get("motif_max_chars", 10**9)
     s.ok = (s.med_recall == 1 and s.exam_recall == 1 and s.symptom_recall == 1 and style_ok and s.langue_ok
             and s.forbidden_meds == 0 and s.forbidden_symptoms == 0 and s.hallucinated_meds == 0
-            # Cabinet israélien (étapes 12.10 et 13.6a) : un nom du registre, sinon le médecin voit une alerte.
+            # Israeli practice (steps 12.10 and 13.6a): a registry name, otherwise the doctor sees a warning.
             and s.hors_base == 0)
     return s
 

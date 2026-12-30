@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Nullables : les comptes existants n'ont pas ces informations (l'interface leur demande de compléter le profil).
+    # Nullable: existing accounts do not have this information (the interface asks them to complete the profile).
     op.add_column('doctors', sa.Column('adresse_cabinet', sa.String(length=300), nullable=True))
     op.add_column('doctors', sa.Column('code_postal', sa.String(length=5), nullable=True))
     op.add_column('doctors', sa.Column('ville', sa.String(length=100), nullable=True))
@@ -30,6 +30,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-    with op.batch_alter_table('doctors') as batch:  # SQLite : suppression de colonnes par recréation de la table
+    with op.batch_alter_table('doctors') as batch:  # SQLite: columns dropped by recreating the table
         for colonne in ('numero_am', 'telephone', 'ville', 'code_postal', 'adresse_cabinet'):
             batch.drop_column(colonne)

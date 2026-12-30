@@ -25,7 +25,7 @@ def upgrade() -> None:
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('doctor_id', sa.Integer(), nullable=False),
         sa.Column('patient_id', sa.Integer(), nullable=True),
-        sa.Column('texte', sa.Text(), nullable=False),  # chiffré (Fernet)
+        sa.Column('texte', sa.Text(), nullable=False),  # encrypted (Fernet)
         sa.Column('echeance', sa.Date(), nullable=False),
         sa.Column('faite_le', sa.DateTime(timezone=True), nullable=True),  # UTC
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),

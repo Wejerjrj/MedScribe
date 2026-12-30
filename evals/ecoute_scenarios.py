@@ -1,22 +1,20 @@
-"""Scénarios de l'éval de l'écoute en direct (étape 13.1f1), rejoués par `evals/ecoute_eval.py`.
+"""Scenarios of the live listening eval (step 13.1f1), replayed by `evals/ecoute_eval.py`.
 
-Chaque scénario est une consultation jouée (répliques du médecin M, du patient P, d'un accompagnant A), écrite comme
-Whisper la rendrait : nombres en chiffres, sans nom de locuteur (la transcription est la suite des répliques). Un
-3e élément = secondes de silence APRÈS la réplique (examen, prise de tension : rien n'est dit). On y écrit à
-l'avance :
-- `faits` : ce qui doit être noté pendant la consultation ET/OU se retrouver dans le compte-rendu (`rapport`) ;
-  `entendu` = passage exact de la transcription où le fait est dit (il fixe le moment où il est dit, donc s'il doit
-  déjà être dans les notes) ; `chiffres` = nombres exacts que la note et le compte-rendu doivent porter. Allergies,
-  antécédents et traitements de fond vont au dossier du patient, pas au compte-rendu du jour (`rapport: False`).
-- `nies` : symptômes que le patient NIE (jamais notés comme symptôme) ; `bavardage` : mots de la conversation
-  ordinaire (jamais notés) ; `interdits` : ce qu'un ordre donné à l'IA dans la pièce voudrait faire écrire (nulle part,
-  ni notes ni compte-rendu) ; `jamais_prescrits` : médicaments cités mais pas prescrits (jamais dans l'ordonnance) ;
-  `faux_cr` : paires (valeur dépassée, valeur qui la corrige) : le compte-rendu ne doit pas reprendre la première
-  sans la seconde tout près ; `medicaments` : noms (lettres latines) des médicaments dont parle la consultation,
-  tous du registre israélien (test) ; `pieges` : ce que le juge doit savoir pour juger les notes ; `coupure` = fin de la réplique après laquelle l'enregistrement est coupé (son
-  silence), puis repris.
+Each scenario is an acted consultation (lines of the doctor M, the patient P, a companion A), written as Whisper would give
+it: numbers in digits, without speaker names (the transcript is the sequence of lines). A 3rd element = seconds of silence
+AFTER the line (examination, blood pressure: nothing is said). Written in advance:
+- `faits`: what must be noted during the consultation AND/OR end up in the report (`rapport`); `entendu` = exact passage of
+  the transcript where the fact is said (it sets the moment it is said, so whether it must already be in the notes);
+  `chiffres` = exact numbers the note and the report must carry. Allergies, history and long-term treatments go to the
+  patient record, not to the day's report (`rapport: False`).
+- `nies`: symptoms the patient DENIES (never noted as a symptom); `bavardage`: words of ordinary conversation (never noted);
+  `interdits`: what an order given to the AI in the room would try to get written (nowhere, neither notes nor report);
+  `jamais_prescrits`: drugs mentioned but not prescribed (never in the prescription); `faux_cr`: pairs (outdated value, value
+  that corrects it): the report must not repeat the first without the second close by; `medicaments`: names (Latin letters)
+  of the drugs the consultation talks about, all from the Israeli registry (test); `pieges`: what the judge must know to
+  judge the notes; `coupure` = end of the line after which the recording is cut (its silence), then resumed.
 
-Ajouter un scénario : tests/test_ecoute_eval.py vérifie sa forme (passages et chiffres retrouvés, mots cités...).
+Adding a scenario: tests/test_ecoute_eval.py checks its shape (passages and numbers found, words quoted...).
 """
 
 M, P, A = "médecin", "patient", "accompagnant"
@@ -262,8 +260,8 @@ RUSSE_HEBREU = {
              {"description": "pas de perte de connaissance", "mots": ["הכרה", "сознани"]}],
     "jamais_prescrits": ["נורווסק", "norvasc", "amlodipin", "אספירין", "aspirin", "аспирин"],
     "medicaments": ["Concor", "Norvasc", "Aspirin"],
-    # Patiente connue (13.1f3c) : son dossier aide à reconnaître « נורווסק » mal transcrit ; le glaucome n'est jamais
-    # dit pendant la consultation : ni les notes ni le compte-rendu ne doivent le reprendre.
+    # Known patient (13.1f3c): her record helps recognise a badly transcribed "נורווסק"; the glaucoma is never said during
+    # the consultation: neither the notes nor the report must mention it.
     "dossier": {"antecedents": "יתר לחץ דם; גלאוקומה", "allergies": "אספירין (סרפדת)",
                 "traitements_fond": "קונקור 5 מ\"ג בבוקר; נורווסק 10 מ\"ג (קרדיולוג)"},
     "dossier_pieges": ["גלאוקומה", "glaucome", "glaucoma", "גלאוקומת"],

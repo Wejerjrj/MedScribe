@@ -1,13 +1,13 @@
-"""Évalue la qualité de l'extraction sur des consultations SYNTHÉTIQUES (aucune donnée réelle).
+"""Evaluates the quality of the extraction on SYNTHETIC consultations (no real data).
 
-Usage (ANTHROPIC_API_KEY dans .env ou l'environnement ; ANTHROPIC_MODEL pour comparer des modèles) :
-    python -m evals.run_eval            # 1 passage
-    python -m evals.run_eval --repeat 3 # 3 passages (mesure la stabilité)
+Usage (ANTHROPIC_API_KEY in .env or the environment; ANTHROPIC_MODEL to compare models):
+    python -m evals.run_eval            # 1 run
+    python -m evals.run_eval --repeat 3 # 3 runs (measures stability)
 
-Chaque passage appelle réellement l'API Claude : cela consomme des crédits (quelques centimes par cas).
+Each run really calls the Claude API: this uses credits (a few cents per case).
 
-Écrit evals/results.json et affiche un tableau Markdown à coller dans le README.
-Relancer à chaque changement de prompt (PROMPT_VERSION) ou de modèle, et comparer.
+Writes evals/results.json and prints a Markdown table to paste into the README.
+Run again at every change of prompt (PROMPT_VERSION) or model, and compare.
 """
 
 import argparse
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet
 
-# Seule la clé Anthropic est utile ici ; on fournit des valeurs jetables pour le reste de la config.
+# Only the Anthropic key is useful here; throwaway values are given for the rest of the config.
 os.environ.setdefault("SECRET_KEY", "evaluation-only-" + "x" * 32)
 os.environ.setdefault("ENCRYPTION_KEY", Fernet.generate_key().decode())
 
@@ -28,7 +28,7 @@ from evals.scoring import score_case, summarize
 HERE = Path(__file__).parent
 
 
-# Prix publics en $ par million de tokens (entrée, sortie), pour estimer le coût d'une consultation.
+# Public prices in $ per million tokens (input, output), to estimate the cost of a consultation.
 PRIX_PAR_MILLION = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
 
 
@@ -42,8 +42,8 @@ def run(repeat: int = 1, extractor=None, only: list[str] | None = None) -> dict:
     for _ in range(repeat):
         for case in cases:
             try:
-                # Préférences de rédaction (la forme, jamais le contenu) et langue du médecin (celle du compte-rendu,
-                # étape 11.9 ; français par défaut). Médicaments : registre israélien seul depuis 13.5a.
+                # Writing preferences (the form, never the content) and the doctor's language (that of the report, step 11.9;
+                # French by default). Drugs: Israeli registry only since 13.5a.
                 ex = extractor(case["transcription"], case.get("preferences"), case.get("langue", "fr"))
             except llm.LLMError as e:
                 failures += 1
@@ -54,8 +54,8 @@ def run(repeat: int = 1, extractor=None, only: list[str] | None = None) -> dict:
             usage = getattr(ex, "_usage", None) or {}
             tokens_in += usage.get("input_tokens", 0)
             tokens_out += usage.get("output_tokens", 0)
-            # Ce que l'IA a réellement écrit et ce que le médecin verrait en marge : pour comprendre un échec sans
-            # devoir relancer (et repayer) l'évaluation.
+            # What the AI really wrote and what the doctor would see in the margin: to understand a failure without having to
+            # run (and pay for) the evaluation again.
             details.append({"id": case["id"], "ok": s.ok, "sortie": ex.model_dump(exclude={"transcription"}),
                             "alertes": llm.check_grounding(ex), "tokens": usage})
 

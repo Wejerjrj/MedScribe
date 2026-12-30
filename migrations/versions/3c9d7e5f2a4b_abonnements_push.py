@@ -1,4 +1,4 @@
-"""appareils du médecin abonnés aux notifications (étape 18.7g)
+"""the doctor's devices subscribed to notifications (step 18.7g)
 
 Revision ID: 3c9d7e5f2a4b
 Revises: 2b8c6d4e1f3a
@@ -20,16 +20,16 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Aucune donnée de santé : l'adresse du service de notification (chiffrée), son empreinte (un appareil = une
-    # ligne) et les clés de chiffrement de l'appareil (le secret `auth` chiffré).
+    # No health data: the address of the notification service (encrypted), its fingerprint (one device = one row) and the
+    # device's encryption keys (the `auth` secret encrypted).
     op.create_table(
         'abonnements_push',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('doctor_id', sa.Integer(), nullable=False),
-        sa.Column('endpoint', sa.Text(), nullable=False),  # chiffré (Fernet)
+        sa.Column('endpoint', sa.Text(), nullable=False),  # encrypted (Fernet)
         sa.Column('empreinte', sa.String(length=64), nullable=False),
         sa.Column('p256dh', sa.String(length=100), nullable=False),
-        sa.Column('auth', sa.Text(), nullable=False),  # chiffré (Fernet)
+        sa.Column('auth', sa.Text(), nullable=False),  # encrypted (Fernet)
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(['doctor_id'], ['doctors.id']),
         sa.PrimaryKeyConstraint('id'),
@@ -40,6 +40,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-    # Les appareils abonnés sont oubliés : le médecin réactivera les notifications dans les Réglages.
+    # Subscribed devices are forgotten: the doctor will turn notifications on again in the Settings.
     op.drop_index(op.f('ix_abonnements_push_doctor_id'), table_name='abonnements_push')
     op.drop_table('abonnements_push')

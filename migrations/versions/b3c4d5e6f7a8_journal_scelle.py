@@ -1,4 +1,4 @@
-"""journal des accès scellé : empreinte de chaîne par ligne (étape 14.4a)
+"""sealed access log: chain fingerprint per row (step 14.4a)
 
 Revision ID: b3c4d5e6f7a8
 Revises: a2b3c4d5e6f7
@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Vide : les lignes existantes sont scellées au prochain passage du worker.
+    # Empty: existing rows are sealed at the worker's next run.
     op.add_column('audit_logs', sa.Column('empreinte', sa.String(length=64), nullable=True))
 
 

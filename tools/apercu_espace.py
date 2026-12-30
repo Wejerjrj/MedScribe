@@ -1,15 +1,15 @@
-"""Aperçu de l'ESPACE PATIENT (étapes 17.9d et 17.9e) : captures de chaque écran de la page du patient et de l'écran du
-médecin à plusieurs largeurs, avec les
-mêmes contrôles que `tools.apercu_ui` (texte cassé, clé de traduction affichée, débordement horizontal, erreurs JavaScript).
+"""Preview of the PATIENT SPACE (steps 17.9d and 17.9e): screenshots of every screen of the patient's page and of the
+doctor's screen at several widths, with the same checks as `tools.apercu_ui` (broken text, translation key shown,
+horizontal overflow, JavaScript errors).
 
-Même principe : une démo JETABLE (base temporaire, mode démo, IA simulée : aucune donnée réelle, aucun appel payant). Le
-médecin de la démo ouvre l'espace d'un patient fictif (dossier, consultation validée, rendez-vous) par l'API ; la page est
-ensuite pilotée comme le fait le patient : lien → code (affiché à l'écran en démo) → ת״ז → ses onglets → un message au
-médecin → une question à Jarvis → l'hébreu (droite à gauche). Une passe dure ~2 minutes (l'aperçu complet : ~35).
+Same principle: a THROWAWAY demo (temporary database, demo mode, simulated AI: no real data, no paid call). The demo doctor
+opens the space of a fictitious patient (record, validated consultation, appointment) through the API; the page is then
+driven as the patient does: link → code (shown on screen in the demo) → ת״ז → their tabs → a message to the doctor → a
+question to Jarvis → Hebrew (right to left). One pass takes ~2 minutes (the full preview: ~35).
 
-    python -m tools.apercu_espace [dossier_de_sortie]        # par défaut : ./apercu_ui (ignoré par git)
-    python -m tools.apercu_espace --largeurs 390,1440         # seulement ces largeurs
-Code de sortie 1 s'il y a des anomalies."""
+    python -m tools.apercu_espace [output_folder]            # default: ./apercu_ui (ignored by git)
+    python -m tools.apercu_espace --largeurs 390,1440         # only these widths
+Exit code 1 if there are anomalies."""
 
 import re
 import sys
@@ -30,7 +30,7 @@ PATIENT = {"nom": NOM, "prenom": PRENOM, "sexe": "F", "date_naissance": "1985-06
 
 
 def _preparer(url: str) -> tuple[str, int]:
-    """Le médecin de la démo ouvre l'espace d'une patiente fictive ; renvoie l'adresse de sa page et son dossier."""
+    """The demo doctor opens the space of a fictitious patient; returns the address of her page and her record."""
     from app.config import get_settings
     from app.demo import DEMO_EMAIL
 
@@ -52,7 +52,7 @@ def _preparer(url: str) -> tuple[str, int]:
 
 
 def _parcours(page, adresse: str):
-    """(nom, action) de chaque écran, dans l'ordre."""
+    """(name, action) of each screen, in order."""
     def connexion():
         page.goto(adresse)
         page.wait_for_selector("button:has-text('Recevoir mon code')")
@@ -128,12 +128,12 @@ def _parcours(page, adresse: str):
 
 
 def _parcours_medecin(page, url: str, pid: int):
-    """Le médecin, après les gestes du patient (message, question à Jarvis) : l'accueil prévenu, la fiche, la page de
-    l'espace du patient, puis le message traité."""
+    """The doctor, after the patient's actions (message, question to Jarvis): the home screen warned, the file, the page
+    of the patient's space, then the message handled."""
     def connexion():
         page.goto(url)
         page.wait_for_selector("form.auth")
-        page.click("form.auth button[type=submit]")  # identifiants de démo pré-remplis
+        page.click("form.auth button[type=submit]")  # demo credentials pre-filled
         page.wait_for_selector("#plist li button")
         if page.evaluate("document.documentElement.lang") != "fr":
             page.evaluate("""() => api("/auth/reglages", { method: "PUT", json: { langue: "fr" } })""")
@@ -200,13 +200,13 @@ def main() -> int:
                         try:
                             action()
                             page.wait_for_timeout(300)
-                        except Exception as e:  # écran inaccessible à cette largeur : c'est aussi une anomalie
+                        except Exception as e:  # screen unreachable at this width: that is an anomaly too
                             problemes.append(f"{prefixe} · {nom} : impossible d'afficher l'écran ({e}) ; "
                                              f"erreurs de la page : {erreurs}")
                             continue
                         page.evaluate("window.scrollTo(0, 0)")
                         page.screenshot(path=str(sortie / f"{prefixe}_{nom}.png"), full_page=True)
-                        # Une réponse 4xx attendue (faux code) écrit une erreur de console : seule la capture du faux code.
+                        # An expected 4xx answer (wrong code) writes a console error: only for the wrong code screenshot.
                         problemes += [f"{prefixe} · {nom} : {a}" for a in ui._anomalies(page, [
                             e for e in erreurs if not (nom == "espace_faux_code" and "status of 403" in e)])]
                     page.close()

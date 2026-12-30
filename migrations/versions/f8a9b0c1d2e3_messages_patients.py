@@ -1,4 +1,4 @@
-"""messages aux patients (SMS) : accord daté, langue des messages, historique
+"""messages to patients (text messages): dated consent, language of the messages, history
 
 Revision ID: f8a9b0c1d2e3
 Revises: e7f8a9b0c1d2
@@ -29,8 +29,8 @@ def upgrade() -> None:
         sa.Column('doctor_id', sa.Integer(), nullable=False),
         sa.Column('patient_id', sa.Integer(), nullable=False),
         sa.Column('type', sa.String(length=20), nullable=False),
-        sa.Column('destinataire', sa.Text(), nullable=False),  # chiffré (Fernet)
-        sa.Column('texte', sa.Text(), nullable=False),  # chiffré (Fernet)
+        sa.Column('destinataire', sa.Text(), nullable=False),  # encrypted (Fernet)
+        sa.Column('texte', sa.Text(), nullable=False),  # encrypted (Fernet)
         sa.Column('segments', sa.Integer(), nullable=False),
         sa.Column('statut', sa.String(length=10), nullable=False),
         sa.Column('reference', sa.String(length=100), nullable=True),

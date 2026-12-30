@@ -1,4 +1,4 @@
-"""espace patient : accès, demandes au médecin, échanges avec Jarvis (17.9)
+"""patient space: access, requests to the doctor, exchanges with Jarvis (17.9)
 
 Revision ID: 4d0e8f6a3b5c
 Revises: 3c9d7e5f2a4b
@@ -55,7 +55,7 @@ def upgrade() -> None:
         sa.Column('patient_id', sa.Integer(), nullable=False),
         sa.Column('genre', sa.String(length=12), nullable=False),
         sa.Column('section', sa.String(length=20), nullable=True),
-        sa.Column('texte', sa.Text(), nullable=False),  # chiffré (Fernet)
+        sa.Column('texte', sa.Text(), nullable=False),  # encrypted (Fernet)
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.Column('lu_le', sa.DateTime(timezone=True), nullable=True),
         sa.Column('traitee_le', sa.DateTime(timezone=True), nullable=True),
@@ -71,8 +71,8 @@ def upgrade() -> None:
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('doctor_id', sa.Integer(), nullable=False),
         sa.Column('patient_id', sa.Integer(), nullable=False),
-        sa.Column('question', sa.Text(), nullable=False),  # chiffré (Fernet)
-        sa.Column('reponse', sa.Text(), nullable=False),  # chiffré (Fernet)
+        sa.Column('question', sa.Text(), nullable=False),  # encrypted (Fernet)
+        sa.Column('reponse', sa.Text(), nullable=False),  # encrypted (Fernet)
         sa.Column('langue', sa.String(length=5), nullable=False),
         sa.Column('model', sa.String(length=60), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),

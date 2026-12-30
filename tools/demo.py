@@ -1,13 +1,13 @@
-"""Démo complète en local pour tester l'application comme un médecin (étapes 12.1, 12.15d et 13.3).
+"""Full local demo to try the application as a doctor (steps 12.1, 12.15d and 13.3).
 
-    python -m tools.demo            # lance la démo du cabinet israélien (http://localhost:8001), la remplit si vide
-    python -m tools.demo --reset    # repart d'une démo neuve (efface demo.db)
-    python -m tools.demo --riche    # + beaucoup de données partout (étape 18.2 : ~60 patients, agenda plein, e-mails…)
+    python -m tools.demo            # starts the Israeli practice demo (http://localhost:8001), fills it if empty
+    python -m tools.demo --reset    # starts again from a new demo (erases demo.db)
+    python -m tools.demo --riche    # + lots of data everywhere (step 18.2: ~60 patients, full calendar, e-mails…)
 
-Ou double-clic sur « Lancer la démo.bat » / « Remettre la démo à zéro.bat ». Base SÉPARÉE (`demo.db`) : la vraie base
-`medscribe.db` et le `.env` ne sont jamais utilisés pour les données. IA simulée (aucun appel payant), audio traité
-directement (sans Redis ni worker). Compte : demo@medscribe.dev (affiché sur la page de connexion). Une ancienne demo.db
-qui contient le cabinet de Paris (supprimé en 13.3) est recréée avec le cabinet israélien.
+Or double-click "Lancer la démo.bat" / "Remettre la démo à zéro.bat". SEPARATE database (`demo.db`): the real database
+`medscribe.db` and the `.env` are never used for data. Simulated AI (no paid call), audio processed directly (without Redis
+or a worker). Account: demo@medscribe.dev (shown on the login page). An old demo.db that contains the earlier French practice
+(removed in 13.3) is recreated with the Israeli practice.
 """
 
 import argparse
@@ -27,14 +27,14 @@ PORT = 8001
 
 
 def environnement(base: Path = BASE) -> dict[str, str]:
-    """Variables de la démo : elles l'emportent sur le .env (pydantic-settings lit l'environnement en premier)."""
+    """Demo variables: they win over the .env (pydantic-settings reads the environment first)."""
     return {
         "DATABASE_URL": f"sqlite:///{Path(base).as_posix()}",
         "DEMO_MODE": "true",
         "LLM_BACKEND": "stub",
-        "ANTHROPIC_API_KEY": "",  # même si la clé est dans le .env : jamais d'appel à la vraie IA ici
+        "ANTHROPIC_API_KEY": "",  # even if the key is in the .env: never a call to the real AI here
         "AUDIO_TRAITEMENT_LOCAL": "true",
-        "REDIS_URL": "redis://127.0.0.1:1/0",  # pas de Redis : limiteur en mode dégradé (laisse passer)
+        "REDIS_URL": "redis://127.0.0.1:1/0",  # no Redis: limiter in degraded mode (lets everything through)
         "RATE_LIMIT_ENABLED": "false",
     }
 
@@ -82,8 +82,8 @@ def arguments(args: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--reset", action="store_true", help="efface demo.db et recrée la démo")
     parser.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur (vérifications)")
     parser.add_argument("--riche", action="store_true", help="ajoute beaucoup de données partout (app/demo_volume.py)")
-    # Un ancien serveur de démo tient encore le port 8001 et `demo.db` (verrouillée sous Windows) : en lancer une neuve
-    # ailleurs, sans y toucher.
+    # An old demo server still holds port 8001 and `demo.db` (locked on Windows): start a new one elsewhere, without touching
+    # it.
     parser.add_argument("--port", type=int, default=PORT, help=f"port du serveur (défaut : {PORT})")
     parser.add_argument("--base", type=Path, default=BASE, help="fichier de la base de démo (défaut : demo.db)")
     from app.langues import LANGUES
@@ -103,10 +103,10 @@ def choisir_langue(db, langue: str) -> None:
 
 
 def cabinet_a_remplacer(base: Path) -> bool:
-    """Vrai si `base` contient déjà le compte de démo, mais d'un ancien cabinet (Paris, supprimé en 13.3) :
-    `demo_cabinet.remplir` ne remplit qu'une fois, la démo resterait donc l'ancienne. Reconnu à la ville du cabinet
-    (pas au pays : la colonne a disparu en 13.5d). Lu avec sqlite3 (l'application n'est pas encore importée : elle
-    lit sa configuration à l'import), en lecture seule, sur une base déjà migrée."""
+    """True if `base` already contains the demo account, but from an old practice (the French one, removed in 13.3):
+    `demo_cabinet.remplir` fills only once, so the demo would stay the old one. Recognised by the practice's city (not
+    by the country: the column disappeared in 13.5d). Read with sqlite3 (the application is not imported yet: it reads
+    its configuration on import), read-only, on a database already migrated."""
     if not base.exists():
         return False
     from app.demo import DEMO_EMAIL
@@ -115,7 +115,7 @@ def cabinet_a_remplacer(base: Path) -> bool:
     try:
         with closing(sqlite3.connect(f"file:{base.as_posix()}?mode=ro", uri=True)) as cx:
             ligne = cx.execute("SELECT ville FROM doctors WHERE email = ?", (DEMO_EMAIL,)).fetchone()
-    except sqlite3.DatabaseError:  # base neuve ou pas encore migrée : elle sera remplie
+    except sqlite3.DatabaseError:  # new database or not migrated yet: it will be filled
         return False
     return ligne is not None and ligne[0] != MEDECIN["ville"]
 
@@ -128,13 +128,13 @@ def migrer() -> None:
 def main() -> None:
     args = arguments()
     base = args.base.resolve()
-    os.environ.update(environnement(base))  # avant d'importer l'application (elle lit sa configuration à l'import)
+    os.environ.update(environnement(base))  # before importing the application (it reads its configuration on import)
     if args.reset and base.exists():
         base.unlink()
         base.with_suffix(".keys").unlink(missing_ok=True)  # a new demo base can get new keys
         print("Démo remise à zéro.")
     os.environ.update(cles_de_demo(base))  # a clone without .env (interviewer): the demo's own keys
-    migrer()  # d'abord : une très ancienne démo n'a pas encore toutes les colonnes
+    migrer()  # first: a very old demo does not have all the columns yet
     if cabinet_a_remplacer(base):
         base.unlink()
         print("La démo contenait l'ancien cabinet de Paris : elle est recréée avec le cabinet israélien.")

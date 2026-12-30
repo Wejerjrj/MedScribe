@@ -1,4 +1,4 @@
-"""boîte MedScribe du médecin : adresses, e-mails reçus, pièces jointes (étape 16.5c)
+"""the doctor's MedScribe mailbox: addresses, received e-mails, attachments (step 16.5c)
 
 Revision ID: d5e6f7a8b9c0
 Revises: c4d5e6f7a8b9
@@ -39,7 +39,7 @@ def upgrade() -> None:
         sa.Column('patient_id', sa.Integer(), nullable=True),
         sa.Column('sens', sa.String(length=10), server_default='recu', nullable=False),
         sa.Column('empreinte_message', sa.String(length=64), nullable=False),
-        sa.Column('expediteur', sa.Text(), nullable=False),  # chiffré (Fernet), comme les colonnes Text ci-dessous
+        sa.Column('expediteur', sa.Text(), nullable=False),  # encrypted (Fernet), like the Text columns below
         sa.Column('expediteur_empreinte', sa.String(length=64), nullable=True),
         sa.Column('expediteur_nom', sa.Text(), nullable=True),
         sa.Column('repondre_a', sa.Text(), nullable=True),
@@ -64,10 +64,10 @@ def upgrade() -> None:
         'pieces_jointes_courriel',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('courriel_id', sa.Integer(), nullable=False),
-        sa.Column('nom', sa.Text(), nullable=False),  # chiffré
+        sa.Column('nom', sa.Text(), nullable=False),  # encrypted
         sa.Column('type_mime', sa.String(length=60), nullable=False),
         sa.Column('taille', sa.Integer(), nullable=False),
-        sa.Column('contenu', sa.LargeBinary(), nullable=False),  # chiffré
+        sa.Column('contenu', sa.LargeBinary(), nullable=False),  # encrypted
         sa.ForeignKeyConstraint(['courriel_id'], ['courriels.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
     )

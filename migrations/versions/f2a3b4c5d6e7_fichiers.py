@@ -1,4 +1,4 @@
-"""fichiers du dossier patient (PDF de consentement, documents reçus)
+"""patient record files (consent PDFs, received documents)
 
 Revision ID: f2a3b4c5d6e7
 Revises: e1f2a3b4c5d6
@@ -26,10 +26,10 @@ def upgrade() -> None:
         sa.Column('doctor_id', sa.Integer(), nullable=False),
         sa.Column('patient_id', sa.Integer(), nullable=False),
         sa.Column('categorie', sa.String(length=20), nullable=False),
-        sa.Column('nom', sa.Text(), nullable=False),  # chiffré (Fernet)
+        sa.Column('nom', sa.Text(), nullable=False),  # encrypted (Fernet)
         sa.Column('type_mime', sa.String(length=60), nullable=False),
         sa.Column('taille', sa.Integer(), nullable=False),
-        sa.Column('contenu', sa.LargeBinary(), nullable=False),  # chiffré (Fernet)
+        sa.Column('contenu', sa.LargeBinary(), nullable=False),  # encrypted (Fernet)
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(['doctor_id'], ['doctors.id']),
         sa.ForeignKeyConstraint(['patient_id'], ['patients.id'], ondelete='CASCADE'),

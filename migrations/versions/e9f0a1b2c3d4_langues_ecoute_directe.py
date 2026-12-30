@@ -1,4 +1,4 @@
-"""Écoute en direct : langues entendues dans la consultation et langue du dernier passage (étape 13.1f1e1)
+"""Live listening: languages heard in the consultation and language of the last passage (step 13.1f1e1)
 
 Revision ID: e9f0a1b2c3d4
 Revises: d8e9f0a1b2c3
@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.add_column('flux_audio', sa.Column('langues', sa.Text(), nullable=True))  # chiffré (Fernet)
+    op.add_column('flux_audio', sa.Column('langues', sa.Text(), nullable=True))  # encrypted (Fernet)
 
 
 def downgrade() -> None:

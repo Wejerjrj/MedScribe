@@ -17,8 +17,8 @@ down_revision: Union[str, Sequence[str], None] = 'a7b8c9d0e1f2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-# Colonnes chiffrées (Fernet) : stockées comme du texte. Les antécédents existants ne sont PAS triés automatiquement
-# (allergies mêlées au reste) : l'interface invite le médecin à les ranger lui-même.
+# Encrypted columns (Fernet): stored as text. The existing history entries are NOT sorted automatically (allergies mixed with
+# the rest): the interface invites the doctor to sort them themselves.
 CHIFFREES = ('numero_secu', 'allergies', 'traitements_fond', 'poids_kg', 'taille_cm', 'groupe_sanguin',
              'medecin_traitant')
 
@@ -32,6 +32,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-    with op.batch_alter_table('patients') as batch:  # SQLite : suppression de colonnes par recréation de la table
+    with op.batch_alter_table('patients') as batch:  # SQLite: columns dropped by recreating the table
         for colonne in (*reversed(CHIFFREES), 'sexe'):
             batch.drop_column(colonne)

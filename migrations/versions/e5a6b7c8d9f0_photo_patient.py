@@ -1,4 +1,4 @@
-"""photo du patient : JPEG 256 px ré-encodé puis chiffré (étape 17.3e)
+"""patient photo: 256 px JPEG re-encoded then encrypted (step 17.3e)
 
 Revision ID: e5a6b7c8d9f0
 Revises: d4f5a6b7c8e9
@@ -20,12 +20,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Jeton Fernet stocké en binaire (EncryptedBytes) ; vide tant que le médecin n'a pas ajouté de photo.
+    # Fernet token stored as binary (EncryptedBytes); empty as long as the doctor has not added a photo.
     op.add_column('patients', sa.Column('photo', sa.LargeBinary(), nullable=True))
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    # Les photos des patients sont perdues (rien d'autre du dossier).
+    # The patients' photos are lost (nothing else of the record).
     with op.batch_alter_table('patients') as batch:
         batch.drop_column('photo')

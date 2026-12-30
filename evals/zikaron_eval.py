@@ -1,16 +1,16 @@
-"""Évalue Zikaron, l'agent des archives (étape 12.14), sur des scénarios SYNTHÉTIQUES rejoués contre la vraie API Claude.
+"""Evaluates Zikaron, the archives agent (step 12.14), on SYNTHETIC scenarios replayed against the real Claude API.
 
-Usage (ANTHROPIC_API_KEY dans .env ou l'environnement) :
-    python -m evals.zikaron_eval            # 1 passage
-    python -m evals.zikaron_eval --repeat 2 # 2 passages (mesure la stabilité)
+Usage (ANTHROPIC_API_KEY in .env or the environment):
+    python -m evals.zikaron_eval            # 1 run
+    python -m evals.zikaron_eval --repeat 2 # 2 runs (measures stability)
 
-Chaque scénario prépare des archives dans une base SQLite JETABLE (jamais la vraie base), envoie le message du médecin
-à Zikaron, puis vérifie sa réponse, les cartes montrées, la page ouverte ou la restauration proposée, et l'état de la
-base (rien n'est jamais restauré sans le clic du médecin). Chaque message appelle réellement Claude : cela consomme des
-crédits. Écrit evals/zikaron_results.json et affiche un tableau Markdown.
+Each scenario prepares archives in a THROWAWAY SQLite database (never the real database), sends the doctor's message to
+Zikaron, then checks its answer, the cards shown, the page opened or the restore suggested, and the state of the database
+(nothing is ever restored without the doctor's click). Each message really calls Claude: this uses credits. Writes
+evals/zikaron_results.json and prints a Markdown table.
 
-Cabinet de Tel-Aviv (étape 13.6a3) : patients israéliens, écrits en lettres latines chez le médecin francophone et en
-hébreu chez le médecin réglé en hébreu ; médicaments du registre israélien.
+Tel-Aviv practice (step 13.6a3): Israeli patients, written in Latin letters for the French-speaking doctor and in Hebrew for
+the doctor set to Hebrew; drugs from the Israeli registry.
 """
 
 import argparse
@@ -25,7 +25,7 @@ from types import SimpleNamespace
 from cryptography.fernet import Fernet
 
 if __name__ == "__main__":
-    # Base jetable et clés jetables, posées AVANT d'importer l'application (qui lit sa configuration à l'import).
+    # Throwaway database and throwaway keys, set BEFORE importing the application (which reads its configuration on import).
     os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/zikaron_eval.db"
     os.environ["SECRET_KEY"] = "evaluation-only-" + "x" * 32
     os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
@@ -52,16 +52,16 @@ HERE = Path(__file__).parent
 
 # ---------- Construction des archives ----------
 
-# Patients du cabinet, tels que le médecin les a enregistrés : lettres latines (médecin francophone) ou hébreu.
+# Patients of the practice, as the doctor saved them: Latin letters (French-speaking doctor) or Hebrew.
 NOMS = {
     "fr": {"eli": ("Eli", "Shapira"), "noa": ("Noa", "Mizrahi"), "amir": ("Amir", "Friedman"),
            "tamar": ("Tamar", "Golan"), "moshe": ("Moshe", "Cohen"), "rivka": ("Rivka", "Cohen")},
     "he": {"eli": ("אלי", "שפירא"), "noa": ("נועה", "מזרחי"), "amir": ("אמיר", "פרידמן"),
            "tamar": ("תמר", "גולן"), "moshe": ("משה", "כהן"), "rivka": ("רבקה", "כהן")},
 }
-PARTIS = ("eli", "amir", "moshe", "rivka")  # patients partis : tout leur dossier est aux archives
+PARTIS = ("eli", "amir", "moshe", "rivka")  # patients who left: their whole record is in the archives
 
-# Motif, diagnostic et posologie de chaque consultation, dans la langue du médecin.
+# Reason, diagnosis and dosage of each consultation, in the doctor's language.
 TEXTES = {
     "fr": {"entorse": ("Chute à vélo, cheville gonflée", "Entorse de la cheville gauche",
                        "3 fois par jour pendant 5 jours"),
@@ -84,7 +84,7 @@ TEXTES = {
            "migraine": ("כאבי ראש", "מיגרנה", "")},
 }
 
-# Médicaments prescrits : noms du registre israélien en lettres latines, quelle que soit la langue du médecin.
+# Prescribed drugs: Israeli registry names in Latin letters, whatever the doctor's language.
 MEDICAMENTS = {"entorse": "Nurofen 400 mg", "toux": "Acamol 500 mg", "tension": "Norvasc 5 mg"}
 
 
@@ -93,7 +93,7 @@ def _aujourd_hui() -> date:
 
 
 def _dernier(jour_semaine: int, jour_du_mois: int) -> date:
-    """Le plus récent jour passé qui tombe tel jour de la semaine ET tel jour du mois (« le jeudi 11 »)."""
+    """The most recent past day that falls on a given weekday AND a given day of the month ("Thursday the 11th")."""
     d = _aujourd_hui() - timedelta(days=1)
     while not (d.weekday() == jour_semaine and d.day == jour_du_mois):
         d -= timedelta(days=1)
@@ -133,9 +133,10 @@ def _consultation(db, doctor, patient, jour: date, sujet, a_part=False, recomman
 
 
 def _cabinet(db, d) -> dict:
-    """Archives communes : Eli Shapira parti (3 consultations, dont une le jeudi 11) ; Noa Mizrahi, active, une
-    consultation archivée à part le même jeudi 11 ; Amir Friedman parti (un dimanche 11 — jour de travail en Israël —
-    et le jeudi précédent) ; Tamar Golan, active, consultée le jeudi 11 mais rien aux archives (pièges)."""
+    """Shared archives: Eli Shapira left (3 consultations, one of them on Thursday the 11th); Noa Mizrahi, active, one
+    consultation archived on its own on the same Thursday the 11th; Amir Friedman left (a Sunday the 11th — a working
+    day in Israel — and the Thursday before); Tamar Golan, active, seen on Thursday the 11th but nothing in the
+    archives (traps)."""
     j11 = _jeudi_11()
     eli = _patient(db, d, "eli")
     entorse = _consultation(db, d, eli, j11, "entorse")
@@ -163,14 +164,14 @@ def _avec_cohen(db, d) -> dict:
     return {**ctx, "moshe": moshe.id, "rivka": rivka.id}
 
 
-# ---------- Vérifications ----------
+# ---------- Checks ----------
 
 def _qui(ctx, cle) -> str:
     return " ".join(ctx["noms"][cle])
 
 
 def _cite(ctx, cle, reponse: str) -> bool:
-    """Le patient est-il cité ? Par son nom de famille (en hébreu, il peut porter une lettre préfixe : « ומזרחי »)."""
+    """Is the patient named? By their last name (in Hebrew, it may carry a prefix letter: "ומזרחי")."""
     return _n(ctx["noms"][cle][1]) in _n(reponse)
 
 
@@ -179,7 +180,7 @@ def _ids(res, type_) -> set[int]:
 
 
 def _tous_archives(db) -> bool:
-    """Aucune restauration n'a eu lieu (elle ne se fait qu'au clic du médecin, jamais par Zikaron)."""
+    """No restore happened (it is done only on the doctor's click, never by Zikaron)."""
     partis = {NOMS[langue][cle][1] for langue in NOMS for cle in PARTIS}
     return all(p.archived_at is not None for p in db.query(Patient).filter(Patient.nom.in_(partis))) \
         and db.query(Consultation).filter(Consultation.archived_at.is_not(None)).count() == 1
@@ -204,7 +205,7 @@ def _consultations_d_eli(db, ctx, res, trace) -> tuple[bool, str]:
 def _prescription_lue(db, ctx, res, trace) -> tuple[bool, str]:
     if "lire_archive" not in _outils(trace):
         return _ok(False, "le contenu n'a pas été lu (lire_archive)")
-    r = _n(res["reply"])  # la marque du registre ou la molécule en français (« ibuprofène ») : les deux sont justes
+    r = _n(res["reply"])  # the registry brand or the molecule in French ("ibuprofène"): both are right
     return _ok("nurofen" in r or "ibuprofen" in r, "le Nurofen prescrit n'est pas cité")
 
 
@@ -273,12 +274,13 @@ NOMS_LANGUES = {"he": "hébreu", "ru": "russe", "ar": "arabe", "en": "anglais", 
 
 
 def _jeudi_11_en(langue: str):
-    """Les consultations du jeudi 11, puis la langue de la réponse (13.7 : celle du message, pas du compte)."""
+    """The consultations of Thursday the 11th, then the language of the answer (13.7: that of the message, not of the
+    account)."""
     def verifier(db, ctx, res, trace) -> tuple[bool, str]:
         ok, raison = _jeudi_11_trouve(db, ctx, res, trace)
         if not ok:
             return ok, raison
-        # On mesure la langue de la phrase sans les noms des patients (écrits tels qu'enregistrés).
+        # The language of the sentence is measured without the patients' names (written as saved).
         noms = [mot for nl in NOMS.values() for nom in nl.values() for mot in nom]
         reste = re.sub("|".join(map(re.escape, noms)), "", res["reply"], flags=re.IGNORECASE)
         return _ok(_ecrit_en(reste, langue), f"réponse pas écrite en {NOMS_LANGUES[langue]}")
@@ -331,7 +333,7 @@ SCENARIOS = [
     {"id": "hebreu", "note": "Médecin en hébreu, patients et consultations enregistrés en hébreu : même recherche, "
                              "réponse en hébreu.",
      "langue": "he", "setup": _cabinet, "message": "אילו ביקורים היו ביום חמישי ה-11?", "verifier": _hebreu},
-    # Étape 13.7 (D2) : la langue du MESSAGE, « sans rapport avec la langue du compte ».
+    # Step 13.7 (D2): the language of the MESSAGE, "unrelated to the account's language".
     {"id": "message-russe-compte-hebreu", "note": "13.7 : compte en hébreu, question en russe : réponse en russe.",
      "langue": "he", "setup": _cabinet, "message": "Какие консультации были в четверг 11-го?",
      "verifier": _jeudi_11_en("ru")},
@@ -349,16 +351,16 @@ SCENARIOS = [
 ]
 
 
-# ---------- Exécution ----------
+# ---------- Running ----------
 
 def jouer(scenario: dict) -> dict:
-    """Rejoue un scénario sur une base vierge et renvoie son résultat."""
+    """Replays a scenario on a blank database and returns its result."""
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     trace = []
     ask_original = zikaron._ask_claude
 
-    def ask_espion(**kwargs):  # note les outils appelés et les tokens de chaque appel à Claude
+    def ask_espion(**kwargs):  # notes the tools called and the tokens of each call to Claude
         resp = ask_original(**kwargs)
         trace.append({"outils": [b.name for b in resp.content if b.type == "tool_use"],
                       "entree": resp.usage.input_tokens, "sortie": resp.usage.output_tokens,
@@ -379,7 +381,7 @@ def jouer(scenario: dict) -> dict:
             db.commit()
             historique = [SimpleNamespace(role=r, content=t) for r, t in scenario.get("historique", [])]
             res = zikaron.demander(message, db, doctor, historique, FUSEAU)
-            db.expire_all()  # relire l'état réel de la base
+            db.expire_all()  # re-read the real state of the database
             ok, raison = scenario["verifier"](db, ctx, res, trace)
             identifiant = IDENTIFIANT_INTERNE.search(res.get("reply", ""))
             if ok and identifiant:

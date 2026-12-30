@@ -1,4 +1,4 @@
-"""Écoute en direct : notes prises par l'IA pendant la consultation (étape 13.1d)
+"""Live listening: notes taken by the AI during the consultation (step 13.1d)
 
 Revision ID: d8e9f0a1b2c3
 Revises: c7d8e9f0a1b2
@@ -20,8 +20,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.add_column('flux_audio', sa.Column('notes', sa.Text(), nullable=True))  # chiffré (Fernet)
-    op.add_column('flux_audio', sa.Column('notes_coupes', sa.Text(), nullable=True))  # chiffré (Fernet)
+    op.add_column('flux_audio', sa.Column('notes', sa.Text(), nullable=True))  # encrypted (Fernet)
+    op.add_column('flux_audio', sa.Column('notes_coupes', sa.Text(), nullable=True))  # encrypted (Fernet)
     op.add_column('flux_audio', sa.Column('notes_le', sa.DateTime(timezone=True), nullable=True))
 
 

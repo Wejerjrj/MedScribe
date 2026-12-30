@@ -1,4 +1,4 @@
-"""rappels SMS 24 h avant les rendez-vous : réglage, fuseau du cabinet, horaire rappelé
+"""text message reminders 24 h before appointments: setting, practice time zone, time reminded
 
 Revision ID: a9b0c1d2e3f4
 Revises: f8a9b0c1d2e3

@@ -1,4 +1,4 @@
-"""page publique de prise de rendez-vous du médecin : réglages (16.7a)
+"""the doctor's public booking page: settings (16.7a)
 
 Revision ID: c3e4a5b6d7f8
 Revises: b2d3f4a5c6e7

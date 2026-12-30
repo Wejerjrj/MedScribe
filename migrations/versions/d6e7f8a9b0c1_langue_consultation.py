@@ -1,4 +1,4 @@
-"""langue parlée pendant la consultation (compte-rendu dans la langue du médecin)
+"""language spoken during the consultation (report in the doctor's language)
 
 Revision ID: d6e7f8a9b0c1
 Revises: c5d6e7f8a9b0

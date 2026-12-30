@@ -1,6 +1,6 @@
-"""Compte du médecin : inscription, connexion (verrouillage après des échecs), double
-authentification, session (renouvellement, déconnexion), mot de passe (changement, oubli par lien), profil, réglages,
-photo, signature, clé de l'audio gardé sur le poste, préférences de rédaction et son journal des accès."""
+"""The doctor's account: sign-up, login (lock after failures), two-factor authentication, session (renewal, logout),
+password (change, forgotten through a link), profile, settings, photo, signature, key of the audio kept on the
+computer, writing preferences and their access log."""
 
 import base64
 import secrets
@@ -69,17 +69,17 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
         db.flush()
         audit.log(db, doctor.id, "register", "auth", doctor.id)
         db.commit()
-    except IntegrityError:  # deux inscriptions simultanées avec le même e-mail : la contrainte UNIQUE tranche
+    except IntegrityError:  # two simultaneous sign-ups with the same e-mail: the UNIQUE constraint decides
         db.rollback()
         raise ErreurApi(409, "serveur.compte_existe") from None
     return doctor
 
 
-# Même message dans tous les cas d'échec : un attaquant ne doit pas pouvoir deviner quels e-mails ont un compte,
-# ni lesquels sont verrouillés.
-# Clés des messages de connexion (textes dans static/langues/*.json) ; CODE_REQUIS est reconnu par l'interface.
+# Same message in every failure case: an attacker must not be able to guess which e-mails have an account, nor which ones are
+# locked.
+# Keys of the login messages (texts in static/langues/*.json); CODE_REQUIS is recognised by the interface.
 ECHEC_CONNEXION = "serveur.echec_connexion"
-# Le front affiche le champ « code » quand il reçoit exactement ce message (mot de passe correct, 2FA activée).
+# The front end shows the "code" field when it receives exactly this message (correct password, 2FA on).
 CODE_REQUIS = "serveur.code_requis"
 CODE_INVALIDE = "serveur.code_invalide"
 
@@ -91,7 +91,7 @@ def _verrouille(doctor: Doctor, maintenant: datetime) -> bool:
 
 
 def _echec(db: Session, doctor: Doctor | None, maintenant: datetime, cle: str):
-    """Mot de passe ou code faux : compte pour le verrouillage du compte, et laisse une trace dans le journal."""
+    """Wrong password or code: counts for the account lock, and leaves a trace in the log."""
     s = get_settings()
     if doctor is not None:
         doctor.failed_logins = (doctor.failed_logins or 0) + 1
@@ -99,14 +99,14 @@ def _echec(db: Session, doctor: Doctor | None, maintenant: datetime, cle: str):
             doctor.locked_until = maintenant + timedelta(minutes=s.login_lock_minutes)
             doctor.failed_logins = 0
             audit.log(db, doctor.id, "account_locked", "auth", doctor.id)
-    # Le médecin voit dans son journal les tentatives échouées sur son compte.
+    # The doctor sees in their log the failed attempts on their account.
     audit.log(db, doctor.id if doctor else None, "login_failed", "auth")
     db.commit()
     raise ErreurApi(401, cle)
 
 
 def _second_facteur_valide(db: Session, doctor: Doctor, code: str) -> bool:
-    """Code à 6 chiffres (anti-rejeu) ou code de secours (usage unique)."""
+    """6-digit code (anti-replay) or backup code (single use)."""
     pas = totp.verifier_code(doctor.totp_secret, code, doctor.totp_last_step)
     if pas is not None:
         doctor.totp_last_step = pas
@@ -124,11 +124,11 @@ def login(form: OAuth2PasswordRequestForm = Depends(), otp: str | None = Form(de
           db: Session = Depends(get_db)):
     maintenant = datetime.now(UTC)
     doctor = db.scalar(select(Doctor).where(Doctor.email == form.username.lower()))
-    # Le mot de passe est toujours vérifié (même compte inconnu ou verrouillé) : temps de réponse identique.
+    # The password is always checked (even for an unknown or locked account): identical response time.
     ok = verify_password(form.password, doctor.password_hash if doctor else _DUMMY_HASH)
 
     if doctor is not None and _verrouille(doctor, maintenant):
-        # Pendant le verrouillage, même le bon mot de passe est refusé (sinon l'attaquant n'aurait qu'à continuer).
+        # During the lock, even the right password is refused (otherwise the attacker would only have to keep going).
         audit.log(db, doctor.id, "login_refused_locked", "auth", doctor.id)
         db.commit()
         raise ErreurApi(401, ECHEC_CONNEXION)
@@ -138,12 +138,12 @@ def login(form: OAuth2PasswordRequestForm = Depends(), otp: str | None = Form(de
 
     if doctor.totp_enabled:
         if not otp:
-            raise ErreurApi(401, CODE_REQUIS)  # pas un échec : le front demande maintenant le code
+            raise ErreurApi(401, CODE_REQUIS)  # not a failure: the front end now asks for the code
         if not _second_facteur_valide(db, doctor, otp):
-            _echec(db, doctor, maintenant, CODE_INVALIDE)  # 6 chiffres devinés au hasard : bloqué par le verrouillage
+            _echec(db, doctor, maintenant, CODE_INVALIDE)  # 6 digits guessed at random: blocked by the lock
 
     doctor.failed_logins, doctor.locked_until = 0, None
-    if doctor.fermeture_demandee_le is not None:  # 18.7h : dit seulement à qui a le bon mot de passe
+    if doctor.fermeture_demandee_le is not None:  # 18.7h: told only to whoever has the right password
         audit.log(db, doctor.id, "login_refused_closed", "auth", doctor.id)
         db.commit()
         raise ErreurApi(403, "serveur.compte_ferme", date=f"{fermeture.fin_du_delai(doctor):%Y-%m-%d}")
@@ -152,11 +152,11 @@ def login(form: OAuth2PasswordRequestForm = Depends(), otp: str | None = Form(de
     return TokenOut(access_token=create_token(doctor))
 
 
-# ---------- Double authentification : activation en deux temps, désactivation protégée ----------
+# ---------- Two-factor authentication: two-step activation, protected deactivation ----------
 
 @router.post("/auth/2fa/setup", response_model=TotpSetupOut, dependencies=[Depends(login_limiter)])
 def setup_2fa(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Étape 1 : nouveau secret (pas encore actif) et QR code à scanner avec l'application d'authentification."""
+    """Step 1: new secret (not active yet) and QR code to scan with the authenticator app."""
     if doctor.totp_enabled:
         raise ErreurApi(409, "serveur.double_auth_deja")
     doctor.totp_secret = totp.nouveau_secret()
@@ -168,7 +168,7 @@ def setup_2fa(db: Session = Depends(get_db), doctor: Doctor = Depends(current_do
 
 @router.post("/auth/2fa/enable", response_model=RecoveryCodesOut, dependencies=[Depends(login_limiter)])
 def enable_2fa(body: TotpCodeIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Étape 2 : un premier code prouve que le téléphone est bien configuré ; renvoie les codes de secours (une fois)."""
+    """Step 2: a first code proves the phone is set up correctly; returns the backup codes (once)."""
     if doctor.totp_enabled:
         raise ErreurApi(409, "serveur.double_auth_deja")
     if not doctor.totp_secret:
@@ -179,7 +179,7 @@ def enable_2fa(body: TotpCodeIn, db: Session = Depends(get_db), doctor: Doctor =
     codes = totp.nouveaux_codes_de_secours()
     doctor.totp_enabled, doctor.totp_last_step = True, pas
     doctor.totp_recovery_codes = [totp.empreinte(c) for c in codes]
-    revoquer_sessions(doctor)  # les sessions ouvertes avec le seul mot de passe sont fermées
+    revoquer_sessions(doctor)  # the sessions opened with the password alone are closed
     audit.log(db, doctor.id, "2fa_enabled", "auth", doctor.id)
     db.commit()
     return RecoveryCodesOut(recovery_codes=codes, access_token=create_token(doctor))
@@ -187,7 +187,7 @@ def enable_2fa(body: TotpCodeIn, db: Session = Depends(get_db), doctor: Doctor =
 
 @router.post("/auth/2fa/disable", status_code=204, dependencies=[Depends(login_limiter)])
 def disable_2fa(body: TotpDisableIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Exige le mot de passe ET un code : un vol de session ne suffit pas à retirer la protection."""
+    """Requires the password AND a code: a stolen session is not enough to remove the protection."""
     if not doctor.totp_enabled:
         raise ErreurApi(409, "serveur.double_auth_inactive")
     if not verify_password(body.password, doctor.password_hash) or not _second_facteur_valide(db, doctor, body.code):
@@ -203,8 +203,8 @@ def disable_2fa(body: TotpDisableIn, db: Session = Depends(get_db), doctor: Doct
 
 @router.post("/auth/fermeture", dependencies=[Depends(login_limiter)])
 def fermer_mon_compte(body: FermetureIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """18.7h : ferme le compte (accès coupé tout de suite, rien d'effacé avant le délai de grâce : app/fermeture.py). Exige
-    le mot de passe ET, si la double authentification est activée, un code : un vol de session ne suffit pas."""
+    """18.7h: closes the account (access cut at once, nothing erased before the grace period: app/fermeture.py). Requires
+    the password AND, if two-factor authentication is on, a code: a stolen session is not enough."""
     if not verify_password(body.password, doctor.password_hash) or (
             doctor.totp_enabled and not (body.code and _second_facteur_valide(db, doctor, body.code))):
         audit.log(db, doctor.id, "fermeture_refusee", "auth", doctor.id)
@@ -217,7 +217,7 @@ def fermer_mon_compte(body: FermetureIn, db: Session = Depends(get_db), doctor: 
 
 @router.put("/auth/photo", response_model=DoctorOut)
 def set_photo(photo: UploadFile = File(...), db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Photo de profil : recadrée et ré-encodée (app/photos.py) ; le fichier envoyé n'est jamais conservé."""
+    """Profile photo: cropped and re-encoded (app/photos.py); the uploaded file is never kept."""
     contenu = photo.file.read(photos.PHOTO_MAX_OCTETS + 1)
     if len(contenu) > photos.PHOTO_MAX_OCTETS:
         raise ErreurApi(413, "compte.photo_lourde")
@@ -248,7 +248,7 @@ def delete_photo(db: Session = Depends(get_db), doctor: Doctor = Depends(current
 @router.put("/auth/signature", response_model=DoctorOut)
 def set_signature(signature: UploadFile = File(...), db: Session = Depends(get_db),
                   doctor: Doctor = Depends(current_doctor)):
-    """Signature dessinée à l'écran ou photographiée (étape 12.7) : seule l'encre est gardée (app/signatures.py)."""
+    """Signature drawn on screen or photographed (step 12.7): only the ink is kept (app/signatures.py)."""
     contenu = signature.file.read(photos.PHOTO_MAX_OCTETS + 1)
     if len(contenu) > photos.PHOTO_MAX_OCTETS:
         raise ErreurApi(413, "compte.photo_lourde")
@@ -280,12 +280,12 @@ def delete_signature(db: Session = Depends(get_db), doctor: Doctor = Depends(cur
 
 @router.get("/auth/cle-audio", response_model=CleAudioOut)
 def cle_audio(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Étape 14.3b2 : clé qui chiffre, dans le navigateur, l'audio d'une écoute en direct gardé sur le poste (IndexedDB)
-    jusqu'à son arrivée au serveur. Donnée seulement au médecin connecté et jamais écrite sur le poste : un ordinateur
-    volé ne laisse rien lire sans le mot de passe. La même à chaque connexion (reprise après une déconnexion)."""
+    """Step 14.3b2: key that encrypts, in the browser, the audio of a live listening kept on the computer (IndexedDB)
+    until it reaches the server. Given only to the logged-in doctor and never written on the computer: a stolen
+    computer lets nothing be read without the password. The same at every login (resume after a logout)."""
     if doctor.cle_audio is None:
-        # Écrite seulement si le médecin n'en a pas encore : deux onglets qui la demandent en même temps reçoivent la
-        # même (la seconde clé tirée rendrait illisible l'audio chiffré avec la première).
+        # Written only if the doctor has none yet: two tabs that ask for it at the same time get the same one (the second key
+        # drawn would make the audio encrypted with the first unreadable).
         db.execute(update(Doctor).where(Doctor.id == doctor.id, Doctor.cle_audio.is_(None))
                    .values(cle_audio=secrets.token_bytes(32)))
         db.commit()
@@ -295,7 +295,7 @@ def cle_audio(db: Session = Depends(get_db), doctor: Doctor = Depends(current_do
 
 @router.post("/auth/logout", status_code=204)
 def logout(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Déconnexion réelle : le jeton est révoqué côté serveur (et ceux des autres appareils du médecin)."""
+    """Real logout: the token is revoked on the server side (and those of the doctor's other devices)."""
     revoquer_sessions(doctor)
     audit.log(db, doctor.id, "logout", "auth", doctor.id)
     db.commit()
@@ -304,7 +304,7 @@ def logout(db: Session = Depends(get_db), doctor: Doctor = Depends(current_docto
 
 @router.post("/auth/password", response_model=TokenOut, dependencies=[Depends(login_limiter)])
 def change_password(body: PasswordChangeIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Change le mot de passe ; toutes les autres sessions sont fermées, celle-ci continue avec un nouveau jeton."""
+    """Changes the password; all other sessions are closed, this one continues with a new token."""
     if not verify_password(body.current_password, doctor.password_hash):
         audit.log(db, doctor.id, "password_change_failed", "auth", doctor.id)
         db.commit()
@@ -323,22 +323,22 @@ def get_preferences(doctor: Doctor = Depends(current_doctor)):
 
 @router.put("/auth/preferences", response_model=PreferencesIO)
 def set_preferences(body: PreferencesIO, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Appliquées ensuite à chaque compte-rendu et à Jarvis, pour la forme uniquement (voir llm.bloc_preferences)."""
+    """Then applied to every report and to Jarvis, for the form only (see llm.bloc_preferences)."""
     doctor.prompt_personnalise = body.preferences.strip() or None
-    audit.log(db, doctor.id, "preferences_updated", "auth", doctor.id)  # jamais le contenu
+    audit.log(db, doctor.id, "preferences_updated", "auth", doctor.id)  # never the content
     db.commit()
     return PreferencesIO(preferences=doctor.prompt_personnalise or "")
 
 
-# ---------- Mot de passe oublié ----------
-MESSAGE_OUBLI = "serveur.oubli"  # réponse identique que le compte existe ou non
+# ---------- Forgotten password ----------
+MESSAGE_OUBLI = "serveur.oubli"  # identical answer whether the account exists or not
 
 
 @router.post("/auth/password/forgot", status_code=202, dependencies=[Depends(login_limiter)])
 def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Session = Depends(get_db)):
-    """Toujours la même réponse, et l'e-mail part en arrière-plan (même temps de réponse) : on ne révèle pas quels
-    e-mails ont un compte. Le jeton n'est stocké que sous forme d'empreinte, et voyage après le « # » du lien
-    (jamais envoyé au serveur, donc absent des journaux)."""
+    """Always the same answer, and the e-mail goes out in the background (same response time): we do not reveal which
+    e-mails have an account. The token is stored only as a fingerprint, and travels after the "#" of the link (never
+    sent to the server, so absent from the logs)."""
     s = get_settings()
     doctor = db.scalar(select(Doctor).where(Doctor.email == body.email.strip().lower()))
     if doctor is not None:
@@ -348,7 +348,7 @@ def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Ses
         audit.log(db, doctor.id, "password_reset_requested", "auth", doctor.id)
         db.commit()
         lien = f"{s.app_base_url.rstrip('/')}/#/reinitialiser/{jeton}"
-        # Dans la langue du COMPTE (étape 11.8g-2) : n'importe qui peut taper l'adresse, c'est le médecin qui lit.
+        # In the ACCOUNT's language (step 11.8g-2): anyone can type the address, it is the doctor who reads.
         langue = doctor.langue
         texte = t("email.reinit_texte", langue=langue, medecin=t("medecin.titre", langue=langue, nom=doctor.full_name),
                   minutes=s.password_reset_minutes, lien=lien)
@@ -358,8 +358,8 @@ def forgot_password(body: PasswordForgotIn, background: BackgroundTasks, db: Ses
 
 @router.post("/auth/password/reset", status_code=204, dependencies=[Depends(login_limiter)])
 def reset_password(body: PasswordResetIn, db: Session = Depends(get_db)):
-    """Nouveau mot de passe via le lien reçu : usage unique, sessions fermées, verrouillage levé. La double
-    authentification reste exigée à la connexion (l'accès à la boîte mail ne suffit pas)."""
+    """New password through the link received: single use, sessions closed, lock lifted. Two-factor authentication is
+    still required at login (access to the mailbox is not enough)."""
     doctor = db.scalar(select(Doctor).where(Doctor.reset_token_hash == empreinte_jeton(body.token)))
     expire = en_utc(doctor.reset_token_expires) if doctor else None
     if doctor is None or expire is None or datetime.now(UTC) > expire:
@@ -375,8 +375,8 @@ def reset_password(body: PasswordResetIn, db: Session = Depends(get_db)):
 
 @router.post("/auth/refresh", response_model=TokenOut)
 def refresh_token(token: str = Depends(oauth2_scheme), doctor: Doctor = Depends(current_doctor)):
-    """Session glissante : le front l'appelle tant que le médecin est actif. Un jeton expiré ne peut pas être renouvelé.
-    L'heure de la connexion est gardée : 12 h après, il faut se reconnecter (14.3e)."""
+    """Sliding session: the front end calls it as long as the doctor is active. An expired token cannot be renewed. The
+    login time is kept: 12 h later, logging in again is required (14.3e)."""
     return TokenOut(access_token=create_token(doctor, connexion=connexion_du_jeton(token)))
 
 
@@ -387,7 +387,7 @@ def me(doctor: Doctor = Depends(current_doctor)):
 
 @router.put("/auth/profil", response_model=DoctorOut)
 def update_profile(body: ProfilIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Informations professionnelles (en-tête des PDF, documents de Jarvis). L'e-mail de connexion ne change pas ici."""
+    """Professional information (header of the PDFs, Jarvis's documents). The login e-mail does not change here."""
     for champ, valeur in body.model_dump().items():
         setattr(doctor, champ, valeur)
     audit.log(db, doctor.id, "update_profile", "auth", doctor.id)
@@ -397,8 +397,8 @@ def update_profile(body: ProfilIn, db: Session = Depends(get_db), doctor: Doctor
 
 @router.put("/auth/reglages", response_model=DoctorOut)
 def update_reglages(body: ReglagesIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Réglages de l'application (étapes 11.6, 11.7) : retenus sur le compte, donc sur tous les appareils du médecin.
-    Seuls les réglages envoyés changent."""
+    """Application settings (steps 11.6, 11.7): kept on the account, so on all the doctor's devices. Only the settings
+    sent change."""
     for champ, valeur in body.model_dump(exclude_none=True).items():
         setattr(doctor, champ, valeur)
     audit.log(db, doctor.id, "update_reglages", "auth", doctor.id)

@@ -1,7 +1,7 @@
-"""Export du cabinet entier en ZIP (étape 16.2a) : le médecin garde une copie ou part avec ses données.
+"""Export of the whole practice as a ZIP (step 16.2a): the doctor keeps a copy or leaves with their data.
 
-Étape 19.7 : fabriqué en arrière-plan par le worker (`cabinet_export`) ; l'écran suit la progression puis télécharge
-le ZIP, déchiffré à la volée, pendant `EXPORT_HEURES` heures."""
+Step 19.7: built in the background by the worker (`cabinet_export`); the screen follows the progress then downloads the
+ZIP, decrypted on the fly, for `EXPORT_HEURES` hours."""
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
@@ -29,15 +29,15 @@ def _export_ou_404(db: Session, doctor: Doctor, eid: int) -> ExportCabinet:
     e = db.get(ExportCabinet, eid)
     if e is None or e.doctor_id != doctor.id:
         raise ErreurApi(404, "serveur.export_introuvable")
-    if cabinet_export.expirer_si_bloque(e):  # l'écran arrête alors d'attendre
+    if cabinet_export.expirer_si_bloque(e):  # the screen then stops waiting
         db.commit()
     return e
 
 
 @router.post("/cabinet", status_code=202, response_model=ExportOut)
 def lancer_export(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Tout le cabinet du médecin connecté (patients actifs et archivés), fabriqué par le worker ; journalisé, sans
-    donnée dans le journal. Un export déjà en cours est rendu tel quel (jamais deux à la fois)."""
+    """The whole practice of the logged-in doctor (active and archived patients), built by the worker; logged, without
+    data in the log. An export already in progress is returned as it is (never two at a time)."""
     e, nouveau = cabinet_export.lancer(db, doctor)
     db.commit()
     if nouveau:
@@ -48,7 +48,7 @@ def lancer_export(db: Session = Depends(get_db), doctor: Doctor = Depends(curren
 
 @router.get("/cabinet", response_model=ExportOut | None)
 def dernier_export(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Le dernier export du médecin (les Réglages rouverts retrouvent un export prêt ou en cours), ou null."""
+    """The doctor's last export (reopened Settings find an export ready or in progress), or null."""
     e = db.scalars(select(ExportCabinet).where(ExportCabinet.doctor_id == doctor.id)
                    .order_by(ExportCabinet.id.desc())).first()
     if e is not None and cabinet_export.expirer_si_bloque(e):
@@ -63,7 +63,7 @@ def suivre_export(eid: int, db: Session = Depends(get_db), doctor: Doctor = Depe
 
 @router.get("/cabinet/{eid}/zip")
 def telecharger_export(eid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Le ZIP, déchiffré morceau par morceau (jamais tout en mémoire) ; 410 une fois expiré, 409 pas encore prêt."""
+    """The ZIP, decrypted chunk by chunk (never all in memory); 410 once expired, 409 not ready yet."""
     e = _export_ou_404(db, doctor, eid)
     if e.statut in ("en_cours", "erreur"):
         raise ErreurApi(409, "serveur.export_pas_pret" if e.statut == "en_cours" else "serveur.export_erreur")

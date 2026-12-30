@@ -1,5 +1,5 @@
-"""Jarvis : conversation (`/copilot/chat`, outils sur les dossiers du médecin), dictée transcrite
-en local (`/copilot/transcrire`) et PDF d'un document relu par le médecin (`/copilot/document/pdf`)."""
+"""Jarvis: conversation (`/copilot/chat`, tools on the doctor's records), dictation transcribed locally
+(`/copilot/transcrire`) and PDF of a document reviewed by the doctor (`/copilot/document/pdf`)."""
 
 import io
 import logging
@@ -23,30 +23,30 @@ from app.security import RateLimiter, current_doctor
 log = logging.getLogger("medscribe.copilot")
 router = APIRouter(prefix="/api/copilot", tags=["copilot"])
 
-# Chaque message coûte au moins un appel à Claude : plafond par IP pour qu'un script ne vide pas le crédit API.
+# Every message costs at least one call to Claude: a cap per IP so that a script does not drain the API credit.
 copilot_limiter = RateLimiter(30, 60)
 
 
 class ChatMessage(BaseModel):
-    role: Literal["user", "assistant"]  # le navigateur ne peut pas se faire passer pour le système
+    role: Literal["user", "assistant"]  # the browser cannot pretend to be the system
     content: str = Field(max_length=8000)
 
 
 class CopilotRequest(BaseModel):
-    """Seul ce que le médecin dit vient du navigateur. Le dossier du patient (antécédents, allergies) est relu en base :
-    une donnée de sécurité ne doit jamais dépendre de ce que le navigateur envoie."""
+    """Only what the doctor says comes from the browser. The patient record (history, allergies) is re-read from the
+    database: a piece of safety data must never depend on what the browser sends."""
 
     consultation_id: int | None = 0
-    patient_id: int | None = None  # patient affiché à l'écran ; vérifié : il doit appartenir au médecin
+    patient_id: int | None = None  # patient shown on screen; checked: they must belong to the doctor
     message: str = Field(max_length=4000)
     history: list[ChatMessage] = Field(default=[], max_length=40)
-    image: str | None = Field(default=None, max_length=7_000_000)  # environ 5 Mo une fois encodée en base64
-    fuseau: str | None = Field(default=None, max_length=64)  # fuseau de l'appareil (date du jour, heures des rendez-vous)
+    image: str | None = Field(default=None, max_length=7_000_000)  # about 5 MB once encoded in base64
+    fuseau: str | None = Field(default=None, max_length=64)  # time zone of the device (today's date, appointment times)
 
 
 @router.post("/chat", dependencies=[Depends(copilot_limiter)])
 def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    fuseau = fuseau_medecin(req.fuseau)  # fuseau inconnu : 422, avant tout appel à Claude
+    fuseau = fuseau_medecin(req.fuseau)  # unknown time zone: 422, before any call to Claude
     patient = None
     if req.patient_id:
         patient = get_patient_or_404(db, doctor, req.patient_id)
@@ -60,31 +60,31 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
         return executer_commande_copilot(
             message_medecin=req.message,
             db=db,
-            doctor_id=doctor.id,  # Jarvis ne cherche et n'écrit que dans les dossiers de CE médecin
+            doctor_id=doctor.id,  # Jarvis searches and writes only in THIS doctor's records
             patient_id=patient.id if patient else None,
             historique=req.history,
-            dossier=dossier_medical(patient) if patient else "",  # allergies, antécédents, traitements de fond
+            dossier=dossier_medical(patient) if patient else "",  # allergies, history, long-term treatments
             image_b64=req.image,
-            preferences=doctor.prompt_personnalise,  # style des réponses et des courriers
-            medecin=doctor,  # « Je soussigné(e), Docteur ... » : documents remplis avec son profil
+            preferences=doctor.prompt_personnalise,  # style of the answers and letters
+            medecin=doctor,  # "I, the undersigned, Doctor ...": documents filled in with their profile
             identite=identite_patient(patient) if patient else "",
             fuseau=fuseau,
         )
     except Exception:
-        # Le détail technique reste dans les logs du serveur, jamais dans la réponse au navigateur.
+        # The technical detail stays in the server logs, never in the answer to the browser.
         log.exception("Erreur inattendue de Jarvis.")
         db.rollback()
         raise ErreurApi(500, "serveur.jarvis_erreur") from None
 
 
-DICTEE_MAX_OCTETS = 5 * 1024 * 1024  # environ 5 minutes de parole en webm : une dictée à Jarvis dure quelques secondes
+DICTEE_MAX_OCTETS = 5 * 1024 * 1024  # about 5 minutes of speech in webm: a dictation to Jarvis lasts a few seconds
 FORMATS_DICTEE = {".webm", ".ogg", ".mp4", ".m4a", ".wav", ".mp3"}
 
 
 @router.post("/transcrire", dependencies=[Depends(copilot_limiter)])
 def transcrire_dictee(audio: UploadFile = File(...), doctor: Doctor = Depends(current_doctor)):
-    """Parler à Jarvis (étape 10.6) : transcription locale (Whisper), puis le texte revient au navigateur, qui
-    l'envoie à Jarvis. L'audio n'est jamais écrit sur le disque (étape 14.3f2) : rien n'est conservé."""
+    """Talking to Jarvis (step 10.6): local transcription (Whisper), then the text goes back to the browser, which sends
+    it to Jarvis. The audio is never written to the disk (step 14.3f2): nothing is kept."""
     ext = os.path.splitext(audio.filename or "")[1].lower()
     if ext not in FORMATS_DICTEE:
         raise ErreurApi(415, "serveur.dictee_format")
@@ -103,17 +103,17 @@ def transcrire_dictee(audio: UploadFile = File(...), doctor: Doctor = Depends(cu
 
 
 class DocumentIn(BaseModel):
-    """Document rédigé par Jarvis, tel que le médecin l'a relu (et éventuellement corrigé) dans le chat."""
+    """Document written by Jarvis, as the doctor reviewed it (and possibly corrected it) in the chat."""
 
     titre: str = Field(min_length=1, max_length=200)
     contenu: str = Field(min_length=1, max_length=20000)
-    patient_id: int | None = None  # vérifié : il doit appartenir au médecin
+    patient_id: int | None = None  # checked: it must belong to the doctor
 
 
 @router.post("/document/pdf")
 def document_pdf(body: DocumentIn, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Certificat ou courrier en PDF (en-tête du cabinet, patient, zone de signature). Rien n'est conservé : seul le
-    téléchargement est tracé, sans le contenu."""
+    """Certificate or letter as a PDF (practice header, patient, signature area). Nothing is kept: only the download is
+    logged, without the content."""
     patient = get_patient_or_404(db, doctor, body.patient_id) if body.patient_id else None
     audit.log(db, doctor.id, "pdf_document", "patient", patient.id if patient else None)
     db.commit()

@@ -1,5 +1,5 @@
-"""MedScribe (plan des modules : docs/architecture.md). Étape 14.3f : journaux sans donnée médicale (messages
-d'exception, paramètres d'adresse), pour tout processus qui importe l'application (API, worker, outils)."""
+"""MedScribe (module map: docs/architecture.md). Step 14.3f: logs without medical data (exception messages, address
+parameters), for every process that imports the application (API, worker, tools)."""
 
 from app.journaux import proteger
 

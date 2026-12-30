@@ -1,13 +1,13 @@
-"""Chiffrement au repos des champs sensibles (Fernet = AES-128-CBC + HMAC).
+"""Encryption at rest of the sensitive fields (Fernet = AES-128-CBC + HMAC).
 
-Les colonnes déclarées avec ces types sont chiffrées avant d'être écrites en base
-et déchiffrées à la lecture : un dump de la base ne révèle pas leur contenu.
+Columns declared with these types are encrypted before being written to the database and decrypted when read: a dump of the
+database does not reveal their content.
 
-Rotation (étape 14.3f) : la clé actuelle (ENCRYPTION_KEY) chiffre, les anciennes (ENCRYPTION_OLD_KEYS) relisent
-encore ce qu'elles ont chiffré, jusqu'au rechiffrement de la base par `python -m app.rotation_cles`.
+Rotation (step 14.3f): the current key (ENCRYPTION_KEY) encrypts, the old ones (ENCRYPTION_OLD_KEYS) still read what they
+encrypted, until the database is re-encrypted by `python -m app.rotation_cles`.
 
-Fichiers (étape 14.3f2) : `FichierChiffre` / `lire_chiffre` pour l'audio qui attend le worker sur le disque.
-Empreinte de l'adresse e-mail du patient (étape 16.5b) : `empreinte_email` / `empreintes_email`.
+Files (step 14.3f2): `FichierChiffre` / `lire_chiffre` for the audio that waits for the worker on disk.
+Fingerprint of the patient's e-mail address (step 16.5b): `empreinte_email` / `empreintes_email`.
 """
 
 import hashlib
@@ -28,7 +28,7 @@ _cache: tuple[tuple[str, ...], Fernet, MultiFernet] | None = None
 
 
 def cles() -> tuple[Fernet, MultiFernet]:
-    """(clé actuelle seule, toutes les clés). Refaites si les réglages changent (tests, outil de rotation)."""
+    """(current key only, all keys). Rebuilt if the settings change (tests, rotation tool)."""
     global _cache
     noms = tuple(get_settings().cles_chiffrement())
     if _cache is None or _cache[0] != noms:
@@ -38,7 +38,7 @@ def cles() -> tuple[Fernet, MultiFernet]:
 
 
 def _f() -> MultiFernet:
-    """Chiffre avec la clé actuelle, déchiffre avec n'importe laquelle des clés connues."""
+    """Encrypts with the current key, decrypts with any of the known keys."""
     return cles()[1]
 
 
@@ -54,7 +54,7 @@ class EncryptedText(TypeDecorator):
 
 
 class EncryptedBytes(TypeDecorator):
-    """Fichier (PDF...) chiffré tel quel : le jeton Fernet (≈ +33 %) est stocké en binaire."""
+    """File (PDF...) encrypted as it is: the Fernet token (≈ +33%) is stored as binary."""
 
     impl = LargeBinary
     cache_ok = True
@@ -79,21 +79,21 @@ class EncryptedJSON(TypeDecorator):
         return None if value is None else json.loads(_f().decrypt(value.encode()).decode())
 
 
-# ---------- Fichiers chiffrés sur le disque (étape 14.3f2) ----------
+# ---------- Encrypted files on disk (step 14.3f2) ----------
 #
-# L'audio d'une consultation envoyée en un seul fichier attend le worker dans `AUDIO_TMP_DIR` (volume partagé par
-# deux conteneurs). Format : `ENTETE_AUDIO`, puis une clé AES-256 tirée au hasard pour CE fichier, chiffrée par la clé
-# du serveur (Fernet : les anciennes clés la relisent encore pendant une rotation), puis l'audio en morceaux AES-GCM
-# (4 octets de longueur + morceau chiffré). Le nonce de chaque morceau = son numéro + « dernier ou non » : un morceau
-# changé, retiré, déplacé ou ajouté après le dernier rend tout le fichier illisible. La clé ne sert qu'une fois, le
-# numéro suffit donc comme nonce. Écrit et relu par morceaux : jamais un octet de son en clair sur le disque.
+# The audio of a consultation sent as a single file waits for the worker in `AUDIO_TMP_DIR` (a volume shared by two
+# containers). Format: `ENTETE_AUDIO`, then a random AES-256 key for THIS file, encrypted by the server key (Fernet: old keys
+# still read it during a rotation), then the audio in AES-GCM chunks (4 bytes of length + encrypted chunk). The nonce of each
+# chunk = its number + "last or not": a chunk changed, removed, moved or added after the last one makes the whole file
+# unreadable. The key is used only once, so the number is enough as a nonce. Written and read chunk by chunk: never a byte of
+# sound in clear text on disk.
 
 ENTETE_AUDIO = b"MSA\x01"  # « MedScribe audio », version 1
 MORCEAU_AUDIO = 1024 * 1024
 
 
 class FichierIllisible(ValueError):
-    """Fichier chiffré modifié, coupé, en clair, ou dont la clé n'est plus connue du serveur."""
+    """Encrypted file that was changed, cut, is in clear text, or whose key the server no longer knows."""
 
 
 def _nonce(numero: int, dernier: bool) -> bytes:
@@ -101,8 +101,8 @@ def _nonce(numero: int, dernier: bool) -> bytes:
 
 
 class FichierChiffre:
-    """Chiffre ce qui est écrit dans `f`, morceau par morceau ; `close()` écrit le dernier morceau (même vide) puis
-    ferme `f`. Sans `close()`, le fichier reste illisible (coupé) : il ne doit alors qu'être effacé."""
+    """Encrypts what is written to `f`, chunk by chunk; `close()` writes the last chunk (even empty) and then closes `f`.
+    Without `close()`, the file stays unreadable (cut): it must then only be erased."""
 
     def __init__(self, f: BinaryIO):
         cle = AESGCM.generate_key(bit_length=256)
@@ -116,16 +116,16 @@ class FichierChiffre:
         self._numero += 1
 
     def write(self, donnees: bytes) -> int:
-        """Comme un fichier : rend le nombre d'octets reçus (`zipfile` s'en sert pour suivre sa position)."""
+        """Like a file: returns the number of bytes received (`zipfile` uses it to track its position)."""
         self._tampon += donnees
-        # Strictement plus d'un morceau : il en reste toujours un (même vide) pour être marqué « dernier » à la fin.
+        # Strictly more than one chunk: there is always one left (even empty) to be marked "last" at the end.
         while len(self._tampon) > MORCEAU_AUDIO:
             self._morceau(self._tampon[:MORCEAU_AUDIO], dernier=False)
             self._tampon = self._tampon[MORCEAU_AUDIO:]
         return len(donnees)
 
     def flush(self) -> None:
-        """Rien à faire : un morceau est écrit dès qu'il est plein (appelé par `zipfile`, étape 19.7)."""
+        """Nothing to do: a chunk is written as soon as it is full (called by `zipfile`, step 19.7)."""
 
     def close(self) -> None:
         if not self._ferme:
@@ -136,14 +136,14 @@ class FichierChiffre:
 
 
 def lire_chiffre(chemin: str | os.PathLike) -> bytes:
-    """Contenu d'un fichier écrit par `FichierChiffre`, déchiffré en mémoire seulement. `FichierIllisible` sinon."""
+    """Content of a file written by `FichierChiffre`, decrypted in memory only. `FichierIllisible` otherwise."""
     return b"".join(morceaux_dechiffres(chemin))
 
 
 def morceaux_dechiffres(chemin: str | os.PathLike) -> Iterator[bytes]:
-    """Le même contenu, morceau par morceau, sans jamais tout tenir en mémoire (gros fichiers : export du cabinet,
-    19.7). Chaque morceau est vérifié avant d'être rendu ; un fichier coupé, modifié ou réordonné lève
-    `FichierIllisible` au morceau fautif (ce qui a été rendu avant était intact)."""
+    """The same content, chunk by chunk, without ever holding it all in memory (large files: practice export, 19.7). Each
+    chunk is checked before it is returned; a file that was cut, changed or reordered raises `FichierIllisible` at the
+    faulty chunk (what was returned before was intact)."""
     with open(chemin, "rb") as f:
         taille = os.fstat(f.fileno()).st_size
         tete = f.read(len(ENTETE_AUDIO) + 2)
@@ -177,13 +177,13 @@ def morceaux_dechiffres(chemin: str | os.PathLike) -> Iterator[bytes]:
             numero += 1
 
 
-# ---------- Empreinte de l'adresse e-mail du patient (étape 16.5b) ----------
+# ---------- Fingerprint of the patient's e-mail address (step 16.5b) ----------
 #
-# L'adresse est chiffrée (Fernet : jamais deux fois le même jeton), donc introuvable par une requête. L'empreinte HMAC
-# permet de retrouver le patient qui écrit au cabinet (16.5c) sans rien déchiffrer. Elle mêle le médecin à l'adresse :
-# dans une copie de la base, la même adresse chez deux médecins donne deux empreintes (patients non reliables). Clé tirée
-# de chaque clé de chiffrement : pendant une rotation, la recherche essaie toutes les clés connues, puis
-# `python -m app.rotation_cles` recalcule les empreintes avec la clé actuelle (pas de nouveau secret à garder).
+# The address is encrypted (Fernet: never the same token twice), so a query cannot find it. The HMAC fingerprint makes it
+# possible to find the patient who writes to the practice (16.5c) without decrypting anything. It mixes the doctor with the
+# address: in a copy of the database, the same address at two doctors gives two fingerprints (patients cannot be linked). The
+# key is derived from each encryption key: during a rotation, the lookup tries every known key, then `python -m
+# app.rotation_cles` recomputes the fingerprints with the current key (no new secret to keep).
 
 
 def normaliser_email(email: str | None) -> str | None:
@@ -197,7 +197,7 @@ def _cle_empreinte(cle: str) -> bytes:
 
 
 def empreinte_email(doctor_id: int, email: str | None, cle: str | None = None) -> str | None:
-    """Empreinte avec la clé actuelle (ou `cle`) ; None sans adresse."""
+    """Fingerprint with the current key (or `cle`); None without an address."""
     email = normaliser_email(email)
     if email is None:
         return None
@@ -206,7 +206,7 @@ def empreinte_email(doctor_id: int, email: str | None, cle: str | None = None) -
 
 
 def empreintes_email(doctor_id: int, email: str | None) -> list[str]:
-    """Empreintes avec chaque clé connue (actuelle d'abord) : la recherche marche aussi pendant une rotation."""
+    """Fingerprints with every known key (current first): the lookup also works during a rotation."""
     if normaliser_email(email) is None:
         return []
     return [empreinte_email(doctor_id, email, cle) for cle in get_settings().cles_chiffrement()]

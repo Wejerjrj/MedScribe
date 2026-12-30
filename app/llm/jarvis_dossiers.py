@@ -1,5 +1,5 @@
-"""Ce que font les outils de Jarvis sur les dossiers : patients, dossier, consultations, ordonnance, compléments, résumé,
-patientèle, message de résultats."""
+"""What Jarvis's tools do on records: patients, record, consultations, prescription, addenda, summary, all patients,
+results message."""
 
 import copy
 import re
@@ -20,11 +20,11 @@ from app.routers.medicaments import (
     nom_molecule,
 )
 
-HISTORIQUE_MAX = 50  # consultations relues au plus par question sur le passé : coût borné même après des années de suivi
+HISTORIQUE_MAX = 50  # consultations read at most per question about the past: bounded cost even after years of follow-up
 
 
 def _resume_consultation(c) -> str:
-    """Résumé compact d'une consultation validée pour l'historique (sans la transcription : moins de tokens)."""
+    """Compact summary of a validated consultation for the history (without the transcript: fewer tokens)."""
     cr, od = c.compte_rendu or {}, c.ordonnance or {}
     date = (c.validated_at or c.created_at).strftime("%d/%m/%Y")
     traitements = "; ".join(f"{m.get('nom', '')} ({m.get('posologie', '')})" for m in od.get("medicaments", []))
@@ -40,18 +40,18 @@ def _resume_consultation(c) -> str:
         f"Examens : {', '.join(od.get('examens_a_realiser', [])) or 'aucun'}",
         f"Recommandations : {od.get('recommandations_generales') or 'aucune'}",  # 17.8
     ]
-    # Informations apprises après la consultation (résultats d'examens...) : souvent la réponse à la question posée.
+    # Information learnt after the consultation (test results...): often the answer to the question asked.
     lignes += [f"Complément du {datetime.fromisoformat(x['date']).strftime('%d/%m/%Y')} : {x['texte']}"
                for x in c.complements or []]
     return "\n".join(lignes)
 
 
-TRANSCRIPTION_JARVIS_MAX = 40_000  # caractères (~1 h de parole) : coût borné, la fin coupée est signalée (17.8)
+TRANSCRIPTION_JARVIS_MAX = 40_000  # characters (~1 h of speech): bounded cost, the cut end is reported (17.8)
 
 
 def _lire_consultation(args: dict, db, doctor_id: int) -> "_ResultatOutil":
-    """Étape 17.8 : une consultation en entier, transcription comprise (seule source du « mot pour mot »). Lecture
-    seule ; même réponse pour un numéro inconnu, d'un autre médecin ou archivé (les archives sont à Zikaron)."""
+    """Step 17.8: a whole consultation, transcript included (the only source of "word for word"). Read-only; the same
+    answer for an unknown number, another doctor's, or an archived one (the archives are Zikaron's)."""
     from app.models import Consultation, Patient
 
     c = (db.query(Consultation).join(Patient, Consultation.patient_id == Patient.id)
@@ -83,8 +83,8 @@ def _lire_consultation(args: dict, db, doctor_id: int) -> "_ResultatOutil":
 
 
 def _creer_patient(args: dict, db, doctor_id: int) -> _ResultatOutil:
-    """Nouveau dossier demandé à Jarvis : mêmes contrôles que le formulaire (PatientIn), et un homonyme du cabinet bloque
-    la création tant que le médecin n'a pas confirmé qu'il s'agit d'une autre personne (pas de dossier en double)."""
+    """New record asked of Jarvis: the same checks as the form (PatientIn), and a namesake in the practice blocks the
+    creation until the doctor has confirmed it is another person (no duplicate record)."""
     from pydantic import ValidationError
 
     from app.models import Doctor, Patient
@@ -122,7 +122,7 @@ LIBELLES_DOSSIER = {**TEXTES_MEDICAUX, "poids_kg": "Poids (kg)", "taille_cm": "T
                     "adresse": "Adresse"}
 
 
-# Les mêmes champs, pour l'affichage au médecin dans sa langue (clés des dictionnaires de l'interface, étape 11.8g-4).
+# The same fields, for display to the doctor in their language (keys of the interface dictionaries, step 11.8g-4).
 LIBELLES_AFFICHES = {"allergies": "dossier.allergies", "antecedents": "dossier.antecedents",
                      "traitements_fond": "dossier.traitements", "poids_kg": "dossier.poids", "taille_cm": "dossier.taille",
                      "groupe_sanguin": "dossier.groupe", "medecin_traitant": "dossier.medecin_traitant",
@@ -130,9 +130,9 @@ LIBELLES_AFFICHES = {"allergies": "dossier.allergies", "antecedents": "dossier.a
 
 
 def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
-    """Dossier permanent : « ajouter » complète un texte médical sans rien effacer ; le remplacer (donc retirer ou
-    effacer une allergie, un antécédent, un traitement) est seulement PROPOSÉ au médecin, qui confirme dans
-    l'interface (PATCH /api/patients/{id}/dossier). Les autres champs sont mis à jour directement."""
+    """Permanent record: "add" completes a medical text without erasing anything; replacing it (so removing or erasing an
+    allergy, a history item, a treatment) is only PROPOSED to the doctor, who confirms in the interface (PATCH
+    /api/patients/{id}/dossier). The other fields are updated directly."""
     from pydantic import ValidationError
 
     from app.routers.patients import valeur_validee
@@ -150,7 +150,7 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
             return _ResultatOutil(f"Aucun changement : « {libelle} » contient déjà cette valeur.")
         audit.log(db, doctor_id, "jarvis_propose_modif_dossier", "patient", patient.id)
         db.commit()
-        libelle_affiche = traduire(LIBELLES_AFFICHES[champ])  # dans la langue du médecin (11.8g-4)
+        libelle_affiche = traduire(LIBELLES_AFFICHES[champ])  # in the doctor's language (11.8g-4)
         return _ResultatOutil("Confirmation demandée au médecin.", fin={
             "status": "confirmation", "action": "modifier_dossier",
             "reply": traduire("serveur.jarvis_confirmer_modif", libelle=libelle_affiche, patient=nom_complet),
@@ -171,7 +171,7 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
             return _ResultatOutil(f"Valeur invalide pour « {libelle} » : {valeur}.", erreur=True)
         nouveau = float(nombre.group().replace(",", "."))
     elif champ == "telephone" and valeur and not valeur.startswith(("+", "00")):
-        # Étape 11.5 : sans indicatif, le pays serait deviné (« 054-412-3456 » est aussi un numéro français valide).
+        # Step 11.5: without a country code, the country would be guessed ("054-412-3456" is also a valid French number).
         return _ResultatOutil("Numéro sans indicatif du pays : rien n'a été modifié. Écris-le avec l'indicatif "
                               "(+972 pour Israël, +33 pour la France...) ; si le médecin ne l'a pas précisé, "
                               "demande-lui le pays, ne le devine jamais.", erreur=True)
@@ -189,8 +189,8 @@ def _modifier_dossier(args: dict, db, doctor_id: int, patient) -> _ResultatOutil
 
 
 def _ouvrir_page(args: dict, db, doctor_id: int) -> _ResultatOutil:
-    """Étape 10.5 : l'adresse de la page est construite ICI, à partir d'identifiants vérifiés (patient de ce médecin,
-    non archivé ; consultation de ce patient) : Jarvis ne fournit jamais d'adresse lui-même."""
+    """Step 10.5: the page address is built HERE, from checked ids (this doctor's patient, not archived; a consultation of
+    this patient): Jarvis never provides an address itself."""
     from datetime import date as Date
 
     from app.models import Consultation, Patient
@@ -234,7 +234,7 @@ def _ouvrir_page(args: dict, db, doctor_id: int) -> _ResultatOutil:
 
 
 def _ajouter_complement(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
-    """Étape 10.4 : complément daté sur une consultation validée du patient (mêmes règles que le bouton du médecin)."""
+    """Step 10.4: dated addendum on a validated consultation of the patient (the same rules as the doctor's button)."""
     from app.models import Consultation
     from app.routers.consultations import ajouter_complement
 
@@ -265,8 +265,8 @@ def _ajouter_complement(args: dict, db, doctor_id: int, patient) -> _ResultatOut
 
 
 def _renouveler_ordonnance(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
-    """Étape 19.1b : même règle que le bouton « Renouveler l'ordonnance » (19.1) ; le brouillon est affiché au médecin,
-    qui le relit et le valide lui-même."""
+    """Step 19.1b: the same rule as the "Renew the prescription" button (19.1); the draft is shown to the doctor, who
+    reviews and validates it themselves."""
     from app.i18n import ErreurApi
     from app.models import Consultation, Doctor
     from app.routers.consultations import renouvellement
@@ -302,11 +302,11 @@ def _renouveler_ordonnance(args: dict, db, doctor_id: int, patient) -> _Resultat
 OUTILS_ORDONNANCE = ("retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations")
 
 
-EXAMENS_MAX, RECOMMANDATIONS_MAX = 30, 4000  # mêmes bornes que le schéma Ordonnance
+EXAMENS_MAX, RECOMMANDATIONS_MAX = 30, 4000  # same bounds as the Ordonnance schema
 
 
 def _trouver(liste: list[str], cible: str) -> tuple[int | None, str | None]:
-    """Position de l'unique élément qui contient `cible` (sans accents ni majuscules) ; sinon (None, message)."""
+    """Position of the only item that contains `cible` (without accents or capitals); otherwise (None, message)."""
     trouves = [i for i, texte in enumerate(liste) if _norm(cible) and _norm(cible) in _norm(texte)]
     if len(trouves) == 1:
         return trouves[0], None
@@ -318,9 +318,9 @@ def _trouver(liste: list[str], cible: str) -> tuple[int | None, str | None]:
 
 
 def _alerte_doublon(medicaments: list[dict], nom: str, propose: bool = False) -> str:
-    """Étape 12.10c : le médicament que Jarvis vient d'écrire contient une molécule déjà sur l'ordonnance. L'écriture
-    est faite (le médecin l'a demandée) ; le résultat de l'outil le dit, pour que Jarvis prévienne le médecin.
-    `propose` (étape 12.10d) : le médicament n'est qu'une proposition, le doublon se dit dans la question."""
+    """Step 12.10c: the drug Jarvis has just written contains a molecule already on the prescription. The writing is done
+    (the doctor asked for it); the tool's result says so, so that Jarvis warns the doctor.
+    `propose` (step 12.10d): the drug is only a suggestion, the duplicate is mentioned in the question."""
     debut = " ATTENTION, si le médecin accepte : " if propose else " ATTENTION : "
     phrases = []
     for d in doublons.doublons(medicaments):
@@ -341,9 +341,9 @@ def _alerte_doublon(medicaments: list[dict], nom: str, propose: bool = False) ->
 
 
 def _refus_medicament(nom: str, posologie: str, autres: list[dict]) -> _ResultatOutil:
-    """Médicament absent du registre israélien : rien n'est écrit. Étape 12.10d : une marque d'un autre pays
-    (« Doliprane ») n'est jamais remplacée sans l'accord du médecin ; le résultat donne à Jarvis la molécule à lui
-    proposer à la même dose et le doublon qu'elle créerait avec le reste de l'ordonnance (`autres`)."""
+    """Drug missing from the Israeli registry: nothing is written. Step 12.10d: a brand from another country ("Doliprane")
+    is never replaced without the doctor's consent; the result gives Jarvis the molecule to suggest at the same dose
+    and the duplicate it would create with the rest of the prescription (`autres`)."""
     marque = marque_etrangere(nom)
     if marque is None:
         return _ResultatOutil(f"Le médicament « {nom} » n'existe pas dans le registre israélien des médicaments : "
@@ -368,7 +368,7 @@ def _refus_medicament(nom: str, posologie: str, autres: list[dict]) -> _Resultat
 
 
 def _modifier_ordonnance(nom: str, args: dict, c, patient) -> _ResultatOutil:
-    """Ordonnance du brouillon (étape 10.3). Copie profonde : sinon SQLAlchemy ne voit pas le changement."""
+    """Prescription of the draft (step 10.3). Deep copy: otherwise SQLAlchemy does not see the change."""
     od = copy.deepcopy(c.ordonnance or {})
     meds = od.setdefault("medicaments", [])
     examens = od.setdefault("examens_a_realiser", [])
@@ -402,7 +402,7 @@ def _modifier_ordonnance(nom: str, args: dict, c, patient) -> _ResultatOutil:
         retires = []
         for cible in (x.strip() for x in args.get("retirer", []) if x.strip()):
             i, probleme = _trouver(examens, cible)
-            if probleme:  # tout ou rien : aucun ajout si un retrait est impossible
+            if probleme:  # all or nothing: nothing added if a removal is impossible
                 return _ResultatOutil(f"Rien n'a été modifié : {probleme}", erreur=True)
             retires.append(examens.pop(i))
         ajoutes = []
@@ -430,7 +430,7 @@ def _modifier_ordonnance(nom: str, args: dict, c, patient) -> _ResultatOutil:
 
 
 def _resume_patient(db, doctor_id: int, patient, fuseau) -> _ResultatOutil:
-    """Étape 10.7 : tout ce qu'il faut savoir avant de voir le patient, en un texte compact (Jarvis le résume)."""
+    """Step 10.7: everything to know before seeing the patient, in one compact text (Jarvis summarises it)."""
     from app.models import Consultation
     from app.routers.agenda import JOURS, MOIS, rdv_a_venir, rdv_out
 
@@ -455,7 +455,7 @@ def _resume_patient(db, doctor_id: int, patient, fuseau) -> _ResultatOutil:
         lignes.append("Aucune consultation validée.")
     from app import documents
 
-    lignes.append(documents.bloc_jarvis(documents.valides(patient), 3))  # étape 11.10b
+    lignes.append(documents.bloc_jarvis(documents.valides(patient), 3))  # step 11.10b
 
     suspens = [f"- Brouillon non validé du {c.created_at:%d/%m/%Y} (n°{c.id}) : "
                f"{(c.compte_rendu or {}).get('motif_consultation') or 'sans motif'}"
@@ -467,7 +467,7 @@ def _resume_patient(db, doctor_id: int, patient, fuseau) -> _ResultatOutil:
         suspens.append(f"- Examens demandés lors de la consultation du {quand:%d/%m/%Y} : "
                        + ", ".join(derniere.ordonnance["examens_a_realiser"]))
     a_relire = documents.nombre_a_relire(patient)
-    if a_relire:  # leur contenu n'est pas donné : pas encore vérifié par le médecin
+    if a_relire:  # their content is not given: not yet checked by the doctor
         s = "s" if a_relire > 1 else ""
         suspens.append(f"- {a_relire} document{s} reçu{s} à relire (pas encore validé{s} par le médecin)")
     from app.models import Tache
@@ -484,7 +484,7 @@ def _resume_patient(db, doctor_id: int, patient, fuseau) -> _ResultatOutil:
                        f"{d:%H:%M} ({r.motif or 'sans motif'})")
     else:
         suspens.append("- Aucun rendez-vous à venir.")
-    # SMS envoyés par le médecin (17.8) ; jamais les rappels automatiques, qu'il ne voit pas non plus (12.2).
+    # Text messages sent by the doctor (17.8); never the automatic reminders, which they do not see either (12.2).
     from app.models import Message
 
     sms = (db.query(Message).filter(Message.patient_id == patient.id, Message.doctor_id == doctor_id,
@@ -499,7 +499,7 @@ def _resume_patient(db, doctor_id: int, patient, fuseau) -> _ResultatOutil:
     return _ResultatOutil("\n".join(lignes))
 
 
-PATIENTELE_MAX = 30  # patients renvoyés à Claude au plus (coût borné)
+PATIENTELE_MAX = 30  # patients sent back to Claude at most (bounded cost)
 
 
 _SOURCES = {"allergies": ("allergies",), "antecedents": ("antecedents",),
@@ -509,9 +509,9 @@ _SOURCES = {"allergies": ("allergies",), "antecedents": ("antecedents",),
 
 
 def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
-    """Étape 10.8 : les données médicales sont chiffrées en base, donc le serveur déchiffre les dossiers DU médecin et
-    cherche dedans. Seuls comptent les dossiers permanents et les consultations VALIDÉES (jamais un brouillon), hors
-    archives. Claude reçoit une liste compacte (où le terme figure), pas les dossiers."""
+    """Step 10.8: medical data is encrypted in the database, so the server decrypts THE doctor's records and searches in
+    them. Only permanent records and VALIDATED consultations count (never a draft), outside the archives. Claude
+    receives a compact list (where the term appears), not the records."""
 
     from sqlalchemy import func
 
@@ -537,12 +537,12 @@ def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatO
 
     if jours:
         limite = datetime.now(UTC) - timedelta(days=jours)
-        # Jamais vu en consultation validée : pas « perdu de vue » (nouveau dossier, ou suivi ailleurs).
+        # Never seen in a validated consultation: not "lost to follow-up" (new record, or followed elsewhere).
         patients = [p for p in patients if p.id in derniere
                     and en_utc(derniere[p.id]) < limite]
 
     trouves: dict[int, list[str]] = {}
-    # Étape 13.6a2b : un médicament se cherche aussi par ses molécules (« metformine » → Metformin, Glucophage).
+    # Step 13.6a2b: a drug can also be searched for by its molecules ("metformine" → Metformin, Glucophage).
     molecules = molecules_du_nom(terme)
     if _norm(terme):
         cherche = f" {_norm(terme)} "
@@ -569,7 +569,7 @@ def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatO
                 diagnostic = (c.compte_rendu or {}).get("diagnostic_presume")
                 if "diagnostic" in sources and contient(diagnostic):
                     trouves.setdefault(c.patient_id, []).append(f"diagnostic du {quand} : {_extrait(diagnostic)}")
-        if "documents" in sources:  # étape 11.10b : documents reçus VALIDÉS seulement
+        if "documents" in sources:  # step 11.10b: VALIDATED received documents only
             from app import documents
 
             for p in patients:
@@ -581,7 +581,7 @@ def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatO
                             f"document du {documents.date_du_document(f):%d/%m/%Y} : {_extrait(a.get('titre') or f.nom)}")
         patients = [p for p in patients if p.id in trouves]
 
-    if jours and not _norm(terme):  # « qui n'est pas venu » : les plus anciens d'abord
+    if jours and not _norm(terme):  # "who has not come": the oldest first
         patients.sort(key=lambda p: derniere[p.id])
     else:
         patients.sort(key=lambda p: (_norm(p.nom), _norm(p.prenom)))
@@ -606,7 +606,7 @@ def _rechercher_patientele(args: dict, db, doctor_id: int, fuseau) -> _ResultatO
 
 
 def _preparer_message_resultats(args: dict, db, doctor_id: int, patient) -> _ResultatOutil:
-    """Étape 11.13 : aperçu du message de résultats, montré au médecin qui l'envoie lui-même (jamais Jarvis)."""
+    """Step 11.13: preview of the results message, shown to the doctor, who sends it themselves (never Jarvis)."""
     from app import resultats, sms
     from app.models import Doctor
 

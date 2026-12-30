@@ -1,7 +1,7 @@
-"""Envoi d'e-mails par SMTP (Brevo, Mailjet, Amazon SES, OVH... : tous proposent SMTP).
+"""Sending e-mails through SMTP (Brevo, Mailjet, Amazon SES, OVH...: they all offer SMTP).
 
-Sans SMTP_HOST configuré, aucun e-mail ne part : on le signale dans les logs, sans jamais y écrire le contenu (un lien
-de réinitialisation dans un log serait une porte d'entrée).
+Without SMTP_HOST configured, no e-mail goes out: it is reported in the logs, without ever writing the content there (a reset
+link in a log would be a way in).
 """
 
 import logging
@@ -14,8 +14,8 @@ log = logging.getLogger("medscribe.emails")
 
 
 def envoyer(destinataire: str, sujet: str, texte: str, langue: str = "fr") -> bool:
-    """Envoie un e-mail texte (`langue` : celle du texte, annoncée au logiciel de messagerie). Renvoie False si l'envoi
-    est impossible (non configuré ou erreur), sans lever."""
+    """Sends a text e-mail (`langue`: the text's language, announced to the mail client). Returns False if sending is
+    impossible (not configured or an error), without raising."""
     s = get_settings()
     if not s.smtp_host:
         log.warning("Envoi d'e-mail non configuré (SMTP_HOST vide) : message « %s » non envoyé.", sujet)
@@ -23,8 +23,8 @@ def envoyer(destinataire: str, sujet: str, texte: str, langue: str = "fr") -> bo
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.smtp_from, destinataire, sujet
     msg.set_content(texte)
-    # Après set_content, qui efface les en-têtes « Content-* » (vu par le test). Hébreu, arabe : le logiciel de
-    # messagerie peut afficher le texte de droite à gauche.
+    # After set_content, which erases the "Content-*" headers (seen by the test). Hebrew, Arabic: the mail client can show
+    # the text from right to left.
     msg["Content-Language"] = langue
     try:
         remettre_smtp(msg)
@@ -35,8 +35,8 @@ def envoyer(destinataire: str, sujet: str, texte: str, langue: str = "fr") -> bo
 
 
 def remettre_smtp(msg: EmailMessage, expediteur: str | None = None, destinataire: str | None = None) -> None:
-    """Remet le message au serveur SMTP configuré ; lève OSError / SMTPException. `expediteur` et `destinataire`
-    imposent l'enveloppe (sinon tirée des en-têtes) : la boîte du médecin (16.5e1) ne laisse rien deviner."""
+    """Hands the message to the configured SMTP server; raises OSError / SMTPException. `expediteur` and `destinataire`
+    set the envelope (otherwise taken from the headers): the doctor's mailbox (16.5e1) lets nothing be guessed."""
     s = get_settings()
     with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=10) as smtp:
         if s.smtp_starttls:

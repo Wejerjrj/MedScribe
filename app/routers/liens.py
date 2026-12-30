@@ -1,9 +1,9 @@
-"""PDF d'une consultation validée remis au patient par un lien sécurisé (étape 16.5e3 ; règles : app/liens.py).
+"""PDF of a validated consultation handed to the patient through a secure link (step 16.5e3; rules: app/liens.py).
 
-Côté médecin (connecté) : envoyer le lien par e-mail, lister les liens d'une consultation, en révoquer un.
-Côté patient (public, sans compte) : la page `/document/<jeton>` (la même pour tous les jetons : elle ne révèle rien),
-son état (`GET /api/public/document/<jeton>` : nom du médecin, langue, essais restants ; jamais le nom du patient) et
-l'ouverture du PDF contre le ת״ז (`POST`), limitée par adresse IP en plus des 5 essais par lien."""
+Doctor's side (logged in): send the link by e-mail, list the links of a consultation, revoke one.
+Patient's side (public, no account): the `/document/<jeton>` page (the same for every token: it reveals nothing), its
+state (`GET /api/public/document/<jeton>`: doctor's name, language, attempts left; never the patient's name) and the
+opening of the PDF against the ת״ז (`POST`), limited per IP address on top of the 5 attempts per link."""
 
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,7 +27,7 @@ from app.security import RateLimiter, current_doctor
 
 router = APIRouter(tags=["liens"])
 PAGE = Path(__file__).resolve().parent.parent / "static" / "document.html"
-# Par adresse IP, tous liens confondus : un patient tape son numéro 1 à 3 fois ; au-delà, c'est quelqu'un qui essaie.
+# Per IP address, all links together: a patient types their number 1 to 3 times; beyond this, it is someone trying.
 public_limiter = RateLimiter(20, 15 * 60, nom="lien_document")
 etat_limiter = RateLimiter(60, 15 * 60, nom="lien_document_etat")
 SANS_CACHE = {"Cache-Control": "no-store"}
@@ -51,7 +51,7 @@ class LienOut(BaseModel):
     ouvertures: int
     essais_rates: int
     derniere_ouverture: datetime | None
-    envoi: str | None  # état de l'e-mail qui l'a porté
+    envoi: str | None  # state of the e-mail that carried it
 
 
 class EnvoiDocumentOut(BaseModel):
@@ -66,7 +66,7 @@ def _sortie(lien: LienDocument) -> LienOut:
                    envoi=lien.courriel.envoi if lien.courriel is not None else None)
 
 
-# ---------- Médecin ----------
+# ---------- Doctor ----------
 
 @router.post("/api/consultations/{cid}/envoi-courriel", status_code=201, response_model=EnvoiDocumentOut)
 def envoyer_document(cid: int, body: EnvoiDocumentIn, db: Session = Depends(get_db),
@@ -79,7 +79,7 @@ def envoyer_document(cid: int, body: EnvoiDocumentIn, db: Session = Depends(get_
 
 @router.get("/api/consultations/{cid}/envoi-possible")
 def envoi_possible(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """19.3 : l'écran grise « Envoyer au patient » et dit pourquoi, avant le clic (même règle que l'envoi)."""
+    """19.3: the screen greys out "Send to the patient" and says why, before the click (same rule as the sending)."""
     refus = liens.obstacle(db, doctor, _get_consultation(db, doctor, cid))
     return {"possible": refus is None, "code": refus.code if refus else None, "raison": refus.detail if refus else None}
 
@@ -107,7 +107,7 @@ def revoquer(lid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(c
 
 @router.get("/document/{jeton}", include_in_schema=False)
 def page(jeton: str):
-    """La page ne dépend pas du jeton : elle le lit dans l'adresse et demande l'état à l'API."""
+    """The page does not depend on the token: it reads it from the address and asks the API for the state."""
     return FileResponse(PAGE, media_type="text/html", headers=SANS_CACHE)
 
 
@@ -138,7 +138,7 @@ def _refus(statut: int, cle: str, etat: dict) -> JSONResponse:
 
 @router.post("/api/public/document/{jeton}", include_in_schema=False, dependencies=[Depends(public_limiter)])
 def ouvrir(jeton: str, body: OuvrirIn, db: Session = Depends(get_db)):
-    """Bon ת״ז : le PDF, en téléchargement, jamais gardé en cache. Faux : un essai de moins (403), puis bloqué (410)."""
+    """Right ת״ז: the PDF, as a download, never cached. Wrong: one attempt fewer (403), then blocked (410)."""
     lien = _lien_ou_404(db, jeton, verrou=True)
     etat = _etat_public(db, lien)
     if etat["etat"] != "valide":

@@ -1,9 +1,8 @@
-"""Import d'un export MedScribe (étape 16.2c, décision 16.1) : le ZIP du cabinet (ou son `donnees.json`).
+"""Import of a MedScribe export (step 16.2c, decision 16.1): the practice ZIP (or its `donnees.json`).
 
-Tout est revérifié avec les règles de l'application (rien du fichier n'est cru : ni identifiants, ni médecin) ; un patient
-dont une partie est abîmée est ignoré en entier avec sa raison (jamais un dossier à moitié) ; l'aperçu n'écrit rien ;
-l'import est « tout ou rien ». Les messages (SMS) et les e-mails n'ont pas de place dans un nouveau cabinet :
-comptés et signalés."""
+Everything is checked again with the application's rules (nothing from the file is trusted: neither ids nor doctor); a
+patient with a damaged part is skipped entirely, with the reason (never half a record); the preview writes nothing; the
+import is "all or nothing". Messages (text messages) and e-mails have no place in a new practice: counted and reported."""
 
 import base64
 import binascii
@@ -34,18 +33,18 @@ from app.schemas import (
     VersionConsultation,
 )
 
-MAX_OCTETS = 100 * 1024 * 1024  # fichier envoyé
-MAX_JSON = 400 * 1024 * 1024  # donnees.json une fois décompressé (protège d'une « bombe » ZIP)
+MAX_OCTETS = 100 * 1024 * 1024  # uploaded file
+MAX_JSON = 400 * 1024 * 1024  # donnees.json once decompressed (protects against a ZIP "bomb")
 MAX_PATIENTS = 5000
 TYPE_PDF = "application/pdf"
 
 
 class ConsultationImport(BaseModel):
-    """Consultation d'un export : seulement ce qui peut être restauré (aucun identifiant du fichier n'est gardé)."""
+    """Consultation from an export: only what can be restored (no id from the file is kept)."""
     model_config = ConfigDict(extra="ignore")
-    id: int | None = None  # ancien identifiant : sert seulement à rattacher les fichiers à la nouvelle consultation
+    id: int | None = None  # old id: used only to attach the files to the new consultation
     created_at: datetime
-    source: Literal["audio", "texte", "manuel"]  # « manuel » : consultation sans enregistrement (étape 12.4)
+    source: Literal["audio", "texte", "manuel"]  # "manuel": consultation without recording (step 12.4)
     status: Literal["draft", "validated"]
     validated_at: datetime | None = None
     transcription: str | None = Field(default=None, max_length=TRANSCRIPTION_MAX)
@@ -101,11 +100,11 @@ class PatientPret:
     taches: list = field(default_factory=list)
     fichiers: list = field(default_factory=list)
     accords: dict = field(default_factory=dict)  # « sms_accepte_le » / « email_accepte_le » → date de l'accord
-    photo: bytes | None = None  # ré-encodée par app/photos.py (17.3e), jamais l'image du fichier telle quelle
+    photo: bytes | None = None  # re-encoded by app/photos.py (17.3e), never the file's image as it is
 
 
-# Accords du patient (SMS 11.11, e-mails 16.5b) : repris avec leur date ; un accord sans date valable (fichier modifié à
-# la main, date à venir) n'est pas repris : le médecin le redemande au patient.
+# The patient's consents (text messages 11.11, e-mails 16.5b): taken over with their date; a consent without a valid date
+# (file edited by hand, a date in the future) is not taken over: the doctor asks the patient again.
 ACCORDS = (("sms_accepte", "sms_accepte_le"), ("email_accepte", "email_accepte_le"))
 _DATE_ACCORD = TypeAdapter(datetime | None)
 
@@ -133,7 +132,7 @@ class Analyse:
 
 
 def lire(brut: bytes) -> dict:
-    """Le contenu de `donnees.json`, d'un ZIP ou d'un fichier JSON nu ; erreurs claires, tailles bornées."""
+    """The content of `donnees.json`, of a ZIP or of a bare JSON file; clear errors, bounded sizes."""
     if not brut.strip():
         raise ErreurApi(422, "serveur.import_vide")
     if len(brut) > MAX_OCTETS:
@@ -148,7 +147,7 @@ def lire(brut: bytes) -> dict:
                 if info.file_size > MAX_JSON:
                     raise ErreurApi(413, "serveur.import_trop_gros", max=MAX_JSON // (1024 * 1024))
                 with z.open(info) as f:
-                    contenu = f.read(MAX_JSON + 1)  # la taille annoncée peut mentir : on borne la lecture
+                    contenu = f.read(MAX_JSON + 1)  # the announced size can lie: the reading is bounded
         except zipfile.BadZipFile:
             raise ErreurApi(422, "serveur.import_illisible") from None
         if len(contenu) > MAX_JSON:
@@ -175,7 +174,7 @@ def _liste(entree: dict, cle: str) -> list:
 
 
 def _preparer(entree) -> PatientPret:
-    """Un patient de l'export → ses données validées ; lève ValueError(raison) si une partie est inutilisable."""
+    """A patient of the export → their validated data; raises ValueError(reason) if a part is unusable."""
     if not isinstance(entree, dict) or not isinstance(entree.get("patient"), dict):
         raise ValueError("patient_invalide")
     try:
@@ -209,7 +208,7 @@ def _preparer(entree) -> PatientPret:
             if len(brut) > photos.PHOTO_MAX_OCTETS:
                 raise ValueError("photo_invalide")
             pret.photo = photos.normaliser(brut)
-        except (TypeError, ValueError, binascii.Error):  # PhotoInvalide hérite de ValueError
+        except (TypeError, ValueError, binascii.Error):  # PhotoInvalide inherits from ValueError
             raise ValueError("photo_invalide") from None
     return pret
 
@@ -259,7 +258,7 @@ def _utc(d: datetime | None) -> datetime | None:
 
 
 def ecrire(db: Session, doctor_id: int, a: Analyse) -> dict:
-    """Crée tout ce qui a été analysé (l'appelant fait le commit : tout ou rien)."""
+    """Creates everything that was analysed (the caller commits: all or nothing)."""
     maintenant = datetime.now(UTC)
     for pret in a.prets:
         p = Patient(doctor_id=doctor_id, **pret.patient.model_dump(), **pret.accords,

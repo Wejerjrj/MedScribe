@@ -1,4 +1,4 @@
-"""Lecture par Claude des documents reçus (bilans, radios, courriers) : consignes, schéma, réponse contrôlée."""
+"""Reading of received documents by Claude (lab results, X-rays, letters): instructions, schema, checked answer."""
 
 import base64
 import logging
@@ -21,7 +21,7 @@ from app.schemas import RESULTATS_MAX, TYPES_DOCUMENT, AnalyseDocument, Resultat
 log = logging.getLogger("medscribe.llm")
 
 
-DOCUMENT_PROMPT_VERSION = "d1.3"  # à incrémenter à chaque modification de consignes_document, puis re-mesurer
+DOCUMENT_PROMPT_VERSION = "d1.3"  # increment at every change of consignes_document, then measure again
 
 
 class LLMResultat(BaseModel):
@@ -49,8 +49,8 @@ class LLMDocument(BaseModel):
 DOCUMENT_SCHEMA = anthropic.transform_schema(LLMDocument)
 
 
-# Longueurs maximales (celles de schemas.AnalyseDocument) : appliquées après coup, comme _clamp() pour les
-# comptes-rendus, plutôt que de faire échouer la lecture du document.
+# Maximum lengths (those of schemas.AnalyseDocument): applied afterwards, like _clamp() for reports, rather than making the
+# reading of the document fail.
 LIMITES_DOCUMENT = {"titre": 200, "emetteur": 200, "patient_nom": 200, "conclusion": 4000, "resume": 2000}
 
 
@@ -58,8 +58,8 @@ LIMITES_RESULTAT = {"nom": 200, "valeur": 100, "unite": 50, "normes": 100, "lign
 
 
 def consignes_document(langue: str = LANGUE_DEFAUT) -> str:
-    """Consignes de lecture d'un document reçu. L'identité du patient n'y figure jamais : le nom lu sur le document
-    est comparé au dossier par le serveur (documents.verifier)."""
+    """Instructions for reading a received document. The patient's identity never appears in them: the name read on the
+    document is compared with the record by the server (documents.verifier)."""
     sortie = NOMS_EN_ANGLAIS.get(langue, NOMS_EN_ANGLAIS[LANGUE_DEFAUT]).upper()
     return f"""You read a medical document (PDF) that a physician has received: a laboratory report, an imaging report,
 a letter or a hospital report. You extract its content into a DRAFT that the physician reviews, corrects and validates
@@ -117,10 +117,10 @@ TEXTE_DOCUMENT = ("Text of this PDF read by the practice's server, in reading or
 @dataclass
 class LectureDocument:
     analyse: AnalyseDocument
-    consignes_cachees: bool  # le document contient un texte adressé à l'IA (PDF piégé ?)
+    consignes_cachees: bool  # the document contains a text addressed to the AI (booby-trapped PDF?)
     model: str
     usage: dict
-    numero_identite: str = ""  # ת״ז du patient écrite sur le document (comparée au dossier par documents.verifier)
+    numero_identite: str = ""  # Israeli ID written on the document (compared with the record by documents.verifier)
 
 
 def _analyse_document(raw: str) -> tuple[AnalyseDocument, bool, str]:
@@ -132,7 +132,7 @@ def _analyse_document(raw: str) -> tuple[AnalyseDocument, bool, str]:
     try:
         jour = date.fromisoformat(lu.date_document.strip())
     except ValueError:
-        jour = None  # « 2026-13-45 », « » : pas de date plutôt qu'une date fausse
+        jour = None  # "2026-13-45", "": no date rather than a wrong date
     code = lu.langue_document.strip().lower()
     analyse = AnalyseDocument(
         type_document=lu.type_document,
@@ -146,15 +146,15 @@ def _analyse_document(raw: str) -> tuple[AnalyseDocument, bool, str]:
 
 
 def analyser_document(pdf: bytes, langue: str = LANGUE_DEFAUT, texte: str = "") -> LectureDocument:
-    """Claude lit le PDF lui-même (texte et image de chaque page : tableaux, documents scannés). Sortie structurée et
-    aucun outil : un document piégé ne peut rien déclencher, seulement remplir un brouillon que le médecin relit.
-    `texte` (étape 13.6b, `documents.texte_pour_ia`) : texte du PDF en hébreu ou en arabe remis dans l'ordre de la
-    lecture par le serveur, donné en plus du PDF."""
+    """Claude reads the PDF itself (text and image of each page: tables, scanned documents). Structured output and no tools:
+    a booby-trapped document cannot trigger anything, only fill in a draft that the doctor reviews.
+    `texte` (step 13.6b, `documents.texte_pour_ia`): the PDF's text in Hebrew or Arabic put back in reading order by the
+    server, given in addition to the PDF."""
     if get_settings().llm_backend == "stub":
         return LectureDocument(AnalyseDocument(), False, STUB_MODEL, {})
     log.info("Appel à Claude (lecture d'un document)...")
     resp = client._ask_claude(
-        max_tokens=16000,  # la réflexion du modèle compte dans ce plafond
+        max_tokens=16000,  # the model's thinking counts in this ceiling
         output_config={"effort": "high", "format": {"type": "json_schema", "schema": DOCUMENT_SCHEMA}},
         system=consignes_document(langue),
         messages=[{"role": "user", "content": [

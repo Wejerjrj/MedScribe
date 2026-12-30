@@ -1,9 +1,9 @@
-"""Traductions côté serveur (étape 11.8g) : les MÊMES dictionnaires que l'interface (static/langues/<code>.json), une
-seule source pour tous les textes. Langue d'une requête : l'en-tête Accept-Language, que l'interface envoie avec la
-langue affichée (celle du compte une fois connecté) ; français par défaut (appel sans interface, tests, tâches de fond).
+"""Server-side translations (step 11.8g): the SAME dictionaries as the interface (static/langues/<code>.json), one single
+source for every text. Language of a request: the Accept-Language header, which the interface sends with the displayed
+language (the account's once logged in); French by default (calls without an interface, tests, background tasks).
 
-Une erreur montrée au médecin passe par ErreurApi : message traduit + code stable (la clé du dictionnaire), que
-l'interface reconnaît quelle que soit la langue (ex. « code de double authentification requis »)."""
+An error shown to the doctor goes through ErreurApi: translated message + stable code (the dictionary key), which the
+interface recognises whatever the language (e.g. "two-factor authentication code required")."""
 
 import json
 import re
@@ -15,13 +15,14 @@ from fastapi import HTTPException
 from app.langues import LANGUE_DEFAUT, LANGUES
 
 DOSSIER = Path(__file__).parent / "static" / "langues"
-# Langue de la requête en cours (posée par le middleware de main.py, lue partout sans la passer de fonction en fonction).
+# Language of the current request (set by the middleware in main.py, read everywhere without passing it from function to
+# function).
 langue_courante: ContextVar[str] = ContextVar("langue_courante", default=LANGUE_DEFAUT)
 _cache: dict[str, tuple[float, dict]] = {}
 
 
 def dictionnaire(code: str) -> dict:
-    """Relu si le fichier a changé (comme l'interface, qui le relit à chaque page)."""
+    """Read again if the file has changed (like the interface, which reads it again at every page)."""
     chemin = DOSSIER / f"{code}.json"
     modifie = chemin.stat().st_mtime
     if code not in _cache or _cache[code][0] != modifie:
@@ -30,7 +31,7 @@ def dictionnaire(code: str) -> dict:
 
 
 def langue_demandee(entete: str | None) -> str:
-    """« he », « en-GB,en;q=0.9 »... → première langue de l'application trouvée, sinon le français."""
+    """"he", "en-GB,en;q=0.9"... → the first application language found, otherwise French."""
     for morceau in (entete or "").split(","):
         code = morceau.split(";")[0].strip()[:2].lower()
         if code in LANGUES:
@@ -39,17 +40,17 @@ def langue_demandee(entete: str | None) -> str:
 
 
 def t(cle: str, langue: str | None = None, **variables) -> str:
-    """Texte de `cle` dans la langue demandée (celle de la requête par défaut) ; « {nom} » remplacé par variables["nom"].
-    Clé absente d'une langue : le français (un test garantit pourtant qu'elles y sont toutes)."""
+    """Text of `cle` in the requested language (the request's by default); "{nom}" replaced by variables["nom"].
+    Key missing from a language: French (a test makes sure they are all there anyway)."""
     texte = dictionnaire(langue or langue_courante.get()).get(cle) or dictionnaire(LANGUE_DEFAUT)[cle]
-    if isinstance(texte, dict):  # forme au pluriel : la forme générale suffit aux messages du serveur
+    if isinstance(texte, dict):  # plural form: the general form is enough for the server's messages
         texte = texte["other"]
     return re.sub(r"\{(\w+)\}", lambda m: str(variables[m.group(1)]) if m.group(1) in variables else m.group(0), texte)
 
 
 class ErreurApi(HTTPException):
-    """Erreur pour le médecin : `detail` traduit dans la langue de la requête, `code` = la clé (réponse JSON :
-    {"detail": ..., "code": ...}, voir main.py)."""
+    """Error for the doctor: `detail` translated into the request's language, `code` = the key (JSON answer: {"detail":
+    ..., "code": ...}, see main.py)."""
 
     def __init__(self, status: int, cle: str, headers: dict | None = None, **variables):
         super().__init__(status, t(cle, **variables), headers=headers)

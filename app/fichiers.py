@@ -1,7 +1,7 @@
-"""Fichiers du dossier patient (étape 11.3) : PDF de consentement (11.4), documents médicaux reçus (11.10).
+"""Files of the patient record (step 11.3): consent PDFs (11.4), received medical documents (11.10).
 
-Seul endroit qui enregistre un fichier : contrôle (vrai PDF entier, taille), nom nettoyé, chiffrement (colonnes
-de `models.Fichier`), journal sans contenu. La lecture passe par `routers/fichiers.py` (médecin du patient seulement).
+The only place that saves a file: check (a real, whole PDF, size), cleaned name, encryption (columns of `models.Fichier`),
+log without content. Reading goes through `routers/fichiers.py` (the patient's doctor only).
 """
 
 import re
@@ -20,7 +20,7 @@ NOM_MAX = 200
 
 
 class FichierInvalide(ValueError):
-    """Message destiné au médecin (renvoyé tel quel par l'API)."""
+    """Message meant for the doctor (returned as it is by the API)."""
 
 
 def taille_max() -> int:
@@ -28,8 +28,8 @@ def taille_max() -> int:
 
 
 def verifier_pdf(contenu: bytes) -> None:
-    """Un vrai PDF, entier : l'en-tête « %PDF- » au début (la norme le tolère dans les 1 024 premiers octets) et la
-    marque de fin « %%EOF » (absente d'un envoi coupé). Un fichier renommé en .pdf (image, page web) est refusé."""
+    """A real, whole PDF: the "%PDF-" header at the start (the standard tolerates it within the first 1,024 bytes) and the
+    "%%EOF" end mark (missing from a cut upload). A file renamed to .pdf (image, web page) is refused."""
     if not contenu:
         raise FichierInvalide(t("serveur.fichier_vide"))
     if len(contenu) > taille_max():
@@ -41,8 +41,8 @@ def verifier_pdf(contenu: bytes) -> None:
 
 
 def nom_propre(nom: str) -> str:
-    """Nom affiché et proposé au téléchargement : sans dossier (« ../ », « C:\\ »), sans caractère de contrôle,
-    200 caractères au plus, terminé par .pdf."""
+    """Name displayed and offered for download: without folders ("../", "C:\\"), without control characters, 200
+    characters at most, ending in .pdf."""
     nom = re.split(r"[\\/]", nom or "")[-1]
     nom = "".join(c for c in nom if unicodedata.category(c)[0] != "C").strip(" .")
     if not nom.lower().endswith(".pdf"):
@@ -53,14 +53,14 @@ def nom_propre(nom: str) -> str:
 
 
 def enregistrer(db: Session, doctor_id: int, patient: Patient, contenu: bytes, nom: str, categorie: str) -> Fichier:
-    """Contrôle puis enregistre un PDF dans le dossier du patient (l'appelant a vérifié que le patient appartient au
-    médecin, et fait le commit). Lève FichierInvalide si le fichier est refusé."""
+    """Checks, then saves a PDF in the patient's record (the caller has checked that the patient belongs to the doctor,
+    and commits). Raises FichierInvalide if the file is refused."""
     if categorie not in CATEGORIES:
         raise ValueError(f"Catégorie de fichier inconnue : {categorie}")
     verifier_pdf(contenu)
     f = Fichier(doctor_id=doctor_id, patient_id=patient.id, categorie=categorie, nom=nom_propre(nom),
                 type_mime=TYPE_PDF, taille=len(contenu), contenu=contenu,
-                statut="a_relire" if categorie == "document" else None)  # document reçu : à relire (étape 11.10)
+                statut="a_relire" if categorie == "document" else None)  # received document: to review (step 11.10)
     db.add(f)
     db.flush()
     audit.log(db, doctor_id, "fichier_ajout", "fichier", f.id)

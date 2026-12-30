@@ -1,9 +1,8 @@
-"""Import des patients depuis un CSV (étape 16.2b, décision 16.1) : n'importe quel ancien logiciel sait sortir un
-tableau. Les colonnes sont reconnues par leur titre (français, anglais, hébreu) ; l'aperçu ne crée rien et montre au
-médecin ce qui n'a pas de place dans MedScribe (colonnes ignorées, valeurs refusées par les règles du formulaire) ;
-l'import réutilise les mêmes validations que le formulaire (`PatientIn`).
+"""Import of patients from a CSV (step 16.2b, decision 16.1): any old software can export a table. Columns are recognised by
+their heading (French, English, Hebrew); the preview creates nothing and shows the doctor what has no place in MedScribe
+(ignored columns, values refused by the form's rules); the import reuses the same validations as the form (`PatientIn`).
 
-Le contenu du fichier est une donnée : jamais une consigne (aucun appel à l'IA ici)."""
+The file's content is data: never an instruction (no AI call here)."""
 
 import csv
 import io
@@ -22,9 +21,9 @@ from app.schemas import PatientIn
 
 MAX_OCTETS = 2 * 1024 * 1024
 MAX_LIGNES = 2000
-MAX_LISTE = 50  # lignes détaillées renvoyées au médecin (le total, lui, est exact)
+MAX_LISTE = 50  # detailed rows sent back to the doctor (the total itself is exact)
 
-# Titres reconnus par champ (comparés sans accents, majuscules, ponctuation ni espaces : `_cle`).
+# Recognised headings per field (compared without accents, capitals, punctuation or spaces: `_cle`).
 ALIAS = {
     "nom": ["nom", "nom de famille", "last name", "lastname", "surname", "family name", "שם משפחה", "משפחה"],
     "prenom": ["prenom", "first name", "firstname", "given name", "שם פרטי", "פרטי"],
@@ -48,12 +47,12 @@ ALIAS = {
     "groupe_sanguin": ["groupe sanguin", "blood type", "blood group", "סוג דם", "קבוצת דם"],
     "medecin_traitant": ["medecin traitant", "family doctor", "gp", "primary care doctor", "רופא משפחה"],
 }
-TECHNIQUES = {"id"}  # colonnes d'un export MedScribe sans sens pour un nouveau cabinet : ignorées sans bruit
+TECHNIQUES = {"id"}  # columns of a MedScribe export that mean nothing for a new practice: ignored silently
 CHAMPS_NON_REPRENABLES = [c for c in ALIAS if c not in ("nom", "prenom")]
 
 
 def _cle(titre: str) -> str:
-    """Titre de colonne comparable : sans accents, en minuscules, sans ponctuation (ת״ז = ת.ז = תז), espaces simples."""
+    """Comparable column heading: without accents, lower case, without punctuation (ת״ז = ת.ז = תז), single spaces."""
     t = unicodedata.normalize("NFKD", titre or "")
     t = "".join(c for c in t if not unicodedata.combining(c)).casefold()
     t = re.sub(r"[\"'׳״.\-_/\\]+", " ", t)
@@ -65,7 +64,7 @@ def _cle_sans_espace(titre: str) -> str:
 
 
 INDEX_ALIAS = {_cle_sans_espace(a): champ for champ, alias in ALIAS.items() for a in alias}
-INDEX_ALIAS.update({_cle_sans_espace(c): c for c in ALIAS})  # le nom exact du champ (export MedScribe) aussi
+INDEX_ALIAS.update({_cle_sans_espace(c): c for c in ALIAS})  # the field's exact name (MedScribe export) too
 
 SEXES = {"f": "F", "female": "F", "femme": "F", "feminin": "F", "woman": "F", "נקבה": "F", "נ": "F", "אישה": "F",
          "m": "M", "male": "M", "homme": "M", "masculin": "M", "man": "M", "זכר": "M", "ז": "M", "גבר": "M"}
@@ -75,7 +74,7 @@ CAISSES = {"clalit": "clalit", "כללית": "clalit", "maccabi": "maccabi", "ma
 
 
 def decoder(brut: bytes) -> str:
-    """UTF-8 (avec ou sans BOM), sinon Windows-1255 (Excel hébreu) ; autre chose = illisible."""
+    """UTF-8 (with or without BOM), otherwise Windows-1255 (Hebrew Excel); anything else = unreadable."""
     if not brut.strip():
         raise ErreurApi(422, "serveur.import_vide")
     if b"\x00" in brut:
@@ -96,7 +95,7 @@ def _separateur(texte: str) -> str:
 
 
 def _propre(valeur: str | None) -> str | None:
-    """Texte d'une cellule : sans caractères de contrôle, sans l'apostrophe anti-formule de l'export (16.2a)."""
+    """Text of a cell: without control characters, without the export's anti-formula apostrophe (16.2a)."""
     if valeur is None:
         return None
     v = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", valeur).strip()
@@ -126,8 +125,7 @@ def _nombre(v: str) -> float | None:
 
 
 def _valeur(champ: str, v: str):
-    """Valeur du CSV → valeur du formulaire ; None quand elle n'a pas de forme reconnue (le contrôle final est celui de
-    `PatientIn`)."""
+    """CSV value → form value; None when it has no recognised shape (the final check is that of `PatientIn`)."""
     if champ == "date_naissance":
         return _date(v)
     if champ == "sexe":
@@ -158,7 +156,7 @@ class Analyse:
 
 
 def _existants(db: Session, doctor_id: int) -> dict:
-    """Patients du médecin (actifs ET archivés) : (nom, prénom) normalisés → naissances connues."""
+    """The doctor's patients (active AND archived): normalised (last name, first name) → known dates of birth."""
     vus: dict = {}
     for nom, prenom, naissance in db.execute(
             select(Patient.nom, Patient.prenom, Patient.date_naissance).where(Patient.doctor_id == doctor_id)):
@@ -167,7 +165,8 @@ def _existants(db: Session, doctor_id: int) -> dict:
 
 
 def _est_doublon(vus: dict, nom: str, prenom: str, naissance) -> bool:
-    """Même nom et prénom, et naissance égale OU inconnue d'un côté : un homonyme né un autre jour reste importé."""
+    """Same last and first name, and the same date of birth OR unknown on one side: a namesake born on another day is
+    still imported."""
     return any(n is None or naissance is None or n == naissance for n in vus.get((_norm(nom), _norm(prenom)), []))
 
 
@@ -196,7 +195,7 @@ def analyser(db: Session, doctor_id: int, brut: bytes) -> Analyse:
             deja.add(champ)
             a.colonnes_reconnues.append({"colonne": titre, "champ": champ})
         elif _cle(titre) == "archive":
-            col_archive = i  # export MedScribe : montrée seulement si elle marque un patient archivé
+            col_archive = i  # MedScribe export: shown only if it marks an archived patient
         elif titre and _cle(titre) not in TECHNIQUES:
             a.colonnes_ignorees.append(titre)
     if "nom" not in deja or "prenom" not in deja:
@@ -241,7 +240,7 @@ def analyser(db: Session, doctor_id: int, brut: bytes) -> Analyse:
 
 
 def _valider(a: Analyse, n: int, donnees: dict, brutes: dict) -> PatientIn | None:
-    """Règles du formulaire : un champ refusé est retiré (et montré au médecin), la ligne reste importable."""
+    """The form's rules: a refused field is removed (and shown to the doctor), the row stays importable."""
     for _ in range(len(donnees)):
         try:
             return PatientIn(**donnees, telephone_pays="IL")

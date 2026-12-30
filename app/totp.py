@@ -1,5 +1,5 @@
-"""Double authentification (TOTP, RFC 6238) : codes à 6 chiffres des applications d'authentification
-(Google Authenticator, Microsoft Authenticator, 1Password...), et codes de secours à usage unique."""
+"""Two-factor authentication (TOTP, RFC 6238): 6-digit codes of authenticator apps (Google Authenticator, Microsoft
+Authenticator, 1Password...), and single-use backup codes."""
 
 import base64
 import hashlib
@@ -13,8 +13,8 @@ import qrcode
 import qrcode.image.svg
 
 EMETTEUR = "MedScribe"
-PERIODE = 30  # secondes de validité d'un code
-ALPHABET_SECOURS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # sans 0/O, 1/I/L : pas de confusion à la lecture
+PERIODE = 30  # seconds a code is valid
+ALPHABET_SECOURS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # without 0/O, 1/I/L: no confusion when reading
 
 
 def nouveau_secret() -> str:
@@ -22,22 +22,22 @@ def nouveau_secret() -> str:
 
 
 def uri_configuration(secret: str, email: str) -> str:
-    """Adresse « otpauth:// » que l'application d'authentification lit dans le QR code."""
+    """"otpauth://" address that the authenticator app reads in the QR code."""
     return pyotp.TOTP(secret).provisioning_uri(name=email, issuer_name=EMETTEUR)
 
 
 def qr_code(texte: str) -> str:
-    """QR code en SVG, renvoyé comme image « data: » (autorisée par la CSP, aucune bibliothèque d'images)."""
+    """QR code as SVG, returned as a "data:" image (allowed by the CSP, no image library)."""
     tampon = io.BytesIO()
     qrcode.make(texte, image_factory=qrcode.image.svg.SvgPathImage).save(tampon)
     return "data:image/svg+xml;base64," + base64.b64encode(tampon.getvalue()).decode()
 
 
 def verifier_code(secret: str, code: str, dernier_pas: int | None, maintenant: float | None = None) -> int | None:
-    """Renvoie le pas de temps du code s'il est valide, sinon None.
+    """Returns the time step of the code if it is valid, otherwise None.
 
-    Tolère un décalage d'horloge de ±30 s. Un code déjà utilisé (pas <= dernier_pas) est refusé : un code intercepté
-    ne peut pas être rejoué.
+    Tolerates a clock drift of ±30 s. A code already used (step <= dernier_pas) is refused: an intercepted code cannot be
+    replayed.
     """
     code = (code or "").replace(" ", "")
     if len(code) != 6 or not code.isdigit():
@@ -57,7 +57,7 @@ def _normaliser(code: str) -> str:
 
 
 def empreinte(code: str) -> str:
-    """Les codes de secours sont aléatoires (40 bits) : une empreinte SHA-256 suffit pour ne jamais les stocker en clair."""
+    """Backup codes are random (40 bits): a SHA-256 fingerprint is enough to never store them in clear text."""
     return hashlib.sha256(_normaliser(code).encode()).hexdigest()
 
 
@@ -67,7 +67,7 @@ def nouveaux_codes_de_secours(nombre: int = 10) -> list[str]:
 
 
 def consommer_code_de_secours(empreintes: list[str] | None, code: str) -> list[str] | None:
-    """Si le code de secours est valide, renvoie la liste des empreintes SANS lui (usage unique), sinon None."""
+    """If the backup code is valid, returns the list of fingerprints WITHOUT it (single use), otherwise None."""
     if not empreintes or len(_normaliser(code)) != 8:
         return None
     cible = empreinte(code)

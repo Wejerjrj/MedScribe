@@ -1,5 +1,5 @@
-"""Transcription locale par Whisper : modèles (général, hébreu, langue), vocabulaire, phrases inventées retirées, langue
-de chaque passage."""
+"""Local transcription with Whisper: models (general, Hebrew, language), vocabulary, invented sentences removed, language
+of each passage."""
 
 import logging
 import threading
@@ -13,12 +13,12 @@ from app.llm.contexte import _norm
 log = logging.getLogger("medscribe.llm")
 
 
-# Mots donnés à Whisper avant chaque passage, dans la langue où il est transcrit (étape 13.1f1e3 ; avant : en hébreu
-# seulement) : mots d'une consultation et 14 marques courantes en Israël, du registre du ministère de la Santé (arabe
-# et russe : les mêmes, écrites comme on les dit). Whisper les lit comme « le texte d'avant » : ils l'aident à écrire
-# « Acamol » plutôt que « a comal ». Jamais de chiffre (recopié sur un son peu clair, ce serait une tension ou une dose
-# inventée) ; écrits dans l'alphabet de la langue ; au plus `JETONS_CONSIGNE_MAX` jetons (faster-whisper ne garde que
-# la fin d'une consigne plus longue). Tests : tests/test_vocabulaire_whisper.py.
+# Words given to Whisper before each passage, in the language it is transcribed in (step 13.1f1e3; before: in Hebrew only):
+# words of a consultation and 14 brands common in Israel, from the Ministry of Health registry (Arabic and Russian: the same
+# ones, written as they are said). Whisper reads them as "the text before": they help it write "Acamol" rather than "a
+# comal". Never a digit (copied onto an unclear sound, it would be an invented blood pressure or dose); written in the
+# language's alphabet; at most `JETONS_CONSIGNE_MAX` tokens (faster-whisper keeps only the end of a longer prompt). Tests:
+# tests/test_vocabulaire_whisper.py.
 JETONS_CONSIGNE_MAX = 223
 
 
@@ -53,7 +53,7 @@ VOCABULAIRE_WHISPER = {lg: f"{phrase} {('، ' if lg == 'ar' else ', ').join(MEDI
                        for lg, phrase in _MOTS_DE_CONSULTATION.items()}
 
 
-_modeles_whisper: dict = {}  # nom → WhisperModel, chargé une seule fois (jusqu'à 3 en mémoire, 13.1f1e2)
+_modeles_whisper: dict = {}  # name → WhisperModel, loaded only once (up to 3 in memory, 13.1f1e2)
 
 
 _whisper_lock = threading.Lock()
@@ -62,9 +62,9 @@ _whisper_lock = threading.Lock()
 _inference_lock = threading.Lock()
 
 
-# Nouvelles tentatives de Whisper sur une fenêtre de 30 s mal sortie (texte répété, peu sûr) : faster-whisper en
-# fait jusqu'à 5 de plus (températures 0,2 à 1), chacune aussi longue que la première → un paquet de 30 s pouvait
-# prendre 48 à 68 s (13.1f1c). Au plus UNE nouvelle tentative (13.1f1e2).
+# Whisper's new attempts on a 30 s window that came out badly (repeated text, low confidence): faster-whisper makes up to 5
+# more (temperatures 0.2 to 1), each as long as the first → a 30 s chunk could take 48 to 68 s (13.1f1c). At most ONE new
+# attempt (13.1f1e2).
 WHISPER_TEMPERATURES = (0.0, 0.4)
 
 
@@ -81,14 +81,14 @@ def _charger_whisper(nom: str):
 
 
 def modele_whisper(langue: str | None) -> str:
-    """Le modèle qui transcrit cette langue : ivrit.ai pour l'hébreu (s'il est réglé), le modèle général sinon."""
+    """The model that transcribes this language: ivrit.ai for Hebrew (if set), the general model otherwise."""
     s = get_settings()
     return s.whisper_model_hebreu.strip() if langue == "he" and s.whisper_model_hebreu.strip() else s.whisper_model
 
 
 def precharger_whisper() -> None:
-    """Charge tous les modèles des réglages (worker qui démarre, étape 13.1f1e4) : le premier paquet de la première
-    consultation ne paie pas leur chargement."""
+    """Loads every model in the settings (worker starting, step 13.1f1e4): the first chunk of the first consultation does
+    not pay for loading them."""
     from app.modeles import necessaires
 
     for nom in necessaires():
@@ -100,24 +100,23 @@ def _get_whisper(langue: str | None = None):
 
 
 def _get_whisper_langue():
-    """Petit modèle qui ne sert qu'à reconnaître la langue de chaque passage (étape 13.1f1e1 : `base`, 0,9 s par
-    passage sur le PC du propriétaire, contre 12 s pour turbo)."""
+    """Small model used only to recognise the language of each passage (step 13.1f1e1: `base`, 0.9 s per passage on the
+    owner's laptop, against 12 s for turbo)."""
     return _charger_whisper(get_settings().whisper_model_langue)
 
 
 class Transcription(NamedTuple):
     texte: str
     langue: str | None
-    probabilite: float  # confiance de Whisper dans la langue détectée (1 si elle est imposée par la configuration)
-    mots: tuple = ()  # (début s, fin s, mot) si demandés : pour remettre chaque mot à la place de son passage
+    probabilite: float  # Whisper's confidence in the detected language (1 if it is forced by the configuration)
+    mots: tuple = ()  # (start s, end s, word) if requested: to put each word back in the place of its passage
 
 
-# Phrases que Whisper invente (étape 13.1f1e3). Vu le 19/10 sur le vrai son : quand la dernière fenêtre de 30 s d'un
-# morceau ne contient presque plus de son, Whisper y écrit une phrase de ses données d'apprentissage (« אדוני
-# היושב-ראש, חבריי חברי הכנסת » : ivrit.ai a appris sur les débats de la Knesset ; « اشتركوا في القناة » : « abonnez-
-# vous à la chaîne ») et la fait durer bien APRÈS la fin du son (34,6 s pour 30,8 s ; 69,8 s pour 40 s), alors que
-# les vrais segments finissent tous avant (au plus 0,1 s après). S'y ajoutent les fins de vidéos et génériques de
-# sous-titres connus de Whisper, retirés seulement quand ils forment un segment ENTIER.
+# Sentences that Whisper invents (step 13.1f1e3). Seen on 19/10 on real sound: when the last 30 s window of a piece holds
+# almost no sound, Whisper writes a sentence from its training data there ("אדוני היושב-ראש, חבריי חברי הכנסת": ivrit.ai was
+# trained on Knesset debates; "اشتركوا في القناة": "subscribe to the channel") and makes it last well AFTER the end of the
+# sound (34.6 s for 30.8 s; 69.8 s for 40 s), whereas the real segments all end before (at most 0.1 s after). On top of these
+# come the video endings and subtitle credits known to Whisper, removed only when they form a WHOLE segment.
 MARGE_FIN_S = 0.5
 
 
@@ -133,7 +132,7 @@ PHRASES_INVENTEES = frozenset(_norm(p) for p in (
 
 def _invente(segment, duree: float | None) -> bool:
     if duree is not None and segment.end > duree + MARGE_FIN_S:
-        log.info("Segment de Whisper retiré : il finit après la fin du son.")  # jamais le texte (données de santé)
+        log.info("Segment de Whisper retiré : il finit après la fin du son.")  # never the text (health data)
         return True
     if _norm(segment.text) in PHRASES_INVENTEES:
         log.info("Segment de Whisper retiré : phrase inventée connue.")
@@ -142,8 +141,8 @@ def _invente(segment, duree: float | None) -> bool:
 
 
 def _whisper(source, langue: str | None = None, mots: bool = False):
-    """Whisper EN LOCAL sur un fichier ou un audio déjà décodé (16 kHz) ; rien ne quitte la machine. Un seul calcul à
-    la fois (`_inference_lock`). `langue` : imposée (sinon celle de la configuration, sinon détectée)."""
+    """Whisper RUNNING LOCALLY on a file or on audio already decoded (16 kHz); nothing leaves the machine. Only one
+    computation at a time (`_inference_lock`). `langue`: forced (otherwise the configuration's, otherwise detected)."""
     settings = get_settings()
     language = langue or settings.whisper_language.strip() or None
     try:
@@ -163,7 +162,7 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
                 temperature=WHISPER_TEMPERATURES,
                 condition_on_previous_text=False,
                 vad_filter=True,
-                word_timestamps=mots,  # +2 % de temps seulement (mesuré le 19/10)
+                word_timestamps=mots,  # only +2% of time (measured on 19/10)
             )
             segments = [seg for seg in segments if not _invente(seg, getattr(info, "duration", None))]
             text = " ".join(seg.text.strip() for seg in segments).strip()
@@ -175,9 +174,9 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
     return text, info, horodates
 
 
-# Fichier entier (13.1f1e2) : la langue la plus probable des 30 premières secondes, si elle l'est à au moins 50 %, est
-# imposée (l'hébreu va alors au modèle hébreu, et chaque langue reçoit ses mots médicaux : 13.1f1e3) ; sinon le modèle
-# général reconnaît la langue lui-même, sans liste de mots (ivrit.ai écrirait de l'arabe en lettres hébraïques).
+# Whole file (13.1f1e2): the most likely language of the first 30 seconds, if it is at least 50% likely, is forced (Hebrew
+# then goes to the Hebrew model, and each language receives its medical words: 13.1f1e3); otherwise the general model
+# recognises the language itself, without a word list (ivrit.ai would write Arabic in Hebrew letters).
 SEUIL_LANGUE_FICHIER = 0.5
 
 
@@ -187,9 +186,9 @@ def _lire_fichier_audio(path: str | BinaryIO):
 
 
 def transcrire(path: str | BinaryIO) -> str:
-    """Texte d'un fichier audio (consultation envoyée en un seul fichier, dictée à Jarvis), donné par son chemin ou
-    déjà en mémoire (14.3f2 : jamais en clair sur le disque). Avec deux modèles, la langue est d'abord reconnue par le
-    petit modèle de langue pour choisir celui qui transcrit (UNE langue pour tout le fichier)."""
+    """Text of an audio file (a consultation sent as a single file, a dictation to Jarvis), given by its path or already
+    in memory (14.3f2: never in clear text on disk). With two models, the language is first recognised by the small
+    language model to choose the one that transcribes (ONE language for the whole file)."""
     s = get_settings()
     if s.llm_backend == "stub":
         return "[Mode démo] Ouvre l'agenda."
@@ -204,7 +203,7 @@ def transcrire(path: str | BinaryIO) -> str:
         try:
             probas = langues_probables(source)
         except LLMError:
-            probas = {}  # modèle de langue absent : le modèle général reconnaît la langue lui-même
+            probas = {}  # language model missing: the general model recognises the language itself
         if probas and probas[(sure := max(probas, key=probas.get))] >= SEUIL_LANGUE_FICHIER:
             langue = sure
     text, info, _ = _whisper(source, langue)
@@ -214,15 +213,15 @@ def transcrire(path: str | BinaryIO) -> str:
 
 
 def transcrire_audio(audio, langue: str | None = None, mots: bool = False) -> Transcription:
-    """Morceau d'une consultation écoutée en direct (étape 13.1b, app/flux.py), déjà décodé, dans la `langue`
-    reconnue passage par passage (13.1f1e1) ; `mots` : chaque mot avec ses horaires dans ce morceau."""
+    """A piece of a consultation listened to live (step 13.1b, app/flux.py), already decoded, in the `langue` recognised
+    passage by passage (13.1f1e1); `mots`: each word with its timings in this piece."""
     text, info, horodates = _whisper(audio, langue, mots)
     return Transcription(text, info.language, info.language_probability, horodates)
 
 
 def langues_probables(audio) -> dict[str, float]:
-    """Probabilité de chaque langue pour UN passage (audio 16 kHz), par le petit modèle de langue. Whisper lit
-    toujours une fenêtre de 30 s : le passage est complété par du silence (ou coupé à 30 s)."""
+    """Probability of each language for ONE passage (16 kHz audio), by the small language model. Whisper always reads a 30
+    s window: the passage is padded with silence (or cut at 30 s)."""
     try:
         model = _get_whisper_langue()
     except Exception as e:

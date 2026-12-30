@@ -1,4 +1,4 @@
-"""Audit pharmacologique : la prescription comparée au dossier du patient."""
+"""Pharmacological check: the prescription compared with the patient's record."""
 
 import json
 import logging
@@ -13,7 +13,7 @@ log = logging.getLogger("medscribe.llm")
 
 
 def audit_pharmacologique(ordonnance_json: dict, dossier: str, langue: str = LANGUE_DEFAUT) -> str | None:
-    """Compare la prescription au dossier du patient (allergies, antécédents, traitements de fond : `dossier_medical`)."""
+    """Compares the prescription with the patient's record (allergies, history, long-term treatments: `dossier_medical`)."""
     medicaments = ordonnance_json.get("medicaments", [])
     if not medicaments or not dossier or dossier.strip().lower() in ["aucun", "ras", "non spécifié"]:
         return None
@@ -26,7 +26,7 @@ def audit_pharmacologique(ordonnance_json: dict, dossier: str, langue: str = LAN
         f"avec le dossier de ce patient (allergies, antécédents, traitements de fond) : [{dossier}]. "
         "Détecte UNIQUEMENT les interactions mortelles (y compris avec les traitements de fond), allergies, ou "
         "contre-indications majeures. "
-        # Étape 13.1f3d : Haiku alertait « duplication thérapeutique » quand le médecin renouvelait le Concor du dossier.
+        # Step 13.1f3d: Haiku warned of a "therapeutic duplication" when the doctor renewed the Concor of the record.
         "Renouveler ou poursuivre un traitement de fond déjà au dossier (même médicament, même dose, ou dose ajustée "
         "par le médecin) n'est ni un doublon ni un danger : ne le signale pas. Un médicament que le médecin arrête "
         "n'est pas non plus un danger. "
@@ -36,12 +36,12 @@ def audit_pharmacologique(ordonnance_json: dict, dossier: str, langue: str = LAN
     
     try:
         resp = client._ask_claude(
-            max_tokens=16000,  # la réflexion compte dans ce plafond : 256 couperait la réponse
-            output_config={"effort": "high"},  # sécurité du patient
+            max_tokens=16000,  # thinking counts in this ceiling: 256 would cut the answer
+            output_config={"effort": "high"},  # patient safety
             messages=[{"role": "user", "content": prompt}],
         )
         resultat = _text(resp)
-        # Comparaison exacte : un « RAS » contenu dans un mot (« bras », « trastuzumab »...) ne doit pas masquer une alerte.
+        # Exact comparison: a "RAS" inside a word ("bras", "trastuzumab"...) must not hide a warning.
         if resultat and resultat.strip(" .!").upper() != "RAS":
             return traduire("serveur.alerte_pharmaco", langue, texte=resultat)
     except LLMError as e:

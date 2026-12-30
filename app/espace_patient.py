@@ -1,21 +1,21 @@
-"""Espace patient (étape 17.9) : le patient consulte SON dossier en lecture seule, sur une page à lui.
+"""Patient space (step 17.9): the patient reads THEIR record, read-only, on a page of their own.
 
-Décisions du propriétaire (27/10/2026) et de la nuit du 28/10 : le patient voit ce que le médecin a validé, ne modifie
-rien, est invité par son médecin, se connecte avec un code reçu par SMS ; ÉTEINT (`ESPACE_PATIENT=false`) tant que
-l'avocat n'a pas répondu (la démo l'allume).
+Decisions of the owner (27/10/2026) and of the night of 28/10: the patient sees what the doctor validated, changes nothing,
+is invited by their doctor, logs in with a code received by text message; OFF (`ESPACE_PATIENT=false`) until the lawyer has
+answered (the demo turns it on).
 
-17.9a, l'accès (ce module) :
-- `AccesPatient` : une ligne par patient invité, avec `lien` = adresse `/patient/<lien>` tirée au hasard (16 caractères),
-  remplaçable. Le lien n'ouvre RIEN tout seul : il faut le ת״ז du patient ET un code à 6 chiffres envoyé par SMS ou
-  e-mail aux coordonnées du DOSSIER (jamais à une adresse tapée par le visiteur : aucun SMS vers un inconnu).
-- Code : valable `PATIENT_CODE_MINUTES`, `PATIENT_CODE_ESSAIS` essais, gardé en empreinte HMAC (clé tirée de
-  `SECRET_KEY`), un seul à la fois, `PATIENT_CODES_PAR_HEURE` demandes par heure. Un ת״ז faux ou un code faux : la même
-  réponse (on ne dit pas lequel). `PATIENT_ECHECS_MAX` essais faux depuis la dernière connexion : l'accès est bloqué
-  jusqu'à une nouvelle invitation du médecin.
-- Session : jeton JWT signé avec UNE CLÉ À PART (tirée de `SECRET_KEY`, autre du jeton du médecin) et marqué
-  `typ = patient` : un jeton de médecin n'ouvre aucune route du patient, ni l'inverse. Courte (30 min, renouvelée),
-  8 h au plus depuis la connexion, coupée d'un coup par `session_version` (révocation, nouveau lien, déconnexion).
-- Le médecin invite, révoque, change le lien ; tout est au journal des accès, jamais de contenu."""
+17.9a, access (this module):
+- `AccesPatient`: one line per invited patient, with `lien` = a random `/patient/<lien>` address (16 characters),
+  replaceable. The link opens NOTHING on its own: it takes the patient's Israeli ID AND a 6-digit code sent by text message
+  or e-mail to the contact details of the RECORD (never to an address typed by the visitor: no text message to a stranger).
+- Code: valid `PATIENT_CODE_MINUTES`, `PATIENT_CODE_ESSAIS` attempts, kept as an HMAC fingerprint (key derived from
+  `SECRET_KEY`), only one at a time, `PATIENT_CODES_PAR_HEURE` requests per hour. A wrong ID or a wrong code: the same answer
+  (we do not say which). `PATIENT_ECHECS_MAX` wrong attempts since the last login: access is blocked until the doctor invites
+  again.
+- Session: a JWT token signed with A SEPARATE KEY (derived from `SECRET_KEY`, different from the doctor's token) and marked
+  `typ = patient`: a doctor's token opens no patient route, and vice versa. Short (30 min, renewed), 8 h at most since login,
+  cut at once through `session_version` (revocation, new link, logout).
+- The doctor invites, revokes, changes the link; everything is in the access log, never any content."""
 
 import hashlib
 import hmac
@@ -36,7 +36,7 @@ from app.database import en_utc, get_db, pour_requete
 from app.i18n import ErreurApi, t
 from app.models import AccesPatient, Consultation, DemandePatient, Doctor, Fichier, Patient, RendezVous
 
-LIEN_RE = re.compile(r"[A-Za-z0-9_-]{16}")  # secrets.token_urlsafe(12) : 16 caractères, 96 bits
+LIEN_RE = re.compile(r"[A-Za-z0-9_-]{16}")  # secrets.token_urlsafe(12): 16 characters, 96 bits
 CANAUX = ("sms", "email")
 FENETRE_CODES = timedelta(hours=1)
 
@@ -44,7 +44,7 @@ oauth2_patient = OAuth2PasswordBearer(tokenUrl="/api/public/patient/connexion", 
 
 
 class Refus(ErreurApi):
-    """Refus montré au patient. Le commit est fait par l'appelant MÊME après un refus : un essai faux compte."""
+    """Refusal shown to the patient. The caller commits EVEN after a refusal: a wrong attempt counts."""
 
 
 def maintenant() -> datetime:
@@ -68,10 +68,10 @@ def adresse(lien: str) -> str:
     return f"{get_settings().app_base_url.rstrip('/')}/patient/{lien}"
 
 
-# ---------- État et coordonnées ----------
+# ---------- State and contact details ----------
 
 def statut(acces: AccesPatient | None) -> str | None:
-    """None (jamais invité) | « invite » | « actif » | « bloque » | « revoque »."""
+    """None (never invited) | "invite" | "actif" | "bloque" | "revoque"."""
     if acces is None:
         return None
     if acces.revoque_le is not None:
@@ -82,7 +82,7 @@ def statut(acces: AccesPatient | None) -> str | None:
 
 
 def raisons(db: Session, doctor: Doctor, patient: Patient) -> dict[str, str | None]:
-    """Pour chaque canal : None s'il est possible, sinon la clé du texte qui dit pourquoi pas."""
+    """For each channel: None if it is possible, otherwise the key of the text that says why not."""
     if not patient.sms_accepte:
         par_sms = "serveur.sms_sans_accord"
     else:
@@ -100,7 +100,7 @@ def raisons(db: Session, doctor: Doctor, patient: Patient) -> dict[str, str | No
 
 
 def masque(canal: str, patient: Patient) -> str:
-    """Où part le code, sans tout dire : « •••• 4321 » ou « j•••@example.com »."""
+    """Where the code goes, without saying everything: "•••• 4321" or "j•••@example.com"."""
     if canal == "sms":
         return "•••• " + "".join(c for c in (patient.telephone or "") if c.isdigit())[-4:]
     local, _, domaine = (patient.email or "").partition("@")
@@ -108,7 +108,7 @@ def masque(canal: str, patient: Patient) -> str:
 
 
 def resume(db: Session, doctor: Doctor, patient: Patient) -> dict:
-    """Ce que l'écran du médecin montre dans le dossier du patient."""
+    """What the doctor's screen shows in the patient's record."""
     if not actif():
         return {"actif": False}
     a = patient.acces
@@ -120,7 +120,7 @@ def resume(db: Session, doctor: Doctor, patient: Patient) -> dict:
                 DemandePatient.patient_id == patient.id, DemandePatient.traitee_le.is_(None))) or 0}
 
 
-# ---------- Invitation, révocation, nouveau lien (médecin) ----------
+# ---------- Invitation, revocation, new link (doctor) ----------
 
 def _envoyer_lien(db: Session, doctor: Doctor, patient: Patient, acces: AccesPatient, canal: str) -> None:
     langue = rappels.langue_du_patient(patient, doctor)
@@ -147,8 +147,8 @@ def _preparer(db: Session, doctor: Doctor, patient: Patient, canal: str) -> None
 
 
 def inviter(db: Session, doctor: Doctor, patient: Patient, canal: str) -> AccesPatient:
-    """Crée l'accès (ou le rouvre : révoqué ou bloqué) et envoie le lien. Le commit est fait par l'appelant. Sans rien
-    garder si le lien ne peut pas partir."""
+    """Creates the access (or reopens it: revoked or blocked) and sends the link. The caller commits. Keeps nothing if the
+    link cannot be sent."""
     _preparer(db, doctor, patient, canal)
     acces = patient.acces
     if acces is None:
@@ -174,8 +174,8 @@ def revoquer(db: Session, doctor: Doctor, acces: AccesPatient) -> None:
 
 
 def changer_lien(db: Session, doctor: Doctor, patient: Patient, canal: str | None) -> AccesPatient:
-    """Remplace l'adresse (elle a fuité, ou le patient a changé de téléphone) : l'ancienne meurt, les sessions aussi, le
-    nouveau lien part chez le patient. Sans rien changer si le nouveau lien ne peut pas partir."""
+    """Replaces the address (it leaked, or the patient changed phone): the old one dies, the sessions too, the new link
+    goes to the patient. Changes nothing if the new link cannot be sent."""
     exiger_actif()
     acces = patient.acces
     if acces is None:
@@ -190,10 +190,10 @@ def changer_lien(db: Session, doctor: Doctor, patient: Patient, canal: str | Non
     return acces
 
 
-# ---------- Page du patient : le lien, le code, la connexion ----------
+# ---------- The patient's page: the link, the code, the login ----------
 
 def acces_du_lien(db: Session, lien: str, verrou: bool = False) -> AccesPatient:
-    """L'accès de ce lien ; 404 si l'espace est éteint, le lien mal formé, inconnu ou celui d'un patient archivé."""
+    """The access of this link; 404 if the space is off, or the link is malformed, unknown or that of an archived patient."""
     if not actif() or not LIEN_RE.fullmatch(lien or ""):
         raise ErreurApi(404, "serveur.espace_lien_introuvable")
     requete = select(AccesPatient).where(AccesPatient.lien == lien)
@@ -204,7 +204,7 @@ def acces_du_lien(db: Session, lien: str, verrou: bool = False) -> AccesPatient:
 
 
 def etat_public(db: Session, acces: AccesPatient) -> dict:
-    """Ce que la page montre avant la connexion : le médecin, la langue, où part le code. JAMAIS le nom du patient."""
+    """What the page shows before login: the doctor, the language, where the code goes. NEVER the patient's name."""
     doctor, patient = db.get(Doctor, acces.doctor_id), acces.patient
     langue = rappels.langue_du_patient(patient, doctor)
     etat = "revoque" if patient.archived_at is not None else (statut(acces) if statut(acces) in ("revoque", "bloque")
@@ -216,7 +216,7 @@ def etat_public(db: Session, acces: AccesPatient) -> dict:
 
 
 def _ouvert(acces: AccesPatient) -> None:
-    """410 si l'accès est fermé (révoqué, bloqué, patient archivé)."""
+    """410 if the access is closed (revoked, blocked, archived patient)."""
     if acces.patient.archived_at is not None or acces.revoque_le is not None:
         raise Refus(410, "serveur.espace_revoque")
     if acces.bloque_le is not None:
@@ -232,8 +232,8 @@ def _empreinte_code(acces: AccesPatient, code: str) -> str:
 
 
 def demander_code(db: Session, acces: AccesPatient, canal: str) -> str:
-    """Envoie un nouveau code (l'ancien meurt) aux coordonnées du dossier ; renvoie le code (la démo l'affiche à
-    l'écran). Le commit est fait par l'appelant."""
+    """Sends a new code (the old one dies) to the record's contact details; returns the code (the demo shows it on
+    screen). The caller commits."""
     s = get_settings()
     _ouvert(acces)
     doctor, patient = db.get(Doctor, acces.doctor_id), acces.patient
@@ -269,7 +269,7 @@ def demander_code(db: Session, acces: AccesPatient, canal: str) -> str:
 
 
 def verifier_code(db: Session, acces: AccesPatient, numero_identite: str, code: str) -> None:
-    """Le bon ת״ז ET le bon code ouvrent la session. Le commit est fait par l'appelant, MÊME après un refus."""
+    """The right Israeli ID AND the right code open the session. The caller commits, EVEN after a refusal."""
     s = get_settings()
     _ouvert(acces)
     maintenant_ = maintenant()
@@ -279,7 +279,7 @@ def verifier_code(db: Session, acces: AccesPatient, numero_identite: str, code: 
     numero, attendu = liens.numero_saisi(numero_identite), acces.patient.numero_identite or ""
     bon_numero = numero is not None and bool(attendu) and hmac.compare_digest(numero, attendu)
     bon_code = hmac.compare_digest(_empreinte_code(acces, (code or "").strip()), acces.code_empreinte)
-    if not (bon_numero and bon_code):  # les deux sont calculés d'abord : on ne dit pas lequel était faux
+    if not (bon_numero and bon_code):  # both are computed first: we do not say which one was wrong
         acces.code_essais += 1
         acces.echecs += 1
         audit.log(db, acces.doctor_id, "espace_echec", "acces_patient", acces.id)
@@ -298,13 +298,13 @@ def verifier_code(db: Session, acces: AccesPatient, numero_identite: str, code: 
 # ---------- Session du patient ----------
 
 def cle_session() -> str:
-    """Clé du jeton du patient : tirée de SECRET_KEY mais DIFFÉRENTE de celle du médecin (un jeton ne vaut jamais pour
-    l'autre)."""
+    """Key of the patient's token: derived from SECRET_KEY but DIFFERENT from the doctor's (one token is never valid for
+    the other)."""
     return hashlib.sha256(b"session-espace-patient|" + get_settings().secret_key.encode()).hexdigest()
 
 
 def creer_session(acces: AccesPatient, connexion: int | None = None) -> str:
-    """`connexion` = heure de la connexion d'origine (secondes), gardée au renouvellement ; None = connexion à l'instant."""
+    """`connexion` = time of the original login (seconds), kept on renewal; None = login right now."""
     s = get_settings()
     quand = maintenant()
     return jwt.encode({"sub": str(acces.id), "typ": "patient", "ver": acces.session_version or 0,
@@ -313,7 +313,7 @@ def creer_session(acces: AccesPatient, connexion: int | None = None) -> str:
 
 
 def lire_session(token: str | None) -> dict:
-    """Contenu d'un jeton valable (signature, durée, sorte, 8 h depuis la connexion) ; ErreurApi 401 sinon."""
+    """Content of a valid token (signature, lifetime, kind, 8 h since login); ErreurApi 401 otherwise."""
     refus = ErreurApi(401, "serveur.espace_session_invalide", headers={"WWW-Authenticate": "Bearer"})
     try:
         contenu = jwt.decode(token or "", cle_session(), algorithms=["HS256"],
@@ -329,7 +329,7 @@ def lire_session(token: str | None) -> dict:
 
 
 def acces_courant(token: str | None = Depends(oauth2_patient), db: Session = Depends(get_db)) -> AccesPatient:
-    """Le patient connecté (jeton de SA session) ; 404 si l'espace est éteint, 401 si la session est finie ou coupée."""
+    """The logged-in patient (token of THEIR session); 404 if the space is off, 401 if the session is over or cut."""
     if not actif():
         raise HTTPException(404)
     contenu = lire_session(token)
@@ -343,12 +343,12 @@ def acces_courant(token: str | None = Depends(oauth2_patient), db: Session = Dep
 # ---------- 17.9b : son dossier, en lecture seule ----------
 
 def numero_masque(numero: str | None) -> str | None:
-    """« 039337423 » → « •••••• 423 » : le patient le connaît, un écran oublié sur un bureau ne le montre pas."""
+    """"039337423" → "•••••• 423": the patient knows it, a screen left on a desk does not show it."""
     return f"•••••• {numero[-3:]}" if numero else None
 
 
 def consultation_visible(db: Session, acces: AccesPatient, cid: int) -> Consultation:
-    """Une consultation VALIDÉE et non archivée de CE patient ; sinon la même 404 qu'un identifiant inexistant."""
+    """A VALIDATED, non-archived consultation of THIS patient; otherwise the same 404 as a non-existent id."""
     c = db.get(Consultation, cid)
     if c is None or c.patient_id != acces.patient_id or c.status != "validated" or c.archived_at is not None:
         raise ErreurApi(404, "serveur.consultation_introuvable")
@@ -360,7 +360,7 @@ def _fichier_montre(f: Fichier) -> bool:
 
 
 def fichier_visible(db: Session, acces: AccesPatient, fid: int) -> Fichier:
-    """Un fichier de CE patient que le médecin a validé (document) ou qu'il a signé lui-même (consentement)."""
+    """A file of THIS patient that the doctor validated (document) or signed themselves (consent)."""
     f = db.get(Fichier, fid)
     if f is None or f.patient_id != acces.patient_id or not _fichier_montre(f):
         raise ErreurApi(404, "serveur.fichier_introuvable")
@@ -368,8 +368,8 @@ def fichier_visible(db: Session, acces: AccesPatient, fid: int) -> Fichier:
 
 
 def _consultation(c: Consultation) -> dict:
-    """Ce que le patient lit d'une consultation validée (version en cours, corrections comprises). JAMAIS : transcription,
-    alertes de l'IA, anciennes versions, modèle utilisé."""
+    """What the patient reads of a validated consultation (current version, corrections included). NEVER: transcript, AI
+    warnings, earlier versions, the model used."""
     cr, od = c.compte_rendu or {}, c.ordonnance or {}
     mesures = cr.get("mesures") or {}
     return {"id": c.id, "date": en_utc(c.validated_at or c.created_at), "motif": cr.get("motif_consultation") or "",
@@ -399,8 +399,8 @@ def demandes_du_patient(db: Session, patient_id: int, limite: int = 100) -> list
 
 
 def vue_dossier(db: Session, acces: AccesPatient) -> dict:
-    """Tout ce que le patient voit, d'un seul coup. Liste blanche : une nouvelle information du dossier n'apparaît chez
-    lui que si elle est ajoutée ICI."""
+    """Everything the patient sees, in one go. An allow-list: a new piece of record information appears for them only if
+    it is added HERE."""
     p, doctor = acces.patient, db.get(Doctor, acces.doctor_id)
     consultations = db.scalars(select(Consultation).where(
         Consultation.patient_id == p.id, Consultation.status == "validated", Consultation.archived_at.is_(None))
@@ -429,7 +429,7 @@ def vue_dossier(db: Session, acces: AccesPatient) -> dict:
 
 
 def demandes_ouvertes(db: Session, doctor: Doctor, limite: int = 30) -> list[dict]:
-    """Les demandes que le médecin n'a pas encore traitées, de ses patients actifs, la plus récente d'abord (accueil)."""
+    """The requests the doctor has not handled yet, from their active patients, newest first (home screen)."""
     lignes = db.execute(select(DemandePatient, Patient).join(Patient, Patient.id == DemandePatient.patient_id).where(
         DemandePatient.doctor_id == doctor.id, DemandePatient.traitee_le.is_(None), Patient.archived_at.is_(None))
         .order_by(DemandePatient.id.desc()).limit(limite))
@@ -438,8 +438,8 @@ def demandes_ouvertes(db: Session, doctor: Doctor, limite: int = 30) -> list[dic
 
 
 def creer_demande(db: Session, acces: AccesPatient, genre: str, section: str | None, texte: str) -> DemandePatient:
-    """La demande d'un patient à son médecin (le commit est fait par l'appelant). Limitée : par jour, et en tout tant que
-    le médecin n'a pas traité les précédentes."""
+    """A patient's request to their doctor (the caller commits). Limited: per day, and in total as long as the doctor has
+    not handled the earlier ones."""
     s = get_settings()
     depuis = pour_requete(db, maintenant() - timedelta(hours=24))
     du_patient = DemandePatient.patient_id == acces.patient_id

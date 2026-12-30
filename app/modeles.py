@@ -1,9 +1,9 @@
-"""Modèles de Whisper téléchargés AVANT le premier enregistrement (étape 13.1f1e4).
+"""Whisper models downloaded BEFORE the first recording (step 13.1f1e4).
 
-Les réglages de la vente (`WHISPER_MODEL` turbo, `WHISPER_MODEL_HEBREU` ivrit.ai, `WHISPER_MODEL_LANGUE` base) font
-~3 Go. Sans cette commande, ils se téléchargeaient pendant la PREMIÈRE consultation (~10 min d'attente). En Docker, le
-service `modeles` la lance au premier `docker compose up` (l'API et le worker attendent qu'elle ait réussi) ; les fois
-suivantes, tout est déjà dans le volume et rien ne passe par le réseau.
+The production settings (`WHISPER_MODEL` turbo, `WHISPER_MODEL_HEBREU` ivrit.ai, `WHISPER_MODEL_LANGUE` base) are ~3 GB.
+Without this command, they were downloaded during the FIRST consultation (~10 min of waiting). In Docker, the `modeles`
+service runs it at the first `docker compose up` (the API and the worker wait until it has succeeded); the following times,
+everything is already in the volume and nothing goes through the network.
 
     python -m app.modeles
 """
@@ -17,11 +17,11 @@ from faster_whisper.utils import download_model
 from app.config import get_settings
 
 log = logging.getLogger("medscribe.modeles")
-POIDS = "model.bin"  # les poids d'un modèle CTranslate2 (le reste ne pèse que quelques Mo)
+POIDS = "model.bin"  # the weights of a CTranslate2 model (the rest weighs only a few MB)
 
 
 def necessaires() -> list[str]:
-    """Les modèles des réglages, chacun une fois ; aucun avec l'IA simulée (démo, tests)."""
+    """The models in the settings, each once; none with the simulated AI (demo, tests)."""
     s = get_settings()
     if s.llm_backend == "stub":
         return []
@@ -30,8 +30,8 @@ def necessaires() -> list[str]:
 
 
 def telecharger() -> dict[str, str]:
-    """{modèle: dossier sur le disque}. Un modèle déjà là n'est pas retéléchargé (ni vérifié en ligne) ; un dossier
-    local donné dans les réglages est pris tel quel."""
+    """{model: folder on disk}. A model already there is not downloaded again (nor checked online); a local folder given
+    in the settings is taken as it is."""
     chemins = {}
     for nom in necessaires():
         if os.path.isdir(nom):
@@ -50,8 +50,8 @@ def telecharger() -> dict[str, str]:
 
 
 def _present(nom: str) -> str | None:
-    """Dossier du modèle s'il est COMPLET sur le disque. Un téléchargement interrompu (Docker arrêté au milieu) laisse
-    un dossier que Hugging Face rend quand même hors ligne, sans les poids : il faut le refaire."""
+    """Folder of the model if it is COMPLETE on disk. An interrupted download (Docker stopped in the middle) leaves a
+    folder that Hugging Face returns anyway offline, without the weights: it must be downloaded again."""
     try:
         chemin = download_model(nom, local_files_only=True)
     except Exception:

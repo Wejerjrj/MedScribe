@@ -1,14 +1,14 @@
-"""E-mails du cabinet aux patients, depuis la boîte MedScribe du médecin (étape 16.5e, docs/mailbox_study.md §4).
+"""E-mails from the practice to patients, from the doctor's MedScribe mailbox (step 16.5e, docs/mailbox_study.md §4).
 
-Règles communes (comme les SMS, 11.11) :
-- seulement au patient qui a donné son accord aux e-mails (case cochée par le médecin, jamais par Jarvis, datée) ;
-- AUCUNE information médicale dans l'e-mail : ni motif, ni diagnostic, ni document (un e-mail n'est pas confidentiel,
-  position de l'Autorité de protection de la vie privée du 5/3/2024) ;
-- dans la langue du patient (sinon celle du médecin), à l'heure du CABINET ;
-- envoi par `courriels.envoyer` (seul point d'envoi : adresse du médecin, limites, historique chiffré, journal).
+Common rules (like text messages, 11.11):
+- only to a patient who has consented to e-mails (box ticked by the doctor, never by Jarvis, dated);
+- NO medical information in the e-mail: no reason, no diagnosis, no document (an e-mail is not confidential, position of the
+  Privacy Protection Authority of 5/3/2024);
+- in the patient's language (otherwise the doctor's), at the PRACTICE's time;
+- sent through `courriels.envoyer` (the only sending point: the doctor's address, limits, encrypted history, log).
 
-16.5e2 : confirmation de rendez-vous (le médecin clique dans l'agenda) et rappel 24 h avant (tâche de chaque heure,
-`rappels.envoyer_rappels`, seulement quand le SMS ne peut pas partir)."""
+16.5e2: appointment confirmation (the doctor clicks in the calendar) and a reminder 24 h before (hourly task,
+`rappels.envoyer_rappels`, only when the text message cannot be sent)."""
 
 from datetime import datetime
 
@@ -52,14 +52,14 @@ def _envoyer_rdv(db: Session, doctor: Doctor, rdv: RendezVous, genre: str, cle_s
 
 
 def confirmer_rdv(db: Session, doctor: Doctor, rdv: RendezVous) -> Courriel:
-    """Confirmation demandée par le médecin (le commit est fait par l'appelant, qui a vérifié que le rendez-vous est
-    à lui, à venir, avec un patient du cabinet)."""
+    """Confirmation asked for by the doctor (the caller commits, after checking that the appointment is theirs, upcoming,
+    with a patient of the practice)."""
     return _envoyer_rdv(db, doctor, rdv, "confirmation_rdv", "courriel.rdv_confirmation_sujet",
                         "courriel.rdv_confirmation", automatique=False)
 
 
 def rappeler_rdv(db: Session, doctor: Doctor, rdv: RendezVous, maintenant: datetime) -> Courriel:
-    """Rappel automatique, 24 h avant au plus (« demain, vendredi 16 octobre » ou « aujourd'hui »)."""
+    """Automatic reminder, at most 24 h before ("tomorrow, Friday 16 October" or "today")."""
     langue = rappels.langue_du_patient(rdv.patient, doctor)
     quand = rappels.quand(rappels.debut_au_cabinet(rdv, doctor), maintenant, langue)
     return _envoyer_rdv(db, doctor, rdv, "rappel_rdv", "courriel.rdv_rappel_sujet", "courriel.rdv_rappel",

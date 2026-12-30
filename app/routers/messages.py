@@ -1,7 +1,7 @@
-"""Message au patient après des résultats (étape 11.13) : aperçu, puis envoi au clic du médecin.
+"""Message to the patient after results (step 11.13): preview, then sending on the doctor's click.
 
-Patient d'un autre médecin, archivé ou inexistant : même 404. L'envoi passe par `sms.envoyer_sms` (accord du patient,
-portable, limite, historique chiffré, journal sans contenu). Un document cité doit être un document reçu du patient.
+Patient of another doctor, archived or non-existent: same 404. Sending goes through `sms.envoyer_sms` (patient consent,
+mobile, limit, encrypted history, log without content). A cited document must be a document received for the patient.
 """
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/patients", tags=["messages"])
 @router.post("/{patient_id}/messages/resultats/apercu", response_model=ApercuResultatsOut)
 def apercu(patient_id: int, body: ResultatsApercuIn, db: Session = Depends(get_db),
            doctor: Doctor = Depends(current_doctor)):
-    """Texte proposé (rien n'est envoyé), et si l'envoi sera possible (accord du patient, portable)."""
+    """Proposed text (nothing is sent), and whether sending will be possible (patient consent, mobile)."""
     patient = get_patient_or_404(db, doctor, patient_id)
     texte = resultats.rediger(patient, doctor, body.examen, body.appreciation, body.conseil)
     try:
@@ -36,7 +36,7 @@ def apercu(patient_id: int, body: ResultatsApercuIn, db: Session = Depends(get_d
 @router.post("/{patient_id}/messages/resultats", status_code=201, response_model=MessageOut)
 def envoyer(patient_id: int, body: ResultatsEnvoiIn, db: Session = Depends(get_db),
             doctor: Doctor = Depends(current_doctor)):
-    """Envoi du texte relu (et éventuellement modifié) par le médecin."""
+    """Sends the text reviewed (and possibly changed) by the doctor."""
     patient = get_patient_or_404(db, doctor, patient_id)
     if body.document_id is not None:
         f = db.get(Fichier, body.document_id)

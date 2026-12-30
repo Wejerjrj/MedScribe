@@ -1,12 +1,12 @@
-"""Étape 14.3f : aucun texte venu des données dans les journaux du serveur, du worker et des outils.
+"""Step 14.3f: no text coming from the data in the logs of the server, the worker and the tools.
 
-Le message d'une exception peut contenir des données de santé (valeur refusée par Pydantic, clé absente d'un
-dictionnaire, réponse de l'IA illisible...). Chaque ligne du journal garde donc le type des exceptions et l'endroit
-du code (fichier, ligne, fonction), jamais leur message. L'adresse des requêtes écrite par uvicorn perd ses
-paramètres (`/api/patients?q=Cohen` → `/api/patients`) : la recherche d'un nom ou d'un ת״ז n'y apparaît plus.
+An exception's message can contain health data (a value refused by Pydantic, a key missing from a dictionary, an unreadable
+AI answer...). So each log line keeps the type of the exceptions and the place in the code (file, line, function), never
+their message. The request address written by uvicorn loses its parameters (`/api/patients?q=Cohen` → `/api/patients`): a
+search for a name or an Israeli ID no longer appears there.
 
-Installé une fois pour tout le processus par `app/__init__.py` (fabrique des enregistrements de `logging`) : vaut
-pour tous les journaux, quels que soient les gestionnaires posés ensuite par uvicorn, Celery ou pytest.
+Installed once for the whole process by `app/__init__.py` (the `logging` record factory): it applies to every log, whatever
+handlers uvicorn, Celery or pytest add afterwards.
 """
 
 import logging
@@ -21,7 +21,7 @@ def _nom(exc: BaseException) -> str:
 
 
 def trace_sans_message(exc: BaseException) -> str:
-    """Pile d'appels de l'exception et de celles qui l'ont provoquée, avec leur type mais sans leur message."""
+    """Call stack of the exception and of those that caused it, with their type but without their message."""
     chaine, vues = [], set()
     while exc is not None and id(exc) not in vues:
         vues.add(id(exc))
@@ -42,8 +42,8 @@ _JETONS = re.compile(r"(/document/|/rdv/annuler/|/rdv-annulation/|/demandes/|/pa
 
 
 def masquer_jetons(chemin: str) -> str:
-    """« /document/<jeton> » → « /document/… » : un jeton (lien vers un PDF, demande ou annulation de rendez-vous)
-    donne un pouvoir à qui le lit."""
+    """"/document/<token>" → "/document/…": a token (link to a PDF, appointment request or cancellation) gives power to
+    whoever reads it."""
     return _JETONS.sub(r"\1…", chemin)
 
 
@@ -55,8 +55,8 @@ def _nettoyer(record: logging.LogRecord) -> None:
     args = record.args
     if isinstance(args, dict):
         if record.name == "celery.app.trace" and "exc" in args:
-            # Échec d'une tâche : Celery écrit le repr de l'exception et sa pile en texte. Modifiés sur place : le
-            # même dictionnaire est aussi joint à l'enregistrement (`extra={"data": ...}`).
+            # Failure of a task: Celery writes the exception's repr and its stack as text. Changed in place: the same
+            # dictionary is also attached to the record (`extra={"data": ...}`).
             exc = record.exc_info[1] if record.exc_info and record.exc_info[1] is not None else None
             args["exc"] = _nom(exc) if exc is not None else str(args["exc"]).split("(", 1)[0]
             args["traceback"] = ""
@@ -65,12 +65,12 @@ def _nettoyer(record: logging.LogRecord) -> None:
     elif isinstance(args, tuple):
         args = tuple(_nom(a) if isinstance(a, BaseException) else a for a in args)
         if record.name == "uvicorn.access" and len(args) >= 3 and isinstance(args[2], str):
-            args = (*args[:2], masquer_jetons(args[2].split("?", 1)[0]), *args[3:])  # client, méthode, chemin ?..
+            args = (*args[:2], masquer_jetons(args[2].split("?", 1)[0]), *args[3:])  # client, method, path?..
         record.args = args
 
 
 def proteger() -> None:
-    """Installe le nettoyage de chaque enregistrement du journal (une seule fois par processus)."""
+    """Installs the cleaning of each log record (only once per process)."""
     global _installe
     if _installe:
         return
@@ -80,7 +80,7 @@ def proteger() -> None:
         record = fabrique(*args, **kwargs)
         try:
             _nettoyer(record)
-        except Exception:  # dans le doute, rien du contenu : la ligne garde seulement son origine
+        except Exception:  # when in doubt, nothing of the content: the line keeps only its origin
             record.msg, record.args, record.exc_info, record.exc_text = "(ligne du journal masquée)", (), None, None
         return record
 

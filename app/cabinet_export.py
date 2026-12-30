@@ -1,11 +1,11 @@
-"""Export du cabinet entier (étape 16.2a) et dossier complet d'un patient (demandes légales, étape 12.13).
+"""Export of the whole practice (step 16.2a) and full record of one patient (legal requests, step 12.13).
 
-ZIP : `donnees.json` (format MedScribe versionné), `patients.csv` (lisible dans Excel), `LISEZ-MOI.txt` et, pour chaque
-patient, un dossier avec un PDF par consultation validée et les fichiers reçus.
+ZIP: `donnees.json` (versioned MedScribe format), `patients.csv` (readable in Excel), `LISEZ-MOI.txt` and, for each patient,
+a folder with one PDF per validated consultation and the received files.
 
-Étape 19.7 : fabriqué par le worker (`lancer` puis `fabriquer` ; ~20 min pour 2 000 patients, trop long pour une
-requête), écrit directement chiffré dans `EXPORT_DIR` (jamais en clair sur le disque), avec sa progression ; téléchargé
-par le médecin (déchiffré par morceaux), puis effacé après `EXPORT_HEURES` heures (`purger`).
+Step 19.7: built by the worker (`lancer` then `fabriquer`; ~20 min for 2,000 patients, too long for a request), written
+directly encrypted into `EXPORT_DIR` (never in clear text on disk), with its progress; downloaded by the doctor (decrypted
+chunk by chunk), then erased after `EXPORT_HEURES` hours (`purger`).
 """
 
 import base64
@@ -36,7 +36,7 @@ from app.schemas import ConsultationOut, DocumentOut, FichierOut, MessageOut, Pa
 
 FORMAT = "medscribe-cabinet"
 VERSION = 1
-# Colonnes de patients.csv : le dossier permanent, dans l'ordre du formulaire ; les mêmes titres servent à l'import.
+# Columns of patients.csv: the permanent record, in the order of the form; the same headings are used for import.
 COLONNES_CSV = ["id", "nom", "prenom", "date_naissance", "sexe", "telephone", "adresse", "email", "numero_identite",
                 "caisse_maladie", "allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
                 "groupe_sanguin", "medecin_traitant", "archive"]
@@ -58,8 +58,8 @@ def _iso(quand) -> str | None:
 
 
 def _courriel(c) -> dict:
-    """E-mail rattaché à un patient (reçu ou réponse du médecin), pièces jointes comprises (étape 16.5d). Ceux qui ne
-    sont rattachés à personne sont effacés au bout de 90 jours : ils ne sont pas exportés."""
+    """E-mail attached to a patient (received, or the doctor's reply), attachments included (step 16.5d). Those attached
+    to nobody are erased after 90 days: they are not exported."""
     return {"sens": c.sens, "recu_le": c.recu_le.isoformat(), "expediteur": c.expediteur,
             "expediteur_nom": c.expediteur_nom, "destinataire": c.destinataire, "sujet": c.sujet, "texte": c.texte,
             "expediteur_verifie": c.expediteur_verifie, "envoi": c.envoi,
@@ -68,14 +68,14 @@ def _courriel(c) -> dict:
 
 
 def dossier_complet(p: Patient) -> dict:
-    """Tout le dossier d'un patient, actif ou archivé (JSON)."""
+    """The whole record of one patient, active or archived (JSON)."""
     from app.config import FUSEAU
-    from app.routers.agenda import maintenant, rdv_out  # import local : agenda importe déjà ce module
+    from app.routers.agenda import maintenant, rdv_out  # local import: agenda already imports this module
     from app.routers.taches import tache_out
 
     return {
         "patient": PatientOut.model_validate(p).model_dump(mode="json"),
-        # Les analyses « processing » / « error » n'ont pas encore de contenu valide : on ne les exporte pas.
+        # "processing" / "error" analyses have no valid content yet: they are not exported.
         "consultations": [
             ConsultationOut.model_validate(c).model_dump(mode="json")
             for c in p.consultations if c.status in ("draft", "validated")
@@ -83,36 +83,36 @@ def dossier_complet(p: Patient) -> dict:
         "rendez_vous": [rdv_out(r).model_dump(mode="json") for r in sorted(p.rendez_vous, key=lambda r: r.debut)],
         "taches": [tache_out(t, maintenant(FUSEAU).date()).model_dump(mode="json")
                    for t in sorted(p.taches, key=lambda t: (t.echeance, t.id))],
-        # PDF de consentement et documents reçus (étape 11.3), avec leur contenu : le dossier doit être complet.
-        # SMS envoyés ou simulés (étape 11.11).
+        # Consent PDFs and received documents (step 11.3), with their content: the record must be complete.
+        # Text messages sent or simulated (step 11.11).
         "messages": [MessageOut.model_validate(m).model_dump(mode="json") for m in p.messages],
-        # E-mails de la boîte MedScribe (étape 16.5d) : reçus et réponses.
+        # E-mails of the MedScribe mailbox (step 16.5d): received ones and replies.
         "courriels": [_courriel(c) for c in sorted(p.courriels, key=lambda c: (c.recu_le, c.id))],
-        # Espace patient (17.9) : ses demandes au médecin et ce que Jarvis lui a expliqué (le dossier doit être complet).
+        # Patient space (17.9): their requests to the doctor and what Jarvis explained to them (the record must be complete).
         "demandes_patient": [{"genre": d.genre, "section": d.section, "texte": d.texte, "created_at": _iso(d.created_at),
                               "lu_le": _iso(d.lu_le), "traitee_le": _iso(d.traitee_le)}
                              for d in sorted(p.demandes_patient, key=lambda d: d.id)],
         "echanges_patient": [{"question": e.question, "reponse": e.reponse, "langue": e.langue,
                               "created_at": _iso(e.created_at)} for e in sorted(p.echanges_patient, key=lambda e: e.id)],
-        # Document reçu : aussi ce qui en a été relu et validé (étape 11.10).
+        # Received document: also what was reviewed and validated in it (step 11.10).
         "fichiers": [{**FichierOut.model_validate(f).model_dump(mode="json"), "type_mime": f.type_mime,
                       **(DocumentOut.model_validate(f).model_dump(
                           mode="json", include={"statut", "valide_le", "analyse", "alertes"})
                          if f.categorie == "document" else {}),
                       "contenu_base64": base64.b64encode(f.contenu).decode()} for f in p.fichiers],
-        # Photo de la fiche (17.3e), JPEG déjà ré-encodé.
+        # Photo of the patient page (17.3e), JPEG already re-encoded.
         **({"photo_base64": base64.b64encode(p.photo).decode()} if p.photo else {}),
     }
 
 
 def sur(texte: str, defaut: str = "x", longueur: int = 40) -> str:
-    """Nom sûr pour un dossier ou un fichier du ZIP : lettres (hébreu et accents compris), chiffres, « _ » et « - »."""
+    """Safe name for a folder or a file in the ZIP: letters (Hebrew and accents included), digits, "_" and "-"."""
     propre = re.sub(r"[^\w-]+", "_", texte, flags=re.UNICODE).strip("_-")[:longueur]
     return propre or defaut
 
 
 def cellule(valeur) -> str:
-    """Valeur d'une cellule du CSV, sans formule possible à l'ouverture dans Excel (« =... », « @... », « +cmd »)."""
+    """Value of a CSV cell, with no formula possible when opened in Excel ("=...", "@...", "+cmd")."""
     if valeur is None:
         return ""
     texte = str(valeur)
@@ -134,8 +134,8 @@ def _extension(type_mime: str) -> str:
 
 def ecrire_zip(db: Session, doctor: Doctor, sortie: BinaryIO,
                progression: Callable[[int, int], None] | None = None) -> None:
-    """Écrit le ZIP du cabinet de `doctor` dans `sortie` (qui peut ne pas savoir revenir en arrière : un fichier
-    chiffré). `progression(fait, total)` est appelée au départ puis après chaque patient."""
+    """Writes the ZIP of `doctor`'s practice into `sortie` (which may not be able to seek back: an encrypted file).
+    `progression(fait, total)` is called at the start and then after each patient."""
     patients = list(db.scalars(select(Patient).where(Patient.doctor_id == doctor.id).order_by(Patient.id)))
     progression = progression or (lambda fait, total: None)
     progression(0, len(patients))
@@ -167,11 +167,11 @@ def ecrire_zip(db: Session, doctor: Doctor, sortie: BinaryIO,
                                                     version=VERSION))
 
 
-# ---------- Étape 19.7 : en arrière-plan, chiffré sur le disque, 24 h ----------
+# ---------- Step 19.7: in the background, encrypted on disk, 24 h ----------
 
 log = logging.getLogger("medscribe.export")
-PROGRESSION_SECONDES = 1.0  # la progression s'écrit en base au plus une fois par seconde (pas un commit par patient)
-EXPORT_BLOQUE = timedelta(hours=2)  # au-delà, un export « en cours » est perdu (worker arrêté) : il passe en erreur
+PROGRESSION_SECONDES = 1.0  # progress is written to the database at most once a second (not one commit per patient)
+EXPORT_BLOQUE = timedelta(hours=2)  # beyond this, an export "in progress" is lost (worker stopped): it is marked as failed
 
 
 def dossier_exports() -> Path:
@@ -185,8 +185,8 @@ def expire_le(e: ExportCabinet) -> datetime | None:
 
 
 def expirer_si_bloque(e: ExportCabinet) -> bool:
-    """Un export « en cours » depuis plus de `EXPORT_BLOQUE` a été perdu (worker arrêté ou redémarré) : en erreur, pour
-    que le médecin puisse en relancer un (sinon il attendrait pour toujours). True si l'export a changé."""
+    """An export "in progress" for more than `EXPORT_BLOQUE` was lost (worker stopped or restarted): marked as failed, so
+    that the doctor can start another one (otherwise they would wait forever). True if the export changed."""
     if e.statut == "en_cours" and datetime.now(UTC) - en_utc(e.created_at) > EXPORT_BLOQUE:
         e.statut, e.fini_le = "erreur", datetime.now(UTC)
         return True
@@ -194,7 +194,7 @@ def expirer_si_bloque(e: ExportCabinet) -> bool:
 
 
 def lancer(db: Session, doctor: Doctor) -> tuple[ExportCabinet, bool]:
-    """L'export en cours du médecin s'il y en a un (jamais deux à la fois), sinon un nouveau. (export, nouveau ?)"""
+    """The doctor's export in progress if there is one (never two at a time), otherwise a new one. (export, new?)"""
     en_cours = db.scalars(select(ExportCabinet).where(ExportCabinet.doctor_id == doctor.id,
                                                       ExportCabinet.statut == "en_cours")).first()
     if en_cours is not None and not expirer_si_bloque(en_cours):
@@ -207,14 +207,14 @@ def lancer(db: Session, doctor: Doctor) -> tuple[ExportCabinet, bool]:
 
 
 def fabriquer(export_id: int) -> None:
-    """Corps de la tâche du worker. Ne lève jamais : un échec passe l'export en « erreur » sans laisser de fichier, et
-    se journalise sans son message (il pourrait contenir une donnée)."""
+    """Body of the worker task. Never raises: a failure marks the export as "erreur" without leaving a file, and is logged
+    without its message (it could contain data)."""
     with SessionLocal() as db:
         e = db.get(ExportCabinet, export_id)
         if e is None or e.statut != "en_cours":
             return
         doctor = db.get(Doctor, e.doctor_id)
-        nom = f"export_{e.id}_{secrets.token_hex(16)}.zip.chiffre"  # tiré au hasard : rien ne se devine
+        nom = f"export_{e.id}_{secrets.token_hex(16)}.zip.chiffre"  # random: nothing can be guessed
         chemin = dossier_exports() / nom
         dernier = [0.0]
 
@@ -242,7 +242,7 @@ def fabriquer(export_id: int) -> None:
 
 
 def chemin_pret(e: ExportCabinet) -> Path | None:
-    """Fichier à télécharger, ou None s'il n'existe plus (expiré, effacé)."""
+    """File to download, or None if it no longer exists (expired, erased)."""
     if e.statut != "pret" or not e.fichier or datetime.now(UTC) >= expire_le(e):
         return None
     chemin = dossier_exports() / e.fichier
@@ -250,7 +250,7 @@ def chemin_pret(e: ExportCabinet) -> Path | None:
 
 
 def purger(db: Session) -> int:
-    """Efface les exports prêts depuis plus de `EXPORT_HEURES` heures, fichier compris. Renvoie leur nombre."""
+    """Erases the exports ready for more than `EXPORT_HEURES` hours, file included. Returns how many."""
     n = 0
     for e in db.scalars(select(ExportCabinet).where(ExportCabinet.statut == "pret")):
         if datetime.now(UTC) >= expire_le(e):

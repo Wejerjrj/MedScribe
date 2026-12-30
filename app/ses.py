@@ -1,9 +1,9 @@
-"""Envoi d'un e-mail par l'API d'Amazon SES v2 (étape 16.5e1). À Tel-Aviv (`il-central-1`), SES n'offre pas de SMTP :
-seulement son API (étude 16.5a). Pas de bibliothèque d'AWS (boto3 pèse ~80 Mo) : une requête HTTPS signée « AWS
-Signature Version 4 », écrite ici et vérifiée par les tests sur les exemples officiels d'AWS.
+"""Sending an e-mail through the Amazon SES v2 API (step 16.5e1). In Tel Aviv (`il-central-1`), SES offers no SMTP: only its
+API (study 16.5a). No AWS library (boto3 weighs ~80 MB): an HTTPS request signed with "AWS Signature Version 4", written
+here and checked by the tests against AWS's official examples.
 
-Les clés d'accès ne sortent jamais d'ici : ni dans un journal, ni dans un message d'erreur (seul le statut HTTP est
-journalisé, jamais le corps de la réponse, qui peut reprendre l'adresse du destinataire)."""
+The access keys never leave this module: neither in a log nor in an error message (only the HTTP status is logged, never
+the response body, which may repeat the recipient's address)."""
 
 import base64
 import hashlib
@@ -18,12 +18,12 @@ from app.config import get_settings
 
 ALGORITHME = "AWS4-HMAC-SHA256"
 SERVICE = "ses"
-VIDE = hashlib.sha256(b"").hexdigest()  # empreinte d'une demande sans contenu (S3 l'exige en en-tête signé)
-DELAI = 10  # secondes : au-delà, l'envoi est noté en échec (le médecin le voit et peut renvoyer)
+VIDE = hashlib.sha256(b"").hexdigest()  # fingerprint of a request without content (S3 requires it as a signed header)
+DELAI = 10  # seconds: beyond this, the sending is marked as failed (the doctor sees it and can send it again)
 
 
 class SesErreur(Exception):
-    """Envoi refusé ou impossible ; le message ne contient jamais de donnée (statut seulement)."""
+    """Sending refused or impossible; the message never contains data (status only)."""
 
 
 def _hmac(cle: bytes, texte: str) -> bytes:
@@ -36,7 +36,7 @@ def _encoder(texte: str) -> str:
 
 def signer(methode: str, url: str, entetes: dict[str, str], corps: bytes, cle_id: str, cle: str, region: str,
            service: str, quand: datetime | None = None) -> dict[str, str]:
-    """En-têtes à envoyer (ceux donnés + host, x-amz-date, authorization) pour une requête signée AWS v4."""
+    """Headers to send (those given + host, x-amz-date, authorization) for an AWS v4 signed request."""
     quand = (quand or datetime.now(UTC)).astimezone(UTC)
     amz_date, jour = quand.strftime("%Y%m%dT%H%M%SZ"), quand.strftime("%Y%m%d")
     morceaux = urlsplit(url)
@@ -62,19 +62,19 @@ def signer(methode: str, url: str, entetes: dict[str, str], corps: bytes, cle_id
     return signes
 
 
-def _client() -> httpx.Client:  # remplacé dans les tests (faux serveur)
+def _client() -> httpx.Client:  # replaced in the tests (fake server)
     return httpx.Client(timeout=DELAI)
 
 
 def envoyer(brut: bytes, expediteur: str, destinataire: str) -> str:
-    """Remet le message MIME `brut` à SES ; renvoie son identifiant chez SES. SesErreur si refusé ou injoignable."""
+    """Hands the MIME message `brut` to SES; returns its id at SES. SesErreur if refused or unreachable."""
     s = get_settings()
     url = f"https://email.{s.ses_region}.amazonaws.com/v2/email/outbound-emails"
     corps = json.dumps({"FromEmailAddress": expediteur, "Destination": {"ToAddresses": [destinataire]},
                         "Content": {"Raw": {"Data": base64.b64encode(brut).decode()}}}).encode()
     entetes = signer("POST", url, {"content-type": "application/json"}, corps, s.ses_access_key_id or "",
                      s.ses_secret_access_key or "", s.ses_region, SERVICE)
-    entetes.pop("host")  # httpx le met lui-même (identique)
+    entetes.pop("host")  # httpx sets it itself (identical)
     try:
         with _client() as client:
             r = client.post(url, content=corps, headers=entetes)

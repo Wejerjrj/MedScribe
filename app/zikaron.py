@@ -1,13 +1,12 @@
-"""Zikaron (זיכרון, « mémoire »), l'agent des archives (étape 12.14, remarque R4 du propriétaire).
+"""Zikaron (זיכרון, "memory"), the archives agent (step 12.14, owner's remark R4).
 
-Il cherche et lit dans les archives du médecin connecté : patients partis et consultations archivées à part
-(brouillon ou validée, comme l'espace `routers/archives.py`). Jamais un dossier actif, jamais un autre médecin : même
-message qu'un identifiant inexistant. Il n'écrit rien : il peut seulement PROPOSER une restauration, que le médecin
-confirme d'un clic (l'interface appelle alors les routes `restore` habituelles, journalisées). Jarvis n'a aucun de ces
-outils, et Zikaron aucun de ceux de Jarvis.
+It searches and reads in the logged-in doctor's archives: patients who left and consultations archived on their own (draft or
+validated, like the `routers/archives.py` space). Never an active record, never another doctor: same message as a
+non-existent id. It writes nothing: it can only SUGGEST a restore, which the doctor confirms with a click (the interface then
+calls the usual `restore` routes, which are logged). Jarvis has none of these tools, and Zikaron none of Jarvis's.
 
-Comme pour Jarvis, règles et outils sont FIXES (cache de prompt commun à tous les médecins) ; la langue et la date du
-jour vont dans le dernier bloc système.
+As for Jarvis, rules and tools are FIXED (prompt cache shared by all doctors); the language and today's date go into the last
+system block.
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -33,13 +32,13 @@ from app.llm import (
     identite_patient,
     rappel_langue,
 )
-from app.llm.client import _ask_claude  # zikaron._ask_claude : remplacé par evals/zikaron_eval.py
+from app.llm.client import _ask_claude  # zikaron._ask_claude: replaced by evals/zikaron_eval.py
 from app.models import Consultation, Patient
 from app.routers.agenda import JOURS
 from app.routers.archives import CONSERVEES
 
-RESULTATS_MAX = 30  # consultations, et patients, renvoyés au plus par recherche (coût borné après des années d'archives)
-ZIKARON_MAX_TOURS = 5  # appels à Claude par message du médecin
+RESULTATS_MAX = 30  # consultations, and patients, returned at most per search (bounded cost after years of archives)
+ZIKARON_MAX_TOURS = 5  # calls to Claude per message from the doctor
 
 _ID = {"type": "integer", "description": "Identifiant donné par chercher_archives ; 0 si non utilisé."}
 
@@ -80,7 +79,7 @@ ZIKARON_REGLES = (
     "Tu es Zikaron, l'assistant des ARCHIVES du cabinet médical : patients partis et consultations archivées. Tu "
     "ne vois que les archives : tu n'as accès ni aux dossiers actifs, ni à l'agenda, ni aux ordonnances en cours "
     "(c'est le travail de Jarvis, hors des archives).\n"
-    # Étape 13.7 (D2) : la langue du message, quelle que soit celle du compte ; règle fixe (cache partagé).
+    # Step 13.7 (D2): the language of the message, whatever the account's; fixed rule (shared cache).
     "LANGUE : réponds dans la langue du DERNIER message du médecin, quelle qu'elle soit (hébreu, français, russe, "
     "arabe, anglais, espagnol...), même si ce n'est pas la LANGUE DU MÉDECIN indiquée plus bas et même si les "
     "archives sont dans une autre langue. Si ce message ne montre pas sa langue (seulement un nom, des chiffres), "
@@ -107,7 +106,7 @@ ZIKARON_REGLES = (
 
 
 def _jour(c: Consultation, fuseau) -> date:
-    """Jour de la consultation chez le médecin (celui que l'écran affiche)."""
+    """Day of the consultation at the doctor's (the one the screen shows)."""
     return en_utc(c.created_at).astimezone(fuseau).date()
 
 
@@ -116,7 +115,7 @@ def _date_longue(d: date) -> str:
 
 
 def _consultations_archivees(doctor_id: int):
-    """Consultations conservées aux archives de ce médecin : archivées à part, ou d'un patient parti."""
+    """Consultations kept in this doctor's archives: archived on their own, or of a patient who left."""
     return (select(Consultation).join(Patient)
             .where(Patient.doctor_id == doctor_id, Consultation.status.in_(CONSERVEES),
                    or_(Consultation.archived_at.is_not(None), Patient.archived_at.is_not(None))))
@@ -136,7 +135,7 @@ def _consultation_archivee(db, doctor_id: int, cid) -> Consultation | None:
 
 
 def _texte_cherche(c: Consultation) -> str:
-    """Ce que les mots de la recherche peuvent trouver (déchiffré seulement pour les consultations candidates)."""
+    """What the search words can find (decrypted only for the candidate consultations)."""
     cr, od = c.compte_rendu or {}, c.ordonnance or {}
     parties = [cr.get("motif_consultation", ""), cr.get("diagnostic_presume", ""), *cr.get("symptomes", []),
                *cr.get("examen_clinique", []),
@@ -157,7 +156,7 @@ def _lire_date(valeur: str) -> date | str | None:
 
 
 class _Recherche:
-    """Résultat de chercher_archives : texte pour Claude et cartes pour l'interface (jamais tirées du texte de l'IA)."""
+    """Result of chercher_archives: text for Claude and cards for the interface (never taken from the AI's text)."""
 
     def __init__(self):
         self.cartes: list[dict] = []
@@ -179,7 +178,7 @@ def _chercher(args: dict, db, doctor_id: int, fuseau, recherche: _Recherche) -> 
     requete = _consultations_archivees(doctor_id)
     if nom:
         requete = requete.where(filtre_nom(nom))
-    # Pré-filtre large en UTC (un jour de marge pour les fuseaux), puis le jour exact chez le médecin.
+    # Wide pre-filter in UTC (one day of margin for time zones), then the exact day at the doctor's.
     minuit = datetime.min.time().replace(tzinfo=UTC)
     if debut:
         requete = requete.where(Consultation.created_at >= datetime.combine(debut - timedelta(days=1), minuit))
@@ -198,7 +197,7 @@ def _chercher(args: dict, db, doctor_id: int, fuseau, recherche: _Recherche) -> 
     if nom and not (debut or fin or jour_du_mois or jour_semaine or mots):  # « Pierre Parriet » : son dossier aussi
         patients = db.scalars(select(Patient).where(Patient.doctor_id == doctor_id, Patient.archived_at.is_not(None),
                                                     filtre_nom(nom)).order_by(Patient.archived_at.desc())).all()
-    audit.log(db, doctor_id, "zikaron_recherche", "archives")  # sans les critères (ils peuvent nommer un patient)
+    audit.log(db, doctor_id, "zikaron_recherche", "archives")  # without the criteria (they may name a patient)
     db.commit()
 
     total = len(trouvees) + len(patients)
@@ -257,7 +256,7 @@ def _lire(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
 
 
 def _ouvrir(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
-    """L'adresse est construite ICI, à partir d'un élément vérifié des archives : Zikaron n'en fournit jamais."""
+    """The address is built HERE, from a checked item of the archives: Zikaron never provides one."""
     if args.get("consultation_id"):
         c = _consultation_archivee(db, doctor_id, args["consultation_id"])
         if c is None:
@@ -272,7 +271,7 @@ def _ouvrir(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
 
 
 def _proposer_restauration(args: dict, db, doctor_id: int, fuseau) -> _ResultatOutil:
-    """Fin du tour : carte « Confirmer / Annuler » ; seul le clic du médecin appelle la route `restore`."""
+    """End of the turn: "Confirm / Cancel" card; only the doctor's click calls the `restore` route."""
     if args.get("consultation_id"):
         c = _consultation_archivee(db, doctor_id, args["consultation_id"])
         if c is None:
@@ -305,13 +304,13 @@ def _executer_outil(nom: str, args: dict, db, doctor_id: int, fuseau, recherche:
         return _ResultatOutil(f"Arguments invalides pour {nom} : {probleme}. Rappelle l'outil avec des arguments "
                               "conformes.", erreur=True)
     if nom == "chercher_archives":
-        recherche.cartes = []  # les cartes montrées sont celles de la DERNIÈRE recherche
+        recherche.cartes = []  # the cards shown are those of the LAST search
         return _chercher(args, db, doctor_id, fuseau, recherche)
     return OUTILS[nom](args, db, doctor_id, fuseau)
 
 
 def _reponse(reply: str, recherche: _Recherche, actions: list[dict], erreur: bool = False) -> dict:
-    """Réponse au navigateur : texte de Zikaron, cartes de la dernière recherche, dernière page ouverte."""
+    """Answer to the browser: Zikaron's text, cards of the last search, last page opened."""
     if erreur:
         return {"status": "error", "reply": reply, "action": None, "resultats": recherche.cartes}
     if actions:
@@ -321,10 +320,10 @@ def _reponse(reply: str, recherche: _Recherche, actions: list[dict], erreur: boo
 
 
 def demander(message: str, db, doctor, historique: list | None = None, fuseau=FUSEAU) -> dict:
-    """Un message du médecin à Zikaron, dans sa langue."""
+    """A message from the doctor to Zikaron, in their language."""
     langue = getattr(doctor, "langue", None) or LANGUE_DEFAUT
     recherche = _Recherche()
-    if get_settings().llm_backend == "stub":  # démo à IA simulée : un message clair, pas une erreur
+    if get_settings().llm_backend == "stub":  # demo with simulated AI: a clear message, not an error
         return _reponse(traduire("serveur.zikaron_demo", langue), recherche, [])
     jeton = langue_courante.set(langue)
     try:
@@ -336,8 +335,8 @@ def demander(message: str, db, doctor, historique: list | None = None, fuseau=FU
 def _demander(message: str, db, doctor_id: int, historique, fuseau, langue: str, recherche: _Recherche) -> dict:
     from app.routers import agenda
 
-    aujourd_hui = agenda.maintenant(fuseau).date()  # même horloge que l'agenda et Jarvis
-    systeme = [{"type": "text", "text": ZIKARON_REGLES, "cache_control": CACHE},  # outils + règles : tous les médecins
+    aujourd_hui = agenda.maintenant(fuseau).date()  # same clock as the calendar and Jarvis
+    systeme = [{"type": "text", "text": ZIKARON_REGLES, "cache_control": CACHE},  # tools + rules: all doctors
                {"type": "text", "text": f"{bloc_langue(langue)}\nDate du jour : {_date_longue(aujourd_hui)}.\n"
                                         f"{rappel_langue(message, historique, langue)}"}]
     messages = [{"role": m.role, "content": m.content} for m in historique or []]
@@ -359,7 +358,7 @@ def _demander(message: str, db, doctor_id: int, historique, fuseau, langue: str,
             r = _executer_outil(bloc.name, bloc.input, db, doctor_id, fuseau, recherche)
             if r.action:
                 actions.append(r.action)
-            if r.fin:  # proposition de restauration : la main revient au médecin
+            if r.fin:  # restore suggestion: control goes back to the doctor
                 return {**r.fin, "resultats": recherche.cartes}
             resultats.append({"type": "tool_result", "tool_use_id": bloc.id, "content": r.texte,
                               **({"is_error": True} if r.erreur else {})})

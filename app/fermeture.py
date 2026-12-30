@@ -1,16 +1,16 @@
-"""Fermeture du compte d'un médecin (étape 18.7h : règle 5.1.1(v) d'Apple, droit de la personne).
+"""Closing a doctor's account (step 18.7h: Apple's rule 5.1.1(v), the person's right).
 
-Le médecin ferme son compte lui-même (`POST /api/auth/fermeture` : mot de passe, plus un code de double authentification s'il
-l'a activée). Effets, TOUT DE SUITE : connexion refusée, sessions fermées, page de rendez-vous éteinte, liens de PDF et
-espaces de ses patients fermés, plus de rappels. **Rien n'est effacé** : délai de grâce de `COMPTE_GRACE_JOURS` (30) pendant
-lequel on peut rouvrir le compte (`python -m app.fermeture --rouvrir <e-mail>`).
+The doctor closes their account themselves (`POST /api/auth/fermeture`: password, plus a two-factor code if they turned it
+on). Effects, AT ONCE: login refused, sessions closed, booking page turned off, PDF links and their patients' spaces closed,
+no more reminders. **Nothing is erased**: a grace period of `COMPTE_GRACE_JOURS` (30) during which the account can be
+reopened (`python -m app.fermeture --rouvrir <e-mail>`).
 
-L'EFFACEMENT lui-même n'existe pas : il attend l'avis de l'avocat sur la conservation du dossier médical (qui garde quoi,
-combien de temps : `docs/launch.md` §2.2 question 12). Le jour venu il se fera ici, jamais ailleurs ; `a_effacer`
-liste déjà les comptes dont le délai est passé. Aucune fonction de ce module ne supprime rien (un test le vérifie).
+ERASING itself does not exist: it waits for the lawyer's advice on medical record retention (who keeps what, for how long:
+`docs/launch.md` §2.2 question 12). When the day comes it will be done here, never elsewhere; `a_effacer` already lists the
+accounts whose period is over. No function of this module removes any data (a test checks it).
 
-    python -m app.fermeture                   # comptes fermés, avec la date d'effacement possible
-    python -m app.fermeture --rouvrir <mail>  # rouvre un compte encore dans son délai de grâce"""
+    python -m app.fermeture                   # closed accounts, with the date they could be erased
+    python -m app.fermeture --rouvrir <mail>  # reopens an account still within its grace period"""
 
 import sys
 from datetime import UTC, datetime, timedelta
@@ -30,7 +30,7 @@ def fin_du_delai(doctor: Doctor) -> datetime:
 
 
 def fermer(db: Session, doctor: Doctor) -> datetime:
-    """Ferme le compte (commit par l'appelant) ; renvoie la date à partir de laquelle il pourrait être effacé."""
+    """Closes the account (the caller commits); returns the date from which it could be erased."""
     maintenant = datetime.now(UTC)
     doctor.fermeture_demandee_le = maintenant
     revoquer_sessions(doctor)
@@ -49,8 +49,8 @@ def fermer(db: Session, doctor: Doctor) -> datetime:
 
 
 def rouvrir(db: Session, email: str) -> bool:
-    """Rouvre le compte de cet e-mail (commit par l'appelant). Les pages, liens et espaces fermés RESTENT fermés :
-    le médecin les rouvre lui-même, un par un, en connaissance de cause."""
+    """Reopens the account of this e-mail (the caller commits). The closed pages, links and spaces STAY closed: the doctor
+    reopens them themselves, one by one, knowingly."""
     doctor = db.scalars(select(Doctor).where(Doctor.email == email.strip().lower())).first()
     if doctor is None or doctor.fermeture_demandee_le is None:
         return False
@@ -61,7 +61,7 @@ def rouvrir(db: Session, email: str) -> bool:
 
 
 def a_effacer(db: Session) -> list[Doctor]:
-    """Comptes fermés dont le délai de grâce est passé (à traiter à la main tant que l'avocat n'a pas répondu)."""
+    """Closed accounts whose grace period is over (to be handled by hand until the lawyer has answered)."""
     maintenant = datetime.now(UTC)
     return [d for d in db.scalars(select(Doctor).where(Doctor.fermeture_demandee_le.is_not(None)))
             if fin_du_delai(d) <= maintenant]

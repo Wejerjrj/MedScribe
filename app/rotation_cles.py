@@ -1,16 +1,16 @@
-"""Étape 14.3f : rechiffrer toute la base avec la clé actuelle, pour pouvoir retirer une ancienne clé.
+"""Step 14.3f: re-encrypt the whole database with the current key, to be able to remove an old key.
 
-Procédure complète (copie de secours, ordre des redémarrages) : docs/security/keys_en.md. En bref :
-1. ENCRYPTION_KEY = la nouvelle clé, ENCRYPTION_OLD_KEYS = l'ancienne ; redémarrer l'API ET le worker ;
-2. `python -m app.rotation_cles` : chaque valeur encore chiffrée avec une ancienne clé est rechiffrée ;
-3. `python -m app.rotation_cles --verifier` répond « peut être retirée » : enlever l'ancienne clé, redémarrer.
+Full procedure (backup copy, order of restarts): docs/security/keys_en.md. In short:
+1. ENCRYPTION_KEY = the new key, ENCRYPTION_OLD_KEYS = the old one; restart the API AND the worker;
+2. `python -m app.rotation_cles`: every value still encrypted with an old key is re-encrypted;
+3. `python -m app.rotation_cles --verifier` answers "can be removed": take the old key out, restart.
 
-Sans danger pendant que les médecins travaillent : une valeur n'est remplacée que si elle n'a pas changé depuis sa
-lecture (sinon l'application vient de la réécrire, donc avec la clé actuelle) ; un lot à la fois, chacun dans sa
-transaction (une coupure au milieu laisse une base lisible : relancer suffit). Les jetons sont rechiffrés tels quels
-(`MultiFernet.rotate`), sans repasser par le texte ou le JSON. Une valeur qu'aucune clé ne lit n'est jamais touchée.
-Les empreintes des adresses e-mail (patients 16.5b, expéditeurs 16.5c) dérivent de la clé : elles sont recalculées avec
-la clé actuelle (la recherche essaie toutes les clés connues entre-temps, rien ne se perd pendant la rotation).
+Safe while doctors are working: a value is replaced only if it has not changed since it was read (otherwise the application
+has just rewritten it, so with the current key); one batch at a time, each in its own transaction (a cut in the middle leaves
+a readable database: running it again is enough). Tokens are re-encrypted as they are (`MultiFernet.rotate`), without going
+back through the text or the JSON. A value that no key reads is never touched. The fingerprints of e-mail addresses (patients
+16.5b, senders 16.5c) derive from the key: they are recomputed with the current key (the search tries all known keys in the
+meantime, nothing is lost during the rotation).
 """
 
 import argparse
@@ -27,20 +27,20 @@ from app.database import engine as engine_app
 from app.models import Courriel, DemandeRendezVous, Patient
 
 LOT = 200
-LOT_BINAIRE = 5  # fichiers du dossier et audio : jusqu'à ~20 Mo par valeur
+LOT_BINAIRE = 5  # record files and audio: up to ~20 MB per value
 
 
 @dataclass
 class Bilan:
-    a_jour: int = 0  # déjà chiffrées avec la clé actuelle
+    a_jour: int = 0  # already encrypted with the current key
     rechiffrees: int = 0
-    ancienne_cle: int = 0  # encore chiffrées avec une ancienne clé (comptées par --verifier)
-    illisibles: int = 0  # aucune clé connue ne les lit : jamais touchées
-    modifiees: int = 0  # réécrites par l'application pendant la rotation : laissées telles quelles
+    ancienne_cle: int = 0  # still encrypted with an old key (counted by --verifier)
+    illisibles: int = 0  # no known key reads them: never touched
+    modifiees: int = 0  # rewritten by the application during the rotation: left as they are
 
     @property
     def ok(self) -> bool:
-        """Tout se lit avec la seule clé actuelle : les anciennes clés peuvent être retirées."""
+        """Everything reads with the current key alone: the old keys can be removed."""
         return self.ancienne_cle == 0 and self.illisibles == 0 and self.modifiees == 0
 
 
@@ -50,12 +50,12 @@ def colonnes_chiffrees() -> list[tuple[Table, Column]]:
 
 
 def _brute(colonne: Column):
-    """La colonne telle qu'elle est stockée (jeton chiffré) : ni déchiffrée à la lecture, ni chiffrée à l'écriture."""
+    """The column as it is stored (encrypted token): neither decrypted when read nor encrypted when written."""
     return type_coerce(colonne, colonne.type.impl)
 
 
 def _remplacer(conn: Connection, table: Table, colonne: Column, ident, ancien, nouveau) -> bool:
-    """Remplace le jeton `ancien` par `nouveau`, seulement s'il est toujours là (sinon : False, rien n'est écrit)."""
+    """Replaces the token `ancien` with `nouveau`, only if it is still there (otherwise: False, nothing is written)."""
     (cle,) = table.primary_key.columns
     resultat = conn.execute(update(table).where(cle == ident, _brute(colonne) == ancien)
                             .values({colonne.name: type_coerce(nouveau, colonne.type.impl)}))
@@ -63,12 +63,12 @@ def _remplacer(conn: Connection, table: Table, colonne: Column, ident, ancien, n
 
 
 def rechiffrer(engine: Engine | None = None, verifier: bool = False, lot: int | None = None) -> Bilan:
-    """Rechiffre avec la clé actuelle tout ce qu'une ancienne clé a chiffré ; `verifier` : compter seulement."""
+    """Re-encrypts with the current key everything an old key encrypted; `verifier`: count only."""
     engine = engine or engine_app
     actuelle, toutes = crypto.cles()
     bilan = Bilan()
     for table, colonne in colonnes_chiffrees():
-        (cle,) = table.primary_key.columns  # une seule colonne de clé primaire par table (sinon : erreur ici)
+        (cle,) = table.primary_key.columns  # a single primary key column per table (otherwise: an error here)
         binaire = isinstance(colonne.type, EncryptedBytes)
         taille = lot or (LOT_BINAIRE if binaire else LOT)
         dernier = None
@@ -104,7 +104,7 @@ def rechiffrer(engine: Engine | None = None, verifier: bool = False, lot: int | 
     return bilan
 
 
-# (table, colonne de l'adresse chiffrée, colonne de son empreinte) : app/crypto.py, `empreinte_email`.
+# (table, column of the encrypted address, column of its fingerprint): app/crypto.py, `empreinte_email`.
 EMPREINTES = (("patients", "email", "email_empreinte"), ("courriels", "expediteur", "expediteur_empreinte"),
               ("courriels", "destinataire", "destinataire_empreinte"),
               ("demandes_rdv", "telephone", "telephone_empreinte"))  # 16.7c
@@ -113,8 +113,8 @@ _TABLES = {"patients": Patient.__table__, "courriels": Courriel.__table__,
 
 
 def _empreintes(engine: Engine, verifier: bool, bilan: Bilan) -> None:
-    """Empreinte de chaque adresse recalculée avec la clé actuelle. Une adresse modifiée entre-temps par l'application
-    est laissée : sa nouvelle empreinte est déjà celle de la clé actuelle."""
+    """Fingerprint of each address recomputed with the current key. An address changed in the meantime by the application
+    is left alone: its new fingerprint is already that of the current key."""
     _, toutes = crypto.cles()
     for nom, col_adresse, col_empreinte in EMPREINTES:
         table = _TABLES[nom]
@@ -131,7 +131,7 @@ def _empreintes(engine: Engine, verifier: bool, bilan: Bilan) -> None:
                     try:
                         valeur = toutes.decrypt(jeton.encode()).decode()
                     except InvalidToken:
-                        continue  # déjà comptée parmi les valeurs illisibles
+                        continue  # already counted among the unreadable values
                     juste = crypto.empreinte_email(doctor_id, valeur)
                     if empreinte == juste:
                         bilan.a_jour += 1

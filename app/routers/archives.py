@@ -1,10 +1,10 @@
-"""Espace « Archives » (étape 12.13, remarque R4 du propriétaire) : ce qui a quitté l'activité du cabinet.
+""""Archives" space (step 12.13, owner's remark R4): what has left the practice's activity.
 
-Patients partis (archivés avec leur dossier) et consultations archivées à part : tout se LIT ici sans désarchiver
-(dossier, consultations, PDF), rien ne s'y écrit. Désarchiver se fait au choix, par les routes `restore` des patients
-et des consultations ; l'export complet (demandes légales) est `GET /api/patients/{id}/export`. Un élément d'un autre
-médecin, actif ou inexistant donne le même 404. Chaque lecture est journalisée. Jarvis n'y a pas accès : ses outils ne
-voient que les dossiers actifs.
+Patients who left (archived with their record) and consultations archived on their own: everything is READ here without
+unarchiving (record, consultations, PDFs), nothing is written. Unarchiving is a separate choice, through the `restore` routes
+of patients and consultations; the full export (legal requests) is `GET /api/patients/{id}/export`. An item of another
+doctor, active or non-existent gives the same 404. Every read is logged. Jarvis has no access to it: its tools see only
+active records.
 """
 
 from fastapi import APIRouter, Depends, Query
@@ -23,7 +23,7 @@ from app.security import current_doctor
 
 router = APIRouter(prefix="/api/archives", tags=["archives"])
 
-CONSERVEES = ("draft", "validated")  # une analyse en cours ou en erreur n'a aucun contenu à conserver
+CONSERVEES = ("draft", "validated")  # an analysis in progress or in error has no content to keep
 
 
 def _motif(c: Consultation) -> str:
@@ -31,7 +31,7 @@ def _motif(c: Consultation) -> str:
 
 
 def _consultation_archivee(db: Session, doctor: Doctor, cid: int) -> Consultation:
-    """Consultation archivée à part, ou d'un patient archivé ; sinon le même 404 qu'un id inexistant."""
+    """Consultation archived on its own, or of an archived patient; otherwise the same 404 as a non-existent id."""
     c = db.get(Consultation, cid)
     if c is None or c.patient.doctor_id != doctor.id or c.status not in CONSERVEES \
             or (c.archived_at is None and c.patient.archived_at is None):
@@ -41,8 +41,8 @@ def _consultation_archivee(db: Session, doctor: Doctor, cid: int) -> Consultatio
 
 @router.get("", response_model=ArchivesOut)
 def lister(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Patients archivés (avec le nombre de consultations de leur dossier, compté par la base en une requête) et
-    consultations archivées à part des patients actifs, les plus récemment archivés d'abord."""
+    """Archived patients (with the number of consultations in their record, counted by the database in one query) and
+    consultations archived on their own from active patients, the most recently archived first."""
     nombre = (select(func.count(Consultation.id))
               .where(Consultation.patient_id == Patient.id, Consultation.status.in_(CONSERVEES))
               .correlate(Patient).scalar_subquery())
@@ -65,8 +65,8 @@ def lister(db: Session = Depends(get_db), doctor: Doctor = Depends(current_docto
 
 @router.get("/patients/{patient_id}", response_model=PatientArchiveDetail)
 def lire_patient(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Dossier complet d'un patient archivé : identité, dossier médical, toutes ses consultations conservées (même
-    celles archivées à part) et ses PDF (consentements, documents reçus), sans leur contenu."""
+    """Full record of an archived patient: identity, medical record, all their kept consultations (even those archived on
+    their own) and their PDFs (consents, received documents), without their content."""
     p = get_patient_or_404(db, doctor, patient_id, archive=True)
     audit.log(db, doctor.id, "view_archive", "patient", p.id)
     db.commit()
@@ -99,8 +99,8 @@ def pdf_consultation(cid: int, kind: str = Query("cr", pattern="^(cr|ordonnance)
 
 @router.get("/fichiers/{fichier_id}")
 def lire_fichier(fichier_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """PDF d'un patient archivé, ou consentement d'une consultation archivée à part. Ceux des dossiers actifs
-    s'ouvrent par `GET /api/fichiers/{id}`."""
+    """PDF of an archived patient, or consent of a consultation archived on its own. Those of active records open through
+    `GET /api/fichiers/{id}`."""
     f = db.get(Fichier, fichier_id)
     if f is None or f.doctor_id != doctor.id or f.patient.doctor_id != doctor.id \
             or (f.patient.archived_at is None and (f.consultation is None or f.consultation.archived_at is None)):

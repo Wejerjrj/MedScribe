@@ -1,13 +1,12 @@
-"""Notifications sur les appareils du médecin (étape 18.7g) : iPhone avec le site installé (iOS 16.4 et plus), Android,
-ordinateur. Protocole Web Push : chiffrement RFC 8291 (aes128gcm) et signature VAPID RFC 8292, écrits avec
-`cryptography` et PyJWT (déjà là ; vérifiés sur l'exemple officiel de la RFC dans les tests).
+"""Notifications on the doctor's devices (step 18.7g): iPhone with the site installed (iOS 16.4 and later), Android,
+computer. Web Push protocol: RFC 8291 encryption (aes128gcm) and RFC 8292 VAPID signature, written with `cryptography` and
+PyJWT (already there; checked against the official example of the RFC in the tests).
 
-Une notification ne dit JAMAIS rien de médical ni de nominatif : le service qui la transporte (Apple, Google,
-Mozilla, Microsoft) ne voit qu'un message chiffré, et l'écran verrouillé du téléphone qu'un texte comme « Nouveau
-rendez-vous pris en ligne ». Le serveur n'appelle que ces services connus (`adresse_permise`) : une adresse donnée
-par le navigateur ne peut pas lui faire appeler une machine interne.
+A notification NEVER says anything medical or personal: the service that carries it (Apple, Google, Mozilla, Microsoft) sees
+only an encrypted message, and the phone's lock screen only a text such as "New appointment booked online". The server calls
+only these known services (`adresse_permise`): an address given by the browser cannot make it call an internal machine.
 
-Réglages : `VAPID_CLE_PRIVEE` (vide = notifications coupées ; `python -m app.push` en tire une) et `VAPID_CONTACT`.
+Settings: `VAPID_CLE_PRIVEE` (empty = notifications off; `python -m app.push` draws one) and `VAPID_CONTACT`.
 """
 
 import base64
@@ -34,13 +33,13 @@ from app.models import AbonnementPush, Doctor
 
 log = logging.getLogger("medscribe.push")
 
-# Ce qui peut être annoncé : texte (clé écrite en toutes lettres, test_langues) et écran ouvert quand on la touche.
+# What can be announced: text (key written in full, test_langues) and screen opened when it is tapped.
 SUJETS = {"rdv": ("push.rdv", "/#/agenda"), "courriel": ("push.courriel", "/#/messagerie"),
           "brouillon": ("push.brouillon", "/#/"), "demande_patient": ("push.demande_patient", "/#/")}
 SERVICES = {"web.push.apple.com", "fcm.googleapis.com", "updates.push.services.mozilla.com"}
-SERVICES_SUFFIXE = (".notify.windows.com",)  # Edge (WNS) : un nom par région
-ABONNEMENTS_MAX = 10  # appareils d'un même médecin
-DUREE_VIE_S = 24 * 3600  # un message pas encore remis après 24 h n'a plus d'intérêt
+SERVICES_SUFFIXE = (".notify.windows.com",)  # Edge (WNS): one name per region
+ABONNEMENTS_MAX = 10  # devices of a single doctor
+DUREE_VIE_S = 24 * 3600  # a message not delivered after 24 h is no longer of interest
 TAILLE_ENREGISTREMENT = 4096
 
 
@@ -58,8 +57,8 @@ def _publique(cle: ec.EllipticCurvePrivateKey) -> bytes:
 
 def chiffrer(texte: bytes, p256dh: bytes, auth: bytes, *, cle_ephemere: ec.EllipticCurvePrivateKey | None = None,
              sel: bytes | None = None) -> bytes:
-    """Corps chiffré d'un message (RFC 8291 : une clé et un sel neufs par message ; les fixer sert aux tests). La clé
-    de l'appareil est vérifiée sur la courbe P-256 (ValueError sinon, RFC 8291 §7)."""
+    """Encrypted body of a message (RFC 8291: a new key and salt per message; fixing them is for the tests). The device's
+    key is checked on the P-256 curve (ValueError otherwise, RFC 8291 §7)."""
     cle_ephemere = cle_ephemere or ec.generate_private_key(ec.SECP256R1())
     sel = sel or os.urandom(16)
     appareil = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), p256dh)
@@ -75,7 +74,7 @@ def chiffrer(texte: bytes, p256dh: bytes, auth: bytes, *, cle_ephemere: ec.Ellip
 
 
 def entete_vapid(adresse: str, cle: ec.EllipticCurvePrivateKey, contact: str, maintenant: float | None = None) -> str:
-    """En-tête `Authorization` (RFC 8292) : jeton ES256 pour l'origine du service, valable 12 h."""
+    """`Authorization` header (RFC 8292): ES256 token for the service's origin, valid for 12 h."""
     morceaux = urlsplit(adresse)
     exp = int(maintenant if maintenant is not None else time.time()) + 12 * 3600
     jeton = jwt.encode({"aud": f"{morceaux.scheme}://{morceaux.netloc}", "exp": exp, "sub": contact}, cle,
@@ -84,7 +83,7 @@ def entete_vapid(adresse: str, cle: ec.EllipticCurvePrivateKey, contact: str, ma
 
 
 def adresse_permise(adresse: str) -> bool:
-    """HTTPS vers un service de notification connu, sans port ni identifiant : jamais une autre machine."""
+    """HTTPS to a known notification service, without port or credentials: never another machine."""
     try:
         morceaux = urlsplit(adresse)
         port = morceaux.port
@@ -101,7 +100,7 @@ def cle_serveur() -> ec.EllipticCurvePrivateKey | None:
 
 
 def cle_publique() -> str | None:
-    """Clé que le navigateur donne au service de notification en s'abonnant ; None : notifications coupées."""
+    """Key the browser gives the notification service when subscribing; None: notifications off."""
     cle = cle_serveur()
     return _b64(_publique(cle)) if cle else None
 
@@ -123,8 +122,8 @@ def _poster(adresse: str, corps: bytes, entetes: dict[str, str]) -> int:
 
 
 def envoyer(db: Session, doctor_id: int, sujet: str) -> int:
-    """Prévient tous les appareils du médecin ; rend le nombre de messages acceptés. Un appareil désabonné (404 /
-    410) est oublié ; une panne du service ne lève jamais (la notification est un plus, l'action est déjà faite)."""
+    """Warns all the doctor's devices; returns the number of messages accepted. An unsubscribed device (404 / 410) is
+    forgotten; an outage of the service never raises (the notification is a bonus, the action is already done)."""
     cle = cle_serveur()
     abonnements = db.query(AbonnementPush).filter_by(doctor_id=doctor_id).all() if cle else []
     if not abonnements:
@@ -136,7 +135,7 @@ def envoyer(db: Session, doctor_id: int, sujet: str) -> int:
     contact = get_settings().vapid_contact
     acceptes = 0
     for a in abonnements:
-        if not adresse_permise(a.endpoint):  # revérifié à chaque envoi
+        if not adresse_permise(a.endpoint):  # checked again at every sending
             continue
         try:
             corps = chiffrer(message, de_b64(a.p256dh), de_b64(a.auth))
@@ -157,18 +156,18 @@ def envoyer(db: Session, doctor_id: int, sujet: str) -> int:
 
 
 def prevenir(doctor_id: int, sujet: str) -> None:
-    """À appeler APRÈS le commit de l'action : envoi par le worker, jamais bloquant."""
+    """To call AFTER the action's commit: sent by the worker, never blocking."""
     if not get_settings().vapid_cle_privee:
         return
     try:
         from app.worker import envoyer_notification_celery
 
-        envoyer_notification_celery.delay(doctor_id, list(SUJETS).index(sujet))  # Redis : des numéros seulement
+        envoyer_notification_celery.delay(doctor_id, list(SUJETS).index(sujet))  # Redis: numbers only
     except Exception:
         log.warning("Notification non mise en file d'attente.")
 
 
-if __name__ == "__main__":  # python -m app.push : une nouvelle paire de clés, à mettre dans le .env
+if __name__ == "__main__":  # python -m app.push: a new key pair, to put in the .env
     nouvelle = ec.generate_private_key(ec.SECP256R1())
     print("VAPID_CLE_PRIVEE=" + _b64(nouvelle.private_numbers().private_value.to_bytes(32, "big")))
     sys.exit(0)

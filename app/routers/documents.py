@@ -1,8 +1,8 @@
-"""Documents médicaux reçus (étape 11.10) : dépôt d'un PDF, lecture par l'IA, relecture et validation par le médecin.
+"""Received medical documents (step 11.10): upload of a PDF, reading by the AI, review and validation by the doctor.
 
-Un document d'un autre médecin, d'un patient archivé, inexistant, ou un PDF de consentement donne le même 404. Un
-document validé fait partie du dossier médical : il n'est plus modifiable ni supprimable. Le PDF lui-même s'ouvre par
-`GET /api/fichiers/{id}` (journalisé). Logique de lecture et contrôles : `app/documents.py`.
+A document of another doctor, of an archived patient, non-existent, or a consent PDF gives the same 404. A validated document
+is part of the medical record: it can no longer be changed or removed. The PDF itself opens through `GET /api/fichiers/{id}`
+(logged). Reading logic and checks: `app/documents.py`.
 """
 
 from datetime import UTC, datetime
@@ -27,7 +27,7 @@ def _get_document(db: Session, doctor: Doctor, document_id: int) -> Fichier:
     if f is None or f.doctor_id != doctor.id or f.categorie != "document":
         raise ErreurApi(404, "serveur.document_introuvable")
     try:
-        get_patient_or_404(db, doctor, f.patient_id)  # patient archivé : ses documents sont masqués avec lui
+        get_patient_or_404(db, doctor, f.patient_id)  # archived patient: their documents are hidden with them
     except HTTPException:
         raise ErreurApi(404, "serveur.document_introuvable") from None
     return f
@@ -39,7 +39,7 @@ def _modifiable(f: Fichier) -> None:
 
 
 def _ordre(f: Fichier) -> tuple:
-    """À relire d'abord, puis du plus récent au plus ancien (date du document, sinon date de dépôt)."""
+    """To review first, then from the newest to the oldest (date of the document, otherwise upload date)."""
     return f.statut == "valide", -documents.date_du_document(f).toordinal(), -f.id
 
 
@@ -62,10 +62,10 @@ def lister(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depe
              dependencies=[Depends(generate_limiter)])
 def deposer(patient_id: int, fichier: UploadFile = File(...), db: Session = Depends(get_db),
             doctor: Doctor = Depends(current_doctor)):
-    """Le PDF est contrôlé, lu par l'IA, puis rangé « à relire ». Un échec de lecture ne le fait jamais perdre."""
+    """The PDF is checked, read by the AI, then filed "to review". A reading failure never makes it lost."""
     patient = get_patient_or_404(db, doctor, patient_id)
     contenu = _lire_pdf_envoye(fichier)
-    # Lecture AVANT d'écrire en base : rien n'est verrouillé pendant l'appel à l'IA (jusqu'à une minute).
+    # Reading BEFORE writing to the database: nothing is locked during the call to the AI (up to a minute).
     lecture = documents.analyser(contenu, patient, doctor.langue)
     f = fichiers.enregistrer(db, doctor.id, patient, contenu, fichier.filename or "", "document")  # « a_relire »
     f.analyse = lecture.analyse.model_dump(mode="json")
@@ -79,9 +79,9 @@ def deposer(patient_id: int, fichier: UploadFile = File(...), db: Session = Depe
 @router.post("/documents/patients-probables", response_model=list[PatientProbable])
 def patients_probables(fichier: UploadFile = File(...), db: Session = Depends(get_db),
                        doctor: Doctor = Depends(current_doctor)):
-    """PDF joint dans le chat de Jarvis sans dossier ouvert (étape 11.10b) : à quel patient est-il destiné ? Les noms
-    des patients DU médecin sont cherchés dans le texte du PDF, sans IA ; rien n'est enregistré. Le médecin choisit
-    ensuite le dossier, puis le dépôt normal fait tous ses contrôles (dont le nom lu par l'IA)."""
+    """PDF attached in Jarvis's chat with no record open (step 11.10b): which patient is it for? The names of THE doctor's
+    patients are searched for in the text of the PDF, without AI; nothing is saved. The doctor then chooses the record,
+    then the normal upload makes all its checks (including the name read by the AI)."""
     contenu = _lire_pdf_envoye(fichier)
     patients = db.query(Patient).filter(Patient.doctor_id == doctor.id, Patient.archived_at.is_(None)).all()
     trouves = documents.patients_cites(contenu, patients)[:documents.PROBABLES_MAX]
@@ -98,8 +98,8 @@ def lire(document_id: int, db: Session = Depends(get_db), doctor: Doctor = Depen
 @router.put("/documents/{document_id}", response_model=DocumentOut)
 def corriger(document_id: int, body: AnalyseDocument, db: Session = Depends(get_db),
              doctor: Doctor = Depends(current_doctor)):
-    """Corrections du médecin pendant la relecture. Les alertes du dépôt restent affichées : elles disent ce que
-    l'IA avait proposé, le médecin compare avec le PDF."""
+    """The doctor's corrections during the review. The upload warnings stay shown: they say what the AI had proposed, the
+    doctor compares with the PDF."""
     f = _get_document(db, doctor, document_id)
     _modifiable(f)
     f.analyse = body.model_dump(mode="json")
@@ -120,10 +120,10 @@ def valider(document_id: int, db: Session = Depends(get_db), doctor: Doctor = De
 
 @router.delete("/documents/{document_id}", status_code=204)
 def supprimer(document_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Seulement avant validation (mauvais fichier, mauvais patient) : le PDF est effacé."""
+    """Only before validation (wrong file, wrong patient): the PDF is erased."""
     f = _get_document(db, doctor, document_id)
     _modifiable(f)
-    # La pièce jointe d'e-mail d'où il vient redevient libre (SQLite n'applique pas seul le « SET NULL » de la clé).
+    # The e-mail attachment it comes from becomes free again (SQLite does not apply the key's "SET NULL" on its own).
     db.execute(update(PieceJointeCourriel).where(PieceJointeCourriel.fichier_id == f.id).values(fichier_id=None))
     db.delete(f)
     audit.log(db, doctor.id, "document_suppression", "fichier", document_id)

@@ -1,25 +1,25 @@
-"""Boîte MedScribe du médecin : réception des e-mails (étape 16.5c ; étude : docs/mailbox_study.md).
+"""The doctor's MedScribe mailbox: receiving e-mails (step 16.5c; study: docs/mailbox_study.md).
 
-`recevoir` est le SEUL point d'entrée d'un e-mail, quel que soit le fournisseur : il reçoit un `CourrielEntrant` (format
-commun, que l'adaptateur du fournisseur choisi remplit) et fait tous les contrôles :
-- destinataire = une adresse ACTIVE `alias@MESSAGERIE_DOMAINE` ; une copie par médecin destinataire ;
-- virus (FAIL) ou DMARC FAIL avec la politique « reject » de l'expéditeur : refusé ; pourriel ou DMARC « quarantine » :
-  rangé dans les indésirables, jamais rattaché à un patient ;
-- expéditeur vérifié = DMARC réussi, ou DKIM réussi sans politique DMARC (SPF seul ne suffit pas : il vérifie l'adresse
-  d'enveloppe, pas celle du « De : ») ; sinon bandeau « expéditeur non vérifié » et jamais rattaché ;
-- rattaché au patient seulement si l'expéditeur est vérifié ET son adresse est celle d'UN patient du médecin (une
-  famille qui partage une adresse : le médecin choisit, 16.5d) ;
-- HTML jamais gardé : converti en texte (liens http(s) / mailto écrits en clair, rien d'autre) ; caractères de contrôle
-  et d'inversion du sens d'écriture retirés ; longueurs bornées ;
-- pièces jointes : PDF entiers, images JPEG / PNG réenregistrées sans métadonnées ; type établi d'après le contenu, jamais
-  d'après l'expéditeur ; le reste refusé et nommé au médecin ; aucune pièce gardée si l'antivirus n'a pas conclu ;
-- limites : par expéditeur et par heure, par boîte et par jour ; la même notification n'est gardée qu'une fois ;
-- réponse du médecin (16.5d, `repondre`) : à un expéditeur vérifié seulement, à son adresse « De : » seulement ;
-- envoi (16.5e1, `envoyer`, SEUL point d'envoi) : depuis l'adresse active du médecin, sans « Répondre à », texte seul,
-  limites sur 24 h par médecin et par destinataire, `COURRIEL_ENVOI` = simulation | smtp | ses ; échec gardé « echec » ;
-- tout ce qui vient de l'expéditeur est chiffré ; le journal des accès ne garde que « reçu » / « refusé ».
-Point d'entrée HTTP du fournisseur (`routers/messagerie.py`) : signé par HMAC-SHA256 + horodatage (`signature_valide`),
-fermé tant que `COURRIEL_BACKEND=simulation`. Purge (`purger`, chaque nuit) des e-mails non rattachés et des pourriels.
+`recevoir` is the ONLY entry point for an e-mail, whatever the provider: it receives a `CourrielEntrant` (a common format,
+filled in by the chosen provider's adapter) and makes every check:
+- recipient = an ACTIVE address `alias@MESSAGERIE_DOMAINE`; one copy per recipient doctor;
+- virus (FAIL) or DMARC FAIL with the sender's "reject" policy: refused; spam or DMARC "quarantine": put in the junk folder,
+  never attached to a patient;
+- verified sender = DMARC passed, or DKIM passed without a DMARC policy (SPF alone is not enough: it checks the envelope
+  address, not the "From:" one); otherwise a "sender not verified" banner and never attached;
+- attached to the patient only if the sender is verified AND their address is that of ONE of the doctor's patients (a family
+  sharing an address: the doctor chooses, 16.5d);
+- HTML never kept: converted to text (http(s) / mailto links written out in clear, nothing else); control characters and
+  writing-direction override characters removed; lengths bounded;
+- attachments: whole PDFs, JPEG / PNG images re-saved without metadata; type established from the content, never from the
+  sender; the rest refused and named to the doctor; no attachment kept if the antivirus has not concluded;
+- limits: per sender and per hour, per mailbox and per day; the same notification is kept only once;
+- the doctor's reply (16.5d, `repondre`): to a verified sender only, to their "From:" address only;
+- sending (16.5e1, `envoyer`, the ONLY sending point): from the doctor's active address, without "Reply-To", text only,
+  limits over 24 h per doctor and per recipient, `COURRIEL_ENVOI` = simulation | smtp | ses; a failure is kept as "echec";
+- everything that comes from the sender is encrypted; the access log keeps only "received" / "refused".
+The provider's HTTP entry point (`routers/messagerie.py`): signed with HMAC-SHA256 + timestamp (`signature_valide`), closed
+while `COURRIEL_BACKEND=simulation`. Purge (`purger`, every night) of e-mails not attached to a patient and of spam.
 """
 
 import base64
@@ -58,24 +58,24 @@ from app.schemas import EMAIL_PATIENT_RE
 
 log = logging.getLogger("medscribe.courriels")
 
-TEXTE_MAX = 50_000  # caractères gardés du corps (un e-mail de patient en fait rarement 2 000)
+TEXTE_MAX = 50_000  # characters of the body kept (a patient's e-mail rarely has 2,000)
 SUJET_MAX = 300
-NOM_MAX = 120  # nom de l'expéditeur, nom d'une pièce jointe
+NOM_MAX = 120  # sender's name, name of an attachment
 PIECES_MAX = 10
-TOLERANCE_SIGNATURE = 300  # secondes : une notification plus ancienne (ou rejouée plus tard) est refusée
-ALIAS_RE = re.compile(r"[a-z0-9][a-z0-9.-]{1,38}[a-z0-9]")  # 3 à 40 caractères
+TOLERANCE_SIGNATURE = 300  # seconds: an older notification (or one replayed later) is refused
+ALIAS_RE = re.compile(r"[a-z0-9][a-z0-9.-]{1,38}[a-z0-9]")  # 3 to 40 characters
 RESERVES = {"abuse", "admin", "administrateur", "aide", "billing", "contact", "dpo", "facturation", "help",
             "hostmaster", "info", "mailer-daemon", "medscribe", "ne-pas-repondre", "no-reply", "noreply", "postmaster",
             "privacy", "root", "rgpd", "securite", "security", "support", "test", "webmaster"}
 IMAGES = {"JPEG": ("image/jpeg", (".jpg", ".jpeg")), "PNG": ("image/png", (".png",))}
-# Caractères qui changent le sens d'écriture : servent à déguiser un nom de fichier ou un lien (« fdp.exe » lu « exe.pdf »).
+# Characters that change the writing direction: used to disguise a file name or a link ("fdp.exe" read as "exe.pdf").
 INVERSIONS = {chr(c) for c in (*range(0x202A, 0x202F), *range(0x2066, 0x206A))}
 
 Verdict = Literal["PASS", "FAIL", "GRAY", "PROCESSING_FAILED"]
 
 
 class Verdicts(BaseModel):
-    """Contrôles faits par le fournisseur (noms et valeurs d'Amazon SES). Absent = non vérifié (« GRAY »)."""
+    """Checks made by the provider (names and values from Amazon SES). Missing = not verified ("GRAY")."""
     model_config = ConfigDict(extra="ignore")
     spf: Verdict = "GRAY"
     dkim: Verdict = "GRAY"
@@ -87,15 +87,15 @@ class Verdicts(BaseModel):
 class PieceEntrante(BaseModel):
     model_config = ConfigDict(extra="ignore")
     nom: str = Field(default="", max_length=1000)
-    type_mime: str = Field(default="", max_length=200)  # annoncé par l'expéditeur : jamais cru
+    type_mime: str = Field(default="", max_length=200)  # announced by the sender: never trusted
     contenu_base64: str
 
 
 class CourrielEntrant(BaseModel):
-    """Format commun d'un e-mail reçu, rempli par l'adaptateur du fournisseur (✋ fournisseur à choisir, 16.5a)."""
+    """Common format of a received e-mail, filled in by the provider's adapter (✋ provider to choose, 16.5a)."""
     model_config = ConfigDict(extra="ignore")
-    # Identifiant donné par le FOURNISSEUR (SES : mail.messageId), pas l'en-tête Message-ID choisi par l'expéditeur :
-    # sinon un expéditeur qui le connaîtrait d'avance pourrait faire passer un vrai message pour un doublon.
+    # Id given by the PROVIDER (SES: mail.messageId), not the Message-ID header chosen by the sender: otherwise a sender who
+    # knew it in advance could make a real message pass for a duplicate.
     message_id: str = Field(min_length=1, max_length=1000)
     destinataires: list[str] = Field(min_length=1, max_length=50)  # enveloppe (RCPT TO)
     expediteur: str = Field(min_length=1, max_length=1000)  # adresse du « De : »
@@ -112,16 +112,16 @@ class CourrielEntrant(BaseModel):
 
 @dataclass
 class Resultat:
-    livres: int = 0  # copies gardées (une par médecin destinataire)
+    livres: int = 0  # copies kept (one per recipient doctor)
     doublons: int = 0
-    refus: list[str] = field(default_factory=list)  # une raison par destinataire refusé
-    a_prevenir: list[int] = field(default_factory=list)  # médecins à notifier (18.7g) : jamais pour un indésirable
+    refus: list[str] = field(default_factory=list)  # one reason per refused recipient
+    a_prevenir: list[int] = field(default_factory=list)  # doctors to notify (18.7g): never for junk
 
 
-# ---------- Adresse du médecin ----------
+# ---------- The doctor's address ----------
 
 def alias_propre(alias: str) -> str:
-    """« Dr.Cohen » → « dr.cohen » ; ValueError si l'alias n'est pas permis."""
+    """"Dr.Cohen" → "dr.cohen"; ValueError if the alias is not allowed."""
     a = (alias or "").strip().lower()
     if not ALIAS_RE.fullmatch(a) or ".." in a or a in RESERVES:
         raise ValueError(a)
@@ -139,7 +139,7 @@ def adresse_de(db: Session, doctor: Doctor) -> dict:
 
 
 def _medecin(db: Session, destinataire: str) -> int | None:
-    """Médecin d'une adresse de l'enveloppe (« Dr.Cohen+rdv@domaine » → dr.cohen) ; None si elle n'est à personne."""
+    """Doctor of an envelope address ("Dr.Cohen+rdv@domain" → dr.cohen); None if it belongs to nobody."""
     adresse = destinataire.strip().strip("<>").strip().lower()
     local, _, domaine = adresse.rpartition("@")
     if not local or domaine != get_settings().messagerie_domaine.lower():
@@ -152,15 +152,15 @@ def _medecin(db: Session, destinataire: str) -> int | None:
 # ---------- Texte ----------
 
 def _ligne(texte: str | None, longueur: int) -> str:
-    """Sujet, nom : une ligne, sans aucun caractère de contrôle ni d'inversion (en-tête forgé, nom déguisé)."""
+    """Subject, name: one line, without any control or direction-override character (forged header, disguised name)."""
     texte = re.sub(r"[\r\n\t]+", " ", texte or "")
     texte = "".join(c for c in texte if unicodedata.category(c)[0] != "C")
     return re.sub(r" {2,}", " ", texte).strip()[:longueur]
 
 
 def _corps(texte: str) -> str:
-    """Corps : retours à la ligne gardés ; caractères de contrôle et d'inversion retirés (les marques de sens
-    ordinaires de l'hébreu et de l'arabe, elles, restent)."""
+    """Body: line breaks kept; control and direction-override characters removed (the ordinary direction marks of Hebrew
+    and Arabic stay)."""
     texte = texte.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
     return "".join(c for c in texte if c in "\n\t" or (unicodedata.category(c) != "Cc" and c not in INVERSIONS))
 
@@ -175,8 +175,8 @@ def _lien_sur(href: str) -> str | None:
 
 
 class _Texte(HTMLParser):
-    """HTML → texte. Rien n'est exécuté ni chargé : scripts, styles et en-tête ignorés, images oubliées ; un lien
-    devient « texte (adresse) » s'il mène vers une page web ou une adresse e-mail, son seul texte sinon."""
+    """HTML → text. Nothing is run or loaded: scripts, styles and header ignored, images dropped; a link becomes "text
+    (address)" if it leads to a web page or an e-mail address, only its text otherwise."""
     IGNORES = frozenset({"script", "style", "head", "title", "template", "noscript", "svg", "math", "object", "iframe"})
     BLOCS = frozenset({"address", "article", "blockquote", "br", "div", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
                        "header", "hr", "li", "ol", "p", "pre", "section", "table", "td", "th", "tr", "ul"})
@@ -189,7 +189,7 @@ class _Texte(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag == "body":
-            self.ignore = 0  # un <head> jamais fermé ne cache pas tout le message
+            self.ignore = 0  # a <head> that is never closed does not hide the whole message
         elif tag in self.IGNORES:
             self.ignore += 1
         elif tag in self.BLOCS:
@@ -226,14 +226,14 @@ def texte_depuis_html(html: str) -> str:
     return "\n".join(ligne for ligne in lignes if ligne)
 
 
-# ---------- Pièces jointes ----------
+# ---------- Attachments ----------
 
 def _nom_piece(nom: str) -> str:
     return _ligne(re.split(r"[\\/]", nom or "")[-1], NOM_MAX).strip(" .") or "piece"
 
 
 def _controler(contenu: bytes) -> tuple[str, bytes, tuple[str, ...]] | None:
-    """(type, contenu à garder, extensions) d'une pièce acceptée ; None sinon."""
+    """(type, content to keep, extensions) of an accepted attachment; None otherwise."""
     if not contenu or len(contenu) > taille_max():
         return None
     if b"%PDF-" in contenu[:1024]:
@@ -245,12 +245,12 @@ def _controler(contenu: bytes) -> tuple[str, bytes, tuple[str, ...]] | None:
     try:
         with Image.open(BytesIO(contenu), formats=sorted(IMAGES)) as img:
             fmt = img.format
-        image = photos.ouvrir(contenu)  # mêmes protections que les photos (bombe de décompression, formats)
+        image = photos.ouvrir(contenu)  # same protections as photos (decompression bomb, formats)
     except (UnidentifiedImageError, OSError, photos.PhotoInvalide):
         return None
     if fmt not in IMAGES:
         return None
-    sortie = BytesIO()  # réenregistrée : métadonnées (lieu de la photo...) et octets cachés oubliés
+    sortie = BytesIO()  # re-saved: metadata (where the photo was taken...) and hidden bytes dropped
     if fmt == "JPEG":
         image.convert("RGB").save(sortie, "JPEG", quality=90)
     else:
@@ -260,7 +260,7 @@ def _controler(contenu: bytes) -> tuple[str, bytes, tuple[str, ...]] | None:
 
 
 def _pieces(entrant: CourrielEntrant, alertes: list) -> list[tuple[str, str, bytes]]:
-    """(nom, type, contenu) des pièces gardées ; les refus sont ajoutés aux alertes."""
+    """(name, type, content) of the attachments kept; refusals are added to the warnings."""
     if not entrant.pieces_jointes:
         return []
     if entrant.verdicts.virus != "PASS":
@@ -286,14 +286,14 @@ def _pieces(entrant: CourrielEntrant, alertes: list) -> list[tuple[str, str, byt
     return gardees
 
 
-# ---------- Réception ----------
+# ---------- Receiving ----------
 
 def _compter(db: Session, *conditions) -> int:
     return db.scalar(select(func.count(Courriel.id)).where(*conditions)) or 0
 
 
 def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
-    """Contrôle puis range l'e-mail dans la boîte de chaque médecin destinataire (le commit est fait par l'appelant)."""
+    """Checks the e-mail, then stores it in the mailbox of each recipient doctor (the caller commits)."""
     s = get_settings()
     maintenant = datetime.now(UTC)
     v = entrant.verdicts
@@ -344,7 +344,7 @@ def recevoir(db: Session, entrant: CourrielEntrant) -> Resultat:
             resultat.refus.append(raison)
             audit.log(db, doctor_id, "courriel_refuse", "courriel", None)
             continue
-        # Un patient archivé est masqué : son e-mail irait dans une boîte qu'on ne voit pas. Il arrive chez les inconnus.
+        # An archived patient is hidden: their e-mail would go into a mailbox nobody sees. It goes to the unknown senders.
         candidats = ([p for p in patients_par_email(db, doctor_id, expediteur) if p.archived_at is None]
                      if verifie and not indesirable else [])
         c = Courriel(doctor_id=doctor_id, patient_id=candidats[0].id if len(candidats) == 1 else None,
@@ -371,12 +371,12 @@ GENRES = ("reponse", "confirmation_rdv", "rappel_rdv", "document", "rdv_en_ligne
 
 
 class EnvoiRefuse(ErreurApi):
-    """Envoi refusé AVANT de rien enregistrer (adresse, destinataire, limite) ; `code` = la raison."""
+    """Sending refused BEFORE anything is saved (address, recipient, limit); `code` = the reason."""
 
 
 def _transmettre(msg: EmailMessage, expediteur: str, destinataire: str) -> tuple[str, str | None]:
-    """(« simule » | « envoye » | « echec », identifiant chez le fournisseur). Ne lève jamais : un échec est gardé et
-    montré au médecin. Le journal ne nomme que la sorte d'erreur (jamais l'adresse ni le texte)."""
+    """("simule" | "envoye" | "echec", id at the provider). Never raises: a failure is kept and shown to the doctor. The
+    log names only the kind of error (never the address or the text)."""
     mode = get_settings().courriel_envoi
     if mode == "simulation":
         return "simule", None
@@ -393,12 +393,12 @@ def _transmettre(msg: EmailMessage, expediteur: str, destinataire: str) -> tuple
 def envoyer(db: Session, doctor: Doctor, *, destinataire: str, sujet: str, texte: str, genre: str,
             patient_id: int | None = None, reponse_a_id: int | None = None, langue: str | None = None,
             automatique: bool = False, texte_garde: str | None = None) -> Courriel:
-    """SEUL point d'envoi d'un e-mail depuis la boîte du médecin (le commit est fait par l'appelant). L'appelant a
-    vérifié que le patient est à lui et qu'il a le droit d'écrire à cette adresse (réponse : expéditeur vérifié ;
-    patient : son accord). Lève EnvoiRefuse sans rien enregistrer ; sinon l'e-mail est gardé (chiffré), envoyé, simulé
-    ou en échec, et journalisé sans contenu. `automatique` (rappel, confirmation) : « Auto-Submitted » pour que les
-    répondeurs automatiques ne répondent pas. `texte_garde` : le texte gardé dans l'historique, quand celui qui part
-    contient un secret (lien vers un document, 16.5e3)."""
+    """The ONLY point that sends an e-mail from the doctor's mailbox (the caller commits). The caller has checked that the
+    patient is theirs and that they may write to this address (reply: verified sender; patient: their consent). Raises
+    EnvoiRefuse without saving anything; otherwise the e-mail is kept (encrypted), sent, simulated or failed, and
+    logged without content. `automatique` (reminder, confirmation): "Auto-Submitted" so that auto-responders do not
+    answer. `texte_garde`: the text kept in the history, when the one that goes out contains a secret (link to a
+    document, 16.5e3)."""
     if genre not in GENRES:
         raise ValueError(f"Genre d'e-mail inconnu : {genre}")
     s = get_settings()
@@ -428,7 +428,7 @@ def envoyer(db: Session, doctor: Doctor, *, destinataire: str, sujet: str, texte
     if automatique:
         msg["Auto-Submitted"] = "auto-generated"
     msg.set_content(texte)
-    msg["Content-Language"] = langue  # après set_content, qui efface les en-têtes « Content-* »
+    msg["Content-Language"] = langue  # after set_content, which erases the "Content-*" headers
     c = Courriel(
         doctor_id=doctor.id, patient_id=patient_id, sens="envoye", genre=genre, reponse_a_id=reponse_a_id,
         empreinte_message=hashlib.sha256(msg["Message-ID"].encode()).hexdigest(), expediteur=mon_adresse,
@@ -444,9 +444,9 @@ def envoyer(db: Session, doctor: Doctor, *, destinataire: str, sujet: str, texte
 
 
 def repondre(db: Session, doctor: Doctor, original: Courriel, texte: str) -> Courriel:
-    """Envoie la réponse en texte du médecin (le commit est fait par l'appelant). Seulement à un e-mail REÇU,
-    non indésirable, d'un expéditeur VÉRIFIÉ, et toujours à son adresse « De : » : jamais à « Répondre à », que
-    l'expéditeur choisit (un faux « De : » ferait partir la réponse, et le dossier du patient, chez un inconnu)."""
+    """Sends the doctor's text reply (the caller commits). Only to a RECEIVED e-mail, not junk, from a VERIFIED sender,
+    and always to its "From:" address: never to "Reply-To", which the sender chooses (a fake "From:" would send the
+    reply, and the patient's record, to a stranger)."""
     if original.sens != "recu":
         raise ErreurApi(409, "serveur.courriel_pas_recu")
     if original.indesirable:
@@ -459,10 +459,10 @@ def repondre(db: Session, doctor: Doctor, original: Courriel, texte: str) -> Cou
                    sujet=sujet if sujet.lower().startswith("re:") else f"Re: {sujet}".strip())
 
 
-# ---------- Point d'entrée du fournisseur ----------
+# ---------- The provider's entry point ----------
 
 def signature_valide(corps: bytes, entete: str | None, secret: str, maintenant: float | None = None) -> bool:
-    """En-tête `t=<secondes>,v1=<hex>` : HMAC-SHA256(secret, « t. » + corps), reçu dans les 5 minutes."""
+    """Header `t=<seconds>,v1=<hex>`: HMAC-SHA256(secret, "t." + body), received within 5 minutes."""
     try:
         parties = dict(p.strip().split("=", 1) for p in (entete or "").split(","))
     except ValueError:
@@ -479,8 +479,8 @@ def signature_valide(corps: bytes, entete: str | None, secret: str, maintenant: 
 # ---------- Effacement ----------
 
 def purger(db: Session, maintenant: datetime | None = None) -> int:
-    """Efface les e-mails jamais rattachés à un patient et les pourriels, passé leur durée (le commit est fait par
-    l'appelant). Un e-mail rattaché reste avec le dossier du patient."""
+    """Erases e-mails never attached to a patient, and spam, once their period is over (the caller commits). An attached
+    e-mail stays with the patient's record."""
     s = get_settings()
     maintenant = maintenant or datetime.now(UTC)
     vieux = select(Courriel).where(
@@ -493,6 +493,6 @@ def purger(db: Session, maintenant: datetime | None = None) -> int:
         db.delete(c)
         n += 1
     if n:
-        db.flush()  # la session ne vide pas seule ses suppressions (autoflush éteint)
+        db.flush()  # the session does not flush its deletions on its own (autoflush off)
         log.info("%d e-mail(s) non rattaché(s) ou indésirable(s) effacé(s).", n)
     return n

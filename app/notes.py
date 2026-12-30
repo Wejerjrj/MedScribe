@@ -1,18 +1,17 @@
-"""Notes en direct pendant la consultation (étape 13.1d) : toutes les ~2 min 30, Claude relit la transcription faite
-au fil de l'eau (app/flux.py) et note les points importants (motif, symptômes, médicaments, allergies, examens,
-décisions), affichés au médecin pendant qu'il parle. Elles l'aident ; le compte-rendu, lui, est rédigé à la fin à
-partir de la transcription entière, comme avant.
+"""Live notes during the consultation (step 13.1d): every ~2 min 30 s, Claude rereads the transcript made as it goes
+(app/flux.py) and notes the important points (reason, symptoms, drugs, allergies, tests, decisions), shown to the doctor
+while they speak. They help; the report itself is written at the end from the whole transcript, as before.
 
-Rien d'inventé : chaque point porte une citation qui doit se retrouver mot pour mot dans la transcription, sinon il
-est jeté (même contrôle que les citations du compte-rendu, `llm._citation_trouvee`).
+Nothing invented: each point carries a quote that must be found word for word in the transcript, otherwise it is dropped (the
+same check as the report's quotes, `llm._citation_trouvee`).
 
-Coût (13.1a) : une seule requête à chaque fois, sans conversation à rejouer. La transcription y est découpée en blocs
-qui ne changent plus (ce qui était lu à chaque appel précédent, puis le nouveau texte) avec le cache sur le dernier :
-l'appel suivant relit tout ce passé en cache (0,1×). Ce qui change à chaque appel (langue du médecin, points déjà
-notés) vient APRÈS le cache, et les règles sont les mêmes pour tous les médecins.
+Cost (13.1a): a single request each time, with no conversation to replay. The transcript is split in it into blocks that no
+longer change (what was read at each previous call, then the new text) with the cache on the last one: the next call rereads
+all that past from the cache (0.1×). What changes at each call (the doctor's language, points already noted) comes AFTER the
+cache, and the rules are the same for every doctor.
 
-Un échec (API, refus, réponse coupée) ne touche jamais la transcription : les notes sont réessayées à l'intervalle
-suivant avec tout le texte. Modèle, effort et intervalle sont des réglages (`NOTES_MODEL`...).
+A failure (API, refusal, cut answer) never touches the transcript: the notes are tried again at the next interval with all
+the text. Model, effort and interval are settings (`NOTES_MODEL`...).
 """
 
 import json
@@ -31,12 +30,12 @@ from app.models import Consultation, utcnow
 log = logging.getLogger("medscribe.notes")
 
 CATEGORIES = ("motif", "symptome", "antecedent", "medicament", "allergie", "examen", "decision")
-TEXTE_MAX = 300  # caractères d'un point
-CITATION_MAX = 300  # une citation plus longue n'est pas « une courte phrase » : point jeté
-NOTES_MAX = 150  # points par consultation : au-delà, plus d'appel (coût borné) ; 1 h ≈ 22 appels (13.1f2c)
-MAX_TOKENS = 16000  # réflexion comprise (8 000 coupaient Haiku sur l'heure en hébreu, 13.1f3b) ; sans continu : ≤ ~21 000
+TEXTE_MAX = 300  # characters of a point
+CITATION_MAX = 300  # a longer quote is not "a short sentence": point dropped
+NOTES_MAX = 150  # points per consultation: beyond this, no more calls (bounded cost); 1 h ≈ 22 calls (13.1f2c)
+MAX_TOKENS = 16000  # thinking included (8,000 cut Haiku on the Hebrew hour, 13.1f3b); without streaming: ≤ ~21,000
 
-# IA simulée (démo, étape 13.1d2) : un point par paquet reçu, appuyé sur le texte que la démo donnera à la fin.
+# Simulated AI (demo, step 13.1d2): one point per chunk received, based on the text the demo will give at the end.
 NOTES_DEMO = (("motif", "serveur.note_demo_motif", "se plaint de maux de tête"),
               ("symptome", "serveur.note_demo_symptome", "maux de tête depuis deux jours"))
 
@@ -97,8 +96,8 @@ RULES
 
 
 def requete(morceaux: list[str], deja: list[dict], langue: str = LANGUE_DEFAUT, dossier: str = "") -> dict:
-    """Arguments de l'appel à Claude. `morceaux` = la transcription découpée aux fins des appels précédents (ces blocs
-    reviennent à l'identique à chaque appel : préfixe en cache), le dernier étant le texte nouveau."""
+    """Arguments of the call to Claude. `morceaux` = the transcript split at the ends of the previous calls (these blocks
+    come back identical at each call: cached prefix), the last one being the new text."""
     contenu = [{"type": "text", "text": m} for m in morceaux]
     contenu[0]["text"] = "TRANSCRIPTION OF THE CONSULTATION SO FAR:\n" + contenu[0]["text"]
     contenu[-1]["cache_control"] = llm.CACHE
@@ -118,7 +117,7 @@ def requete(morceaux: list[str], deja: list[dict], langue: str = LANGUE_DEFAUT, 
 
 
 def verifier(donnees, transcription: str, deja: list[dict]) -> list[dict]:
-    """Points renvoyés par Claude, gardés seulement si leur citation a vraiment été dite et s'ils sont nouveaux."""
+    """Points returned by Claude, kept only if their quote was really said and if they are new."""
     padded = f" {llm._norm(transcription)} "
     vus = {(n.get("categorie"), llm._norm(n.get("texte", ""))) for n in deja}
     gardes = []
@@ -133,15 +132,15 @@ def verifier(donnees, transcription: str, deja: list[dict]) -> list[dict]:
         if not cle[1] or cle in vus or len(citation) > CITATION_MAX:
             continue
         if not llm._citation_trouvee(llm._norm(citation), padded):
-            continue  # citation jamais dite : peut-être inventé, jamais montré au médecin
+            continue  # quote never said: maybe invented, never shown to the doctor
         vus.add(cle)
         gardes.append({"categorie": categorie, "texte": texte, "citation": citation})
     return gardes[:max(0, NOTES_MAX - len(deja))]
 
 
 def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFAUT) -> bool:
-    """Appelé par le worker après un tour de transcription, pendant l'enregistrement. True si Claude a été lu. Ne lève
-    jamais : un échec des notes ne doit rien coûter à la transcription."""
+    """Called by the worker after a transcription round, during recording. True if Claude was read. Never raises: a
+    failure of the notes must cost the transcript nothing."""
     s = get_settings()
     if not s.notes_direct or c is None:
         return False
@@ -150,7 +149,7 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
     if f is None or f.termine or len(f.notes or []) >= NOTES_MAX:
         return False
     if s.llm_backend == "stub":
-        return _notes_demo(db, f)  # démo : aucun appel à l'IA
+        return _notes_demo(db, f)  # demo: no call to the AI
     coupes = [k for k in f.notes_coupes or [] if 0 < k <= len(texte)]
     if not texte[coupes[-1] if coupes else 0:].strip():
         return False  # rien de nouveau depuis le dernier appel
@@ -158,7 +157,7 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
     if f.notes_le and (maintenant - en_utc(f.notes_le)).total_seconds() < s.notes_intervalle_s:
         return False
     try:
-        f.notes_le = maintenant  # même si l'appel échoue : on réessaie à l'intervalle suivant, pas à chaque paquet
+        f.notes_le = maintenant  # even if the call fails: we try again at the next interval, not at every chunk
         db.commit()
         bornes = [0, *coupes, len(texte)]
         morceaux = [texte[a:b] for a, b in pairwise(bornes)]
@@ -174,14 +173,14 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
         f.notes_coupes = [*coupes, len(texte)]
         db.commit()
         return True
-    except Exception as e:  # jamais le contenu dans le journal (données de santé)
+    except Exception as e:  # never the content in the log (health data)
         log.warning("Notes en direct non mises à jour : %s", type(e).__name__)
         db.rollback()
         return False
 
 
 def _notes_demo(db: Session, f) -> bool:
-    """Démo : le point suivant de `NOTES_DEMO`, dans la langue du médecin, vérifié comme un vrai."""
+    """Demo: the next point of `NOTES_DEMO`, in the doctor's language, checked like a real one."""
     deja = f.notes or []
     if len(deja) >= len(NOTES_DEMO):
         return False

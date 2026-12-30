@@ -1,18 +1,18 @@
-"""Réception des e-mails par Amazon SES (étape 16.5h).
-Étude : docs/mailbox_study.md ; mise en place chez AWS : docs/mailbox_ses.md.
+"""Receiving e-mails through Amazon SES (step 16.5h).
+Study: docs/mailbox_study.md; setup at AWS: docs/mailbox_ses.md.
 
-Le chemin d'un e-mail : SES le reçoit (MX du sous-domaine des médecins), contrôle l'expéditeur et les virus, le range dans
-un seau S3 puis PRÉVIENT MedScribe par une notification SNS signée par AWS. Ici :
-- `verifier_sns` : la notification est crue seulement si la signature est bonne avec le certificat d'AWS (téléchargé
-  seulement de `sns.<région>.amazonaws.com`, en HTTPS), si elle vient de NOTRE rubrique (une rubrique d'un autre client
-  d'AWS est signée aussi : sans ce contrôle, n'importe qui pourrait nous écrire) et si elle est récente ;
-- `lire_notification` : n'accepte que NOTRE seau et un nom d'objet sans surprise ; rien d'autre que ces deux noms et les
-  verdicts d'AWS n'est pris dans la notification ;
-- `lire_objet` / `effacer_objet` : l'e-mail est relu dans S3 (jamais cru d'après la notification), demande signée AWS v4
-  (`app/ses.py`), taille bornée ; effacé chez AWS dès qu'il est chez nous ;
-- `courriel_depuis_mime` : l'e-mail brut devient un `CourrielEntrant`, que `courriels.recevoir` contrôle comme pour tout
-  fournisseur (HTML jamais gardé, pièces jointes contrôlées sur leur contenu...).
-Aucun contenu d'e-mail dans les journaux ni dans les messages d'erreur (seulement une sorte d'erreur)."""
+The path of an e-mail: SES receives it (MX of the doctors' subdomain), checks the sender and viruses, stores it in an S3
+bucket then WARNS MedScribe with an SNS notification signed by AWS. Here:
+- `verifier_sns`: the notification is trusted only if the signature is good with AWS's certificate (downloaded only from
+  `sns.<region>.amazonaws.com`, over HTTPS), if it comes from OUR topic (a topic of another AWS customer is signed too:
+  without this check, anyone could write to us) and if it is recent;
+- `lire_notification`: accepts only OUR bucket and an object name without surprises; nothing but these two names and AWS's
+  verdicts is taken from the notification;
+- `lire_objet` / `effacer_objet`: the e-mail is re-read from S3 (never trusted from the notification), AWS v4 signed request
+  (`app/ses.py`), bounded size; erased at AWS as soon as it is with us;
+- `courriel_depuis_mime`: the raw e-mail becomes a `CourrielEntrant`, which `courriels.recevoir` checks as for any provider
+  (HTML never kept, attachments checked on their content...).
+No e-mail content in the logs or in error messages (only a kind of error)."""
 
 import base64
 import binascii
@@ -39,38 +39,38 @@ from app.courriels import CourrielEntrant, PieceEntrante, Verdicts
 
 log = logging.getLogger("medscribe.ses_reception")
 
-DELAI = 15  # secondes, pour chaque appel à AWS
-AGE_MAX_S = 2 * 24 * 3600  # une notification plus ancienne est refusée (AWS réessaie pendant quelques heures au plus)
+DELAI = 15  # seconds, for each call to AWS
+AGE_MAX_S = 2 * 24 * 3600  # an older notification is refused (AWS retries for a few hours at most)
 CHAMPS_SIGNES = {
     "Notification": ("Message", "MessageId", "Subject", "Timestamp", "TopicArn", "Type"),
     "SubscriptionConfirmation": ("Message", "MessageId", "SubscribeURL", "Timestamp", "Token", "TopicArn", "Type"),
     "UnsubscribeConfirmation": ("Message", "MessageId", "SubscribeURL", "Timestamp", "Token", "TopicArn", "Type"),
 }
-ALGORITHMES = {"1": hashes.SHA1, "2": hashes.SHA256}  # SHA-1 : l'ancienne version de SNS, encore la valeur par défaut
+ALGORITHMES = {"1": hashes.SHA1, "2": hashes.SHA256}  # SHA-1: the old version of SNS, still the default value
 CHEMIN_CERTIFICAT = re.compile(r"/[A-Za-z0-9_.-]{1,200}\.pem")
 CLE_OBJET = re.compile(r"[A-Za-z0-9_./=+-]{1,1024}")
 VERDICTS = ("PASS", "FAIL", "GRAY", "PROCESSING_FAILED")
-_certificats: dict[str, x509.Certificate] = {}  # adresse → certificat déjà vérifié (aide à rester sous 1 s par message)
+_certificats: dict[str, x509.Certificate] = {}  # address → certificate already checked (helps stay under 1 s per message)
 
 
 class SnsInvalide(Exception):
-    """Notification pas signée par AWS pour notre rubrique (ou illisible) : refusée, sans rien chercher."""
+    """Notification not signed by AWS for our topic (or unreadable): refused, without fetching anything."""
 
 
 class NotificationRefusee(ValueError):
-    """Notification signée mais qui ne parle pas de NOTRE seau ou d'un nom d'objet permis."""
+    """Signed notification that does not mention OUR bucket or an allowed object name."""
 
 
 class AwsIndisponible(Exception):
-    """S3 ou SNS injoignable ou en erreur : AWS doit réessayer plus tard (le message ne contient aucune donnée)."""
+    """S3 or SNS unreachable or in error: AWS must retry later (the message contains no data)."""
 
 
 class ObjetAbsent(Exception):
-    """L'e-mail n'est plus dans le seau (déjà traité puis effacé)."""
+    """The e-mail is no longer in the bucket (already handled then erased)."""
 
 
 class ObjetTropGros(Exception):
-    """L'e-mail dépasse `COURRIEL_MAX_MB` : refusé, jamais lu en entier."""
+    """The e-mail exceeds `COURRIEL_MAX_MB`: refused, never read whole."""
 
 
 @dataclass
@@ -84,15 +84,15 @@ class NotificationRecue:
     recu_le: datetime | None = None
 
 
-def _client() -> httpx.Client:  # remplacé dans les tests (faux AWS)
+def _client() -> httpx.Client:  # replaced in the tests (fake AWS)
     return httpx.Client(timeout=DELAI, follow_redirects=False)
 
 
 # ---------- Notification SNS : adresses et signature ----------
 
 def _adresse_sns(url: str, chemin: re.Pattern | None = None) -> bool:
-    """Vrai pour une adresse HTTPS de `sns.<région>.amazonaws.com` (sans identifiant ni port à part) ; `chemin` = forme
-    exigée du chemin. Rien d'autre n'est jamais téléchargé."""
+    """True for an HTTPS address of `sns.<region>.amazonaws.com` (without credentials or a separate port); `chemin` =
+    required shape of the path. Nothing else is ever downloaded."""
     try:
         morceaux = urlsplit(url)
         port = morceaux.port
@@ -129,7 +129,7 @@ def _certificat(url: str) -> x509.Certificate:
 
 
 def verifier_sns(message: dict) -> None:
-    """Lève SnsInvalide si `message` (le JSON reçu de SNS) n'est pas signé par AWS pour NOTRE rubrique, récemment."""
+    """Raises SnsInvalide if `message` (the JSON received from SNS) is not signed by AWS for OUR topic, recently."""
     champs = CHAMPS_SIGNES.get(message.get("Type"))
     algorithme = ALGORITHMES.get(message.get("SignatureVersion"))
     if champs is None or algorithme is None:
@@ -162,7 +162,7 @@ def verifier_sns(message: dict) -> None:
 
 
 def confirmer_abonnement(message: dict) -> None:
-    """Après `verifier_sns` : confirme l'abonnement de notre point d'entrée à notre rubrique (AWS le demande une fois)."""
+    """After `verifier_sns`: confirms the subscription of our entry point to our topic (AWS asks for it once)."""
     url = message.get("SubscribeURL")
     if not isinstance(url, str) or not _adresse_sns(url):
         raise SnsInvalide("adresse de confirmation")
@@ -175,7 +175,7 @@ def confirmer_abonnement(message: dict) -> None:
         raise AwsIndisponible(f"confirmation refusée (HTTP {r.status_code})")
 
 
-# ---------- Notification de SES : où est l'e-mail ----------
+# ---------- SES notification: where the e-mail is ----------
 
 def _verdict(recu: dict, nom: str) -> str:
     v = recu.get(nom)
@@ -184,8 +184,8 @@ def _verdict(recu: dict, nom: str) -> str:
 
 
 def lire_notification(texte: str) -> NotificationRecue | None:
-    """Le contenu (JSON) d'une notification SNS de SES. None si elle ne parle pas d'un e-mail reçu (ignorée) ;
-    NotificationRefusee si elle parle d'un autre seau ou d'un nom d'objet suspect."""
+    """The content (JSON) of an SNS notification from SES. None if it does not concern a received e-mail (ignored);
+    NotificationRefusee if it mentions another bucket or a suspicious object name."""
     try:
         contenu = json.loads(texte)
     except ValueError:
@@ -225,21 +225,21 @@ def lire_notification(texte: str) -> NotificationRecue | None:
 def _demande_s3(methode: str, cle: str):
     s = get_settings()
     url = f"https://{s.ses_seau}.s3.{s.ses_region}.amazonaws.com/{quote(cle, safe='/-_.~')}"
-    # S3 exige l'empreinte du contenu parmi les en-têtes signés (ici : une demande sans contenu).
+    # S3 requires the fingerprint of the content among the signed headers (here: a request without content).
     entetes = ses.signer(methode, url, {"x-amz-content-sha256": ses.VIDE}, b"", s.ses_access_key_id or "",
                          s.ses_secret_access_key or "", s.ses_region, "s3")
-    entetes.pop("host")  # httpx le met lui-même
+    entetes.pop("host")  # httpx sets it itself
     return url, entetes
 
 
 def lire_objet(cle: str) -> bytes:
-    """Contenu brut de l'e-mail dans le seau. ObjetAbsent, ObjetTropGros ou AwsIndisponible."""
+    """Raw content of the e-mail in the bucket. ObjetAbsent, ObjetTropGros or AwsIndisponible."""
     limite = get_settings().courriel_max_mb * 1024 * 1024
     url, entetes = _demande_s3("GET", cle)
     corps = bytearray()
     try:
         with _client() as client, client.stream("GET", url, headers=entetes) as r:
-            if r.status_code in (403, 404):  # sans droit de lister, S3 répond 403 pour un objet absent
+            if r.status_code in (403, 404):  # without the right to list, S3 answers 403 for a missing object
                 raise ObjetAbsent
             if r.status_code != 200:
                 raise AwsIndisponible(f"S3 a refusé la lecture (HTTP {r.status_code})")
@@ -255,8 +255,8 @@ def lire_objet(cle: str) -> bytes:
 
 
 def effacer_objet(cle: str) -> bool:
-    """Efface l'e-mail chez AWS. Ne lève jamais : l'e-mail est déjà chez nous, un échec est noté et sera rattrapé par la
-    prochaine notification du même message (doublon) ou par la règle d'expiration du seau (docs/mailbox_ses.md)."""
+    """Erases the e-mail at AWS. Never raises: the e-mail is already with us, a failure is logged and will be caught up by
+    the next notification of the same message (duplicate) or by the bucket's expiry rule (docs/mailbox_ses.md)."""
     url, entetes = _demande_s3("DELETE", cle)
     try:
         with _client() as client:
@@ -280,7 +280,7 @@ def _texte(partie: Message | None) -> str | None:
         return None
     try:
         return octets.decode(partie.get_content_charset() or "utf-8", "replace")
-    except LookupError:  # jeu de caractères inconnu : le texte reste lisible, au pire avec des « � »
+    except LookupError:  # unknown character set: the text stays readable, at worst with "�"
         return octets.decode("utf-8", "replace")
 
 
@@ -292,7 +292,7 @@ def _en_tete(message: Message, nom: str) -> str:
 
 
 def _adresse(message: Message, nom: str) -> tuple[str, str | None]:
-    """(adresse, nom affiché) du premier signataire d'un en-tête d'adresses ; ("", None) s'il n'y en a pas."""
+    """(address, display name) of the first entry of an address header; ("", None) if there is none."""
     try:
         valeur = message.get(nom)
         premiere = valeur.addresses[0] if valeur is not None and valeur.addresses else None
@@ -302,7 +302,7 @@ def _adresse(message: Message, nom: str) -> tuple[str, str | None]:
 
 
 def courriel_depuis_mime(notification: NotificationRecue, brut: bytes) -> CourrielEntrant | None:
-    """L'e-mail brut de S3 au format commun ; None s'il n'a aucun expéditeur lisible (ni « De : » ni source d'AWS)."""
+    """The raw e-mail from S3 in the common format; None if it has no readable sender (neither "From:" nor AWS source)."""
     try:
         message = message_from_bytes(brut, policy=policy.default)
     except Exception:
@@ -324,7 +324,7 @@ def courriel_depuis_mime(notification: NotificationRecue, brut: bytes) -> Courri
             continue
         nom_fichier = partie.get_filename()
         if partie.get_content_maintype() == "text" and not nom_fichier:
-            continue  # variante du texte, pas une pièce jointe
+            continue  # variant of the text, not an attachment
         octets = partie.get_payload(decode=True)
         if octets and len(pieces) < 100:
             pieces.append(PieceEntrante(nom=(nom_fichier or "")[:1000], type_mime=partie.get_content_type()[:200],

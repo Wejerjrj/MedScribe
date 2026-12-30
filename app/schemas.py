@@ -1,5 +1,5 @@
-"""Entrées et sorties de l'API (Pydantic) : tout ce qui entre est validé ici (longueurs, formats, téléphone,
-ת״ז, dates), tout ce qui sort y est décrit ; plus le contenu médical partagé par l'IA, l'API et les PDF."""
+"""API inputs and outputs (Pydantic): everything that comes in is validated here (lengths, formats, phone, ת״ז, dates),
+everything that goes out is described here; plus the medical content shared by the AI, the API and the PDFs."""
 
 import re
 from datetime import date, datetime
@@ -14,19 +14,19 @@ from app.i18n import t
 from app.langues import LANGUE_DEFAUT, LANGUES
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
-# Adresse d'un patient (16.5b) : plus stricte, car des e-mails partiront vers elle (16.5e) : caractères permis par la
-# norme dans la partie avant @, domaine en lettres / chiffres / tirets, sans espace ni retour à la ligne (en-tête forgé).
+# A patient's address (16.5b): stricter, because e-mails will go to it (16.5e): characters allowed by the standard in the
+# part before @, domain in letters / digits / hyphens, without space or line break (forged header).
 EMAIL_PATIENT_RE = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+"
                               r"[A-Za-z]{2,24}")
-# Transcription d'une consultation : 1 h de parole = 45 000 à 95 000 caractères selon la langue et le débit (13.1e).
+# Transcript of a consultation: 1 h of speech = 45,000 to 95,000 characters depending on the language and the pace (13.1e).
 TRANSCRIPTION_MAX = 120_000
 
-# Pays du numéro de téléphone (code ISO à 2 lettres, étape 11.5) : sert à lire le numéro saisi, n'est pas enregistré.
+# Country of the phone number (2-letter ISO code, step 11.5): used to read the typed number, not saved.
 PAYS_TELEPHONE = Field(default=None, pattern=r"^[A-Za-z]{2}$", exclude=True)
 
 
 def telephone_international(saisie: str | None, pays: str | None) -> str | None:
-    """Numéro saisi + pays → format international (+33612345678), ou erreur de validation lisible par le médecin."""
+    """Number typed + country → international format (+33612345678), or a validation error the doctor can read."""
     try:
         return telephones.normaliser(saisie, pays)
     except telephones.TelephoneInvalide as e:
@@ -34,21 +34,22 @@ def telephone_international(saisie: str | None, pays: str | None) -> str | None:
 
 
 def sans_blanc(v):
-    """Texte saisi : espaces retirés autour ; vide = non renseigné (None)."""
+    """Typed text: spaces removed around it; empty = not filled in (None)."""
     return (v.strip() or None) if isinstance(v, str) else v
 
 
 class _InfosTelephone(BaseModel):
-    """Sortie qui porte un `telephone` (médecin, patient) : le numéro décrit pour l'écran."""
+    """Output that carries a `telephone` (doctor, patient): the number described for the screen."""
 
     @computed_field
     @property
     def telephone_infos(self) -> dict[str, str] | None:
-        """Pays, indicatif, forme nationale et lisible du numéro (None : ancien numéro sans indicatif, à vérifier)."""
+        """Country, country code, national and readable form of the number (None: old number without a country code, to
+        check)."""
         return telephones.decrire(self.telephone)
 
 
-# ---------- Contenu médical (partagé entre LLM, API et PDF) ----------
+# ---------- Medical content (shared by the LLM, the API and the PDFs) ----------
 class Medicament(BaseModel):
     nom: str = Field(max_length=200)
     posologie: str = Field(max_length=500)
@@ -72,13 +73,13 @@ class CompteRendu(BaseModel):
 
 
 class CompteRenduOut(CompteRendu):
-    # Ancien champ « antécédents » des comptes-rendus d'avant l'étape 7.2 : conservé tel qu'il a été validé
-    # (affichage, PDF), jamais rempli pour une nouvelle consultation.
+    # Old "history" field of the reports from before step 7.2: kept as it was validated (display, PDF), never filled in for a
+    # new consultation.
     historique_medical: str | None = Field(default=None, max_length=4000)
 
     def a_enregistrer(self) -> dict:
-        """Le compte-rendu tel qu'il est gardé : sans champ « antécédents » vide, mais avec les mesures vides (null)
-        comme les écrit l'IA (13.1f2b), pour que « rien n'a changé » se voie (12.5)."""
+        """The report as it is kept: without an empty "history" field, but with the empty measurements (null) as the AI
+        writes them (13.1f2b), so that "nothing changed" can be seen (12.5)."""
         return self.model_dump(exclude={"historique_medical"} if self.historique_medical is None else None)
 
 
@@ -88,44 +89,44 @@ class Ordonnance(BaseModel):
     recommandations_generales: str = Field(max_length=4000)
 
 
-# ---------- Schéma imposé au LLM (structured output, aucun défaut) ----------
+# ---------- Schema imposed on the LLM (structured output, no defaults) ----------
 class Extrait(BaseModel):
     champ: str  # "motif", "diagnostic", "medicament:<nom>", "examen:<nom>"
-    citation: str  # phrase COPIÉE MOT POUR MOT depuis la transcription
+    citation: str  # sentence COPIED WORD FOR WORD from the transcript
 
 
 class Extraction(BaseModel):
-    _model_used: str = PrivateAttr(default="")  # renseigné par llm.py ; non envoyé à l'IA
-    _usage: dict = PrivateAttr(default_factory=dict)  # tokens consommés (renseigné par llm.py), pour mesurer le coût
+    _model_used: str = PrivateAttr(default="")  # filled in by llm.py; not sent to the AI
+    _usage: dict = PrivateAttr(default_factory=dict)  # tokens used (filled in by llm.py), to measure the cost
     transcription: str
     compte_rendu: CompteRendu
     ordonnance: Ordonnance
     extraits: list[Extrait]
-    langue_source: str | None = None  # langue parlée pendant la consultation (code ISO 639-1), étape 11.9
+    langue_source: str | None = None  # language spoken during the consultation (ISO 639-1 code), step 11.9
 
 
 # ---------- API ----------
 class ProfilIn(BaseModel):
-    """Informations professionnelles du médecin : en-tête des PDF, documents rédigés par Jarvis (« Je soussigné(e)... »,
-    « Fait à ... »). Demandées à l'inscription, modifiables dans « Mon compte »."""
+    """The doctor's professional information: header of the PDFs, documents written by Jarvis ("I, the undersigned...",
+    "Done in ..."). Asked for at sign-up, editable in "My account"."""
     full_name: str = Field(min_length=2, max_length=120)
     specialty: str = Field(default="Médecine générale", min_length=2, max_length=80)
-    # Licence du ministère de la Santé (מ.ר., étape 12.9), « 12345 » ou « 1-12345 » : seul identifiant du médecin
-    # depuis 13.5b (RPPS et n° Assurance Maladie français retirés ; envoyés par un ancien écran, ils sont ignorés).
+    # Ministry of Health licence (מ.ר., step 12.9), "12345" or "1-12345": the doctor's only identifier since 13.5b (French
+    # RPPS and health insurance numbers removed; sent by an old screen, they are ignored).
     numero_licence: str | None = Field(default=None, max_length=10)
     adresse_cabinet: str = Field(min_length=3, max_length=300)
-    code_postal: str = Field(max_length=20)  # מיקוד : 7 chiffres (vérifié ci-dessous, message lisible)
+    code_postal: str = Field(max_length=20)  # מיקוד: 7 digits (checked below, readable message)
     ville: str = Field(min_length=1, max_length=100)
     telephone: str = Field(max_length=40)
     telephone_pays: str | None = PAYS_TELEPHONE
-    # Plus de pays du cabinet à choisir (13.5b : produit vendu en Israël seulement ; un « pays » envoyé est ignoré).
+    # No more practice country to choose (13.5b: product sold in Israel only; a "pays" sent is ignored).
 
     @field_validator("full_name", "specialty", "numero_licence", "adresse_cabinet", "code_postal", "ville",
                      "telephone", mode="before")
     @classmethod
     def _sans_espaces_autour(cls, v):
-        """Espaces retirés champ par champ (pas via la config du modèle : RegisterIn en hérite, et le mot de passe ne
-        doit jamais être modifié). Champ vide = non renseigné (refusé s'il est obligatoire)."""
+        """Spaces removed field by field (not through the model config: RegisterIn inherits from it, and the password must
+        never be changed). Empty field = not filled in (refused if it is required)."""
         return sans_blanc(v)
 
     @field_validator("numero_licence")
@@ -144,19 +145,19 @@ class ProfilIn(BaseModel):
 
     @model_validator(mode="after")
     def _telephone(self):
-        # Numéro sans pays choisi : lu en Israël.
+        # Number without a chosen country: read as Israeli.
         self.telephone = telephone_international(self.telephone, self.telephone_pays or "IL")
         return self
 
 
 class ReglagesIn(BaseModel):
-    """Page « Réglages » : apparence (étape 11.6) et langue (étape 11.7) de l'application, retenues sur le compte du
-    médecin. Un réglage à la fois suffit ; les autres ne changent pas."""
+    """"Settings" page: appearance (step 11.6) and language (step 11.7) of the application, kept on the doctor's account.
+    One setting at a time is enough; the others do not change."""
     theme: Literal["auto", "clair", "sombre"] | None = None
     langue: Literal[LANGUES] | None = None
-    rappels_actifs: bool | None = None  # rappels SMS 24 h avant les rendez-vous (étape 11.12)
+    rappels_actifs: bool | None = None  # text message reminders 24 h before appointments (step 11.12)
     fuseau: str | None = Field(default=None, max_length=64)  # fuseau du cabinet (« Asia/Jerusalem »)
-    couleur: int | None = Field(default=None, ge=0, le=359)  # teinte du site, en degrés (étape 12.12c)
+    couleur: int | None = Field(default=None, ge=0, le=359)  # site hue, in degrees (step 12.12c)
 
     @field_validator("fuseau")
     @classmethod
@@ -177,7 +178,7 @@ class ReglagesIn(BaseModel):
 class RegisterIn(ProfilIn):
     email: str = Field(pattern=EMAIL_RE, max_length=255)
     password: str = Field(min_length=10, max_length=128)
-    # Celle de l'écran d'inscription (étape 11.7) ; absente : l'hébreu.
+    # That of the sign-up screen (step 11.7); missing: Hebrew.
     langue: Literal[LANGUES] | None = None
 
 
@@ -187,36 +188,36 @@ class DoctorOut(_InfosTelephone):
     email: str
     full_name: str
     specialty: str
-    numero_licence: str | None = None  # étape 12.9
+    numero_licence: str | None = None  # step 12.9
     adresse_cabinet: str | None = None
     code_postal: str | None = None
     ville: str | None = None
     telephone: str | None = None
     totp_enabled: bool = False
-    double_auth_requise: bool = False  # 14.3e2 : exigée et pas encore activée → l'écran d'activation seul
-    a_photo: bool = False  # la photo elle-même : GET /api/auth/photo
-    a_signature: bool = False  # étape 12.7 ; l'image elle-même : GET /api/auth/signature
-    theme: str = "auto"  # Réglages (étape 11.6)
-    langue: str = LANGUE_DEFAUT  # Réglages (étape 11.7)
-    rappels_actifs: bool = True  # Réglages (étape 11.12)
+    double_auth_requise: bool = False  # 14.3e2: required and not on yet → the activation screen only
+    a_photo: bool = False  # the photo itself: GET /api/auth/photo
+    a_signature: bool = False  # step 12.7; the image itself: GET /api/auth/signature
+    theme: str = "auto"  # Settings (step 11.6)
+    langue: str = LANGUE_DEFAUT  # Settings (step 11.7)
+    rappels_actifs: bool = True  # Settings (step 11.12)
     fuseau: str = "Asia/Jerusalem"
-    couleur: int | None = None  # Réglages (étape 12.12c) ; vide = couleur d'origine
+    couleur: int | None = None  # Settings (step 12.12c); empty = original colour
 
     @computed_field
     @property
     def palette(self) -> dict[str, dict[str, str]] | None:
-        """Couleurs du site pour la teinte choisie (clair et sombre), posées par l'interface dès la connexion."""
+        """Site colours for the chosen hue (light and dark), set by the interface right at login."""
         return None if self.couleur is None else couleurs.palette(self.couleur)
 
     @computed_field
     @property
     def profil_complet(self) -> bool:
-        """Faux pour les comptes créés avant l'étape 7.4 : l'interface demande de compléter le profil."""
+        """False for accounts created before step 7.4: the interface asks them to complete the profile."""
         return all((self.adresse_cabinet, self.code_postal, self.ville, self.telephone))
 
 
 class TotpSetupOut(BaseModel):
-    secret: str  # à saisir à la main si le QR code ne peut pas être scanné
+    secret: str  # to type by hand if the QR code cannot be scanned
     otpauth_uri: str
     qr_code: str  # image SVG « data: »
 
@@ -226,7 +227,7 @@ class TotpCodeIn(BaseModel):
 
 
 class FermetureIn(BaseModel):
-    """Fermer son compte (18.7h) : le mot de passe, et un code de double authentification s'il est activé."""
+    """Closing one's account (18.7h): the password, and a two-factor code if it is on."""
     password: str = Field(min_length=1, max_length=128)
     code: str | None = Field(default=None, max_length=20)
 
@@ -236,12 +237,12 @@ class TotpDisableIn(TotpCodeIn):
 
 
 class RecoveryCodesOut(BaseModel):
-    recovery_codes: list[str]  # affichés UNE seule fois : seules leurs empreintes sont conservées
-    access_token: str  # les autres sessions sont révoquées ; celle-ci continue avec ce nouveau jeton
+    recovery_codes: list[str]  # shown ONCE only: only their fingerprints are kept
+    access_token: str  # the other sessions are revoked; this one continues with this new token
 
 
 class PreferencesIO(BaseModel):
-    """Préférences de rédaction du médecin (style des comptes-rendus et des courriers de Jarvis). Stockées chiffrées."""
+    """The doctor's writing preferences (style of the reports and of Jarvis's letters). Stored encrypted."""
     preferences: str = Field(default="", max_length=2000)
 
 
@@ -260,15 +261,15 @@ class PasswordChangeIn(BaseModel):
 
 
 class PhotoOut(BaseModel):
-    photo: str  # « data:image/jpeg;base64,... » : affichable directement (la CSP autorise les images data:)
+    photo: str  # "data:image/jpeg;base64,...": can be shown directly (the CSP allows data: images)
 
 
 class SignatureOut(BaseModel):
-    signature: str  # « data:image/png;base64,... » (étape 12.7)
+    signature: str  # "data:image/png;base64,..." (step 12.7)
 
 
 class CleAudioOut(BaseModel):
-    cle: str  # 32 octets en base64 : clé AES-GCM de l'audio gardé sur le poste (étape 14.3b2)
+    cle: str  # 32 bytes in base64: AES-GCM key of the audio kept on the computer (step 14.3b2)
 
 
 class TokenOut(BaseModel):
@@ -277,8 +278,8 @@ class TokenOut(BaseModel):
 
 
 def tz_valide(numero: str) -> bool:
-    """Carte d'identité israélienne (ת״ז) : 9 chiffres (zéros de tête souvent omis), le dernier est un chiffre de
-    contrôle : chiffres multipliés tour à tour par 1 et 2, chiffres des produits additionnés, total multiple de 10."""
+    """Israeli identity card (ת״ז): 9 digits (leading zeros often left out), the last one is a check digit: digits
+    multiplied in turn by 1 and 2, digits of the products added up, total a multiple of 10."""
     if not re.fullmatch(r"\d{1,9}", numero) or not int(numero):
         return False
     total = sum(sum(divmod(int(c) * (1 + i % 2), 10)) for i, c in enumerate(numero.zfill(9)))
@@ -289,15 +290,15 @@ CAISSES_MALADIE = ("clalit", "maccabi", "meuhedet", "leumit")  # les 4 קופו�
 
 
 class PatientIn(BaseModel):
-    """Dossier patient PERMANENT (étape 7.2) : identité et informations médicales durables. La consultation, elle,
-    ne garde que ce qui concerne le jour même."""
+    """PERMANENT patient record (step 7.2): identity and lasting medical information. The consultation, for its part,
+    keeps only what concerns that day."""
     nom: str = Field(min_length=1, max_length=100)
     prenom: str = Field(min_length=1, max_length=100)
     date_naissance: date | None = None
     sexe: Literal["F", "M"] | None = None
-    numero_identite: str | None = None  # ת״ז (12.9) : espaces et tirets acceptés, complété à 9 chiffres, vérifié
+    numero_identite: str | None = None  # ת״ז (12.9): spaces and hyphens accepted, padded to 9 digits, checked
     caisse_maladie: Literal[CAISSES_MALADIE] | None = None
-    telephone: str | None = Field(default=None, max_length=40)  # enregistré au format international (11.5)
+    telephone: str | None = Field(default=None, max_length=40)  # saved in international format (11.5)
     telephone_pays: str | None = PAYS_TELEPHONE
     adresse: str | None = Field(default=None, max_length=300)
     allergies: str | None = Field(default=None, max_length=4000)
@@ -307,10 +308,10 @@ class PatientIn(BaseModel):
     taille_cm: float | None = Field(default=None, ge=20, le=260)
     groupe_sanguin: Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] | None = None
     medecin_traitant: str | None = Field(default=None, max_length=200)
-    # Messages au patient (étape 11.11) : accord recueilli auprès de lui ; langue de ses messages (vide = la mienne).
+    # Messages to the patient (step 11.11): consent collected from them; language of their messages (empty = mine).
     sms_accepte: bool = False
     langue_messages: Literal[LANGUES] | None = None
-    # Adresse e-mail et accord du patient pour les e-mails (16.5b), même règle que les SMS.
+    # E-mail address and the patient's consent to e-mails (16.5b), same rule as text messages.
     email: str | None = Field(default=None, max_length=254)
     email_accepte: bool = False
 
@@ -325,7 +326,7 @@ class PatientIn(BaseModel):
     @field_validator("date_naissance")
     @classmethod
     def _naissance_plausible(cls, v):
-        # « Aujourd'hui » en Israël, pas sur l'horloge du serveur (UTC) : un bébé né après minuit n'est pas dans le futur.
+        # "Today" in Israel, not on the server's clock (UTC): a baby born after midnight is not in the future.
         if v is not None and not date(1900, 1, 1) <= v <= datetime.now(FUSEAU).date():
             raise ValueError(t("serveur.naissance_invalide"))
         return v
@@ -343,10 +344,10 @@ class PatientIn(BaseModel):
     @field_validator("caisse_maladie", mode="before")
     @classmethod
     def _caisse_vide(cls, v):
-        return v or None  # « » du formulaire = non renseignée
+        return v or None  # "" from the form = not filled in
 
-    # À la saisie seulement : PatientOut hérite de ce modèle, et un ancien numéro sans indicatif (avant 11.5) doit
-    # rester lisible (signalé à vérifier), pas faire échouer l'ouverture du dossier.
+    # On input only: PatientOut inherits from this model, and an old number without a country code (before 11.5) must stay
+    # readable (flagged to check), not make the opening of the record fail.
     verifier_telephone: ClassVar[bool] = True
 
     @model_validator(mode="after")
@@ -357,8 +358,8 @@ class PatientIn(BaseModel):
 
 
 class PatientResume(BaseModel):
-    """Ligne du menu des patients : uniquement ce qui est affiché (minimisation des données). Le dossier
-    complet (allergies, ת״ז...) n'est envoyé qu'à l'ouverture de la fiche."""
+    """Row of the patient menu: only what is shown (data minimisation). The full record (allergies, ת״ז...) is sent only
+    when the file is opened."""
     model_config = ConfigDict(from_attributes=True)
     id: int
     nom: str
@@ -367,13 +368,13 @@ class PatientResume(BaseModel):
     sexe: str | None
 
 
-# Champs du dossier modifiables un par un (Jarvis, confirmation dans le chat) : pas l'identité (nom, prénom, ת״ז...).
+# Record fields editable one by one (Jarvis, confirmation in the chat): not the identity (last name, first name, ת״ז...).
 CHAMPS_DOSSIER = ("allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm", "groupe_sanguin",
                   "medecin_traitant", "telephone", "adresse")
 
 
 class DossierChampIn(BaseModel):
-    """Un champ du dossier, après confirmation du médecin (validé avec les règles de PatientIn)."""
+    """A record field, after the doctor's confirmation (validated with the rules of PatientIn)."""
     champ: Literal[CHAMPS_DOSSIER]
     valeur: str | float | None = None
 
@@ -383,9 +384,9 @@ class PatientOut(PatientIn, _InfosTelephone):
     verifier_telephone: ClassVar[bool] = False
     id: int
     created_at: datetime
-    sms_accepte_le: datetime | None = None  # date de l'accord du patient (étape 11.11)
-    email_accepte_le: datetime | None = None  # date de l'accord du patient pour les e-mails (16.5b)
-    a_photo: bool = False  # photo sur la fiche (17.3e) ; l'image elle-même : GET /patients/{id}/photo
+    sms_accepte_le: datetime | None = None  # date of the patient's consent (step 11.11)
+    email_accepte_le: datetime | None = None  # date of the patient's consent to e-mails (16.5b)
+    a_photo: bool = False  # photo on the file (17.3e); the image itself: GET /patients/{id}/photo
 
 
 class ConsultationSummary(BaseModel):
@@ -394,8 +395,8 @@ class ConsultationSummary(BaseModel):
     status: str
     source: str
     motif: str
-    en_direct: bool = False  # écoute en direct pas terminée, en cours ou coupée (13.1c) : « Reprendre »
-    a_relancer: bool = False  # écoute en direct dont la rédaction a échoué, audio gardé (13.1c2) : « Relancer »
+    en_direct: bool = False  # live listening not finished, in progress or cut (13.1c): "Resume"
+    a_relancer: bool = False  # live listening whose writing failed, audio kept (13.1c2): "Retry"
 
 
 class PatientDetail(PatientOut):
@@ -403,7 +404,7 @@ class PatientDetail(PatientOut):
 
 
 class SuppressionOut(BaseModel):
-    """« archive » : conservé (dossier médical) et restaurable ; « supprime » : effacé définitivement."""
+    """"archive": kept (medical record) and restorable; "supprime": erased for good."""
     resultat: Literal["archive", "supprime"]
 
 
@@ -413,7 +414,7 @@ class PatientArchive(BaseModel):
     prenom: str
     date_naissance: date | None
     archived_at: datetime
-    consultations: int  # consultations validées ou brouillons conservés dans son dossier
+    consultations: int  # validated consultations or drafts kept in their record
 
 
 class ConsultationArchive(BaseModel):
@@ -432,50 +433,50 @@ class ArchivesOut(BaseModel):
 
 class TextIn(BaseModel):
     transcription: str = Field(min_length=10, max_length=TRANSCRIPTION_MAX)
-    consentement: str = Field(max_length=210)  # nom complet écrit par le patient (vérifié : routers/consultations.py)
+    consentement: str = Field(max_length=210)  # full name written by the patient (checked: routers/consultations.py)
 
 
 class ConsentementIn(BaseModel):
-    """Nom complet écrit par le patient au démarrage de l'enregistrement (étape 11.4)."""
+    """Full name written by the patient at the start of the recording (step 11.4)."""
     consentement: str = Field(max_length=210)
 
 
 class DirectIn(BaseModel):
-    """Démarrage d'une consultation écoutée en direct (étape 13.1b) : nom écrit par le patient et PDF de consentement
-    recueilli au clic « Démarrer »."""
+    """Start of a consultation with live listening (step 13.1b): name written by the patient and consent PDF collected on
+    the "Start" click."""
     consentement: str = Field(max_length=210)
     consentement_id: int | None = None
 
 
 class DirectFinIn(BaseModel):
-    """« Terminer » : combien de paquets le navigateur a envoyés pour son dernier enregistreur (étape 13.1b2)."""
+    """"Finish": how many chunks the browser sent for its last recorder (step 13.1b2)."""
     segment: int = Field(ge=0)
-    paquets: int = Field(ge=0, le=400)  # = flux.PAQUET_MAX (non importé : app.flux dépend de ce module via llm)
+    paquets: int = Field(ge=0, le=400)  # = flux.PAQUET_MAX (not imported: app.flux depends on this module through llm)
 
 
 class NoteDirect(BaseModel):
-    """Point important noté par l'IA pendant la consultation (étape 13.1d), appuyé sur une citation retrouvée."""
+    """Important point noted by the AI during the consultation (step 13.1d), backed by a quote that was found."""
     categorie: str
-    texte: str  # dans la langue du médecin
-    citation: str  # mot pour mot, dans la langue parlée
+    texte: str  # in the doctor's language
+    citation: str  # word for word, in the language spoken
 
 
 class DirectEtat(BaseModel):
-    """Écoute en direct pas encore rédigée (étape 13.1c) : de quoi reprendre au bon endroit après une coupure."""
-    ouvert: bool  # enregistrement pas terminé : « Reprendre » ou « Terminer » ; fermé et en erreur : « Relancer »
-    segment: int  # numéro du prochain enregistreur
-    secondes: int  # audio déjà reçu (limite d'1 h)
-    notes: list[NoteDirect] = []  # notes en direct (13.1d), dans l'ordre où elles ont été prises
+    """Live listening not written up yet (step 13.1c): enough to resume at the right place after a cut."""
+    ouvert: bool  # recording not finished: "Resume" or "Finish"; closed and in error: "Retry"
+    segment: int  # number of the next recorder
+    secondes: int  # audio already received (1 h limit)
+    notes: list[NoteDirect] = []  # live notes (13.1d), in the order they were taken
 
 
 class PaquetOut(BaseModel):
-    recu: bool  # False : paquet déjà reçu (renvoi du navigateur), ignoré
-    notes: list[NoteDirect] = []  # notes en direct à jour (13.1d) : le navigateur n'a rien d'autre à demander
+    recu: bool  # False: chunk already received (sent again by the browser), ignored
+    notes: list[NoteDirect] = []  # live notes up to date (13.1d): the browser has nothing else to ask for
 
 
 class ComplementIn(BaseModel):
-    """Information apprise après la consultation (résultat d'examen, appel du patient...), ajoutée sans réécrire le
-    compte-rendu validé."""
+    """Information learned after the consultation (test result, patient's call...), added without rewriting the validated
+    report."""
     model_config = ConfigDict(str_strip_whitespace=True)
     texte: str = Field(min_length=1, max_length=4000)
 
@@ -486,7 +487,7 @@ class Complement(BaseModel):
 
 
 class VersionConsultation(BaseModel):
-    """Version remplacée d'une consultation validée (étape 12.5) : gardée telle quelle, jamais modifiée."""
+    """Replaced version of a validated consultation (step 12.5): kept as it is, never changed."""
     remplacee_le: datetime
     raison: str | None = None
     compte_rendu: CompteRenduOut
@@ -513,44 +514,44 @@ class ConsultationOut(BaseModel):
     ordonnance: Ordonnance
     warnings: list[str] = Field(default_factory=list)
     complements: list[Complement] = Field(default_factory=list)
-    consentement_id: int | None = None  # PDF de consentement (étape 11.4) : GET /api/fichiers/{id}
-    langue_source: str | None = None  # langue parlée pendant la consultation (étape 11.9)
-    # Réponse de la validation seulement (13.1f2b) : poids / taille du dossier remplacés par ceux mesurés ce jour.
+    consentement_id: int | None = None  # consent PDF (step 11.4): GET /api/fichiers/{id}
+    langue_source: str | None = None  # language spoken during the consultation (step 11.9)
+    # Answer of the validation only (13.1f2b): weight / height of the record replaced by those measured that day.
     dossier_mis_a_jour: list[MesureChangee] = Field(default_factory=list)
     model: str
     prompt_version: str
 
-    modifiee_le: datetime | None = None  # dernière correction après validation (étape 12.5)
-    versions: list[VersionConsultation] = Field(default_factory=list)  # versions remplacées, la plus ancienne d'abord
-    direct: DirectEtat | None = None  # écoute en direct pas encore rédigée (étape 13.1c)
+    modifiee_le: datetime | None = None  # last correction after validation (step 12.5)
+    versions: list[VersionConsultation] = Field(default_factory=list)  # replaced versions, the oldest first
+    direct: DirectEtat | None = None  # live listening not written up yet (step 13.1c)
 
     @field_validator("warnings", "complements", "versions", mode="before")
     @classmethod
     def _none_to_empty(cls, v):
-        """Colonnes nullables en base : None doit devenir [] (sinon erreur 500 à la sérialisation)."""
+        """Nullable columns in the database: None must become [] (otherwise a 500 error on serialisation)."""
         return [] if v is None else v
 
 
 class ConsultationUpdate(BaseModel):
-    compte_rendu: CompteRenduOut  # un ancien brouillon garde son champ « antécédents »
+    compte_rendu: CompteRenduOut  # an old draft keeps its "history" field
     ordonnance: Ordonnance
-    # Notes écrites par le médecin d'une consultation SANS enregistrement (étape 12.4) ; refusées pour une consultation
-    # enregistrée, dont la transcription est ce qui a été dit.
+    # Notes written by the doctor for a consultation WITHOUT recording (step 12.4); refused for a recorded consultation,
+    # whose transcript is what was said.
     transcription: str | None = Field(default=None, max_length=TRANSCRIPTION_MAX)
 
 
 class ModificationIn(BaseModel):
-    """Correction d'une consultation VALIDÉE (étape 12.5) : la version actuelle part dans l'historique."""
+    """Correction of a VALIDATED consultation (step 12.5): the current version goes into the history."""
     compte_rendu: CompteRenduOut
     ordonnance: Ordonnance
-    transcription: str | None = Field(default=None, max_length=TRANSCRIPTION_MAX)  # None = inchangée
-    raison: str | None = Field(default=None, max_length=300)  # « l'IA a mal entendu le médicament »
+    transcription: str | None = Field(default=None, max_length=TRANSCRIPTION_MAX)  # None = unchanged
+    raison: str | None = Field(default=None, max_length=300)  # "the AI misheard the drug"
 
 
 # ---------- Agenda (phase 9) ----------
 class RdvIn(BaseModel):
-    """Un rendez-vous : un patient du cabinet OU une personne sans dossier (nom libre), jamais les deux.
-    Une heure sans fuseau (envoyée par le navigateur) est une heure de Paris."""
+    """An appointment: a patient of the practice OR a person without a record (free name), never both.
+    A time without a time zone (sent by the browser) is an Israel time."""
     debut: datetime
     duree_minutes: int = Field(default=20, ge=5, le=480)
     patient_id: int | None = None
@@ -571,23 +572,23 @@ class RdvIn(BaseModel):
 
 class RdvOut(BaseModel):
     id: int
-    debut: datetime  # dans le fuseau du médecin, avec le décalage (+02:00 / +03:00 en Israël)
+    debut: datetime  # in the doctor's time zone, with the offset (+02:00 / +03:00 in Israel)
     fin: datetime
     duree_minutes: int
     patient_id: int | None
-    patient: str  # « Jean DUPONT » ou le nom libre
+    patient: str  # "Jean DUPONT" or the free name
     motif: str | None
-    # Pris par le patient sur la page publique (16.7c) : ses coordonnées, pour le joindre ou lui créer un dossier.
+    # Booked by the patient on the public page (16.7c): their contact details, to reach them or create a record for them.
     en_ligne: bool = False
     contact_telephone: str | None = None  # forme lisible (« +972 54-412-3456 »)
     contact_telephone_e164: str | None = None
-    contact_telephone_infos: dict | None = None  # pour pré-remplir le dossier (même forme que PatientOut)
+    contact_telephone_infos: dict | None = None  # to pre-fill the record (same shape as PatientOut)
     contact_email: str | None = None
-    nouveau: bool = False  # en ligne et pas encore vu par le médecin (19.5)
+    nouveau: bool = False  # online and not seen by the doctor yet (19.5)
 
 
 class ExportOut(BaseModel):
-    """Export du cabinet (19.7) : où il en est ; `expire_le` = fin du téléchargement possible (pret)."""
+    """Practice export (19.7): how far it has got; `expire_le` = end of the possible download (pret)."""
     id: int
     statut: Literal["en_cours", "pret", "erreur", "expire"]
     fait: int
@@ -597,13 +598,13 @@ class ExportOut(BaseModel):
 
 
 class ProchainsOut(BaseModel):
-    """Accueil : les rendez-vous restants aujourd'hui, sinon ceux du prochain jour qui en a."""
+    """Home: the appointments left today, otherwise those of the next day that has some."""
     jour: date | None
     libelle: str | None  # « Aujourd'hui », « Demain », « Lundi 19 octobre »
     rendez_vous: list[RdvOut]
 
 
-# ---------- Tâches (étape 10.9) ----------
+# ---------- Tasks (step 10.9) ----------
 class TacheIn(BaseModel):
     texte: str = Field(min_length=1, max_length=300)
     echeance: date
@@ -620,28 +621,28 @@ class TacheFaiteIn(BaseModel):
 
 
 class FichierOut(BaseModel):
-    """Fichier du dossier patient, sans son contenu (téléchargé à part : GET /api/fichiers/{id})."""
+    """File of the patient record, without its content (downloaded separately: GET /api/fichiers/{id})."""
     model_config = ConfigDict(from_attributes=True)
     id: int
     categorie: str  # « consentement » | « document »
-    consultation_id: int | None  # consultation concernée (PDF de consentement)
+    consultation_id: int | None  # consultation concerned (consent PDF)
     nom: str
     taille: int  # octets
     created_at: datetime
 
 
-# ---------- Documents médicaux reçus (étape 11.10) ----------
+# ---------- Received medical documents (step 11.10) ----------
 TYPES_DOCUMENT = ("biologie", "imagerie", "courrier", "autre")
 RESULTATS_MAX = 200  # valeurs par document (un bilan complet en compte rarement plus de 60)
 
 
 class ResultatDocument(BaseModel):
     """Une valeur mesurée, recopiée telle qu'écrite dans le document (même langue, même virgule)."""
-    nom: str = Field(max_length=200)  # « Hémoglobine »
+    nom: str = Field(max_length=200)  # "Hémoglobine"
     valeur: str = Field(max_length=100)  # « 13,5 »
     unite: str = Field("", max_length=50)  # « g/dL »
-    normes: str = Field("", max_length=100)  # « 13,0 - 17,0 » ; vide si le document n'en donne pas
-    ligne: str = Field("", max_length=500)  # la ligne du document, recopiée : preuve vérifiée par documents.verifier
+    normes: str = Field("", max_length=100)  # "13,0 - 17,0"; empty if the document gives none
+    ligne: str = Field("", max_length=500)  # the line of the document, copied: proof checked by documents.verifier
 
 
 class AnalyseDocument(BaseModel):
@@ -649,29 +650,29 @@ class AnalyseDocument(BaseModel):
     conclusion telles qu'écrites ; titre et résumé dans la langue du médecin."""
     type_document: Literal[TYPES_DOCUMENT] = "autre"
     titre: str = Field("", max_length=200)  # « Bilan sanguin », « Radiographie du thorax »
-    date_document: date | None = None  # examen, prélèvement ou courrier
-    emetteur: str = Field("", max_length=200)  # laboratoire, hôpital, médecin
-    patient_nom: str = Field("", max_length=200)  # nom écrit sur le document (comparé au dossier)
+    date_document: date | None = None  # test, sample or letter
+    emetteur: str = Field("", max_length=200)  # laboratory, hospital, doctor
+    patient_nom: str = Field("", max_length=200)  # name written on the document (compared with the record)
     resultats: list[ResultatDocument] = Field(default_factory=list, max_length=RESULTATS_MAX)
-    conclusion: str = Field("", max_length=4000)  # conclusion du document, mot pour mot
+    conclusion: str = Field("", max_length=4000)  # conclusion of the document, word for word
     resume: str = Field("", max_length=2000)
     langue_document: str | None = Field(None, pattern=r"^[a-z]{2,3}$")
 
     @field_validator("date_document", mode="before")
     @classmethod
     def _date_vide(cls, v):
-        """Champ date vidé dans le formulaire : « » = pas de date."""
+        """Date field cleared in the form: "" = no date."""
         return None if v == "" else v
 
 
 class PatientProbable(BaseModel):
-    """Patient dont le nom figure sur un PDF joint dans le chat de Jarvis (étape 11.10b)."""
+    """Patient whose name appears on a PDF attached in Jarvis's chat (step 11.10b)."""
     id: int
     nom: str  # « Jean DUPONT »
 
 
 class DocumentOut(BaseModel):
-    """Document reçu, sans le PDF (ouvert à part : GET /api/fichiers/{id})."""
+    """Received document, without the PDF (opened separately: GET /api/fichiers/{id})."""
     model_config = ConfigDict(from_attributes=True)
     id: int
     patient_id: int
@@ -681,7 +682,7 @@ class DocumentOut(BaseModel):
     statut: str  # « a_relire » | « valide »
     valide_le: datetime | None
     analyse: AnalyseDocument
-    alertes: list[str] = Field(default_factory=list)  # contrôles faits au dépôt, dans la langue du médecin
+    alertes: list[str] = Field(default_factory=list)  # checks made on upload, in the doctor's language
 
     @field_validator("analyse", mode="before")
     @classmethod
@@ -695,7 +696,7 @@ class DocumentOut(BaseModel):
 
 
 class MessageOut(BaseModel):
-    """SMS envoyé (ou simulé) à un patient (étape 11.11)."""
+    """Text message sent (or simulated) to a patient (step 11.11)."""
     model_config = ConfigDict(from_attributes=True)
     id: int
     type: str  # « rappel_rdv » | « resultats »
@@ -704,7 +705,7 @@ class MessageOut(BaseModel):
     texte: str
     destinataire: str
     created_at: datetime
-    document_id: int | None = None  # document reçu dont il annonce les résultats (étape 11.13)
+    document_id: int | None = None  # received document whose results it announces (step 11.13)
 
     @field_validator("destinataire")
     @classmethod
@@ -713,7 +714,7 @@ class MessageOut(BaseModel):
 
 
 class ResultatsApercuIn(BaseModel):
-    """Message après des résultats (étape 11.13) : l'appréciation et le conseil viennent du MÉDECIN."""
+    """Message after results (step 11.13): the assessment and the advice come from the DOCTOR."""
     examen: str = Field(min_length=1, max_length=100)  # « prise de sang », « radio du thorax »
     appreciation: Literal["bons", "a_revoir"]
     conseil: str = Field(default="", max_length=300)
@@ -729,14 +730,14 @@ class ResultatsApercuIn(BaseModel):
 
 class ApercuResultatsOut(BaseModel):
     texte: str
-    langue: str  # langue des messages du patient
-    segments: int  # SMS facturés
+    langue: str  # language of the patient's messages
+    segments: int  # billed text messages
     envoi_possible: bool
-    raison: str | None = None  # pourquoi l'envoi sera refusé (pas d'accord, numéro fixe...)
+    raison: str | None = None  # why the sending will be refused (no consent, landline...)
 
 
 class ResultatsEnvoiIn(BaseModel):
-    texte: str = Field(min_length=1, max_length=1000)  # relu, éventuellement modifié par le médecin
+    texte: str = Field(min_length=1, max_length=1000)  # reviewed, possibly changed by the doctor
     document_id: int | None = None
 
 
@@ -747,7 +748,7 @@ class TacheOut(BaseModel):
     patient_id: int | None
     patient: str | None  # « Jean DUPONT »
     faite: bool
-    en_retard: bool  # à faire, échéance passée
+    en_retard: bool  # to do, due date passed
     libelle: str  # « Aujourd'hui », « Demain », « Vendredi 16 octobre »
 
 
@@ -759,15 +760,15 @@ class AuditOut(BaseModel):
     created_at: datetime
 
 
-# ---------- Espace « Archives » (étape 12.13) : tout se lit, rien ne s'y écrit ----------
+# ---------- "Archives" space (step 12.13): everything is read, nothing is written ----------
 
 class ConsultationArchiveResume(ConsultationSummary):
-    archivee: bool  # archivée à part (elle reste aux archives si le patient est restauré)
+    archivee: bool  # archived on its own (it stays in the archives if the patient is restored)
 
 
 class FichierArchive(FichierOut):
-    titre: str | None = None  # document reçu : titre lu dans le PDF ; consentement : rien
-    statut: str | None = None  # document reçu : « a_relire » | « valide »
+    titre: str | None = None  # received document: title read in the PDF; consent: nothing
+    statut: str | None = None  # received document: "a_relire" | "valide"
 
 
 class PatientArchiveDetail(PatientOut):
@@ -777,12 +778,12 @@ class PatientArchiveDetail(PatientOut):
 
 
 class ConsultationArchiveDetail(ConsultationOut):
-    archived_at: datetime | None  # vide : archivée avec son patient, pas à part
+    archived_at: datetime | None  # empty: archived with its patient, not on its own
     patient: str
     patient_archive: bool
 
 
-# ---------- Boîte MedScribe du médecin (étape 16.5d) ----------
+# ---------- The doctor's MedScribe mailbox (step 16.5d) ----------
 
 class PatientCourriel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -797,11 +798,11 @@ class PieceCourrielOut(BaseModel):
     nom: str
     type_mime: str
     taille: int
-    fichier_id: int | None  # « document reçu » où elle a été versée (vide : pas encore)
+    fichier_id: int | None  # "received document" where it was filed (empty: not yet)
 
 
 class CourrielResume(BaseModel):
-    """Ligne de la boîte : l'objet et un extrait, jamais le message entier."""
+    """Row of the mailbox: the subject and an excerpt, never the whole message."""
     id: int
     sens: Literal["recu", "envoye"]
     expediteur: str
@@ -816,14 +817,14 @@ class CourrielResume(BaseModel):
     patient: PatientCourriel | None
     nb_pieces: int
     alertes: list[dict]
-    envoi: str | None  # envoyé (16.5e1) : « simule » | « envoye » | « echec » ; vide pour un e-mail reçu
-    genre: str | None = None  # envoyé : « reponse » | « confirmation_rdv » | « rappel_rdv » | « document »
+    envoi: str | None  # sent (16.5e1): "simule" | "envoye" | "echec"; empty for a received e-mail
+    genre: str | None = None  # sent: "reponse" | "confirmation_rdv" | "rappel_rdv" | "document"
 
 
 class CourrielDetail(CourrielResume):
     texte: str
     pieces: list[PieceCourrielOut]
-    patients_possibles: list[PatientCourriel]  # patients du médecin qui ont l'adresse de l'expéditeur vérifié
+    patients_possibles: list[PatientCourriel]  # the doctor's patients who have the verified sender's address
     reponses: list[CourrielResume]
     reponse_a_id: int | None
 
@@ -835,11 +836,11 @@ class ListeCourriels(BaseModel):
 
 
 class RattacherIn(BaseModel):
-    patient_id: int | None = None  # vide : détacher
+    patient_id: int | None = None  # empty: detach
 
 
 class EnvoiOut(BaseModel):
-    """Un e-mail envoyé par la boîte du médecin (16.5e) : « simule » | « envoye » | « echec »."""
+    """An e-mail sent by the doctor's mailbox (16.5e): "simule" | "envoye" | "echec"."""
     id: int
     envoi: str
 

@@ -1,16 +1,16 @@
-"""Sauvegardes chiffrées de la base (étape 14.4c).
+"""Encrypted backups of the database (step 14.4c).
 
-Tout ce que MedScribe garde (patients, consultations, fichiers du dossier, journal) est dans la base : une copie de la
-base est une copie de tout. Elle est chiffrée comme l'audio en attente (`crypto.FichierChiffre`, AES-GCM, clé du fichier
-chiffrée par `ENCRYPTION_KEY`) : sans la clé du serveur, la copie ne dit rien, pas même un nom de patient (le nom et
-la date de naissance sont en clair DANS la base, voir 14.1). La clé se garde à part, voir `docs/security/keys_en.md`.
+Everything MedScribe keeps (patients, consultations, record files, log) is in the database: a copy of the database is a copy
+of everything. It is encrypted like the waiting audio (`crypto.FichierChiffre`, AES-GCM, file key encrypted by
+`ENCRYPTION_KEY`): without the server's key, the copy says nothing, not even a patient name (the name and date of birth are
+in clear text IN the database, see 14.1). The key is kept separately, see `docs/security/keys_en.md`.
 
-Chaque nuit (`BACKUP_DIR` renseigné) : copie, puis `controler` rouvre la copie dans une base temporaire et relit des
-données chiffrées. Les `BACKUP_KEEP` plus récentes sont gardées. Le dossier doit être sur un autre disque / un autre
-serveur que la base (hébergeur, 14.5).
+Every night (`BACKUP_DIR` set): copy, then `controler` reopens the copy in a temporary database and reads back encrypted
+data. The `BACKUP_KEEP` most recent are kept. The folder must be on another disk / another server than the database (hosting
+provider, 14.5).
 
-SQLite : copie cohérente par l'API de sauvegarde de SQLite. PostgreSQL : `pg_dump -Fc` / `pg_restore` (le mot de passe
-passe par l'environnement, jamais par les arguments). Ligne de commande :
+SQLite: consistent copy through SQLite's backup API. PostgreSQL: `pg_dump -Fc` / `pg_restore` (the password goes through the
+environment, never through the arguments). Command line:
 `python -m app.sauvegarde sauvegarder | controler FICHIER | restaurer FICHIER CIBLE`."""
 
 import os
@@ -62,7 +62,7 @@ def _copie_sqlite(url: URL) -> bytes:
 
 
 def sauvegarder(dossier: str | Path, conserver: int | None = None, url: URL | None = None) -> Path:
-    """Écrit `medscribe-AAAAMMJJ-HHMMSS.sauvegarde` dans `dossier`, efface les plus anciennes au-delà de `conserver`."""
+    """Writes `medscribe-YYYYMMDD-HHMMSS.sauvegarde` into `dossier`, erases the oldest beyond `conserver`."""
     url = url or engine.url
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
@@ -81,8 +81,8 @@ def sauvegarder(dossier: str | Path, conserver: int | None = None, url: URL | No
 
 
 def restaurer(sauvegarde: str | Path, cible: str | Path, url: URL | None = None) -> None:
-    """SQLite : écrit la base dans le fichier `cible` (qui ne doit pas exister : on n'écrase jamais une base).
-    PostgreSQL : `cible` = adresse d'une base NEUVE et vide."""
+    """SQLite: writes the database into the file `cible` (which must not exist: a database is never overwritten).
+    PostgreSQL: `cible` = address of a NEW, empty database."""
     url = url or engine.url
     contenu = crypto.lire_chiffre(sauvegarde)
     if url.get_backend_name() == "sqlite":
@@ -95,10 +95,10 @@ def restaurer(sauvegarde: str | Path, cible: str | Path, url: URL | None = None)
 
 
 def controler(sauvegarde: str | Path) -> dict:
-    """Prouve que la copie se relit : déchiffrée, rouverte dans une base temporaire, intègre, et une donnée chiffrée
-    s'y relit avec la clé du serveur. Renvoie le nombre de médecins et de patients. Lève une erreur sinon."""
+    """Proves the copy reads back: decrypted, reopened in a temporary database, intact, and a piece of encrypted data
+    reads back in it with the server's key. Returns the number of doctors and patients. Raises an error otherwise."""
     if engine.url.get_backend_name() != "sqlite":
-        contenu = crypto.lire_chiffre(sauvegarde)  # PostgreSQL : le contenu d'un dump se lit avec pg_restore --list
+        contenu = crypto.lire_chiffre(sauvegarde)  # PostgreSQL: the content of a dump is read with pg_restore --list
         r = subprocess.run(["pg_restore", "--list"], input=contenu, capture_output=True, check=True)
         return {"medecins": None, "patients": None, "elements": len(r.stdout.splitlines())}
     with tempfile.TemporaryDirectory() as d:
@@ -114,7 +114,7 @@ def controler(sauvegarde: str | Path) -> dict:
                 patients = db.scalar(select(func.count()).select_from(Patient))
                 premier = db.scalars(select(Patient).limit(1)).first()
                 if premier is not None:
-                    _ = premier.nom, premier.numero_identite  # lecture (déchiffrement) : lève si la clé ne va pas
+                    _ = premier.nom, premier.numero_identite  # reading (decryption): raises if the key is wrong
         finally:
             moteur.dispose()
     return {"medecins": medecins, "patients": patients}
@@ -137,7 +137,7 @@ def main(argv: list[str]) -> int:
         restaurer(argv[1], argv[2])
         print("Restaurée.")
         return 0
-    print(__doc__.split("Ligne de commande :")[1].strip())
+    print(__doc__.split("Command line:")[1].strip())
     return 2
 
 

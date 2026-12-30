@@ -1,12 +1,12 @@
-"""Cabinet de démo israélien (étape 12.15c) : une médecin de famille à Tel-Aviv, en activité depuis 18 mois, interface
-et comptes-rendus en hébreu. Données 100 % fictives (noms, ת״ז, téléphones, adresses).
+"""Israeli demo practice (step 12.15c): a family doctor in Tel Aviv, active for 18 months, interface and reports in Hebrew.
+100% fictitious data (names, Israeli IDs, phones, addresses).
 
-Le seul cabinet de démo depuis l'étape 13.3 (le cabinet parisien, dont il reprenait les cas, est supprimé). ת״ז
-valide et caisse maladie pour chaque patient, portables +972 (un fixe de Tel-Aviv, un ancien numéro sans indicatif, un
-numéro français : SMS refusé hors du pays du cabinet), noms du registre israélien des médicaments en lettres latines
-(comme le demande le prompt d'un cabinet israélien), consultations parlées en hébreu, arabe, russe, anglais et
-français (compte-rendu toujours en hébreu), pas de consultation le vendredi ni le samedi (chabbat).
-Ici, seulement les données : le remplissage est `app/demo_cabinet.remplir(db)`.
+The only demo practice since step 13.3 (the French practice, whose cases it reused, was removed). A valid Israeli ID and a
+health fund for each patient, +972 mobiles (a Tel Aviv landline, an old number without a country code, a French number: text
+message refused outside the practice's country), drug names from the Israeli registry in Latin letters (as the prompt of an
+Israeli practice asks), consultations spoken in Hebrew, Arabic, Russian, English and French (report always in Hebrew), no
+consultation on Friday or Saturday (Shabbat).
+Only the data here: the filling is `app/demo_cabinet.remplir(db)`.
 """
 
 from datetime import date, datetime, timedelta
@@ -18,9 +18,9 @@ MEDECIN = {"full_name": "נועה ברק", "specialty": "רפואת המשפחה
            "telephone": "+97235661234", "langue": "he",
            "prompt_personnalise": "סיכומים תמציתיים במשפטים קצרים. קיצורים מקובלים מותרים (COPD, AF, LDL)."}
 
-# Consultation : (il y a N jours, motif, symptômes, diagnostic, [(médicament, posologie)], examens, recommandations,
-#                 ce que dit le patient, complément éventuel (N jours après, texte)). « parle » : langue du patient
-#                 quand il parle en lettres latines (anglais, français).
+# Consultation: (N days ago, reason, symptoms, diagnosis, [(drug, dosage)], tests, recommendations,
+#                 what the patient says, optional addendum (N days later, text)). "parle": the patient's language
+#                 when they speak in Latin letters (English, French).
 PATIENTS = [
     {"nom": "כהן", "prenom": "מרים", "sexe": "F", "naissance": date(1958, 3, 14), "tel": "+972547654501",
      "tz": "208660241", "caisse": "clalit", "adresse": "רחוב דיזנגוף 120, תל אביב", "allergies": "פניצילין (סרפדת ב-2015)",
@@ -237,7 +237,7 @@ PATIENTS = [
           "נקעתי את הקרסול כשירדתי במדרגות.", None),
      ]},
 ]
-# Patiente partie du cabinet : archivée (dossier conservé), visible dans Réglages → Archives (étape 12.13).
+# Patient who left the practice: archived (record kept), visible in Settings → Archives (step 12.13).
 ARCHIVEE = {"nom": "ברגר", "prenom": "חנה", "sexe": "F", "naissance": date(1930, 1, 5), "tel": "+972547654518",
             "tz": "240315291", "caisse": "meuhedet", "adresse": "רחוב ביאליק 1, תל אביב", "sms": False,
             "consultations": [
@@ -245,10 +245,10 @@ ARCHIVEE = {"nom": "ברגר", "prenom": "חנה", "sexe": "F", "naissance": dat
                  "נפלתי במטבח.", None),
                 (400, "חידוש מרשמים", [], "מצב יציב", [], [], "", "באתי בשביל המרשם.", None),
             ]}
-# Brouillons à terminer : (patient, il y a N jours, motif, ce que dit le patient).
+# Drafts to finish: (patient, N days ago, reason, what the patient says).
 BROUILLONS = [("שפירא", 0, "כאב בכתף ימין", "כואבת לי הכתף הימנית כבר שבוע."),
               ("דהן", 1, "שיעול", "היא משתעלת מאתמול בערב.")]
-# Agenda : (dans N jours, heure, minute, patient ou « nom libre », durée, motif). Jamais deux en même temps.
+# Calendar: (in N days, hour, minute, patient or "free name", length, reason). Never two at the same time.
 AGENDA = [
     (-6, 9, 0, "שפירא", 20, "חידוש מרשם"), (-6, 10, 0, "ח'טיב", 20, "ביקורת לחץ דם"),
     (-5, 9, 30, "אלון", 20, "ביקורת אחרי הנקע"), (-4, 11, 0, "אוחיון", 20, "תוצאות TSH"),
@@ -266,7 +266,7 @@ AGENDA = [
     (3, 11, 0, "רוזן", 20, "תוצאות הבדיקות"), (4, 10, 0, "פרץ", 20, "אישור לחוג ספורט"),
     (6, 9, 0, "ח'טיב", 20, "ביקורת"), (8, 14, 0, "אוחיון", 20, "ביקורת TSH"),
 ]
-# Tâches : (patient ou None, texte, échéance dans N jours, faite il y a N jours ou None).
+# Tasks: (patient or None, text, due in N days, done N days ago or None).
 TACHES = [
     ("אוחיון", "להתקשר לגב' אוחיון בעניין תוצאות ה-TSH", 0, None),
     ("לוי", "לחדש את המרשם של Eliquis למר לוי", -2, None),  # en retard
@@ -276,17 +276,17 @@ TACHES = [
     ("כהן", "לבדוק את צילום הברך של גב' כהן", -60, 58),
     ("ח'טיב", "להתקשר למעבדה בעניין התוצאות של מר ח'טיב", 0, 0),
 ]
-# Consultation sans enregistrement (étapes 12.4 et 17.4) : (patient, il y a N jours, heure, notes du médecin, motif,
-# symptômes, diagnostic).
+# Consultation without recording (steps 12.4 and 17.4): (patient, N days ago, time, the doctor's notes, reason, symptoms,
+# diagnosis).
 MANUELLE = ("גבאי", 150, 11, "המטופלת לחוצה מהעבודה, השינה עדיין קשה. מעדיפה שלא להקליט את הביקור.",
             "מעקב חרדה", ["נדודי שינה"], "הפרעת חרדה כללית, שיפור חלקי")
-# Consultation corrigée après validation (étape 12.5) : (patient, début du motif, médicament corrigé, raison).
+# Consultation corrected after validation (step 12.5): (patient, start of the reason, corrected drug, reason).
 CORRECTION = ("ביטון", "כאב גב תחתון אחרי",
               {"nom": "Advil 200 mg", "posologie": "טבליה 3 פעמים ביום עם האוכל, 5 ימים"},
               "הבינה המלאכותית שמעה 400 mg במקום 200 mg.")
-# Message de résultats envoyé au patient (étape 11.13) : (patient, examen, ce que le médecin aimerait).
-# Espace patient (17.9e) : l'espace de cette patiente est déjà ouvert dans la démo (adresse `/patient/<lien>`, ת״ז du
-# dossier, le code s'affiche à l'écran en démo) ; elle a déjà écrit au cabinet et posé une question à Jarvis.
+# Results message sent to the patient (step 11.13): (patient, test, what the doctor would like).
+# Patient space (17.9e): this patient's space is already open in the demo (address `/patient/<link>`, Israeli ID from the
+# record, the code is shown on screen in the demo); she has already written to the practice and asked Jarvis a question.
 ESPACE = {"nom": "כהן", "lien": "demo-espace-0001",
           "demande": ("question", "ordonnance", "שלום דוקטור, המרשם לתרופות הסוכרת שלי מסתיים בשבוע הבא. אפשר לחדש אותו?"),
           "echange": ("למה משמשת התרופה Glucophage שאני לוקחת?",
@@ -294,14 +294,14 @@ ESPACE = {"nom": "כהן", "lien": "demo-espace-0001",
                       "אם יש לך שאלה על המינון או על המשך הטיפול, כדאי לשאול את הרופאה.")}
 
 RESULTATS = ("כהן", "בדיקות הדם", "לראות אותך כדי להתאים את הטיפול")
-# Ce que dit le médecin dans la transcription (elle parle hébreu, quelle que soit la langue du patient).
+# What the doctor says in the transcript (she speaks Hebrew, whatever the patient's language).
 DIALOGUE = {"accueil": "— שלום {prenom}, מה מביא אותך היום?", "diagnostic": "נראה שמדובר ב{diagnostic}.",
             "examen": "נעשה בדיקה.", "prescription": " אני רושמת לך {prescription}."}
 NON_SPECIFIE = "לא צוין"  # diagnostic d'un brouillon
-JOURS_FERMES = (4, 5)  # lundi = 0 : pas de consultation ni de rendez-vous le vendredi et le samedi (sauf aujourd'hui)
-LANGUE_LATINE = "en"  # langue d'un patient qui parle en lettres latines, sauf « parle » dans son dossier
+JOURS_FERMES = (4, 5)  # Monday = 0: no consultation or appointment on Friday and Saturday (except today)
+LANGUE_LATINE = "en"  # language of a patient who speaks in Latin letters, unless "parle" is in their record
 
-# Examen clinique (13.1f2b) : motif → (constatations dites par la médecin, poids mesuré ou None).
+# Clinical examination (13.1f2b): reason → (findings stated by the doctor, measured weight or None).
 EXAMENS_CLINIQUES = {
     "ביקורת סוכרת וחידוש מרשמים": (["לחץ דם 130/80", "כפות רגליים: תחושה תקינה, ללא פצעים"], 72),
     "שיעול וחום מזה שלושה ימים": (["חום 38.2", "חרחורים קלים בשני בסיסי הריאות", "גרון מעט אדום"], None),
@@ -309,8 +309,8 @@ EXAMENS_CLINIQUES = {
 
 
 def documents(maintenant: datetime) -> list[dict]:
-    """Documents reçus : le PDF (en-tête en hébreu, résultats en lettres latines comme dans les laboratoires
-    israéliens) et ce que l'IA y a lu (valeurs telles qu'écrites)."""
+    """Received documents: the PDF (header in Hebrew, results in Latin letters as in Israeli laboratories) and what the AI
+    read in it (values as written)."""
     def jour(n: int) -> date:
         return (maintenant - timedelta(days=n)).date()
 

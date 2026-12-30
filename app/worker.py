@@ -1,6 +1,6 @@
-"""Worker Celery : traitement du son (fichier ou écoute en direct) et tâches planifiées (rappels, registre
-des médicaments, sauvegarde, scellement du journal, incidents, purges). Une tâche ne lève jamais : l'échec est journalisé
-sans donnée, et retenté au tour suivant."""
+"""Celery worker: audio processing (file or live listening) and scheduled tasks (reminders, drug registry, backup, sealing
+of the log, incidents, purges). A task never raises: the failure is logged without data, and tried again at the next
+round."""
 
 import io
 import logging
@@ -22,28 +22,29 @@ log = logging.getLogger("medscribe.worker")
 # Initialisation de Celery avec Redis
 celery_app = Celery("medscribe_worker", broker=get_settings().redis_url)
 
-# Empêche le worker de lancer Whisper 15 fois en parallèle et de faire exploser le CPU
+# Keeps the worker from running Whisper 15 times in parallel and blowing up the CPU
 celery_app.conf.worker_concurrency = 1
-# Mode local (AUDIO_TRAITEMENT_LOCAL) : la tâche s'exécute immédiatement dans le processus de l'API, sans Redis.
+# Local mode (AUDIO_TRAITEMENT_LOCAL): the task runs immediately in the API process, without Redis.
 celery_app.conf.task_always_eager = get_settings().audio_traitement_local
-# Rappels SMS 24 h avant les rendez-vous (étape 11.12) : toutes les heures, à h 05 (service « beat » de docker-compose).
+# Text message reminders 24 h before appointments (step 11.12): every hour, at :05 (docker-compose "beat" service).
 celery_app.conf.beat_schedule = {
     "rappels-24h": {"task": "envoyer_rappels", "schedule": crontab(minute=5)},
-    # Étape 13.8c : liste israélienne des médicaments remise à jour chaque dimanche à 1 h UTC (4 h en Israël).
+    # Step 13.8c: Israeli drug list updated every Sunday at 1 am UTC (4 am in Israel).
     "maj-registre-israel": {"task": "maj_registre_israel", "schedule": crontab(minute=0, hour=1, day_of_week=0)},
-    # Étape 14.3c : audio des écoutes coupées jamais reprises (7 jours), transcrit puis effacé, chaque nuit.
-    # Étape 14.4a : journal des accès scellé chaque heure ; effacé après sa durée de conservation, vérifié à chaque passage.
+    # Step 14.3c: audio of cut listenings never resumed (7 days), transcribed then erased, every night.
+    # Step 14.4a: access log sealed every hour; erased after its retention period, checked at every run.
     "sceller-journal": {"task": "sceller_journal", "schedule": crontab(minute=15)},
-    # Étape 14.4b : audio chiffré oublié dans AUDIO_TMP_DIR (worker arrêté en pleine analyse), 24 h, chaque nuit.
+    # Step 14.4b: encrypted audio forgotten in AUDIO_TMP_DIR (worker stopped in the middle of an analysis), 24 h, every
+    # night.
     "purger-audio-orphelin": {"task": "purger_audio_orphelin", "schedule": crontab(minute=45, hour=2)},
-    # Étape 14.4c : sauvegarde chiffrée de la base puis relecture de la copie (si BACKUP_DIR est renseigné), chaque nuit.
+    # Step 14.4c: encrypted backup of the database then reading back of the copy (if BACKUP_DIR is set), every night.
     "sauvegarde-nocturne": {"task": "sauvegarde_nocturne", "schedule": crontab(minute=15, hour=3)},
-    # Étape 14.6 : détection d'incidents de sécurité (accès en masse, rafale de connexions échouées, journal altéré).
+    # Step 14.6: detection of security incidents (bulk access, burst of failed logins, altered log).
     "detecter-incidents": {"task": "detecter_incidents", "schedule": crontab(minute="*/15")},
     "purger-audio-abandonne": {"task": "purger_audio_abandonne", "schedule": crontab(minute=30, hour=2)},
-    # Étape 16.5c : e-mails jamais rattachés à un patient (90 jours) et pourriels (30 jours), effacés chaque nuit.
+    # Step 16.5c: e-mails never attached to a patient (90 days) and spam (30 days), erased every night.
     "purger-courriels": {"task": "purger_courriels", "schedule": crontab(minute=50, hour=2)},
-    # Étape 19.7 : exports du cabinet effacés 24 h après être prêts (vérifié chaque heure).
+    # Step 19.7: practice exports erased 24 h after being ready (checked every hour).
     "purger-exports": {"task": "purger_exports", "schedule": crontab(minute=55)},
 }
 celery_app.conf.timezone = "UTC"
@@ -51,10 +52,10 @@ celery_app.conf.timezone = "UTC"
 
 @worker_process_init.connect
 def precharger(**_) -> None:
-    """Modèles de Whisper chargés dès le démarrage du worker (étape 13.1f1e4 ; téléchargés avant par `app.modeles`).
-    Un échec n'empêche jamais le worker de démarrer : la transcription donnera son erreur claire habituelle."""
+    """Whisper models loaded as soon as the worker starts (step 13.1f1e4; downloaded beforehand by `app.modeles`).
+    A failure never stops the worker from starting: the transcription will give its usual clear error."""
     if get_settings().audio_traitement_local:
-        return  # l'audio est traité par l'API elle-même : pas de worker à préparer
+        return  # the audio is processed by the API itself: no worker to prepare
     try:
         llm.precharger_whisper()
     except Exception:
@@ -63,7 +64,7 @@ def precharger(**_) -> None:
 
 @celery_app.task(name="purger_audio_abandonne")
 def purger_audio_abandonne_celery() -> int:
-    """Étape 14.3c : voir `flux.purger_abandonnes`. Ne lève jamais : un échec se retente la nuit suivante."""
+    """Step 14.3c: see `flux.purger_abandonnes`. Never raises: a failure is tried again the next night."""
     try:
         with SessionLocal() as db:
             return flux.purger_abandonnes(db)
@@ -74,13 +75,13 @@ def purger_audio_abandonne_celery() -> int:
 
 @celery_app.task(name="export_cabinet")
 def export_cabinet_celery(export_id: int) -> None:
-    """Étape 19.7 : voir `cabinet_export.fabriquer` (ne lève jamais)."""
+    """Step 19.7: see `cabinet_export.fabriquer` (never raises)."""
     cabinet_export.fabriquer(export_id)
 
 
 @celery_app.task(name="purger_exports")
 def purger_exports_celery() -> int:
-    """Étape 19.7 : voir `cabinet_export.purger`. Ne lève jamais : un échec se retente l'heure suivante."""
+    """Step 19.7: see `cabinet_export.purger`. Never raises: a failure is tried again the next hour."""
     try:
         with SessionLocal() as db:
             return cabinet_export.purger(db)
@@ -91,7 +92,7 @@ def purger_exports_celery() -> int:
 
 @celery_app.task(name="purger_courriels")
 def purger_courriels_celery() -> int:
-    """Étape 16.5c : voir `courriels.purger`. Ne lève jamais : un échec se retente la nuit suivante."""
+    """Step 16.5c: see `courriels.purger`. Never raises: a failure is tried again the next night."""
     try:
         with SessionLocal() as db:
             n = courriels.purger(db)
@@ -104,7 +105,7 @@ def purger_courriels_celery() -> int:
 
 @celery_app.task(name="purger_audio_orphelin")
 def purger_audio_orphelin_celery() -> int:
-    """Étape 14.4b : voir `retention.purger_audio_orphelin`. Ne lève jamais."""
+    """Step 14.4b: see `retention.purger_audio_orphelin`. Never raises."""
     try:
         return retention.purger_audio_orphelin(get_settings().audio_tmp_dir)
     except Exception:
@@ -114,8 +115,8 @@ def purger_audio_orphelin_celery() -> int:
 
 @celery_app.task(name="sauvegarde_nocturne")
 def sauvegarde_nocturne_celery() -> bool:
-    """Étape 14.4c : copie chiffrée de la base dans `BACKUP_DIR`, aussitôt rouverte et relue. False = rien d'écrit
-    (dossier non réglé) ou copie illisible (erreur dans les journaux, à surveiller). Ne lève jamais."""
+    """Step 14.4c: encrypted copy of the database in `BACKUP_DIR`, reopened and read back at once. False = nothing written
+    (folder not set) or unreadable copy (error in the logs, to watch). Never raises."""
     dossier = get_settings().backup_dir
     if not dossier:
         return False
@@ -130,7 +131,7 @@ def sauvegarde_nocturne_celery() -> bool:
 
 @celery_app.task(name="detecter_incidents")
 def detecter_incidents_celery() -> int:
-    """Étape 14.6 : voir `alertes.detecter`. Renvoie le nombre de nouvelles alertes. Ne lève jamais."""
+    """Step 14.6: see `alertes.detecter`. Returns the number of new alerts. Never raises."""
     try:
         with SessionLocal() as db:
             return len(alertes.detecter(db))
@@ -141,8 +142,8 @@ def detecter_incidents_celery() -> int:
 
 @celery_app.task(name="sceller_journal")
 def sceller_journal_celery() -> bool:
-    """Étape 14.4a : scelle le journal des accès, efface ce qui a dépassé sa durée de conservation et vérifie la chaîne
-    (une ligne altérée ou manquante = erreur dans les journaux, à surveiller). Ne lève jamais."""
+    """Step 14.4a: seals the access log, erases what is past its retention period and checks the chain (an altered or
+    missing line = an error in the logs, to watch). Never raises."""
     try:
         with SessionLocal() as db:
             audit.sceller(db)
@@ -159,8 +160,8 @@ def sceller_journal_celery() -> bool:
 
 @celery_app.task(name="maj_registre_israel")
 def maj_registre_israel_celery() -> bool:
-    """Étape 13.8c : télécharge le registre israélien, le contrôle et écrit les listes dans le dossier partagé avec
-    l'API (`MEDICAMENTS_MAJ_DIR`), qui les relit d'elle-même. Liste refusée ou réseau en panne : listes inchangées."""
+    """Step 13.8c: downloads the Israeli registry, checks it and writes the lists into the folder shared with the API
+    (`MEDICAMENTS_MAJ_DIR`), which rereads them on its own. List refused or network down: lists unchanged."""
     from pathlib import Path
 
     from app.data import maj_israel
@@ -182,27 +183,27 @@ def envoyer_rappels_celery() -> dict:
 
 @celery_app.task(name="envoyer_notification")
 def envoyer_notification_celery(doctor_id: int, sujet: int) -> int:
-    """Notification aux appareils du médecin (18.7g) : jamais rien de médical, voir app/push.py. `sujet` : son rang
-    dans `push.SUJETS` (Redis ne voit que des numéros)."""
+    """Notification to the doctor's devices (18.7g): never anything medical, see app/push.py. `sujet`: its rank in
+    `push.SUJETS` (Redis sees only numbers)."""
     with SessionLocal() as db:
         return push.envoyer(db, doctor_id, list(push.SUJETS)[sujet])
 
 
 @celery_app.task(name="process_audio_task")
 def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
-    """Transcrit et analyse l'audio dans un processus totalement isolé de l'API."""
+    """Transcribes and analyses the audio in a process fully isolated from the API."""
     with SessionLocal() as db:
-        # Langue du médecin (étape 11.9) : compte-rendu, alertes et messages d'erreur de cette tâche de fond.
-        doctor = db.get(Doctor, doctor_id)  # ses préférences de rédaction s'appliquent au compte-rendu
+        # The doctor's language (step 11.9): report, warnings and error messages of this background task.
+        doctor = db.get(Doctor, doctor_id)  # their writing preferences apply to the report
         langue = (doctor.langue if doctor else None) or "fr"
         jeton = langue_courante.set(langue)
         try:
-            # Dossier du patient (13.1f3c) : reconnaître un nom mal transcrit, jamais une source de faits du jour. Lu
-            # dans une session à part : la consultation est relue APRÈS l'analyse (supprimée pendant ? rien à faire).
+            # Patient record (13.1f3c): to recognise a badly transcribed name, never a source of the day's facts. Read in a
+            # separate session: the consultation is re-read AFTER the analysis (removed in the meantime? nothing to do).
             with SessionLocal() as lecture:
                 avant = lecture.get(Consultation, cid)
                 dossier = llm.dossier_medical(avant.patient) if avant is not None else ""
-            # Audio chiffré sur le disque (14.3f2) : déchiffré en mémoire seulement ; modifié ou illisible → erreur.
+            # Encrypted audio on the disk (14.3f2): decrypted in memory only; changed or unreadable → error.
             audio = io.BytesIO(crypto.lire_chiffre(tmp_path))
             ex = llm.compte_rendu.extract_from_audio(audio, doctor.prompt_personnalise if doctor else None, langue, dossier)
 
@@ -213,7 +214,7 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
 
             audit.log(db, doctor_id, "process_audio", "consultation", c.id)
             db.commit()
-            push.prevenir(doctor_id, "brouillon")  # 18.7g : le médecin peut être sur une autre page, ou ailleurs
+            push.prevenir(doctor_id, "brouillon")  # 18.7g: the doctor may be on another page, or elsewhere
         except Exception as e:
             log.error("Erreur de traitement audio : %s", type(e).__name__)
             db.rollback()
@@ -227,8 +228,8 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
 
 
 def _en_erreur(db, c: Consultation, e: Exception) -> None:
-    """La consultation passe en erreur ; le médecin lit le message de l'IA, sinon un message général (jamais le détail
-    d'une exception, qui pourrait contenir une donnée)."""
+    """The consultation goes to error; the doctor reads the AI's message, otherwise a general message (never the detail of
+    an exception, which could contain data)."""
     c.status = "error"
     c.warnings = [str(e) if isinstance(e, llm.LLMError) else t("serveur.analyse_erreur_inattendue")]
     db.commit()
@@ -236,14 +237,14 @@ def _en_erreur(db, c: Consultation, e: Exception) -> None:
 
 @celery_app.task(name="transcrire_flux")
 def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes: list[int] | None = None):
-    """Écoute en direct (étape 13.1b) : transcrit l'audio arrivé ; une fois l'enregistrement terminé et tout transcrit,
-    rédige le brouillon exactement comme pour un fichier audio. Un échec pendant l'enregistrement garde les paquets
-    pour le tour suivant ; à la fin, la consultation passe en erreur mais l'audio reste en base (rien n'est effacé).
-    `envoyes` = [segment, nombre de paquets] dit par le navigateur à la fin : comparé SOUS le verrou, quand aucun tour
-    ne transcrit (et n'efface) de paquet en même temps."""
+    """Live listening (step 13.1b): transcribes the audio that arrived; once the recording is finished and everything
+    transcribed, writes the draft exactly as for an audio file. A failure during the recording keeps the chunks for the
+    next round; at the end, the consultation goes to error but the audio stays in the database (nothing is erased).
+    `envoyes` = [segment, number of chunks] given by the browser at the end: compared UNDER the lock, when no round is
+    transcribing (and erasing) a chunk at the same time."""
     with flux.verrou(cid, attendre=fin) as pris:
         if not pris:
-            return  # un tour est en cours : il prendra ce paquet, sinon le paquet suivant ou la fin le feront
+            return  # a round is in progress: it will take this chunk, otherwise the next chunk or the end will
         with SessionLocal() as db:
             doctor = db.get(Doctor, doctor_id)
             langue = (doctor.langue if doctor else None) or "fr"
@@ -255,7 +256,7 @@ def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes:
                 if envoyes:
                     flux.signaler_manquants(db, c.flux, *envoyes)
                 if not flux.avancer(db, c):
-                    notes.mettre_a_jour(db, c, langue)  # notes en direct (13.1d) ; un échec ne touche à rien d'autre
+                    notes.mettre_a_jour(db, c, langue)  # live notes (13.1d); a failure touches nothing else
                     return
                 if len(c.transcription or "") < 10:
                     raise llm.LLMError(t("serveur.aucune_parole"), status=422)

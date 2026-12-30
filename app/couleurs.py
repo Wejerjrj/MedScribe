@@ -1,34 +1,34 @@
-"""Couleurs du site, toutes tirées d'une seule teinte (étapes 12.12b-c).
+"""Colours of the site, all derived from a single hue (steps 12.12b-c).
 
-Choix du propriétaire (18/10/2026) : le style « Indigo » pour tout le site, et chaque médecin choisit la couleur dans
-un arc-en-ciel. Une teinte (0 à 359°, cercle des couleurs) donne toutes les couleurs qui en dépendent, en clair ET en
-sombre. Elles sont calculées dans l'espace OKLCH, où la clarté est celle que perçoit l'œil (un jaune et un bleu de même
-clarté y paraissent aussi clairs l'un que l'autre), puis :
-  - ramenées dans les couleurs qu'un écran sait afficher (sRGB) en baissant la saturation, sans écrêtage (qui
-    changerait la clarté et la teinte) ;
-  - assombries ou éclaircies pas à pas jusqu'à être lisibles sur leurs fonds (contraste WCAG AA ≥ 4,5:1).
-`tests/test_couleurs.py` le vérifie pour les 360 teintes. Les couleurs qui ne dépendent pas de la teinte (rouge des
-erreurs, vert des réussites, alertes, avatars) restent fixes dans `style.css`.
+The owner's choice (18/10/2026): the "Indigo" style for the whole site, and each doctor picks the colour from a rainbow. One
+hue (0 to 359°, the colour wheel) gives every colour that depends on it, in light AND dark mode. They are computed in the
+OKLCH space, where lightness is the one the eye perceives (a yellow and a blue of the same lightness look equally light
+there), then:
+  - brought back into the colours a screen can show (sRGB) by lowering the saturation, without clipping (which would change
+    the lightness and the hue);
+  - darkened or lightened step by step until they are readable on their backgrounds (WCAG AA contrast ≥ 4.5:1).
+`tests/test_couleurs.py` checks it for all 360 hues. Colours that do not depend on the hue (red for errors, green for
+success, warnings, avatars) stay fixed in `style.css`.
 """
 
 import math
 from functools import cache
 
-DEFAUT = 275  # indigo : la couleur du site tant que le médecin n'en a pas choisi une autre
-# Espace « Archives » (étape 12.13, remarque R4 du propriétaire : « une couleur marron clair, ambiance archives ») :
-# une teinte orangée peu saturée, c'est-à-dire du marron ; la même palette pour tous les médecins.
+DEFAUT = 275  # indigo: the site's colour as long as the doctor has not picked another one
+# "Archives" space (step 12.13, the owner's remark R4: "a light brown colour, an archive feel"): a low-saturation orange hue,
+# that is, brown; the same palette for every doctor.
 ARCHIVES = 55
 SATURATION_ARCHIVES = 0.5
-PAS = 5  # pas de la barre arc-en-ciel des Réglages (72 teintes) ; DEFAUT doit en être un multiple
-MINIMUM = 4.6  # un peu au-dessus de 4,5:1 : marge pour l'arrondi des couleurs à l'écran
-# Avatars des patients (fixes : six couleurs douces qui se distinguent d'un coup d'œil, initiales lisibles dessus)
+PAS = 5  # step of the rainbow bar of the Settings (72 hues); DEFAUT must be a multiple of it
+MINIMUM = 4.6  # a little above 4.5:1: a margin for the rounding of colours on screen
+# Patient avatars (fixed: six soft colours that can be told apart at a glance, initials readable on them)
 AVATARS = {"clair": ["#e3defe", "#ffdcef", "#d5ecff", "#dff5e4", "#fde8cf", "#f9f1c4"],
            "sombre": ["#342c6e", "#5a2a4c", "#1f3d5e", "#23473a", "#5a4020", "#4d4718"]}
 AVATAR_ENCRE = {"clair": "#231d4a", "sombre": "#f3f1ff"}
 
 
 def _lineaire(clarte: float, chroma: float, teinte: float) -> tuple[float, float, float]:
-    """OKLCH → sRGB linéaire (formules de Björn Ottosson, auteur d'OKLab)."""
+    """OKLCH → linear sRGB (formulas by Björn Ottosson, the author of OKLab)."""
     a, b = chroma * math.cos(math.radians(teinte)), chroma * math.sin(math.radians(teinte))
     l_ = (clarte + 0.3963377774 * a + 0.2158037573 * b) ** 3
     m_ = (clarte - 0.1055613458 * a - 0.0638541728 * b) ** 3
@@ -43,7 +43,7 @@ def _affichable(rgb: tuple[float, float, float]) -> bool:
 
 
 def _couleur(clarte: float, chroma: float, teinte: float) -> str:
-    """Couleur hexadécimale ; saturation baissée (recherche par dichotomie) si l'écran ne peut pas l'afficher."""
+    """Hexadecimal colour; saturation lowered (binary search) if the screen cannot show it."""
     if not _affichable(_lineaire(clarte, chroma, teinte)):
         chroma = min(chroma, _chroma_max(clarte, teinte))
 
@@ -67,7 +67,7 @@ def contraste(a: str, b: str) -> float:
 
 
 def _lisible(clarte: float, chroma: float, teinte: float, fonds: list[str], sens: int) -> str:
-    """Couleur de départ, assombrie (sens -1) ou éclaircie (+1) jusqu'à se lire sur chacun des fonds."""
+    """Starting colour, darkened (direction -1) or lightened (+1) until it reads on each of the backgrounds."""
     while 0 <= clarte <= 1:
         couleur = _couleur(clarte, chroma, teinte)
         if all(contraste(couleur, fond) >= MINIMUM for fond in fonds):
@@ -77,7 +77,7 @@ def _lisible(clarte: float, chroma: float, teinte: float, fonds: list[str], sens
 
 
 def _clair(t: float, s: float = 1.0) -> dict[str, str]:
-    t2, tj = (t + 25) % 360, (t + 50) % 360  # fin du dégradé des boutons, fin du dégradé de Jarvis
+    t2, tj = (t + 25) % 360, (t + 50) % 360  # end of the buttons' gradient, end of Jarvis's gradient
     p = {"bg": _couleur(.975, .012 * s, t), "paper": "#ffffff", "chat-bg": _couleur(.985, .008 * s, t),
          "line": _couleur(.91, .025 * s, t), "accent-doux": _couleur(.95, .035 * s, t), "trait": _couleur(.84, .08 * s, t),
          "accent-ink": "#ffffff", "nav-haut": _couleur(.31, .13 * s, t), "nav-bas": _couleur(.22, .09 * s, t),
@@ -121,14 +121,14 @@ def _sombre(t: float, s: float = 1.0) -> dict[str, str]:
 
 @cache
 def vive(teinte: int) -> str:
-    """La version la plus éclatante d'une teinte (la clarté où l'écran l'affiche la plus saturée) : la barre
-    arc-en-ciel des Réglages. Jamais pour du texte : un jaune vif ne se lit pas sur du blanc."""
+    """The most vivid version of a hue (the lightness at which the screen shows it most saturated): the rainbow bar of the
+    Settings. Never for text: a bright yellow does not read on white."""
     clarte = max((c / 100 for c in range(40, 96)), key=lambda c: _chroma_max(c, teinte))
     return _couleur(clarte, 0.4, teinte)
 
 
 def _chroma_max(clarte: float, teinte: float) -> float:
-    """Saturation la plus forte que l'écran sait afficher pour cette clarté et cette teinte (dichotomie)."""
+    """Strongest saturation the screen can show for this lightness and this hue (binary search)."""
     bas, haut = 0.0, 0.4
     for _ in range(24):
         milieu = (bas + haut) / 2
@@ -142,8 +142,8 @@ def _palette(teinte: int) -> dict[str, dict[str, str]]:
 
 
 def palette(teinte: int) -> dict[str, dict[str, str]]:
-    """Couleurs du site pour une teinte en degrés (lue modulo 360) : {"clair": {variable: "#rrggbb"}, "sombre": ...}.
-    Les noms sont ceux des variables CSS de style.css, sans « -- »."""
+    """Colours of the site for a hue in degrees (read modulo 360): {"clair": {variable: "#rrggbb"}, "sombre": ...}. The
+    names are those of the CSS variables of style.css, without "--"."""
     if not isinstance(teinte, int) or isinstance(teinte, bool):
         raise TypeError("teinte : un nombre entier de degrés")
     resultat = _palette(teinte % 360)
@@ -156,6 +156,5 @@ def _palette_archives() -> dict[str, dict[str, str]]:
 
 
 def palette_archives() -> dict[str, dict[str, str]]:
-    """Couleurs de l'espace « Archives » (étape 12.13) : marron clair, mêmes variables et mêmes contrastes que
-    `palette`."""
+    """Colours of the "Archives" space (step 12.13): light brown, the same variables and the same contrasts as `palette`."""
     return {theme: dict(couleurs) for theme, couleurs in _palette_archives().items()}

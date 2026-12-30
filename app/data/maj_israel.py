@@ -1,19 +1,19 @@
-"""Met à jour app/data/medicaments_il.txt depuis le registre officiel des médicaments du ministère de la Santé israélien.
+"""Updates app/data/medicaments_il.txt from the official drug registry of the Israeli Ministry of Health.
 
-Usage :
-    python -m app.data.maj_israel                          # télécharge le registre puis met à jour la liste
-    python -m app.data.maj_israel --fichier registre.json  # à partir d'une réponse déjà téléchargée
+Usage:
+    python -m app.data.maj_israel                          # downloads the registry, then updates the list
+    python -m app.data.maj_israel --fichier registre.json  # from an answer already downloaded
 
-Source : le registre « תרופות » de https://registries.health.gov.il/Medicines (l'ancien site
-israeldrugs.health.gov.il y renvoie). La liste complète vient du service que le site appelle pour son bouton
-« télécharger cette liste » (`POST /api/Medicines/GetMedicines`, médicaments enregistrés, sans les annulés).
+Source: the "תרופות" registry at https://registries.health.gov.il/Medicines (the old site israeldrugs.health.gov.il redirects
+there). The full list comes from the service the site calls for its "download this list" button (`POST
+/api/Medicines/GetMedicines`, registered drugs, without the cancelled ones).
 
-Sont gardés les médicaments à usage humain dont l'enregistrement n'est pas annulé (un médicament annulé reste
-jusqu'à sa date d'annulation) : nom commercial en anglais (« ACAMOL ») ET en hébreu (« אקמול »), plus leurs
-substances actives (« PARACETAMOL », « AMOXICILLIN ») pour reconnaître une prescription par molécule. Chaque nom est
-suivi de ses substances (étape 12.10c) : elles servent à repérer la même molécule deux fois sur une ordonnance.
-La réponse est contrôlée avant toute écriture : une page d'erreur ou une liste tronquée ne doit jamais remplacer la
-liste (sinon tous les médicaments seraient signalés comme inventés).
+Kept: drugs for human use whose registration is not cancelled (a cancelled drug stays until its cancellation date): the brand
+name in English ("ACAMOL") AND in Hebrew ("אקמול"), plus their active substances ("PARACETAMOL", "AMOXICILLIN") to recognise
+a prescription by molecule. Each name is followed by its substances (step 12.10c): they are used to spot the same molecule
+twice on a prescription.
+The answer is checked before anything is written: an error page or a truncated list must never replace the list (otherwise
+every drug would be flagged as invented).
 """
 
 import argparse
@@ -31,22 +31,22 @@ log = logging.getLogger("medscribe.maj_israel")
 
 URL_REGISTRE = "https://registries.health.gov.il/api/Medicines/GetMedicines"
 CIBLE = Path(__file__).parent / "medicaments_il.txt"
-CIBLE_MARQUES = Path(__file__).parent / "medicaments_il_marques.txt"  # marque hébraïque → latine (13.1f3b)
-SEPARATEUR = " + "  # entre les substances d'un médicament, dans la liste écrite (comme la liste française)
-MINIMUM_NOMS = 5000  # le registre donne ~4 900 médicaments humains, soit ~11 000 noms : en dessous, suspect
-# Étape 13.8a : une liste assez longue mais sans ces médicaments (registre changé, filtre faux) est refusée aussi :
-# sinon chaque Acamol prescrit serait signalé comme inventé. Premier mot d'un nom de la liste (marque ou molécule).
+CIBLE_MARQUES = Path(__file__).parent / "medicaments_il_marques.txt"  # Hebrew → Latin brand (13.1f3b)
+SEPARATEUR = " + "  # between the substances of a drug, in the written list (like the French list)
+MINIMUM_NOMS = 5000  # the registry gives ~4,900 human drugs, that is ~11,000 names: below that, suspicious
+# Step 13.8a: a list long enough but without these drugs (registry changed, wrong filter) is refused too: otherwise every
+# prescribed Acamol would be flagged as invented. First word of a name of the list (brand or molecule).
 ESSENTIELS = ("ACAMOL", "OPTALGIN", "NUROFEN", "MOXYPEN", "AUGMENTIN", "ELTROXIN", "GLUCOMIN", "VENTOLIN", "CONCOR",
               "PARACETAMOL", "AMOXICILLIN", "IBUPROFEN", "METFORMIN", "אקמול")
-OUI = "כן"  # « oui » dans les champs du registre (veterinaryUse, canceled)
-# Même demande que le bouton « télécharger cette liste » du site : tous les enregistrements actifs, en une page.
+OUI = "כן"  # "yes" in the registry's fields (veterinaryUse, canceled)
+# Same request as the site's "download this list" button: all active registrations, in one page.
 DEMANDE = {"sortBy": "tradeNameHeb", "sortDirection": "asc", "pageNumber": 0, "maxResult": 100000,
            "includeActive": True, "includeCanceled": False}
-# Étape 13.8b : marques RETIRÉES du registre (« Prozac » annulé en 2024), seulement reconnues (comme « Doliprane ») :
-# Jarvis propose leur molécule. Même service, fiches annulées comprises (~9 500 fiches humaines annulées le 21/10).
+# Step 13.8b: brands WITHDRAWN from the registry ("Prozac" cancelled in 2024), only recognised (like "Doliprane"): Jarvis
+# suggests their molecule. Same service, cancelled entries included (~9,500 cancelled human entries on 21/10).
 CIBLE_RETIRES = Path(__file__).parent / "medicaments_il_retires.txt"
 DEMANDE_AVEC_ANNULES = {**DEMANDE, "includeCanceled": True}
-MINIMUM_RETIRES = 5000  # noms (anglais et hébreu) : ~17 000 le 21/10
+MINIMUM_RETIRES = 5000  # names (English and Hebrew): ~17,000 on 21/10
 
 
 class FichierInvalide(ValueError):
@@ -55,7 +55,7 @@ class FichierInvalide(ValueError):
 
 
 def _aujourdhui() -> date:
-    """Date du jour en Israël (les dates d'annulation du registre sont israéliennes ; le serveur est en UTC)."""
+    """Today's date in Israel (the registry's cancellation dates are Israeli; the server runs in UTC)."""
     return datetime.now(FUSEAU).date()
 
 def _annule(fiche: dict, aujourdhui: date) -> bool:
@@ -64,7 +64,7 @@ def _annule(fiche: dict, aujourdhui: date) -> bool:
     try:
         return date.fromisoformat(str(fiche.get("cancelDate", ""))[:10]) <= aujourdhui
     except ValueError:
-        return True  # annulé sans date lisible : prudence, il n'est plus dans la liste
+        return True  # cancelled without a readable date: to be safe, it is no longer in the list
 
 
 def _propre(texte) -> str:
@@ -72,8 +72,8 @@ def _propre(texte) -> str:
 
 
 def extraire_compositions(contenu: bytes, aujourdhui: date | None = None) -> dict[str, list[str]]:
-    """Nom -> substances actives (triées), étape 12.10c : noms commerciaux anglais et hébreu, et chaque substance pour
-    elle-même. Un même nom porté par plusieurs fiches ne garde que les substances communes à toutes."""
+    """Name -> active substances (sorted), step 12.10c: English and Hebrew brand names, and each substance on its own. A
+    name carried by several entries keeps only the substances common to all of them."""
     compositions: dict[str, set[str]] = {}
     for fiche in _fiches_gardees(contenu, aujourdhui or _aujourdhui()):
         substances = {s for c in fiche.get("components") or [] if (s := _propre(c.get("componentDesc")))}
@@ -86,35 +86,34 @@ def extraire_compositions(contenu: bytes, aujourdhui: date | None = None) -> dic
     return {nom: sorted(s) for nom, s in sorted(compositions.items()) if s}
 
 
-# Lettres latines par lesquelles peut commencer la transcription d'une marque qui commence par cette lettre hébraïque.
+# Latin letters with which the transcription of a brand starting with this Hebrew letter can start.
 PREMIERES_LETTRES = {"א": "AEIOUY", "ע": "AEIOUY", "ב": "BV", "ג": "GJ", "ד": "D", "ה": "HAEIOU", "ו": "VWOU",
                      "ז": "ZJ", "ח": "HCK", "ט": "T", "י": "YIJE", "כ": "KCH", "ל": "L", "מ": "M", "נ": "N", "ס": "SCX",
                      "פ": "PF", "צ": "TZCS", "ק": "KQC", "ר": "R", "ש": "SC", "ת": "T"}
 
 
 def _premier_mot(nom: str, lettres: str) -> str:
-    """Marque = premier mot du nom (« PROMNIX 0.4 » → « PROMNIX », « פרומניקס 0.4 » → « פרומניקס »), sans ® ni
-    ponctuation ; vide s'il n'est pas fait de ces lettres (au moins 3)."""
+    """Brand = first word of the name ("PROMNIX 0.4" → "PROMNIX", "פרומניקס 0.4" → "פרומניקס"), without ® or punctuation;
+    empty if it is not made of these letters (at least 3)."""
     mot = (_propre(nom).replace("®", " ").split() or [""])[0]
     return mot if re.fullmatch(f"[{lettres}]{{3,}}", mot) else ""
 
 
 def extraire_marques(contenu: bytes, aujourdhui: date | None = None) -> dict[str, str]:
-    """Marque hébraïque → la même marque en lettres latines, lue sur chaque fiche du registre (étape 13.1f3b :
-    « פרומניקס » était écrit « Promenix » au lieu de PROMNIX). Une marque hébraïque portée par deux marques latines
-    différentes est ambiguë : jamais devinée."""
+    """Hebrew brand → the same brand in Latin letters, read from each registry entry (step 13.1f3b: "פרומניקס" was written
+    "Promenix" instead of PROMNIX). A Hebrew brand carried by two different Latin brands is ambiguous: never guessed."""
     paires: dict[str, set[str]] = {}
     for fiche in _fiches_gardees(contenu, aujourdhui or _aujourdhui()):
         hebreu = _premier_mot(fiche.get("tradeNameHeb"), "א-ת'\"׳״")
         latin = _premier_mot(fiche.get("tradeName"), "A-Za-z")
-        # Même son au début, sinon les mots ne sont pas dans le même ordre (« חמצן רפואי » / « MEDICAL OXYGEN »).
+        # Same sound at the start, otherwise the words are not in the same order ("חמצן רפואי" / "MEDICAL OXYGEN").
         if hebreu and latin and latin[0].upper() in PREMIERES_LETTRES.get(hebreu[0], ""):
             paires.setdefault(hebreu, set()).add(latin.title())
     return {h: latins.pop() for h, latins in sorted(paires.items()) if len(latins) == 1}
 
 
 def extraire_noms(contenu: bytes, aujourdhui: date | None = None) -> list[str]:
-    """Noms commerciaux (anglais et hébreu) et substances actives des médicaments humains non annulés, triés."""
+    """Brand names (English and Hebrew) and active substances of the non-cancelled human drugs, sorted."""
     noms = set()
     for fiche in _fiches_gardees(contenu, aujourdhui or _aujourdhui()):
         substances = [c.get("componentDesc") for c in fiche.get("components") or []]
@@ -129,8 +128,8 @@ def extraire_noms(contenu: bytes, aujourdhui: date | None = None) -> list[str]:
 
 
 def extraire_retires(contenu: bytes, actifs: set[str], aujourdhui: date | None = None) -> dict[str, list[str]]:
-    """Étape 13.8b : nom -> substances des médicaments humains ANNULÉS (date passée) dont le nom n'est plus dans la
-    liste en vente (`actifs`). Réponse contrôlée comme l'autre : trop courte = refusée, l'ancienne liste reste."""
+    """Step 13.8b: name -> substances of the CANCELLED human drugs (date passed) whose name is no longer in the list on
+    sale (`actifs`). Answer checked like the other one: too short = refused, the old list stays."""
     jour = aujourdhui or _aujourdhui()
     retires: dict[str, set[str]] = {}
     for fiche in _toutes_les_fiches(contenu):
@@ -145,18 +144,18 @@ def extraire_retires(contenu: bytes, actifs: set[str], aujourdhui: date | None =
 
 
 def essentiels_absents(noms) -> list[str]:
-    """ESSENTIELS qui ne commencent aucun nom de la liste (lignes du fichier écrit acceptées : en-tête, tabulation)."""
+    """ESSENTIELS that start no name of the list (lines of the written file accepted: header, tab)."""
     premiers = {(ligne.split("\t")[0].split() or [""])[0].upper() for ligne in noms if not ligne.startswith("#")}
     return [e for e in ESSENTIELS if e not in premiers]
 
 
 def _fiches_gardees(contenu: bytes, aujourdhui: date) -> list[dict]:
-    """Fiches des médicaments humains non annulés, après contrôle de la réponse du registre."""
+    """Entries of the non-cancelled human drugs, after checking the registry's answer."""
     return [f for f in _toutes_les_fiches(contenu) if f.get("veterinaryUse") != OUI and not _annule(f, aujourdhui)]
 
 
 def _toutes_les_fiches(contenu: bytes) -> list[dict]:
-    """Toutes les fiches de la réponse du registre, après contrôle de la réponse."""
+    """All the entries of the registry's answer, after checking the answer."""
     texte = contenu.decode("utf-8", errors="replace").lstrip()
     if texte.lower().startswith(("<!doctype", "<html")):
         raise FichierInvalide("page HTML reçue au lieu de la liste (adresse changée ou erreur du serveur)")
@@ -175,7 +174,7 @@ def _toutes_les_fiches(contenu: bytes) -> list[dict]:
 
 def ecrire(noms: list[str], cible: Path = CIBLE, compositions: dict[str, list[str]] | None = None,
            quoi: str = "Médicaments à usage humain non annulés") -> None:
-    """Une ligne par nom, suivi de ses substances actives après une tabulation quand elles sont connues."""
+    """One line per name, followed by its active substances after a tab when they are known."""
     compositions = compositions or {}
     entete = (f"# Source : registre des médicaments du ministère de la Santé israélien, {URL_REGISTRE}\n"
               f"# {quoi}, mis à jour le {_aujourdhui():%d/%m/%Y} ({len(noms)} noms : "
@@ -183,13 +182,13 @@ def ecrire(noms: list[str], cible: Path = CIBLE, compositions: dict[str, list[st
               "# Généré par : python -m app.data.maj_israel (ne pas modifier à la main)\n")
     lignes = [f"{nom}\t{SEPARATEUR.join(compositions[nom])}" if compositions.get(nom) else nom for nom in noms]
     temporaire = cible.with_suffix(".tmp")
-    # newline : même fichier sous Windows et sous Linux (13.8a ; sinon lire_marques gardait le retour chariot)
+    # newline: the same file on Windows and on Linux (13.8a; otherwise lire_marques kept the carriage return)
     temporaire.write_text(entete + "\n".join(lignes) + "\n", encoding="utf-8", newline="\n")
-    temporaire.replace(cible)  # remplacement atomique : jamais de liste à moitié écrite
+    temporaire.replace(cible)  # atomic replacement: never a half-written list
 
 
 def ecrire_marques(marques: dict[str, str], cible: Path = CIBLE_MARQUES) -> None:
-    """Une ligne par marque : le nom hébreu, une tabulation, le même nom en lettres latines."""
+    """One line per brand: the Hebrew name, a tab, the same name in Latin letters."""
     entete = (f"# Source : registre des médicaments du ministère de la Santé israélien, {URL_REGISTRE}\n"
               f"# Marque hébraïque -> la même marque en lettres latines (nom anglais de la même fiche), mise à jour "
               f"le {_aujourdhui():%d/%m/%Y} ({len(marques)} marques ; ambiguës retirées).\n"
@@ -226,8 +225,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def ecrire_tout(contenu: bytes, avec_annules: bytes | None, dossier: Path) -> None:
-    """Contrôle tout AVANT d'écrire (une liste refusée ne remplace jamais la bonne), puis écrit les listes dans
-    `dossier` : celui de l'application (commande) ou le dossier partagé de la mise à jour automatique (13.8c)."""
+    """Checks everything BEFORE writing (a refused list never replaces the good one), then writes the lists into
+    `dossier`: the application's folder (command) or the shared folder of the automatic update (13.8c)."""
     noms = extraire_noms(contenu)
     retires = extraire_retires(avec_annules, set(noms)) if avec_annules is not None else None
     compositions = extraire_compositions(contenu)
@@ -243,14 +242,14 @@ def ecrire_tout(contenu: bytes, avec_annules: bytes | None, dossier: Path) -> No
 
 
 def mettre_a_jour(dossier: Path, telecharge=telecharger) -> bool:
-    """Mise à jour automatique (13.8c, tâche du worker) : télécharge le registre, le contrôle, écrit les listes dans
-    le dossier partagé. Ne lève jamais : une panne du réseau ou une liste refusée laisse les listes en place."""
+    """Automatic update (13.8c, worker task): downloads the registry, checks it, writes the lists into the shared folder.
+    Never raises: a network failure or a refused list leaves the lists in place."""
     try:
         ecrire_tout(telecharge(DEMANDE), telecharge(DEMANDE_AVEC_ANNULES), Path(dossier))
     except FichierInvalide as e:
         log.warning("Registre israélien refusé, listes inchangées : %s", e)
         return False
-    except Exception as e:  # réseau, site du ministère indisponible... : on réessaiera la semaine suivante
+    except Exception as e:  # network, ministry site unavailable...: we will try again the following week
         log.warning("Registre israélien injoignable, listes inchangées : %s", type(e).__name__)
         return False
     return True

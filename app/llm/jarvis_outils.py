@@ -1,11 +1,11 @@
-"""Outils de Jarvis : leur description pour Claude (ordre fixe, cache), arguments revérifiés, résultat d'un outil."""
+"""Jarvis's tools: their description for Claude (fixed order, cache), arguments checked again, result of a tool."""
 
 from dataclasses import dataclass
 
 
 def _outil(nom: str, description: str, proprietes: dict) -> dict:
-    """Outil strict : l'API garantit que les arguments de Claude respectent le schéma (types, champs obligatoires).
-    Réservé à OUTILS_STRICTS (limites de l'API) : le mode strict est retiré des autres outils."""
+    """Strict tool: the API guarantees that Claude's arguments follow the schema (types, required fields).
+    Reserved for OUTILS_STRICTS (the API's limits): strict mode is removed from the other tools."""
     return {"name": nom, "description": description, "strict": True,
             "input_schema": {"type": "object", "properties": proprietes, "required": list(proprietes),
                              "additionalProperties": False}}
@@ -268,7 +268,7 @@ JARVIS_TOOLS = [
             "patient_id": {"type": "integer",
                            "description": "ID exact du patient concerné (obtenu avec rechercher_patient_par_nom ou "
                                           "donné dans le contexte) ; 0 si le document ne concerne aucun patient."}}),
-    # Étape 16.5f : en lecture seule ; ajouté en dernier (ordre fixe des outils : cache de prompt).
+    # Step 16.5f: read-only; added last (fixed order of the tools: prompt cache).
     _outil("lire_messagerie",
            "Lit la boîte MedScribe du médecin (e-mails de ses patients et de ses correspondants), en lecture seule, "
            "quand il le demande (« montre-moi les messages de Mme Cohen », « résume les e-mails de ce matin »). Du "
@@ -285,12 +285,12 @@ JARVIS_TOOLS = [
 ]
 
 
-# Mode strict : réservé aux outils qui ÉCRIVENT DU CONTENU MÉDICAL (texte libre, médicaments, dossier) : l'API
-# garantit alors le format dès le premier essai. L'API limite les outils stricts (20 au plus, et une « grammaire »
-# compilée de taille bornée : erreurs 400 mesurées le 14/10 avec les 24 outils, puis avec 18) ; tout ajout ici se
-# vérifie sur la vraie API (une requête refusée n'est pas facturée). Les autres outils (lecture, agenda, tâches,
-# navigation, demandes de confirmation) n'ont que des arguments simples, revérifiés par `_arguments_invalides` puis
-# par les contrôles métier (RdvIn, TacheIn, patient du médecin, confirmation du médecin).
+# Strict mode: reserved for the tools that WRITE MEDICAL CONTENT (free text, drugs, record): the API then guarantees the
+# format from the first try. The API limits strict tools (20 at most, and a compiled "grammar" of bounded size: 400 errors
+# measured on 14/10 with the 24 tools, then with 18); any addition here is checked on the real API (a refused request is not
+# billed). The other tools (reading, calendar, tasks, navigation, confirmation requests) have only simple arguments, checked
+# again by `_arguments_invalides` and then by the business checks (RdvIn, TacheIn, the doctor's patient, the doctor's
+# confirmation).
 OUTILS_STRICTS = {"creer_patient", "modifier_dossier", "ajouter_complement", "rediger_document", "ajouter_medicament",
                   "retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations",
                   "ajouter_symptome", "modifier_diagnostic", "ajouter_examen_clinique"}
@@ -307,8 +307,8 @@ _TYPES = {"string": lambda v: isinstance(v, str), "boolean": lambda v: isinstanc
 
 
 def _arguments_invalides(nom: str, args, schemas: dict | None = None) -> str | None:
-    """Ce que garantit le mode strict, vérifié côté serveur : champs obligatoires, aucun champ en plus, types, enum.
-    `schemas` : ceux d'un autre agent (Zikaron, étape 12.14) ; par défaut ceux de Jarvis."""
+    """What strict mode guarantees, checked on the server side: required fields, no extra field, types, enum.
+    `schemas`: those of another agent (Zikaron, step 12.14); Jarvis's by default."""
     schema = (schemas or _SCHEMAS)[nom]
     if not isinstance(args, dict):
         return "les arguments doivent être un objet"
@@ -329,10 +329,10 @@ def _arguments_invalides(nom: str, args, schemas: dict | None = None) -> str | N
 
 @dataclass
 class _ResultatOutil:
-    texte: str  # renvoyé à Claude (tool_result)
+    texte: str  # sent back to Claude (tool_result)
     erreur: bool = False
-    action: dict | None = None  # action effectuée sur un dossier, pour que l'interface la montre au médecin
-    fin: dict | None = None  # réponse immédiate au médecin (confirmation, document) : la boucle s'arrête
+    action: dict | None = None  # action performed on a record, so that the interface shows it to the doctor
+    fin: dict | None = None  # immediate answer to the doctor (confirmation, document): the loop stops
 
 
 def _extrait(texte: str, n: int = 120) -> str:

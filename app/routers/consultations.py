@@ -1,6 +1,5 @@
-"""Consultations : création (texte dicté, manuelle, fichier audio, écoute en direct par
-paquets), consentement, lecture, correction du brouillon, validation (verrouillage), compléments datés, correction avec
-l'ancienne version gardée, PDF, archivage et restauration."""
+"""Consultations: creation (dictated text, manual, audio file, live listening in chunks), consent, reading, draft
+correction, validation (lock), dated additions, correction with the old version kept, PDF, archiving and restoring."""
 
 import logging
 import os
@@ -46,13 +45,13 @@ log = logging.getLogger("medscribe.consultations")
 router = APIRouter(prefix="/api", tags=["consultations"])
 
 ALLOWED_AUDIO = {".mp3", ".wav", ".m4a", ".webm", ".ogg", ".mp4", ".flac"}
-COMPLEMENTS_MAX = 50  # par consultation : borne la taille de la colonne chiffrée et du PDF
-VERSIONS_MAX = 50  # corrections après validation, par consultation (étape 12.5)
+COMPLEMENTS_MAX = 50  # per consultation: bounds the size of the encrypted column and of the PDF
+VERSIONS_MAX = 50  # corrections after validation, per consultation (step 12.5)
 
 
 def _get_consultation(db: Session, doctor: Doctor, cid: int, archive: bool = False) -> Consultation:
-    """Même réponse qu'un id inexistant pour la consultation d'un autre médecin. Archivée (elle ou son patient) =
-    invisible, sauf pour la restauration (`archive=True`)."""
+    """Same answer as a non-existent id for another doctor's consultation. Archived (it or its patient) = invisible,
+    except for restoring (`archive=True`)."""
     c = db.get(Consultation, cid)
     if c is None or c.patient.doctor_id != doctor.id or c.patient.archived_at is not None \
             or (c.archived_at is not None) != archive:
@@ -61,7 +60,7 @@ def _get_consultation(db: Session, doctor: Doctor, cid: int, archive: bool = Fal
 
 
 def _require_editable(c: Consultation) -> None:
-    """Seul un brouillon prêt peut être modifié ou validé."""
+    """Only a ready draft can be changed or validated."""
     if c.status == "validated":
         raise ErreurApi(409, "serveur.consultation_validee")
     if c.status == "processing":
@@ -72,9 +71,8 @@ def _require_editable(c: Consultation) -> None:
 
 def _tracer_creation(db: Session, doctor: Doctor, patient: Patient, c: Consultation, action: str, saisie: str,
                      moment: datetime, consentement_pdf: Fichier | None = None) -> None:
-    """Création d'une consultation + preuve du consentement : ligne de journal (sans le nom saisi) et PDF de
-    consentement rattaché (étape 11.4) : celui du démarrage de l'enregistrement, sinon créé maintenant (fichier
-    audio importé, texte collé)."""
+    """Creation of a consultation + proof of consent: log line (without the typed name) and attached consent PDF (step
+    11.4): the one from the start of the recording, otherwise created now (imported audio file, pasted text)."""
     audit.log(db, doctor.id, "consentement", "consultation", c.id)
     audit.log(db, doctor.id, action, "consultation", c.id)
     consentement.lier(consentement_pdf or consentement.recueillir(db, doctor, patient, saisie, moment), c)
@@ -105,8 +103,8 @@ def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db
     patient = get_patient_or_404(db, doctor, patient_id)
     consentement.exiger(patient, body.consentement)
     moment = agenda.maintenant(fuseau)  # heure du consentement : avant l'analyse de l'IA
-    # Style et langue du médecin (étape 11.9) : compte-rendu rédigé dans SA langue, quelle que soit celle parlée.
-    # Dossier du patient (13.1f3c) : pour reconnaître un nom mal transcrit, jamais une source de faits du jour.
+    # The doctor's style and language (step 11.9): report written in THEIR language, whatever the language spoken.
+    # Patient record (13.1f3c): to recognise a badly transcribed name, never a source of the day's facts.
     ex = _llm_call(llm.compte_rendu.extract_from_text, body.transcription, doctor.prompt_personnalise, doctor.langue,
                    llm.dossier_medical(patient))
     return _store(db, doctor, patient, ex, "texte", body.consentement, moment)
@@ -114,10 +112,9 @@ def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db
 
 @router.post("/patients/{patient_id}/consultations/manuelle", status_code=201, response_model=ConsultationOut)
 def create_manuelle(patient_id: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """« Manuel » (étape 12.4) : sans enregistrement. Rien n'est enregistré ni envoyé à l'IA : brouillon vide, avec
-    les mêmes cases qu'une consultation enregistrée, que le médecin rédige lui-même. Étape 17.4 (décision du
-    propriétaire) : plus de raison demandée ni de PDF rangé au dossier ; un ancien écran qui envoie encore
-    « raison » est accepté (corps ignoré)."""
+    """"Manual" (step 12.4): without recording. Nothing is recorded or sent to the AI: an empty draft, with the same
+    fields as a recorded consultation, that the doctor writes themselves. Step 17.4 (owner's decision): no more reason
+    asked for and no PDF filed in the record; an old screen that still sends "raison" is accepted (body ignored)."""
     c = _brouillon_manuel(db, get_patient_or_404(db, doctor, patient_id))
     audit.log(db, doctor.id, "create_manuelle", "consultation", c.id)
     db.commit()
@@ -126,7 +123,7 @@ def create_manuelle(patient_id: int, db: Session = Depends(get_db), doctor: Doct
 
 def _brouillon_manuel(db: Session, patient: Patient, motif: str = "", medicaments: list[dict] | None = None,
                       alertes: list[str] | None = None) -> Consultation:
-    """Brouillon « sans enregistrement » avec toutes les cases d'une consultation enregistrée (12.4, 17.4, 19.1)."""
+    """Draft "without recording" with all the fields of a recorded consultation (12.4, 17.4, 19.1)."""
     c = Consultation(patient_id=patient.id, source="manuel", status="draft", transcription="",
                      compte_rendu={"motif_consultation": motif, "symptomes": [], "examen_clinique": [],
                                    "diagnostic_presume": "", "mesures": {"poids_kg": None, "taille_cm": None}},
@@ -140,18 +137,18 @@ def _brouillon_manuel(db: Session, patient: Patient, motif: str = "", medicament
 
 @router.post("/consultations/{cid}/renouveler", status_code=201, response_model=ConsultationOut)
 def renouveler(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """« Renouveler l'ordonnance » (étape 19.1) : depuis une consultation validée, un brouillon sans enregistrement avec
-    les mêmes médicaments et posologies, et le motif « Renouvellement d'ordonnance » dans la langue du médecin, à relire
-    et valider. Rien n'est envoyé à l'IA et l'origine ne change pas ; un médicament sorti du registre depuis est gardé
-    et signalé : c'est au médecin de décider."""
+    """"Renew the prescription" (step 19.1): from a validated consultation, a draft without recording with the same drugs
+    and dosages, and the reason "Prescription renewal" in the doctor's language, to reread and validate. Nothing is
+    sent to the AI and the original does not change; a drug that has left the registry since is kept and flagged: it is
+    up to the doctor to decide."""
     c = renouvellement(db, doctor, _get_consultation(db, doctor, cid))
     db.commit()
     return c
 
 
 def renouvellement(db: Session, doctor: Doctor, origine: Consultation) -> Consultation:
-    """La règle du renouvellement (bouton 19.1 et Jarvis 19.1b) ; `origine` est déjà vérifiée comme étant au médecin.
-    ErreurApi si elle n'est pas validée ou n'a aucun médicament ; le commit revient à l'appelant."""
+    """The renewal rule (button 19.1 and Jarvis 19.1b); `origine` is already checked as belonging to the doctor. ErreurApi
+    if it is not validated or has no drug; the commit is left to the caller."""
     if origine.status != "validated":
         raise ErreurApi(409, "serveur.renouvellement_brouillon")
     medicaments = [Medicament.model_validate(m).model_dump() for m in (origine.ordonnance or {}).get("medicaments") or []]
@@ -167,8 +164,8 @@ def renouvellement(db: Session, doctor: Doctor, origine: Consultation) -> Consul
 @router.post("/patients/{patient_id}/consentements", status_code=201, response_model=FichierOut)
 def recueillir_consentement(patient_id: int, body: ConsentementIn, db: Session = Depends(get_db),
                             doctor: Doctor = Depends(current_doctor), fuseau: ZoneInfo = Depends(fuseau_medecin)):
-    """Clic « Démarrer l'enregistrement » (étape 11.4) : nom écrit par le patient vérifié, PDF de consentement rangé
-    dans le dossier AVANT que le micro ne s'ouvre. Son id accompagne ensuite l'audio (`consentement_id`)."""
+    """Click on "Start recording" (step 11.4): name written by the patient checked, consent PDF filed in the record BEFORE
+    the microphone opens. Its id then goes with the audio (`consentement_id`)."""
     f = consentement.recueillir(db, doctor, get_patient_or_404(db, doctor, patient_id), body.consentement,
                                 agenda.maintenant(fuseau))
     db.commit()
@@ -176,7 +173,7 @@ def recueillir_consentement(patient_id: int, body: ConsentementIn, db: Session =
 
 
 def _en_cours(patient: Patient) -> Consultation:
-    """Brouillon « en cours » : le front l'interroge jusqu'à ce que l'IA ait terminé."""
+    """Draft "in progress": the front end polls it until the AI has finished."""
     return Consultation(
         patient_id=patient.id, source="audio", status="processing", transcription="",
         compte_rendu={"motif_consultation": "", "symptomes": [], "diagnostic_presume": ""},
@@ -194,8 +191,8 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
                       fuseau: ZoneInfo = Depends(fuseau_medecin)):
     patient = get_patient_or_404(db, doctor, patient_id)
     consentement.exiger(patient, consentement_saisi)
-    # Enregistrement fait dans l'application : son consentement a été recueilli au démarrage (vérifié AVANT d'écrire
-    # l'audio). Fichier importé : le PDF est créé avec la consultation.
+    # Recording made in the application: its consent was collected at the start (checked BEFORE writing the audio). Imported
+    # file: the PDF is created with the consultation.
     pdf_consentement = consentement.rattacher(db, doctor, patient, consentement_id) if consentement_id else None
     moment = agenda.maintenant(fuseau)
     ext = os.path.splitext(audio.filename or "")[1].lower()
@@ -205,8 +202,8 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     settings = get_settings()
     max_mb = settings.max_audio_mb
     limit = max_mb * 1024 * 1024
-    # Le worker tourne dans un autre conteneur : l'audio doit être écrit dans un dossier qu'il voit aussi (AUDIO_TMP_DIR).
-    # Il y attend chiffré (étape 14.3f2) : le worker ne le déchiffre qu'en mémoire, pour Whisper.
+    # The worker runs in another container: the audio must be written to a folder it also sees (AUDIO_TMP_DIR).
+    # It waits there encrypted (step 14.3f2): the worker decrypts it only in memory, for Whisper.
     if settings.audio_tmp_dir:
         os.makedirs(settings.audio_tmp_dir, exist_ok=True)
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".audio", dir=settings.audio_tmp_dir or None)  # noqa: SIM115 (gardé pour le worker)
@@ -229,7 +226,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
         db.commit()
         db.refresh(c)
     except BaseException:
-        # Quoi qu'il arrive avant le lancement de la tâche, on ne laisse pas d'audio sur le disque.
+        # Whatever happens before the task is launched, no audio is left on the disk.
         tmp.close()
         if os.path.exists(tmp.name):
             os.remove(tmp.name)
@@ -238,8 +235,8 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     try:
         process_audio_task_celery.delay(c.id, doctor.id, tmp.name)
     except Exception:
-        # File d'attente (Redis) indisponible : la tâche ne partira jamais. On ne laisse ni audio orphelin sur le
-        # disque ni consultation bloquée « en cours » ; le médecin peut relancer.
+        # Queue (Redis) unavailable: the task will never go out. Neither orphan audio on the disk nor a consultation stuck
+        # "in progress" is left; the doctor can retry.
         log.exception("Impossible de mettre l'analyse audio en file d'attente.")
         if os.path.exists(tmp.name):
             os.remove(tmp.name)
@@ -250,14 +247,14 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     return c
 
 
-# ---------- Écoute en direct (étape 13.1b, app/flux.py) ----------
+# ---------- Live listening (step 13.1b, app/flux.py) ----------
 
 @router.post("/patients/{patient_id}/consultations/direct", status_code=201, response_model=ConsultationOut,
              dependencies=[Depends(generate_limiter)])
 def demarrer_direct(patient_id: int, body: DirectIn, db: Session = Depends(get_db),
                     doctor: Doctor = Depends(current_doctor), fuseau: ZoneInfo = Depends(fuseau_medecin)):
-    """Clic « Démarrer » : la consultation est créée dès le début de l'enregistrement, « en cours » jusqu'au
-    brouillon ; l'audio arrive ensuite par paquets, transcrits au fil de l'eau."""
+    """Click on "Start": the consultation is created at the start of the recording, "in progress" until the draft; the
+    audio then arrives in chunks, transcribed as it goes."""
     patient = get_patient_or_404(db, doctor, patient_id)
     consentement.exiger(patient, body.consentement)
     pdf_consentement = (consentement.rattacher(db, doctor, patient, body.consentement_id)
@@ -274,8 +271,8 @@ def demarrer_direct(patient_id: int, body: DirectIn, db: Session = Depends(get_d
 
 
 def _flux_ouvert(c: Consultation) -> FluxAudio:
-    """Enregistrement pas terminé. Expiré après une longue coupure (13.1c), il se rouvre : rien n'a été effacé, et un
-    paquet qui arrive après le retour de veille du PC n'est jamais perdu."""
+    """Recording not finished. Expired after a long cut (13.1c), it reopens: nothing was erased, and a chunk that arrives
+    after the PC wakes up is never lost."""
     if c.status not in ("processing", "error") or c.flux is None or c.flux.termine:
         raise ErreurApi(409, "serveur.direct_termine")
     c.status, c.warnings = "processing", []
@@ -287,8 +284,8 @@ def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
                     segment: int = Form(..., ge=0, lt=flux.SEGMENT_MAX), numero: int = Form(..., ge=0, lt=flux.PAQUET_MAX),
                     duree_ms: int = Form(0, ge=0, le=flux.DUREE_PAQUET_MAX_MS),
                     db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Paquet de ~30 s envoyé pendant l'enregistrement : rangé (chiffré), puis transcrit dès que possible. Renvoyé
-    deux fois (réseau), il n'est gardé qu'une fois. `duree_ms` : sa durée, comptée pour la limite d'1 h (13.1c)."""
+    """Chunk of ~30 s sent during the recording: stored (encrypted), then transcribed as soon as possible. Sent twice
+    (network), it is kept only once. `duree_ms`: its duration, counted for the 1 h limit (13.1c)."""
     c = _get_consultation(db, doctor, cid)
     f = _flux_ouvert(c)
     max_mb = get_settings().flux_paquet_max_mb
@@ -300,28 +297,28 @@ def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
     try:
         recu = flux.recevoir(db, f, segment, numero, contenu, duree_ms)
         db.commit()
-    except IntegrityError:  # le même paquet reçu deux fois au même instant
+    except IntegrityError:  # the same chunk received twice at the same moment
         db.rollback()
         return {"recu": False}
     if recu:
         try:
             transcrire_flux_celery.delay(c.id, doctor.id)
-        except Exception:  # file d'attente indisponible : le paquet est gardé, le suivant (ou la fin) le reprendra
+        except Exception:  # queue unavailable: the chunk is kept, the next one (or the end) will pick it up
             log.exception("Impossible de mettre la transcription en direct en file d'attente.")
-    db.expire_all()  # notes en direct (13.1d) écrites par la tâche (mode local : dans une autre session, à l'instant)
+    db.expire_all()  # live notes (13.1d) written by the task (local mode: in another session, just now)
     return {"recu": recu, "notes": (c.flux.notes if c.flux else None) or []}
 
 
 @router.post("/consultations/{cid}/direct/reprise", response_model=ConsultationOut)
 def reprendre_direct(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """« Reprendre » après une coupure (étape 13.1c) : la MÊME consultation continue avec un nouvel enregistreur, numéro
-    `direct.segment`. Le navigateur envoie d'abord les paquets qu'il a gardés de l'ancien (sinon le serveur, voyant
-    le nouveau, clôt l'ancien et signale un passage manquant)."""
+    """"Resume" after a cut (step 13.1c): the SAME consultation continues with a new recorder, number `direct.segment`.
+    The browser first sends the chunks it kept from the old one (otherwise the server, seeing the new one, closes the
+    old one and reports a missing passage)."""
     c = _get_consultation(db, doctor, cid)
     f = _flux_ouvert(c)
     if f.prochain_segment >= flux.SEGMENT_MAX:
         raise ErreurApi(409, "serveur.direct_trop_de_reprises")
-    f.mis_a_jour = datetime.now(UTC)  # le délai d'expiration repart
+    f.mis_a_jour = datetime.now(UTC)  # the expiry delay starts again
     audit.log(db, doctor.id, "reprise_direct", "consultation", c.id)
     db.commit()
     db.refresh(c)
@@ -331,9 +328,9 @@ def reprendre_direct(cid: int, db: Session = Depends(get_db), doctor: Doctor = D
 @router.post("/consultations/{cid}/direct/fin", status_code=202, response_model=ConsultationOut)
 def terminer_direct(cid: int, body: DirectFinIn | None = None, db: Session = Depends(get_db),
                     doctor: Doctor = Depends(current_doctor)):
-    """« Terminer » : le reste est transcrit, puis le brouillon rédigé. Peut être renvoyé si la file d'attente était
-    indisponible (rien n'est perdu entre-temps). Sur une consultation en erreur qui a gardé son audio (rédaction
-    échouée, worker arrêté, coupure jamais reprise), c'est « Relancer » (étape 13.1c)."""
+    """"Finish": the rest is transcribed, then the draft written. Can be sent again if the queue was unavailable (nothing
+    is lost in the meantime). On a consultation in error that kept its audio (writing failed, worker stopped, cut never
+    resumed), this is "Retry" (step 13.1c)."""
     c = _get_consultation(db, doctor, cid)
     if c.status not in ("processing", "error") or c.flux is None:
         raise ErreurApi(409, "serveur.direct_termine")
@@ -355,9 +352,9 @@ def terminer_direct(cid: int, body: DirectFinIn | None = None, db: Session = Dep
 @router.get("/consultations/{cid}", response_model=ConsultationOut)
 def read_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
     c = _get_consultation(db, doctor, cid)
-    if expirer_si_bloquee(c):  # le worker a planté ou perdu la tâche : le médecin n'attend pas indéfiniment
+    if expirer_si_bloquee(c):  # the worker crashed or lost the task: the doctor does not wait forever
         db.commit()
-    if c.status != "processing":  # le front interroge toutes les 2,5 s : on n'inonde pas le journal d'audit
+    if c.status != "processing":  # the front end polls every 2.5 s: we do not flood the audit log
         audit.log(db, doctor.id, "view", "consultation", c.id)
         db.commit()
     return c
@@ -369,12 +366,12 @@ def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depend
     c = _get_consultation(db, doctor, cid)
     _require_editable(c)
     if body.transcription is not None:
-        if c.source != "manuel":  # ce qui a été dit et transcrit ne se réécrit pas ici
+        if c.source != "manuel":  # what was said and transcribed is not rewritten here
             raise ErreurApi(422, "serveur.transcription_non_modifiable")
-        c.transcription = body.transcription  # notes du médecin (consultation sans enregistrement, étape 12.4)
-    c.compte_rendu = body.compte_rendu.a_enregistrer()  # pas de champ « antécédents » vide
+        c.transcription = body.transcription  # the doctor's notes (consultation without recording, step 12.4)
+    c.compte_rendu = body.compte_rendu.a_enregistrer()  # no empty "history" field
     c.ordonnance = body.ordonnance.model_dump()
-    # La validation passe uniquement par POST /consultations/{id}/validate (verrouillage + mémoire patient).
+    # Validation goes only through POST /consultations/{id}/validate (lock + patient memory).
     audit.log(db, doctor.id, "update", "consultation", c.id)
     db.commit()
     return c
@@ -383,9 +380,9 @@ def update_consultation(cid: int, body: ConsultationUpdate, db: Session = Depend
 @router.post("/consultations/{cid}/modification", response_model=ConsultationOut)
 def modify_consultation(cid: int, body: ModificationIn, db: Session = Depends(get_db),
                         doctor: Doctor = Depends(current_doctor)):
-    """Corrige une consultation VALIDÉE (étape 12.5, « au cas où l'IA a mal entendu ») : compte-rendu, ordonnance et
-    transcription. La version actuelle n'est jamais perdue : elle part dans `versions` avec la date et la raison.
-    Un brouillon se modifie directement (PATCH), sans historique."""
+    """Corrects a VALIDATED consultation (step 12.5, "in case the AI misheard"): report, prescription and transcript. The
+    current version is never lost: it goes into `versions` with the date and the reason. A draft is changed directly
+    (PATCH), without history."""
     c = _get_consultation(db, doctor, cid)
     if c.status != "validated":
         raise ErreurApi(409, "serveur.modification_brouillon")
@@ -395,11 +392,11 @@ def modify_consultation(cid: int, body: ModificationIn, db: Session = Depends(ge
     ordonnance = body.ordonnance.model_dump()
     transcription = c.transcription if body.transcription is None else body.transcription
     if (compte_rendu, ordonnance, transcription) == (c.compte_rendu, c.ordonnance, c.transcription):
-        return c  # rien n'a changé : pas de version de plus
+        return c  # nothing changed: no extra version
     if len(c.versions or []) >= VERSIONS_MAX:
         raise ErreurApi(409, "serveur.versions_max", max=VERSIONS_MAX)
     maintenant = datetime.now(UTC)
-    # Nouvelle liste (et non append) : sinon SQLAlchemy ne voit pas la modification de la colonne JSON.
+    # A new list (not append): otherwise SQLAlchemy does not see the change of the JSON column.
     ancienne = {"remplacee_le": maintenant.isoformat(), "raison": (body.raison or "").strip() or None,
                 "compte_rendu": c.compte_rendu, "ordonnance": c.ordonnance, "transcription": c.transcription}
     c.versions = [*(c.versions or []), ancienne]
@@ -415,20 +412,20 @@ def validate_consultation(cid: int, db: Session = Depends(get_db), doctor: Docto
     if c.status == "validated":
         raise ErreurApi(409, "serveur.deja_validee")
     _require_editable(c)
-    if not (c.compte_rendu or {}).get("motif_consultation", "").strip():  # consultation manuelle laissée vide
+    if not (c.compte_rendu or {}).get("motif_consultation", "").strip():  # manual consultation left empty
         raise ErreurApi(422, "serveur.motif_requis")
     c.status, c.validated_at = "validated", datetime.now(UTC)
     audit.log(db, doctor.id, "validate", "consultation", c.id)
     changements = _mesures_au_dossier(db, doctor, c)
     db.commit()
-    c.dossier_mis_a_jour = changements  # pas une colonne : seulement dans cette réponse (le message du médecin)
+    c.dossier_mis_a_jour = changements  # not a column: only in this answer (the doctor's message)
     return c
 
 
 def _mesures_au_dossier(db: Session, doctor: Doctor, c: Consultation) -> list[dict]:
-    """Poids et taille mesurés pendant la consultation → dossier permanent, à la validation (13.1f2b, choix du
-    propriétaire : « l'IA met toute seule le poids et la taille », le médecin a pu les corriger dans le brouillon).
-    Jamais à une correction après validation (12.5) : elle remettrait le poids d'une ancienne consultation."""
+    """Weight and height measured during the consultation → permanent record, at validation (13.1f2b, owner's choice: "the
+    AI puts the weight and height in on its own", the doctor could correct them in the draft). Never at a correction
+    after validation (12.5): it would put back the weight of an old consultation."""
     mesures, p = (c.compte_rendu or {}).get("mesures") or {}, c.patient
     changements = []
     for champ in ("poids_kg", "taille_cm"):
@@ -442,14 +439,14 @@ def _mesures_au_dossier(db: Session, doctor: Doctor, c: Consultation) -> list[di
 
 
 def ajouter_complement(c: Consultation, texte: str) -> str | None:
-    """Ajoute un complément daté (bouton du médecin ou Jarvis). Renvoie un message d'erreur, ou None si c'est fait.
-    Le compte-rendu validé n'est jamais réécrit et un complément ne se modifie ni ne se supprime : une erreur se corrige
-    par un nouveau complément (traçabilité du dossier médical)."""
+    """Adds a dated addition (doctor's button or Jarvis). Returns an error message, or None if it is done. The validated
+    report is never rewritten and an addition is neither changed nor removed: a mistake is corrected by a new addition
+    (traceability of the medical record)."""
     if c.status != "validated":
         return t("serveur.complement_brouillon")
     if len(c.complements or []) >= COMPLEMENTS_MAX:
         return t("serveur.complements_max", max=COMPLEMENTS_MAX)
-    # Nouvelle liste (et non append) : sinon SQLAlchemy ne voit pas la modification de la colonne JSON.
+    # A new list (not append): otherwise SQLAlchemy does not see the change of the JSON column.
     c.complements = [*(c.complements or []), {"date": datetime.now(UTC).isoformat(), "texte": texte}]
     return None
 
@@ -457,7 +454,7 @@ def ajouter_complement(c: Consultation, texte: str) -> str | None:
 @router.post("/consultations/{cid}/complements", status_code=201, response_model=ConsultationOut)
 def add_complement(cid: int, body: ComplementIn, db: Session = Depends(get_db),
                    doctor: Doctor = Depends(current_doctor)):
-    """Ajout daté à une consultation validée (voir ajouter_complement)."""
+    """Dated addition to a validated consultation (see ajouter_complement)."""
     c = _get_consultation(db, doctor, cid)
     erreur = ajouter_complement(c, body.texte)
     if erreur:
@@ -474,8 +471,8 @@ def consultation_pdf(cid: int, kind: str = Query("cr", pattern="^(cr|ordonnance)
 
 
 def reponse_pdf(db: Session, doctor: Doctor, c: Consultation, kind: str) -> Response:
-    """PDF du compte-rendu ou de l'ordonnance, seulement pour une consultation validée ; journalisé. Partagé avec
-    l'espace « Archives » (étape 12.13)."""
+    """PDF of the report or the prescription, only for a validated consultation; logged. Shared with the "Archives" space
+    (step 12.13)."""
     if c.status != "validated":
         raise ErreurApi(409, "serveur.pdf_non_valide")
     audit.log(db, doctor.id, f"pdf_{kind}", "consultation", c.id)
@@ -487,8 +484,8 @@ def reponse_pdf(db: Session, doctor: Doctor, c: Consultation, kind: str) -> Resp
 
 @router.delete("/consultations/{cid}", response_model=SuppressionOut)
 def delete_consultation(cid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Une consultation VALIDÉE fait partie du dossier médical : elle est archivée (masquée, restaurable), jamais
-    effacée. Un brouillon ou une analyse en erreur (texte de l'IA non validé) est supprimé définitivement."""
+    """A VALIDATED consultation is part of the medical record: it is archived (hidden, restorable), never erased. A draft
+    or an analysis in error (AI text not validated) is removed for good."""
     c = _get_consultation(db, doctor, cid)
     if c.status == "validated":
         c.archived_at = datetime.now(UTC)

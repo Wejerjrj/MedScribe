@@ -1,10 +1,10 @@
-"""Démo riche (étape 18.2) : beaucoup de données partout, pour juger le site « plein » avant la vidéo.
+"""Rich demo (step 18.2): lots of data everywhere, to judge the site "full" before the video.
 
-Ajoutée par `python -m tools.demo --riche` au cabinet de démo de base (`app/demo_cabinet.py`), une seule fois : ~50
-patients de plus (noms israéliens, ת״ז valides, caisses, allergies, antécédents, photos dessinées — aucune vraie
-personne), plusieurs consultations chacun sur 18 mois, un agenda rempli sur cinq semaines, des réservations prises en
-ligne, des tâches, des SMS de résultats, une boîte e-mail pleine, des patients archivés. Tirages fixés (`random.Random`) :
-la même démo à chaque fois. Les tests et l'aperçu gardent la démo de base (petite, rapide, comptée exactement).
+Added by `python -m tools.demo --riche` to the base demo practice (`app/demo_cabinet.py`), only once: ~50 more patients
+(Israeli names, valid Israeli IDs, health funds, allergies, history, drawn photos — no real person), several consultations
+each over 18 months, a calendar filled over five weeks, bookings made online, tasks, results text messages, a full mailbox,
+archived patients. Fixed random draws (`random.Random`): the same demo every time. The tests and the preview keep the base
+demo (small, fast, counted exactly).
 """
 
 import base64
@@ -23,7 +23,7 @@ from app.demo_cabinet import _consultation, _pdf
 from app.demo_cabinet_il import JOURS_FERMES
 from app.models import AdresseMessagerie, Courriel, Doctor, Patient, RendezVous, Tache
 
-ALIAS = "dr.barak"  # adresse MedScribe créée par la démo riche seulement : elle est déjà là (remplissage une seule fois)
+ALIAS = "dr.barak"  # MedScribe address created by the rich demo only: it is already there (filled only once)
 
 PRENOMS_F = ["נועה", "מאיה", "תמר", "יעל", "שירה", "אביגיל", "רונית", "אורית", "מיכל", "דנה", "הילה", "ליאת", "אסתר",
              "רחל", "סיגל", "ענבל", "נור", "לינה", "סמאר", "ריהאם", "אולגה", "סבטלנה", "יוליה", "איירין"]
@@ -46,14 +46,14 @@ ANTECEDENTS_ENFANT = ["אסתמה", "נזלת אלרגית", "דלקות אוז�
 
 
 def _mesures(alea: random.Random, age: int) -> tuple[int | None, int | None]:
-    """Poids et taille plausibles pour l'âge (un enfant de 4 ans ne mesure pas 1,90 m)."""
+    """Weight and height plausible for the age (a 4-year-old is not 1.90 m tall)."""
     if age < 16:
         taille = 85 + age * 6 + alea.randint(-5, 5)
         return round((taille / 100) ** 2 * alea.uniform(14.5, 19)), taille
     taille = alea.randint(152, 192)
     return round((taille / 100) ** 2 * alea.uniform(19, 31)), taille
 
-# (motif, symptômes, diagnostic, [(médicament du registre, posologie)], examens, recommandations, ce que dit le patient)
+# (reason, symptoms, diagnosis, [(drug from the registry, dosage)], tests, recommendations, what the patient says)
 MOTIFS = [
     ("כאב גרון וחום", ["כאב גרון", "חום 38.5"], "דלקת גרון ויראלית", [("Acamol 500 mg", "2 טבליות עד 4 פעמים ביום")],
      [], "מנוחה, שתייה מרובה.", "כואב לי הגרון כבר יומיים ויש לי חום."),
@@ -110,23 +110,22 @@ COLLEGUES = [("ד\"ר רונן שגיא", "ronen.sagi@example.co.il", "מטופ�
 
 
 def _tz(alea: random.Random) -> str:
-    """Numéro d'identité israélien VALIDE (chiffre de contrôle, voir `schemas.tz_valide`), jamais celui d'une vraie
-    personne connue : tiré au hasard."""
+    """A VALID Israeli ID number (check digit, see `schemas.tz_valide`), never that of a known real person: drawn at
+    random."""
     debut = [alea.randint(0, 9) for _ in range(8)]
     total = sum(sum(divmod(c * (1 + i % 2), 10)) for i, c in enumerate(debut))
     return "".join(map(str, debut)) + str((10 - total % 10) % 10)
 
 
 def _telephone(tire: str, alea: random.Random) -> str:
-    """Portable tiré au hasard, gardé seulement s'il existe en Israël (18.3 : des tranches comme 054-1… ne sont pas
-    attribuées, la fiche disait « numéro à vérifier ») ; sinon retiré avec `alea`, à part, pour ne rien changer au
-    reste de la démo."""
+    """Random mobile number, kept only if it exists in Israel (18.3: ranges like 054-1… are not allocated, the page said
+    "number to check"); otherwise drawn again with `alea`, separately, so as to change nothing in the rest of the demo."""
     while not telephones.decrire(tire):
         tire = f"+9725{alea.choice('02348')}{alea.randint(1000000, 9999999)}"
     return tire
 
 
-# Bilans joints à deux e-mails de patients (18.3 : rien pour essayer « vers les documents reçus » sinon).
+# Lab results attached to two patients' e-mails (18.3: otherwise nothing to try "to the received documents" with).
 BILANS = [["Tel Aviv Medical Lab - Complete Blood Count", "Hemoglobin 13.1 g/dL (12.0 - 16.0)",
            "WBC 7.2 K/uL (4.0 - 10.0)", "Platelets 251 K/uL (150 - 400)"],
           ["Tel Aviv Medical Lab - Lipid profile", "LDL cholesterol 142 mg/dL (< 130)", "HDL cholesterol 48 mg/dL (> 40)",
@@ -134,7 +133,7 @@ BILANS = [["Tel Aviv Medical Lab - Complete Blood Count", "Hemoglobin 13.1 g/dL 
 
 
 def _photo(alea: random.Random) -> bytes:
-    """Portrait DESSINÉ (formes simples, couleurs variées) : jamais la photo d'une vraie personne."""
+    """DRAWN portrait (simple shapes, varied colours): never the photo of a real person."""
     from PIL import Image, ImageDraw
 
     fond = alea.choice(["#9cc3d5", "#c9e4c5", "#f6d6ad", "#d7c6e8", "#f2c4ce", "#bfd7ea"])
@@ -155,12 +154,12 @@ def _photo(alea: random.Random) -> bytes:
 
 
 def remplir_volume(db: Session) -> bool:
-    """Ajoute la démo riche au cabinet de démo (déjà rempli). Faux si elle était déjà là."""
+    """Adds the rich demo to the demo practice (already filled). False if it was already there."""
     doc = db.scalar(select(Doctor).where(Doctor.email == DEMO_EMAIL))
     if doc is None or db.scalar(select(AdresseMessagerie).where(AdresseMessagerie.alias == ALIAS)) is not None:
         return False
     alea = random.Random(2026)
-    alea_tel = random.Random(183)  # à part : les autres tirages de la démo restent les mêmes
+    alea_tel = random.Random(183)  # separate: the other random draws of the demo stay the same
     from app.routers import agenda
 
     maintenant = agenda.maintenant(FUSEAU)
@@ -214,7 +213,7 @@ def remplir_volume(db: Session) -> bool:
             _consultation(db, doc, p, instant(j, alea.randint(8, 18), alea.choice([0, 20, 40])), motif, symptomes, diag,
                           meds, examens, reco, plainte, complement)
 
-    # Quelques patients partis (archivés) et deux brouillons du jour.
+    # A few patients who left (archived) and two drafts of the day.
     for p in alea.sample(nouveaux, 4):
         p.archived_at = instant(alea.randint(10, 90), 18)
     actifs = [p for p in nouveaux if p.archived_at is None]
@@ -223,7 +222,7 @@ def remplir_volume(db: Session) -> bool:
         _consultation(db, doc, p, instant(0, 8, alea.choice([5, 25])), motif, [], "לא צוין", [], [], "", plainte, None,
                       statut="draft")
 
-    # Agenda de 2 semaines passées à 3 semaines à venir, ~55 % des créneaux de 20 min pris, sans chevauchement.
+    # Calendar from 2 weeks ago to 3 weeks ahead, ~55% of the 20 min slots taken, without overlap.
     occupes = [(en_utc(r.debut), en_utc(r.debut) + timedelta(minutes=r.duree_minutes))
                for r in db.scalars(select(RendezVous).where(RendezVous.doctor_id == doc.id))]
     for jours in range(14, -22, -1):
@@ -241,7 +240,7 @@ def remplir_volume(db: Session) -> bool:
                                       created_at=debut - timedelta(days=alea.randint(1, 20))))
                 t += timedelta(minutes=20)
 
-    # Page de prise de rendez-vous allumée, et trois rendez-vous pris en ligne par de nouveaux patients (16.7).
+    # Booking page turned on, and three appointments booked online by new patients (16.7).
     page = prise_rdv.page_de(db, doc)
     page.active = True
     libres = prise_rdv.creneaux_libres(db, page, doc, maintenant)
@@ -256,7 +255,7 @@ def remplir_volume(db: Session) -> bool:
                      faite_le=instant(alea.randint(1, 30), 17) if k % 4 == 0 else None,
                      created_at=instant(alea.randint(1, 40), 9)))
 
-    # SMS de résultats envoyés par le médecin (simulés : aucun fournisseur branché).
+    # Results text messages sent by the doctor (simulated: no provider connected).
     for p in [p for p in actifs if p.sms_accepte][:8]:
         texte = resultats.rediger(p, doc, "בדיקות הדם", alea.choice(["bons", "a_revoir"]), "לקבוע ביקורת השבוע")
         try:
@@ -265,9 +264,9 @@ def remplir_volume(db: Session) -> bool:
         except sms.EnvoiRefuse:
             continue
 
-    # Boîte MedScribe : adresse du médecin, e-mails de patients (rattachés par leur adresse) et de collègues.
+    # MedScribe mailbox: the doctor's address, e-mails from patients (attached through their address) and from colleagues.
     for ancienne in db.scalars(select(AdresseMessagerie).where(AdresseMessagerie.doctor_id == doc.id)):
-        ancienne.active = False  # une seule adresse active par médecin
+        ancienne.active = False  # only one active address per doctor
     adresse = AdresseMessagerie(doctor_id=doc.id, alias=ALIAS)
     db.add(adresse)
     db.flush()
@@ -292,6 +291,6 @@ def remplir_volume(db: Session) -> bool:
     for n, courriel in enumerate(db.scalars(select(Courriel).where(Courriel.doctor_id == doc.id)
                                             .order_by(Courriel.id.desc()))):
         courriel.recu_le = instant(n // 2, 7 + (n * 5) % 12, (n * 17) % 60)
-        courriel.lu_le = courriel.recu_le if n > 5 else None  # les 6 plus récents restent non lus
+        courriel.lu_le = courriel.recu_le if n > 5 else None  # the 6 most recent stay unread
     db.commit()
     return True

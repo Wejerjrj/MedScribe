@@ -1,6 +1,6 @@
-"""Réglages de l'application, lus dans l'environnement (`.env`) et validés au démarrage : une clé de
-chiffrement invalide, une ancienne clé égale à l'actuelle ou un secret trop court arrêtent le serveur. `get_settings()`
-les garde en cache ; `FUSEAU` = heure d'Israël, par défaut partout."""
+"""Application settings, read from the environment (`.env`) and validated at start-up: an invalid encryption key, an old
+key equal to the current one or a secret that is too short stops the server. `get_settings()` caches them; `FUSEAU` =
+Israel time, the default everywhere."""
 
 import base64
 from functools import lru_cache
@@ -11,172 +11,174 @@ from cryptography.fernet import Fernet
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Heure d'Israël (13.5b, produit vendu en Israël seulement) : date du jour des documents (« Fait à ..., le ... »),
-# agenda, Jarvis et Zikaron quand le navigateur n'envoie pas son fuseau.
+# Israel time (13.5b, product designed for Israel only): date of the day on documents ("Done in ..., on ..."), calendar,
+# Jarvis and Zikaron when the browser does not send its time zone.
 FUSEAU = ZoneInfo("Asia/Jerusalem")
 
 
 class Settings(BaseSettings):
-    """Configuration 12-factor : tout vient de l'environnement (ou du .env)."""
+    """12-factor configuration: everything comes from the environment (or the .env file)."""
 
-    # hide_input_in_errors (14.3f) : un réglage refusé au démarrage n'écrit jamais sa valeur (clé, secret) au journal.
+    # hide_input_in_errors (14.3f): a setting refused at start-up never writes its value (key, secret) to the log.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     database_url: str = "sqlite:///./medscribe.db"
     redis_url: str = "redis://localhost:6379/0"
     
     secret_key: str = Field(min_length=32)
-    # Clé des données de santé chiffrées en base (app/crypto.py) : chiffre tout ce qui s'écrit. Étape 14.3f :
-    # pour la changer sans rien perdre, l'ancienne passe dans ENCRYPTION_OLD_KEYS (lecture seule, séparées par des
-    # virgules) le temps de `python -m app.rotation_cles` (docs/security/keys_en.md).
+    # Key of the health data encrypted in the database (app/crypto.py): encrypts everything that is written. Step 14.3f: to
+    # change it without losing anything, the old one moves to ENCRYPTION_OLD_KEYS (read-only, comma-separated) for the time
+    # of `python -m app.rotation_cles` (docs/security/keys_en.md).
     encryption_key: str
     encryption_old_keys: str = ""
-    # Session glissante : jeton court, renouvelé par le front tant que le médecin est actif (/api/auth/refresh).
-    # Sans activité, la session meurt au plus tard après access_token_minutes, même si le front est contourné.
+    # Sliding session: a short token, renewed by the front end as long as the doctor is active (/api/auth/refresh). Without
+    # activity, the session dies after access_token_minutes at the latest, even if the front end is bypassed.
     access_token_minutes: int = 20
-    # Le front ferme la session après ce délai sans clavier/souris (écran laissé ouvert dans le cabinet).
+    # The front end closes the session after this delay without keyboard/mouse (screen left open in the practice).
     session_idle_minutes: int = 15
-    # Durée maximale d'une session depuis la connexion, même renouvelée sans cesse (étape 14.3e : une journée de
-    # travail ; choix fait pendant l'absence du propriétaire le 24/10, à confirmer). Puis nouvelle connexion.
+    # Maximum length of a session since login, even if renewed all the time (step 14.3e: one working day; choice made during
+    # the owner's absence on 24/10, to be confirmed). Then a new login.
     session_max_heures: int = Field(default=12, ge=1)
-    # Documentation interactive de l'API (/docs, /redoc, /openapi.json) : fermée par défaut (14.3e), elle décrit
-    # toutes les routes à n'importe qui ; DOCS_API=true en développement seulement.
+    # Interactive API documentation (/docs, /redoc, /openapi.json): closed by default (14.3e), it describes every route to
+    # anyone; DOCS_API=true in development only.
     docs_api: bool = False
-    # Verrouillage du compte après N mots de passe faux d'affilée, pendant M minutes.
+    # Account lockout after N wrong passwords in a row, for M minutes.
     login_max_attempts: int = 5
     login_lock_minutes: int = 15
 
-    # Envoi d'e-mails (mot de passe oublié). Tous les services proposent SMTP : Brevo, Mailjet, Amazon SES, OVH...
-    smtp_host: str | None = None  # vide = aucun e-mail envoyé
+    # Sending e-mails (forgotten password). Every provider offers SMTP: Brevo, Mailjet, Amazon SES, OVH...
+    smtp_host: str | None = None  # empty = no e-mail sent
     smtp_port: int = 587
     smtp_user: str | None = None
     smtp_password: str | None = None
     smtp_starttls: bool = True
     smtp_from: str = "MedScribe <no-reply@medscribe.local>"
-    app_base_url: str = "http://localhost:8000"  # adresse publique, pour les liens envoyés par e-mail
+    app_base_url: str = "http://localhost:8000"  # public address, for the links sent by e-mail
     password_reset_minutes: int = 30
 
-    # SMS aux patients (étape 11.11, app/sms.py). « simulation » : rien n'est envoyé (seul mode tant qu'aucun
-    # fournisseur n'est branché ; Brevo recommandé, le même compte que les e-mails).
+    # Text messages to patients (step 11.11, app/sms.py). "simulation": nothing is sent (the only mode while no provider is
+    # connected; Brevo recommended, the same account as the e-mails).
     sms_backend: Literal["simulation"] = "simulation"
-    sms_expediteur: str = Field(default="MedScribe", min_length=1, max_length=11)  # nom affiché (norme : 11 car.)
-    sms_max_par_jour: int = Field(default=200, ge=1)  # par médecin, sur 24 heures glissantes
+    sms_expediteur: str = Field(default="MedScribe", min_length=1, max_length=11)  # displayed name (standard: 11 characters)
+    sms_max_par_jour: int = Field(default=200, ge=1)  # per doctor, over a sliding 24 hours
 
-    # Boîte MedScribe du médecin (étape 16.5c, app/courriels.py, docs/mailbox_study.md). « simulation » : rien n'arrive
-    # de l'extérieur (point d'entrée fermé) ; « webhook » : le fournisseur (ou son adaptateur) envoie chaque e-mail reçu,
-    # signé avec COURRIEL_SECRET (HMAC-SHA256 + horodatage) ; « ses » (16.5h, app/ses_reception.py) : Amazon SES range
-    # chaque e-mail dans le seau S3 `ses_seau` et prévient par une notification SNS signée par AWS (rubrique
-    # `ses_sns_rubrique`) ; mêmes clés d'accès que l'envoi, région `ses_region`, `ses_prefixe` = début des noms d'objets.
+    # The doctor's MedScribe mailbox (step 16.5c, app/courriels.py, docs/mailbox_study.md). "simulation": nothing comes in
+    # from outside (entry point closed); "webhook": the provider (or its adapter) sends each received e-mail, signed with
+    # COURRIEL_SECRET (HMAC-SHA256 + timestamp); "ses" (16.5h, app/ses_reception.py): Amazon SES stores each e-mail in the S3
+    # bucket `ses_seau` and notifies through an SNS notification signed by AWS (topic `ses_sns_rubrique`); same access keys
+    # as for sending, region `ses_region`, `ses_prefixe` = start of the object names.
     courriel_backend: Literal["simulation", "webhook", "ses"] = "simulation"
     courriel_secret: str | None = None
     ses_sns_rubrique: str | None = Field(default=None, pattern=r"^arn:aws:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]{1,256}$")
     ses_seau: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")  # sans point (HTTPS)
     ses_prefixe: str = Field(default="", pattern=r"^([A-Za-z0-9_-]+/)*$", max_length=200)
-    messagerie_domaine: str = "messagerie.medscribe.local"  # sous-domaine des adresses des médecins (MX chez le fournisseur)
-    # Notifications sur les appareils du médecin (étape 18.7g, app/push.py). Vide : coupées. Clé privée P-256 en
-    # base64url (32 octets) : `python -m app.push` en tire une. Contact donné aux services de notification (RFC 8292).
+    messagerie_domaine: str = "messagerie.medscribe.local"  # subdomain of the doctors' addresses (MX at the provider)
+    # Notifications on the doctor's devices (step 18.7g, app/push.py). Empty: turned off. P-256 private key in base64url (32
+    # bytes): `python -m app.push` generates one. Contact given to the notification services (RFC 8292).
     vapid_cle_privee: str | None = None
     vapid_contact: str = Field(default="mailto:admin@medscribe.local", pattern=r"^(mailto:|https://)\S+$")
 
-    courriel_max_mb: int = Field(default=25, ge=1)  # notification entière (pièces jointes en base64 comprises)
-    courriels_par_expediteur_heure: int = Field(default=20, ge=1)  # par médecin
-    courriels_par_jour: int = Field(default=500, ge=1)  # par médecin, sur 24 heures glissantes
-    # E-mails non rattachés à un patient et pourriels effacés après ces durées (à faire valider par l'avocat, 16.5a §5).
+    courriel_max_mb: int = Field(default=25, ge=1)  # whole notification (base64 attachments included)
+    courriels_par_expediteur_heure: int = Field(default=20, ge=1)  # per doctor
+    courriels_par_jour: int = Field(default=500, ge=1)  # per doctor, over a sliding 24 hours
+    # E-mails not attached to a patient, and spam, erased after these periods (to be approved by the lawyer, 16.5a §5).
     courriels_inconnus_jours: int = Field(default=90, ge=1)
     courriels_indesirables_jours: int = Field(default=30, ge=1)
-    # Envoi depuis la boîte du médecin (étape 16.5e1, `courriels.envoyer`) : « simulation » (rien ne part), « smtp »
-    # (réglages SMTP_* ci-dessus) ou « ses » (API d'Amazon SES : à Tel-Aviv, SES n'a pas de SMTP). Le domaine des
-    # adresses doit être vérifié chez le fournisseur (SPF, DKIM, DMARC : ✋ 16.5h).
+    # Sending from the doctor's mailbox (step 16.5e1, `courriels.envoyer`): "simulation" (nothing goes out), "smtp" (SMTP_*
+    # settings above) or "ses" (Amazon SES API: in Tel Aviv, SES has no SMTP). The addresses' domain must be verified at the
+    # provider (SPF, DKIM, DMARC: ✋ 16.5h).
     courriel_envoi: Literal["simulation", "smtp", "ses"] = "simulation"
     ses_region: str = Field(default="il-central-1", pattern=r"^[a-z]{2}(-[a-z]+)+-\d$")
     ses_access_key_id: str | None = None
     ses_secret_access_key: str | None = None
-    courriels_envoyes_par_jour: int = Field(default=200, ge=1)  # par médecin, sur 24 heures glissantes
-    courriels_envoyes_par_destinataire: int = Field(default=10, ge=1)  # par médecin et par adresse, sur 24 heures
-    # Espace patient (étape 17.9, app/espace_patient.py) : ÉTEINT tant que l'avocat n'a pas répondu (la démo l'allume).
-    # Le patient se connecte avec son ת״ז et un code reçu par SMS ou e-mail ; session courte, séparée de celle du médecin.
+    courriels_envoyes_par_jour: int = Field(default=200, ge=1)  # per doctor, over a sliding 24 hours
+    courriels_envoyes_par_destinataire: int = Field(default=10, ge=1)  # per doctor and per address, over 24 hours
+    # Patient space (step 17.9, app/espace_patient.py): OFF until the lawyer has answered (the demo turns it on). The patient
+    # logs in with their Israeli ID and a code received by text message or e-mail; a short session, separate from the
+    # doctor's.
     espace_patient: bool = False
-    patient_session_minutes: int = Field(default=30, ge=5, le=240)  # sans activité (renouvelée à chaque écran)
+    patient_session_minutes: int = Field(default=30, ge=5, le=240)  # without activity (renewed at every screen)
     patient_session_max_heures: int = Field(default=8, ge=1, le=24)  # depuis la connexion, renouvellements compris
     patient_code_minutes: int = Field(default=10, ge=2, le=30)
     patient_code_essais: int = Field(default=5, ge=3, le=10)  # par code
     patient_codes_par_heure: int = Field(default=5, ge=1, le=20)
-    patient_echecs_max: int = Field(default=15, ge=5, le=100)  # essais faux depuis la dernière connexion : accès bloqué
-    # Demandes du patient à son médecin (17.9b) : par 24 h, et en tout tant que le médecin n'a pas traité les anciennes.
+    patient_echecs_max: int = Field(default=15, ge=5, le=100)  # wrong attempts since the last login: access blocked
+    # The patient's requests to their doctor (17.9b): per 24 h, and in total as long as the doctor has not handled the older
+    # ones.
     patient_demandes_par_jour: int = Field(default=5, ge=1, le=50)
     patient_demandes_ouvertes_max: int = Field(default=20, ge=1, le=200)
-    # Jarvis du patient (17.9c) : questions par jour, modèle (vide = ANTHROPIC_MODEL ; essais : claude-haiku-5-5).
+    # The patient's Jarvis (17.9c): questions per day, model (empty = ANTHROPIC_MODEL; trials: claude-haiku-5-5).
     patient_questions_par_jour: int = Field(default=40, ge=1)
     patient_model: str | None = None
     patient_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
-    # Fermeture du compte (18.7h) : jours pendant lesquels le compte peut être rouvert (rien n'est effacé automatiquement).
+    # Account closing (18.7h): days during which the account can be reopened (nothing is erased automatically).
     compte_grace_jours: int = Field(default=30, ge=1, le=365)
-    # PDF au patient par lien sécurisé (16.5e3, app/liens.py ; choix du propriétaire du 25/10) : durée du lien et
-    # nombre de ת״ז faux avant blocage.
+    # PDF to the patient through a secure link (16.5e3, app/liens.py; the owner's choice of 25/10): life of the link and
+    # number of wrong Israeli IDs before it is blocked.
     lien_document_jours: int = Field(default=14, ge=1, le=90)
     lien_document_essais: int = Field(default=5, ge=1, le=10)
 
-    # "anthropic" = API Claude ultra-rapide et fiable ; "stub" = IA simulée pour démo/tests.
+    # "anthropic" = the Claude API, very fast and reliable; "stub" = simulated AI for the demo and tests.
     llm_backend: Literal["anthropic", "stub"] = "anthropic"
 
-    # API Anthropic. Le modèle se change sans toucher au code (ex. claude-sonnet-5-5, moins cher).
+    # Anthropic API. The model can be changed without touching the code (e.g. claude-sonnet-5-5, cheaper).
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
-    # Notes en direct pendant la consultation (étape 13.1d, app/notes.py). Choix du propriétaire (18/10) : pour la
-    # vente, le meilleur modèle (Opus 5.5 tant que l'avocat n'a pas tranché la rétention de 30 jours de Fable 5.1,
-    # 14.5) ; pour les essais, claude-haiku-5-5 dans le .env (~0,015 $ par heure). Un appel toutes les ~2 min 30.
+    # Live notes during the consultation (step 13.1d, app/notes.py). The owner's choice (18/10): for production, the best
+    # model (Opus 5.5 until the lawyer has decided on Fable 5.1's 30-day retention, 14.5); for trials, claude-haiku-5-5 in
+    # the .env (~$0.015 an hour). One call every ~2 min 30 s.
     notes_direct: bool = True
     notes_model: str = "claude-opus-5-5"
     notes_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     notes_intervalle_s: int = Field(default=150, ge=0)
 
-    # IA locale : transcription (faster-whisper)
-    # Deux modèles (choix du propriétaire, 13.1f1d / 13.1f1e2) : turbo pour tout ce qui n'est pas de l'hébreu,
-    # ivrit.ai (le meilleur en hébreu, inutilisable en arabe et en anglais) pour les passages en hébreu ; vide =
-    # le modèle général pour tout. Licences MIT / Apache-2.0 ; ~1,5 Go chacun, téléchargés au premier lancement.
+    # Local AI: transcription (faster-whisper)
+    # Two models (the owner's choice, 13.1f1d / 13.1f1e2): turbo for everything that is not Hebrew, ivrit.ai (the best in
+    # Hebrew, unusable in Arabic and English) for Hebrew passages; empty = the general model for everything. MIT / Apache-2.0
+    # licences; ~1.5 GB each, downloaded on first launch.
     whisper_model: str = "deepdml/faster-whisper-large-v3-turbo-ct2"
     whisper_model_hebreu: str = "ivrit-ai/whisper-large-v3-turbo-ct2"
-    # Langue de chaque passage de l'écoute en direct (13.1f1e1) : petit modèle rapide (turbo : 12 s par passage).
+    # Language of each passage of live listening (13.1f1e1): a small fast model (turbo: 12 s per passage).
     whisper_model_langue: str = "Systran/faster-whisper-base"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
-    # Cœurs du processeur par calcul (0 = défaut de faster-whisper, 4) : 8 ≈ 15 % plus rapide pour turbo (13.1f1d).
+    # CPU cores per computation (0 = faster-whisper's default, 4): 8 ≈ 15% faster for turbo (13.1f1d).
     whisper_cpu_threads: int = Field(default=8, ge=0)
     whisper_language: str = ""
     whisper_initial_prompt: str = ""
 
     max_audio_mb: int = 25
-    # Écoute en direct (étape 13.1b) : un paquet envoyé toutes les ~30 s (~110 Ko à 32 kbit/s, ~450 Ko au débit par
-    # défaut des navigateurs) ; total reçu par consultation (1 h ≈ 13 Mo à 32 kbit/s, ≈ 54 Mo au débit par défaut).
+    # Live listening (step 13.1b): a chunk sent every ~30 s (~110 KB at 32 kbit/s, ~450 KB at the browsers' default bitrate);
+    # total received per consultation (1 h ≈ 13 MB at 32 kbit/s, ≈ 54 MB at the default bitrate).
     flux_paquet_max_mb: int = 2
     flux_max_mb: int = 100
-    # Fichiers du dossier patient (PDF de consentement, comptes-rendus et résultats reçus), chiffrés en base.
+    # Files of the patient record (consent PDFs, received reports and results), encrypted in the database.
     max_fichier_mb: int = 20
-    # Dossier des fichiers audio en attente d'analyse, partagé entre l'API et le worker (volume Docker).
-    # Vide = dossier temporaire du système (suffisant quand API et worker tournent sur la même machine).
+    # Folder of the audio files waiting for analysis, shared between the API and the worker (Docker volume).
+    # Empty = the system's temporary folder (enough when the API and the worker run on the same machine).
     audio_tmp_dir: str | None = None
-    # Étape 19.7 : dossier des exports du cabinet (ZIP chiffré, fabriqué par le worker, lu par l'API : volume Docker
-    # partagé) et durée pendant laquelle le médecin peut le télécharger, avant effacement. Vide = dossier temporaire.
+    # Step 19.7: folder of the practice exports (encrypted ZIP, built by the worker, read by the API: shared Docker volume)
+    # and how long the doctor can download it before it is erased. Empty = temporary folder.
     export_dir: str | None = None
     export_heures: int = 24
-    # Étape 13.8c : dossier où le worker écrit chaque semaine la liste israélienne des médicaments mise à jour, lu par
-    # l'API (volume Docker partagé). Vide = pas de mise à jour automatique : la liste livrée avec l'application.
+    # Step 13.8c: folder where the worker writes the updated Israeli drug list every week, read by the API (shared Docker
+    # volume). Empty = no automatic update: the list shipped with the application.
     medicaments_maj_dir: str | None = None
-    # Au-delà, une analyse audio toujours « en cours » est considérée perdue (worker arrêté) et passée en erreur.
+    # Beyond this, an audio analysis still "in progress" is considered lost (worker stopped) and marked as failed.
     audio_processing_timeout_minutes: int = 60
-    # Développement / démo sur un seul poste, sans Redis ni worker : l'audio est transcrit directement dans l'API
-    # (la requête attend la fin de l'analyse). En production, laisser à false et lancer le worker Celery.
+    # Development / demo on a single computer, without Redis or a worker: the audio is transcribed directly in the API (the
+    # request waits for the analysis to finish). In production, leave it false and run the Celery worker.
     audio_traitement_local: bool = False
-    # Étape 14.4a : durée de conservation du journal des accès (✋ à confirmer avec l'avocat), puis effacement.
+    # Step 14.4a: retention period of the access log (✋ to confirm with the lawyer), then erasure.
     audit_conservation_ans: int = 7
-    # Étape 14.4c : dossier des sauvegardes chiffrées de la base (autre disque / autre serveur que la base) et nombre
-    # de copies gardées. Vide = pas de sauvegarde automatique.
+    # Step 14.4c: folder of the encrypted database backups (another disk / another server than the database) and number of
+    # copies kept. Empty = no automatic backup.
     backup_dir: str | None = None
     backup_keep: int = 14
-    # Étape 14.6 : adresse qui reçoit les alertes de sécurité (message JSON sans donnée médicale ; Slack, Teams, ntfy...).
+    # Step 14.6: address that receives the security alerts (JSON message without medical data; Slack, Teams, ntfy...).
     alert_webhook_url: str | None = None
-    # Étape 14.3e2 : double authentification obligatoire pour un vrai compte (démo exemptée) : sans elle, le compte ne
-    # peut que l'activer. Éteint seulement dans les tests.
+    # Step 14.3e2: two-factor authentication mandatory for a real account (the demo is exempt): without it, the account can
+    # only turn it on. Turned off only in the tests.
     double_auth_obligatoire: bool = True
     allow_registration: bool = True
     demo_mode: bool = False
@@ -222,7 +224,7 @@ class Settings(BaseSettings):
 
     @property
     def espace_patient_actif(self) -> bool:
-        """L'espace patient répond : réglage allumé, ou démo (données fictives)."""
+        """The patient space answers: setting turned on, or the demo (fictitious data)."""
         return self.espace_patient or self.demo_mode
 
     @model_validator(mode="after")
@@ -243,7 +245,7 @@ class Settings(BaseSettings):
         return self
 
     def cles_chiffrement(self) -> list[str]:
-        """Clé actuelle d'abord (elle chiffre), puis les anciennes (elles ne servent qu'à relire)."""
+        """Current key first (it encrypts), then the old ones (they are only used to read)."""
         return [self.encryption_key, *_liste(self.encryption_old_keys)]
 
 

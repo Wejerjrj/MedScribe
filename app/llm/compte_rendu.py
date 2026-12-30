@@ -1,5 +1,5 @@
-"""Compte-rendu et ordonnance rédigés par Claude depuis la transcription, puis contrôlés (citations mot pour mot,
-chiffres, médicaments) ; IA simulée de la démo."""
+"""Report and prescription written by Claude from the transcript, then checked (word-for-word quotes, numbers, drugs); the
+demo's simulated AI."""
 
 import json
 import logging
@@ -32,16 +32,16 @@ from app.schemas import CompteRendu, Extraction, Extrait, Ordonnance
 log = logging.getLogger("medscribe.llm")
 
 
-PROMPT_VERSION = "v3.17"  # à incrémenter à chaque modification du prompt, puis relancer evals.run_eval
+PROMPT_VERSION = "v3.17"  # increment at every change of the prompt, then run evals.run_eval again
 
 
 STUB_MODEL = "stub"
 
 
 def build_system_prompt(preferences: str | None = None, langue: str = LANGUE_DEFAUT) -> str:
-    """Consignes du compte-rendu. Étape 11.9 : rédigé dans la langue du MÉDECIN, quelle que soit la langue parlée
-    pendant la consultation (les citations restent dans la langue d'origine : elles prouvent ce qui a été dit).
-    Étape 12.10 : médicaments nommés comme dans le registre du ministère de la Santé israélien (13.5a : toujours)."""
+    """Instructions of the report. Step 11.9: written in the DOCTOR's language, whatever the language spoken during the
+    consultation (quotes stay in the original language: they prove what was said).
+    Step 12.10: drugs named as in the Israeli Ministry of Health registry (13.5a: always)."""
     ns = _not_specified(langue)
     sortie = NOMS_EN_ANGLAIS.get(langue, NOMS_EN_ANGLAIS[LANGUE_DEFAUT]).upper()
     base = f"""You are a medical documentation assistant. You produce a DRAFT clinical report that a physician will review.
@@ -105,13 +105,13 @@ class LLMExtraction(BaseModel):
     compte_rendu: CompteRendu
     ordonnance: Ordonnance
     extraits: list[Extrait]
-    # Langue parlée pendant la consultation (code ISO 639-1), étape 11.9. Exigée dans le schéma envoyé à l'IA (voir
-    # EXTRACTION_SCHEMA), mais tolérée si elle manque : une langue inconnue ne doit jamais faire perdre le compte-rendu.
+    # Language spoken during the consultation (ISO 639-1 code), step 11.9. Required in the schema sent to the AI (see
+    # EXTRACTION_SCHEMA), but tolerated if missing: an unknown language must never lose the report.
     langue_transcription: str = ""
 
 
-# Schéma envoyé à l'API. Les limites de longueur (non supportées par les sorties structurées) deviennent de simples
-# indications pour le modèle ; elles sont appliquées ensuite par _clamp() plutôt que de faire échouer la consultation.
+# Schema sent to the API. Length limits (not supported by structured outputs) become mere hints for the model; they are then
+# applied by _clamp() instead of making the consultation fail.
 EXTRACTION_SCHEMA = anthropic.transform_schema(LLMExtraction)
 
 
@@ -121,8 +121,8 @@ EXTRACTION_SCHEMA["required"] = [*EXTRACTION_SCHEMA["required"], "langue_transcr
 EXTRACTION_SCHEMA["properties"]["langue_transcription"].pop("description", None)  # « {default: } » : sans objet ici
 
 
-# Examen clinique et mesures (13.1f2b) : facultatifs pour les anciens comptes-rendus, mais toujours remplis par l'IA
-# (liste vide, null) : sinon elle les oublie sans rien dire.
+# Clinical examination and measurements (13.1f2b): optional for old reports, but always filled in by the AI (empty list,
+# null): otherwise it forgets them without saying anything.
 for _nom, _champs in (("CompteRendu", ("examen_clinique", "mesures")), ("Mesures", ("poids_kg", "taille_cm"))):
     _defn = EXTRACTION_SCHEMA["$defs"][_nom]
     _defn["required"] = [*_defn.get("required", []), *(c for c in _champs if c not in _defn.get("required", []))]
@@ -133,19 +133,19 @@ for _nom, _champs in (("CompteRendu", ("examen_clinique", "mesures")), ("Mesures
 
 
 def _citation_trouvee(citation: str, padded: str) -> bool:
-    """`citation` (normalisée) figure-t-elle mot pour mot dans `padded` (transcription normalisée entourée d'espaces) ?"""
+    """Does `citation` (normalised) appear word for word in `padded` (normalised transcript surrounded by spaces)?"""
     if not citation:
         return False
     if f" {citation} " in padded:
         return True
-    if len(citation.split(" ", 1)[0]) < 2:  # un bout de mot d'une lettre ne prouve rien
+    if len(citation.split(" ", 1)[0]) < 2:  # a one-letter piece of a word proves nothing
         return False
     return re.search(f" [{LETTRES_DE_LIAISON}]{{1,4}}{re.escape(citation)} ", padded) is not None
 
 
 def check_grounding(ex: Extraction) -> list[str]:
-    """Alertes affichées en marge du brouillon, dans la langue de la requête (celle du médecin : brouillon.py).
-    Médicaments vérifiés dans le registre israélien (étapes 12.10 et 13.5a)."""
+    """Warnings shown in the margin of the draft, in the request's language (the doctor's: brouillon.py).
+    Drugs checked against the Israeli registry (steps 12.10 and 13.5a)."""
     padded = f" {_norm(ex.transcription)} "
     warnings: list[str] = []
     if not ex.extraits:
@@ -153,11 +153,12 @@ def check_grounding(ex: Extraction) -> list[str]:
     for e in ex.extraits:
         if not _citation_trouvee(_norm(e.citation), padded):
             warnings.append(traduire("serveur.alerte_citation_introuvable", champ=e.champ))
-    # Un diagnostic doit être justifié par une phrase réellement prononcée, sinon l'IA l'a peut-être déduit seule.
+    # A diagnosis must be backed by a sentence that was really said, otherwise the AI may have inferred it on its own.
     diagnostic = _norm(ex.compte_rendu.diagnostic_presume)
     if diagnostic not in _non_specifies() and not any(e.champ.strip().casefold() == "diagnostic" for e in ex.extraits):
         warnings.append(traduire("serveur.alerte_diagnostic_sans_citation"))
-    # Examen clinique (13.1f2b) : une phrase du médecin le prouve, et aucun chiffre n'est inventé (tension, poids...).
+    # Clinical examination (13.1f2b): a sentence from the doctor proves it, and no number is invented (blood pressure,
+    # weight...).
     if ex.compte_rendu.examen_clinique and not any(e.champ.strip().casefold() == "examen_clinique"
                                                    for e in ex.extraits):
         warnings.append(traduire("serveur.alerte_examen_sans_citation"))
@@ -165,14 +166,14 @@ def check_grounding(ex: Extraction) -> list[str]:
     for m in ex.ordonnance.medicaments:
         entendu = medicament_entendu(ex, m.nom)
         if not est_medicament_valide(m.nom):
-            # Deux situations très différentes pour le médecin : une invention de l'IA (grave) ou un nom réellement
-            # prononcé mais absent de la base (orthographe, produit sans AMM, conseil sans nom de produit).
+            # Two very different situations for the doctor: an invention of the AI (serious) or a name really said but
+            # missing from the database (spelling, unlicensed product, advice without a product name).
             warnings.append(traduire("serveur.alerte_medicament_hors_base" if entendu
                                      else "serveur.alerte_medicament_invente", nom=m.nom))
             continue
         if not entendu:
             warnings.append(traduire("serveur.alerte_medicament_non_entendu", nom=m.nom))
-    # Même molécule deux fois (étape 12.10c : Acamol + Paracetamol), avec la dose totale quand elle se lit sans doute.
+    # The same molecule twice (step 12.10c: Acamol + Paracetamol), with the total dose when it can be read without doubt.
     for d in doublons.doublons([m.model_dump() for m in ex.ordonnance.medicaments]):
         if d.total_mg is None:
             warnings.append(traduire("serveur.alerte_doublon_molecule_sans_total", molecule=d.molecule,
@@ -188,8 +189,8 @@ def _nombres(texte: str) -> list[float]:
 
 
 def chiffres_non_dits(ex: Extraction) -> list[str]:
-    """Nombres de l'examen clinique et des mesures absents de la transcription (« 37,8 » = « 37.8 » ; une taille de
-    176 cm peut avoir été dite « 1,76 »). Les petits entiers sont ignorés : souvent dits en lettres (« deux bruits »)."""
+    """Numbers of the clinical examination and the measurements missing from the transcript ("37,8" = "37.8"; a height of
+    176 cm may have been said as "1,76"). Small integers are ignored: often said in words ("two heart sounds")."""
     dits = set(_nombres(ex.transcription))
     m = ex.compte_rendu.mesures
     ecrits = [*(x for e in ex.compte_rendu.examen_clinique for x in _nombres(e)),
@@ -203,9 +204,9 @@ def chiffres_non_dits(ex: Extraction) -> list[str]:
 
 
 def medicament_entendu(ex: Extraction, nom: str) -> bool:
-    """Le médicament a-t-il été prononcé ? Son nom dans la transcription, ou sa citation (« medicament:<nom> »)
-    retrouvée mot pour mot. Étape 11.9 : une consultation en hébreu donne « Amoxicilline » dans un compte-rendu en
-    français et « אמוקסיצילין » dans la transcription ; seule la citation, dans la langue d'origine, le prouve."""
+    """Was the drug said aloud? Its name in the transcript, or its quote ("medicament:<name>") found word for word. Step
+    11.9: a consultation in Hebrew gives "Amoxicilline" in a report in French and "אמוקסיצילין" in the transcript; only
+    the quote, in the original language, proves it."""
     padded = f" {_norm(ex.transcription)} "
     tokens = _norm(nom).split()
     if not tokens:
@@ -259,7 +260,7 @@ def _clamp(data: dict) -> None:
         for key in ("symptomes", "examen_clinique"):
             if isinstance(cr.get(key), list):
                 cr[key] = cr[key][:50]
-        if isinstance(cr.get("mesures"), dict):  # hors des bornes du dossier : oubliée, jamais tout le compte-rendu
+        if isinstance(cr.get("mesures"), dict):  # outside the record's bounds: dropped, never the whole report
             for key, dans_les_bornes in (("poids_kg", lambda v: 0 < v <= 500), ("taille_cm", lambda v: 20 <= v <= 260)):
                 v = cr["mesures"].get(key)
                 if not isinstance(v, int | float) or isinstance(v, bool) or not dans_les_bornes(v):
@@ -291,28 +292,28 @@ def _parse(raw: str, transcription: str) -> Extraction:
         compte_rendu=llm_ex.compte_rendu,
         ordonnance=llm_ex.ordonnance,
         extraits=llm_ex.extraits,
-        langue_source=code if re.fullmatch(r"[a-z]{2,3}", code) else None,  # code invalide : non affiché
+        langue_source=code if re.fullmatch(r"[a-z]{2,3}", code) else None,  # invalid code: not shown
     )
 
 
-# Plafond de la réponse du compte-rendu, réflexion comprise (étape 13.1e) : une consultation d'1 h (~30 000 tokens de
-# transcription en hébreu) a la place de finir. Au-delà de ~21 000, le SDK exige l'envoi en continu.
+# Ceiling of the report's answer, thinking included (step 13.1e): a 1 h consultation (~30,000 tokens of Hebrew transcript)
+# has room to finish. Beyond ~21,000, the SDK requires streaming.
 EXTRACTION_MAX_TOKENS = 64000
 
 
 def _generate_json_claude(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
                           dossier: str | None = None) -> tuple[str, str, dict]:
-    """Renvoie (JSON brut, modèle qui a réellement répondu : peut être le modèle de repli, tokens consommés).
-    Réponse coupée (`max_tokens`) : refaite UNE fois en effort moyen (moins de réflexion, même rédaction), puis erreur."""
-    usage = {"input_tokens": 0, "output_tokens": 0}  # les deux appels comptés : c'est le coût réel
-    for effort in ("high", "medium"):  # compte-rendu médical : la précision prime sur le coût
+    """Returns (raw JSON, the model that actually answered: may be the fallback model, tokens used).
+    Answer cut off (`max_tokens`): redone ONCE at medium effort (less thinking, same writing), then an error."""
+    usage = {"input_tokens": 0, "output_tokens": 0}  # both calls counted: that is the real cost
+    for effort in ("high", "medium"):  # medical report: accuracy comes before cost
         log.info("Appel à Claude (extraction, effort %s)...", effort)
         resp = client._ask_claude(
             en_continu=True,
             max_tokens=EXTRACTION_MAX_TOKENS,
             output_config={
                 "effort": effort,
-                # Sortie structurée : l'API garantit un JSON conforme au schéma (ni à demander, ni à nettoyer).
+                # Structured output: the API guarantees JSON that matches the schema (nothing to ask for, nothing to clean).
                 "format": {"type": "json_schema", "schema": EXTRACTION_SCHEMA},
             },
             system=build_system_prompt(preferences, langue),
@@ -320,7 +321,7 @@ def _generate_json_claude(transcription: str, preferences: str | None = None, la
                                                   + bloc_marques_entendues(transcription) + bloc_dossier(dossier)}],
         )
         usage["input_tokens"] += resp.usage.input_tokens
-        usage["output_tokens"] += resp.usage.output_tokens  # réflexion incluse
+        usage["output_tokens"] += resp.usage.output_tokens  # thinking included
         if resp.stop_reason != "max_tokens":
             return _text(resp), resp.model, usage
         log.warning("Compte-rendu coupé par max_tokens en effort %s.", effort)
@@ -329,8 +330,8 @@ def _generate_json_claude(transcription: str, preferences: str | None = None, la
 
 def extract_from_text(transcription: str, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
                       dossier: str | None = None) -> Extraction:
-    """Compte-rendu rédigé dans `langue` (celle du médecin), quelle que soit la langue de la transcription ;
-    médicaments nommés comme dans le registre israélien (étape 12.10)."""
+    """Report written in `langue` (the doctor's), whatever the language of the transcript; drugs named as in the Israeli
+    registry (step 12.10)."""
     settings = get_settings()
     if settings.llm_backend == "stub":
         return _stub(transcription, langue)
@@ -347,7 +348,7 @@ TEXTE_DEMO_CONSULTATION = "[Mode démo] Le patient se plaint de maux de tête de
 
 def extract_from_audio(source: str | BinaryIO, preferences: str | None = None, langue: str = LANGUE_DEFAUT,
                        dossier: str | None = None) -> Extraction:
-    """`source` : chemin ou audio déjà en mémoire (fichier déchiffré par le worker, étape 14.3f2)."""
+    """`source`: a path, or audio already in memory (file decrypted by the worker, step 14.3f2)."""
     if get_settings().llm_backend == "stub":
         return _stub(TEXTE_DEMO_CONSULTATION, langue)
     text = transcription.transcrire(source)

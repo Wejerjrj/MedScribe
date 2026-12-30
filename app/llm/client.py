@@ -1,4 +1,4 @@
-"""Appels à Claude : client Anthropic, modèle de repli, erreurs (LLMError), texte d'une réponse, cache."""
+"""Calls to Claude: Anthropic client, fallback model, errors (LLMError), text of an answer, cache."""
 
 import logging
 from functools import lru_cache
@@ -17,8 +17,8 @@ class LLMError(Exception):
         self.status = status
 
 
-# Si un filtre de sécurité de Claude refuse par erreur une demande médicale (faux positif), l'API la rejoue
-# automatiquement sur le modèle de repli recommandé par Anthropic au lieu de bloquer le praticien.
+# If one of Claude's safety filters refuses a medical request by mistake (false positive), the API replays it automatically
+# on the fallback model recommended by Anthropic instead of blocking the practitioner.
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
@@ -31,9 +31,9 @@ def _client() -> anthropic.Anthropic:
 
 
 def _ask_claude(model: str | None = None, en_continu: bool = False, **kwargs):
-    """Un appel à Claude avec le modèle configuré (`model` : un autre réglage, ex. `notes_model` des notes en direct).
-    `en_continu` : réponse reçue en continu puis assemblée, obligatoire pour un grand `max_tokens` (le SDK refuse
-    sinon toute requête estimée à plus de 10 minutes). Le SDK réessaie déjà seul (2 fois) sur 429 et erreurs 5xx."""
+    """A call to Claude with the configured model (`model`: another setting, e.g. `notes_model` for the live notes).
+    `en_continu`: answer received as a stream then assembled, required for a large `max_tokens` (otherwise the SDK refuses
+    any request estimated at more than 10 minutes). The SDK already retries on its own (twice) on 429 and 5xx errors."""
     params = {"model": model or get_settings().anthropic_model, "betas": [FALLBACK_BETA], "fallbacks": "default",
               **kwargs}
     try:
@@ -57,7 +57,7 @@ def _ask_claude(model: str | None = None, en_continu: bool = False, **kwargs):
 
 
 def _text(resp) -> str:
-    """Texte de la réponse. Les modèles récents renvoient d'abord des blocs de réflexion : lecture par type de bloc."""
+    """Text of the answer. Recent models first return thinking blocks: read by block type."""
     return "".join(b.text for b in resp.content if b.type == "text").strip()
 
 

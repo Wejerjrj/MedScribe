@@ -1,12 +1,12 @@
-"""Journal des accès (qui a fait quoi, quand ; jamais de contenu médical).
+"""Access log (who did what, when; never any medical content).
 
-Étape 14.4a : le journal est SCELLÉ. Chaque ligne reçoit une empreinte HMAC qui dépend de son contenu ET de l'empreinte
-de la ligne précédente (chaîne) : modifier une ligne, la faire remplacer par une fausse, ou en supprimer une au milieu
-se voit (`verifier`). Le scellé est posé toutes les heures par le worker sur les lignes de plus de 2 minutes (le temps
-que les transactions en cours se terminent). Limites assumées : une ligne se modifie encore pendant cette heure ; qui
-connaît `SECRET_KEY` peut recalculer la chaîne (l'hébergeur retire aussi à l'application le droit de modifier ou
-d'effacer le journal en base, voir 14.5) ; supprimer les DERNIÈRES lignes ne se voit pas avant le scellé suivant.
-Conservation : `AUDIT_CONSERVATION_ANS` (7 ans), puis effacement des lignes scellées plus anciennes."""
+Step 14.4a: the log is SEALED. Each line gets an HMAC fingerprint that depends on its content AND on the fingerprint of the
+previous line (a chain): changing a line, replacing it with a fake one, or deleting one in the middle shows up (`verifier`).
+The seal is applied every hour by the worker to lines older than 2 minutes (the time for transactions in progress to finish).
+Accepted limits: a line can still be changed during that hour; whoever knows `SECRET_KEY` can recompute the chain (the host
+also takes away from the application the right to change or erase the log in the database, see 14.5); deleting the LAST lines
+does not show until the next seal.
+Retention: `AUDIT_CONSERVATION_ANS` (7 years), then sealed lines older than that are erased."""
 
 import hashlib
 import hmac
@@ -23,7 +23,7 @@ DELAI_SCEAU = timedelta(minutes=2)
 
 
 def log(db: Session, doctor_id: int | None, action: str, entity: str, entity_id: int | None = None) -> None:
-    """Ajoute une ligne d'audit (le commit est fait par l'appelant)."""
+    """Adds an audit line (the caller commits)."""
     db.add(AuditLog(doctor_id=doctor_id, action=action, entity=entity, entity_id=entity_id))
 
 
@@ -39,7 +39,7 @@ def _empreinte(precedente: str, ligne: AuditLog) -> str:
 
 
 def sceller(db: Session) -> int:
-    """Scelle, dans l'ordre, les lignes pas encore scellées de plus de 2 minutes. Renvoie leur nombre."""
+    """Seals, in order, the not yet sealed lines older than 2 minutes. Returns how many."""
     derniere = db.scalars(select(AuditLog).where(AuditLog.empreinte.is_not(None))
                           .order_by(AuditLog.id.desc()).limit(1)).first()
     precedente = derniere.empreinte if derniere else ""
@@ -56,9 +56,9 @@ def sceller(db: Session) -> int:
 
 
 def verifier(db: Session) -> dict:
-    """Relit la chaîne. `alterees` = lignes dont le contenu ne correspond plus à l'empreinte, `manquantes` = numéros
-    absents entre deux lignes scellées. La première ligne gardée sert de point de départ (les plus anciennes ont pu
-    être effacées à l'échéance)."""
+    """Reads the chain back. `alterees` = lines whose content no longer matches the fingerprint, `manquantes` = numbers
+    missing between two sealed lines. The first line kept is the starting point (older ones may have been erased when
+    they expired)."""
     alterees, manquantes, n = [], [], 0
     precedente, avant_id = None, None
     for ligne in db.scalars(select(AuditLog).where(AuditLog.empreinte.is_not(None)).order_by(AuditLog.id)):
@@ -67,12 +67,12 @@ def verifier(db: Session) -> dict:
             manquantes.extend(range(avant_id + 1, ligne.id))
             if ligne.empreinte != _empreinte(precedente, ligne):
                 alterees.append(ligne.id)
-        precedente, avant_id = ligne.empreinte, ligne.id  # la chaîne repart de l'empreinte écrite
+        precedente, avant_id = ligne.empreinte, ligne.id  # the chain restarts from the written fingerprint
     return {"lignes": n, "alterees": alterees, "manquantes": manquantes}
 
 
 def purger(db: Session) -> int:
-    """Efface les lignes SCELLÉES plus vieilles que la durée de conservation (les autres restent). Renvoie leur nombre."""
+    """Erases the SEALED lines older than the retention period (the others stay). Returns how many."""
     limite = datetime.now(UTC) - timedelta(days=365 * get_settings().audit_conservation_ans)
     n = db.query(AuditLog).filter(AuditLog.empreinte.is_not(None), AuditLog.created_at < pour_requete(db, limite)).delete()
     db.commit()
@@ -80,7 +80,7 @@ def purger(db: Session) -> int:
 
 
 def main() -> int:
-    """`python -m app.audit` : vérifie le journal. Code de sortie 1 si une ligne est altérée ou manque."""
+    """`python -m app.audit`: checks the log. Exit code 1 if a line is altered or missing."""
     from app.database import SessionLocal
 
     with SessionLocal() as db:

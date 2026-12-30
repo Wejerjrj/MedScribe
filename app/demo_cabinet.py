@@ -1,15 +1,14 @@
-"""Démo complète d'un cabinet de médecine générale en activité depuis 18 mois (étape 12.1, demande du propriétaire :
-« comme si c'est un docteur qui utilise l'application depuis longtemps »). Données 100 % fictives.
+"""Full demo of a general practice active for 18 months (step 12.1, the owner's request: "as if it were a doctor who has been
+using the application for a long time"). 100% fictitious data.
 
-Un seul cabinet, israélien, en hébreu (étapes 12.15c et 13.3 : produit vendu en Israël seulement, le cabinet parisien
-d'avant est supprimé) : ses données sont dans `app/demo_cabinet_il.py`, le remplissage est ici.
+A single practice, Israeli, in Hebrew (steps 12.15c and 13.3: product designed for Israel only, the earlier French practice
+was removed): its data is in `app/demo_cabinet_il.py`, the filling is here.
 
-Utilisée par `python -m tools.demo` (base séparée `demo.db`, IA simulée) et `tools.presentation` (captures des PDF
-de vente), jamais par la vraie base. Tout est daté par rapport au moment du remplissage : l'agenda est toujours celui
-de la semaine en cours. `remplir` ne fait rien si le compte de démo existe déjà (remise à zéro :
-`python -m tools.demo --reset`).
+Used by `python -m tools.demo` (separate `demo.db` database, simulated AI) and `tools.presentation` (screenshots for the
+presentation PDFs), never by the real database. Everything is dated relative to the moment of filling: the calendar is always
+that of the current week. `remplir` does nothing if the demo account already exists (reset: `python -m tools.demo --reset`).
 
-La petite démo de `app/demo.py` reste celle de la démo publique (`DEMO_MODE`).
+The small demo of `app/demo.py` stays the one of the public demo (`DEMO_MODE`).
 """
 
 import unicodedata
@@ -41,8 +40,8 @@ from app.security import hash_password
 
 
 def _pdf(lignes: list[str]) -> bytes:
-    """PDF d'un document reçu : une ligne de droite à gauche (hébreu) est écrite à droite, dans l'ordre d'affichage,
-    avec la police qui a l'hébreu ; les autres (résultats en lettres latines) en Helvetica, à gauche."""
+    """PDF of a received document: a right-to-left line (Hebrew) is written on the right, in display order, with the font
+    that has Hebrew; the others (results in Latin letters) in Helvetica, on the left."""
     tampon = BytesIO()
     page = canvas.Canvas(tampon)
     for i, ligne in enumerate(lignes):
@@ -57,15 +56,15 @@ def _pdf(lignes: list[str]) -> bytes:
 
 
 def remplir(db: Session) -> None:
-    """Crée le cabinet de démo (une seule fois)."""
+    """Creates the demo practice (only once)."""
     if db.scalar(select(Doctor).where(Doctor.email == DEMO_EMAIL)):
         return
     fuseau = FUSEAU
     maintenant = agenda.maintenant(fuseau)
 
     def instant(jours: int, heure: int, minute: int = 0, ouvre: bool = False) -> datetime:
-        """Heure du cabinet, il y a `jours` jours (négatif : dans le futur), en UTC (comme en base). `ouvre` : un jour
-        fermé devient le jour ouvert d'avant (passé) ou d'après (futur) ; aujourd'hui ne bouge jamais."""
+        """Practice time, `jours` days ago (negative: in the future), in UTC (as in the database). `ouvre`: a closed day
+        becomes the open day before (past) or after (future); today never moves."""
         jour = maintenant.date() - timedelta(days=jours)
         while ouvre and jours != 0 and jour.weekday() in israel.JOURS_FERMES:
             jour += timedelta(days=-1 if jours > 0 else 1)
@@ -99,11 +98,11 @@ def remplir(db: Session) -> None:
         if d is israel.ARCHIVEE:
             p.archived_at = instant(100, 18)
 
-    # Consultation sans enregistrement (étapes 12.4 et 17.4) : la patiente a préféré ne pas être enregistrée.
+    # Consultation without recording (steps 12.4 and 17.4): the patient preferred not to be recorded.
     nom, jours, heure, notes, motif, symptomes, diagnostic = israel.MANUELLE
     _manuelle(db, patients[nom], instant(jours, heure, ouvre=True), notes, motif, symptomes, diagnostic)
 
-    # Consultation corrigée après validation (étape 12.5) : l'IA avait mal entendu une dose.
+    # Consultation corrected after validation (step 12.5): the AI had misheard a dose.
     nom, debut_motif, corrige, raison = israel.CORRECTION
     fautive = next(c for c in db.query(Consultation).filter(Consultation.patient_id == patients[nom].id)
                    if c.compte_rendu["motif_consultation"].startswith(debut_motif))
@@ -112,8 +111,8 @@ def remplir(db: Session) -> None:
                          "ordonnance": fautive.ordonnance, "transcription": fautive.transcription}]
     fautive.ordonnance, fautive.modifiee_le = {**fautive.ordonnance, "medicaments": [corrige]}, quand
 
-    # Consultation archivée à part (étape 12.13) : la plus ancienne de ce même patient, retirée de sa fiche il y a un
-    # mois ; elle se lit dans les archives et se restaure seule.
+    # Consultation archived separately (step 12.13): the oldest one of this same patient, removed from their page a month
+    # ago; it can be read in the archives and restored on its own.
     ancienne = min(db.query(Consultation).filter(Consultation.patient_id == patients[nom].id,
                                                  Consultation.id != fautive.id), key=lambda c: c.created_at)
     ancienne.archived_at = instant(30, 17)
@@ -129,11 +128,11 @@ def remplir(db: Session) -> None:
         debut = instant(-jours, heure, minute, ouvre=True)
         fin = debut + timedelta(minutes=duree)
         if any(debut < f and d < fin for d, f in occupes):
-            continue  # jour fermé reporté sur un créneau déjà pris : jamais deux rendez-vous en même temps
+            continue  # closed day moved onto a slot already taken: never two appointments at the same time
         occupes.append((debut, fin))
         db.add(RendezVous(doctor_id=doc.id, patient_id=p.id if p else None, nom_libre=None if p else qui,
                           debut=debut, duree_minutes=duree, motif=motif, created_at=instant(max(-jours, 0) + 7, 18)))
-    for nom, texte, echeance, faite in israel.TACHES:  # jamais un jour fermé non plus (étape 12.15d2)
+    for nom, texte, echeance, faite in israel.TACHES:  # never a closed day either (step 12.15d2)
         db.add(Tache(doctor_id=doc.id, patient_id=patients[nom].id if nom else None, texte=texte,
                      echeance=instant(-echeance, 12, ouvre=True).astimezone(fuseau).date(),
                      faite_le=instant(faite, 17, ouvre=True) if faite is not None else None,
@@ -148,12 +147,12 @@ def remplir(db: Session) -> None:
         f.created_at, f.model, f.prompt_version = instant(d["il_y_a"] - 1, 12), "demo", "d1.1"
         if d["statut"] == "valide":
             f.valide_le = instant(d["il_y_a"] - 1, 13)
-        if d["patient"] == destinataire:  # résultats annoncés au patient (étape 11.13), message lié au document
+        if d["patient"] == destinataire:  # results announced to the patient (step 11.13), message linked to the document
             texte = resultats.rediger(p, doc, examen, "a_revoir", conseil)
             m = sms.envoyer_sms(db, doc, p, texte, "resultats", document_id=f.id)
             m.created_at = instant(d["il_y_a"] - 1, 14)
 
-    # Rappels déjà partis la veille des rendez-vous passés, puis ceux des prochaines 24 heures (étape 11.12).
+    # Reminders already sent the day before past appointments, then those of the next 24 hours (step 11.12).
     db.flush()
     for rdv in db.scalars(select(RendezVous).where(RendezVous.patient_id.is_not(None),
                                                    RendezVous.debut < maintenant.astimezone(UTC))):
@@ -163,7 +162,7 @@ def remplir(db: Session) -> None:
         except sms.EnvoiRefuse:
             continue
         m.created_at, rdv.rappel_pour = veille, rdv.debut
-    # Espace patient (17.9e) : ouvert pour une patiente, avec un message au cabinet et une question à Jarvis.
+    # Patient space (17.9e): open for one patient, with a message to the practice and a question to Jarvis.
     p = patients[israel.ESPACE["nom"]]
     genre, section, texte = israel.ESPACE["demande"]
     question, reponse = israel.ESPACE["echange"]
@@ -178,7 +177,7 @@ def remplir(db: Session) -> None:
 
 
 def _langue_parlee(texte: str, latine: str) -> str:
-    """Langue de ce que dit le patient, d'après son écriture ; en lettres latines : `latine`."""
+    """Language of what the patient says, from its script; in Latin letters: `latine`."""
     for c in texte:
         if 0x590 <= ord(c) <= 0x5FF:
             return "he"
@@ -190,7 +189,7 @@ def _langue_parlee(texte: str, latine: str) -> str:
 
 
 def _manuelle(db, p, debut, notes, motif, symptomes, diagnostic) -> Consultation:
-    """Consultation sans enregistrement (étapes 12.4 et 17.4) : notes et compte-rendu écrits par le médecin."""
+    """Consultation without recording (steps 12.4 and 17.4): notes and report written by the doctor."""
     c = Consultation(patient_id=p.id, source="manuel", status="validated", created_at=debut,
                      validated_at=debut + timedelta(minutes=25), transcription=notes,
                      compte_rendu={"motif_consultation": motif, "symptomes": symptomes, "diagnostic_presume": diagnostic},

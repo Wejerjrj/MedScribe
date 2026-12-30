@@ -1,26 +1,26 @@
-"""IA de MedScribe (étape 18.5c : l'ancien app/llm.py, un module par sujet).
+"""MedScribe's AI (step 18.5c: the former app/llm.py, one module per topic).
 
-- `client` : Appels à Claude : client Anthropic, modèle de repli, erreurs (LLMError), texte d'une réponse, cache.
-- `contexte` : Ce que l'IA reçoit du dossier et du médecin : dossier médical, identité, préférences, médicaments
-  entendus, normalisation du texte.
-- `transcription` : Transcription locale par Whisper : modèles (général, hébreu, langue), vocabulaire, phrases
-  inventées retirées, langue de chaque passage.
-- `compte_rendu` : Compte-rendu et ordonnance rédigés par Claude depuis la transcription, puis contrôlés (citations
-  mot pour mot, chiffres, médicaments) ; IA simulée de la démo.
-- `lecture_documents` : Lecture par Claude des documents reçus (bilans, radios, courriers) : consignes, schéma,
-  réponse contrôlée.
-- `jarvis_outils` : Outils de Jarvis : leur description pour Claude (ordre fixe, cache), arguments revérifiés,
-  résultat d'un outil.
-- `jarvis_dossiers` : Ce que font les outils de Jarvis sur les dossiers : patients, dossier, consultations,
-  ordonnance, compléments, résumé, patientèle, message de résultats.
-- `jarvis_agenda` : Ce que font les outils de Jarvis sur l'agenda : tâches, rendez-vous, messagerie (lecture seule).
-- `jarvis` : Jarvis : règles (fixes, en cache), aiguillage des outils et boucle de conversation avec Claude.
-- `jarvis_patient` : Jarvis du patient (17.9c) : explique son dossier, sans outil ni avis médical.
-- `pharmaco` : Audit pharmacologique : la prescription comparée au dossier du patient.
+- `client`: Calls to Claude: Anthropic client, fallback model, errors (LLMError), text of an answer, cache.
+- `contexte`: What the AI receives from the record and the doctor: medical record, identity, preferences, drugs heard, text
+  normalisation.
+- `transcription`: Local transcription with Whisper: models (general, Hebrew, language), vocabulary, invented sentences
+  removed, language of each passage.
+- `compte_rendu`: Report and prescription written by Claude from the transcript, then checked (word-for-word quotes, numbers,
+  drugs); the demo's simulated AI.
+- `lecture_documents`: Reading of received documents by Claude (lab results, X-rays, letters): instructions, schema, checked
+  answer.
+- `jarvis_outils`: Jarvis's tools: their description for Claude (fixed order, cache), arguments checked again, result of a
+  tool.
+- `jarvis_dossiers`: What Jarvis's tools do on records: patients, record, consultations, prescription, addenda, summary, all
+  patients, results message.
+- `jarvis_agenda`: What Jarvis's tools do on the calendar: tasks, appointments, mailbox (read-only).
+- `jarvis`: Jarvis: rules (fixed, cached), tool dispatch and the conversation loop with Claude.
+- `jarvis_patient`: The patient's Jarvis (17.9c): explains their record, without tools or medical advice.
+- `pharmaco`: Pharmacological check: the prescription compared with the patient's record.
 
-`from app import llm` puis `llm.dossier_medical(...)` marche comme avant. Les fonctions qu'un test remplace
-(Whisper, rédaction du compte-rendu, client Claude...) se lisent dans LEUR module, partout
-(`llm.transcription.transcrire_audio`) : remplacées à cet endroit, elles le sont pour tout le code.
+`from app import llm` then `llm.dossier_medical(...)` works as before. The functions a test replaces (Whisper, writing the
+report, the Claude client...) are read in THEIR module, everywhere (`llm.transcription.transcrire_audio`): replaced there,
+they are replaced for all the code.
 """
 
 from app.llm import (  # noqa: F401 (llm.transcription, llm.compte_rendu...)

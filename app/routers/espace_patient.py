@@ -1,10 +1,10 @@
-"""Espace patient (étape 17.9 ; règles : app/espace_patient.py).
+"""Patient space (step 17.9; rules: app/espace_patient.py).
 
-Côté médecin (connecté) : voir l'état de l'espace d'un patient, l'inviter, fermer son accès, changer son lien ; lire les
-demandes de ses patients et les marquer lues / traitées.
-Côté patient (public) : la page `/patient/<lien>` (la même pour tous les liens : elle ne révèle rien), l'état du lien,
-la demande du code, la connexion (ת״ז + code) ; puis, avec SA session, son dossier en LECTURE SEULE, ses PDF et ses
-documents, ses demandes au médecin. Rien de ce que le patient appelle n'est jamais mis en cache (`no-store`)."""
+Doctor's side (logged in): see the state of a patient's space, invite them, close their access, change their link; read their
+patients' requests and mark them read / handled.
+Patient's side (public): the `/patient/<lien>` page (the same for every link: it reveals nothing), the state of the link,
+the code request, the login (ת״ז + code); then, with THEIR session, their record READ-ONLY, their PDFs and documents,
+their requests to the doctor. Nothing the patient calls is ever cached (`no-store`)."""
 
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,8 +35,8 @@ from app.security import RateLimiter, current_doctor
 router = APIRouter(tags=["espace-patient"])
 PAGE = Path(__file__).resolve().parent.parent / "static" / "patient.html"
 SANS_CACHE = {"Cache-Control": "no-store"}
-# Par adresse IP, tous liens confondus (le lien change d'un patient à l'autre) : un patient fait quelques essais ;
-# au-delà, c'est quelqu'un qui cherche.
+# Per IP address, all links together (the link changes from one patient to the next): a patient makes a few attempts; beyond
+# this, it is someone searching.
 public_limiter = RateLimiter(30, 15 * 60, nom="espace_patient")
 etat_limiter = RateLimiter(120, 15 * 60, nom="espace_patient_etat")
 session_limiter = RateLimiter(240, 15 * 60, nom="espace_patient_session")
@@ -65,7 +65,7 @@ class ConnexionIn(BaseModel):
 
 class JarvisIn(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
-    langue: Literal[LANGUES] | None = None  # la langue affichée par la page ; sinon celle du patient
+    langue: Literal[LANGUES] | None = None  # the language shown by the page; otherwise the patient's
 
     @field_validator("message", mode="before")
     @classmethod
@@ -84,7 +84,7 @@ class DemandeIn(BaseModel):
         return v.strip() if isinstance(v, str) else v
 
 
-# ---------- Médecin ----------
+# ---------- Doctor ----------
 
 @router.get("/api/patients/{pid}/espace")
 def etat_espace(pid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
@@ -127,7 +127,7 @@ def demandes_du_patient(pid: int, db: Session = Depends(get_db), doctor: Doctor 
 
 @router.get("/api/patients/{pid}/espace/echanges")
 def echanges_du_patient(pid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Ce que Jarvis a expliqué à ce patient : le médecin peut tout relire (17.9c)."""
+    """What Jarvis explained to this patient: the doctor can reread everything (17.9c)."""
     patient = get_patient_or_404(db, doctor, pid)
     return [_echange(e) for e in jarvis_patient.echanges_recents(db, patient.id, 200)]
 
@@ -166,13 +166,13 @@ def demande_traitee(did: int, db: Session = Depends(get_db), doctor: Doctor = De
 
 @router.get("/api/espace/demandes")
 def demandes_ouvertes(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Pour l'accueil : les messages de patients à traiter (sans leur texte : il se lit dans la fiche du patient)."""
+    """For the home screen: patients' messages to handle (without their text: it is read in the patient's file)."""
     return espace.demandes_ouvertes(db, doctor) if espace.actif() else []
 
 
 @router.get("/api/espace/resume")
 def resume(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Pour la pastille de l'écran d'accueil : combien de demandes de patients attendent le médecin."""
+    """For the home screen badge: how many patient requests are waiting for the doctor."""
     ouvertes = (DemandePatient.doctor_id == doctor.id, DemandePatient.traitee_le.is_(None))
     return {"actif": espace.actif(),
             "demandes_non_lues": db.scalar(select(func.count(DemandePatient.id)).where(
@@ -184,7 +184,7 @@ def resume(db: Session = Depends(get_db), doctor: Doctor = Depends(current_docto
 
 @router.get("/patient/{lien}", include_in_schema=False)
 def page(lien: str):
-    """La page ne dépend pas du lien : elle le lit dans l'adresse et demande l'état à l'API. Éteinte : 404."""
+    """The page does not depend on the link: it reads it from the address and asks the API for the state. Off: 404."""
     if not espace.actif():
         raise ErreurApi(404, "serveur.espace_lien_introuvable")
     return FileResponse(PAGE, media_type="text/html", headers=SANS_CACHE)
@@ -193,7 +193,7 @@ def page(lien: str):
 @router.get("/api/public/patient/{lien}", include_in_schema=False, dependencies=[Depends(etat_limiter)])
 def etat_du_lien(lien: str, db: Session = Depends(get_db)):
     acces = espace.acces_du_lien(db, lien)
-    # La page prend la couleur du cabinet (comme celle des rendez-vous, 20.4).
+    # The page takes the practice's colour (like the booking page, 20.4).
     return {**espace.etat_public(db, acces), "couleurs": couleurs_de_la_page(db.get(Doctor, acces.doctor_id))}
 
 
@@ -203,7 +203,7 @@ def demander_code(lien: str, body: CodeIn, db: Session = Depends(get_db)):
     code = espace.demander_code(db, acces, body.canal)
     db.commit()
     reponse = {"envoye": True, "canal": body.canal, "minutes": get_settings().patient_code_minutes}
-    if get_settings().demo_mode:  # démo publique, données fictives : aucun message ne part, le code s'affiche
+    if get_settings().demo_mode:  # public demo, fictitious data: no message goes out, the code is shown
         reponse["code_demo"] = code
     return reponse
 
@@ -238,14 +238,14 @@ def moi(acces: AccesPatient = Depends(espace.acces_courant), db: Session = Depen
 
 @patient_router.post("/session")
 def renouveler(acces: AccesPatient = Depends(espace.acces_courant), token: str | None = Depends(espace.oauth2_patient)):
-    """Un jeton neuf pour 30 minutes de plus, sans dépasser les 8 h depuis la connexion d'origine."""
+    """A new token for 30 more minutes, without going beyond 8 h since the original login."""
     origine = espace.lire_session(token)["auth"]
     return {"token": espace.creer_session(acces, origine), "expire_dans": get_settings().patient_session_minutes * 60}
 
 
 @patient_router.post("/deconnexion")
 def deconnexion(acces: AccesPatient = Depends(espace.acces_courant), db: Session = Depends(get_db)):
-    """Coupe toutes les sessions de ce patient (sur tous ses appareils)."""
+    """Cuts all of this patient's sessions (on all their devices)."""
     acces.session_version += 1
     audit.log(db, acces.doctor_id, "espace_deconnexion", "acces_patient", acces.id)
     db.commit()
@@ -289,7 +289,7 @@ def mes_demandes(acces: AccesPatient = Depends(espace.acces_courant), db: Sessio
 @patient_router.post("/demandes", status_code=201)
 def faire_une_demande(body: DemandeIn, acces: AccesPatient = Depends(espace.acces_courant),
                       db: Session = Depends(get_db)):
-    """Le patient ne modifie rien : il écrit à son médecin, qui est prévenu (notification sans aucun contenu)."""
+    """The patient changes nothing: they write to their doctor, who is warned (notification without any content)."""
     d = espace.creer_demande(db, acces, body.genre, body.section, body.texte)
     db.commit()
     push.prevenir(acces.doctor_id, "demande_patient")
@@ -303,7 +303,7 @@ def jarvis_historique(acces: AccesPatient = Depends(espace.acces_courant), db: S
 
 @patient_router.post("/jarvis", status_code=201)
 def jarvis(body: JarvisIn, acces: AccesPatient = Depends(espace.acces_courant), db: Session = Depends(get_db)):
-    """Jarvis explique son dossier au patient (jamais d'avis médical, aucun outil) ; question et réponse sont gardées."""
+    """Jarvis explains their record to the patient (never medical advice, no tools); question and answer are kept."""
     langue = body.langue or rappels.langue_du_patient(acces.patient, db.get(Doctor, acces.doctor_id))
     try:
         echange = jarvis_patient.repondre(db, acces, espace.vue_dossier(db, acces), body.message, langue)

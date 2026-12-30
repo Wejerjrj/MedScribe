@@ -1,12 +1,12 @@
-"""Message au patient après des résultats (étape 11.13, demande D4 du propriétaire).
+"""Message to the patient after results (step 11.13, owner's request D4).
 
-Le MÉDECIN dit si les résultats sont « bons » ou « à revoir » ; jamais Jarvis ni le serveur. Le texte vient de modèles
-fixes (dictionnaires `sms.resultats_*`, dans la langue du patient), avec les mots du propriétaire :
-- bons : « Bonjour Jean, vos résultats de prise de sang sont bons. <conseil du médecin> Bien cordialement, Dr X. »
-- à revoir, sans inquiéter : « Bonjour Jean, nous avons bien reçu vos résultats de bilan thyroïdien. Le Dr X aimerait
-  <conseil du médecin>. Vous pouvez joindre le cabinet au … Bien cordialement. »
-Seuls l'examen et le conseil sont insérés : aucune valeur, aucun diagnostic n'a de place prévue. Le médecin relit et
-peut modifier l'aperçu ; l'envoi passe par `sms.envoyer_sms`, à son clic seulement.
+The DOCTOR says whether the results are "good" or "to review"; never Jarvis or the server. The text comes from fixed
+templates (dictionaries `sms.resultats_*`, in the patient's language), with the owner's words:
+- good: "Hello Jean, your blood test results are good. <doctor's advice> Kind regards, Dr X."
+- to review, without worrying them: "Hello Jean, we have received your thyroid test results. Dr X would like <doctor's
+  advice>. You can reach the practice at … Kind regards."
+Only the test and the advice are inserted: no value, no diagnosis has a place for it. The doctor rereads and can change the
+preview; sending goes through `sms.envoyer_sms`, on their click only.
 """
 
 from app import sms
@@ -21,8 +21,8 @@ def langue_du_patient(patient, doctor) -> str:
 
 
 def rediger(patient, doctor, examen: str, appreciation: str, conseil: str) -> str:
-    """Texte du message, prêt à relire. `conseil` : pour « bons », une phrase ; pour « à revoir », la suite de « le
-    docteur aimerait … » (« vous revoir cette semaine »)."""
+    """Text of the message, ready to reread. `conseil`: for "good", a sentence; for "to review", what follows "the doctor
+    would like …" ("to see you again this week")."""
     if appreciation not in APPRECIATIONS:
         raise ValueError(f"Appréciation inconnue : {appreciation}")
     langue = langue_du_patient(patient, doctor)

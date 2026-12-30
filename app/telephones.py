@@ -1,26 +1,26 @@
-"""Numéros de téléphone avec le pays (étape 11.5), vérifiés par `phonenumbers` (portage de la bibliothèque de référence
-de Google, données de numérotation de chaque pays).
+"""Phone numbers with the country (step 11.5), checked by `phonenumbers` (port of Google's reference library, numbering data
+of every country).
 
-Stockage au format international E.164 (+33612345678) : indispensable pour envoyer des messages aux patients
-(11.11 à 11.13). Un numéro n'est accepté que s'il existe pour le pays choisi (règle stricte : un SMS au mauvais
-numéro est une fuite de données de santé). Les anciens numéros sans indicatif ne sont jamais devinés : « 05 41 23 45
-67 » peut être un fixe français ou un portable israélien (054-123-4567) ; ils restent tels quels, signalés à vérifier.
+Stored in international E.164 format (+33612345678): essential to send messages to patients (11.11 to 11.13). A number is
+accepted only if it exists for the chosen country (strict rule: a text message to the wrong number is a health data leak).
+Old numbers without a country code are never guessed: "05 41 23 45 67" can be a French landline or an Israeli mobile
+(054-123-4567); they stay as they are, flagged to check.
 """
 
 import phonenumbers
 
 from app.i18n import t
 
-PAYS_DEFAUT = "IL"  # produit vendu en Israël (13.5c) : un numéro sans indicatif ni pays choisi est israélien
+PAYS_DEFAUT = "IL"  # product sold in Israel (13.5c): a number without a country code or chosen country is Israeli
 
 
 class TelephoneInvalide(ValueError):
-    """Message destiné au médecin (renvoyé dans l'erreur de validation)."""
+    """Message meant for the doctor (returned in the validation error)."""
 
 
 def normaliser(saisie: str | None, pays: str | None) -> str | None:
-    """Numéro saisi + pays choisi → « +33612345678 ». Un indicatif écrit (« +972... », « 0033... ») l'emporte sur le
-    pays. Vide → None. Lève TelephoneInvalide si le numéro n'existe pas pour ce pays."""
+    """Number typed + country chosen → "+33612345678". A written country code ("+972...", "0033...") wins over the
+    country. Empty → None. Raises TelephoneInvalide if the number does not exist for this country."""
     if saisie is None or not saisie.strip():
         return None
     region = (pays or PAYS_DEFAUT).strip().upper()
@@ -36,8 +36,8 @@ def normaliser(saisie: str | None, pays: str | None) -> str | None:
 
 
 def decrire(valeur: str | None) -> dict | None:
-    """Numéro enregistré au format international → pays, indicatif, forme nationale (pour le modifier) et forme
-    lisible. None pour un ancien numéro sans indicatif (à vérifier par le médecin) ou un numéro vide."""
+    """Number saved in international format → country, country code, national form (to edit it) and readable form. None
+    for an old number without a country code (to be checked by the doctor) or an empty number."""
     if not valeur or not valeur.startswith("+"):
         return None
     try:
@@ -55,6 +55,6 @@ def decrire(valeur: str | None) -> dict | None:
 
 
 def affiche(valeur: str | None) -> str | None:
-    """Forme lisible (« +33 6 12 34 56 78 ») ; un ancien numéro est affiché tel quel."""
+    """Readable form ("+33 6 12 34 56 78"); an old number is shown as it is."""
     infos = decrire(valeur)
     return infos["affiche"] if infos else valeur

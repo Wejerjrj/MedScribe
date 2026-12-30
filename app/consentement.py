@@ -1,16 +1,16 @@
-"""Consentement du patient à l'enregistrement et au traitement par IA (étapes 7.8, 7.9, 11.2, 11.4, 12.11).
+"""The patient's consent to recording and to processing by AI (steps 7.8, 7.9, 11.2, 11.4, 12.11).
 
-Le patient écrit lui-même son nom complet, identique au dossier. Le serveur le vérifie (le navigateur aussi, mais il
-peut être contourné) puis produit un PDF : texte juridique, médecin, patient, date et heure, nom tel qu'écrit. Ce
-PDF est rangé dans les fichiers du dossier (`app.fichiers`) et rattaché à la consultation quand elle est créée.
+The patient types their full name themselves, identical to the record. The server checks it (the browser does too, but it can
+be bypassed) and then produces a PDF: legal text, doctor, patient, date and time, the name as typed. This PDF is stored in
+the record's files (`app.fichiers`) and attached to the consultation when it is created.
 
-Un seul texte, israélien et en hébreu (`TEXTE`, étape 12.11 ; le texte français est retiré en 13.5c : produit
-vendu en Israël seulement) : c'est le patient qui le lit, quelle que soit la langue de l'interface du médecin. La
-phrase lue à l'écran vient d'ici (`/api/config`) : une seule source pour l'écran et le PDF.
+A single text, Israeli and in Hebrew (`TEXTE`, step 12.11; the French text was removed in 13.5c: product designed for Israel
+only): the patient is the one who reads it, whatever the language of the doctor's interface. The sentence read on screen
+comes from here (`/api/config`): one single source for the screen and the PDF.
 
-⚖️ Texte PROVISOIRE (`version`) : à faire valider par un avocat israélien avant tout usage réel (ROADMAP 6.3d, 11.4,
-12.11, phase 14). Ce qu'ils affirment doit rester vrai dans le code : audio effacé après la transcription
-(worker.py), texte chiffré. Les engagements du prestataire d'IA sont à vérifier dans son contrat.
+⚖️ DRAFT text (`version`): to be approved by an Israeli lawyer before any real use (ROADMAP 6.3d, 11.4, 12.11, phase 14).
+What it states must stay true in the code: audio erased after transcription (worker.py), text encrypted. The AI provider's
+commitments are to be checked in its contract.
 """
 
 import unicodedata
@@ -30,14 +30,13 @@ from app.pdf import render_consentement
 class Texte:
     langue: str
     version: str
-    phrase: str  # lue à l'écran sous « Démarrer l'enregistrement », reprise mot pour mot dans le PDF ({medecin})
-    details: tuple[tuple[str, str], ...]  # informations données au patient (rubrique, texte)
-    pdf: dict[str, str]  # le reste du PDF du consentement
+    phrase: str  # read on screen under "Start recording", repeated word for word in the PDF ({medecin})
+    details: tuple[tuple[str, str], ...]  # information given to the patient (heading, text)
+    pdf: dict[str, str]  # the rest of the consent PDF
 
 
-# Israël : formulaire épicène (« /ה »), comme les formulaires médicaux israéliens. Aucune durée chiffrée ni
-# article de loi : c'est à l'avocat israélien de les fixer (loi sur les droits du patient, protection de la vie
-# privée, conservation des dossiers médicaux).
+# Israel: gender-neutral form ("/ה"), like Israeli medical forms. No period in numbers and no article of law: it is for the
+# Israeli lawyer to set them (patient rights law, privacy protection, medical record retention).
 TEXTE = Texte(
     langue="he",
     version="il-v1-provisoire",
@@ -67,39 +66,39 @@ TEXTE = Texte(
                 "המסמך הופק על ידי MedScribe.",
     },
 )
-VALIDITE = timedelta(hours=12)  # un consentement recueilli au démarrage sert à la consultation qui suit, pas au-delà
+VALIDITE = timedelta(hours=12)  # a consent collected at the start is used for the consultation that follows, not beyond
 
-REFUSE = "serveur.consentement_refuse"  # clés des messages (textes dans static/langues/*.json)
+REFUSE = "serveur.consentement_refuse"  # message keys (texts in static/langues/*.json)
 INUTILISABLE = "serveur.consentement_inutilisable"
 
 
 def texte() -> Texte:
-    """Texte juridique lu par le patient (jamais dans la langue de l'interface du médecin)."""
+    """Legal text read by the patient (never in the language of the doctor's interface)."""
     return TEXTE
 
 
 def pour_l_ecran() -> dict:
-    """Phrase lue par le patient à l'écran (`/api/config`)."""
+    """Sentence read by the patient on screen (`/api/config`)."""
     return {"phrase": TEXTE.phrase, "langue": TEXTE.langue}
 
 
 def _norm_nom(s: str) -> str:
-    """Même règle que le navigateur (js/patient.js, consentementValide) : espaces et majuscules indifférents,
-    accents exigés."""
+    """Same rule as the browser (js/patient.js, consentementValide): spaces and capitals do not matter, accents are
+    required."""
     return " ".join(unicodedata.normalize("NFC", s or "").split()).lower()
 
 
 def exiger(patient: Patient, saisie: str) -> None:
-    """Le patient a écrit son nom complet (« prénom nom » ou « nom prénom ») : vérifié AVANT tout envoi à l'IA ou
-    écriture de l'audio sur le disque."""
+    """The patient typed their full name ("first last" or "last first"): checked BEFORE anything is sent to the AI or
+    audio is written to disk."""
     attendus = {_norm_nom(f"{patient.prenom} {patient.nom}"), _norm_nom(f"{patient.nom} {patient.prenom}")}
     if _norm_nom(saisie) not in attendus:
         raise ErreurApi(422, REFUSE)
 
 
 def recueillir(db: Session, doctor: Doctor, patient: Patient, saisie: str, moment: datetime) -> Fichier:
-    """Vérifie le nom écrit puis range le PDF de consentement dans le dossier (l'appelant fait le commit).
-    `moment` : l'heure de l'appareil du médecin (`agenda.maintenant(fuseau)`), imprimée avec son fuseau."""
+    """Checks the typed name, then stores the consent PDF in the record (the caller commits).
+    `moment`: the time on the doctor's device (`agenda.maintenant(fuseau)`), printed with its time zone."""
     exiger(patient, saisie)
     nom_ecrit = " ".join(unicodedata.normalize("NFC", saisie).split())
     pdf = render_consentement(doctor, patient, texte(), nom_ecrit, moment)
@@ -108,8 +107,8 @@ def recueillir(db: Session, doctor: Doctor, patient: Patient, saisie: str, momen
 
 
 def rattacher(db: Session, doctor: Doctor, patient: Patient, consentement_id: int) -> Fichier:
-    """Consentement recueilli au démarrage de l'enregistrement : il doit être celui de CE patient, de CE médecin,
-    pas encore utilisé et récent. Vérifié avant d'écrire l'audio ; rattaché par `lier` une fois la consultation créée."""
+    """Consent collected when recording starts: it must be that of THIS patient, THIS doctor, not yet used and recent.
+    Checked before the audio is written; attached by `lier` once the consultation is created."""
     f = db.get(Fichier, consentement_id)
     if f is None or f.doctor_id != doctor.id or f.patient_id != patient.id or f.categorie != "consentement" \
             or f.consultation_id is not None:

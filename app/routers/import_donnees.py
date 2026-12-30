@@ -1,5 +1,5 @@
-"""Import des patients depuis un CSV (étape 16.2b) : aperçu (rien n'est écrit), puis import après confirmation du
-médecin (le fichier est renvoyé : le serveur ne garde aucune donnée entre les deux)."""
+"""Import of patients from a CSV (step 16.2b): preview (nothing is written), then import after the doctor confirms (the
+file is sent again: the server keeps no data between the two)."""
 
 from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ import_limiter = RateLimiter(10, 60)
 
 
 def _lire(fichier: UploadFile) -> bytes:
-    return fichier.file.read(import_patients.MAX_OCTETS + 1)  # un octet de plus suffit pour refuser le fichier
+    return fichier.file.read(import_patients.MAX_OCTETS + 1)  # one extra byte is enough to refuse the file
 
 
 @router.get("/patients/exemple.csv")
@@ -46,7 +46,7 @@ def _lire_cabinet(fichier: UploadFile) -> bytes:
 @router.post("/cabinet/apercu", dependencies=[Depends(import_limiter)])
 def apercu_cabinet(fichier: UploadFile = File(...), db: Session = Depends(get_db),
                    doctor: Doctor = Depends(current_doctor)):
-    """Export MedScribe (ZIP ou donnees.json) : ce qui serait importé, sans rien écrire."""
+    """MedScribe export (ZIP or donnees.json): what would be imported, without writing anything."""
     return import_cabinet.apercu(import_cabinet.analyser(db, doctor.id, _lire_cabinet(fichier)))
 
 

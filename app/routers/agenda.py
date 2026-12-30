@@ -1,9 +1,9 @@
-"""Agenda des rendez-vous (phase 9) : saisis par le médecin, affichés dans SON fuseau horaire.
+"""Appointment calendar (phase 9): entered by the doctor, shown in THEIR time zone.
 
-Stockage en UTC (SQLite ne garde pas le fuseau horaire). Le navigateur indique son fuseau (`?fuseau=Asia/Jerusalem`) :
-« aujourd'hui », « demain », les jours d'un mois et les heures affichées en dépendent (un médecin à l'étranger, ou un
-poste réglé sur un autre fuseau, verrait sinon des heures décalées). Sans précision : heure de Paris, de même pour une
-heure reçue sans fuseau. Deux rendez-vous du même médecin ne peuvent pas se chevaucher.
+Stored in UTC (SQLite does not keep the time zone). The browser gives its time zone (`?fuseau=Asia/Jerusalem`): "today",
+"tomorrow", the days of a month and the times shown depend on it (a doctor abroad, or a computer set to another time zone,
+would otherwise see shifted times). Without it: Israel time, and the same for a time received without a time zone. Two
+appointments of the same doctor cannot overlap.
 """
 
 from datetime import UTC, date, datetime, time, timedelta
@@ -24,20 +24,20 @@ from app.security import current_doctor
 
 router = APIRouter(prefix="/api/rdv", tags=["agenda"])
 
-DUREE_MAX = timedelta(minutes=480)  # même borne que RdvIn.duree_minutes
-PERIODE_MAX_JOURS = 62  # un mois affiché déborde sur les mois voisins : 6 semaines suffisent largement
+DUREE_MAX = timedelta(minutes=480)  # same bound as RdvIn.duree_minutes
+PERIODE_MAX_JOURS = 62  # a displayed month spills over the neighbouring months: 6 weeks is more than enough
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
         "décembre")
 
 
 def maintenant(fuseau: ZoneInfo) -> datetime:
-    """L'heure qu'il est chez le médecin (remplacée dans les tests)."""
+    """The time it is at the doctor's (replaced in the tests)."""
     return datetime.now(fuseau)
 
 
 def fuseau_medecin(fuseau: str | None = Query(None, max_length=64)) -> ZoneInfo:
-    """Fuseau horaire de l'appareil du médecin (nom IANA envoyé par le navigateur), Israël par défaut."""
+    """Time zone of the doctor's device (IANA name sent by the browser), Israel by default."""
     if fuseau is None:
         return FUSEAU
     try:
@@ -47,12 +47,12 @@ def fuseau_medecin(fuseau: str | None = Query(None, max_length=64)) -> ZoneInfo:
 
 
 def _depuis_saisie(dt: datetime) -> datetime:
-    """Heure reçue → UTC. Sans fuseau, c'est une heure d'Israël (le médecin saisit l'heure de son cabinet)."""
+    """Time received → UTC. Without a time zone, it is an Israel time (the doctor enters their practice's time)."""
     return (dt if dt.tzinfo else dt.replace(tzinfo=FUSEAU)).astimezone(UTC)
 
 
 def _minuit(jour: date, fuseau: ZoneInfo) -> datetime:
-    """Début du jour dans le fuseau du médecin, en UTC (gère le changement d'heure)."""
+    """Start of the day in the doctor's time zone, in UTC (handles the clock change)."""
     return datetime.combine(jour, time(), fuseau).astimezone(UTC)
 
 
@@ -67,13 +67,13 @@ def rdv_out(r: RendezVous, fuseau: ZoneInfo = FUSEAU) -> RdvOut:
 
 
 def _visibles(doctor_id: int):
-    """Rendez-vous du médecin ; ceux d'un patient archivé sont masqués (comme son dossier)."""
+    """The doctor's appointments; those of an archived patient are hidden (like their record)."""
     return (select(RendezVous).outerjoin(Patient, RendezVous.patient_id == Patient.id)
             .where(RendezVous.doctor_id == doctor_id, or_(RendezVous.patient_id.is_(None), Patient.archived_at.is_(None))))
 
 
 def _entre(db: Session, doctor: Doctor, debut: datetime, fin: datetime) -> list[RendezVous]:
-    """Rendez-vous qui COMMENCENT dans [debut, fin[ (bornes en UTC), dans l'ordre."""
+    """Appointments that START in [debut, fin[ (bounds in UTC), in order."""
     return list(db.scalars(_visibles(doctor.id).where(RendezVous.debut >= debut, RendezVous.debut < fin)
                            .order_by(RendezVous.debut)))
 
@@ -98,7 +98,7 @@ def _rdv_ou_404(db: Session, doctor: Doctor, rid: int) -> RendezVous:
 
 def _appliquer(db: Session, doctor: Doctor, r: RendezVous, body: RdvIn, fuseau: ZoneInfo) -> None:
     if body.patient_id is not None:
-        get_patient_or_404(db, doctor, body.patient_id)  # patient de CE médecin, non archivé
+        get_patient_or_404(db, doctor, body.patient_id)  # patient of THIS doctor, not archived
     debut = _depuis_saisie(body.debut)
     _verifier_creneau(db, doctor, debut, body.duree_minutes, fuseau, ignorer=r.id)
     r.patient_id, r.nom_libre = body.patient_id, body.nom_libre
@@ -108,7 +108,7 @@ def _appliquer(db: Session, doctor: Doctor, r: RendezVous, body: RdvIn, fuseau: 
 @router.get("", response_model=list[RdvOut])
 def lister(debut: date = Query(...), fin: date = Query(...), fuseau: ZoneInfo = Depends(fuseau_medecin),
            db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Rendez-vous des jours `debut` à `fin` inclus (jours du fuseau du médecin)."""
+    """Appointments of the days `debut` to `fin` included (days of the doctor's time zone)."""
     if not 0 <= (fin - debut).days < PERIODE_MAX_JOURS:
         raise ErreurApi(422, "serveur.periode_invalide", max=PERIODE_MAX_JOURS)
     rdvs = _entre(db, doctor, _minuit(debut, fuseau), _minuit(fin + timedelta(days=1), fuseau))
@@ -127,8 +127,8 @@ def _libelle(jour: date, aujourd_hui: date) -> str:
 @router.get("/prochains", response_model=ProchainsOut)
 def prochains(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
               doctor: Doctor = Depends(current_doctor)):
-    """Accueil : les rendez-vous d'aujourd'hui pas encore terminés ; s'il n'en reste plus, ceux du prochain jour qui
-    en a (« Demain » le soir, « Lundi 19 octobre » un vendredi soir...)."""
+    """Home: today's appointments not finished yet; if none are left, those of the next day that has some ("Tomorrow" in
+    the evening, "Monday 19 October" on a Friday evening...)."""
     now = maintenant(fuseau)
     aujourd_hui = now.date()
     demain = _minuit(aujourd_hui + timedelta(days=1), fuseau)
@@ -146,15 +146,15 @@ def prochains(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(
 
 
 def rdv_a_venir(db: Session, doctor_id: int, patient_id: int, fuseau: ZoneInfo, limite: int = 10) -> list[RendezVous]:
-    """Rendez-vous d'un patient pas encore terminés (en cours compris) : fiche du patient, résumé de Jarvis (10.7)."""
+    """A patient's appointments not finished yet (ongoing included): patient file, Jarvis's summary (10.7)."""
     now = maintenant(fuseau)
     proches = db.scalars(_visibles(doctor_id).where(RendezVous.patient_id == patient_id, RendezVous.debut >= now - DUREE_MAX)
-                         .order_by(RendezVous.debut).limit(limite + 10))  # marge pour ceux déjà terminés, écartés ici
+                         .order_by(RendezVous.debut).limit(limite + 10))  # room for those already finished, left out here
     return [r for r in proches if en_utc(r.debut) + timedelta(minutes=r.duree_minutes) > now][:limite]
 
 
 def _nouveaux(db: Session, doctor: Doctor):
-    """Rendez-vous pris en ligne, à venir, pas encore vus (19.5) ; ceux d'un patient archivé restent masqués."""
+    """Online appointments, upcoming, not seen yet (19.5); those of an archived patient stay hidden."""
     return _visibles(doctor.id).where(RendezVous.source == "en_ligne", RendezVous.vu_le.is_(None),
                                       RendezVous.debut >= pour_requete(db, maintenant(UTC)))
 
@@ -165,8 +165,8 @@ NOUVEAUX_LISTES = 20
 @router.get("/nouveaux")
 def nouveaux(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
              doctor: Doctor = Depends(current_doctor)):
-    """Pastille de l'agenda (19.5) : nombre de rendez-vous pris en ligne que le médecin n'a pas encore vus, et les
-    plus proches (l'agenda les montre en tête, même s'ils tombent un autre mois)."""
+    """Calendar badge (19.5): number of online appointments the doctor has not seen yet, and the nearest ones (the
+    calendar shows them at the top, even if they fall in another month)."""
     nombre = db.scalar(select(func.count()).select_from(_nouveaux(db, doctor).subquery())) or 0
     proches = db.scalars(_nouveaux(db, doctor).order_by(RendezVous.debut).limit(NOUVEAUX_LISTES))
     return {"nombre": nombre, "rendez_vous": [rdv_out(r, fuseau) for r in proches]}
@@ -174,7 +174,7 @@ def nouveaux(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(g
 
 @router.post("/nouveaux/vus")
 def marquer_vus(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """L'agenda ouvert les a montrés (« Nouveau ») : ils sont vus."""
+    """The opened calendar showed them ("New"): they are seen."""
     vus = list(db.scalars(_nouveaux(db, doctor)))
     for r in vus:
         r.vu_le = datetime.now(UTC)
@@ -187,7 +187,7 @@ def marquer_vus(db: Session = Depends(get_db), doctor: Doctor = Depends(current_
 @router.get("/patient/{patient_id}", response_model=list[RdvOut])
 def a_venir(patient_id: int, fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
             doctor: Doctor = Depends(current_doctor)):
-    """Fiche du patient : ses rendez-vous pas encore terminés (en cours compris), les 10 prochains."""
+    """Patient file: their appointments not finished yet (ongoing included), the next 10."""
     get_patient_or_404(db, doctor, patient_id)
     return [rdv_out(r, fuseau) for r in rdv_a_venir(db, doctor.id, patient_id, fuseau)]
 
@@ -225,8 +225,8 @@ def annuler(rid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(cu
 
 @router.post("/{rid}/confirmation", status_code=201, response_model=EnvoiOut)
 def confirmer_par_courriel(rid: int, db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """Étape 16.5e2 : e-mail de confirmation au patient (accord e-mail exigé, aucune information médicale ; règles :
-    `courriels_patients`). Seulement un rendez-vous à venir, avec un patient du cabinet."""
+    """Step 16.5e2: confirmation e-mail to the patient (e-mail consent required, no medical information; rules:
+    `courriels_patients`). Only an upcoming appointment, with a patient of the practice."""
     r = _rdv_ou_404(db, doctor, rid)
     if r.patient is None:
         raise ErreurApi(409, "serveur.rdv_sans_patient")

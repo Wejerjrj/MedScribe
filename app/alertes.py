@@ -1,19 +1,19 @@
-"""Détection d'incidents de sécurité (étape 14.6). Lancée toutes les 15 minutes par le worker (`detecter_incidents`).
+"""Detection of security incidents (step 14.6). Run every 15 minutes by the worker (`detecter_incidents`).
 
-Sept signaux, tirés du journal des accès (jamais de contenu médical) :
-- `acces_massif` : un médecin ouvre ≥ `SEUIL_ACCES` dossiers différents en 15 min (compte volé, extraction) ;
-- `connexions_echouees` : ≥ `SEUIL_ECHECS` connexions échouées en 15 min, tous comptes confondus (devinette) ;
-- `journal_altere` : la chaîne du journal (14.4a) ne se relit plus ;
-- messagerie (16.5g) : `rafale_courriels` (≥ `SEUIL_COURRIELS_RECUS` e-mails reçus ou refusés par la boîte d'un médecin),
-  `envois_massifs` (≥ `SEUIL_ENVOIS` e-mails envoyés par un médecin : compte volé qui écrit en masse), `essais_liens`
-  (≥ `SEUIL_ESSAIS_LIENS` ת״ז faux sur les liens vers des PDF, tous liens confondus : quelqu'un essaie d'ouvrir des
-  documents), chacun en 15 min ;
-- page de rendez-vous (16.7d) : `rafale_demandes_rdv` (≥ `SEUIL_DEMANDES_RDV` demandes de code sur la page publique d'un
-  médecin en 15 min : quelqu'un inonde la page ou bloque ses créneaux).
-Une alerte = une ligne d'erreur dans les journaux (« ALERTE SÉCURITÉ »), une ligne `alerte_securite` du journal des
-accès et, si `ALERT_WEBHOOK_URL` est réglé, un message JSON (type, numéro de médecin, nombre, heure : rien d'autre).
-La même alerte n'est pas répétée avant 1 h. La procédure humaine (qui prévenir, dans quel délai) est dans
-`docs/security/incident_en.md`. `python -m app.alertes exercice` s'entraîne sans rien laisser."""
+Seven signals, taken from the access log (never any medical content):
+- `acces_massif`: a doctor opens ≥ `SEUIL_ACCES` different records in 15 min (stolen account, data extraction);
+- `connexions_echouees`: ≥ `SEUIL_ECHECS` failed logins in 15 min, all accounts together (guessing);
+- `journal_altere`: the log's chain (14.4a) no longer reads back;
+- mailbox (16.5g): `rafale_courriels` (≥ `SEUIL_COURRIELS_RECUS` e-mails received or refused by a doctor's mailbox),
+  `envois_massifs` (≥ `SEUIL_ENVOIS` e-mails sent by a doctor: a stolen account writing in bulk), `essais_liens` (≥
+  `SEUIL_ESSAIS_LIENS` wrong Israeli IDs on the links to PDFs, all links together: someone is trying to open documents), each
+  in 15 min;
+- booking page (16.7d): `rafale_demandes_rdv` (≥ `SEUIL_DEMANDES_RDV` code requests on a doctor's public page in 15 min:
+  someone floods the page or blocks its slots).
+An alert = an error line in the logs ("ALERTE SÉCURITÉ"), an `alerte_securite` line in the access log and, if
+`ALERT_WEBHOOK_URL` is set, a JSON message (type, doctor number, count, time: nothing else). The same alert is not
+repeated within 1 h. The human procedure (who to warn, how fast) is in `docs/security/incident_en.md`. `python -m
+app.alertes exercice` runs a drill that leaves nothing behind."""
 
 import json
 import logging
@@ -32,13 +32,13 @@ from app.models import AuditLog
 log = logging.getLogger("medscribe.alertes")
 
 FENETRE = timedelta(minutes=15)
-SEUIL_ACCES = 30  # dossiers différents ouverts par un médecin dans la fenêtre (un médecin très chargé en ouvre ~10)
+SEUIL_ACCES = 30  # different records opened by one doctor in the window (a very busy doctor opens ~10)
 SEUIL_ECHECS = 20
-# Étape 16.5g (seuils choisis la nuit du 26/10, à confirmer) : un cabinet reçoit quelques dizaines d'e-mails par jour.
+# Step 16.5g (thresholds chosen on the night of 26/10, to be confirmed): a practice receives a few dozen e-mails a day.
 SEUIL_COURRIELS_RECUS = 100
 SEUIL_ENVOIS = 50
 SEUIL_ESSAIS_LIENS = 15
-SEUIL_DEMANDES_RDV = 30  # 16.7d : un cabinet reçoit quelques réservations par heure
+SEUIL_DEMANDES_RDV = 30  # 16.7d: a practice receives a few bookings an hour
 ACTIONS_RECEPTION = ("courriel_recu", "courriel_refuse")
 ACTIONS_ENVOI = ("courriel_envoye", "courriel_simule", "courriel_echec")
 SILENCE = timedelta(hours=1)
@@ -78,7 +78,7 @@ def _lever(db: Session, type_: str, medecin: int | None, nombre: int) -> dict | 
 
 
 def detecter(db: Session) -> list[dict]:
-    """Cherche les sept signaux et renvoie les alertes NOUVELLES (déjà journalisées et envoyées)."""
+    """Looks for the seven signals and returns the NEW alerts (already logged and sent)."""
     depuis = pour_requete(db, datetime.now(UTC) - FENETRE)
     nouvelles = []
     lus: dict[int, set] = {}
@@ -114,8 +114,8 @@ def detecter(db: Session) -> list[dict]:
 
 
 def exercice(db: Session) -> bool:
-    """Simule un accès en masse par un médecin fictif (numéro -1), vérifie que l'alerte part (et que le webhook, s'il
-    est réglé, reçoit le message), puis retire toutes ses lignes. True si l'alerte a bien été levée."""
+    """Simulates bulk access by a fictitious doctor (number -1), checks that the alert goes out (and that the webhook, if
+    set, receives the message), then removes all of its lines. True if the alert was raised."""
     for i in range(SEUIL_ACCES + 5):
         audit.log(db, -1, "view", "patient", i)
     db.commit()

@@ -1,11 +1,11 @@
-"""PDF du cabinet : compte-rendu, ordonnance, documents de Jarvis, consentement.
+"""PDFs of the practice: report, prescription, Jarvis's documents, consent.
 
-Étape 11.8g-3 : titres et mentions dans la langue du médecin (mêmes dictionnaires que l'interface, `app.i18n`).
-Hébreu et arabe : ReportLab écrit de gauche à droite ; chaque paragraphe prend donc le sens de sa première lettre
-(comme dir="auto" dans le navigateur : un compte-rendu rédigé en français reste de gauche à droite dans un PDF en
-hébreu). Pour un paragraphe de droite à gauche, les lignes sont découpées ICI dans l'ordre de lecture, puis chaque ligne
-est remise dans l'ordre d'affichage (python-bidi) et alignée à droite ; l'arabe est d'abord « relié » (arabic-reshaper).
-Découper après avoir retourné le texte mettrait la fin du paragraphe sur la première ligne.
+Step 11.8g-3: headings and notices in the doctor's language (the same dictionaries as the interface, `app.i18n`).
+Hebrew and Arabic: ReportLab writes from left to right; so each paragraph takes the direction of its first letter (like
+dir="auto" in the browser: a report written in French stays left to right in a Hebrew PDF). For a right-to-left paragraph,
+the lines are split HERE in reading order, then each line is put back in display order (python-bidi) and right-aligned;
+Arabic is first "joined" (arabic-reshaper).
+Splitting after reversing the text would put the end of the paragraph on the first line.
 """
 
 import re
@@ -40,18 +40,18 @@ if TYPE_CHECKING:  # app.consentement importe ce module
     from app.consentement import Texte
 
 INK = colors.HexColor("#12263A")
-# DejaVu Sans, fournie avec l'application (app/polices, licence libre) : latin, cyrillique, hébreu, arabe — le même rendu
-# partout. Avant 11.8g-3, la police du système (absente sous Windows : repli sur Helvetica, sans hébreu ni arabe).
+# DejaVu Sans, shipped with the application (app/polices, free licence): Latin, Cyrillic, Hebrew, Arabic — the same rendering
+# everywhere. Before 11.8g-3, the system font (missing on Windows: fallback to Helvetica, without Hebrew or Arabic).
 _FONT_DIRS = (str(Path(__file__).parent / "polices"), "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu",
               "/Library/Fonts", "C:/Windows/Fonts")
 MARGE = 2.2 * cm
 LARGEUR_TEXTE = A4[0] - 2 * MARGE
-# Format des dates : celui de chaque langue (le russe utilise des points).
+# Date format: that of each language (Russian uses dots).
 FORMAT_DATE = {"ru": "%d.%m.%Y"}
-# Donnée insérée dans une phrase (téléphone, adresse, nom, date...) : isolée (U+2068 … U+2069) pour garder son propre
-# sens. Sans cela, dans une ligne en hébreu, « +33 1 23 45 67 89 » sortait « 89 67 45 23 1 33+ » et « 1 rue de
-# l'Exemple » « rue de l'Exemple 1 » (vérifié avec python-bidi). Retirés avant l'écriture : la police n'a pas de dessin
-# pour eux. Écrits avec chr() : un caractère invisible dans le code serait illisible à la relecture.
+# Data inserted into a sentence (phone, address, name, date...): isolated (U+2068 … U+2069) to keep its own direction.
+# Without this, in a Hebrew line, "+33 1 23 45 67 89" came out as "89 67 45 23 1 33+" and "1 rue de l'Exemple" as "rue de
+# l'Exemple 1" (checked with python-bidi). Removed before writing: the font has no glyph for them. Written with chr(): an
+# invisible character in the code would be unreadable when reviewing it.
 _ISOLEMENT = (chr(0x2068), chr(0x2069))
 _MARQUES_DE_SENS = {chr(c) for c in (0x200E, 0x200F, 0x2066, 0x2067, 0x2068, 0x2069)}
 
@@ -66,7 +66,7 @@ def _sans_marques(texte: str) -> str:
 
 @lru_cache
 def _fonts() -> tuple[str, str]:
-    """(normal, gras). DejaVu Sans ; repli sur Helvetica (latin uniquement) si elle est introuvable."""
+    """(regular, bold). DejaVu Sans; falls back to Helvetica (Latin only) if it cannot be found."""
     for d in _FONT_DIRS:
         reg, bold = Path(d) / "DejaVuSans.ttf", Path(d) / "DejaVuSans-Bold.ttf"
         if reg.is_file() and bold.is_file():
@@ -84,9 +84,9 @@ def _date(d: datetime, langue: str) -> str:
 
 
 def _de_droite_a_gauche(texte: str, defaut: bool) -> bool:
-    """Sens d'un paragraphe : celui de sa première lettre (hébreu, arabe : droite à gauche) ; sans lettre, celui du
-    document. Comme la règle Unicode, les données isolées (_iso) ne comptent pas : « Médecine générale — מס׳ RPPS… »
-    dans un PDF en hébreu reste une ligne de droite à gauche."""
+    """Direction of a paragraph: that of its first letter (Hebrew, Arabic: right to left); without a letter, that of the
+    document. As in the Unicode rule, isolated data (_iso) does not count: "Médecine générale — מס׳ RPPS…" in a Hebrew
+    PDF stays a right-to-left line."""
     profondeur = 0
     for c in texte:
         sens = unicodedata.bidirectional(c)
@@ -102,8 +102,8 @@ def _de_droite_a_gauche(texte: str, defaut: bool) -> bool:
 
 
 def _isolements_par_ligne(lignes: list[str]) -> list[str]:
-    """Une donnée isolée (_iso) coupée en fin de ligne est refermée sur cette ligne et rouverte sur la suivante
-    (étape 12.6) : sinon la suite, seule sur sa ligne, prenait le sens du paragraphe (« )comprimé le matin »)."""
+    """An isolated piece of data (_iso) cut at the end of a line is closed on that line and reopened on the next (step
+    12.6): otherwise the rest, alone on its line, took the paragraph's direction (")comprimé le matin")."""
     resultat, ouverts = [], 0
     for ligne in lignes:
         debut = ouverts
@@ -117,13 +117,12 @@ def _isolements_par_ligne(lignes: list[str]) -> list[str]:
 
 
 def _lignes_bidi(texte: str, style, base: str) -> list[str]:
-    """Lignes d'un paragraphe à remettre en ordre d'affichage (base « R » : de droite à gauche ; « L » : de gauche à
-    droite contenant de l'hébreu ou de l'arabe, étape 12.6), découpées dans l'ordre de lecture à la largeur de la page,
-    puis remises dans l'ordre d'affichage."""
-    largeur = LARGEUR_TEXTE * 0.98  # petite marge : ReportLab ne doit jamais recouper une ligne
+    """Lines of a paragraph to put back in display order (base "R": right to left; "L": left to right containing Hebrew or
+    Arabic, step 12.6), split in reading order at the page width, then put back in display order."""
+    largeur = LARGEUR_TEXTE * 0.98  # small margin: ReportLab must never re-split a line
 
-    # arabic_reshaper retire les signes de voyelles arabes (« أيضًا » → « أيضا ») : usage courant de l'arabe imprimé,
-    # rares dans un texte médical ; ReportLab ne saurait pas les placer au-dessus de leur lettre.
+    # arabic_reshaper removes Arabic vowel signs ("أيضًا" → "أيضا"): the common usage of printed Arabic, rare in a medical
+    # text; ReportLab would not know how to place them above their letter.
     def mesure(s: str) -> float:
         return pdfmetrics.stringWidth(arabic_reshaper.reshape(s), style.fontName, style.fontSize)
 
@@ -141,18 +140,17 @@ def _lignes_bidi(texte: str, style, base: str) -> list[str]:
     return [_sans_marques(_affichage(arabic_reshaper.reshape(ligne), base)) for ligne in _isolements_par_ligne(lignes)]
 
 
-# Signes « miroirs » (( ) [ ] { } < > « »..., table de python-bidi) : dans un passage de droite à gauche, ils
-# s'affichent retournés (règle L4 de l'algorithme Unicode). C'est d'habitude le travail du moteur d'affichage ;
-# python-bidi 0.6 (Rust) ne le fait pas, ReportLab non plus : « א (ב) ג » sortait « )ב( » dans tous les PDF en hébreu
-# et en arabe (défaut vu à l'étape 12.11, corrigé en 12.11b). L'ancienne version en Python de python-bidi, qui les
-# retourne, ne connaît pas les isolements (_iso) : inutilisable.
+# "Mirrored" signs (( ) [ ] { } < > « »..., python-bidi's table): in a right-to-left passage, they are displayed flipped
+# (rule L4 of the Unicode algorithm). This is usually the display engine's job; python-bidi 0.6 (Rust) does not do it, nor
+# does ReportLab: "א (ב) ג" came out as ")ב(" in every Hebrew and Arabic PDF (defect seen in step 12.11, fixed in 12.11b).
+# The old Python version of python-bidi, which flips them, does not know isolates (_iso): unusable.
 _NIVEAU = re.compile(r"Level\(\s*(\d+),?\s*\)")
-_FIN_DE_LIGNE = {chr(c) for c in (0x2066, 0x2067, 0x2068, 0x2069)}  # isolements : comme les blancs (règle L1)
+_FIN_DE_LIGNE = {chr(c) for c in (0x2066, 0x2067, 0x2068, 0x2069)}  # isolates: like whitespace (rule L1)
 
 
 def _niveaux_bidi(ligne: str, base: str) -> list[int] | None:
-    """Niveau de chaque caractère (impair : de droite à gauche), lu dans le détail du calcul de python-bidi
-    (`debug=True` : un niveau par octet UTF-8). None si ce détail n'a pas la forme attendue."""
+    """Level of each character (odd: right to left), read from the details of python-bidi's computation (`debug=True`: one
+    level per UTF-8 byte). None if these details do not have the expected shape."""
     detail = get_display(ligne, base_dir=base, debug=True)
     debut = detail.find("levels: [")
     fin = detail.find("]", debut)
@@ -169,8 +167,8 @@ def _niveaux_bidi(ligne: str, base: str) -> list[int] | None:
 
 
 def _ordre_affichage(ligne: str, niveaux: list[int], base: str) -> list[int]:
-    """Positions des caractères dans l'ordre d'affichage (règles L1 et L2) : blancs et isolements de fin de ligne
-    au niveau du paragraphe, puis chaque suite de niveau ≥ n retournée, du plus haut niveau au plus bas impair."""
+    """Positions of the characters in display order (rules L1 and L2): trailing whitespace and isolates at the paragraph
+    level, then each run of level ≥ n reversed, from the highest level down to the lowest odd one."""
     niveaux = list(niveaux)
     for i in reversed(range(len(ligne))):
         if not (ligne[i].isspace() or ligne[i] in _FIN_DE_LIGNE):
@@ -195,9 +193,9 @@ def _ordre_affichage(ligne: str, niveaux: list[int], base: str) -> list[int]:
 
 
 def _affichage(ligne: str, base: str) -> str:
-    """Ligne dans l'ordre d'affichage (python-bidi), signes miroirs retournés là où le texte va de droite à gauche.
-    Garde-fou : si les niveaux lus ne redonnent pas exactement l'ordre de la bibliothèque (version changée), la
-    ligne garde l'affichage de la bibliothèque, sans miroir, plutôt que d'être mélangée."""
+    """Line in display order (python-bidi), mirrored signs flipped where the text goes from right to left.
+    Safeguard: if the levels read do not give back exactly the library's order (version changed), the line keeps the
+    library's display, without mirroring, rather than being scrambled."""
     visuel = get_display(ligne, base_dir=base)
     niveaux = _niveaux_bidi(ligne, base)
     if niveaux is None:
@@ -230,15 +228,16 @@ def _styles(langue: str = "fr") -> dict:
         "h2": ParagraphStyle("h2", parent=body, fontName=bold, fontSize=11.5, spaceBefore=12, spaceAfter=3),
     }
     for style in st.values():
-        style.rtl = langue in DROITE_A_GAUCHE  # sens par défaut d'un paragraphe sans lettre (date seule...)
+        style.rtl = langue in DROITE_A_GAUCHE  # default direction of a paragraph without a letter (a date alone...)
     st["langue"] = langue
     return st
 
 
 def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> list:
-    """En-tête du cabinet (profil du médecin, étape 7.4) puis patient et date. Champs absents (anciens comptes) omis."""
+    """Header of the practice (the doctor's profile, step 7.4), then patient and date. Missing fields (old accounts) are
+    left out."""
     langue = st["langue"]
-    # Licence du ministère de la Santé (étape 12.9), seul identifiant depuis 13.5b (plus de RPPS ni de n° AM).
+    # Ministry of Health licence (step 12.9), the only identifier since 13.5b (no more RPPS or AM number).
     identifiants = [doctor.specialty and _iso(doctor.specialty),
                     doctor.numero_licence and t("pdf.licence", langue, numero=_iso(doctor.numero_licence))]
     adresse = (_iso(f"{doctor.adresse_cabinet}, {doctor.code_postal} {doctor.ville}")
@@ -258,7 +257,7 @@ def _entete(st: dict, doctor: Doctor, patient: Patient | None, when: str) -> lis
         caisse = {"clalit": t("caisse.clalit", langue), "maccabi": t("caisse.maccabi", langue),
                   "meuhedet": t("caisse.meuhedet", langue), "leumit": t("caisse.leumit", langue)}
         israel = [patient.numero_identite and t("pdf.tz", langue, numero=_iso(patient.numero_identite)),
-                  caisse.get(patient.caisse_maladie)]  # étape 12.9 : ת״ז et קופת חולים
+                  caisse.get(patient.caisse_maladie)]  # step 12.9: ת״ז and קופת חולים
         if any(israel):
             story.append(_p(" — ".join(filter(None, israel)), st["small"]))
     return [*story, Spacer(1, 14)]
@@ -268,8 +267,8 @@ SIGNATURE_LARGEUR, SIGNATURE_HAUTEUR = 6 * cm, 1.8 * cm
 
 
 def _signature(st: dict, mention: str, doctor: Doctor) -> list:
-    """Zone de signature. Signature enregistrée (étape 12.7, PNG transparent) : apposée comme un tampon, du côté où
-    commence la ligne ; sinon l'espace pour signer à la main. Le bloc ne se coupe jamais entre deux pages."""
+    """Signature area. Saved signature (step 12.7, transparent PNG): placed like a stamp, on the side where the line
+    starts; otherwise the space to sign by hand. The block is never split between two pages."""
     langue = st["langue"]
     if doctor.signature:
         largeur, hauteur = ImageReader(BytesIO(doctor.signature)).getSize()
@@ -293,21 +292,20 @@ def _construire(story: list, titre: str) -> bytes:
 
 
 def _moment_du_poste(doctor: Doctor, moment: datetime, langue: str) -> dict:
-    """Date, heure et fuseau de l'appareil du médecin, et son nom : données insérées dans les phrases du
-    consentement."""
+    """Date, time and time zone of the doctor's device, and their name: data inserted into the sentences of the consent."""
     fuseau = getattr(moment.tzinfo, "key", None) or str(moment.tzinfo)
     return {"date": _iso(_date(moment, langue)), "heure": _iso(f"{moment:%H:%M}"), "fuseau": _iso(fuseau),
             "medecin": _iso(doctor.full_name)}
 
 
 def _modifie(st: dict, c) -> list:
-    """« Modifié le … » sous le titre d'une consultation corrigée après validation (étape 12.5)."""
+    """"Changed on …" under the heading of a consultation corrected after validation (step 12.5)."""
     quand = getattr(c, "modifiee_le", None)
     return [_p(t("pdf.modifie_le", st["langue"], date=_iso(_date(quand, st["langue"]))), st["small"])] if quand else []
 
 
 def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> bytes:
-    """kind = 'cr' (compte-rendu, dossier) ou 'ordonnance' (remis au patient). Langue : celle du médecin."""
+    """kind = 'cr' (report, record) or 'ordonnance' (given to the patient). Language: the doctor's."""
     langue = doctor.langue or "fr"
     st = _styles(langue)
     body, h1, h2 = st["body"], st["h1"], st["h2"]
@@ -319,11 +317,11 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
         story.append(_p(t("pdf.cr_titre", langue), h1))
         story += _modifie(st, c)
         story += [_p(t("pdf.motif", langue), h2), _p(cr["motif_consultation"], body)]
-        if cr.get("historique_medical"):  # compte-rendu d'avant l'étape 7.2 : imprimé tel qu'il a été validé
+        if cr.get("historique_medical"):  # report from before step 7.2: printed as it was validated
             story += [_p(t("pdf.antecedents", langue), h2), _p(cr["historique_medical"], body)]
         story.append(_p(t("pdf.symptomes", langue), h2))
         story += [_p(f"• {s}", body) for s in cr["symptomes"]] or [_p(t("pdf.non_specifie", langue), body)]
-        # Examen clinique (13.1f2b) : absent des comptes-rendus d'avant, donc pas de section vide pour eux.
+        # Clinical examination (13.1f2b): missing from earlier reports, so no empty section for them.
         mesures = cr.get("mesures") or {}
         examen = [f"• {s}" for s in cr.get("examen_clinique") or []] + [
             t(cle, langue, **{var: f"{v:g}"})
@@ -332,7 +330,8 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
         if examen:
             story += [_p(t("pdf.examen_clinique", langue), h2), *(_p(x, body) for x in examen)]
         story += [_p(t("pdf.diagnostic", langue), h2), _p(cr["diagnostic_presume"], body)]
-        # Ajouts datés après validation : à la suite, sans toucher au texte validé (pas sur l'ordonnance, déjà remise).
+        # Dated additions after validation: after it, without touching the validated text (not on the prescription, already
+        # handed over).
         if c.complements:
             story.append(_p(t("pdf.complements", langue), h2))
             story += [_p(t("pdf.complement", langue, date=_iso(_date(datetime.fromisoformat(x["date"]), langue)),
@@ -352,17 +351,17 @@ def render_pdf(kind: str, doctor: Doctor, patient: Patient, c: Consultation) -> 
     fait = (t("pdf.fait_a", langue, ville=_iso(doctor.ville), date=_iso(when)) if doctor.ville
             else t("pdf.le", langue, date=_iso(when)))
     story += [Spacer(1, 30), _p(fait, body)]
-    # Consultation sans enregistrement (étape 12.4) : écrite par le médecin, le PDF ne parle pas d'IA.
+    # Consultation without recording (step 12.4): written by the doctor, the PDF does not mention AI.
     mention = "pdf.mention_manuel" if getattr(c, "source", None) == "manuel" else "pdf.mention_ia"
     story += _signature(st, t(mention, langue), doctor)
     return _construire(story, f"{kind} {patient.nom}")
 
 
 def render_document(doctor: Doctor, patient: Patient | None, titre: str, contenu: str) -> bytes:
-    """Certificat, courrier... rédigé par Jarvis puis relu (et éventuellement corrigé) par le médecin.
+    """Certificate, letter... written by Jarvis, then reviewed (and possibly corrected) by the doctor.
 
-    Le texte contient déjà « Je soussigné(e)... » et « Fait à ..., le ... » (consigne de Jarvis) : le PDF ajoute
-    seulement l'en-tête du cabinet, le patient et la zone de signature.
+    The text already contains "I, the undersigned..." and "Done in ..., on ..." (Jarvis's instruction): the PDF only adds the
+    practice header, the patient and the signature area.
     """
     langue = doctor.langue or "fr"
     st = _styles(langue)
@@ -382,9 +381,9 @@ def _nombre(x: float, langue: str) -> str:
 
 
 def render_resume(doctor: Doctor, patient: Patient) -> bytes:
-    """Résumé médical à remettre au patient (étape 12.6) : dossier permanent, 5 dernières consultations validées,
-    derniers documents reçus validés. Titres dans la langue du patient (celle de ses messages, sinon celle du médecin) ;
-    le contenu reste tel que le médecin l'a écrit et validé."""
+    """Medical summary to hand to the patient (step 12.6): permanent record, the last 5 validated consultations, the
+    latest validated received documents. Headings in the patient's language (that of their messages, otherwise the
+    doctor's); the content stays as the doctor wrote and validated it."""
     langue = patient.langue_messages or doctor.langue or "fr"
     st = _styles(langue)
     body, h2, small = st["body"], st["h2"], st["small"]
@@ -446,11 +445,11 @@ def render_resume(doctor: Doctor, patient: Patient) -> bytes:
 
 
 def render_consentement(doctor: Doctor, patient: Patient, texte: "Texte", nom_ecrit: str, moment: datetime) -> bytes:
-    """Consentement à l'enregistrement (étape 11.4) : la phrase lue à l'écran, les informations données au patient,
-    puis le recueil (nom écrit par le patient lui-même, date et heure de l'appareil du médecin avec son fuseau).
+    """Consent to recording (step 11.4): the sentence read on screen, the information given to the patient, then the
+    collection (the name typed by the patient themselves, date and time of the doctor's device with its time zone).
 
-    Dans la langue du texte juridique du PAYS du cabinet (étape 12.11 : hébreu en Israël, français en France), quelle
-    que soit la langue du médecin : c'est le patient qui le lit. Texte provisoire, à faire valider par un avocat."""
+    In the language of the legal text of the practice's COUNTRY (step 12.11: Hebrew in Israel, French in France), whatever
+    the doctor's language: the patient is the one who reads it. Draft text, to be approved by a lawyer."""
     st, ecrit = _styles(texte.langue), texte.pdf
     quand = _moment_du_poste(doctor, moment, texte.langue)
     story = _entete(st, doctor, patient, _date(moment, texte.langue))

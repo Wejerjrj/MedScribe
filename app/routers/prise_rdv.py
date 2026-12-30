@@ -1,10 +1,10 @@
-"""Page publique de prise de rendez-vous (étape 16.7 ; règles : app/prise_rdv.py).
+"""Public booking page (step 16.7; rules: app/prise_rdv.py).
 
-16.7a : réglages du médecin (lire, enregistrer, changer de lien).
-16.7b : API publique des créneaux libres (sans compte) : le nom du médecin, son adresse, son message, et des HEURES ;
-jamais un nom de patient ni un rendez-vous. Lien inconnu, ancien ou page éteinte : la même réponse 404.
-16.7c : demande (code envoyé, créneau tenu), confirmation par le code, annulation par le lien reçu ; pages publiques
-`/rdv/<lien>` et `/rdv/annuler/<jeton>` (une seule page, `static/rdv.html`)."""
+16.7a: the doctor's settings (read, save, change the link).
+16.7b: public API of free slots (no account): the doctor's name, their address, their message, and TIMES; never a patient
+name or an appointment. Unknown or old link, or page off: the same 404 answer.
+16.7c: request (code sent, slot held), confirmation by the code, cancellation through the link received; public pages
+`/rdv/<lien>` and `/rdv/annuler/<jeton>` (a single page, `static/rdv.html`)."""
 
 from datetime import UTC, datetime, timedelta
 from itertools import groupby
@@ -101,7 +101,7 @@ def enregistrer(body: PageRdvIn, db: Session = Depends(get_db), doctor: Doctor =
 
 @router.post("/api/prise-rdv/nouveau-lien", response_model=PageRdvOut)
 def changer_de_lien(db: Session = Depends(get_db), doctor: Doctor = Depends(current_doctor)):
-    """L'ancien lien ne mène plus à rien (même réponse qu'un lien qui n'a jamais existé)."""
+    """The old link leads nowhere any more (same answer as a link that never existed)."""
     page = prise_rdv.page_de(db, doctor)
     page.lien = prise_rdv.nouveau_lien()
     audit.log(db, doctor.id, "prise_rdv_nouveau_lien", "page_rdv", page.id)
@@ -112,7 +112,7 @@ def changer_de_lien(db: Session = Depends(get_db), doctor: Doctor = Depends(curr
 # ---------- Public (16.7b) ----------
 
 def page_publique(db: Session, lien: str) -> tuple[PageRendezVous, Doctor]:
-    """La page ACTIVE de ce lien ; sinon 404 (inconnu, ancien ou éteint : même réponse)."""
+    """The ACTIVE page of this link; otherwise 404 (unknown, old or off: same answer)."""
     page = None
     if 0 < len(lien) <= LIEN_MAX:
         page = db.scalars(select(PageRendezVous).where(PageRendezVous.lien == lien)).first()
@@ -128,7 +128,7 @@ def creneaux_publics(lien: str, db: Session = Depends(get_db)):
     page, doctor = page_publique(db, lien)
     maintenant = agenda.maintenant(UTC)
     libres = prise_rdv.creneaux_libres(db, page, doctor, maintenant)
-    # Bornes du calendrier (17.2) : le jour du CABINET, pas celui du téléphone du patient (autre fuseau possible).
+    # Calendar bounds (17.2): the PRACTICE's day, not that of the patient's phone (another time zone is possible).
     aujourd_hui = maintenant.astimezone(prise_rdv.fuseau_du_cabinet(doctor)).date()
     ville = " ".join(x for x in (doctor.code_postal, doctor.ville) if x)
     jours = [{"date": jour.isoformat(), "creneaux": [{"heure": f"{c:%H:%M}", "debut": c.isoformat()} for c in groupe]}
@@ -143,15 +143,15 @@ def creneaux_publics(lien: str, db: Session = Depends(get_db)):
 
 
 def couleurs_de_la_page(doctor: Doctor) -> dict | None:
-    """20.4 : la couleur choisie par le médecin (lisible, `couleurs.palette`), aux noms des variables de
-    `document.css` ; None = les couleurs d'origine de la page."""
+    """20.4: the colour chosen by the doctor (readable, `couleurs.palette`), with the variable names of `document.css`;
+    None = the page's original colours."""
     if doctor.couleur is None:
         return None
     p = couleurs.palette(doctor.couleur)
     return {theme: {"accent": p[theme]["accent"], "accent-texte": p[theme]["accent-ink"]} for theme in ("clair", "sombre")}
 
 
-# ---------- Réserver (16.7c) ----------
+# ---------- Booking (16.7c) ----------
 
 class DemandeIn(BaseModel):
     debut: datetime
@@ -160,7 +160,7 @@ class DemandeIn(BaseModel):
     telephone: str = Field(max_length=30)
     email: str = Field(default="", max_length=254)
     canal: Literal["sms", "email"] = "sms"
-    site_web: str = Field(default="", max_length=500)  # champ caché : seul un robot le remplit
+    site_web: str = Field(default="", max_length=500)  # hidden field: only a robot fills it in
     langue: str = Field(default="he", max_length=5)
 
     @field_validator("prenom", "nom")
@@ -218,7 +218,7 @@ def demander(lien: str, body: DemandeIn, db: Session = Depends(get_db)):
                                               langue=body.langue)
     db.commit()
     reponse = {"jeton": jeton, "canal": demande.canal, "expire_le": en_utc(demande.expire_le).isoformat()}
-    if get_settings().demo_mode:  # démo publique, données fictives : aucun SMS ne part, le code s'affiche
+    if get_settings().demo_mode:  # public demo, fictitious data: no text message goes out, the code is shown
         reponse["code_demo"] = code
     return JSONResponse(reponse, status_code=201)
 
@@ -230,7 +230,7 @@ def confirmer(lien: str, jeton: str, body: CodeIn, db: Session = Depends(get_db)
     try:
         rdv = prise_rdv.confirmer(db, page, doctor, jeton, body.code)
     except prise_rdv.Refus as e:
-        db.commit()  # l'essai faux est compté
+        db.commit()  # the wrong attempt is counted
         return _refus(e, doctor.langue)
     db.commit()
     push.prevenir(doctor.id, "rdv")  # 18.7g
@@ -240,7 +240,7 @@ def confirmer(lien: str, jeton: str, body: CodeIn, db: Session = Depends(get_db)
 
 @router.get("/api/public/rdv-annulation/{jeton}", include_in_schema=False, dependencies=[Depends(annulation_limiter)])
 def rdv_a_annuler(jeton: str, db: Session = Depends(get_db)):
-    """L'heure du rendez-vous et le médecin, rien d'autre (le lien circule dans un SMS ou un e-mail)."""
+    """The appointment time and the doctor, nothing else (the link travels in a text message or an e-mail)."""
     rdv, doctor, annulable = prise_rdv.rdv_a_annuler(db, jeton)
     debut = en_utc(rdv.debut).astimezone(prise_rdv.fuseau_du_cabinet(doctor))
     return {"debut": debut.isoformat(), "medecin": doctor.full_name, "telephone": doctor.telephone,
@@ -257,5 +257,5 @@ def annuler(jeton: str, db: Session = Depends(get_db)):
 @router.get("/rdv/{lien}", include_in_schema=False)
 @router.get("/rdv/annuler/{jeton}", include_in_schema=False)
 def page_patient():
-    """Même page pour tous les liens : elle lit l'adresse et demande le reste à l'API."""
+    """Same page for every link: it reads the address and asks the API for the rest."""
     return FileResponse(PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})

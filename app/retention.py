@@ -1,6 +1,6 @@
-"""Conservation et effacement (étape 14.4b). Le journal des accès a le sien (`audit.purger`) ; les écoutes en direct
-abandonnées aussi (`flux.purger_abandonnes`, 14.3c). Ici : l'audio chiffré qui attend le worker dans `AUDIO_TMP_DIR`
-et que personne n'a repris (worker arrêté en pleine analyse, vu en 14.3f2)."""
+"""Retention and erasing (step 14.4b). The access log has its own (`audit.purger`); so do abandoned live listenings
+(`flux.purger_abandonnes`, 14.3c). Here: the encrypted audio waiting for the worker in `AUDIO_TMP_DIR` that nobody
+picked up (worker stopped in the middle of an analysis, seen in 14.3f2)."""
 
 import logging
 import os
@@ -8,13 +8,13 @@ import time
 
 log = logging.getLogger("medscribe.retention")
 
-# Une analyse dure au plus `AUDIO_PROCESSING_TIMEOUT_MINUTES` (60) avant d'être passée en erreur : 24 h, c'est large.
+# An analysis lasts at most `AUDIO_PROCESSING_TIMEOUT_MINUTES` (60) before being set to error: 24 h is plenty.
 AUDIO_ORPHELIN_HEURES = 24
 
 
 def purger_audio_orphelin(dossier: str | None) -> int:
-    """Efface les `.audio` de plus de 24 h du dossier partagé API / worker. Renvoie leur nombre. Un fichier qu'on ne
-    peut pas effacer ne bloque pas les autres. Le journal ne contient que des nombres (jamais un nom de fichier)."""
+    """Erases the `.audio` files older than 24 h from the folder shared by the API and the worker. Returns their number. A
+    file that cannot be erased does not block the others. The log contains only numbers (never a file name)."""
     if not dossier or not os.path.isdir(dossier):
         return 0
     limite = time.time() - AUDIO_ORPHELIN_HEURES * 3600

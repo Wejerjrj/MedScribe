@@ -1,6 +1,6 @@
-"""Mots de passe (scrypt), jetons de session (JWT HS256 : révocation par `ver`, durée bornée depuis la
-connexion par `auth`), médecin connecté (`current_doctor`, double authentification obligatoire), limiteur de débit
-Redis et empreinte des jetons envoyés par lien."""
+"""Passwords (scrypt), session tokens (JWT HS256: revocation through `ver`, duration bounded from the login through
+`auth`), logged-in doctor (`current_doctor`, two-factor authentication required), Redis rate limiter and fingerprint of
+the tokens sent by link."""
 
 import hashlib
 import hmac
@@ -21,13 +21,13 @@ from app.models import Doctor
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 
-# ---------- Mots de passe (scrypt, stdlib : aucune dépendance native) ----------
-SCRYPT_N = 2**14  # coût du hachage (lent exprès) ; les tests le baissent (tests/conftest.py), jamais l'application
+# ---------- Passwords (scrypt, stdlib: no native dependency) ----------
+SCRYPT_N = 2**14  # hashing cost (slow on purpose); the tests lower it (tests/conftest.py), never the application
 
 
 def empreinte_jeton(jeton: str) -> str:
-    """Ce qu'on garde d'un jeton aléatoire envoyé par lien (mot de passe oublié, document, rendez-vous) : 256 bits
-    tirés au hasard, SHA-256 suffit (pas de sel ni de hachage lent, il ne se devine pas)."""
+    """What is kept of a random token sent by link (forgotten password, document, appointment): 256 random bits, SHA-256
+    is enough (no salt or slow hashing, it cannot be guessed)."""
     return hashlib.sha256(jeton.encode()).hexdigest()
 
 
@@ -48,9 +48,9 @@ def verify_password(password: str, stored: str) -> bool:
 
 # ---------- JWT ----------
 def create_token(doctor: Doctor, connexion: int | None = None) -> str:
-    """Le jeton porte la version de session du médecin : l'incrémenter révoque tous ses jetons d'un coup. `auth` =
-    heure de la connexion (secondes), gardée quand le jeton est renouvelé : la session finit au plus tard
-    `session_max_heures` après (étape 14.3e). None = nouvelle connexion (mot de passe vérifié maintenant)."""
+    """The token carries the doctor's session version: incrementing it revokes all their tokens at once. `auth` = login
+    time (seconds), kept when the token is renewed: the session ends at the latest `session_max_heures` after (step
+    14.3e). None = new login (password checked now)."""
     s = get_settings()
     maintenant = datetime.now(UTC)
     exp = maintenant + timedelta(minutes=s.access_token_minutes)
@@ -60,16 +60,16 @@ def create_token(doctor: Doctor, connexion: int | None = None) -> str:
 
 
 def connexion_du_jeton(token: str) -> int:
-    """Heure de la connexion d'un jeton déjà vérifié par `current_doctor`."""
+    """Login time of a token already checked by `current_doctor`."""
     return jwt.decode(token, get_settings().secret_key, algorithms=["HS256"])["auth"]
 
 
 def revoquer_sessions(doctor: Doctor) -> None:
-    """Invalide tous les jetons déjà émis pour ce médecin (déconnexion, changement de mot de passe, 2FA activée)."""
+    """Invalidates all the tokens already issued for this doctor (logout, password change, 2FA turned on)."""
     doctor.session_version = (doctor.session_version or 0) + 1
 
 
-# Étape 14.3e2 : seules routes ouvertes à un compte dont la double authentification est exigée mais pas encore activée.
+# Step 14.3e2: the only routes open to an account whose two-factor authentication is required but not on yet.
 ROUTES_SANS_2FA = {"/api/auth/me", "/api/auth/2fa/setup", "/api/auth/2fa/enable", "/api/auth/logout", "/api/auth/refresh"}
 
 
@@ -88,27 +88,27 @@ def current_doctor(request: Request, token: str = Depends(oauth2_scheme), db: Se
         connexion = datetime.fromtimestamp(int(payload["auth"]), UTC)
     except (jwt.PyJWTError, KeyError, ValueError, TypeError, OverflowError, OSError):
         raise unauthorized from None
-    if doctor is None or payload["ver"] != (doctor.session_version or 0):  # session révoquée
+    if doctor is None or payload["ver"] != (doctor.session_version or 0):  # session revoked
         raise unauthorized
     if datetime.now(UTC) - connexion > timedelta(hours=s.session_max_heures):  # 14.3e : nouvelle connexion
         raise unauthorized
-    if doctor.fermeture_demandee_le is not None:  # 18.7h : compte fermé (ses sessions sont déjà révoquées : double sécurité)
+    if doctor.fermeture_demandee_le is not None:  # 18.7h: account closed (its sessions are already revoked: double safety)
         raise unauthorized
     if double_auth_exigee(doctor) and request.url.path not in ROUTES_SANS_2FA:
         raise ErreurApi(status.HTTP_403_FORBIDDEN, "serveur.double_auth_requise")
     return doctor
 
 
-# ---------- Limitation de débit (Redis : centralisé pour architecture multi-instances) ----------
-# Connexion globale à Redis (réutilisée pour chaque requête). Délais courts : sans eux, un Redis qui ne répond plus
-# bloquerait chaque connexion indéfiniment au lieu de déclencher le « fail-open » ci-dessous.
+# ---------- Rate limiting (Redis: centralised for a multi-instance architecture) ----------
+# Global connection to Redis (reused for every request). Short timeouts: without them, a Redis that no longer answers would
+# block every connection forever instead of triggering the "fail-open" below.
 redis_client = redis.from_url(get_settings().redis_url, decode_responses=True,
                               socket_connect_timeout=1, socket_timeout=1)
 
 class RateLimiter:
     def __init__(self, max_calls: int, per_seconds: int, nom: str | None = None):
-        """`nom` : un seul compteur par adresse IP pour toutes les adresses de la route (16.5e3 : liens des documents,
-        dont le jeton change à chaque lien) ; sinon un compteur par chemin."""
+        """`nom`: a single counter per IP address for all the addresses of the route (16.5e3: document links, whose token
+        changes with each link); otherwise one counter per path."""
         self.max_calls = max_calls
         self.per_seconds = per_seconds
         self.nom = nom
@@ -117,26 +117,26 @@ class RateLimiter:
         if not get_settings().rate_limit_enabled:
             return
             
-        # Récupération de l'IP (gérer les reverse proxy en production avec FORWARDED_ALLOW_IPS)
+        # Getting the IP (handle reverse proxies in production with FORWARDED_ALLOW_IPS)
         ip = request.client.host if request.client else "unknown"
-        # Clé unique par route et par IP
+        # Unique key per route and per IP
         key = f"rate_limit:{self.nom or request.url.path}:{ip}"
         
         try:
-            # Incrémente le compteur atomiquement dans Redis
+            # Increments the counter atomically in Redis
             current = redis_client.incr(key)
             
             if current == 1:
-                # Si c'est la première requête du cycle, on définit sa durée de vie (TTL)
+                # If this is the first request of the cycle, its lifetime (TTL) is set
                 redis_client.expire(key, self.per_seconds)
                 
             if current > self.max_calls:
                 raise ErreurApi(status.HTTP_429_TOO_MANY_REQUESTS, "serveur.trop_requetes")
         except redis.RedisError:
-            # Si Redis tombe en panne, on laisse passer la requête (Fail-Open)
-            # pour ne pas bloquer les médecins à cause d'un souci d'infrastructure.
+            # If Redis goes down, the request is let through (fail-open)
+            # so that doctors are not blocked by an infrastructure problem.
             pass
 
-# Instanciation inchangée
+# Instantiation unchanged
 login_limiter = RateLimiter(10, 60)
 generate_limiter = RateLimiter(20, 60)

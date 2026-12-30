@@ -1,8 +1,8 @@
-"""Rappels et tâches du médecin (étape 10.9) : « Rappeler M. Dupont pour ses résultats », vendredi.
+"""The doctor's reminders and tasks (step 10.9): "Call Mr Dupont back about his results", Friday.
 
-Saisies sur l'accueil ou par Jarvis, liées à un patient ou non. Les jours (« aujourd'hui », « en retard ») sont ceux du
-fuseau de l'appareil du médecin (`?fuseau=`, comme l'agenda). Une tâche cochée reste affichée, barrée, jusqu'au
-lendemain : un clic par erreur se rattrape. Celles d'un patient archivé sont masquées (comme son dossier).
+Entered on the home screen or by Jarvis, linked to a patient or not. The days ("today", "overdue") are those of the time zone
+of the doctor's device (`?fuseau=`, like the calendar). A ticked task stays shown, crossed out, until the next day: a click
+by mistake can be undone. Those of an archived patient are hidden (like their record).
 """
 
 from datetime import UTC, date
@@ -24,7 +24,7 @@ from app.security import current_doctor
 
 router = APIRouter(prefix="/api/taches", tags=["taches"])
 
-AFFICHEES_MAX = 100  # tâches à faire renvoyées au plus
+AFFICHEES_MAX = 100  # tasks to do returned at most
 
 
 def tache_out(t: Tache, aujourd_hui: date) -> TacheOut:
@@ -35,13 +35,13 @@ def tache_out(t: Tache, aujourd_hui: date) -> TacheOut:
 
 
 def visibles(doctor_id: int):
-    """Tâches du médecin ; celles d'un patient archivé sont masquées."""
+    """The doctor's tasks; those of an archived patient are hidden."""
     return (select(Tache).outerjoin(Patient, Tache.patient_id == Patient.id)
             .where(Tache.doctor_id == doctor_id, or_(Tache.patient_id.is_(None), Patient.archived_at.is_(None))))
 
 
 def a_faire(db: Session, doctor_id: int, jusqu_au: date | None = None) -> list[Tache]:
-    """Tâches pas encore faites (en retard comprises), l'échéance la plus proche d'abord."""
+    """Tasks not done yet (overdue included), the nearest due date first."""
     requete = visibles(doctor_id).where(Tache.faite_le.is_(None))
     if jusqu_au is not None:
         requete = requete.where(Tache.echeance <= jusqu_au)
@@ -49,7 +49,7 @@ def a_faire(db: Session, doctor_id: int, jusqu_au: date | None = None) -> list[T
 
 
 def nouvelle_tache(db: Session, doctor_id: int, body: TacheIn) -> Tache:
-    """Crée la tâche (le patient éventuel a déjà été vérifié par l'appelant) ; le journal est à la charge de l'appelant."""
+    """Creates the task (the possible patient has already been checked by the caller); the log is up to the caller."""
     t = Tache(doctor_id=doctor_id, patient_id=body.patient_id, texte=body.texte, echeance=body.echeance)
     db.add(t)
     db.flush()
@@ -70,7 +70,7 @@ def _tache_ou_404(db: Session, doctor: Doctor, tid: int) -> Tache:
 @router.get("", response_model=list[TacheOut])
 def lister(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
            doctor: Doctor = Depends(current_doctor)):
-    """Accueil : les tâches à faire, puis celles cochées aujourd'hui (barrées)."""
+    """Home: the tasks to do, then those ticked today (crossed out)."""
     aujourd_hui = agenda.maintenant(fuseau).date()
     faites = db.scalars(visibles(doctor.id).where(Tache.faite_le >= _minuit(aujourd_hui, fuseau))
                         .order_by(Tache.faite_le))
@@ -81,7 +81,7 @@ def lister(fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get
 def creer(body: TacheIn, fuseau: ZoneInfo = Depends(fuseau_medecin), db: Session = Depends(get_db),
           doctor: Doctor = Depends(current_doctor)):
     if body.patient_id is not None:
-        get_patient_or_404(db, doctor, body.patient_id)  # patient de CE médecin, non archivé
+        get_patient_or_404(db, doctor, body.patient_id)  # patient of THIS doctor, not archived
     t = nouvelle_tache(db, doctor.id, body)
     audit.log(db, doctor.id, "tache_create", "tache", t.id)
     db.commit()

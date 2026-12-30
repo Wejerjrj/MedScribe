@@ -1,16 +1,15 @@
-"""Écoute de la consultation en direct (étape 13.1b) : l'audio arrive par paquets PENDANT la consultation, il est
-transcrit au fil de l'eau et effacé dès qu'il l'est.
+"""Live listening to the consultation (step 13.1b): the audio arrives in chunks DURING the consultation, it is transcribed as
+it goes and erased as soon as it is.
 
-Le navigateur fait UN enregistrement continu (WebM/Opus ; MP4/AAC sur iPhone, 18.7b) et en envoie un paquet toutes
-les ~30 s. Seul le premier paquet d'un enregistrement porte l'en-tête : le serveur le garde et le remet devant chaque
-nouveau morceau.
-Un morceau ne se décode sans perte qu'à partir du début d'un « Cluster » (essai du 18/10 : coupé ailleurs, jusqu'à un
-Cluster entier d'audio perdu) : on ne décode que des Clusters complets, le dernier attend le paquet suivant, quelle
-que soit la façon dont le navigateur découpe ses envois. Puis on ne transcrit que jusqu'au DERNIER SILENCE : jamais
-de mot coupé en deux ni de texte en double ; la suite (déjà décodée) attend le tour suivant.
+The browser makes ONE continuous recording (WebM/Opus; MP4/AAC on iPhone, 18.7b) and sends a chunk of it every ~30 s. Only
+the first chunk of a recording carries the header: the server keeps it and puts it back in front of each new piece.
+A piece decodes without loss only from the start of a "Cluster" (trial of 18/10: cut elsewhere, up to a whole Cluster of
+audio lost): we decode only complete Clusters, the last one waits for the next chunk, however the browser splits its uploads.
+Then we transcribe only up to the LAST SILENCE: never a word cut in two, nor duplicated text; the rest (already decoded)
+waits for the next round.
 
-Rien n'est perdu si l'enregistrement s'arrête : chaque paquet reçu reste en base (chiffré) jusqu'à ce que sa
-transcription soit enregistrée, dans la même transaction. Un tour à la fois par consultation (`verrou`).
+Nothing is lost if recording stops: each received chunk stays in the database (encrypted) until its transcript is saved, in
+the same transaction. One round at a time per consultation (`verrou`).
 """
 
 import io
@@ -33,26 +32,26 @@ from app.security import redis_client
 
 log = logging.getLogger("medscribe.flux")
 
-TAUX = 16000  # échantillons par seconde de l'audio décodé (celui de Whisper)
-EBML = b"\x1a\x45\xdf\xa3"  # début de tout fichier WebM
+TAUX = 16000  # samples per second of the decoded audio (Whisper's)
+EBML = b"\x1a\x45\xdf\xa3"  # start of every WebM file
 CLUSTER = b"\x1f\x43\xb6\x75"
-TIMECODE = 0xE7  # premier élément d'un Cluster
-SILENCE_FIN = int(0.6 * TAUX)  # audio qui finit par au moins ce silence : tout se transcrit
-RESTE_MAX = 90 * TAUX  # parole continue sans le moindre silence : on coupe quand même
-# Langue de chaque passage (13.1f1e1), réglages choisis sur 1 096 VRAIS passages du serveur (vrai son des 8 scénarios,
-# heure en hébreu comprise) : 1 094 justes. Une seule détection sûre ne suffit pas : `base` est parfois sûr à 99 %
-# qu'un passage d'hébreu de 2 à 3 s est de l'arabe (avec UN passage : l'arabe ajouté, 56 passages sur 715 faux).
-SEUIL_SURE = 0.9  # en dessous (parmi les langues possibles) : le passage prend la langue de celui d'avant
-SEUIL_ENTENDUE = 0.9  # langue non attendue mais reconnue aussi sûrement…
-DUREE_ENTENDUE = 3 * TAUX  # …sur un passage d'au moins 3 s (aucune fausse détection sûre mesurée au-delà)…
-FOIS_ENTENDUE = 2  # …et deux fois : possible pour le reste de la consultation
-JOINT = int(0.3 * TAUX)  # silence entre les passages d'une même langue transcrits ensemble
-PAQUET_MAX = 400  # numéros de paquet d'un enregistrement (400 × 30 s ≈ 3 h 20)
-SEGMENT_MAX = 50  # enregistreurs d'une même consultation (reprises après une coupure, 13.1c)
-DUREE_PAQUET_MAX_MS = 10 * 60 * 1000  # durée annoncée d'un paquet (~30 s d'habitude) : au-delà, valeur absurde
+TIMECODE = 0xE7  # first element of a Cluster
+SILENCE_FIN = int(0.6 * TAUX)  # audio that ends with at least this much silence: everything is transcribed
+RESTE_MAX = 90 * TAUX  # continuous speech without the slightest silence: we cut anyway
+# Language of each passage (13.1f1e1), settings chosen on 1,096 REAL passages of the server (real sound of the 8 scenarios,
+# the hour in Hebrew included): 1,094 right. A single certain detection is not enough: `base` is sometimes 99% sure that a 2
+# to 3 s Hebrew passage is Arabic (with ONE passage: Arabic added, 56 passages out of 715 wrong).
+SEUIL_SURE = 0.9  # below this (among the possible languages): the passage takes the language of the one before
+SEUIL_ENTENDUE = 0.9  # unexpected language but recognised just as surely…
+DUREE_ENTENDUE = 3 * TAUX  # …on a passage of at least 3 s (no false certain detection measured beyond that)…
+FOIS_ENTENDUE = 2  # …and twice: possible for the rest of the consultation
+JOINT = int(0.3 * TAUX)  # silence between passages of the same language transcribed together
+PAQUET_MAX = 400  # chunk numbers of one recording (400 × 30 s ≈ 3 h 20)
+SEGMENT_MAX = 50  # recorders of one consultation (resumed after a cut, 13.1c)
+DUREE_PAQUET_MAX_MS = 10 * 60 * 1000  # announced duration of a chunk (~30 s usually): beyond this, an absurd value
 
-# Étape 14.3c : audio d'une écoute coupée et jamais reprise, effacé après ce délai sans paquet ni reprise (une fois
-# tout transcrit) ; une consultation interrompue se reprend en général le jour même.
+# Step 14.3c: audio of a listening session cut and never resumed, erased after this delay without a chunk or a resume (once
+# everything is transcribed); an interrupted consultation is usually resumed the same day.
 ABANDON_JOURS = 7
 MANQUANT = "serveur.direct_passage_manquant"
 ILLISIBLE = "serveur.direct_passage_illisible"
@@ -61,13 +60,13 @@ ILLISIBLE = "serveur.direct_passage_illisible"
 # ---------- WebM ----------
 
 def debuts_de_cluster(octets: bytes) -> list[int]:
-    """Positions des Clusters : l'identifiant, une taille EBML valide (connue, ou « inconnue » comme Chrome en direct)
-    puis le Timecode. Les 4 octets de l'identifiant seuls peuvent apparaître par hasard dans l'audio compressé."""
+    """Positions of the Clusters: the id, a valid EBML size (known, or "unknown" like Chrome live), then the Timecode. The
+    4 bytes of the id alone can appear by chance in compressed audio."""
     positions, i = [], octets.find(CLUSTER)
     while i != -1:
         taille = i + len(CLUSTER)
         if taille < len(octets) and octets[taille]:
-            longueur = 9 - octets[taille].bit_length()  # nombre EBML : autant d'octets que de zéros en tête + 1
+            longueur = 9 - octets[taille].bit_length()  # EBML number: as many bytes as leading zeros + 1
             if taille + longueur < len(octets) and octets[taille + longueur] == TIMECODE:
                 positions.append(i)
         i = octets.find(CLUSTER, i + 1)
@@ -75,8 +74,8 @@ def debuts_de_cluster(octets: bytes) -> list[int]:
 
 
 def en_tete(premier_paquet: bytes) -> bytes | None:
-    """En-tête (WebM : tout ce qui précède le premier Cluster ; MP4 : `ftyp` + `moov`, avant le premier fragment) ;
-    None si ce n'est pas le début d'un enregistrement."""
+    """Header (WebM: everything before the first Cluster; MP4: `ftyp` + `moov`, before the first fragment); None if this
+    is not the start of a recording."""
     if premier_paquet.startswith(EBML):
         debuts = debuts_de_cluster(premier_paquet)
         return premier_paquet[:debuts[0]] if debuts else None
@@ -87,11 +86,11 @@ def en_tete(premier_paquet: bytes) -> bytes | None:
     return None
 
 
-# ---------- MP4 fragmenté (Safari d'iPhone, étape 18.7b) ----------
-# Safari avant 18.4 n'enregistre pas en WebM mais en MP4/AAC : avec un envoi toutes les secondes, `ftyp` + `moov`
-# (l'en-tête) puis un fragment par seconde (`moof` + `mdat`). Même principe que les Clusters : l'en-tête est remis
-# devant des fragments complets. Les boîtes se lisent l'une après l'autre (taille puis type) : un « moof » apparu par
-# hasard dans l'audio n'est jamais pris pour un fragment, contrairement aux Clusters qu'il faut chercher.
+# ---------- Fragmented MP4 (iPhone Safari, step 18.7b) ----------
+# Safari before 18.4 does not record in WebM but in MP4/AAC: with an upload every second, `ftyp` + `moov` (the header) then
+# one fragment per second (`moof` + `mdat`). Same principle as the Clusters: the header is put back in front of complete
+# fragments. Boxes are read one after the other (size then type): a "moof" that appears by chance in the audio is never taken
+# for a fragment, unlike the Clusters, which must be searched for.
 
 FTYP, MOOV, MOOF = b"ftyp", b"moov", b"moof"
 
@@ -101,43 +100,43 @@ def est_mp4(octets: bytes) -> bool:
 
 
 def _boites(octets: bytes):
-    """(position, type) des boîtes de premier niveau, depuis le début ; s'arrête à une boîte dont les 8 premiers
-    octets manquent ou dont la taille est impossible (la dernière, coupée par l'envoi, est quand même donnée)."""
+    """(position, type) of the top-level boxes, from the start; stops at a box whose first 8 bytes are missing or whose
+    size is impossible (the last one, cut by the upload, is still given)."""
     i = 0
     while i + 8 <= len(octets):
         taille, type_ = int.from_bytes(octets[i:i + 4], "big"), octets[i + 4:i + 8]
         if taille == 1:  # taille sur 8 octets
             if i + 16 > len(octets):
-                yield i, type_  # sa taille n'est pas encore arrivée
+                yield i, type_  # its size has not arrived yet
                 return
             taille = int.from_bytes(octets[i + 8:i + 16], "big")
         if 0 < taille < 8:
-            return  # impossible : pas une boîte
+            return  # impossible: not a box
         yield i, type_
-        if not taille:  # 0 = « jusqu'à la fin du fichier » : rien après
+        if not taille:  # 0 = "until the end of the file": nothing after
             return
         i += taille
 
 
 def debuts_de_fragment(octets: bytes) -> list[int]:
-    """Positions des fragments (boîtes `moof`) ; `octets` commence au début d'une boîte."""
+    """Positions of the fragments (`moof` boxes); `octets` starts at the start of a box."""
     return [i for i, type_ in _boites(octets) if type_ == MOOF]
 
 
 def debuts_de_morceaux(tete: bytes | None, octets: bytes) -> list[int]:
-    """Où l'audio qui suit cet en-tête peut se couper sans perte : fragments en MP4, Clusters en WebM."""
+    """Where the audio after this header can be cut without loss: fragments in MP4, Clusters in WebM."""
     return debuts_de_fragment(octets) if tete and est_mp4(tete) else debuts_de_cluster(octets)
 
 
 def _decoder(octets: bytes) -> np.ndarray:
-    """WebM ou MP4 → audio 16 kHz mono (float32), par la même bibliothèque que Whisper (PyAV)."""
+    """WebM or MP4 → 16 kHz mono audio (float32), through the same library as Whisper (PyAV)."""
     from faster_whisper.audio import decode_audio
 
     return decode_audio(io.BytesIO(octets), sampling_rate=TAUX)
 
 
 def _decoder_sans_perte(tete: bytes, octets: bytes, alertes: set[str]) -> np.ndarray:
-    """Un passage abîmé ne fait perdre que ses propres Clusters, jamais le reste du paquet."""
+    """A damaged passage loses only its own Clusters, never the rest of the chunk."""
     try:
         return _decoder(tete + octets)
     except Exception:
@@ -155,7 +154,7 @@ def _decoder_sans_perte(tete: bytes, octets: bytes, alertes: set[str]) -> np.nda
 # ---------- Silences ----------
 
 def _paroles(audio: np.ndarray) -> list[tuple[int, int]]:
-    """Passages de parole (VAD Silero fourni avec faster-whisper), en échantillons."""
+    """Speech passages (Silero VAD shipped with faster-whisper), in samples."""
     from faster_whisper.vad import VadOptions, get_speech_timestamps
 
     options = VadOptions(min_silence_duration_ms=500, speech_pad_ms=200)
@@ -163,8 +162,8 @@ def _paroles(audio: np.ndarray) -> list[tuple[int, int]]:
 
 
 def point_de_coupe(paroles: list[tuple[int, int]], n: int, fin: bool) -> int:
-    """Jusqu'où transcrire `n` échantillons sans couper un mot : tout si l'audio finit par un silence (ou si c'est la
-    fin), sinon jusqu'au milieu du dernier silence ; 0 = attendre la suite."""
+    """How far to transcribe `n` samples without cutting a word: everything if the audio ends with a silence (or if it is
+    the end), otherwise up to the middle of the last silence; 0 = wait for what follows."""
     if fin or not paroles or n - paroles[-1][1] >= SILENCE_FIN:
         return n
     if len(paroles) >= 2:
@@ -175,15 +174,15 @@ def point_de_coupe(paroles: list[tuple[int, int]], n: int, fin: bool) -> int:
 # ---------- Langues ----------
 
 def langues_attendues(medecin, patient) -> list[str]:
-    """Langues dans lesquelles la consultation peut se dérouler : celle des messages du patient, celle du médecin,
-    l'hébreu (Israël). Une autre langue n'est retenue que si elle est entendue sûrement (`choisir_langues`)."""
+    """Languages in which the consultation can take place: that of the patient's messages, the doctor's, Hebrew (Israel).
+    Another language is accepted only if it is heard with certainty (`choisir_langues`)."""
     return list(dict.fromkeys(x for x in (patient.langue_messages, medecin.langue, "he") if x))
 
 
 def choisir_langues(probas: list[dict[str, float]], durees: list[int], attendues: list[str], etat: dict) -> list[str]:
-    """Langue de chaque passage, choisie parmi les langues possibles (jamais l'arabe pour un passage d'hébreu mal
-    reconnu, 13.1f1c). `etat` (gardé sur `flux_audio`, mis à jour) : langues entendues sûrement, passages sûrs de
-    celles qui ne le sont pas encore, langue du dernier passage, d'un paquet à l'autre."""
+    """Language of each passage, chosen among the possible languages (never Arabic for a badly recognised Hebrew passage,
+    13.1f1c). `etat` (kept on `flux_audio`, updated): languages heard with certainty, certain passages of those that
+    are not yet, language of the last passage, from one chunk to the next."""
     entendues = list(etat.get("entendues", []))
     sures = dict(etat.get("sures", {}))
     derniere = etat.get("derniere")
@@ -199,7 +198,7 @@ def choisir_langues(probas: list[dict[str, float]], durees: list[int], attendues
         langue = max(possibles, key=lambda x: p.get(x, 0))
         total = sum(p.get(x, 0) for x in possibles)
         if derniere and (not total or p.get(langue, 0) / total < SEUIL_SURE):
-            langue = derniere  # « כן », « Да » : trop court pour être sûr, c'est la même personne qui continue
+            langue = derniere  # "כן", "Да": too short to be sure, it is the same person going on
         choix.append(langue)
         derniere = langue
     etat.update(entendues=entendues, sures=sures, derniere=derniere)
@@ -207,9 +206,9 @@ def choisir_langues(probas: list[dict[str, float]], durees: list[int], attendues
 
 
 def transcrire_passage(audio: np.ndarray, paroles: list[tuple[int, int]], attendues: list[str], etat: dict) -> str:
-    """La langue de chaque passage d'abord (petit modèle), puis UN appel de Whisper par langue, langue imposée : le
-    morceau entier s'il n'y en a qu'une (cas courant), sinon les passages de chaque langue mis bout à bout, et chaque
-    mot remis à la place de son passage (horaires de Whisper). Pas de parole : Whisper n'est pas appelé."""
+    """The language of each passage first (small model), then ONE Whisper call per language, with the language forced: the
+    whole piece if there is only one (the usual case), otherwise the passages of each language put end to end, and each
+    word put back in the place of its passage (Whisper's timings). No speech: Whisper is not called."""
     if not paroles:
         return ""
     langues = choisir_langues([llm.transcription.langues_probables(audio[a:b]) for a, b in paroles],
@@ -221,7 +220,7 @@ def transcrire_passage(audio: np.ndarray, paroles: list[tuple[int, int]], attend
     joint = np.zeros(JOINT, np.float32)
     for langue in dict.fromkeys(langues):
         lesquels = [i for i, x in enumerate(langues) if x == langue]
-        morceaux, places, debut = [], [], 0  # places : (début, fin) de chaque passage dans l'audio mis bout à bout
+        morceaux, places, debut = [], [], 0  # places: (start, end) of each passage in the audio put end to end
         for i in lesquels:
             a, b = paroles[i]
             morceaux += [audio[a:b], joint]
@@ -244,12 +243,13 @@ def _depuis_octets(octets: bytes | None) -> np.ndarray:
     return np.frombuffer(octets, "<i2").astype(np.float32) / 32768 if octets else np.zeros(0, np.float32)
 
 
-# ---------- Réception ----------
+# ---------- Receiving ----------
 
 def recevoir(db: Session, f: FluxAudio, segment: int, numero: int, contenu: bytes, duree_ms: int = 0) -> bool:
-    """Range un paquet (chiffré). False si on l'a déjà (renvoi du navigateur) : il est ignoré, sa durée aussi."""
+    """Stores a chunk (encrypted). False if we already have it (sent again by the browser): it is ignored, its duration
+    too."""
     if segment < f.segment or (segment == f.segment and numero < f.suivant):
-        return False  # déjà transcrit (et effacé)
+        return False  # already transcribed (and erased)
     if db.query(PaquetAudio.id).filter_by(flux_id=f.id, segment=segment, numero=numero).first():
         return False
     if numero == 0 and en_tete(contenu) is None:
@@ -265,11 +265,11 @@ def recevoir(db: Session, f: FluxAudio, segment: int, numero: int, contenu: byte
 
 
 def signaler_manquants(db: Session, f: FluxAudio, segment: int, envoyes: int) -> None:
-    """« Terminer » : le navigateur dit combien de paquets il a envoyés pour son dernier enregistreur. Un paquet perdu
-    à la toute fin ne se verrait pas autrement (rien n'arrive après lui pour révéler le trou)."""
+    """"Finish": the browser says how many chunks it sent for its last recorder. A chunk lost at the very end would not
+    show otherwise (nothing comes after it to reveal the gap)."""
     if segment < f.segment:
         return
-    deja = f.suivant if segment == f.segment else 0  # ceux-là sont transcrits (et effacés)
+    deja = f.suivant if segment == f.segment else 0  # these are transcribed (and erased)
     recus = {n for (n,) in db.query(PaquetAudio.numero).filter_by(flux_id=f.id, segment=segment)}
     if any(n not in recus for n in range(deja, envoyes)):
         f.alertes = sorted(set(f.alertes or []) | {MANQUANT})
@@ -280,9 +280,9 @@ def signaler_manquants(db: Session, f: FluxAudio, segment: int, envoyes: int) ->
 _verrous: dict[int, threading.Lock] = {}
 _verrous_garde = threading.Lock()
 
-# Étape 14.3g : le verrou local ne vaut que pour UN processus ; un second worker (ou l'API) pourrait transcrire le
-# même paquet en même temps. Un verrou Redis, partagé, s'y ajoute. Durée de vie bornée : un processus tué en plein
-# tour ne bloque pas la consultation pour toujours (le tour le plus long, Whisper sur une heure, reste en dessous).
+# Step 14.3g: the local lock is only valid for ONE process; a second worker (or the API) could transcribe the same chunk at
+# the same time. A shared Redis lock is added to it. Bounded lifetime: a process killed in the middle of a round does not
+# block the consultation forever (the longest round, Whisper on an hour, stays below it).
 DUREE_VERROU_S = 20 * 60
 ATTENTE_VERROU_S = 0.5
 _LIBERER = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
@@ -293,8 +293,8 @@ def cle_verrou(cid: int) -> str:
 
 
 def _prendre_redis(cid: int, jeton: str, attendre: bool) -> bool | None:
-    """True si le verrou partagé est à nous, False s'il est pris ailleurs. Redis injoignable : None, on passe (le
-    verrou local reste), comme le limiteur."""
+    """True if the shared lock is ours, False if it is taken elsewhere. Redis unreachable: None, we go on (the local lock
+    stays), like the rate limiter."""
     while True:
         try:
             if redis_client.set(cle_verrou(cid), jeton, nx=True, ex=DUREE_VERROU_S):
@@ -308,15 +308,15 @@ def _prendre_redis(cid: int, jeton: str, attendre: bool) -> bool | None:
 
 
 def _rendre_redis(cid: int, jeton: str) -> None:
-    # Seulement s'il est encore à nous (expiré puis repris par un autre : on n'y touche pas). Redis absent : il expirera.
+    # Only if it is still ours (expired then taken by another one: we do not touch it). Redis missing: it will expire.
     with suppress(redis.RedisError):
         redis_client.eval(_LIBERER, 1, cle_verrou(cid), jeton)
 
 
 @contextmanager
 def verrou(cid: int, attendre: bool):
-    """Un seul tour à la fois par consultation, tous processus confondus. Un paquet qui arrive pendant un tour
-    n'attend pas (le paquet suivant ou la fin le reprendra) ; la fin, elle, attend : elle doit tout transcrire."""
+    """Only one round at a time per consultation, across all processes. A chunk that arrives during a round does not wait
+    (the next chunk or the end will pick it up); the end, however, waits: it must transcribe everything."""
     with _verrous_garde:
         v = _verrous.setdefault(cid, threading.Lock())
     pris = v.acquire(blocking=attendre)
@@ -327,7 +327,7 @@ def verrou(cid: int, attendre: bool):
             v.release()
             pris = False
         if not partage:
-            jeton = ""  # rien à rendre sur Redis
+            jeton = ""  # nothing to give back on Redis
     try:
         yield pris
     finally:
@@ -338,13 +338,13 @@ def verrou(cid: int, attendre: bool):
 
 
 def avancer(db: Session, c: Consultation) -> bool:
-    """Transcrit tout ce qui peut l'être, un commit par tour : un échec de Whisper ne défait que le tour en cours, ses
-    paquets restent pour le suivant. True quand l'enregistrement est terminé ET tout transcrit."""
+    """Transcribes everything that can be, one commit per round: a Whisper failure undoes only the current round, its
+    chunks stay for the next one. True when the recording is finished AND everything is transcribed."""
     f = c.flux
-    if get_settings().llm_backend == "stub":  # démo sans Whisper : rien à décoder, un texte fixe à la fin
-        # Les paquets qui se suivent comptent comme transcrits (`segment` / `suivant`, comme `_tour`, reprise comprise) :
-        # sinon `signaler_manquants` les croit perdus et la démo affiche « une partie manque » sur un enregistrement
-        # complet (20.3).
+    if get_settings().llm_backend == "stub":  # demo without Whisper: nothing to decode, a fixed text at the end
+        # The chunks that follow each other count as transcribed (`segment` / `suivant`, like `_tour`, resume included):
+        # otherwise `signaler_manquants` thinks they are lost and the demo shows "a part is missing" on a complete recording
+        # (20.3).
         for segment, numero in sorted((p.segment, p.numero) for p in f.paquets):
             if segment > f.segment:
                 f.segment, f.suivant = segment, 0
@@ -365,10 +365,10 @@ def _garde_de_l_audio(db: Session, f: FluxAudio) -> bool:
 
 
 def purger_abandonnes(db: Session) -> int:
-    """Étape 14.3c : écoutes en direct sans paquet ni reprise depuis ABANDON_JOURS. Comme « Terminer » pour l'audio :
-    tout ce qui reste est transcrit (rien d'entendu n'est perdu), puis l'audio est effacé ; la consultation propose
-    « Relancer la rédaction » à partir du texte. Whisper en échec : rien n'est effacé, nouvel essai la fois suivante.
-    Renvoie le nombre de consultations dont l'audio a été effacé."""
+    """Step 14.3c: live listening sessions without a chunk or a resume since ABANDON_JOURS. Like "Finish" for the audio:
+    everything left is transcribed (nothing heard is lost), then the audio is erased; the consultation offers "Start the
+    writing again" from the text. Whisper failing: nothing is erased, a new try next time.
+    Returns the number of consultations whose audio was erased."""
     from datetime import UTC, datetime, timedelta
 
     from app import audit
@@ -384,7 +384,7 @@ def purger_abandonnes(db: Session) -> int:
             f.termine = True
             try:
                 avancer(db, c)
-            except Exception:  # Whisper indisponible : l'audio reste, on réessaiera
+            except Exception:  # Whisper unavailable: the audio stays, we will try again
                 db.rollback()
                 log.warning("Écoute abandonnée %s : transcription impossible, audio gardé", c.id)
                 continue
@@ -401,9 +401,9 @@ def purger_abandonnes(db: Session) -> int:
 
 
 def _tour(db: Session, c: Consultation, f: FluxAudio) -> bool:
-    """Un tour : les paquets qui se suivent → Clusters complets décodés → transcrits jusqu'au dernier silence. Quand
-    l'enregistreur est fini (« Terminer », ou un nouveau a démarré), tout ce qui reste est transcrit, trous compris.
-    False s'il n'y avait rien à faire."""
+    """One round: the chunks that follow each other → complete Clusters decoded → transcribed up to the last silence. When
+    the recorder is finished ("Finish", or a new one has started), everything left is transcribed, gaps included.
+    False if there was nothing to do."""
     paquets = (db.query(PaquetAudio).filter(PaquetAudio.flux_id == f.id)
                .order_by(PaquetAudio.segment, PaquetAudio.numero).all())
     du_segment = [p for p in paquets if p.segment == f.segment]
@@ -416,7 +416,7 @@ def _tour(db: Session, c: Consultation, f: FluxAudio) -> bool:
         prendre.append(p)
     alertes = set(f.alertes or [])
     if fini and len(prendre) < len(du_segment):
-        prendre = du_segment  # un paquet n'arrivera plus : on transcrit ce qui reste et on le signale
+        prendre = du_segment  # a chunk will never arrive: we transcribe what is left and report it
         alertes.add(MANQUANT)
     if not prendre and not (fini and (f.octets or f.audio)):
         if fini and suivants:
@@ -445,7 +445,7 @@ def _tour(db: Session, c: Consultation, f: FluxAudio) -> bool:
     if a_decoder and f.en_tete:
         nouveau = _decoder_sans_perte(f.en_tete, a_decoder, alertes)
     elif a_decoder:
-        alertes.add(MANQUANT)  # le début de cet enregistrement (son en-tête) n'est jamais arrivé
+        alertes.add(MANQUANT)  # the start of this recording (its header) never arrived
     audio = np.concatenate([_depuis_octets(f.audio), nouveau])
     paroles = _paroles(audio) if len(audio) else []
     coupe = point_de_coupe(paroles, len(audio), fini)

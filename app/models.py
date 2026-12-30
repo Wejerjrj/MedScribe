@@ -1,5 +1,5 @@
-"""Tables de la base (SQLAlchemy 2). Toute donnée de santé est dans une colonne chiffrée (`app.crypto`) ;
-chaque ligne appartient à un médecin (`doctor_id`, directement ou par le patient) : c'est la base de l'isolation."""
+"""Database tables (SQLAlchemy 2). All health data is in an encrypted column (`app.crypto`); each row belongs to a doctor
+(`doctor_id`, directly or through the patient): this is the basis of the isolation."""
 
 from datetime import UTC, date, datetime
 
@@ -34,41 +34,41 @@ class Doctor(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(120))
     specialty: Mapped[str] = mapped_column(String(80), default="Médecine générale")
-    # Coordonnées professionnelles (publiques, imprimées sur les PDF et les documents de Jarvis) : non chiffrées.
-    # Nulles pour les comptes créés avant l'étape 7.4 : l'interface leur demande de compléter le profil.
+    # Professional contact details (public, printed on the PDFs and Jarvis's documents): not encrypted.
+    # Null for accounts created before step 7.4: the interface asks them to complete the profile.
     adresse_cabinet: Mapped[str | None] = mapped_column(String(300))
     code_postal: Mapped[str | None] = mapped_column(String(7))  # 7 chiffres (anciens comptes de France : 5)
     ville: Mapped[str | None] = mapped_column(String(100))
     telephone: Mapped[str | None] = mapped_column(String(30))
-    # Numéro de licence du ministère de la Santé (מ.ר., étape 12.9) : seul identifiant du médecin (13.5b).
+    # Ministry of Health licence number (מ.ר., step 12.9): the doctor's only identifier (13.5b).
     numero_licence: Mapped[str | None] = mapped_column(String(10))
-    # Photo de profil : JPEG 256 px ré-encodé par app/photos.py (jamais le fichier envoyé tel quel).
+    # Profile photo: a 256 px JPEG re-encoded by app/photos.py (never the uploaded file as it is).
     photo: Mapped[bytes | None] = mapped_column(LargeBinary)
-    # Signature (étape 12.7) : PNG transparent nettoyé par app/signatures.py, chiffré, apposé sur ses PDF. Différée :
-    # pas lue (ni déchiffrée) à chaque requête, seulement pour un PDF ou « Mon compte ».
+    # Signature (step 12.7): a transparent PNG cleaned by app/signatures.py, encrypted, placed on their PDFs. Deferred: not
+    # read (or decrypted) at every request, only for a PDF or "My account".
     signature: Mapped[bytes | None] = mapped_column(EncryptedBytes, deferred=True)
-    # Clé de l'audio gardé sur le poste (étape 14.3b2) : 32 octets tirés au hasard à la première demande, jamais
-    # remplacés (l'audio déjà chiffré deviendrait illisible), donnés seulement au médecin connecté (AES-GCM dans le
-    # navigateur). Différée : lue seulement par GET /api/auth/cle-audio.
+    # Key of the audio kept on the computer (step 14.3b2): 32 random bytes drawn at the first request, never replaced (audio
+    # already encrypted would become unreadable), given only to the logged-in doctor (AES-GCM in the browser). Deferred: read
+    # only by GET /api/auth/cle-audio.
     cle_audio: Mapped[bytes | None] = mapped_column(EncryptedBytes, deferred=True)
     prompt_personnalise: Mapped[str | None] = mapped_column(EncryptedText)
-    # Réglages (étape 11.6) : « auto » (comme l'appareil) | « clair » | « sombre ».
+    # Settings (step 11.6): "auto" (like the device) | "clair" | "sombre".
     theme: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")
-    # Langue de l'application (étape 11.7) : un code de app/langues.py (« fr », « he »...).
+    # Application language (step 11.7): a code from app/langues.py ("fr", "he"...).
     langue: Mapped[str] = mapped_column(String(5), default="fr", server_default="fr")
-    # Rappels SMS 24 h avant les rendez-vous (étape 11.12) : activés par défaut (choix du propriétaire), à l'heure du
-    # cabinet (nom IANA : l'agenda, lui, suit l'appareil du médecin).
+    # Text message reminders 24 h before appointments (step 11.12): on by default (the owner's choice), at the practice's
+    # time (IANA name: the calendar itself follows the doctor's device).
     rappels_actifs: Mapped[bool] = mapped_column(default=True, server_default=true())
-    # Heure d'Israël (13.5b ; les anciens comptes de France y sont passés par la migration de 13.5d).
+    # Israel time (13.5b; the old accounts in France moved to it through the 13.5d migration).
     fuseau: Mapped[str] = mapped_column(String(64), default="Asia/Jerusalem", server_default="Asia/Jerusalem")
-    # Couleur du site (étape 12.12c) : teinte de 0 à 359° choisie dans la barre arc-en-ciel des Réglages ; vide =
-    # couleur d'origine (indigo). Toutes les couleurs en découlent (app/couleurs.py).
+    # Site colour (step 12.12c): a hue from 0 to 359° chosen in the rainbow bar of the Settings; empty = the original colour
+    # (indigo). Every colour derives from it (app/couleurs.py).
     couleur: Mapped[int | None] = mapped_column(SmallInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Protection contre la force brute (par compte, en plus du limiteur par IP) : voir routers/auth.py.
+    # Protection against brute force (per account, on top of the per-IP limiter): see routers/auth.py.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Double authentification (voir app/totp.py). Secret chiffré ; codes de secours stockés en empreintes SHA-256.
+    # Two-factor authentication (see app/totp.py). Encrypted secret; backup codes stored as SHA-256 fingerprints.
     totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
     totp_secret: Mapped[str | None] = mapped_column(EncryptedText)
     @property
@@ -77,15 +77,15 @@ class Doctor(Base):
 
         return double_auth_exigee(self)
 
-    # Fermeture du compte (18.7h, app/fermeture.py) : demandée par le médecin ; accès coupé tout de suite, rien n'est effacé
-    # avant `COMPTE_GRACE_JOURS` (et pas du tout tant que l'avocat n'a pas répondu).
+    # Account closing (18.7h, app/fermeture.py): requested by the doctor; access cut at once, nothing erased before
+    # `COMPTE_GRACE_JOURS` (and not at all until the lawyer has answered).
     fermeture_demandee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    totp_last_step: Mapped[int | None]  # dernier code accepté : un code ne peut pas servir deux fois
+    totp_last_step: Mapped[int | None]  # last accepted code: a code cannot be used twice
     totp_recovery_codes: Mapped[list | None] = mapped_column(EncryptedJSON)
-    # Version de session portée par chaque jeton : l'incrémenter révoque toutes les sessions (security.revoquer_sessions).
+    # Session version carried by each token: incrementing it revokes every session (security.revoquer_sessions).
     session_version: Mapped[int] = mapped_column(default=0, server_default="0")
-    # Mot de passe oublié : seule l'empreinte SHA-256 du jeton est stockée (le jeton n'existe que dans l'e-mail).
+    # Forgotten password: only the SHA-256 fingerprint of the token is stored (the token exists only in the e-mail).
     reset_token_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -99,7 +99,7 @@ class Doctor(Base):
 
 
 class Patient(Base):
-    """Chaque patient appartient à UN médecin (isolation multi-tenant)."""
+    """Each patient belongs to ONE doctor (multi-tenant isolation)."""
 
     __tablename__ = "patients"
 
@@ -110,10 +110,10 @@ class Patient(Base):
     date_naissance: Mapped[date | None] = mapped_column(Date)
     telephone: Mapped[str | None] = mapped_column(EncryptedText)
     adresse: Mapped[str | None] = mapped_column(EncryptedText)
-    sexe: Mapped[str | None] = mapped_column(String(1))  # « F » | « M » (état civil)
-    # Dossier médical permanent (étape 7.2) : tout est chiffré ; la consultation ne garde que le jour même.
-    # Israël (étape 12.9) : carte d'identité (ת״ז, 9 chiffres, chiffre de contrôle vérifié) et caisse maladie
-    # (קופת חולים : « clalit », « maccabi », « meuhedet », « leumit »), chiffrées.
+    sexe: Mapped[str | None] = mapped_column(String(1))  # "F" | "M" (civil status)
+    # Permanent medical record (step 7.2): everything is encrypted; the consultation keeps only that day.
+    # Israel (step 12.9): identity card (ת״ז, 9 digits, check digit verified) and health fund (קופת חולים: "clalit",
+    # "maccabi", "meuhedet", "leumit"), encrypted.
     numero_identite: Mapped[str | None] = mapped_column(EncryptedText)
     caisse_maladie: Mapped[str | None] = mapped_column(EncryptedText)
     allergies: Mapped[str | None] = mapped_column(EncryptedText)
@@ -123,24 +123,24 @@ class Patient(Base):
     taille_cm: Mapped[float | None] = mapped_column(EncryptedJSON)
     groupe_sanguin: Mapped[str | None] = mapped_column(EncryptedText)
     medecin_traitant: Mapped[str | None] = mapped_column(EncryptedText)
-    # Messages au patient (étape 11.11) : accord recueilli auprès de lui et coché par le médecin (jamais par Jarvis),
-    # daté ; langue de ses messages (vide = celle du médecin).
+    # Messages to the patient (step 11.11): consent collected from them and ticked by the doctor (never by Jarvis), dated;
+    # language of their messages (empty = the doctor's).
     sms_accepte: Mapped[bool] = mapped_column(default=False, server_default=false())
     sms_accepte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     langue_messages: Mapped[str | None] = mapped_column(String(5))
-    # Adresse e-mail (étape 16.5b), chiffrée ; son empreinte HMAC (app/crypto.py) retrouve le patient qui écrit au
-    # cabinet sans rien déchiffrer : calculée ici à chaque écriture, jamais à la main. Pas unique : une famille peut
-    # partager une adresse. Accord du patient pour les e-mails : comme pour les SMS (coché par le médecin, daté).
+    # E-mail address (step 16.5b), encrypted; its HMAC fingerprint (app/crypto.py) finds the patient who writes to the
+    # practice without decrypting anything: computed here at every write, never by hand. Not unique: a family can share an
+    # address. The patient's consent to e-mails: as for text messages (ticked by the doctor, dated).
     email: Mapped[str | None] = mapped_column(EncryptedText)
     email_empreinte: Mapped[str | None] = mapped_column(String(64), index=True)
     email_accepte: Mapped[bool] = mapped_column(default=False, server_default=false())
     email_accepte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Photo (17.3e) : JPEG 256 px ré-encodé par app/photos.py puis chiffré ; chargée seulement quand on la demande
-    # (liste des patients, recherche : jamais lue), `a_photo` se calcule en SQL sans la lire.
+    # Photo (17.3e): a 256 px JPEG re-encoded by app/photos.py, then encrypted; loaded only when asked for (patient list,
+    # search: never read), `a_photo` is computed in SQL without reading it.
     photo: Mapped[bytes | None] = mapped_column(EncryptedBytes, deferred=True)
     a_photo: Mapped[bool] = column_property(photo.isnot(None))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Conservation du dossier médical : un patient avec des consultations validées est archivé, jamais effacé.
+    # Medical record retention: a patient with validated consultations is archived, never erased.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     consultations: Mapped[list["Consultation"]] = relationship(
@@ -152,11 +152,11 @@ class Patient(Base):
                                                      order_by="Fichier.id.desc()")
     messages: Mapped[list["Message"]] = relationship(back_populates="patient", cascade="all, delete-orphan",
                                                      order_by="Message.id.desc()")
-    # E-mails reçus de lui (16.5c) : effacés avec lui (droit à l'effacement), gardés s'il est archivé.
+    # E-mails received from them (16.5c): erased with them (right to erasure), kept if they are archived.
     courriels: Mapped[list["Courriel"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
-    # Liens vers ses PDF (16.5e3) : effacés avec lui (SQLite n'applique pas les ON DELETE sans PRAGMA).
+    # Links to their PDFs (16.5e3): erased with them (SQLite does not apply ON DELETE without a PRAGMA).
     liens_documents: Mapped[list["LienDocument"]] = relationship(back_populates="patient", cascade="all, delete-orphan")
-    # Espace patient (17.9) : son accès, ses demandes au médecin et ses échanges avec Jarvis, effacés avec lui.
+    # Patient space (17.9): their access, their requests to the doctor and their exchanges with Jarvis, erased with them.
     acces: Mapped["AccesPatient | None"] = relationship(back_populates="patient", cascade="all, delete-orphan",
                                                         uselist=False)
     demandes_patient: Mapped[list["DemandePatient"]] = relationship(cascade="all, delete-orphan")
@@ -170,45 +170,45 @@ class Consultation(Base):
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     source: Mapped[str] = mapped_column(String(10))  # "audio" | "texte"
-    # "processing" (IA en cours, audio) | "draft" | "validated" | "error". Max 10 caractères.
+    # "processing" (AI running, audio) | "draft" | "validated" | "error". 10 characters max.
     status: Mapped[str] = mapped_column(String(10), default="draft")
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    # Données de santé : toutes chiffrées au repos
+    # Health data: all encrypted at rest
     transcription: Mapped[str | None] = mapped_column(EncryptedText)
     compte_rendu: Mapped[dict] = mapped_column(EncryptedJSON)
     ordonnance: Mapped[dict] = mapped_column(EncryptedJSON)
     warnings: Mapped[list | None] = mapped_column(EncryptedJSON)
-    # Ajouts datés après validation : [{"date": ISO 8601, "texte": ...}]. Le compte-rendu validé n'est jamais réécrit.
+    # Dated additions after validation: [{"date": ISO 8601, "texte": ...}]. The validated report is never rewritten.
     complements: Mapped[list | None] = mapped_column(EncryptedJSON)
-    # Corrections après validation (étape 12.5) : les versions remplacées, jamais effacées
-    # [{"remplacee_le": ISO 8601, "raison": texte ou None, "compte_rendu", "ordonnance", "transcription"}].
+    # Corrections after validation (step 12.5): the replaced versions, never erased
+    # [{"remplacee_le": ISO 8601, "raison": text or None, "compte_rendu", "ordonnance", "transcription"}].
     versions: Mapped[list | None] = mapped_column(EncryptedJSON)
     modifiee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     model: Mapped[str] = mapped_column(String(60), default="")
-    # PostgreSQL refuse une valeur plus longue que la colonne (SQLite non) : llm.PROMPT_VERSION <= 10 car.
+    # PostgreSQL refuses a value longer than the column (SQLite does not): llm.PROMPT_VERSION <= 10 characters.
     prompt_version: Mapped[str] = mapped_column(String(10), default="")
-    # Langue parlée pendant la consultation (code ISO 639-1 donné par l'IA, étape 11.9) ; le compte-rendu, lui, est
-    # rédigé dans la langue du médecin. Vide pour les consultations d'avant.
+    # Language spoken during the consultation (ISO 639-1 code given by the AI, step 11.9); the report itself is written in
+    # the doctor's language. Empty for earlier consultations.
     langue_source: Mapped[str | None] = mapped_column(String(8))
-    # Une consultation validée fait partie du dossier médical : « supprimer » l'archive (masquée, restaurable).
+    # A validated consultation is part of the medical record: "deleting" archives it (hidden, restorable).
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     patient: Mapped[Patient] = relationship(back_populates="consultations")
-    # Sans cascade : supprimer un brouillon détache ses fichiers (consultation_id = None) sans les effacer.
+    # No cascade: deleting a draft detaches its files (consultation_id = None) without erasing them.
     fichiers: Mapped[list["Fichier"]] = relationship(back_populates="consultation")
-    # Écoute en direct (étape 13.1b) : l'audio pas encore transcrit ; effacé avec la consultation.
+    # Live listening (step 13.1b): the audio not yet transcribed; erased with the consultation.
     flux: Mapped["FluxAudio | None"] = relationship(back_populates="consultation", cascade="all, delete-orphan")
 
     @property
     def consentement_id(self) -> int | None:
-        """PDF de consentement de cette consultation (étape 11.4) ; None pour les consultations d'avant."""
+        """Consent PDF of this consultation (step 11.4); None for earlier consultations."""
         return next((f.id for f in self.fichiers if f.categorie == "consentement"), None)
 
     @property
     def direct(self) -> dict | None:
-        """Écoute en direct pas encore rédigée (étape 13.1c) : de quoi reprendre au bon endroit après une coupure."""
+        """Live listening not written up yet (step 13.1c): enough to resume at the right place after a cut."""
         f = self.flux
         if f is None:
             return None
@@ -217,30 +217,30 @@ class Consultation(Base):
 
 
 class FluxAudio(Base):
-    """Consultation écoutée en direct (étape 13.1b, app/flux.py) : ce qui n'est pas encore transcrit. Tout l'audio est
-    chiffré et effacé dès qu'il est transcrit ; la ligne disparaît quand le brouillon est prêt."""
+    """Consultation listened to live (step 13.1b, app/flux.py): what is not transcribed yet. All the audio is encrypted
+    and erased as soon as it is transcribed; the row disappears when the draft is ready."""
 
     __tablename__ = "flux_audio"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     consultation_id: Mapped[int] = mapped_column(ForeignKey("consultations.id", ondelete="CASCADE"), unique=True)
-    # Enregistreur en cours (un nouveau à chaque reprise, 13.1c) et prochain paquet attendu de celui-ci.
+    # Current recorder (a new one at each resume, 13.1c) and the next chunk expected from it.
     segment: Mapped[int] = mapped_column(default=0)
     suivant: Mapped[int] = mapped_column(default=0)
-    en_tete: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # en-tête WebM ou MP4 de l'enregistreur en cours
-    octets: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # WebM du dernier Cluster, pas encore complet
-    audio: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # décodé (16 kHz, 16 bits) après le dernier silence
+    en_tete: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # WebM or MP4 header of the current recorder
+    octets: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # WebM of the last Cluster, not yet complete
+    audio: Mapped[bytes | None] = mapped_column(EncryptedBytes)  # decoded (16 kHz, 16 bits) after the last silence
     octets_recus: Mapped[int] = mapped_column(default=0)
-    duree_ms: Mapped[int] = mapped_column(default=0)  # audio reçu, durée dite par le navigateur (13.1c : limite d'1 h)
-    termine: Mapped[bool] = mapped_column(default=False)  # « Terminer » cliqué : plus rien n'attend le paquet suivant
-    alertes: Mapped[list | None] = mapped_column(EncryptedJSON)  # clés de traduction (passage manquant...)
-    mis_a_jour: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)  # dernier paquet reçu
-    # Notes en direct (13.1d, app/notes.py) : points vérifiés, fins de la transcription déjà lue à chaque appel
-    # (blocs qui ne changent plus : cache de prompt), heure du dernier appel.
+    duree_ms: Mapped[int] = mapped_column(default=0)  # audio received, duration stated by the browser (13.1c: limit of 1 h)
+    termine: Mapped[bool] = mapped_column(default=False)  # "Finish" clicked: nothing waits for the next chunk any more
+    alertes: Mapped[list | None] = mapped_column(EncryptedJSON)  # translation keys (missing passage...)
+    mis_a_jour: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)  # last chunk received
+    # Live notes (13.1d, app/notes.py): checked points, ends of the transcript already read at each call (blocks that no
+    # longer change: prompt cache), time of the last call.
     notes: Mapped[list | None] = mapped_column(EncryptedJSON)
     notes_coupes: Mapped[list | None] = mapped_column(EncryptedJSON)
     notes_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Langues (13.1f1e1, app/flux.py) : celles entendues sûrement dans cette consultation et celle du dernier passage.
+    # Languages (13.1f1e1, app/flux.py): those heard with certainty in this consultation and that of the last passage.
     langues: Mapped[dict | None] = mapped_column(EncryptedJSON)
 
     consultation: Mapped[Consultation] = relationship(back_populates="flux")
@@ -248,13 +248,13 @@ class FluxAudio(Base):
 
     @property
     def prochain_segment(self) -> int:
-        """Numéro de l'enregistreur qui reprendra après une coupure : après tous ceux dont un paquet est arrivé (le
-        contenu des paquets, différé, n'est pas lu)."""
+        """Number of the recorder that will resume after a cut: after all those from which a chunk arrived (the content of
+        the chunks, deferred, is not read)."""
         return max([self.segment, *(p.segment for p in self.paquets)]) + 1
 
 
 class PaquetAudio(Base):
-    """Paquet reçu du navigateur (~30 s de WebM), chiffré, effacé dès qu'il est transcrit."""
+    """Chunk received from the browser (~30 s of WebM), encrypted, erased as soon as it is transcribed."""
 
     __tablename__ = "paquets_audio"
     __table_args__ = (UniqueConstraint("flux_id", "segment", "numero"),)
@@ -269,7 +269,7 @@ class PaquetAudio(Base):
 
 
 class RendezVous(Base):
-    """Rendez-vous saisi par le médecin : avec un patient du cabinet, ou une personne sans dossier (nom libre)."""
+    """Appointment entered by the doctor: with a patient of the practice, or a person without a record (free name)."""
 
     __tablename__ = "rendez_vous"
 
@@ -277,61 +277,61 @@ class RendezVous(Base):
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
     nom_libre: Mapped[str | None] = mapped_column(EncryptedText)  # « M. Leroy (nouveau patient) »
-    # Toujours en UTC (SQLite ne garde pas le fuseau) ; affiché dans le fuseau du médecin par routers/agenda.py.
+    # Always in UTC (SQLite does not keep the time zone); shown in the doctor's time zone by routers/agenda.py.
     debut: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     duree_minutes: Mapped[int] = mapped_column(default=20)
     motif: Mapped[str | None] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Horaire pour lequel le rappel SMS est parti (étape 11.12) : différent de `debut` = rendez-vous déplacé depuis.
+    # Time for which the text message reminder went out (step 11.12): different from `debut` = appointment moved since.
     rappel_pour: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Pris par le patient sur la page publique (16.7c) : « en_ligne » ; ses coordonnées, chiffrées ; empreinte SHA-256 du
-    # jeton de son lien d'annulation (jamais le jeton).
+    # Booked by the patient on the public page (16.7c): "en_ligne"; their contact details, encrypted; SHA-256 fingerprint of
+    # the token of their cancellation link (never the token).
     source: Mapped[str | None] = mapped_column(String(10))
     contact_telephone: Mapped[str | None] = mapped_column(EncryptedText)
     contact_email: Mapped[str | None] = mapped_column(EncryptedText)
     annulation_empreinte: Mapped[str | None] = mapped_column(String(64), unique=True)
-    # Rendez-vous en ligne vu par le médecin (19.5) : vide = il allume la pastille de l'agenda tant qu'il est à venir.
+    # Online appointment seen by the doctor (19.5): empty = it lights up the calendar badge while it is upcoming.
     vu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     patient: Mapped[Patient | None] = relationship(back_populates="rendez_vous")
 
 
 class Tache(Base):
-    """Rappel ou tâche datée du médecin (étape 10.9), liée à un patient ou non."""
+    """The doctor's reminder or dated task (step 10.9), linked to a patient or not."""
 
     __tablename__ = "taches"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
-    texte: Mapped[str] = mapped_column(EncryptedText)  # « Rappeler pour ses résultats » : peut être médical
-    echeance: Mapped[date] = mapped_column(Date, index=True)  # jour du fuseau du médecin
-    faite_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # UTC ; None = à faire
+    texte: Mapped[str] = mapped_column(EncryptedText)  # "Call back about the results": may be medical
+    echeance: Mapped[date] = mapped_column(Date, index=True)  # day in the doctor's time zone
+    faite_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # UTC; None = to do
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     patient: Mapped[Patient | None] = relationship(back_populates="taches")
 
 
 class ExportCabinet(Base):
-    """Export du cabinet en ZIP (étape 19.7) : fabriqué par le worker, chiffré sur le disque (`EXPORT_DIR`),
-    téléchargeable `EXPORT_HEURES` heures puis effacé. Aucune donnée de santé dans cette table."""
+    """Practice export as a ZIP (step 19.7): built by the worker, encrypted on disk (`EXPORT_DIR`), downloadable for
+    `EXPORT_HEURES` hours, then erased. No health data in this table."""
 
     __tablename__ = "exports_cabinet"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     statut: Mapped[str] = mapped_column(String(10), default="en_cours")  # en_cours | pret | erreur | expire
-    fait: Mapped[int] = mapped_column(default=0)  # dossiers de patients déjà dans le ZIP
+    fait: Mapped[int] = mapped_column(default=0)  # patient folders already in the ZIP
     total: Mapped[int] = mapped_column(default=0)
-    fichier: Mapped[str | None] = mapped_column(String(100))  # nom dans EXPORT_DIR, tiré au hasard par le serveur
+    fichier: Mapped[str | None] = mapped_column(String(100))  # name in EXPORT_DIR, drawn at random by the server
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     fini_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AbonnementPush(Base):
-    """Appareil du médecin abonné aux notifications (étape 18.7g, app/push.py) : adresse donnée par le service de
-    notification (Apple, Google...) et clés de l'appareil. Aucune donnée de santé ; l'adresse et le secret `auth` sont
-    chiffrés quand même (qui les a peut écrire à l'appareil). `empreinte` : un appareil = une ligne."""
+    """The doctor's device subscribed to notifications (step 18.7g, app/push.py): address given by the notification
+    service (Apple, Google...) and the device's keys. No health data; the address and the `auth` secret are encrypted
+    anyway (whoever has them can write to the device). `empreinte`: one device = one row."""
 
     __tablename__ = "abonnements_push"
 
@@ -347,35 +347,35 @@ class AbonnementPush(Base):
 @event.listens_for(Patient, "before_insert")
 @event.listens_for(Patient, "before_update")
 def _empreinte_email(mapper, connection, patient: Patient) -> None:
-    """Toute écriture d'un patient (formulaire, imports, démo) recalcule l'empreinte de son adresse."""
+    """Every write of a patient (form, imports, demo) recomputes the fingerprint of their address."""
     patient.email_empreinte = empreinte_email(patient.doctor_id, patient.email)
 
 
 class Fichier(Base):
-    """Fichier du dossier patient (étape 11.3) : PDF de consentement (11.4), documents médicaux reçus (11.10).
-    Contenu et nom chiffrés ; contrôlés et enregistrés uniquement par app/fichiers.py ; effacés avec le patient."""
+    """File of the patient record (step 11.3): consent PDFs (11.4), received medical documents (11.10).
+    Content and name encrypted; checked and saved only by app/fichiers.py; erased with the patient."""
 
     __tablename__ = "fichiers"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
-    # Consultation concernée (PDF de consentement, 11.4). Brouillon supprimé → None : le consentement reste au dossier.
+    # Consultation concerned (consent PDF, 11.4). Draft deleted → None: the consent stays in the record.
     consultation_id: Mapped[int | None] = mapped_column(ForeignKey("consultations.id", ondelete="SET NULL"),
                                                         index=True)
     categorie: Mapped[str] = mapped_column(String(20))  # « consentement » | « document »
-    nom: Mapped[str] = mapped_column(EncryptedText)  # « bilan_sanguin_dupont.pdf » : peut être médical
+    nom: Mapped[str] = mapped_column(EncryptedText)  # "bilan_sanguin_dupont.pdf": may be medical
     type_mime: Mapped[str] = mapped_column(String(60))
     taille: Mapped[int]  # octets du fichier d'origine
-    # Différée : lister les fichiers d'un dossier ne charge ni ne déchiffre des Mo de PDF.
+    # Deferred: listing a record's files neither loads nor decrypts MBs of PDF.
     contenu: Mapped[bytes] = mapped_column(EncryptedBytes, deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Document médical reçu (étape 11.10, app/documents.py) ; tout est vide pour un PDF de consentement.
+    # Received medical document (step 11.10, app/documents.py); everything is empty for a consent PDF.
     statut: Mapped[str | None] = mapped_column(String(10))  # « a_relire » | « valide » (alors non modifiable)
     valide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     analyse: Mapped[dict | None] = mapped_column(EncryptedJSON)  # schemas.AnalyseDocument : valeurs, conclusion...
-    alertes: Mapped[list | None] = mapped_column(EncryptedJSON)  # contrôles du dépôt (peuvent citer un nom)
-    model: Mapped[str | None] = mapped_column(String(60))  # modèle qui a lu le document ; vide si non lu
+    alertes: Mapped[list | None] = mapped_column(EncryptedJSON)  # checks of the upload (may quote a name)
+    model: Mapped[str | None] = mapped_column(String(60))  # model that read the document; empty if not read
     prompt_version: Mapped[str | None] = mapped_column(String(10))
 
     patient: Mapped[Patient] = relationship(back_populates="fichiers")
@@ -383,8 +383,8 @@ class Fichier(Base):
 
 
 class Message(Base):
-    """SMS envoyé (ou simulé) à un patient (étape 11.11), créé uniquement par app/sms.py. Texte et numéro chiffrés ;
-    effacés avec le patient."""
+    """Text message sent (or simulated) to a patient (step 11.11), created only by app/sms.py. Text and number encrypted;
+    erased with the patient."""
 
     __tablename__ = "messages"
 
@@ -392,12 +392,12 @@ class Message(Base):
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
     type: Mapped[str] = mapped_column(String(20))  # « rappel_rdv » (11.12) | « resultats » (11.13)
-    destinataire: Mapped[str] = mapped_column(EncryptedText)  # numéro au moment de l'envoi (+33612345678)
+    destinataire: Mapped[str] = mapped_column(EncryptedText)  # number at the time of sending (+33612345678)
     texte: Mapped[str] = mapped_column(EncryptedText)
-    segments: Mapped[int]  # SMS facturés
+    segments: Mapped[int]  # billed text messages
     statut: Mapped[str] = mapped_column(String(10))  # « simule » (rien n'est parti) | « envoye » | « echec »
     reference: Mapped[str | None] = mapped_column(String(100))  # identifiant chez le fournisseur
-    # Document reçu dont le message annonce les résultats (étape 11.13) ; document effacé → None, le message reste.
+    # Received document whose message announces the results (step 11.13); document erased → None, the message stays.
     document_id: Mapped[int | None] = mapped_column(ForeignKey("fichiers.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
@@ -405,23 +405,23 @@ class Message(Base):
 
 
 class AdresseMessagerie(Base):
-    """Adresse MedScribe d'un médecin (étape 16.5c) : `alias@MESSAGERIE_DOMAINE`. Une adresse quittée reste à lui
-    (inactive, il peut la reprendre) et n'est JAMAIS redonnée à un autre médecin : il recevrait les e-mails des patients
-    du premier. Une seule adresse active par médecin."""
+    """A doctor's MedScribe address (step 16.5c): `alias@MESSAGERIE_DOMAINE`. An address that was left stays theirs
+    (inactive, they can take it back) and is NEVER given to another doctor: they would receive the first one's
+    patients' e-mails. Only one active address per doctor."""
 
     __tablename__ = "adresses_messagerie"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     doctor_id: Mapped[int | None] = mapped_column(ForeignKey("doctors.id", ondelete="SET NULL"), index=True)
-    alias: Mapped[str] = mapped_column(String(40), unique=True)  # « dr.cohen » (pas une donnée de santé)
+    alias: Mapped[str] = mapped_column(String(40), unique=True)  # "dr.cohen" (not health data)
     active: Mapped[bool] = mapped_column(default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Courriel(Base):
-    """E-mail reçu dans la boîte MedScribe du médecin (étape 16.5c), créé uniquement par app/courriels.py après ses
-    contrôles. Tout ce qui vient de l'expéditeur est chiffré ; jamais de HTML (texte seul). `patient_id` : rattaché
-    seulement si l'expéditeur est vérifié ET son adresse est celle d'UN patient du médecin."""
+    """E-mail received in the doctor's MedScribe mailbox (step 16.5c), created only by app/courriels.py after its checks.
+    Everything that comes from the sender is encrypted; never HTML (text only). `patient_id`: attached only if the
+    sender is verified AND their address is that of ONE of the doctor's patients."""
 
     __tablename__ = "courriels"
     __table_args__ = (UniqueConstraint("doctor_id", "empreinte_message", name="uq_courriels_doctor_message"),)
@@ -430,14 +430,14 @@ class Courriel(Base):
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
     sens: Mapped[str] = mapped_column(String(10), default="recu", server_default="recu")  # « recu » | « envoye »
-    # SHA-256 de l'identifiant du message : la même notification renvoyée par le fournisseur n'est gardée qu'une fois.
+    # SHA-256 of the message id: the same notification sent again by the provider is kept only once.
     empreinte_message: Mapped[str] = mapped_column(String(64))
     expediteur: Mapped[str] = mapped_column(EncryptedText)  # adresse « De : », en minuscules
-    # Empreinte HMAC de l'expéditeur (comme celle des patients, app/crypto.py) : limites par expéditeur sans déchiffrer.
+    # HMAC fingerprint of the sender (like that of patients, app/crypto.py): limits per sender without decrypting.
     expediteur_empreinte: Mapped[str | None] = mapped_column(String(64), index=True)
     expediteur_nom: Mapped[str | None] = mapped_column(EncryptedText)
     repondre_a: Mapped[str | None] = mapped_column(EncryptedText)
-    expediteur_verifie: Mapped[bool] = mapped_column(default=False)  # DMARC (ou DKIM sans politique DMARC) réussi
+    expediteur_verifie: Mapped[bool] = mapped_column(default=False)  # DMARC (or DKIM without a DMARC policy) passed
     indesirable: Mapped[bool] = mapped_column(default=False, server_default=false())  # pourriel, DMARC « quarantine »
     sujet: Mapped[str] = mapped_column(EncryptedText)
     texte: Mapped[str] = mapped_column(EncryptedText)
@@ -445,12 +445,12 @@ class Courriel(Base):
     recu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     lu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
-    # Réponse du médecin (16.5d, `courriels.repondre`) : `expediteur` = SON adresse MedScribe, `destinataire` = l'adresse
-    # de l'expéditeur vérifié, `envoi` = « simule » (rien n'est parti ; l'envoi réel vient en 16.5e). Vides pour un reçu.
+    # The doctor's reply (16.5d, `courriels.repondre`): `expediteur` = THEIR MedScribe address, `destinataire` = the address
+    # of the verified sender, `envoi` = "simule" (nothing went out; real sending comes in 16.5e). Empty for a received one.
     destinataire: Mapped[str | None] = mapped_column(EncryptedText)
     envoi: Mapped[str | None] = mapped_column(String(10))
-    # Envoi (16.5e1, `courriels.envoyer`) : « reponse » | « confirmation_rdv » | « rappel_rdv » | « document » ;
-    # identifiant chez le fournisseur ; empreinte HMAC du destinataire (limite par destinataire sans déchiffrer).
+    # Sending (16.5e1, `courriels.envoyer`): "reponse" | "confirmation_rdv" | "rappel_rdv" | "document"; id at the provider;
+    # HMAC fingerprint of the recipient (limit per recipient without decrypting).
     genre: Mapped[str | None] = mapped_column(String(20))
     reference: Mapped[str | None] = mapped_column(String(200))
     destinataire_empreinte: Mapped[str | None] = mapped_column(String(64), index=True)
@@ -469,27 +469,27 @@ def _empreinte_expediteur(mapper, connection, courriel: Courriel) -> None:
 
 
 class PieceJointeCourriel(Base):
-    """Pièce jointe gardée d'un e-mail reçu (16.5c) : PDF entier, ou image JPEG / PNG réenregistrée sans métadonnées.
-    Contenu et nom chiffrés. Entre dans le dossier seulement par les « documents reçus » (relecture du médecin, 16.5d)."""
+    """Attachment kept from a received e-mail (16.5c): a whole PDF, or a JPEG / PNG image re-saved without metadata.
+    Content and name encrypted. It enters the record only through the "received documents" (the doctor's review, 16.5d)."""
 
     __tablename__ = "pieces_jointes_courriel"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     courriel_id: Mapped[int] = mapped_column(ForeignKey("courriels.id", ondelete="CASCADE"), index=True)
     nom: Mapped[str] = mapped_column(EncryptedText)
-    type_mime: Mapped[str] = mapped_column(String(60))  # établi d'après le contenu, jamais d'après l'expéditeur
+    type_mime: Mapped[str] = mapped_column(String(60))  # established from the content, never from the sender
     taille: Mapped[int]
     contenu: Mapped[bytes] = mapped_column(EncryptedBytes, deferred=True)
-    # « Documents reçus » du patient où ce PDF a été versé (16.5d) ; document effacé avant validation → de nouveau libre.
+    # The patient's "Received documents" where this PDF was filed (16.5d); document erased before validation → free again.
     fichier_id: Mapped[int | None] = mapped_column(ForeignKey("fichiers.id", ondelete="SET NULL"))
 
     courriel: Mapped[Courriel] = relationship(back_populates="pieces")
 
 
 class LienDocument(Base):
-    """Lien sécurisé vers le PDF d'une consultation validée, envoyé au patient par e-mail (étape 16.5e3, app/liens.py).
-    Seule l'empreinte SHA-256 du jeton est gardée : une copie de la base ne permet pas d'ouvrir les liens. Le PDF est
-    refait à chaque ouverture (jamais stocké) ; le patient tape son ת״ז, `essais_rates` faux au plus puis bloqué."""
+    """Secure link to the PDF of a validated consultation, sent to the patient by e-mail (step 16.5e3, app/liens.py).
+    Only the SHA-256 fingerprint of the token is kept: a copy of the database cannot open the links. The PDF is rebuilt at
+    each opening (never stored); the patient types their Israeli ID, `essais_rates` wrong ones at most, then blocked."""
 
     __tablename__ = "liens_documents"
 
@@ -514,10 +514,9 @@ class LienDocument(Base):
 
 
 class PageRendezVous(Base):
-    """Page publique de prise de rendez-vous d'un médecin (étape 16.7, app/prise_rdv.py), une par médecin, éteinte par
-    défaut. `lien` : tiré au hasard (jamais le nom du médecin), remplaçable ; il se montre au médecin pour être partagé,
-    ce n'est pas un secret qui ouvre des données. `horaires` : {"lundi": [["08:00", "13:00"], ...], ...}, heure du
-    cabinet. Rien de médical."""
+    """A doctor's public booking page (step 16.7, app/prise_rdv.py), one per doctor, off by default. `lien`: random (never
+    the doctor's name), replaceable; it is shown to the doctor to be shared, it is not a secret that opens data.
+    `horaires`: {"lundi": [["08:00", "13:00"], ...], ...}, practice time. Nothing medical."""
 
     __tablename__ = "pages_rendez_vous"
 
@@ -534,9 +533,9 @@ class PageRendezVous(Base):
 
 
 class DemandeRendezVous(Base):
-    """Demande faite sur la page publique (16.7c, app/prise_rdv.py) : le créneau est TENU jusqu'à `expire_le` pendant
-    que le patient tape le code reçu. Coordonnées chiffrées ; empreinte HMAC du téléphone (limites sans déchiffrer,
-    comme les e-mails : rotation des clés comprise) ; seulement l'empreinte du jeton de la demande et celle du code."""
+    """Request made on the public page (16.7c, app/prise_rdv.py): the slot is HELD until `expire_le` while the patient
+    types the code received. Contact details encrypted; HMAC fingerprint of the phone (limits without decrypting, like
+    e-mails: key rotation included); only the fingerprint of the request's token and that of the code."""
 
     __tablename__ = "demandes_rdv"
 
@@ -551,7 +550,7 @@ class DemandeRendezVous(Base):
     telephone: Mapped[str] = mapped_column(EncryptedText)
     telephone_empreinte: Mapped[str] = mapped_column(String(64), index=True)
     email: Mapped[str | None] = mapped_column(EncryptedText)
-    canal: Mapped[str] = mapped_column(String(6))  # « sms » | « email » : par où sont partis le code et la confirmation
+    canal: Mapped[str] = mapped_column(String(6))  # "sms" | "email": the way the code and the confirmation went out
     langue: Mapped[str] = mapped_column(String(5))
     essais: Mapped[int] = mapped_column(default=0, server_default="0")
     expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -561,11 +560,11 @@ class DemandeRendezVous(Base):
 
 
 class AccesPatient(Base):
-    """Accès d'UN patient à son espace (étape 17.9, app/espace_patient.py), ouvert par son médecin. `lien` : l'adresse
-    `/patient/<lien>`, tirée au hasard, une par patient, remplaçable : ce n'est pas un secret qui ouvre des données (il
-    faut encore le ת״ז et un code reçu sur le téléphone ou l'e-mail du dossier). Le code n'est gardé qu'en empreinte
-    HMAC, 10 minutes, `code_essais` faux au plus. `session_version` : l'incrémenter coupe toutes les sessions du patient.
-    Statut : jamais invité (pas de ligne) | invité (jamais connecté) | actif | bloqué (trop d'échecs) | révoqué."""
+    """Access of ONE patient to their space (step 17.9, app/espace_patient.py), opened by their doctor. `lien`: the
+    `/patient/<lien>` address, random, one per patient, replaceable: it is not a secret that opens data (the Israeli ID
+    and a code received on the record's phone or e-mail are still needed). The code is kept only as an HMAC fingerprint,
+    10 minutes, `code_essais` wrong ones at most. `session_version`: incrementing it cuts all of the patient's sessions.
+    Status: never invited (no row) | invited (never logged in) | active | blocked (too many failures) | revoked."""
 
     __tablename__ = "acces_patient"
 
@@ -585,16 +584,16 @@ class AccesPatient(Base):
     code_canal: Mapped[str | None] = mapped_column(String(6))
     code_expire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     code_essais: Mapped[int] = mapped_column(default=0, server_default="0")
-    echecs: Mapped[int] = mapped_column(default=0, server_default="0")  # depuis la dernière connexion réussie
-    codes_debut: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # fenêtre de la limite de codes
+    echecs: Mapped[int] = mapped_column(default=0, server_default="0")  # since the last successful login
+    codes_debut: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # window of the code limit
     codes_nb: Mapped[int] = mapped_column(default=0, server_default="0")
 
     patient: Mapped[Patient] = relationship(back_populates="acces")
 
 
 class DemandePatient(Base):
-    """Demande faite par le patient depuis son espace (17.9b) : « modifier » une information, poser une question. Il ne
-    change rien lui-même : le médecin lit, agit, puis marque « traitée ». Texte chiffré ; effacée avec le patient."""
+    """Request made by the patient from their space (17.9b): "change" a piece of information, ask a question. They change
+    nothing themselves: the doctor reads, acts, then marks it "handled". Text encrypted; erased with the patient."""
 
     __tablename__ = "demandes_patient"
 
@@ -602,7 +601,7 @@ class DemandePatient(Base):
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
     genre: Mapped[str] = mapped_column(String(12))  # « modification » | « question » | « autre »
-    section: Mapped[str | None] = mapped_column(String(20))  # l'endroit de l'espace concerné (liste fermée)
+    section: Mapped[str | None] = mapped_column(String(20))  # the place in the space concerned (closed list)
     texte: Mapped[str] = mapped_column(EncryptedText)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     lu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -610,8 +609,8 @@ class DemandePatient(Base):
 
 
 class EchangePatient(Base):
-    """Une question du patient à son Jarvis et la réponse (17.9c). Gardés chiffrés ET visibles du médecin : il peut voir ce
-    que l'IA a expliqué à son patient. Effacés avec le patient."""
+    """A patient's question to their Jarvis and the answer (17.9c). Kept encrypted AND visible to the doctor: they can see
+    what the AI explained to their patient. Erased with the patient."""
 
     __tablename__ = "echanges_patient"
 
@@ -626,7 +625,7 @@ class EchangePatient(Base):
 
 
 class AuditLog(Base):
-    """Qui a fait quoi, quand. Ne contient JAMAIS de contenu médical."""
+    """Who did what, when. NEVER contains medical content."""
 
     __tablename__ = "audit_logs"
 
@@ -636,5 +635,5 @@ class AuditLog(Base):
     entity: Mapped[str] = mapped_column(String(30))
     entity_id: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Étape 14.4a : empreinte de scellé (chaîne HMAC, voir app/audit.py) ; vide tant que la ligne n'est pas scellée.
+    # Step 14.4a: seal fingerprint (HMAC chain, see app/audit.py); empty as long as the line is not sealed.
     empreinte: Mapped[str | None] = mapped_column(String(64))

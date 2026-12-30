@@ -1,6 +1,6 @@
-"""Remplissage d'une consultation avec le résultat de l'IA : commun à la route texte et au worker audio.
+"""Filling a consultation with the AI's result: shared by the text route and the audio worker.
 
-Un seul endroit, pour que les deux chemins produisent exactement le même brouillon et les mêmes alertes.
+One single place, so that both paths produce exactly the same draft and the same warnings.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -16,19 +16,19 @@ MODEL_MAX_LEN = 60  # taille de la colonne consultations.model
 
 
 def expirer_si_bloquee(c: Consultation) -> bool:
-    """Analyse audio « en cours » depuis trop longtemps (worker arrêté, tâche perdue) : on la passe en erreur pour que
-    le médecin ne l'attende pas indéfiniment. Une analyse récente n'est jamais touchée : le worker, processus séparé,
-    la traite peut-être encore. Renvoie True si la consultation vient d'expirer (le commit est fait par l'appelant)."""
+    """An audio analysis "in progress" for too long (worker stopped, task lost): it is marked as failed so that the doctor
+    does not wait for it forever. A recent analysis is never touched: the worker, a separate process, may still be
+    working on it. Returns True if the consultation has just expired (the caller commits)."""
     if c.status != "processing":
         return False
-    # Écoute en direct (13.1b) : le délai court depuis le dernier paquet reçu, pas depuis le début de la consultation.
+    # Live listening (13.1b): the delay runs from the last chunk received, not from the start of the consultation.
     depuis = c.flux.mis_a_jour if c.flux is not None else c.created_at
     depuis = en_utc(depuis)
     if datetime.now(UTC) - depuis < timedelta(minutes=get_settings().audio_processing_timeout_minutes):
         return False
     c.status = "error"
-    # Écoute en direct (13.1c) : rien n'est effacé ; coupure jamais reprise → reprendre ou terminer ; rédaction
-    # perdue (worker arrêté) → la relancer. Jamais « supprimez et recommencez ».
+    # Live listening (13.1c): nothing is erased; a cut never resumed → resume or finish; writing lost (worker stopped) →
+    # start it again. Never "delete and start over".
     cle = ("serveur.analyse_expiree" if c.flux is None
            else "serveur.direct_relancer" if c.flux.termine else "serveur.direct_interrompu")
     c.warnings = [t(cle)]
@@ -36,9 +36,9 @@ def expirer_si_bloquee(c: Consultation) -> bool:
 
 
 def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None, langue: str = "fr") -> None:
-    """Copie le résultat de l'IA dans la consultation (brouillon à relire) et calcule les alertes affichées en marge,
-    dans la langue du médecin (`langue`, étape 11.9) : elles sont enregistrées telles quelles avec la consultation.
-    Médicaments vérifiés dans le registre israélien (étapes 12.10 et 13.5a)."""
+    """Copies the AI's result into the consultation (a draft to review) and computes the warnings shown in the margin, in
+    the doctor's language (`langue`, step 11.9): they are stored as they are with the consultation. Drugs checked
+    against the Israeli registry (steps 12.10 and 13.5a)."""
     c.transcription = ex.transcription
     c.compte_rendu = ex.compte_rendu.model_dump()
     c.ordonnance = ex.ordonnance.model_dump()
@@ -47,7 +47,7 @@ def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None, lang
     jeton = langue_courante.set(langue)
     try:
         warnings = llm.check_grounding(ex)
-        # Audit pharmacologique : la prescription comparée au dossier (allergies, antécédents, traitements de fond).
+        # Pharmacological check: the prescription compared with the record (allergies, history, long-term treatments).
         alerte = llm.pharmaco.audit_pharmacologique(c.ordonnance, dossier or "", langue)
     finally:
         langue_courante.reset(jeton)

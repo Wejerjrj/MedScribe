@@ -1,6 +1,6 @@
-"""Données 100 % synthétiques pour la démo publique (`DEMO_MODE`). Aucun vrai patient.
+"""100% synthetic data for the public demo (`DEMO_MODE`). No real patient.
 
-Étape 13.3 (produit vendu en Israël seulement) : un cabinet israélien, en hébreu, comme celui que crée l'inscription.
+Step 13.3 (product designed for Israel only): an Israeli practice, in Hebrew, like the one sign-up creates.
 """
 
 from sqlalchemy import select

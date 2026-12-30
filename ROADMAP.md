@@ -15,8 +15,8 @@ starts by reading it (with `CLAUDE.md` for the working method). Finished steps a
 - **Not done, and said so in the README**: no real patient ever; no full lawyer review (a lawyer was consulted on
   recording consent only), penetration test or real providers (SMS, e-mail, hosting); the GPU pass (phase 15); never
   used by a real doctor for a full day.
-- **Now: phase 23**, the whole project in English. **Next step: 23.3a (data-layer names in English), 🤖 Opus**, one session per
-  step.
+- **Phase 23 done (30/12)**: docs, comments, docstrings and messages in English; identifiers and prompts stay French
+  (owner's decision, 23.3 / 23.4). No step in progress: the next request comes from the owner.
 - **Waiting on the owner**: read the night's choices (🌙 below); a backup copy of `ENCRYPTION_KEY` (14.3f); the old
   history backup in `_personal/backup/` (keep it, or delete it once you are sure).
 
@@ -53,6 +53,8 @@ a product feature), drug names and data files (`app/data/`), Hebrew content of t
   log / CLI / error texts, config-file comments, eval check messages and report templates → English; the kept reports
   of `evals/*.md` translated (numbers untouched); demo launchers renamed `Start demo.bat` / `Reset demo.bat`. Left in
   French on purpose: everything that reaches Claude (23.4), the French UI dictionary, French dialogue of the scenarios.
+- **23.3 not done: owner's decision (30/12/2026)**, "stop here": identifiers stay French (several days of renaming,
+  some names reach Claude, risk of breaking a working project); the README says so. Plan kept below for reference.
 - [ ] **23.3a** Identifiers of the data layer: models, columns and tables → English names, with a hand-written Alembic
   migration (rename only, tested up/down on a throwaway database, then applied to the local database and `demo.db`
   rebuilt). Never lose data: backup of `medscribe.db` first. 🤖 Opus
@@ -64,12 +66,13 @@ a product feature), drug names and data files (`app/data/`), Hebrew content of t
   flags), README and CLAUDE.md commands updated. 🤖 Sonnet
 - [ ] **23.4** ✋ **Prompts sent to Claude** (report, Jarvis, notes, documents, Zikaron) are in French and tuned by
   paid evaluations: translating them changes the AI's behaviour, so it needs a re-measure (cost announced first, the
-  owner decides). Until then they stay as they are and the README says why.
-- [ ] **23.5** `docs/CARTE_PROJET.md` → English (`docs/PROJECT_MAP.md`) with the new names; `CLAUDE.md` language
+  owner decides). Until then they stay as they are and the README says why (done 30/12).
+- [x] **23.5** `docs/CARTE_PROJET.md` → English (`docs/PROJECT_MAP.md`) with the new names; `CLAUDE.md` language
   rule rewritten ("everything in English"); final check: a search for French words, full suite, CI green, demo
   started from a fresh clone, 2–3 screenshots. 🤖 Sonnet
   Done ahead on 30/12: `docs/PROJECT_MAP.md` (English, current names), CLAUDE.md and README language notes (comments
-  and docs English, identifiers still French, prompts French on purpose). Left: the final check after 23.3.
+  and docs English, identifiers still French, prompts French on purpose). Final check: French-word search (only
+  prompts, product UI text, scenario dialogue and quoted examples left), full suite 3,238 green + step tests, CI.
 
 ## Phase 22 — public portfolio (owner's request, 29/12/2026)
 His words: "I want this project to be public ... I know the project is not finished, but it is not a problem to tell

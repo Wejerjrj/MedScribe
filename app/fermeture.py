@@ -80,7 +80,7 @@ def main(args: list[str]) -> int:
             return 0
         fermes = list(db.scalars(select(Doctor).where(Doctor.fermeture_demandee_le.is_not(None))))
         for d in fermes:
-            echu = "DÉLAI PASSÉ" if fin_du_delai(d) <= datetime.now(UTC) else "dans le délai"
+            echu = "PERIOD OVER" if fin_du_delai(d) <= datetime.now(UTC) else "within the period"
             print(f"{d.email}: closed on {en_utc(d.fermeture_demandee_le):%d/%m/%Y}, can be erased from "
                   f"{fin_du_delai(d):%d/%m/%Y} ({echu})")
         print(f"{len(fermes)} account(s) closed. Nothing is erased automatically (waiting for the lawyer's opinion).")

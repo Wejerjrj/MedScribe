@@ -15,7 +15,7 @@ starts by reading it (with `CLAUDE.md` for the working method). Finished steps a
 - **Not done, and said so in the README**: no real patient ever; no full lawyer review (a lawyer was consulted on
   recording consent only), penetration test or real providers (SMS, e-mail, hosting); the GPU pass (phase 15); never
   used by a real doctor for a full day.
-- **Now: phase 23**, the whole project in English. **Next step: 23.2 (comments and messages in English), 🤖 Sonnet**, one session per
+- **Now: phase 23**, the whole project in English. **Next step: 23.3a (data-layer names in English), 🤖 Opus**, one session per
   step.
 - **Waiting on the owner**: read the night's choices (🌙 below); a backup copy of `ENCRYPTION_KEY` (14.3f); the old
   history backup in `_personal/backup/` (keep it, or delete it once you are sure).
@@ -49,9 +49,10 @@ a product feature), drug names and data files (`app/data/`), Hebrew content of t
   version or "compliant" claim. 🤖 Opus
 - [x] **23.1c** `ROADMAP_archive.md` (30/12): the 460 KB French archive replaced by an English one (~300 steps, one
   line each, by phase); the French original stays in the git history (`git show 2143cf6:ROADMAP_archive.md`). 🤖 Sonnet
-- [ ] **23.2** Comments, docstrings, log and error messages, CLI help, report generators of `evals/` → English,
-  module by module (`app/`, `tools/`, `evals/`, `tests/`); the eval reports in `evals/*.md` regenerated or translated.
-  🤖 Sonnet (Opus for `app/llm/`, `app/security.py`, `app/crypto.py`)
+- [x] **23.2** (30/12) Comments and docstrings of `app/`, `tools/`, `evals/`, `migrations/`, `tests/` and the front end,
+  log / CLI / error texts, config-file comments, eval check messages and report templates → English; the kept reports
+  of `evals/*.md` translated (numbers untouched); demo launchers renamed `Start demo.bat` / `Reset demo.bat`. Left in
+  French on purpose: everything that reaches Claude (23.4), the French UI dictionary, French dialogue of the scenarios.
 - [ ] **23.3a** Identifiers of the data layer: models, columns and tables → English names, with a hand-written Alembic
   migration (rename only, tested up/down on a throwaway database, then applied to the local database and `demo.db`
   rebuilt). Never lose data: backup of `medscribe.db` first. 🤖 Opus

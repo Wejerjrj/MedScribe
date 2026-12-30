@@ -9,25 +9,25 @@ sqlalchemy==2.0.54
 alembic==1.20.0
 pydantic==2.14.1
 pydantic-settings==2.15.0
-tzdata==2026.5  # fuseau Asia/Jerusalem (agenda, date des PDF), absent des images Docker « slim »
+tzdata==2026.5  # Asia/Jerusalem time zone (calendar, PDF dates), missing from the "slim" Docker images
 python-multipart==0.0.32
-httpx==0.28.1  # app/ses.py (Amazon SES), app/push.py (notifications) : absent de l'image Docker avant le 28/10 (vu au 1er essai réel)
-requests==2.34.2  # importé par faster-whisper 1.0.3 (utils) : absent de l'image Docker avant le 28/10
+httpx==0.28.1  # app/ses.py (Amazon SES), app/push.py (notifications): missing from the Docker image before 28/10 (seen at the first real try)
+requests==2.34.2  # imported by faster-whisper 1.0.3 (utils): missing from the Docker image before 28/10
 
-# Sécurité & PDF
+# Security & PDF
 PyJWT==2.15.1
 pyotp==2.10.0
 qrcode==8.2
 cryptography==50.0.2
 reportlab==4.5.1
-pillow==13.0.0  # photo du médecin (app/photos.py) ; déjà requise par reportlab ; 13.0 : 8 failles de la 12.3 corrigées (14.3a)
-phonenumbers==9.0.41  # numéros de téléphone par pays (app/telephones.py)
-python-bidi==0.6.11  # PDF en hébreu et en arabe : ordre d'affichage de droite à gauche (app/pdf.py)
-arabic-reshaper==3.0.1  # PDF en arabe : lettres reliées entre elles (app/pdf.py)
-pypdf==7.4.2  # 7.4.2 (30/12/2026) : 15 failles de la 6.20.1 corrigées (PDF reçus de l'extérieur) ; documents reçus : texte du PDF, pour vérifier chaque valeur lue par l'IA (app/documents.py)
+pillow==13.0.0  # doctor's photo (app/photos.py); already required by reportlab; 13.0: 8 vulnerabilities of 12.3 fixed (14.3a)
+phonenumbers==9.0.41  # phone numbers by country (app/telephones.py)
+python-bidi==0.6.11  # PDF in Hebrew and Arabic: right-to-left display order (app/pdf.py)
+arabic-reshaper==3.0.1  # PDF in Arabic: letters joined together (app/pdf.py)
+pypdf==7.4.2  # 7.4.2 (30/12/2026): 15 vulnerabilities of 6.20.1 fixed (PDFs received from outside); received documents: PDF text, to check every value the AI reads (app/documents.py)
 psycopg[binary]==3.3.6
 
-# Tâches asynchrones (File d'attente & Limiteur de débit)
+# Background tasks (queue & rate limiter)
 celery==5.6.3
 redis==5.3.1
 

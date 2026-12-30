@@ -107,7 +107,7 @@ def _certificat(url: str) -> x509.Certificate:
     if url in _certificats:
         return _certificats[url]
     if not _adresse_sns(url, CHEMIN_CERTIFICAT):
-        raise SnsInvalide("adresse du certificat")
+        raise SnsInvalide("certificate address")
     try:
         with _client() as client:
             r = client.get(url)
@@ -117,9 +117,9 @@ def _certificat(url: str) -> x509.Certificate:
     except httpx.HTTPError:
         raise SnsInvalide("certificat injoignable") from None
     except ValueError:
-        raise SnsInvalide("certificat illisible") from None
+        raise SnsInvalide("unreadable certificate") from None
     if cert.not_valid_after_utc < datetime.now(UTC) or cert.not_valid_before_utc > datetime.now(UTC):
-        raise SnsInvalide("certificat hors validité")
+        raise SnsInvalide("certificate outside its validity period")
     if not isinstance(cert.public_key(), rsa.RSAPublicKey):
         raise SnsInvalide("certificat pas RSA")
     if len(_certificats) >= 8:
@@ -146,7 +146,7 @@ def verifier_sns(message: dict) -> None:
         signature = base64.b64decode(message.get("Signature") or "", validate=True)
         url_certificat = message.get("SigningCertURL")
         if not isinstance(url_certificat, str):
-            raise SnsInvalide("adresse du certificat")
+            raise SnsInvalide("certificate address")
         _certificat(url_certificat).public_key().verify(signature, "".join(morceaux).encode(), padding.PKCS1v15(),
                                                         algorithme())
     except (binascii.Error, InvalidSignature):
@@ -165,14 +165,14 @@ def confirmer_abonnement(message: dict) -> None:
     """After `verifier_sns`: confirms the subscription of our entry point to our topic (AWS asks for it once)."""
     url = message.get("SubscribeURL")
     if not isinstance(url, str) or not _adresse_sns(url):
-        raise SnsInvalide("adresse de confirmation")
+        raise SnsInvalide("confirmation address")
     try:
         with _client() as client:
             r = client.get(url)
     except httpx.HTTPError:
         raise AwsIndisponible("confirmation injoignable") from None
     if r.status_code != 200:
-        raise AwsIndisponible(f"confirmation refusée (HTTP {r.status_code})")
+        raise AwsIndisponible(f"confirmation refused (HTTP {r.status_code})")
 
 
 # ---------- SES notification: where the e-mail is ----------
@@ -242,7 +242,7 @@ def lire_objet(cle: str) -> bytes:
             if r.status_code in (403, 404):  # without the right to list, S3 answers 403 for a missing object
                 raise ObjetAbsent
             if r.status_code != 200:
-                raise AwsIndisponible(f"S3 a refusé la lecture (HTTP {r.status_code})")
+                raise AwsIndisponible(f"S3 refused the read (HTTP {r.status_code})")
             if int(r.headers.get("content-length") or 0) > limite:
                 raise ObjetTropGros
             for morceau in r.iter_bytes():

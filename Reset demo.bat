@@ -1,5 +1,5 @@
 @echo off
-rem Repart d'une démo neuve (efface demo.db, jamais la vraie base medscribe.db), puis la lance.
+rem Starts again from a fresh demo (erases demo.db, never the real database medscribe.db), then launches it.
 cd /d "%~dp0"
 chcp 65001 >nul
 set PYTHONIOENCODING=utf-8

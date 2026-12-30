@@ -6,7 +6,7 @@ Legend: ✅ tried by an automated browser on the real demo site · 🧪 covered 
 service) · 👤 needs real hardware or accounts (real microphone, real phone, real e-mail / SMS) · ✋ waits for a
 decision or a purchase that a real launch would need.
 
-**Start the demo**: `python -m tools.demo --riche --langue en` (Windows: double-click `Lancer la démo.bat`), then open
+**Start the demo**: `python -m tools.demo --riche --langue en` (Windows: double-click `Start demo.bat`), then open
 http://localhost:8001. The login is shown on the login page: `demo@medscribe.dev` / `demo-medscribe`. It is an
 Israeli practice (63 fictional patients, ~250 consultations, a full calendar) with a **simulated** AI: nothing is
 paid, nothing leaves the machine. `python -m tools.demo --reset` starts over. Without `--langue en` the interface

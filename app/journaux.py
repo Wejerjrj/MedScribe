@@ -30,10 +30,10 @@ def trace_sans_message(exc: BaseException) -> str:
     parties = []
     for exc in reversed(chaine):
         if parties:
-            parties.append("\nL'exception ci-dessus a provoqué la suivante :\n\n")
+            parties.append("\nThe above exception was the direct cause of the following exception:\n\n")
         parties.append("Traceback (most recent call last):\n")
         parties.extend(traceback.format_list(traceback.extract_tb(exc.__traceback__)))
-        parties.append(f"{type(exc).__module__}.{_nom(exc)} (message masqué)\n")
+        parties.append(f"{type(exc).__module__}.{_nom(exc)} (message hidden)\n")
     return "".join(parties).rstrip("\n")
 
 
@@ -81,7 +81,7 @@ def proteger() -> None:
         try:
             _nettoyer(record)
         except Exception:  # when in doubt, nothing of the content: the line keeps only its origin
-            record.msg, record.args, record.exc_info, record.exc_text = "(ligne du journal masquée)", (), None, None
+            record.msg, record.args, record.exc_info, record.exc_text = "(log line hidden)", (), None, None
         return record
 
     logging.setLogRecordFactory(fabrique_protegee)

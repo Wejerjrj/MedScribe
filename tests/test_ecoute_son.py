@@ -218,7 +218,7 @@ def test_sound_report_in_plain_french():
     ecoute = {"id": "mini", "transcription": ev.transcription(MINI), "secondes_whisper": [3.0], "duree_s": 90.0,
               "alertes": [], "tours": []}
     md = ev.rapport_son([{**ecoute, "mesures": ev.mesurer_son(MINI, ecoute)}])
-    assert "mini" in md and "mots mal entendus" in md.lower() and "0 %" in md
+    assert "mini" in md and "misheard words" in md.lower() and "0 %" in md
     assert "Revenez dans une semaine" in md  # the whole transcript, to reread
 
 
@@ -228,9 +228,9 @@ def test_numbers_heard_by_whisper_are_not_numbers_invented_by_the_ai():
     """The note copies a number Whisper misheard: it is not the AI that invents it (Whisper measurement)."""
     res = {"notes": [point("symptome", "Fièvre à 35 depuis 3 jours", "fièvre à 35 depuis 3 jours")], "lu": 10,
            "compte_rendu": None, "juge": None, "erreurs": [], "alertes": []}
-    assert any("jamais dit (35)" in x for x in ev.verifier(MINI, res))
+    assert any("never said (35)" in x for x in ev.verifier(MINI, res))
     entendu = ev.transcription(MINI).replace("38.5", "35")
-    assert not any("jamais dit" in x for x in ev.verifier(MINI, {**res, "transcription": entendu}))
+    assert not any("never said" in x for x in ev.verifier(MINI, {**res, "transcription": entendu}))
 
 
 def test_eval_with_real_sound_reads_what_whisper_wrote_and_the_judge_gets_both(claude):
@@ -281,11 +281,11 @@ def test_whisper_model_is_chosen_for_the_run_then_restored(monkeypatch):
         assert choix == (avant, avant_hebreu)
     assert ev.fichier_son("ivrit-ai/whisper-large-v3-turbo-ct2").name == "ecoute_son_ivrit-ai-whisper-large-v3-turbo-ct2.json"
     # 13.1f1e1: the language recognised passage by passage is part of the name (earlier listenings are not overwritten).
-    assert ev.etiquette_son("small") == "small + langue faster-whisper-base"
-    assert ev.fichier_son(ev.etiquette_son("small")).name == "ecoute_son_small-langue-faster-whisper-base.json"
+    assert ev.etiquette_son("small") == "small + language faster-whisper-base"
+    assert ev.fichier_son(ev.etiquette_son("small")).name == "ecoute_son_small-language-faster-whisper-base.json"
     # 13.1f1e2: the model for Hebrew passages too.
     assert (ev.etiquette_son("deepdml/faster-whisper-large-v3-turbo-ct2", "ivrit-ai/whisper-large-v3-turbo-ct2")
-            == "deepdml/faster-whisper-large-v3-turbo-ct2 + hébreu ivrit-ai/whisper-large-v3-turbo-ct2 + langue "
+            == "deepdml/faster-whisper-large-v3-turbo-ct2 + Hebrew ivrit-ai/whisper-large-v3-turbo-ct2 + language "
                "faster-whisper-base")
 
 
@@ -327,7 +327,7 @@ def test_drugs_of_whisper_vocabulary_are_counted_well_written_or_never_said():
     assert m["medicaments_en_trop"] == ["norvasc"]
     ecoute = {"id": "mini", "transcription": entendu, "secondes_whisper": [1.0], "duree_s": 60.0, "alertes": [],
               "tours": []}
-    assert "Médicaments de la liste : 0/1 bien écrits ; écrits sans avoir été dits : norvasc" in ev.rapport_son(
+    assert "Listed drugs: 0/1 spelled right; written without being said: norvasc" in ev.rapport_son(
         [{**ecoute, "mesures": m}])
     md = ev.comparer([{"whisper": "turbo", "ecoutes": [ecoute]}], [MINI])
     assert "0/1 · 1" in next(x for x in md.splitlines() if x.startswith("| turbo"))
@@ -343,6 +343,6 @@ def test_delay_behind_live_accumulates_only_when_whisper_is_slower_than_the_pack
     assert m["retard_max_s"] == 43 and m["retard_fin_s"] == 33
     ecoute = {"id": "mini", "transcription": ev.transcription(MINI), "secondes_whisper": [20.0, 43.0, 20.0],
               "duree_s": 90.0, "alertes": [], "tours": []}
-    assert "Retard sur le direct : au plus 43 s, à la fin 33 s" in ev.rapport_son([{**ecoute, "mesures": m}])
+    assert "Delay behind live: at most 43 s, at the end 33 s" in ev.rapport_son([{**ecoute, "mesures": m}])
     md = ev.comparer([{"whisper": "turbo", "ecoutes": [ecoute]}], [MINI])
     assert "43 s · 33 s" in next(x for x in md.splitlines() if x.startswith("| turbo"))

@@ -71,7 +71,7 @@ def lire_pdf(contenu: bytes) -> tuple[str, int, bytes]:
     except (PdfProtege, PdfIllisible):
         raise
     except Exception as e:  # pypdf raises very different errors on a damaged or crafted file
-        log.warning("PDF illisible : %s", type(e).__name__)
+        log.warning("Unreadable PDF: %s", type(e).__name__)
         raise PdfIllisible from e
     return texte, pages, pour_ia
 

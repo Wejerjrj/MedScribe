@@ -67,7 +67,7 @@ def main() -> None:
         log.error("Downloading the Whisper models failed (%s: %s). Check the Internet connection "
                   "(huggingface.co) and the disk space, then start again.", type(e).__name__, e)
         sys.exit(1)
-    log.info("Whisper models ready: %s", ", ".join(chemins) or "aucun (IA simulée)")
+    log.info("Whisper models ready: %s", ", ".join(chemins) or "none (simulated AI)")
 
 
 if __name__ == "__main__":

@@ -256,7 +256,7 @@ def test_launcher_never_touches_the_real_base_or_the_real_ai():
     assert env["DATABASE_URL"].endswith("/demo.db") and "medscribe.db" not in env["DATABASE_URL"]
     assert env["LLM_BACKEND"] == "stub" and env["ANTHROPIC_API_KEY"] == "" and env["DEMO_MODE"] == "true"
     assert env["AUDIO_TRAITEMENT_LOCAL"] == "true" and demo.PORT == 8001
-    for nom in ("Lancer la démo.bat", "Remettre la démo à zéro.bat"):
+    for nom in ("Start demo.bat", "Reset demo.bat"):
         contenu = (RACINE / nom).read_text(encoding="utf-8")
         assert "tools.demo" in contenu and ".venv" in contenu
 

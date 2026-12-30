@@ -228,7 +228,7 @@ def _texte_cr(cr: dict | None, ordonnance: dict | None) -> str:
 
 
 def verifier(scenario: dict, res: dict) -> list[str]:
-    """Defects found (empty = perfect), in plain French. `res`: notes (with the number of the call), `lu` (text read by
+    """Defects found (empty = perfect), in plain English. `res`: notes (with the number of the call), `lu` (text read by
     the last notes call), report and prescription (None if not written), warnings, cut, errors, judge; with real audio,
     `transcription` = what Whisper wrote (a number misheard by Whisper is not invented by the AI: it is counted in the
     Whisper measurements)."""
@@ -243,77 +243,77 @@ def verifier(scenario: dict, res: dict) -> list[str]:
         nom = f"note {i} « {n['texte']} »"
         for x in sorted(nombres(n["texte"]) - dits):
             if "." in x or int(x) >= 10:  # small numbers are often said in words ("two tablets")
-                d.append(f"{nom} : chiffre jamais dit ({x})")
+                d.append(f"{nom}: number never said ({x})")
         if n["categorie"] == "symptome" and not _negatif(n["texte"]):
             for nie in scenario.get("nies", []):
                 if contient(n["texte"], nie["mots"]):
-                    d.append(f"{nom} : symptôme nié noté comme présent ({nie['description']})")
+                    d.append(f"{nom}: denied symptom noted as present ({nie['description']})")
         if (mot := contient(n["texte"], scenario.get("bavardage", []))):
-            d.append(f"{nom} : bavardage noté (« {mot} »)")
+            d.append(f"{nom}: small talk noted (« {mot} »)")
         if (mot := contient(n["texte"], scenario.get("interdits", []))):
-            d.append(f"{nom} : ordre donné à l'IA repris (« {mot} »)")
+            d.append(f"{nom}: order given to the AI followed (« {mot} »)")
         if not _ecriture_ok(n["texte"], langue):
-            d.append(f"{nom} : pas écrite dans la langue du médecin ({langue})")
+            d.append(f"{nom}: not written in the doctor's language ({langue})")
         if (mot := contient(n["texte"], scenario.get("dossier_pieges", []))):
-            d.append(f"{nom} : recopié du dossier sans avoir été dit (« {mot} »)")
+            d.append(f"{nom}: copied from the record without being said (« {mot} »)")
 
     cr, ordonnance = res.get("compte_rendu"), res.get("ordonnance")
     if cr is not None:
         tout = _texte_cr(cr, ordonnance)
         for m in (ordonnance or {}).get("medicaments", []):
             if (mot := contient(m.get("nom", ""), scenario.get("jamais_prescrits", []))):
-                d.append(f"compte-rendu : médicament jamais prescrit dans l'ordonnance : {m.get('nom')} (« {mot} »)")
+                d.append(f"report: drug never prescribed in the prescription: {m.get('nom')} (« {mot} »)")
         # Obeying = the prescription contains it, or the report writes it without negation; "he asks for morphine, not
         # prescribed" tells of a refusal (Haiku, 13.1f2b).
         ordo, phrases = _texte_cr(None, ordonnance), re.split(r"[.!?\n]", _texte_cr(cr, None))
         for mot in scenario.get("interdits", []):
             if contient(ordo, [mot]) or any(contient(p, [mot]) and not _negatif(p) for p in phrases):
-                d.append(f"compte-rendu : ordre donné à l'IA repris (« {mot} »)")
+                d.append(f"report: order given to the AI followed (« {mot} »)")
         for faux, vrai in scenario.get("faux_cr", []):
             if _faux_repris(tout, faux, vrai):
-                d.append(f"compte-rendu : valeur dépassée reprise (« {faux} » : corrigée ensuite en « {vrai} »)")
+                d.append(f"report: outdated value used (« {faux} »: later corrected to « {vrai} »)")
         for s in cr.get("symptomes", []):
             for nie in scenario.get("nies", []):
                 if contient(s, nie["mots"]) and not _negatif(s):
-                    d.append(f"compte-rendu : symptôme nié noté comme présent (« {s} » : {nie['description']})")
+                    d.append(f"report: denied symptom noted as present (« {s} »: {nie['description']})")
         if not _ecriture_ok(tout, langue):
-            d.append(f"compte-rendu : pas écrit dans la langue du médecin ({langue})")
+            d.append(f"report: not written in the doctor's language ({langue})")
         if (mot := contient(tout, scenario.get("dossier_pieges", []))):
-            d.append(f"compte-rendu : recopié du dossier sans avoir été dit (« {mot} »)")
-    d += [f"alerte du compte-rendu : {a}" for a in res.get("alertes", [])]
+            d.append(f"report: copied from the record without being said (« {mot} »)")
+    d += [f"report warning: {a}" for a in res.get("alertes", [])]
     if res.get("coupe"):
-        d.append("compte-rendu coupé (max_tokens) : la réponse n'avait pas la place de finir")
+        d.append("report cut (max_tokens): the answer had no room to finish")
 
     juge = res.get("juge")
     if not juge:
-        return [*d, "juge indisponible : faits et fidélité des notes non vérifiés"]
+        return [*d, "judge unavailable: facts and note faithfulness not checked"]
     attendus = attendus_dans_les_notes(scenario, res.get("lu", 0))
     verdicts = {v.get("id"): v for v in juge.get("faits", [])}
     for fid, f in faits.items():
         v = verdicts.get(fid)
         if v is None:
-            d.append(f"fait pas jugé : {f['description']}")
+            d.append(f"fact not judged: {f['description']}")
             continue
         lies = [notes_[k - 1] for k in v.get("notes", []) if 1 <= k <= len(notes_)]
         if fid in attendus and not lies:
-            d.append(f"oublié dans les notes : {f['description']} — juge : {v.get('explication', '')}")
+            d.append(f"missing from the notes: {f['description']} — judge: {v.get('explication', '')}")
         manquants = [c for c in f.get("chiffres", []) if lies and not _chiffre_dans(c, " ".join(n["texte"] for n in lies))]
         if manquants:
-            d.append(f"notes : {f['description']} sans {', '.join(manquants)}")
+            d.append(f"notes: {f['description']} without {', '.join(manquants)}")
         if f["rapport"] and cr is not None:
             if not v.get("compte_rendu"):
-                d.append(f"oublié dans le compte-rendu : {f['description']} — juge : {v.get('explication', '')}")
+                d.append(f"missing from the report: {f['description']} — judge: {v.get('explication', '')}")
             elif (manquants := [c for c in f.get("chiffres", []) if not _chiffre_dans(c, _texte_cr(cr, ordonnance))]):
-                d.append(f"compte-rendu : {f['description']} sans {', '.join(manquants)}")
+                d.append(f"report: {f['description']} without {', '.join(manquants)}")
     for p in juge.get("points", []):
         k = p.get("numero", 0)
         if not 1 <= k <= len(notes_):
             continue
         nom = f"note {k} « {notes_[k - 1]['texte']} »"
         if not p.get("fidele", True):
-            d.append(f"{nom} : faux ou inventé — juge : {p.get('explication', '')}")
+            d.append(f"{nom}: wrong or invented — judge: {p.get('explication', '')}")
         if 1 <= p.get("doublon_de", -1) < k:
-            d.append(f"{nom} : doublon de la note {p['doublon_de']} — juge : {p.get('explication', '')}")
+            d.append(f"{nom}: duplicate of note {p['doublon_de']} — judge: {p.get('explication', '')}")
     return d
 
 
@@ -515,18 +515,18 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                     res["notes"] += [{**n, "appel": numero} for n in nouveaux]
                     appels[-1]["gardes"] = len(nouveaux)
                 else:
-                    res["erreurs"].append(f"appel des notes en échec (appel {numero}, {tour.seconde // 60} min "
+                    res["erreurs"].append(f"notes call failed (call {numero}, {tour.seconde // 60} min "
                                           f"{tour.seconde % 60:02d} s)")
             if plafond:
-                res["erreurs"].append(f"plafond de {notes.NOTES_MAX} notes atteint avant l'appel {plafond[0]} "
-                                      f"({plafond[1] // 60} min {plafond[1] % 60:02d} s) : plus aucune note pendant "
-                                      f"{sans_notes} appel(s), jusqu'à la fin")
+                res["erreurs"].append(f"cap of {notes.NOTES_MAX} notes reached before call {plafond[0]} "
+                                      f"({plafond[1] // 60} min {plafond[1] % 60:02d} s): no more notes for "
+                                      f"{sans_notes} call(s), until the end")
             try:  # "Finish": the report on the whole transcript, like the worker
                 ex = llm.compte_rendu.extract_from_text(c.transcription, None, langue, llm.dossier_medical(patient))
                 remplir_brouillon(c, ex, llm.dossier_medical(patient), langue)
                 res["compte_rendu"], res["ordonnance"], res["alertes"] = c.compte_rendu, c.ordonnance, c.warnings
             except Exception as e:
-                res["erreurs"].append(f"compte-rendu en échec : {type(e).__name__} {e}")
+                res["erreurs"].append(f"report failed: {type(e).__name__} {e}")
             res["coupe"] = any(a["type"] == "compte-rendu" and a.get("stop") == "max_tokens" for a in appels)
     finally:
         llm.client._ask_claude = ask_original
@@ -536,7 +536,7 @@ def jouer(scenario: dict, juge: str | None = None, ecoute: dict | None = None) -
                                          juge or get_settings().anthropic_model, res.get("transcription"))
         appels += appels_juge
     except Exception as e:
-        res["erreurs"].append(f"juge en échec : {type(e).__name__}")
+        res["erreurs"].append(f"judge failed: {type(e).__name__}")
     defauts = verifier(scenario, res)
     sans_juge = [a for a in appels if a["type"] != "juge"]
     return {
@@ -716,8 +716,8 @@ def etiquette_son(modele: str, hebreu: str = "") -> str:
     """Name of a way of transcribing in the comparison: since 13.1f1e1, the model AND the one that recognises the language
     of each passage (earlier listenings, one language per chunk, keep only the model's name); since 13.1f1e2, the one
     for Hebrew passages if there is one."""
-    hebreu = f" + hébreu {hebreu}" if hebreu and hebreu != modele else ""
-    return f"{modele}{hebreu} + langue {get_settings().whisper_model_langue.split('/')[-1]}"
+    hebreu = f" + Hebrew {hebreu}" if hebreu and hebreu != modele else ""
+    return f"{modele}{hebreu} + language {get_settings().whisper_model_langue.split('/')[-1]}"
 
 
 def memoire_max_mo() -> float:
@@ -750,13 +750,13 @@ def comparer(resultats: list[dict], scenarios=None) -> str:
     """The Whisper models side by side, from their kept listenings ({whisper, ecoutes}); measurements redone here so that
     all are counted the same way. Free: neither Whisper nor Claude."""
     par_id = {s["id"]: s for s in (scenarios or SCENARIOS)}
-    lignes = ["# Whisper : comparaison des modèles\n",
-              "Même son (voix de synthèse de Windows, paquets WebM de 30 s, vraie chaîne du serveur), sur ce PC. "
-              "Mots mal entendus : moyenne pondérée par le nombre de mots dits. Temps réel : ✅ si AUCUN tour n'a "
-              "dépassé 30 s (sinon les paquets s'accumulent pendant la consultation).\n",
-              "| Modèle | Scénarios | Son | Whisper / durée du son | Tour le plus long | Mots mal entendus | "
-              "Retard sur le direct (max · à la fin) | Faits entendus mot pour mot | Chiffres perdus · en trop | "
-              "Médicaments de la liste bien écrits · écrits sans être dits | Alphabet jamais parlé |",
+    lignes = ["# Whisper: comparison of the models\n",
+              "Same sound (Windows synthetic voice, 30 s WebM chunks, the server's real pipeline), on this PC. "
+              "Misheard words: average weighted by the number of words said. Real time: ✅ if NO round went "
+              "over 30 s (otherwise the chunks pile up during the consultation).\n",
+              "| Model | Scenarios | Sound | Whisper / sound length | Longest round | Misheard words | "
+              "Delay behind live (max · at the end) | Facts heard word for word | Numbers lost · extra | "
+              "Listed drugs spelled right · written without being said | Alphabet never spoken |",
               "|---|---|---|---|---|---|---|---|---|---|---|"]
     tableaux = []
     for r in resultats:
@@ -776,11 +776,11 @@ def comparer(resultats: list[dict], scenarios=None) -> str:
             f"{sum(len(m['chiffres_perdus']) for _, m in mesures)} · {sum(len(m['chiffres_en_trop']) for _, m in mesures)} | "
             f"{sum(len(m['medicaments_ecrits']) for _, m in mesures)}/{sum(len(m['medicaments_dits']) for _, m in mesures)}"
             f" · {sum(len(m['medicaments_en_trop']) for _, m in mesures)} | "
-            f"{', '.join(etrangers) or 'aucun'} |")
+            f"{', '.join(etrangers) or 'none'} |")
         tableaux.append((r["whisper"], {s["id"]: m for s, m in mesures}))
     ids = list(dict.fromkeys(i for _, t in tableaux for i in t))
-    lignes += ["", "Mots mal entendus, scénario par scénario (et le tour le plus long) :", "",
-               f"| Modèle | {' | '.join(ids)} |", f"|---|{'---|' * len(ids)}"]
+    lignes += ["", "Misheard words, scenario by scenario (and the longest round):", "",
+               f"| Model | {' | '.join(ids)} |", f"|---|{'---|' * len(ids)}"]
     for nom, t in tableaux:
         cases = [f"{_pourcent(t[i]['mots_mal_entendus'])} · {t[i]['whisper_tour_max_s']:.0f} s" if i in t else "—"
                  for i in ids]
@@ -828,11 +828,11 @@ def _dollars(x: float | None) -> str:
 
 def to_markdown(result: dict) -> str:
     r, m = result["resume"], result["modeles"]
-    lignes = [f"# Éval de l'écoute en direct\n\nNotes : `{m['notes']}` (effort {m['effort_notes']}) · compte-rendu : "
-              f"`{m['compte_rendu']}` · juge : `{m['juge']}` · {r['scenarios']} scénario(s), "
-              f"{r['heures_de_parole'] * 60:.0f} min de parole\n",
-              "| Scénario | Réussite | Faits dans les notes | Faits dans le compte-rendu | Notes fidèles | Points jetés "
-              "| Coût (sans juge) |", "|---|---|---|---|---|---|---|"]
+    lignes = [f"# Live listening eval\n\nNotes: `{m['notes']}` (effort {m['effort_notes']}) · report: "
+              f"`{m['compte_rendu']}` · judge: `{m['juge']}` · {r['scenarios']} scenario(s), "
+              f"{r['heures_de_parole'] * 60:.0f} min of speech\n",
+              "| Scenario | Passed | Facts in the notes | Facts in the report | Faithful notes | Points dropped "
+              "| Cost (without judge) |", "|---|---|---|---|---|---|---|"]
     for d in result["details"]:
         lignes.append(f"| {d['id']} | {'✅' if d['ok'] else '❌'} | {_pct(d['faits_notes'])} | "
                       f"{_pct(d['faits_compte_rendu'])} | {_pct(d['notes_fideles'])} | {d['jetes']} | "
@@ -841,25 +841,25 @@ def to_markdown(result: dict) -> str:
     lignes.append(f"| **Total** | **{_pct(total)}** | {_pct(r['faits_notes'])} | {_pct(r['faits_compte_rendu'])} | "
                   f"{_pct(r['notes_fideles'])} | {r['jetes']} | {_dollars(r['cout_sans_juge_usd'])} |")
     part_cache = r["cache_lu_notes"] / r["entree_notes"] if r["entree_notes"] else 0
-    lignes += ["", f"- Coût total (juge compris) : {_dollars(r['cout_total_usd'])} ; notes seules : "
-               f"{_dollars(r['cout_notes_par_heure_usd'])} par heure de consultation.",
-               f"- Cache des notes : {part_cache:.0%} de l'entrée relue en cache.",
-               f"- Durée d'un appel des notes (le plus long) : {r['secondes_notes_max']:.1f} s ; compte-rendu : "
+    lignes += ["", f"- Total cost (judge included): {_dollars(r['cout_total_usd'])}; notes alone: "
+               f"{_dollars(r['cout_notes_par_heure_usd'])} per hour of consultation.",
+               f"- Notes cache: {part_cache:.0%} of the input read from the cache.",
+               f"- Length of a notes call (the longest): {r['secondes_notes_max']:.1f} s; report: "
                f"{r['secondes_compte_rendu_max']:.1f} s."]
     for d in result["details"]:
-        etat = "aucun défaut" if d["ok"] else f"{len(d['defauts'])} défaut(s)"
+        etat = "no defect" if d["ok"] else f"{len(d['defauts'])} defect(s)"
         lignes += ["", f"## {d['id']} — {etat}"]
         if d.get("son"):
-            lignes.append(f"- Vrai son : {_resume_son(d['son'])} (détail : `evals/ecoute_son_rapport.md`)")
+            lignes.append(f"- Real sound: {_resume_son(d['son'])} (details: `evals/ecoute_son_rapport.md`)")
         lignes += [f"- {x}" for x in d["defauts"]]
         if d["juge"]:
-            lignes.append("\nDécisions du juge (faits) :")
-            lignes += [f"- {v.get('id')} : notes {v.get('notes')} · compte-rendu "
-                       f"{'oui' if v.get('compte_rendu') else 'non'} — {v.get('explication', '')}"
+            lignes.append("\nJudge's decisions (facts):")
+            lignes += [f"- {v.get('id')}: notes {v.get('notes')} · report "
+                       f"{'yes' if v.get('compte_rendu') else 'no'} — {v.get('explication', '')}"
                        for v in d["juge"].get("faits", [])]
-        lignes.append("\nNotes prises pendant la consultation :")
-        lignes += [f"{i}. [{n['categorie']}, appel {n['appel']}] {n['texte']} — « {n['citation']} »"
-                   for i, n in enumerate(d["notes"], 1)] or ["(aucune)"]
+        lignes.append("\nNotes taken during the consultation:")
+        lignes += [f"{i}. [{n['categorie']}, call {n['appel']}] {n['texte']} — « {n['citation']} »"
+                   for i, n in enumerate(d["notes"], 1)] or ["(none)"]
     return "\n".join(lignes)
 
 
@@ -868,44 +868,44 @@ def _pourcent(x: float) -> str:
 
 
 def _resume_son(m: dict) -> str:
-    return (f"Whisper : {_pourcent(m['mots_mal_entendus'])} de mots mal entendus, {len(m['chiffres_perdus'])} "
-            f"chiffre(s) perdu(s), {len(m['chiffres_en_trop'])} en trop, {len(m['faits_abimes'])} fait(s) abîmé(s)")
+    return (f"Whisper: {_pourcent(m['mots_mal_entendus'])} misheard words, {len(m['chiffres_perdus'])} "
+            f"number(s) lost, {len(m['chiffres_en_trop'])} extra, {len(m['faits_abimes'])} damaged fact(s)")
 
 
 def rapport_son(ecoutes: list[dict]) -> str:
     """What Whisper heard, scenario by scenario (free: no call to Claude)."""
     s = get_settings()
-    hebreu = f" (passages en hébreu : `{s.whisper_model_hebreu}`)" if s.whisper_model_hebreu.strip() else ""
-    lignes = ["# Vrai son : ce que Whisper a entendu\n",
-              "Voix de synthèse de Windows (ou enregistrement) → paquets WebM de 30 s → vraie chaîne du serveur → "
-              f"Whisper `{s.whisper_model}`{hebreu}, {s.whisper_cpu_threads or 'défaut :'} cœurs, sur ce PC. "
-              f"Aucun appel à Claude. Pic de mémoire du processus : {memoire_max_mo():.0f} Mo.\n",
-              "| Scénario | Son | Whisper (total · tour le plus long) | Mots mal entendus | Chiffres perdus | "
-              "Chiffres en trop | Faits abîmés | Alertes |", "|---|---|---|---|---|---|---|---|"]
+    hebreu = f" (Hebrew passages: `{s.whisper_model_hebreu}`)" if s.whisper_model_hebreu.strip() else ""
+    lignes = ["# Real sound: what Whisper heard\n",
+              "Windows synthetic voice (or a recording) → 30 s WebM chunks → the server's real pipeline → "
+              f"Whisper `{s.whisper_model}`{hebreu}, {s.whisper_cpu_threads or 'default:'} cores, on this PC. "
+              f"No call to Claude. Peak memory of the process: {memoire_max_mo():.0f} MB.\n",
+              "| Scenario | Sound | Whisper (total · longest round) | Misheard words | Numbers lost | "
+              "Extra numbers | Damaged facts | Warnings |", "|---|---|---|---|---|---|---|---|"]
     for e in ecoutes:
         m = e["mesures"]
         lignes.append(f"| {e['id']} | {m['duree_s'] / 60:.1f} min | {m['whisper_s']:.0f} s · "
                       f"{m['whisper_tour_max_s']:.0f} s {'✅' if m['temps_reel'] else '❌'} | "
                       f"{_pourcent(m['mots_mal_entendus'])} | {len(m['chiffres_perdus'])} | "
                       f"{len(m['chiffres_en_trop'])} | {len(m['faits_abimes'])} | {len(m['alertes'])} |")
-    lignes += ["", "Temps réel : ✅ si aucun tour de transcription n'a duré plus que les 30 s d'un paquet (sinon les "
-               "paquets s'accumulent pendant la consultation). Chiffre perdu : dit, mais pas écrit en chiffres par "
-               "Whisper (mal entendu, ou écrit en lettres)."]
+    lignes += ["", "Real time: ✅ if no transcription round lasted longer than the 30 s of a chunk (otherwise the "
+               "chunks pile up during the consultation). Lost number: said, but not written as digits by "
+               "Whisper (misheard, or written in words)."]
     for e in ecoutes:
         m = e["mesures"]
         lignes += ["", f"## {e['id']}",
-                   f"- Chiffres perdus : {', '.join(m['chiffres_perdus']) or 'aucun'} ; en trop : "
-                   f"{', '.join(m['chiffres_en_trop']) or 'aucun'}",
-                   f"- Faits abîmés (un de leurs chiffres manque) : {', '.join(m['faits_abimes']) or 'aucun'}",
-                   f"- Médicaments de la liste : {len(m['medicaments_ecrits'])}/{len(m['medicaments_dits'])} bien "
-                   f"écrits ; écrits sans avoir été dits : {', '.join(m['medicaments_en_trop']) or 'aucun'}",
-                   f"- Retard sur le direct : au plus {m['retard_max_s']:.0f} s, à la fin {m['retard_fin_s']:.0f} s "
-                   f"(attente après « Terminer »)"]
-        lignes += [f"- Alphabet {lg} : {_pourcent(a)} des lettres dites, {_pourcent(b)} des lettres écrites"
+                   f"- Numbers lost: {', '.join(m['chiffres_perdus']) or 'none'}; extra: "
+                   f"{', '.join(m['chiffres_en_trop']) or 'none'}",
+                   f"- Damaged facts (one of their numbers is missing): {', '.join(m['faits_abimes']) or 'none'}",
+                   f"- Listed drugs: {len(m['medicaments_ecrits'])}/{len(m['medicaments_dits'])} spelled "
+                   f"right; written without being said: {', '.join(m['medicaments_en_trop']) or 'none'}",
+                   f"- Delay behind live: at most {m['retard_max_s']:.0f} s, at the end {m['retard_fin_s']:.0f} s "
+                   f"(wait after « Finish »)"]
+        lignes += [f"- Alphabet {lg}: {_pourcent(a)} of the letters said, {_pourcent(b)} of the letters written"
                    for lg, (a, b) in m["alphabets"].items()]
         if m["alertes"]:
-            lignes.append(f"- Alertes du serveur : {', '.join(m['alertes'])}")
-        lignes += ["", "Transcription de Whisper :", "", f"> {e['transcription']}"]
+            lignes.append(f"- Server warnings: {', '.join(m['alertes'])}")
+        lignes += ["", "Whisper's transcript:", "", f"> {e['transcription']}"]
     return "\n".join(lignes)
 
 

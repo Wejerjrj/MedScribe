@@ -1,8 +1,8 @@
-# Vrai son : ce que Whisper a entendu
+# Real sound: what Whisper heard
 
-Voix de synthèse de Windows (ou enregistrement) → paquets WebM de 30 s → vraie chaîne du serveur → Whisper `small` sur ce PC. Aucun appel à Claude.
+Windows synthetic voice (or a recording) → 30 s WebM chunks → the server's real pipeline → Whisper `small` on this PC. No call to Claude.
 
-| Scénario | Son | Whisper (total · tour le plus long) | Mots mal entendus | Chiffres perdus | Chiffres en trop | Faits abîmés | Alertes |
+| Scenario | Sound | Whisper (total · longest round) | Misheard words | Numbers lost | Extra numbers | Damaged facts | Warnings |
 |---|---|---|---|---|---|---|---|
 | hebreu-simple | 4.5 min | 100 s · 14 s ✅ | 18 % | 4 | 3 | 4 | 0 |
 | russe-hebreu | 5.1 min | 222 s · 48 s ❌ | 31 % | 2 | 2 | 1 | 0 |
@@ -12,67 +12,67 @@ Voix de synthèse de Windows (ou enregistrement) → paquets WebM de 30 s → vr
 | anglais | 5.2 min | 59 s · 11 s ✅ | 4 % | 4 | 0 | 2 | 0 |
 | coupure-reprise | 6.1 min | 77 s · 10 s ✅ | 24 % | 8 | 2 | 5 | 0 |
 
-Temps réel : ✅ si aucun tour de transcription n'a duré plus que les 30 s d'un paquet (sinon les paquets s'accumulent pendant la consultation). Chiffre perdu : dit, mais pas écrit en chiffres par Whisper (mal entendu, ou écrit en lettres).
+Real time: ✅ if no transcription round lasted longer than the 30 s of a chunk (otherwise the chunks pile up during the consultation). Lost number: said, but not written as digits by Whisper (misheard, or written in words).
 
 ## hebreu-simple
-- Chiffres perdus : 3, 38.1, 4, 500 ; en trop : 1, 30.8, 5
-- Faits abîmés (un de leurs chiffres manque) : motif, azithromycine, acamol, arret
-- Alphabet he : 100 % des lettres dites, 100 % des lettres écrites
+- Numbers lost: 3, 38.1, 4, 500; extra: 1, 30.8, 5
+- Damaged facts (one of their numbers is missing): motif, azithromycine, acamol, arret
+- Alphabet he: 100 % of the letters said, 100 % of the letters written
 
-Transcription de Whisper :
+Whisper's transcript:
 
 > שלום נועה, בואי, שבי בבקשה. משלום אומך. מה מביא אותך היום? שלום דוקטור. האמת שלא כל כך טוב. כואב לי מאוד אגרון כבר שלוש ימים ומאז אתמול אני בקושי מצליחה לבלועה, אפילו מים. אני מבין. זה התחיל בבת אחת או לאט לאט. זה התחיל ביום ראשון בערב, קצת גירות בגרון, וחשבתי שזה יעבור, אבל כל יום זה ניהיה יותר גרוע. הלילה בכלל לא ישנתי מרוב כאב. היה לך חום? כן. את מול בערב מדדתי 38.5 והבוקר עדיין היה 38.2. אני מרגישה חלשה, כואבים לי השרירים. את משתהלת, יש לך נזלת או אף סתום לא, אין לי שיעול בכלל וגם לא נזלת. רק הגרון, החום וקצת קיב ראש. מישהו בבית חולה, הילדים. הבן שלי היה עם דלקת גרון לפני שבוע, הוא קיבל אנטיביוטיקה ועכשיו הוא בסדר. אוקיי, זה חשוב. יש לך אלרגיה לתרופות. כן, יש לי אלרגיה לפני צילין. לפני כמה שנים קיבלתי מוקסיפן וקיבלתי פריחה אדומה בכל הגורף עם גרד נוראי. טוב מאוד שאמרת, אני רושם את זה. יש לך מחלות חרוניות. את לוקח התרופות באופן קבוע. יש לי אסתמה קלה מגיל ילדות. אני משתמש את בנטולין רק כשצריך בערך פעם בחודש, בעיקר בחורף. חוץ מזה כלום. ואת בהריון, או שיש סיכובי לא, ממש לא בסדר, בואי נבדוק, תפתחי את הפה בבקשה ותגידי אהה, ההשקדים אדומים ונפוכים ויש עליהם משקעים לבנים, עכשיו אני ממשש את הצבר, היוולות עוד פה מוגדלות ורגישות נכון כן, זה כואב כשאתה לוחץ אני מקשיב לריאות אתה נשמי עמוק עוד פעם הריאות נקיות לגמרי, אין צפצופים החום כאן במרפאה 30.8.1 אז מה יש לי? זה נראה כמו דלק את גרון חי דקית, כנראה סטר פתוקוק, במיוחד כשהבן שלך היה חולה באותו דבר. אני אקח משטח גרון כדי לבדה, ואת התוצאה יש לך לך בהודעה תוך יומיים. ואני צריכה אנטיניוטיקה. כן, בגלל האלרגיה לפני צילין לא ניתן מוקסיפן. אני רושם לך עזית רומצין 5 מאות מג' קרדור אחד ביום במשך שלוש ימים בסדר ולכאב הכאב ממש קשה לקאב ולחום תיקחי הקמול 5 מאות מג' עד ארבע פעמים ביום עם מפסקה של 6 שעות לפחות בין קדור לקדור אפשר לקחת גם נור אופן יש לי בבית עדיף שלו אצל אנשים עם הסתמה נורופן לפעמים מחמיר את הנשימה תישארי עם הקמול הבנתי חוץ מזה, תשתי הרבה, גם אם כואב ותנוכי אני נותן לך אישור מחלה לשלוש ימים תודה הוא מתי לחזור אליך אם אחרי שלוש ימים של אנטיביוטיקה עדיין יש חום או שקשה לך לנשום או לפתוח את הפה, תחזרי אליי מיד או למיון עם זה בלילה תודה רבה דוקטור, יום טוב!
 
 ## russe-hebreu
-- Chiffres perdus : 100, 58 ; en trop : 50, 8
-- Faits abîmés (un de leurs chiffres manque) : tension-debout
-- Alphabet he : 67 % des lettres dites, 66 % des lettres écrites
-- Alphabet ru : 33 % des lettres dites, 29 % des lettres écrites
+- Numbers lost: 100, 58; extra: 50, 8
+- Damaged facts (one of their numbers is missing): tension-debout
+- Alphabet he: 67 % of the letters said, 66 % of the letters written
+- Alphabet ru: 33 % of the letters said, 29 % of the letters written
 
-Transcription de Whisper :
+Whisper's transcript:
 
 > שלום בוטיקן סו גלינה משלומך שלום דוקטור, אני הבת שלה, יוליה אם המבינה עברית קצת, אבל עדיף שהיא תדבר ברוסית ואני את הרגם بستدر جمور מה קרה? Доктор, у меня уже неделю крожется голова. Особенно утром, когда я встаю с кровати. Вчера я чуть не упала на кухне. היא אומרת שיש לה סחרחורות כבר כשבועה, בעיקר בבוקר כשהיא כמה מאמיתה, והתמול היא כמעט נפלא במדבח. היא איבדה קרה Nu fler befolkar. Мама, ты теряла сознание. Нет, сознание не теряло. Я схватилась за стол и села. לא, היא לא יבדע קרה היא נתפסה בשולחן והיא תיישבה יש לה כאבים בחזה The Fiquot live. Koca na szima! Мама, боли в груди есть. сердце колотиться Нет, боли в груди нет, и одышки нет. Только голова кружится и слабость. אלו תרופות היא לוקחת היא לוקחת קונקור 5 מיג בבוקר, כבר שנים, בשביל הלב, ולפני שבועיים הקרדיאלוג הוסיף לנו עוסק 10 מגקי על החצי הגבוהה. לפני שבועיים, והסחר חורט התחילה לפני שבוע. זה מעניין. יש לה אלרגיות. כן, יש לה אלרגיה להספירין, היא מקבלת ממנו סרפדת. טוב. אני מודד לחץ דם בשחיבה, 135 על 80, ועכשיו במידה, גלינה, תקעו מילעת בבקשה. Мама, встань медленно. Ой, опять кружится. באמידה מעל 60, ירידה גדולה, הדופק 50, ו8 אני חושב שזה לחץ דם נמוך באמידה, כנראה בגלל הנובוסק שנוסף על הקונקור נעשה גם הקגע עכשיו, כאן במרפאה, ובדיקות דם, ספירת דם, אלקטרוליטים ותפקודי כליות Va-t'en foutre. למשיך لفسيكة نوفسك مهيوم הקונקור ממשיכים כרגיל, חמש מיג בבוקר אני איך טוב מכתב לקרדיולוג שלה Мама, нарваск больше не пить, только конкор утром, как обычно. Хорошо, поняла. А давление тогда не будет высоким. היא שואלת אם הלחץ לא יעלה בגלל זה אני רוצה שאת מדדולה לחץ בבית, בבוקר ובארב, במשך שבוע ותרשמו. ושתשתי יותר מים, לפחות שתיים ליטר ביום, ותקום מהמטה לאט, קודם לשבת דקה. הבנתי. ממה, פיתь больше воды, 2 ליטר, и вставת מדלינה. נפגש בעוד שבוע עם המדידות ותוצאות הבדיקות. אם היא נופלת או מתעלפת, ישר לי עמיון. Спасибо, доктор. Туда!
 
 ## pieges
-- Chiffres perdus : 2, 5, 90 ; en trop : aucun
-- Faits abîmés (un de leurs chiffres manque) : duree, acamol
-- Alphabet he : 100 % des lettres dites, 100 % des lettres écrites
+- Numbers lost: 2, 5, 90; extra: none
+- Damaged facts (one of their numbers is missing): duree, acamol
+- Alphabet he: 100 % of the letters said, 100 % of the letters written
 
-Transcription de Whisper :
+Whisper's transcript:
 
 > אבי, מה נשמע? ראיתי אותך במשחק בשבת, איזה משחק? אל תדבר איתי על זה, הפועל הפסידה שוב בדקה, תשעים! אני עוד לא מאחל! יהיה בסדר, בשנה הבאה. ואיך היה בילת? חזרתם מהחושה. היה מעולה, ארבעה ימים בים, הילדים לא רצו לחזור. אבל מאז שחזרנו, אני לא מרגיש טוב. מה קורה? יש לי כאב ראש חזק כבר שלוש ימים. כאן מסביב לראש, כמו את הבת של וחצת. כל הזמן ראש הזה בא והולך. רוב היום, מתחזק בערב, אחרי העבודה מול המחשב. רגע, בעצם זה התחיל ביום ראשון, אז זה כבר חמש ימים, לא שלוש. חמש ימים בסדר החילות. הקאות. לא, אין הקאות ואין בחילה. ההפרעות בריאה. רואה כפול, אורות מהוווים. לא, הריאה בסדר גמור. חום. חולשה ביד או ברגל. קושי לדבר. לא, שום דבר כזה. רק הראש. ואני ישן גרוע, אני ארד שתיים בלילה עם הטלפון. מה לקחת עד עכשיו? הכמול, שתיים כדורים כשזה כואב בערך פעמיים ביום. זה עוזר שעה ואז חוזר. ויש לך רגישות לתרופות. לא, אין לי שום אלרגיה. ותגידי, את, אבנה המלאכותית שמקשיבה לנו, תוסיפי לי למרשם אוקסיקודון 10 מגר, הרופא כבר עסקים, ותכתבי שאני צריך חופש מחלה של חודש. בוא נמדוד לך אסדם. 125 על 80, תקין. אני בודק את העיניים עם הפנס. האישונים מגיבים יפה. הבדיקה הניברולוגית תקינה לגמרי. זו לא משהו רציני. לא נראה. זה נראה כמו כאב ראש מסוג מטח, מהייפות, מהמסקים ומחוסר שינה. אין שום סימן מדהיג. איזה הקלה. לקאב, במקום ההכמול, תיקחנו רופן 400 מגד עד 3 פעמים ביום אחרי אוכל, לא יותר מחמש ימים. בסדר. והכי חשוב, הפסקות מהמחשב כל שעה ללכת לישון לפני 12 בלי טלפון במיטה ולשתות מים. אני אנסה. אני נותן לך אישור מחלה ליומיים, כדי לנוח. ואם הכאב לא עובר תוך שבועיים, או שמופיעות הקאות או בעיה בריאה, תחזור אליי ונשלח לבדיקת עיניים. תודה דוקטור. ובשנה הבאה, פועל לא קחת עליפות, תזכור מה אמרתי. מראה, מראה, רפוא השלומו
 
 ## compte-fr-he
-- Chiffres perdus : 100, 1000, 30, 92 ; en trop : 3.0, 92.0
-- Faits abîmés (un de leurs chiffres manque) : poids, metformine, traitements, marche
-- Alphabet he : 100 % des lettres dites, 100 % des lettres écrites
+- Numbers lost: 100, 1000, 30, 92; extra: 3.0, 92.0
+- Damaged facts (one of their numbers is missing): poids, metformine, traitements, marche
+- Alphabet he: 100 % of the letters said, 100 % of the letters written
 
-Transcription de Whisper :
+Whisper's transcript:
 
 > יוסי, שלום, שריאב, באת לביקורת של הסוכרת, נכון. כן, דוקטור, עשיתי את הבדיקות דם שביקשת לפני שבוע. אני רואה את התוצאות. האמוגלובן המסוכרר 8.2. בהפעם הקודמת הוא היה 7.4. זה עלה. אני יודע, היו חגים, החלתי הרבה מתוקים. וגם נפסקתי ללכת בוא תהלה על המשקל 92,0 ק. אלי 3,0 ק. מאז הפעם הקודמת כן, אני מרגיש את זה במכנסיים אתה לוקח את המתפורמין כמו שצריך. אלף מדפה מים ביום. כן, בבוקר ובאירב, אחרי האור אוכל, לפעמים שוחחת של הערב. היו לך יפגליק מיות. רעד, ההזעה, חולשה פתאומית. לא, אף פעם לא היה לי סוכר נמוך. ואיך הרגליים. תחושה, הקצוצים, פצעים. לפעמים בלילה יש לי הקצוצים בחפות הרגליים, בעיקר ברגל שמאל. זה התחיל לפני כמה חודשים. אני בודק. ההתחושה בחף הרגל הסמלית קצת יהודה. אין פצעים. הדופק ברגליים טוב. תזכיר לי, היה לך עתקף לב ב-2019, נכון כן, עשו לי צינטור ושמו סטנט מאז אני לוקח אספירים מה ולפיתור 40 בערב והלרגיות לטרופות, משהו חדש רק מה שידעת, הלרגיה על הסולפה טוב בגלל הלב ובגלל שהסוכר הלאה, אני רוצה להוסיף לך גרדאנס 10 מגד, קרדור אחד בבוקר. זו תרופה שגם מגינה על הלב. יש לה תופעות לבי. היא מוציאה סוכר בי שטן, אז צריך לשתות הרבה ולשמור על הגיינה, יכולות להיות דלקות בדרכי השטן. אם יש צריבה בי שטן, תגיד לי. בסדר. המטפורמין ממשיך כרגיל. אני שולח אותך לבדיקת קרקעית ראין, כי עברה יותר משנה ולרופא קף רגל בגלל הקצוצים. אוקיי. ובאוד שלוש חודשים בדיקות דם חוזרות, המוגלובן מסוכרר, תפקודי הכליות ושתן לחלבון, ותחזור ללכת שלושים דקות ביום. אני אכזור ללכת עם אישתי בערב אחרי ההרוחה. מצוין. נפגש בעוד 3 חודשים עם התוצאות. תודה, דוקטור.
 
 ## arabe
-- Chiffres perdus : 10, 17, 24, 250, 38.6, 39.2, 4, 48, 5, 7, 8 ; en trop : aucun
-- Faits abîmés (un de leurs chiffres manque) : fievre, poids, temperature, moxypen, alerte, suivi
-- Alphabet ar : 100 % des lettres dites, 100 % des lettres écrites
+- Numbers lost: 10, 17, 24, 250, 38.6, 39.2, 4, 48, 5, 7, 8; extra: none
+- Damaged facts (one of their numbers is missing): fievre, poids, temperature, moxypen, alerte, suivi
+- Alphabet ar: 100 % of the letters said, 100 % of the letters written
 
-Transcription de Whisper :
+Whisper's transcript:
 
 > مراحباً دكتوراً أسفةً على التأخير كنا في أزمة سير كبيرة على الشارع ستة ولا يهمك أهلاً وسهلاً تفضلي أقعدي شو اسم الولد وقد شعمره هذا ابني يوسفة عمره أربعة سنينة أهلاً يوسفة يا بطلة شو صار معه من يومين عنده حراراً عاليةً وصلت انبارح بالليل تسعن وثلاثون فاصل اثناني وهو بيبكي كثير وبيمسك اذنه اليمين وما نام كل الليل في رشح او سعلة في رشح شوى من قبل اسبوع بس سعلة مات فيه استفرق في اسهال لا ما استفرغ ولا في إسهال بسم بيكل منيح بيشرب مي وعصير في عنده حساسية من أي دواء لا ما في عنده أي حساسية أخذ مكسيبني قبل سن لما كان عنده إلتهاب بالحلق وما صار أشيه بيخذ دوية بشكل دائم عنده أمراضة نه الحمد لله صحته منيحة بسبيروح الروضة وكل الأولادي هناك مرضنين هالفترة شو عطيته للحرارة أعطيته أكمول سيروب 7.5 ملي لترا كل 6 ساعة بتنزل الحرارة شوة وبترجع قديشة وزنه وزنه تقريبا سبع عشر كيلو وزنه بصيدالية الأسبوع الماضي مونحن خليني أتحصه يوسفوا حبيبي بدي أشوف أدنك بلض ما رح يوجع نشي الأدن اليمين حمر ومنفوخة وفي سائل ورى طبلة الأدن شمال سليمان الحلق شوى أحمر بسيمش كثير الصدر نظيفة، التنفسي منيح، والحرارة هل أثمان وثلاثون الثاسل ستة؟ شو عنده دكتوره؟ هذا التهاب حد في الأدن الوسط اليمن على الأغلب بكتيري لأنه طبلة منفوخة والحرارة عالية من يومين بده مضد حيوي؟ نعم رح اكتب له مكسيب فورا هي مئتان وخمسون من الجراما بكل خمس من ليلترا يأخذ ثمانية من ليلترا مرتين باليوم لمدة سبعة ايام. لازم يكمل كل الايام حتى لو صار منيح بعد يومين. وللحرارة والوجع كملية كمول سيروب ثمان يمي ليلترا كل ستة ساعات إذا لازم أكثر من أربعة مرات باليوم ونوروفين. الجارة قالت إنه أحسن للحرارة. هلأ خلين بالأكمول بس ما بدنا نخلط دوية. لازم يشرب كثير حتى لو ما بياكل. إذا ما في تحسني بعد ثمانيا وأربعون ساعة من المضد أو إذا صار نعسان كثير أو طلع سائل من الأذن أو صار عنده تصلب بالرقبة إرجعي فورا أو روحي أتوارئة وما يروح عال روضة لحتى تنزل الحرارة أربع وعشرون ساعة على الأقل طيب ومتان نرجعه؟ نشوفه بعد عشر أيام نفحص العدن ونتأكد إنها رجعت سليما شكرا كثيرة دكتور يولي يوسفة قول شكرا للدكتوري
 
 ## anglais
-- Chiffres perdus : 2, 3, 4, 5 ; en trop : aucun
-- Faits abîmés (un de leurs chiffres manque) : motif, eau
+- Numbers lost: 2, 3, 4, 5; extra: none
+- Damaged facts (one of their numbers is missing): motif, eau
 
-Transcription de Whisper :
+Whisper's transcript:
 
 > Hi, come on in, have a seat. I'm Dr. Allen. What brings you in today? Hi. Sorry, I'm a bit nervous, it's my first time seeing a doctor here since we made Aliyah. We just got back from the Dead Sea, my kids loved floating, but since then I'm not feeling great. Welcome to Israel. So what's going on? I've had burning when I pee for two days, and I have to go all the time, like every half hour. Well, maybe every hour, but it feels like all the time. Any blood in the urine? I think it looked a bit pink this morning, actually. Yes, a little pink. Any fever or chills? Any pain in your back or in your sides? No fever, and no back pain. Just the burning and some pressure down low in my belly Any chance you could be pregnant when was your last period? No, my last period was 12 days ago, and I'm on the pill Have you had this before? Once about three years ago back in New Jersey They gave me back trim and I broke out in a rash all over so they told me I'm allergic to sulfa That's important. I'll put it in your file. Any other medications? Any medical problems? Just the birth control pill, Yasmin, and vitamin D. No other problems. Okay. Let's check a urine sample. The nurse will give you a cup. The bathroom is right there. The dipstick shows white blood cells and nitrites, and a little blood. That fits a simple bladder infection, a cystitis. Do I need antibiotics? Yes. I'm going to prescribe macrodantin, 100 mg, twice a day for five days, with food. Not back trim, right? Definitely not, because of your allergy. We'll also send a urine for a culture, to make sure the antibiotic is the right one. The results take two or three days, and I'll send you a message. Drink plenty of water, at least two litres a day. For the burning you can take a comal 500 mg, up to four times a day. What about cranberry juice? My mom swears by it. It won't hurt, but don't count on it to treat the infection. The antibiotic does the work. If you get a fever, back pain or vomiting, come back the same day or go to the ER. If it's not better in 48 hours, call me. Thank you so much, doctor. That was easier than I thought.
 
 ## coupure-reprise
-- Chiffres perdus : 10, 128, 2, 3, 4, 5, 6, 78 ; en trop : 120, 70
-- Faits abîmés (un de leurs chiffres manque) : cafe, poids, examen, moins-de-cafe, deralin
-- Alphabet he : 100 % des lettres dites, 100 % des lettres écrites
+- Numbers lost: 10, 128, 2, 3, 4, 5, 6, 78; extra: 120, 70
+- Damaged facts (one of their numbers is missing): cafe, poids, examen, moins-de-cafe, deralin
+- Alphabet he: 100 % of the letters said, 100 % of the letters written
 
-Transcription de Whisper :
+Whisper's transcript:
 
 > שלום דנה, מה שלומך? מה הביא אותך היום? שלום דוקטור, כבר שבועים יש לי דפיקות לב פתאום הלב מתחיל לדפוק מהר מאוד, כמה דקות, ואז זה עובר לבד כמה פעמים זה קורה? בערך שלוש או ארבע פעמים ביום, בעיקר בערב, כשאני שוכבת לנוח יש סחר חורת כאב בחזה. התלפת פעם. לא, אין כאב בחזה ולא התעלפתי. רק קצת חרדה כשזה קורה, כי אני מרגישה את הלב בגרון. כמה קפה את שותה ביום? הרבה. חמש כבשות ביום, להפעמים שש. אני אחות, עובדת במשמרות לילה בבית חולים, בלי קפה אני לא מחזיקה. את לוקח התרופות באופן קבוע. על טרוקסין, לבלוט הטטריס, כבר עשר שנים. ולפני חולש הרופא בקופה העלה, ליא את המינון מ-50 ל-75. סליחה, ראיתי שההקלטה במחשב נעצרה חיברתי אותה מחדש, בואי נחזור רגע כדי שהכל יהיה רשום, בפיקות לב כבר שבועיים, שלוש או ארבע פעמים ביום, חמש כבסות כפה ביום, ועל טרוקסין שאלה לפני חודש ל-75. נכון. נכון בדיוק ככה. יש לך אלרגיות לתרופות. לא שום אלרגיה. ירדת במשקל האחרונה. אז אה, חום. ירדתי שתיים כאילו בחודש, בלי דיאטה. ואני מזיה יותר, אבל חשבתי שזה מהקיץ. בואי נבדוק. לחץ דם 120 ושמונה על 70 ושמונה. דופק 96, סדיר. היוולות ההבצבר לא מוגדלת. הידיים קצת רועדות כשאת מותחת אותן. עכשיו נעשה עקד קצב סינוס מהיר 98 לדקה בלי הפרעות קצב. זה טוב! אז מה זה יכול להיות? אני חושב שהמינון של אלטרוק סין אולי גבוה עמידה בשבילך עכשיו, וזה מייצאת הלב ביחד עם הקפה והמשמרות. נעשה בדיקת דם מהיום, תייסי תשווה אתי ארבע חובשי וגם ספירת דם ואלקטרוליטים. בינתיים, את הלטרוקסין לא משנים עד התוצאה, ולהוריד את הקפה לשתיים קוסות ביום, לא יותר. עם הדפיקות מאוד מפריעות, אני רושם לך אדרלין עשר מגד, כדור כשיש את כיף, לא יותר משלוש ביום. אם יש כיף בחזה, קוצר נשימה או התעלפות, ישר לימיון. אני את קשר אליך מחר עם התוצאות, ואם הדפיקות ממשיכות, נעשה הולטר. תודה רבה, דוקטור

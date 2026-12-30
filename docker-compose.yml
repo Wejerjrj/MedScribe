@@ -14,8 +14,8 @@ services:
       timeout: 3s
       retries: 10
 
-  # Redis (file d'attente audio + limiteur de débit) : aucun port publié, seuls les conteneurs de l'application le
-  # joignent par le réseau interne de Docker ; mot de passe obligatoire en plus (défense en profondeur).
+  # Redis (audio queue + rate limiter): no published port, only the application containers reach it
+  # through Docker's internal network; a password is required as well (defense in depth).
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -28,9 +28,9 @@ services:
       timeout: 3s
       retries: 10
 
-  # Modèles de Whisper (~3 Go : turbo, ivrit.ai pour l'hébreu, base pour la langue) téléchargés dans le volume
-  # « whispercache » au PREMIER lancement (~10 min), avant que l'API et le worker démarrent ; ensuite déjà là, rien
-  # ne passe par le réseau. Étape 13.1f1e4 (sans lui, la première consultation attendait le téléchargement).
+  # Whisper models (~3 GB: turbo, ivrit.ai for Hebrew, base for the language) downloaded into the "whispercache"
+  # volume at the FIRST launch (~10 min), before the API and the worker start; after that they are already there, nothing
+  # goes over the network. Step 13.1f1e4 (without it, the first consultation waited for the download).
   modeles:
     build: .
     restart: "no"
@@ -46,11 +46,11 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://medscribe:${POSTGRES_PASSWORD}@db:5432/medscribe
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-      # Dossier partagé avec le worker : l'audio déposé par l'API doit être visible par le worker.
+      # Folder shared with the worker: the audio the API drops must be visible to the worker.
       AUDIO_TMP_DIR: /home/medscribe/audio-tmp
-      # Liste israélienne des médicaments réécrite chaque semaine par le worker, relue par l'API (étape 13.8c).
+      # Israeli drug list rewritten every week by the worker, reread by the API (step 13.8c).
       MEDICAMENTS_MAJ_DIR: /home/medscribe/medicaments
-      # Exports du cabinet (19.7) : fabriqués (chiffrés) par le worker, téléchargés par l'API.
+      # Practice exports (19.7): built (encrypted) by the worker, downloaded through the API.
       EXPORT_DIR: /home/medscribe/exports
     volumes:
       - whispercache:/home/medscribe/.cache
@@ -74,11 +74,11 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://medscribe:${POSTGRES_PASSWORD}@db:5432/medscribe
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-      # Dossier partagé avec le worker : l'audio déposé par l'API doit être visible par le worker.
+      # Folder shared with the worker: the audio the API drops must be visible to the worker.
       AUDIO_TMP_DIR: /home/medscribe/audio-tmp
-      # Liste israélienne des médicaments réécrite chaque semaine par le worker, relue par l'API (étape 13.8c).
+      # Israeli drug list rewritten every week by the worker, reread by the API (step 13.8c).
       MEDICAMENTS_MAJ_DIR: /home/medscribe/medicaments
-      # Exports du cabinet (19.7) : fabriqués (chiffrés) par le worker, téléchargés par l'API.
+      # Practice exports (19.7): built (encrypted) by the worker, downloaded through the API.
       EXPORT_DIR: /home/medscribe/exports
     volumes:
       - whispercache:/home/medscribe/.cache
@@ -93,8 +93,8 @@ services:
       modeles:
         condition: service_completed_successfully
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
-    # Le test de santé de l'image interroge l'API (port 8000) : le worker n'en a pas, il serait « unhealthy » à tort
-    # (vu au 1er essai de Docker, le 28/10). Il répond à un « ping » de Celery s'il tourne et lit bien Redis.
+    # The image's health check queries the API (port 8000): the worker has none, it would be wrongly "unhealthy"
+    # (seen at the first Docker try, on 28/10). It answers a Celery "ping" if it runs and reads Redis correctly.
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
       interval: 60s
@@ -102,8 +102,8 @@ services:
       retries: 3
       start_period: 120s
 
-  # Horloge des tâches planifiées (étape 11.12 : rappels SMS toutes les heures). Un seul exemplaire : elle ne fait que
-  # déposer les tâches, le worker les exécute.
+  # Clock for scheduled tasks (step 11.12: SMS reminders every hour). A single instance: it only
+  # queues the tasks, the worker runs them.
   beat:
     build: .
     restart: unless-stopped
@@ -118,7 +118,7 @@ services:
         condition: service_healthy
     command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info", "--schedule", "/tmp/celerybeat-schedule"]
     healthcheck:
-      disable: true  # l'horloge n'a ni port ni « ping » : le test de l'image (API) ne la concerne pas
+      disable: true  # the clock has no port and no "ping": the image test (API) does not apply to it
 
 volumes:
   pgdata:

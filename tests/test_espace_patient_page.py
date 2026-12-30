@@ -64,7 +64,7 @@ def test_every_css_variable_used_is_defined():
 
 
 def test_the_layout_works_on_the_right_to_left_languages():
-    assert "margin-left" not in CSS.split("Espace patient")[1] and "padding-left" not in CSS.split("Espace patient")[1]
+    assert "margin-left" not in CSS.split("Patient space")[1] and "padding-left" not in CSS.split("Patient space")[1]
     assert 'h("bdi"' in JS and 'dir: "auto"' in JS  # a number or a Latin text keeps its direction in a Hebrew page
     assert 'DROITE_A_GAUCHE = ["he", "ar"]' in JS and "documentElement.dir" in JS
 

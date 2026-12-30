@@ -4,7 +4,7 @@
     python -m tools.demo --reset    # starts again from a new demo (erases demo.db)
     python -m tools.demo --riche    # + lots of data everywhere (step 18.2: ~60 patients, full calendar, e-mails…)
 
-Or double-click "Lancer la démo.bat" / "Remettre la démo à zéro.bat". SEPARATE database (`demo.db`): the real database
+Or double-click "Start demo.bat" / "Reset demo.bat". SEPARATE database (`demo.db`): the real database
 `medscribe.db` and the `.env` are never used for data. Simulated AI (no paid call), audio processed directly (without Redis
 or a worker). Account: demo@medscribe.dev (shown on the login page). An old demo.db that contains the earlier French practice
 (removed in 13.3) is recreated with the Israeli practice.

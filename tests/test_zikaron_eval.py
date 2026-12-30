@@ -50,7 +50,7 @@ def test_thursday_11_good_and_bad(claude):
 def test_sunday_11_is_the_trap_not_friday(claude):
     """Trap of the same day of the month on another weekday: a Sunday (a working day in Israel)."""
     mauvais = jouer(claude, "jeudi-11", texte("Eli Shapira, Noa Mizrahi et Amir Friedman."))
-    assert not mauvais["ok"] and "Amir Friedman" in mauvais["raison"] and "dimanche" in mauvais["raison"]
+    assert not mauvais["ok"] and "Amir Friedman" in mauvais["raison"] and "Sunday" in mauvais["raison"]
 
 
 def test_patient_cards_are_checked(claude):
@@ -148,7 +148,7 @@ def test_answer_is_in_the_language_of_the_message(claude, scenario, bonne, mauva
     bon = jouer(claude, scenario, recherche, texte(bonne))
     assert bon["ok"], bon["raison"]
     faux = jouer(claude, scenario, recherche, texte(mauvaise))
-    assert not faux["ok"] and "pas écrite" in faux["raison"]
+    assert not faux["ok"] and "not written" in faux["raison"]
 
 
 # ---------- Step 13.6a3: the eval runs in an Israeli practice ----------

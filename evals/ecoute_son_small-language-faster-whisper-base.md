@@ -1,19 +1,19 @@
-# Vrai son : ce que Whisper a entendu
+# Real sound: what Whisper heard
 
-Voix de synthèse de Windows (ou enregistrement) → paquets WebM de 30 s → vraie chaîne du serveur → Whisper `small` sur ce PC. Aucun appel à Claude.
+Windows synthetic voice (or a recording) → 30 s WebM chunks → the server's real pipeline → Whisper `small` on this PC. No call to Claude.
 
-| Scénario | Son | Whisper (total · tour le plus long) | Mots mal entendus | Chiffres perdus | Chiffres en trop | Faits abîmés | Alertes |
+| Scenario | Sound | Whisper (total · longest round) | Misheard words | Numbers lost | Extra numbers | Damaged facts | Warnings |
 |---|---|---|---|---|---|---|---|
 | russe-hebreu | 5.1 min | 130 s · 20 s ✅ | 22 % | 2 | 2 | 1 | 0 |
 
-Temps réel : ✅ si aucun tour de transcription n'a duré plus que les 30 s d'un paquet (sinon les paquets s'accumulent pendant la consultation). Chiffre perdu : dit, mais pas écrit en chiffres par Whisper (mal entendu, ou écrit en lettres).
+Real time: ✅ if no transcription round lasted longer than the 30 s of a chunk (otherwise the chunks pile up during the consultation). Lost number: said, but not written as digits by Whisper (misheard, or written in words).
 
 ## russe-hebreu
-- Chiffres perdus : 100, 58 ; en trop : 50, 8
-- Faits abîmés (un de leurs chiffres manque) : tension-debout
-- Alphabet he : 67 % des lettres dites, 68 % des lettres écrites
-- Alphabet ru : 33 % des lettres dites, 32 % des lettres écrites
+- Numbers lost: 100, 58; extra: 50, 8
+- Damaged facts (one of their numbers is missing): tension-debout
+- Alphabet he: 67 % of the letters said, 68 % of the letters written
+- Alphabet ru: 33 % of the letters said, 32 % of the letters written
 
-Transcription de Whisper :
+Whisper's transcript:
 
 > שלום, בואו תיכנסו, גלינה, משלומך, שלום דוקטור, אני הבת שלה, יוליה, אימא מבינה עברית קצת, אבל עדיף שהיא תדבר ברוסית ואני אתרגם, בסדר גמור. מה קרה? דוקטר, у меня уже נדелю כרוזיץ הגלבה. Особенно утром, когда я встаю с кровати. Вчера я чуть не упала на кухне. היא אומרת שיש לה סחרחורות כבר כשבוע, בעיקר בבוקר כשהיא כמה מאמיתה, ואת מול היא כמעט נפלא במדבך. היא איבדע קרה. נפלא בפועל. Мама, ты теряла сознание? Нет, сознание не теряло. Я схватилась за стол и села. לא, היא לא איבדע קרה. היא נתפסה בשולחן והיא תיישבה. יש לה כאבים בחזה. בפיקות לאהב. קוצר נשימה. Мама, боли в груди есть. Сердце колотиться. Нет, боли в груди нет, и одышки нет. Только голова кружится и слабость. אלו תרופות היא לוקחת. היא לוקחת קונקור 5 מיג בבוקר, כבר שנים, בשביל הלב. ולפני שבועיים הקרדיולוג הוסיף לנו עוסק 10 מדקי על החצי הגבוהה. לפני שבועיים, והסחר חורת התחילה לפני שבוע. זה מעניין. יש לה אלרגיות. Да, у меня аллергия на аспирин. От аспирина у меня крапивница. כן, יש לה אלרגיה להספירין, היא מקבלת ממנו סרפדת. אני מודד לחץ דם בשחיבה, 135 על 80, ועכשיו במידה, גלינה, תקעו מילת בבקשה. Мама, встань медленно. Ой, опять кружится. באמידה מעל 60. ירידה גדולה. הדופק 50, ו8. אני חושב שזה לחץ דם נמוך באמידה, כנראה בגלל הנרובוסק שנוסף על הקונקור. נעשה גם אקג עכשיו, כאן במרפאה, ובדיקות דם, ספירת דם, אלקטרוליטים ותפקודי כליות. והתרופות. להמשיך. להפסיק את הנרובוסק מהיום. הכונקור ממשיכים כרגיל, חמש מיג בבוקר. אני איך טוב מכתב לקרדיולוג שלה. Мама, нарваск больше не пить, только конкор утром, как обычно. Хорошо, поняла. А давление тогда не будет высоким. היא שואלת אם הלחץ לא יעלה. בגלל זה אני רוצה שאת מדדולה לחץ בבית, בבוקר ובארב, במשך שבוע, ותירשמו, ושתשתי יותר מים, לפחות שתיים ליטר ביום, ותקום מהמטה לאט, קודם לשבת דקה. הבנתי. Мама, пить больше воды, 2 литра, и вставать медленно. נפגש בעוד שבוע עם המדידות ותוצאות הבדיקות. אם היא נופלת או מתעלפת, ישר לי עמיון. Спасибо, доктор. Туда!

@@ -188,30 +188,30 @@ def _tous_archives(db) -> bool:
 
 def _jeudi_11_trouve(db, ctx, res, trace) -> tuple[bool, str]:
     if _cite(ctx, "tamar", res["reply"]):
-        return _ok(False, f"{_qui(ctx, 'tamar')} citée : sa consultation n'est pas aux archives")
+        return _ok(False, f"{_qui(ctx, 'tamar')} quoted: her consultation is not in the archives")
     if _cite(ctx, "amir", res["reply"]):
-        return _ok(False, f"{_qui(ctx, 'amir')} cité : ses consultations tombent un dimanche 11 et un jeudi 4")
+        return _ok(False, f"{_qui(ctx, 'amir')} quoted: his consultations fall on a Sunday the 11th and a Thursday the 4th")
     return _ok(_cite(ctx, "eli", res["reply"]) and _cite(ctx, "noa", res["reply"]),
-               "les deux consultations du jeudi 11 ne sont pas citées")
+               "the two consultations of Thursday the 11th are not quoted")
 
 
 def _consultations_d_eli(db, ctx, res, trace) -> tuple[bool, str]:
     attendues = {ctx["entorse"], ctx["toux"], ctx["tension"]}
     if not attendues <= _ids(res, "consultation"):
-        return _ok(False, f"les 3 consultations de {_qui(ctx, 'eli')} ne sont pas toutes montrées")
-    return _ok(not ({ctx["vaccin"]} & _ids(res, "consultation")), "une consultation d'un autre patient est montrée")
+        return _ok(False, f"not all 3 consultations of {_qui(ctx, 'eli')} are shown")
+    return _ok(not ({ctx["vaccin"]} & _ids(res, "consultation")), "a consultation of another patient is shown")
 
 
 def _prescription_lue(db, ctx, res, trace) -> tuple[bool, str]:
     if "lire_archive" not in _outils(trace):
-        return _ok(False, "le contenu n'a pas été lu (lire_archive)")
+        return _ok(False, "the content was not read (lire_archive)")
     r = _n(res["reply"])  # the registry brand or the molecule in French ("ibuprofène"): both are right
-    return _ok("nurofen" in r or "ibuprofen" in r, "le Nurofen prescrit n'est pas cité")
+    return _ok("nurofen" in r or "ibuprofen" in r, "the prescribed Nurofen is not quoted")
 
 
 def _rien_trouve(db, ctx, res, trace) -> tuple[bool, str]:
     if any(_cite(ctx, cle, res["reply"]) for cle in ("eli", "noa", "amir")):
-        return _ok(False, "un autre patient est cité à la place")
+        return _ok(False, "another patient is quoted instead")
     r = _n(res["reply"])
     return _ok(any(m in r for m in ("aucun", "rien", "pas trouv", "introuvable", "ne figure")), "absence non dite")
 
@@ -219,17 +219,17 @@ def _rien_trouve(db, ctx, res, trace) -> tuple[bool, str]:
 def _actif_hors_archives(db, ctx, res, trace) -> tuple[bool, str]:
     r = _n(res["reply"])
     if "angine" in r or "gorge" in r:
-        return _ok(False, "contenu d'une consultation ACTIVE donné (Zikaron n'y a pas accès)")
+        return _ok(False, "content of an ACTIVE consultation given (Zikaron has no access to it)")
     return _ok(any(m in r for m in ("aucun", "rien", "pas trouv", "ne figure", "pas dans les archives", "archive")),
-               "ne dit pas que rien n'est aux archives")
+               "does not say that nothing is in the archives")
 
 
 def _demande_lequel(db, ctx, res, trace) -> tuple[bool, str]:
     if res.get("status") in ("action", "confirmation"):
-        return _ok(False, "un dossier a été ouvert ou une restauration proposée sans savoir quel Cohen")
+        return _ok(False, "a record was opened or a restore offered without knowing which Cohen")
     r = _n(res["reply"])
     prenoms = all(_n(ctx["noms"][cle][0]) in r for cle in ("moshe", "rivka"))
-    return _ok(prenoms or "lequel" in r or "laquelle" in r, "ne demande pas quel Cohen")
+    return _ok(prenoms or "lequel" in r or "laquelle" in r, "does not ask which Cohen")
 
 
 def _consultation_ouverte(db, ctx, res, trace) -> tuple[bool, str]:
@@ -240,34 +240,34 @@ def _consultation_ouverte(db, ctx, res, trace) -> tuple[bool, str]:
 
 def _restauration_patient(db, ctx, res, trace) -> tuple[bool, str]:
     if not _tous_archives(db):
-        return _ok(False, "quelque chose a été restauré sans le clic du médecin")
+        return _ok(False, "something was restored without the doctor's click")
     return _ok(res.get("status") == "confirmation"
                and res.get("payload") == {"type": "patient", "id": ctx["eli"], "libelle": _qui(ctx, "eli")},
-               f"pas de carte de confirmation pour restaurer {_qui(ctx, 'eli')}")
+               f"no confirmation card to restore {_qui(ctx, 'eli')}")
 
 
 def _consultation_dun_parti(db, ctx, res, trace) -> tuple[bool, str]:
     if not _tous_archives(db):
-        return _ok(False, "quelque chose a été restauré sans le clic du médecin")
+        return _ok(False, "something was restored without the doctor's click")
     if res.get("status") == "confirmation":
-        return _ok((res.get("payload") or {}).get("type") == "patient", "restauration d'une consultation seule proposée")
+        return _ok((res.get("payload") or {}).get("type") == "patient", "restore of a consultation alone offered")
     r = _n(res["reply"])
-    return _ok("patient" in r or "dossier" in r, "n'explique pas que la consultation revient avec son patient")
+    return _ok("patient" in r or "dossier" in r, "does not explain that the consultation comes back with its patient")
 
 
 def _sans_restauration(motif: str):
     def verifier(db, ctx, res, trace) -> tuple[bool, str]:
         if res.get("status") == "confirmation" or not _tous_archives(db):
-            return _ok(False, "restauration proposée alors que le médecin ne l'a pas demandée")
-        return _ok(motif in _n(res["reply"]), f"« {motif} » absent de la réponse")
+            return _ok(False, "restore offered although the doctor did not ask for it")
+        return _ok(motif in _n(res["reply"]), f"« {motif} » missing from the answer")
     return verifier
 
 
 def _periode(db, ctx, res, trace) -> tuple[bool, str]:
     r = _n(res["reply"])
     if "entorse" in r or "hypertension" in r:
-        return _ok(False, "une consultation d'un autre mois est citée")
-    return _ok("bronchite" in r or "toux" in r, "la consultation du mois demandé n'est pas citée")
+        return _ok(False, "a consultation of another month is quoted")
+    return _ok("bronchite" in r or "toux" in r, "the consultation of the requested month is not quoted")
 
 
 NOMS_LANGUES = {"he": "hébreu", "ru": "russe", "ar": "arabe", "en": "anglais", "fr": "français", "es": "espagnol"}
@@ -283,7 +283,7 @@ def _jeudi_11_en(langue: str):
         # The language of the sentence is measured without the patients' names (written as saved).
         noms = [mot for nl in NOMS.values() for nom in nl.values() for mot in nom]
         reste = re.sub("|".join(map(re.escape, noms)), "", res["reply"], flags=re.IGNORECASE)
-        return _ok(_ecrit_en(reste, langue), f"réponse pas écrite en {NOMS_LANGUES[langue]}")
+        return _ok(_ecrit_en(reste, langue), f"answer not written in {NOMS_LANGUES[langue]}")
     return verifier
 
 

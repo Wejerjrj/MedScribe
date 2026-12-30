@@ -57,7 +57,7 @@ def _envoyer(alerte: dict) -> None:
     url = get_settings().alert_webhook_url
     if not url:
         return
-    corps = {**alerte, "text": f"MedScribe — alerte de sécurité : {alerte['type']} ({alerte['nombre']})"}
+    corps = {**alerte, "text": f"MedScribe — security alert: {alerte['type']} ({alerte['nombre']})"}
     req = urllib.request.Request(url, data=json.dumps(corps).encode(), headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=5):
@@ -135,7 +135,7 @@ def main(argv: list[str]) -> int:
 
     with SessionLocal() as db:
         ok = exercice(db)
-    print("Exercice réussi : l'alerte est partie." if ok else "EXERCICE RATÉ : aucune alerte levée.")
+    print("Drill passed: the alert went out." if ok else "DRILL FAILED: no alert raised.")
     return 0 if ok else 1
 
 

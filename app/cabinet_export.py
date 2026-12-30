@@ -40,16 +40,16 @@ VERSION = 1
 COLONNES_CSV = ["id", "nom", "prenom", "date_naissance", "sexe", "telephone", "adresse", "email", "numero_identite",
                 "caisse_maladie", "allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
                 "groupe_sanguin", "medecin_traitant", "archive"]
-LISEZ_MOI = """Export du cabinet - MedScribe
-Genere le {date}.
+LISEZ_MOI = """Practice export - MedScribe
+Generated on {date}.
 
-donnees.json : toutes les donnees du cabinet (patients, consultations, ordonnances, rendez-vous, taches, messages,
-               fichiers recus) au format MedScribe (format "{format}", version {version}) : il peut etre reimporte.
-patients.csv : la liste des patients et leur dossier permanent, a ouvrir dans Excel (UTF-8).
-patients/    : un dossier par patient, avec un PDF par consultation validee (compte-rendu et ordonnance) et les
-               fichiers recus.
+donnees.json : all the practice's data (patients, consultations, prescriptions, appointments, tasks, messages,
+               received files) in the MedScribe format (format "{format}", version {version}): it can be imported again.
+patients.csv : the list of patients and their permanent record, to open in Excel (UTF-8).
+patients/    : one folder per patient, with one PDF per validated consultation (report and prescription) and the
+               received files.
 
-Ces fichiers contiennent des donnees de sante : conservez-les chiffres et ne les envoyez jamais par e-mail non protege.
+These files contain health data: keep them encrypted and never send them by unprotected email.
 """
 
 

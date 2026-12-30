@@ -81,11 +81,11 @@ def envoyer(brut: bytes, expediteur: str, destinataire: str) -> str:
     except httpx.HTTPError as e:
         raise SesErreur(f"SES injoignable ({type(e).__name__})") from None
     if r.status_code != 200:
-        raise SesErreur(f"SES a refusé l'envoi (HTTP {r.status_code})")
+        raise SesErreur(f"SES refused the send (HTTP {r.status_code})")
     try:
         identifiant = r.json()["MessageId"]
     except (ValueError, KeyError, TypeError):
-        raise SesErreur("Réponse de SES illisible") from None
+        raise SesErreur("Unreadable SES response") from None
     if not isinstance(identifiant, str) or not identifiant:
-        raise SesErreur("Réponse de SES illisible")
+        raise SesErreur("Unreadable SES response")
     return identifiant[:200]

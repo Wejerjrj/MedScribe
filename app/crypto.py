@@ -154,23 +154,23 @@ def morceaux_dechiffres(chemin: str | os.PathLike) -> Iterator[bytes]:
         try:
             cle = _f().decrypt(enveloppe)
         except InvalidToken:
-            raise FichierIllisible("clé du fichier illisible") from None
+            raise FichierIllisible("unreadable file key") from None
         if len(cle) != 32 or len(enveloppe) != longueur:
-            raise FichierIllisible("clé du fichier illisible")
+            raise FichierIllisible("unreadable file key")
         aead, numero = AESGCM(cle), 0
         while True:
             entete = f.read(4)
             if len(entete) < 4:
-                raise FichierIllisible("fichier coupé")
+                raise FichierIllisible("truncated file")
             longueur = int.from_bytes(entete, "big")
             chiffre = f.read(longueur)
             if len(chiffre) != longueur:
-                raise FichierIllisible("fichier coupé")
+                raise FichierIllisible("truncated file")
             dernier = f.tell() == taille
             try:
                 morceau = aead.decrypt(_nonce(numero, dernier), chiffre, ENTETE_AUDIO)
             except InvalidTag:
-                raise FichierIllisible("morceau modifié, déplacé ou en trop") from None
+                raise FichierIllisible("chunk modified, moved or extra") from None
             yield morceau
             if dernier:
                 return

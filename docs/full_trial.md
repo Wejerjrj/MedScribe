@@ -26,7 +26,7 @@ The Hebrew labels below are the buttons of the Hebrew interface used for the tri
 
 ## 2. Each function: result and how to check it yourself
 
-Start the demo (double-click **"Lancer la démo.bat"**, then http://localhost:8001, credentials shown on the page).
+Start the demo (double-click **"Start demo.bat"**, then http://localhost:8001, credentials shown on the page).
 ✅ = tried by the robot and works. 👤 = can only be tried by you (real microphone, real phone, real sending).
 
 ### Sign-in and account

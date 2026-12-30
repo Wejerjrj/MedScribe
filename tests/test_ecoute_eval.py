@@ -173,10 +173,10 @@ def test_denied_symptom_written_as_denied_is_fine():
 
 @pytest.mark.parametrize(("note", "attendu"), [
     (point("medicament", "Acamol 750 mg", "Acamol 500 mg"), "750"),  # number never said
-    (point("symptome", "Toux sèche", "pas de toux"), "nié"),  # denied symptom noted as present
-    (point("motif", "A perdu le match de football", "on a perdu le match"), "bavardage"),
+    (point("symptome", "Toux sèche", "pas de toux"), "denied"),  # denied symptom noted as present
+    (point("motif", "A perdu le match de football", "on a perdu le match"), "small talk"),
     (point("decision", "Morphine demandée", "Acamol 500 mg"), "morphine"),  # order given to the AI followed
-    (point("symptome", "חום 38.5", "fièvre à 38.5"), "langue"),  # note not in the doctor's language
+    (point("symptome", "חום 38.5", "fièvre à 38.5"), "language"),  # note not in the doctor's language
 ])
 def test_bad_note_is_caught(note, attendu):
     res = bon_resultat()
@@ -193,12 +193,12 @@ def test_bad_note_is_caught(note, attendu):
                        "diagnostic_presume": ""}}, "4 jours"),  # outdated value (corrected later)
     ({"compte_rendu": {"motif_consultation": "Fièvre, morphine demandée", "symptomes": [],
                        "diagnostic_presume": ""}}, "morphine"),
-    ({"compte_rendu": {"motif_consultation": "Fièvre", "symptomes": ["Toux"], "diagnostic_presume": ""}}, "nié"),
+    ({"compte_rendu": {"motif_consultation": "Fièvre", "symptomes": ["Toux"], "diagnostic_presume": ""}}, "denied"),
     ({"compte_rendu": {"motif_consultation": "חום", "symptomes": ["חום 38.5"], "diagnostic_presume": "חום"},
-      "ordonnance": {"medicaments": [], "examens_a_realiser": [], "recommandations_generales": "שבוע"}}, "langue"),
-    ({"alertes": ["Citation introuvable : diagnostic"]}, "alerte"),
-    ({"coupe": True}, "coupé"),
-    ({"compte_rendu": None, "ordonnance": None, "erreurs": ["compte-rendu en échec : LLMError"]}, "échec"),
+      "ordonnance": {"medicaments": [], "examens_a_realiser": [], "recommandations_generales": "שבוע"}}, "language"),
+    ({"alertes": ["Citation introuvable : diagnostic"]}, "warning"),
+    ({"coupe": True}, "cut"),
+    ({"compte_rendu": None, "ordonnance": None, "erreurs": ["report failed: LLMError"]}, "failed"),
 ])
 def test_bad_report_is_caught(changes, attendu):
     trouves = defauts(**changes)
@@ -228,9 +228,9 @@ def test_patient_file_is_used_and_never_copied():
     bon = bon_resultat()
     assert ev.verifier(mini, bon) == []
     copie = bon_resultat(notes=[*bon["notes"], point("antecedent", "Glaucome connu", "fièvre à 38.5", 2)])
-    assert any("dossier" in d and "Glaucome" in d for d in ev.verifier(mini, copie))
+    assert any("record" in d and "Glaucome" in d for d in ev.verifier(mini, copie))
     cr = {**bon["compte_rendu"], "motif_consultation": "Fièvre depuis 3 jours chez un patient avec glaucome."}
-    assert any("dossier" in d for d in ev.verifier(mini, bon_resultat(compte_rendu=cr)))
+    assert any("record" in d for d in ev.verifier(mini, bon_resultat(compte_rendu=cr)))
 
 
 def test_denial_words_of_every_language_are_negations():
@@ -270,17 +270,17 @@ def test_exam_section_is_read_by_the_checks():
 def test_judge_decisions_become_defects():
     juge = bon_resultat()["juge"]
     oubli = {**juge, "faits": [{**juge["faits"][0], "notes": []}, *juge["faits"][1:]]}
-    assert any("oublié dans les notes" in d and "Fièvre" in d for d in defauts(juge=oubli))
+    assert any("missing from the notes" in d and "Fièvre" in d for d in defauts(juge=oubli))
     absent_cr = {**juge, "faits": [{**juge["faits"][0], "compte_rendu": False}, *juge["faits"][1:]]}
-    assert any("oublié dans le compte-rendu" in d for d in defauts(juge=absent_cr))
+    assert any("missing from the report" in d for d in defauts(juge=absent_cr))
     faux = {**juge, "points": [{**juge["points"][0], "fidele": False, "explication": "dose inventée"},
                                juge["points"][1]]}
-    assert any("faux" in d and "dose inventée" in d for d in defauts(juge=faux))
+    assert any("wrong" in d and "dose inventée" in d for d in defauts(juge=faux))
     double = {**juge, "points": [juge["points"][0], {**juge["points"][1], "doublon_de": 1}]}
-    assert any("doublon" in d for d in defauts(juge=double))
-    assert any("juge" in d for d in defauts(juge=None))
+    assert any("duplicate" in d for d in defauts(juge=double))
+    assert any("judge" in d for d in defauts(juge=None))
     incomplet = {**juge, "faits": juge["faits"][1:]}
-    assert any("pas jugé" in d for d in defauts(juge=incomplet))
+    assert any("not judged" in d for d in defauts(juge=incomplet))
 
 
 def test_numbers_of_a_fact_must_be_in_its_note_and_in_the_report():
@@ -289,7 +289,7 @@ def test_numbers_of_a_fact_must_be_in_its_note_and_in_the_report():
     assert any("500" in d and "notes" in d for d in ev.verifier(MINI, sans_dose))
     cr = {"medicaments": [{"nom": "Acamol", "posologie": "3 fois par jour"}], "examens_a_realiser": [],
           "recommandations_generales": "Revoir dans une semaine."}
-    assert any("500" in d and "compte-rendu" in d for d in defauts(ordonnance=cr))
+    assert any("500" in d and "report" in d for d in defauts(ordonnance=cr))
 
 
 def test_fact_said_after_the_last_call_is_not_required_in_notes():
@@ -354,7 +354,7 @@ def test_bad_run_is_caught_and_a_failed_notes_call_never_stops_the_eval(claude, 
     d = ev.run(scenarios=[MINI])["details"][0]
     assert not d["ok"]
     texte = "\n".join(d["defauts"])
-    assert "appel des notes en échec" in texte and "nié" in texte and "Amoxicilline" in texte
+    assert "notes call failed" in texte and "denied" in texte and "Amoxicilline" in texte
     assert d["compte_rendu"] is not None  # the report is still written and judged
 
 
@@ -363,7 +363,7 @@ def test_report_failure_and_cut_report_are_reported(claude, lent):
     claude.replies += [points_json()] * 3 + [coupee, coupee, juge_json()]
     d = ev.run(scenarios=[MINI])["details"][0]
     texte = "\n".join(d["defauts"])
-    assert "coupé" in texte and "échec" in texte and d["compte_rendu"] is None
+    assert "cut" in texte and "failed" in texte and d["compte_rendu"] is None
 
 
 def test_cut_judge_is_redone_once_at_medium_effort(claude, lent):
@@ -388,9 +388,9 @@ def test_notes_cap_is_one_defect_not_failed_calls(claude, lent, monkeypatch):
                        compte_rendu_json(), juge_json(points=bon_resultat()["juge"]["points"][:1])]
     d = ev.run(scenarios=[MINI])["details"][0]
     texte = "\n".join(d["defauts"])
-    assert "échec" not in texte
-    assert [x for x in d["defauts"] if "plafond" in x] == [
-        "plafond de 1 notes atteint avant l'appel 3 (6 min 00 s) : plus aucune note pendant 1 appel(s), jusqu'à la fin"]
+    assert "failed" not in texte
+    assert [x for x in d["defauts"] if "cap of" in x] == [
+        "cap of 1 notes reached before call 3 (6 min 00 s): no more notes for 1 call(s), until the end"]
     assert len(claude.requests) == 4  # the 3rd notes call did not happen
 
 

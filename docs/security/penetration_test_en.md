@@ -22,7 +22,7 @@ access. What is ready: everything it will ask for.
 | Accounts | 2 test doctors (to try to read each other's data), with mandatory two-factor authentication (14.3e2) |
 | Data | fake patients only (`python -m tools.demo` or accounts created by hand) |
 | AI mode | `LLM_BACKEND=stub` (no paid call) unless it wants to test Jarvis: then a key with a limited budget |
-| Documentation | `docs/security/data_map_en.md` (data, risks), `docs/CARTE_PROJET.md` (routes), this file |
+| Documentation | `docs/security/data_map_en.md` (data, risks), `docs/PROJECT_MAP.md` (routes), this file |
 | Forbidden | denial of service, social engineering on people, access to anything other than the test copy |
 
 ## 3. What it should target (our most sensitive points)

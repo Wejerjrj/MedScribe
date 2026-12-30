@@ -109,7 +109,7 @@ Modules, the path of a consultation, security layers and the reasons behind each
 | `tests/` | ~3,250 tests (API, isolation, encryption, AI grounding, fake Claude server, audio pipeline, interface, languages) |
 | `evals/` | Evaluations of the AI on the real API (reports, Jarvis, documents, archives, live listening) |
 | `tools/` | Local demo, automated UI preview (screenshots), presentation video |
-| `docs/` | Architecture, features, security and Israeli privacy-law documents (French and Hebrew), studies |
+| `docs/` | Architecture, features, security and Israeli privacy-law documents (English and Hebrew), studies |
 
 ## Engineering highlights
 
@@ -152,10 +152,11 @@ enforced.
 What this project shows is how I specify, steer, verify and ship a large system with AI agents, and the
 engineering judgment behind it. I am happy to walk through any part of it.
 
-> The code itself (identifiers, comments, error messages, older commit messages) is in **French**, the working
-> language of the project. The documentation for readers (this README, [architecture](docs/architecture.md),
-> [features](docs/features.md), [CLAUDE.md](CLAUDE.md), [ROADMAP.md](ROADMAP.md)) is in English; the documents
-> written for an Israeli lawyer (`docs/security/`) are in English and Hebrew. Index: [docs/README.md](docs/README.md).
+> Documentation, comments, docstrings and messages are in English. Identifiers (function, variable, column names)
+> are still in **French**, the original working language of the project; their renaming is planned (phase 23 of the
+> [ROADMAP](ROADMAP.md)). The prompts sent to Claude are deliberately kept in French: they were tuned and measured in
+> French, and changing them means paying for a new round of evaluations. The documents written for an Israeli lawyer
+> (`docs/security/`) are in English and Hebrew. Index: [docs/README.md](docs/README.md).
 
 ## AI evaluation results
 

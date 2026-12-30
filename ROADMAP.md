@@ -68,6 +68,8 @@ a product feature), drug names and data files (`app/data/`), Hebrew content of t
 - [ ] **23.5** `docs/CARTE_PROJET.md` → English (`docs/PROJECT_MAP.md`) with the new names; `CLAUDE.md` language
   rule rewritten ("everything in English"); final check: a search for French words, full suite, CI green, demo
   started from a fresh clone, 2–3 screenshots. 🤖 Sonnet
+  Done ahead on 30/12: `docs/PROJECT_MAP.md` (English, current names), CLAUDE.md and README language notes (comments
+  and docs English, identifiers still French, prompts French on purpose). Left: the final check after 23.3.
 
 ## Phase 22 — public portfolio (owner's request, 29/12/2026)
 His words: "I want this project to be public ... I know the project is not finished, but it is not a problem to tell

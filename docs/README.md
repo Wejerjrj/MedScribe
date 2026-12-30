@@ -24,7 +24,7 @@ claims compliance.
 
 | Document | What it is |
 |---|---|
-| `CARTE_PROJET.md` | Project map: what each screen does and in which files (read by the agents with grep) |
+| `PROJECT_MAP.md` | Project map: what each screen does and in which files (read by the agents with grep) |
 | [`security/data_map_en.md`](security/data_map_en.md) (+ `_he`) | Data map and risk analysis (risks R1–R19), for the lawyer |
 | [`security/regulatory_documents_en.md`](security/regulatory_documents_en.md) (+ `_he`) | Draft templates of the documents required by the 2017 Israeli data security regulations |
 | [`security/keys_en.md`](security/keys_en.md) (+ `_he`) | Server keys: backup copy and key rotation procedure |

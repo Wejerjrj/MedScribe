@@ -7,11 +7,13 @@ Plus a conversational copilot, "Jarvis", that acts on the database through tool 
 **Status (owner's decision, 29/12/2026): public portfolio project, not for sale.** It is shown to recruiters and
 interviewers; it is not launched and has never had a real patient. Nothing may claim it is ready for launch.
 
-Languages: the **code** (identifiers, comments, error messages, older commits) is in **French**, the original working
-language: keep new code consistent with it. **Documentation for readers** (README, `docs/architecture.md`,
-`docs/features.md`, this file, `ROADMAP.md`) and **new commit messages** are in **English** since 30/12/2026. The
-documents written for an Israeli lawyer (`docs/security/`, `docs/clients/`) are in English and Hebrew since 23.1b
-(tests check that both versions keep the same plan). The work plan is in `ROADMAP.md`.
+Languages (phase 23, 30/12/2026): **English** for all documentation, comments, docstrings, log / CLI / error
+texts and commit messages; write new ones in English. **Identifiers** (functions, variables, modules, routes, columns)
+are still **French**, the original working language (renaming them is 23.3): keep new names consistent with their
+module until then. **Prompts sent to Claude** stay French (23.4: they were tuned and measured in French; changing
+them needs a paid re-eval approved by the owner). The documents written for an Israeli lawyer (`docs/security/`,
+`docs/clients/`) are in English and Hebrew (tests check that both versions keep the same plan). The French UI
+dictionary (`static/langues/fr.json`) is a product language, not a leftover. The work plan is in `ROADMAP.md`.
 
 ## Stack
 - FastAPI + SQLAlchemy 2 + Alembic; SQLite locally, PostgreSQL in Docker.
@@ -154,7 +156,7 @@ documents written for an Israeli lawyer (`docs/security/`, `docs/clients/`) are 
   to that record: do not put one on an action that must not navigate (task, search).
 
 ## Project map
-In `docs/CARTE_PROJET.md` (French: what the application does and in which files): **do not read it whole**, grep
+In `docs/PROJECT_MAP.md` (what the application does and in which files): **do not read it whole**, grep
 it for the module or screen of the step, then read only those lines.
 
 ## Owner's decisions
@@ -220,7 +222,7 @@ On Windows, prefix Python scripts that print accents with `PYTHONIOENCODING=utf-
   in `ROADMAP_archive.md` (one English line per step); the full French notes of phases 0 to 20 are in the git history
   (`git show 2143cf6:ROADMAP_archive.md`, ~460 KB: never read it whole, grep it for a step number if needed).
 - **Save tokens** (owner's request, 17/10 then 24/10): one session per step (he runs `/clear` after the summary);
-  read only the useful parts of large files (modules of `app/llm/` and `static/js/`, `docs/CARTE_PROJET.md`: grep
+  read only the useful parts of large files (modules of `app/llm/` and `static/js/`, `docs/PROJECT_MAP.md`: grep
   then a targeted read); ruff + the step's tests first, the full suite **only once** at the end; look at only 2 or 3
   screenshots of the preview (the changed screen, one in Hebrew or on a phone) and at the PDF only if it changed.
 - **Keep `ROADMAP.md` short (~25 KB at most)**: the note of a ticked step is 2 to 4 lines; when a step or a phase is

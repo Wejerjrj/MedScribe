@@ -1,6 +1,6 @@
 # MedScribe architecture
 
-This document explains **how the code is built and why**. What each screen does is in `docs/CARTE_PROJET.md`
+This document explains **how the code is built and why**. What each screen does is in `docs/PROJECT_MAP.md`
 (French); installation and evaluation results are in the `README.md`.
 
 In one sentence: a modular, monolithic **FastAPI** API, a relational database where every piece of health data is

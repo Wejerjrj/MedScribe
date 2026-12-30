@@ -159,7 +159,8 @@ it for the module or screen of the step, then read only those lines.
 
 ## Owner's decisions
 **Portfolio, not for sale (29/12/2026).** The project is public on GitHub for interviewers; the README states
-honestly that the owner directed Claude Code agents which wrote most of the code. Earlier decisions below were made when it was meant to be sold; they
+that the owner designed and led it, implemented with Claude Code agents under his specifications and
+review. Earlier decisions below were made when it was meant to be sold; they
 still describe the product.
 **Israel only (18/10/2026, phase 13 of the ROADMAP)**: France (demo practice, RPPS, NIR, French consent, country
 column…) was removed from the product (13.2 to 13.5d; evals in 13.6): add nothing for France any more. The **6

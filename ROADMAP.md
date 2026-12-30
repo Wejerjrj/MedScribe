@@ -8,7 +8,8 @@ full text is in `ROADMAP_archive.md` (French, never read whole: grep a step numb
 
 - **Decision of 29/12/2026: MedScribe is a public portfolio project, not a product for sale.** The repository is
   public on GitHub for interviewers, with an English README, a free demo (`python -m tools.demo --riche --langue en`)
-  and an honest account of how it was built (the owner directed Claude Code agents, which wrote most of the code).
+  and an account of how it was built (designed and led by the owner, implemented with Claude Code agents under his
+  specifications and review).
 - **Done**: phases 0 to 21, except what waits for a purchase, an account or legal advice (✋ below), and phase 22
   (this publication). ~3,250 free tests green.
 - **Not done, and said so in the README**: no real patient ever; no lawyer review, penetration test or real

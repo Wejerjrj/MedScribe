@@ -7,7 +7,7 @@
 | [features.md](features.md) | Every feature, how it was verified, how to try it in the demo |
 | [architecture.md](architecture.md) | How the code is built and why: modules, a consultation end to end, security layers, decisions |
 | [../README.md](../README.md) | Overview, free demo, evaluation results, limits |
-| [../CLAUDE.md](../CLAUDE.md) | The rules given to the Claude Code agents that wrote the code (invariants, method, known pitfalls) |
+| [../CLAUDE.md](../CLAUDE.md) | The rules I give the Claude Code agents (invariants, method, known pitfalls) |
 | [../ROADMAP.md](../ROADMAP.md) | The living plan: phases, steps, what is left |
 
 **In French and Hebrew.** These were written for the project owner and for an Israeli lawyer, in the project's

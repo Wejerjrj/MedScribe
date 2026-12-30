@@ -128,10 +128,12 @@ Modules, the path of a consultation, security layers and the reasons behind each
   both directions, and an automated UI preview that screenshots every screen at 4 widths (phone to desktop), Hebrew
   right to left included, and fails on broken text, overflow or JavaScript errors.
 
-## How it was built: AI-native development with Claude Code
+## How I built it
 
-I (Yarone Djebali, computer science student) built MedScribe by directing **Claude Code** agents. **Claude Code
-wrote most of the code**; my role was product owner and engineering lead:
+I (Yarone Djebali, computer science student) designed and led MedScribe from the first idea to this public
+version: the product, the architecture decisions, the quality bar and every trade-off. I built it the AI-native way:
+the implementation was done with Claude Code agents, working from my specifications, under a process I designed and
+enforced.
 
 - **I defined the product and every requirement**: what to build, for whom (Israeli private practices), the
   guardrails (human validation, nothing invented by the AI, no health data in clear text, no real patient before the
@@ -146,7 +148,7 @@ wrote most of the code**; my role was product owner and engineering lead:
   context loaded at each session cut by ~80% (short roadmap, archived history, targeted reads of large files); the
   agent rules live in [CLAUDE.md](CLAUDE.md).
 
-What this project shows is how to specify, steer, verify and ship a large system with AI agents, and the
+What this project shows is how I specify, steer, verify and ship a large system with AI agents, and the
 engineering judgment behind it. I am happy to walk through any part of it.
 
 > The code itself (identifiers, comments, error messages, older commit messages) is in **French**, the working

@@ -69,7 +69,7 @@ def test_the_voice_lands_at_its_moment_and_the_music_steps_back_under_it():
     musique = np.full(5 * TAUX, 0.2, dtype=np.float32)
     piste = video.mixer(5.0, [(2.0, voix)], musique)
     assert len(piste) == 5 * TAUX
-    assert abs(piste[int(0.5 * TAUX)] - 0.2) < 1e-4  # loin de la voix : musique pleine
+    assert abs(piste[int(0.5 * TAUX)] - 0.2) < 1e-4  # far from the voice: full music
     assert abs(piste[int(2.5 * TAUX)] - (0.5 + 0.2 * video.MUSIQUE_SOUS_VOIX)) < 1e-3
 
 

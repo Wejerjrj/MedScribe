@@ -68,7 +68,7 @@ def test_the_most_recent_list_is_chosen(tmp_path):
     livree = Path(medicaments.DOSSIER_DATA) / "medicaments_il.txt"
     assert medicaments.plus_recente("medicaments_il.txt", str(tmp_path)) == str(livree)  # nothing updated
     _liste(tmp_path, "01/01/2020", "ACAMOL")
-    assert medicaments.plus_recente("medicaments_il.txt", str(tmp_path)) == str(livree)  # plus ancienne
+    assert medicaments.plus_recente("medicaments_il.txt", str(tmp_path)) == str(livree)  # older
     _liste(tmp_path, "31/12/2999", "ACAMOL")
     assert medicaments.plus_recente("medicaments_il.txt", str(tmp_path)) == str(tmp_path / "medicaments_il.txt")
     assert medicaments.plus_recente("medicaments_il.txt", None) == str(livree)  # no folder set
@@ -99,7 +99,7 @@ def test_the_list_is_rechecked_by_itself_after_a_while(dossier_maj, petit_regist
     assert est_medicament_valide("Zorglumab")
 
 
-# ---------- Planification et Docker ----------
+# ---------- Scheduling and Docker ----------
 
 def test_beat_runs_the_update_every_week():
     tache = worker.celery_app.conf.beat_schedule["maj-registre-israel"]

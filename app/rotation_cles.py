@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from cryptography.fernet import InvalidToken
 from sqlalchemy import Column, Connection, Engine, Table, select, type_coerce, update
 
-import app.models  # noqa: F401  (toutes les tables déclarées dans Base.metadata)
+import app.models  # noqa: F401  (all tables declared in Base.metadata)
 from app import crypto
 from app.crypto import EncryptedBytes, EncryptedJSON, EncryptedText
 from app.database import Base
@@ -147,25 +147,25 @@ def _empreintes(engine: Engine, verifier: bool, bilan: Bilan) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.rotation_cles",
-                                     description="Rechiffre la base avec la clé actuelle (ENCRYPTION_KEY).")
-    parser.add_argument("--verifier", action="store_true", help="compter seulement, sans rien modifier")
+                                     description="Re-encrypts the database with the current key (ENCRYPTION_KEY).")
+    parser.add_argument("--verifier", action="store_true", help="count only, without changing anything")
     args = parser.parse_args(argv)
     bilan = rechiffrer(verifier=args.verifier)
-    print(f"Valeurs déjà chiffrées avec la clé actuelle : {bilan.a_jour}.")
+    print(f"Values already encrypted with the current key: {bilan.a_jour}.")
     if not args.verifier:
-        print(f"Valeurs rechiffrées avec la clé actuelle : {bilan.rechiffrees}.")
+        print(f"Values re-encrypted with the current key: {bilan.rechiffrees}.")
     if bilan.ancienne_cle:
-        print(f"Encore chiffrées avec une ancienne clé : {bilan.ancienne_cle}. Lancer `python -m app.rotation_cles` "
-              "(sans --verifier) ; ne retirer aucune ancienne clé avant.")
+        print(f"Still encrypted with an old key: {bilan.ancienne_cle}. Run `python -m app.rotation_cles` "
+              "(without --verifier); do not remove any old key before.")
     if bilan.modifiees:
-        print(f"Modifiées par l'application pendant la rotation : {bilan.modifiees}. Relancer "
-              "`python -m app.rotation_cles --verifier`.")
+        print(f"Changed by the application during the rotation: {bilan.modifiees}. Run "
+              "`python -m app.rotation_cles --verifier` again.")
     if bilan.illisibles:
-        print(f"ILLISIBLES avec toutes les clés connues : {bilan.illisibles}. Ne retirer AUCUNE clé ; retrouver "
-              "la clé qui les a chiffrées dans la copie de secours (docs/security/keys_en.md).")
+        print(f"UNREADABLE with every known key: {bilan.illisibles}. Do NOT remove any key; find "
+              "the key that encrypted them in the backup copy (docs/security/keys_en.md).")
     if bilan.ok:
-        print("Tout se lit avec la clé actuelle : l'ancienne clé peut être retirée de ENCRYPTION_OLD_KEYS (la garder "
-              "dans la copie de secours tant qu'il existe des sauvegardes faites avant la rotation).")
+        print("Everything reads with the current key: the old key can be removed from ENCRYPTION_OLD_KEYS (keep it "
+              "in the backup copy as long as there are backups made before the rotation).")
     return 0 if bilan.ok else 1
 
 

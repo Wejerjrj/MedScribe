@@ -55,7 +55,7 @@ def test_global_output_language_setting_is_gone():
 def test_spoken_language_is_required_from_the_ai_but_tolerated_if_missing():
     assert "langue_transcription" in llm.EXTRACTION_SCHEMA["required"]
     sans = {k: v for k, v in SORTIE.items() if k != "langue_transcription"}
-    assert llm._parse(json.dumps(sans), TRANSCRIPTION_HE).langue_source is None  # jamais de compte-rendu perdu
+    assert llm._parse(json.dumps(sans), TRANSCRIPTION_HE).langue_source is None  # never a lost report
     assert llm._parse(json.dumps(SORTIE), TRANSCRIPTION_HE).langue_source == "he"
     invalide = {**SORTIE, "langue_transcription": "Hebrew"}
     assert llm._parse(json.dumps(invalide), TRANSCRIPTION_HE).langue_source is None

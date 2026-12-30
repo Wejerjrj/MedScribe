@@ -73,7 +73,7 @@ def _charger_whisper(nom: str):
         if nom not in _modeles_whisper:
             from faster_whisper import WhisperModel
             s = get_settings()
-            log.info("Chargement du modèle Faster-Whisper '%s' (%s, %s, %d cœurs)...", nom, s.whisper_device,
+            log.info("Loading the Faster-Whisper model '%s' (%s, %s, %d cores)...", nom, s.whisper_device,
                      s.whisper_compute_type, s.whisper_cpu_threads)
             _modeles_whisper[nom] = WhisperModel(nom, device=s.whisper_device, compute_type=s.whisper_compute_type,
                                                  cpu_threads=s.whisper_cpu_threads)
@@ -132,10 +132,10 @@ PHRASES_INVENTEES = frozenset(_norm(p) for p in (
 
 def _invente(segment, duree: float | None) -> bool:
     if duree is not None and segment.end > duree + MARGE_FIN_S:
-        log.info("Segment de Whisper retiré : il finit après la fin du son.")  # never the text (health data)
+        log.info("Whisper segment removed: it ends after the end of the sound.")  # never the text (health data)
         return True
     if _norm(segment.text) in PHRASES_INVENTEES:
-        log.info("Segment de Whisper retiré : phrase inventée connue.")
+        log.info("Whisper segment removed: known made-up sentence.")
         return True
     return False
 
@@ -148,7 +148,7 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
     try:
         model = _get_whisper(language)
     except Exception as e:
-        log.exception("Chargement de Whisper impossible.")
+        log.exception("Loading Whisper failed.")
         raise LLMError(traduire("serveur.whisper_indisponible"), status=503) from e
 
     prompt = settings.whisper_initial_prompt.strip() or VOCABULAIRE_WHISPER.get(language)
@@ -169,7 +169,7 @@ def _whisper(source, langue: str | None = None, mots: bool = False):
             horodates = tuple((float(w.start), float(w.end), w.word) for seg in segments for w in (seg.words or ())
                               ) if mots else ()
     except Exception as e:
-        log.exception("La transcription locale a échoué.")
+        log.exception("The local transcription failed.")
         raise LLMError(traduire("serveur.audio_illisible"), status=422) from e
     return text, info, horodates
 
@@ -192,7 +192,7 @@ def transcrire(path: str | BinaryIO) -> str:
     s = get_settings()
     if s.llm_backend == "stub":
         return "[Mode démo] Ouvre l'agenda."
-    log.info("Début de la transcription locale avec Faster-Whisper...")
+    log.info("Starting the local transcription with Faster-Whisper...")
     source, langue = path, None
     if s.whisper_model_hebreu.strip() and not s.whisper_language.strip():
         try:
@@ -207,8 +207,8 @@ def transcrire(path: str | BinaryIO) -> str:
         if probas and probas[(sure := max(probas, key=probas.get))] >= SEUIL_LANGUE_FICHIER:
             langue = sure
     text, info, _ = _whisper(source, langue)
-    log.info("Langue de l'audio : %s", info.language)
-    log.info("Transcription terminée : %d caractères extraits.", len(text))
+    log.info("Language of the audio: %s", info.language)
+    log.info("Transcription finished: %d characters extracted.", len(text))
     return text
 
 
@@ -225,7 +225,7 @@ def langues_probables(audio) -> dict[str, float]:
     try:
         model = _get_whisper_langue()
     except Exception as e:
-        log.exception("Chargement du modèle de langue impossible.")
+        log.exception("Loading the language model failed.")
         raise LLMError(traduire("serveur.whisper_indisponible"), status=503) from e
     import numpy as np
 
@@ -236,6 +236,6 @@ def langues_probables(audio) -> dict[str, float]:
             traits = np.pad(traits, ((0, 0), (0, fenetre - traits.shape[-1])))
             resultats = model.model.detect_language(model.encode(traits))[0]
     except Exception as e:
-        log.exception("La reconnaissance de la langue a échoué.")
+        log.exception("Language detection failed.")
         raise LLMError(traduire("serveur.audio_illisible"), status=422) from e
     return {jeton[2:-2]: float(p) for jeton, p in resultats}  # « <|he|> » → « he »

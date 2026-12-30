@@ -99,7 +99,7 @@ def test_live_recording_survives_a_cut():
     assert "const DUREE_MAX_S = 3600;" in source
     for cle in ("enreg.coupure_micro", "enreg.coupure_reseau", "enreg.coupure_veille", "enreg.limite_proche"):
         assert f'tr("{cle}"' in enregistreur, cle
-    assert "bip()" in enregistreur  # alerte sonore aussi
+    assert "bip()" in enregistreur  # sound alert too
     assert '"beforeunload"' in source  # tab closed during the recording: the browser asks for confirmation
     debut = source.index("async function viewPatient(")
     fiche = source[debut:source.index("\n}\n", debut)]
@@ -154,9 +154,9 @@ def test_audio_kept_in_the_browser_is_encrypted():
     source = source_js()
     debut = source.index("const paquetsGardes = (() => {")
     gardes = source[debut:source.index("\n})();\n", debut)]
-    assert "s.put({ segment, numero, blob" not in gardes  # l'ancien morceau en clair
+    assert "s.put({ segment, numero, blob" not in gardes  # the old clear-text piece
     assert "crypto.subtle.encrypt(" in gardes and "crypto.subtle.decrypt(" in gardes and '"AES-GCM"' in gardes
-    assert "crypto.getRandomValues(new Uint8Array(12))" in gardes  # un vecteur neuf par morceau
+    assert "crypto.getRandomValues(new Uint8Array(12))" in gardes  # a fresh vector per piece
     assert "additionalData" in gardes  # an encrypted piece cannot be moved in place of another
     debut = gardes.index("garder:")
     garder = gardes[debut:gardes.index("oublier:", debut)]

@@ -57,7 +57,7 @@ def test_no_email_and_no_agreement_by_default(client, auth):
 def test_email_is_cleaned_and_lowercased(client, auth):
     p = creer(client, auth, email="  Dana.Cohen@Example.COM ")
     assert p["email"] == "dana.cohen@example.com"
-    assert creer(client, auth, nom="Levi", email="")["email"] is None  # champ vide du formulaire
+    assert creer(client, auth, nom="Levi", email="")["email"] is None  # empty form field
 
 
 @pytest.mark.parametrize("email", ["dana", "dana@", "@example.com", "dana cohen@example.com", "a@b",
@@ -133,7 +133,7 @@ def test_patient_is_still_found_during_and_after_a_key_rotation(client, auth, cl
     assert trouver(d, "dana.cohen@example.com") == [p["id"]]
 
 
-# ---------- Accord du patient ----------
+# ---------- Patient consent ----------
 
 def test_email_agreement_is_dated_withdrawn_and_audited(client, auth):
     p = creer(client, auth, email="dana.cohen@example.com", email_accepte=True)
@@ -202,7 +202,7 @@ def test_imported_agreement_without_a_date_is_not_kept(client, auth):
         assert q.email == "dana.cohen@example.com" and q.email_accepte is False and q.email_accepte_le is None
 
 
-# ---------- Écran ----------
+# ---------- Screen ----------
 
 def test_patient_form_has_the_email_and_its_agreement():
     assert '"p-email")' in SOURCE and 'id: "p-email-accord"' in SOURCE

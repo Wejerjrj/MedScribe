@@ -98,7 +98,7 @@ class CourrielEntrant(BaseModel):
     # knew it in advance could make a real message pass for a duplicate.
     message_id: str = Field(min_length=1, max_length=1000)
     destinataires: list[str] = Field(min_length=1, max_length=50)  # enveloppe (RCPT TO)
-    expediteur: str = Field(min_length=1, max_length=1000)  # adresse du « De : »
+    expediteur: str = Field(min_length=1, max_length=1000)  # "From:" address
     expediteur_nom: str | None = Field(default=None, max_length=1000)
     repondre_a: str | None = Field(default=None, max_length=1000)
     sujet: str = Field(default="", max_length=10_000)
@@ -386,7 +386,7 @@ def _transmettre(msg: EmailMessage, expediteur: str, destinataire: str) -> tuple
             return "envoye", msg["Message-ID"]
         return "envoye", ses.envoyer(msg.as_bytes(), expediteur, destinataire)
     except (OSError, smtplib.SMTPException, ses.SesErreur) as e:
-        log.warning("Envoi d'un e-mail impossible (%s, mode %s).", type(e).__name__, mode)
+        log.warning("Sending an e-mail failed (%s, mode %s).", type(e).__name__, mode)
         return "echec", None
 
 
@@ -400,7 +400,7 @@ def envoyer(db: Session, doctor: Doctor, *, destinataire: str, sujet: str, texte
     answer. `texte_garde`: the text kept in the history, when the one that goes out contains a secret (link to a
     document, 16.5e3)."""
     if genre not in GENRES:
-        raise ValueError(f"Genre d'e-mail inconnu : {genre}")
+        raise ValueError(f"Unknown e-mail kind: {genre}")
     s = get_settings()
     mon_adresse = adresse_de(db, doctor)["adresse"]
     if mon_adresse is None:
@@ -494,5 +494,5 @@ def purger(db: Session, maintenant: datetime | None = None) -> int:
         n += 1
     if n:
         db.flush()  # the session does not flush its deletions on its own (autoflush off)
-        log.info("%d e-mail(s) non rattaché(s) ou indésirable(s) effacé(s).", n)
+        log.info("%d unfiled or spam e-mail(s) erased.", n)
     return n

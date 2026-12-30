@@ -156,7 +156,7 @@ class ReglagesIn(BaseModel):
     theme: Literal["auto", "clair", "sombre"] | None = None
     langue: Literal[LANGUES] | None = None
     rappels_actifs: bool | None = None  # text message reminders 24 h before appointments (step 11.12)
-    fuseau: str | None = Field(default=None, max_length=64)  # fuseau du cabinet (« Asia/Jerusalem »)
+    fuseau: str | None = Field(default=None, max_length=64)  # practice time zone ("Asia/Jerusalem")
     couleur: int | None = Field(default=None, ge=0, le=359)  # site hue, in degrees (step 12.12c)
 
     @field_validator("fuseau")
@@ -223,7 +223,7 @@ class TotpSetupOut(BaseModel):
 
 
 class TotpCodeIn(BaseModel):
-    code: str = Field(min_length=6, max_length=20)  # 6 chiffres, ou code de secours « XXXX-XXXX »
+    code: str = Field(min_length=6, max_length=20)  # 6 digits, or backup code "XXXX-XXXX"
 
 
 class FermetureIn(BaseModel):
@@ -286,7 +286,7 @@ def tz_valide(numero: str) -> bool:
     return total % 10 == 0
 
 
-CAISSES_MALADIE = ("clalit", "maccabi", "meuhedet", "leumit")  # les 4 קופות חולים
+CAISSES_MALADIE = ("clalit", "maccabi", "meuhedet", "leumit")  # the 4 קופות חולים
 
 
 class PatientIn(BaseModel):
@@ -633,7 +633,7 @@ class FichierOut(BaseModel):
 
 # ---------- Received medical documents (step 11.10) ----------
 TYPES_DOCUMENT = ("biologie", "imagerie", "courrier", "autre")
-RESULTATS_MAX = 200  # valeurs par document (un bilan complet en compte rarement plus de 60)
+RESULTATS_MAX = 200  # values per document (a full blood test rarely has more than 60)
 
 
 class ResultatDocument(BaseModel):
@@ -649,7 +649,7 @@ class AnalyseDocument(BaseModel):
     """Contenu d'un document reçu : proposé par l'IA, corrigé puis validé par le médecin. Valeurs, normes et
     conclusion telles qu'écrites ; titre et résumé dans la langue du médecin."""
     type_document: Literal[TYPES_DOCUMENT] = "autre"
-    titre: str = Field("", max_length=200)  # « Bilan sanguin », « Radiographie du thorax »
+    titre: str = Field("", max_length=200)  # "Bilan sanguin", "Radiographie du thorax"
     date_document: date | None = None  # test, sample or letter
     emetteur: str = Field("", max_length=200)  # laboratory, hospital, doctor
     patient_nom: str = Field("", max_length=200)  # name written on the document (compared with the record)
@@ -676,7 +676,7 @@ class DocumentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     patient_id: int
-    nom: str  # nom du fichier
+    nom: str  # file name
     taille: int
     created_at: datetime
     statut: str  # « a_relire » | « valide »
@@ -715,7 +715,7 @@ class MessageOut(BaseModel):
 
 class ResultatsApercuIn(BaseModel):
     """Message after results (step 11.13): the assessment and the advice come from the DOCTOR."""
-    examen: str = Field(min_length=1, max_length=100)  # « prise de sang », « radio du thorax »
+    examen: str = Field(min_length=1, max_length=100)  # "prise de sang", "radio du thorax"
     appreciation: Literal["bons", "a_revoir"]
     conseil: str = Field(default="", max_length=300)
 

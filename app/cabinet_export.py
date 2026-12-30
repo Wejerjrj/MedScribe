@@ -225,7 +225,7 @@ def fabriquer(export_id: int) -> None:
                 db.commit()
 
         try:
-            chiffre = FichierChiffre(open(chemin, "wb"))  # noqa: SIM115 (fermé par chiffre.close())
+            chiffre = FichierChiffre(open(chemin, "wb"))  # noqa: SIM115 (closed by chiffre.close())
             try:
                 ecrire_zip(db, doctor, chiffre, avancer)
             finally:
@@ -233,7 +233,7 @@ def fabriquer(export_id: int) -> None:
             e.statut, e.fichier, e.fini_le = "pret", nom, datetime.now(UTC)
             db.commit()
         except Exception:
-            log.exception("Export du cabinet impossible.")
+            log.exception("Practice export failed.")
             db.rollback()
             chemin.unlink(missing_ok=True)
             e = db.get(ExportCabinet, export_id)

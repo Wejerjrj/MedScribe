@@ -77,7 +77,7 @@ def test_a_point_whose_quote_was_never_said_is_dropped(client, auth, direct, whi
     claude.replies.append(points(("motif", "Douleur thoracique", "parole9"),  # never said: made up
                                  ("symptome", "Toux", "parole1"),
                                  ("symptome", "Toux", "parole1"),  # en double
-                                 ("allergie", "Pénicilline", "")))  # sans citation
+                                 ("allergie", "Pénicilline", "")))  # without a quote
     cid = direct["id"]
     r = envoyer(client, auth, cid, 0, webm([1, 0, 0]))
     assert [n["texte"] for n in r.json()["notes"]] == ["Toux"]
@@ -116,7 +116,7 @@ def test_no_call_before_the_interval(client, auth, direct, whisper, claude, acti
     cid = direct["id"]
     envoyer(client, auth, cid, 0, webm([1, 0, 0]))
     envoyer(client, auth, cid, 1, paquet(2))
-    assert len(claude.requests) == 1  # le second paquet arrive bien avant 150 s
+    assert len(claude.requests) == 1  # the second chunk arrives well before 150 s
     assert transcription(cid) == "parole1 parole2"  # the transcription never waits
 
 

@@ -30,5 +30,5 @@ def purger_audio_orphelin(dossier: str | None) -> int:
         except OSError:
             echecs += 1
     if n or echecs:
-        log.info("Audio en attente oublié : %d effacé(s), %d impossible(s) à effacer", n, echecs)
+        log.info("Forgotten pending audio: %d erased, %d could not be erased", n, echecs)
     return n

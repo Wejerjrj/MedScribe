@@ -413,7 +413,7 @@ def _executer_commande_copilot(message_medecin: str, db, doctor_id: int | None, 
     from app.routers import agenda
 
     aujourd_hui = agenda.maintenant(fuseau).date()  # same clock as the tasks and the calendar
-    jour = agenda.JOURS[aujourd_hui.weekday()]  # « vendredi » se calcule sans erreur
+    jour = agenda.JOURS[aujourd_hui.weekday()]  # "Friday" is computed without mistakes
     systeme.append({"type": "text",  # what changes: the patient on screen, today's date (after the markers)
                     "text": f"{context_patient}\nDate du jour : {aujourd_hui:%d/%m/%Y} ({jour}).\n"
                             f"{rappel_langue(message_medecin, historique, langue)}"})

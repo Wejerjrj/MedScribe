@@ -10,7 +10,7 @@ Seven signals, taken from the access log (never any medical content):
   in 15 min;
 - booking page (16.7d): `rafale_demandes_rdv` (≥ `SEUIL_DEMANDES_RDV` code requests on a doctor's public page in 15 min:
   someone floods the page or blocks its slots).
-An alert = an error line in the logs ("ALERTE SÉCURITÉ"), an `alerte_securite` line in the access log and, if
+An alert = an error line in the logs ("SECURITY ALERT"), an `alerte_securite` line in the access log and, if
 `ALERT_WEBHOOK_URL` is set, a JSON message (type, doctor number, count, time: nothing else). The same alert is not
 repeated within 1 h. The human procedure (who to warn, how fast) is in `docs/security/incident_en.md`. `python -m
 app.alertes exercice` runs a drill that leaves nothing behind."""
@@ -63,14 +63,14 @@ def _envoyer(alerte: dict) -> None:
         with urllib.request.urlopen(req, timeout=5):
             pass
     except Exception:
-        log.error("Alerte de sécurité non envoyée au webhook (canal injoignable)")
+        log.error("Security alert not sent to the webhook (channel unreachable)")
 
 
 def _lever(db: Session, type_: str, medecin: int | None, nombre: int) -> dict | None:
     if _deja_signalee(db, type_, medecin):
         return None
     alerte = {"type": type_, "medecin": medecin, "nombre": nombre, "quand": datetime.now(UTC).isoformat(timespec="seconds")}
-    log.error("ALERTE SÉCURITÉ %s : médecin %s, %s éléments", type_, medecin, nombre)
+    log.error("SECURITY ALERT %s: doctor %s, %s items", type_, medecin, nombre)
     audit.log(db, None, "alerte_securite", type_, medecin)
     db.commit()
     _envoyer(alerte)

@@ -78,7 +78,7 @@ def choisir_adresse(body: AliasIn, db: Session = Depends(get_db), doctor: Doctor
     return courriels.adresse_de(db, doctor)
 
 
-# ---------- Écran « Messagerie » (16.5d) ----------
+# ---------- "Messages" screen (16.5d) ----------
 
 Dossier = Literal["recus", "non_lus", "patients", "inconnus", "indesirables", "envoyes"]
 EXTRAIT = 160
@@ -235,7 +235,7 @@ def verser_aux_documents(courriel_id: int, piece_id: int, db: Session = Depends(
     if piece.fichier_id is not None:
         raise ErreurApi(409, "serveur.piece_deja_ajoutee")
     contenu, nom, patient = piece.contenu, piece.nom, c.patient
-    lecture = documents.analyser(contenu, patient, doctor.langue)  # l'IA peut prendre une minute
+    lecture = documents.analyser(contenu, patient, doctor.langue)  # the AI can take a minute
     try:
         f = fichiers.enregistrer(db, doctor.id, patient, contenu, nom, "document")
     except fichiers.FichierInvalide as e:
@@ -270,7 +270,7 @@ def _traiter_ses(message: dict) -> dict:
         ses_reception.confirmer_abonnement(message)
         return {"abonnement": "confirme"}
     if genre != "Notification":
-        log.warning("Abonnement SNS annulé côté AWS : les e-mails n'arriveront plus.")
+        log.warning("SNS subscription cancelled on the AWS side: e-mails will no longer arrive.")
         return {}
     notif = ses_reception.lire_notification(message["Message"])
     if notif is None:
@@ -308,10 +308,10 @@ async def _entrant_ses(request: Request) -> dict:
     try:
         return await run_in_threadpool(traiter)
     except ses_reception.SnsInvalide as e:
-        log.warning("Notification SNS refusée (%s).", e)
+        log.warning("SNS notification refused (%s).", e)
         raise ErreurApi(401, "serveur.signature_invalide") from None
     except ses_reception.NotificationRefusee as e:
-        log.warning("Notification SES refusée (%s).", e)
+        log.warning("SES notification refused (%s).", e)
         raise ErreurApi(400, "serveur.courriel_illisible") from None
     except ses_reception.AwsIndisponible as e:
         log.warning("AWS indisponible : %s", e)
@@ -338,7 +338,7 @@ async def courriel_entrant(request: Request):
             raise ErreurApi(413, "serveur.courriel_trop_gros")
     corps = bytes(corps)
     if not courriels.signature_valide(corps, request.headers.get("x-medscribe-signature"), s.courriel_secret):
-        log.warning("Notification d'e-mail refusée : signature absente, fausse ou trop ancienne.")
+        log.warning("E-mail notification refused: signature missing, wrong or too old.")
         raise ErreurApi(401, "serveur.signature_invalide")
     try:
         entrant = courriels.CourrielEntrant.model_validate_json(corps)

@@ -1,4 +1,4 @@
-/* Page « hors ligne » du site installable (étape 18.7a) : seule, sans style.css (pas gardé par le service worker). */
+/* "Offline" page of the installable site (step 18.7a): on its own, without style.css (not kept by the service worker). */
 :root { color-scheme: light dark; --ink: #1a1e32; --muted: #5d6278; --bg: #f4f6ff; --accent: #4d53d9; --line: #dce0f2; }
 @media (prefers-color-scheme: dark) { :root { --ink: #e8ebf6; --muted: #a8adc1; --bg: #0c0e1c; --accent: #9aaaff; --line: #2d3147; } }
 body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);

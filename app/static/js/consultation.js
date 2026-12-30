@@ -1,24 +1,24 @@
 "use strict";
-// MedScribe — Consultation : brouillon, ordonnance, validation, PDF, compléments, corrections, envoi au patient.
+// MedScribe — Consultation: draft, prescription, validation, PDF, additions, corrections, sending to the patient.
 
-// ---------- Dossier de consultation ----------
+// ---------- Consultation file ----------
 
 function textField(label, obj, key, locked, id) {
   const el = h("textarea", { value: obj[key], disabled: locked, oninput: (e) => { obj[key] = e.target.value; } });
   
-  // Écouteur Copilot
+  // Copilot listener
   onCopilot((e) => {
     if (locked) return;
     const { action, payload } = e.detail;
-    if (action === "ecrire_recommandations" && key === "recommandations_generales") { // étape 10.3
+    if (action === "ecrire_recommandations" && key === "recommandations_generales") { // step 10.3
       obj[key] = payload.texte;
       el.value = payload.texte;
       surligner(el);
       return;
     }
     if (action === "modifier_diagnostic" && key === "diagnostic_presume") {
-      obj[key] = payload.nouveau_diagnostic; // Mise à jour de la donnée
-      el.value = payload.nouveau_diagnostic; // Mise à jour du visuel
+      obj[key] = payload.nouveau_diagnostic; // Update the data
+      el.value = payload.nouveau_diagnostic; // Update the view
       surligner(el);
     }
   });
@@ -26,8 +26,8 @@ function textField(label, obj, key, locked, id) {
   return field(label, el, id);
 }
 
-// Poids et taille mesurés pendant la consultation (étape 13.1f2b) : à la validation, le serveur les met dans le
-// dossier du patient (choix du propriétaire) ; le médecin peut les corriger ou les vider avant.
+// Weight and height measured during the consultation (step 13.1f2b): at validation, the server puts them into the
+// patient's record (owner's choice); the doctor can correct or clear them before.
 function mesuresField(mesures, locked) {
   const champ = (cle, libelle, min, max, id) => h("div", { class: "mesure" },
     h("label", { for: id }, libelle),
@@ -40,7 +40,7 @@ function mesuresField(mesures, locked) {
     locked ? null : h("p", { class: "note" }, tr("consult.mesures_aide")));
 }
 
-// Message après la validation : ce que le serveur a changé dans le dossier (poids, taille : étape 13.1f2b).
+// Message after validation: what the server changed in the record (weight, height: step 13.1f2b).
 let annonceValidation = "";
 function annonceDossier(changements) {
   const nombre = (x) => Number(x).toLocaleString(formatLocal());
@@ -61,11 +61,11 @@ function listField(label, arr, locked, id) {
   };
   draw();
 
-  // Écouteur Copilot
+  // Copilot listener
   onCopilot((e) => {
     if (locked) return;
     const { action, payload } = e.detail;
-    if (action === "modifier_examens" && id === "c-exam") { // étape 10.3
+    if (action === "modifier_examens" && id === "c-exam") { // step 10.3
       for (const r of payload.retires || []) { const i = arr.indexOf(r); if (i >= 0) arr.splice(i, 1); }
       arr.push(...(payload.ajoutes || []));
       draw();
@@ -73,7 +73,7 @@ function listField(label, arr, locked, id) {
       (payload.ajoutes || []).forEach((_, k) => surligner(champs[champs.length - 1 - k]));
       return;
     }
-    // Constatation dictée à Jarvis (étape 13.1f2b3) : même affichage qu'un symptôme ajouté.
+    // Finding dictated to Jarvis (step 13.1f2b3): shown the same way as an added symptom.
     if ((action === "ajouter_symptome" && id === "c-sympt") || (action === "ajouter_examen_clinique" && id === "c-examen-clinique")) {
       arr.push(action === "ajouter_symptome" ? payload.description : payload.constatation);
       draw();
@@ -88,9 +88,9 @@ function listField(label, arr, locked, id) {
   return h("div", {}, h("label", { id }, label), box);
 }
 
-// Étape 19.2 : les médicaments que le médecin prescrit le plus (ses ordonnances validées), avec sa posologie habituelle.
+// Step 19.2: the drugs the doctor prescribes most (their validated prescriptions), with their usual dosage.
 async function medicamentsFrequents() {
-  try { return (await api("/medicaments/frequents")).medicaments; } catch { return []; } // proposition seulement
+  try { return (await api("/medicaments/frequents")).medicaments; } catch { return []; } // suggestion only
 }
 
 function medsField(arr, locked) {
@@ -99,7 +99,7 @@ function medsField(arr, locked) {
   let newMedPoso = "";
   let timeoutId = null;
   const listId = "datalist-medicaments";
-  // 19.2 : un clic ajoute le médicament avec la posologie habituelle (modifiable ensuite, comme toute ligne).
+  // 19.2: one click adds the drug with the usual dosage (editable afterwards, like any line).
   let frequents = [];
   const zoneFrequents = h("div", { class: "frequents" });
   const remplirFrequents = () => {
@@ -143,7 +143,7 @@ function medsField(arr, locked) {
           
           clearTimeout(timeoutId);
           timeoutId = setTimeout(async () => {
-            if (newMedNom.trim().length < 2) return; // ajouté (champ vidé) avant la fin de l'attente
+            if (newMedNom.trim().length < 2) return; // added (field cleared) before the end of the wait
             try {
               const res = await api(`/medicaments/search?q=${encodeURIComponent(newMedNom)}`);
               datalist.replaceChildren(...res.resultats.map(med => h("option", { value: med })));
@@ -162,9 +162,9 @@ function medsField(arr, locked) {
         oninput: (e) => { newMedPoso = e.target.value; }
       });
 
-      // 18.3 : un nom choisi dans la liste garde son libellé du registre ; sinon le serveur juge le nom tapé avec la même
-      // règle que les alertes du brouillon (« acamol », « Acamol 500 mg » acceptés tels quels ; « Doliprane » refusé
-      // avec sa molécule). Entrée dans un des deux champs = « Ajouter ».
+      // 18.3: a name chosen from the list keeps its registry label; otherwise the server judges the typed name with the
+      // same rule as the draft's warnings (“acamol”, “Acamol 500 mg” accepted as they are; “Doliprane” refused with its
+      // molecule). Enter in either field = “Add”.
       const ajouter = async () => {
         const saisi = newMedNom.trim();
         if (!saisi) return;
@@ -207,11 +207,11 @@ function medsField(arr, locked) {
   
   draw();
 
-// Écouteur Copilot (Ordonnance)
+// Copilot listener (Prescription)
   onCopilot((e) => {
     if (locked) return;
     const { action, payload } = e.detail;
-    if (action === "retirer_medicament" || action === "modifier_medicament") { // étape 10.3
+    if (action === "retirer_medicament" || action === "modifier_medicament") { // step 10.3
       const i = arr.findIndex((m) => m.nom === (action === "retirer_medicament" ? payload.nom : payload.ancien));
       if (i < 0) return;
       if (action === "retirer_medicament") arr.splice(i, 1); else arr[i] = { nom: payload.nom, posologie: payload.posologie };
@@ -220,16 +220,16 @@ function medsField(arr, locked) {
       return;
     }
     if (action === "ajouter_medicament") {
-      // 1. On ajoute la donnée dans la liste javascript
+      // 1. Add the data to the JavaScript list
       arr.push({ nom: payload.nom, posologie: payload.posologie });
-      // 2. On redessine complètement l'interface
+      // 2. Redraw the whole interface
       draw();
       
-      // 3. On fait clignoter le petit nouveau en jaune
+      // 3. Make the new item flash in yellow
       setTimeout(() => {
         const items = box.querySelectorAll('.item');
         if (items.length > 1) { 
-          surligner(items[items.length - 2]); // -2 car le dernier c'est la barre d'ajout manuel
+          surligner(items[items.length - 2]); // -2 because the last one is the manual add bar
         }
       }, 50);
     }
@@ -238,9 +238,9 @@ function medsField(arr, locked) {
   return h("div", {}, h("label", {}, tr("med.titre")), box);
 }
 
-// Consultation validée : le texte reste verrouillé, on y ajoute des compléments datés (résultat d'examen, appel...).
-// Un complément ne se modifie ni ne se supprime : une erreur se corrige par un nouveau complément.
-// `lectureSeule` : espace « Archives » (étape 12.13), on lit les compléments sans en ajouter.
+// Validated consultation: the text stays locked, dated additions are added to it (test result, phone call...). An
+// addition can be neither edited nor deleted: a mistake is corrected by a new addition. `lectureSeule`: “Archives”
+// space (step 12.13), the additions are read without adding any.
 function complementsField(c, lectureSeule = false) {
   const list = h("div", {});
   const draw = () => list.replaceChildren(...(c.complements.length
@@ -266,8 +266,8 @@ function complementsField(c, lectureSeule = false) {
     list, zone, h("div", { class: "row" }, ajouter), msg);
 }
 
-// Une liste absente de la réponse (serveur d'une version plus ancienne que l'interface : étape 11.1) devient une
-// liste vide au lieu de faire planter l'écran (« Cannot read properties of undefined (reading 'length') »).
+// A list missing from the answer (server from an older version than the interface: step 11.1) becomes an empty list
+// instead of crashing the screen (“Cannot read properties of undefined (reading 'length')”).
 function normaliserConsultation(c) {
   c.compte_rendu = c.compte_rendu || {};
   c.ordonnance = c.ordonnance || {};
@@ -275,21 +275,21 @@ function normaliserConsultation(c) {
   c.complements = c.complements || [];
   c.versions = c.versions || [];
   c.compte_rendu.symptomes = c.compte_rendu.symptomes || [];
-  c.compte_rendu.examen_clinique = c.compte_rendu.examen_clinique || []; // étape 13.1f2b : absente avant
+  c.compte_rendu.examen_clinique = c.compte_rendu.examen_clinique || []; // step 13.1f2b: missing before
   c.compte_rendu.mesures = c.compte_rendu.mesures || { poids_kg: null, taille_cm: null };
   c.ordonnance.medicaments = c.ordonnance.medicaments || [];
   c.ordonnance.examens_a_realiser = c.ordonnance.examens_a_realiser || [];
   return c;
 }
 
-// `modification` (étape 12.5) : consultation VALIDÉE rouverte pour une correction (#/c/<id>/modifier) ; la version
-// actuelle part dans l'historique, rien n'est perdu. `archive` (étape 12.13) : la même page en lecture seule, dans
-// l'espace « Archives » (#/archives/c/<id>) : PDF, consentement, et « Restaurer » au lieu de « Modifier ».
+// `modification` (step 12.5): VALIDATED consultation reopened for a correction (#/c/<id>/modifier); the current version
+// goes into the history, nothing is lost. `archive` (step 12.13): the same page read-only, in the “Archives” space
+// (#/archives/c/<id>): PDF, consent, and “Restore” instead of “Edit”.
 async function viewConsultation(main, id, modification = false, archive = false) {
   let c = normaliserConsultation(await api((archive ? "/archives/consultations/" : "/consultations/") + id));
 
   if (c.status === "processing") {
-    // Écoute en direct pas terminée (13.1c2) : enregistrée ailleurs ou coupée ; elle se reprend depuis la fiche.
+    // Live listening not finished (13.1c2): recorded elsewhere or cut off; it can be resumed from the file.
     const enregistree = c.direct && c.direct.ouvert;
     main.append(
       h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = "#/p/" + c.patient_id; } }, tr("consult.retour")),
@@ -305,8 +305,8 @@ async function viewConsultation(main, id, modification = false, archive = false)
   if (c.status === "error") {
     const errMsg = h("p", { class: "msg err", role: "alert" },
       (c.warnings && c.warnings[0]) || tr("consult.erreur_ia"));
-    // Écoute en direct (13.1c2) : l'audio est gardé ; on relance la rédaction (ou on reprend depuis la fiche) au lieu
-    // de proposer de tout supprimer.
+    // Live listening (13.1c2): the audio is kept; we restart the writing (or resume from the file) instead of offering
+    // to delete everything.
     const relancer = c.direct && !c.direct.ouvert ? h("button", { class: "btn", type: "button", onclick: async (ev) => {
       ev.currentTarget.disabled = true;
       try { await api(`/consultations/${id}/direct/fin`, { method: "POST" }); route(); }
@@ -328,11 +328,11 @@ async function viewConsultation(main, id, modification = false, archive = false)
   const corrige = modification && c.status === "validated" && !archive;
   const locked = (c.status === "validated" || archive) && !corrige;
   const cr = c.compte_rendu, od = c.ordonnance;
-  // Consultation sans enregistrement (étape 12.4) : le médecin écrit lui-même ses notes ; l'IA n'a rien rédigé.
+  // Consultation without recording (step 12.4): the doctor writes their notes themselves; the AI wrote nothing.
   const manuel = c.source === "manuel";
   const notes = manuel ? h("textarea", { id: "c-notes", rows: 6, maxLength: 50000, dir: "auto", readOnly: locked,
     value: c.transcription || "" }) : null;
-  // Correction (12.5) : la transcription d'une consultation enregistrée aussi (« l'IA a mal entendu »), et la raison.
+  // Correction (12.5): the transcript of a recorded consultation too (“the AI misheard”), and the reason.
   const transcriptionCorrigee = corrige && !manuel ? h("textarea", { id: "c-transcription", rows: 6, maxLength: 120000,
     dir: "auto", value: c.transcription || "" }) : null;
   const raison = corrige ? h("input", { type: "text", maxLength: 300, placeholder: tr("consult.raison_exemple") }) : null;
@@ -353,7 +353,8 @@ async function viewConsultation(main, id, modification = false, archive = false)
       try { download(await api(`${archive ? "/archives" : ""}/consultations/${id}/pdf?kind=${kind}`, { blob: true }), `${file}_${id}.pdf`); }
       catch (e) { flash(msg, e.message, "err"); }
     } }, label));
-  // Archives : seule une consultation archivée À PART se restaure seule ; celle d'un patient parti revient avec lui.
+  // Archives: only a consultation archived ON ITS OWN is restored alone; that of a patient who left comes back with
+  // them.
   const restaurer = () => h("button", { class: "btn ghost", type: "button", id: "c-restaurer", onclick: async () => {
     if (!confirm(tr("archives.restaurer_consultation_confirmation"))) return;
     try { await api(`/consultations/${id}/restore`, { method: "POST" }); location.hash = "#/c/" + id; }
@@ -380,7 +381,7 @@ async function viewConsultation(main, id, modification = false, archive = false)
          try {
            await save();
            const r = await api(`/consultations/${id}/validate`, { method: "POST" });
-           annonceValidation = annonceDossier(r.dossier_mis_a_jour || []); // affichée par la page redessinée
+           annonceValidation = annonceDossier(r.dossier_mis_a_jour || []); // shown by the redrawn page
            route();
          } catch (e) { flash(msg, e.message, "err"); }
        } }, tr("consult.valider"))];
@@ -394,20 +395,20 @@ async function viewConsultation(main, id, modification = false, archive = false)
   main.append(
     h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } },
       archive ? tr("archives.retour") : tr("consult.retour")),
-    // Consultation manuelle (17.4) : pas de colonne « Contrôles de l'IA », l'IA n'a rien rédigé ni vérifié.
+    // Manual consultation (17.4): no “AI checks” column, the AI neither wrote nor checked anything.
     h("div", { class: "sheet" + (manuel ? " seule" : "") },
       h("article", { class: "paper" },
         h("div", { class: "page-head" },
           h("div", {}, h("h1", {}, tr("consult.titre", { date: fmtDate(c.created_at) })),
-            // Étape 11.9 : langue parlée pendant la consultation (le compte-rendu est rédigé dans celle du médecin).
+            // Step 11.9: language spoken during the consultation (the report is written in the doctor's).
             c.langue_source && h("p", { class: "who" }, tr("consult.langue_parlee", { langue: nomLangue(c.langue_source) })),
             archive && h("p", { class: "who" }, tr("archives.consultation_de", { patient: isoler(c.patient) }) + " · "
               + (c.archived_at ? tr("archives.archivee_le", { date: fmtDate(c.archived_at) }) : tr("archives.avec_patient"))),
             c.modifiee_le && h("p", { class: "who" }, tr("consult.modifiee_le", { date: fmtDate(c.modifiee_le) })),
             corrige && h("p", { class: "note" }, tr("consult.modification_aide"))),
           h("div", { class: "row" },
-            // Étape 11.4 : PDF du consentement recueilli au démarrage (absent pour les consultations d'avant).
-            // Consultation manuelle : pas de consentement (les anciennes ont un PDF de la raison, dans les archives).
+            // Step 11.4: PDF of the consent collected at the start (missing for older consultations).
+            // Manual consultation: no consent (the older ones have a PDF of the reason, in the archives).
             c.consentement_id && !manuel && h("button", { class: "btn ghost small", type: "button", id: "c-consentement",
               title: tr("consult.consentement_titre"), "aria-label": tr("consult.consentement_ouvrir"),
               onclick: () => ouvrirPdf(`${archive ? "/archives" : ""}/fichiers/${c.consentement_id}`, `consentement_${id}.pdf`)
@@ -417,15 +418,15 @@ async function viewConsultation(main, id, modification = false, archive = false)
               : tr("consult.a_relire")))),
         corrige && field(tr("consult.raison_modification"), raison, "c-raison"),
         manuel && field(tr("consult.notes"), notes, "c-notes"),
-        // Renouvellement (19.1) : un médicament sorti du registre depuis est signalé ici (pas de colonne des contrôles).
+        // Renewal (19.1): a drug that has left the registry since is flagged here (no checks column).
         manuel && !locked && warnList.length > 0 && h("div", { class: "alertes-manuel" },
           warnList.map((w) => h("div", { class: "note", role: "note" }, w))),
         h("h3", { class: "section" }, tr("consult.compte_rendu")),
         textField(tr("consult.motif"), cr, "motif_consultation", locked, "c-motif"),
-        // Ancien champ (comptes-rendus d'avant l'étape 7.2) : affiché seulement s'il existe ; le dossier patient le remplace.
+        // Old field (reports from before step 7.2): shown only if it exists; the patient record replaces it.
         cr.historique_medical && textField(tr("consult.ancien_antecedents"), cr, "historique_medical", locked, "c-hist"),
         listField(tr("consult.symptomes"), cr.symptomes, locked, "c-sympt"),
-        // Verrouillée sans examen (consultations d'avant l'étape 13.1f2b) : pas de section vide.
+        // Locked without an examination (consultations from before step 13.1f2b): no empty section.
         (!locked || cr.examen_clinique.length > 0) && listField(tr("consult.examen_clinique"), cr.examen_clinique,
           locked, "c-examen-clinique"),
         (!locked || cr.mesures.poids_kg != null || cr.mesures.taille_cm != null) && mesuresField(cr.mesures, locked),
@@ -436,14 +437,14 @@ async function viewConsultation(main, id, modification = false, archive = false)
         textField(tr("consult.recommandations"), od, "recommandations_generales", locked, "c-reco"),
         locked && complementsField(c, archive),
         locked && !archive && c.status === "validated" && envoiAuPatient(id),
-        // dir="auto" : la transcription garde le sens de sa langue (français dans une page en hébreu...).
+        // dir=“auto”: the transcript keeps the direction of its language (French in a Hebrew page...).
         transcriptionCorrigee && field(tr("consult.transcription"), transcriptionCorrigee, "c-transcription"),
         historiqueVersions(c),
         !manuel && !corrige && c.transcription && h("details", {}, h("summary", {}, tr("consult.transcription")),
           h("div", { class: "transcript", dir: "auto" }, c.transcription)),
-        // Barre d'actions collante (étape 8.1) : toujours visible pendant la relecture d'un long compte-rendu.
+        // Sticky action bar (step 8.1): always visible while reviewing a long report.
         h("div", { class: "barre-actions" }, h("div", { class: "row" }, buttons, !corrige && !archive && h("button", { class: "btn danger", onclick: async () => {
-          // Validée = dossier médical : archivée (conservée, restaurable). Brouillon : supprimé définitivement.
+          // Validated = medical record: archived (kept, can be restored). Draft: deleted permanently.
           if (!confirm(locked ? tr("consult.archiver_confirmation") : tr("consult.supprimer_brouillon"))) return;
           try { await api("/consultations/" + id, { method: "DELETE" }); location.hash = "#/p/" + c.patient_id; }
           catch (e) { flash(msg, e.message, "err"); }
@@ -455,8 +456,8 @@ async function viewConsultation(main, id, modification = false, archive = false)
   return c.patient_id;
 }
 
-// Étape 19.1 : « Renouveler l'ordonnance » sur une consultation validée qui a des médicaments : un brouillon sans
-// enregistrement reprend les mêmes médicaments et posologies, à relire et valider (rien n'est envoyé à l'IA).
+// Step 19.1: “Renew the prescription” on a validated consultation that has drugs: a draft without recording takes the
+// same drugs and dosages, to be reviewed and validated (nothing is sent to the AI).
 function boutonRenouveler(c, msg) {
   if (c.status !== "validated" || !c.ordonnance.medicaments.length) return null;
   return h("button", { class: "btn ghost", type: "button", id: "c-renouveler", title: tr("consult.renouveler_aide"),
@@ -466,8 +467,8 @@ function boutonRenouveler(c, msg) {
     } }, tr("consult.renouveler"));
 }
 
-// Étape 16.5e3 : le PDF part au patient par un lien sécurisé (il tape son ת״ז ; 14 jours, 5 essais, révocable), jamais
-// en pièce jointe. Liste des liens déjà envoyés pour cette consultation : état, ouvertures, révocation.
+// Step 16.5e3: the PDF goes to the patient through a secure link (they type their ת״ז; 14 days, 5 tries, can be
+// revoked), never as an attachment. List of the links already sent for this consultation: status, openings, revocation.
 function envoiAuPatient(id) {
   const msg = h("p", { class: "msg", role: "status" });
   const liste = h("ul", { class: "liens-envoyes" });
@@ -501,22 +502,22 @@ function envoiAuPatient(id) {
     } catch (e) { flash(msg, e.message, "err"); }
     verifier().catch(() => { bouton.disabled = false; });
   } }, "✉️ " + tr("envoi.envoyer_document"));
-  // 19.3 : un envoi impossible se dit AVANT le clic (pas d'adresse, pas d'accord du patient, pas de ת״ז, pas de boîte
-  // MedScribe) : bouton grisé et raison écrite, avec la même règle que l'envoi.
+  // 19.3: an impossible sending is stated BEFORE the click (no address, no patient consent, no ת״ז, no MedScribe
+  // mailbox): button greyed out and reason written, with the same rule as the sending.
   const pourquoi = h("p", { class: "who", id: "c-envoi-pourquoi" });
   const verifier = async () => {
     const r = await api(`/consultations/${id}/envoi-possible`);
     bouton.disabled = !r.possible;
     pourquoi.textContent = r.raison || "";
   };
-  verifier().catch(() => {}); // sans réponse : bouton laissé actif, l'envoi dira lui-même ce qui ne va pas
+  verifier().catch(() => {}); // no answer: button left active, the sending will say itself what is wrong
   dessiner().catch((e) => flash(msg, e.message, "err"));
   return h("section", { class: "envoi-patient" }, h("h3", { class: "section" }, tr("envoi.titre")),
     h("p", { class: "who" }, tr("envoi.aide")), h("div", { class: "row" }, genre, bouton), pourquoi, msg, liste);
 }
 
-// Versions remplacées d'une consultation corrigée après validation (étape 12.5), la plus récente d'abord : ce qui
-// était écrit avant chaque correction, avec la date et la raison. Lecture seule.
+// Replaced versions of a consultation corrected after validation (step 12.5), most recent first: what was written
+// before each correction, with the date and the reason. Read-only.
 function historiqueVersions(c) {
   if (!c.versions.length) return null;
   const ligne = (libelle, valeur) => valeur ? h("p", {}, h("strong", {}, libelle + " : "), h("span", { dir: "auto" }, valeur)) : null;

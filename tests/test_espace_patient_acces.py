@@ -130,7 +130,7 @@ def test_another_doctor_cannot_touch_the_patient(client, auth, invite):
     assert client.post(f"/api/patients/{pid}/espace/nouveau-lien", headers=autre).status_code == 404
 
 
-# ---------- Page publique du lien ----------
+# ---------- Public page of the link ----------
 
 def test_the_public_state_shows_the_doctor_and_masked_channels_only(client, invite):
     _, lien = invite
@@ -157,7 +157,7 @@ def test_a_revoked_access_answers_410_everywhere(client, auth, invite):
     assert demander_code(client, lien).status_code == 410 and connexion(client, lien, "123456").status_code == 410
 
 
-# ---------- Code et connexion ----------
+# ---------- Code and login ----------
 
 def test_the_code_goes_to_the_phone_on_file_and_never_comes_back(client, invite):
     _, lien = invite
@@ -200,7 +200,7 @@ def test_a_channel_the_patient_does_not_have_is_refused(client, auth):
 def test_login_with_the_right_identity_number_and_code(client, invite):
     _, lien = invite
     assert demander_code(client, lien).status_code == 200
-    r = connexion(client, lien, code_envoye(), tz="039-337-423")  # saisie avec tirets
+    r = connexion(client, lien, code_envoye(), tz="039-337-423")  # typed with dashes
     assert r.status_code == 200, r.text
     corps = r.json()
     assert corps["token"] and corps["langue"] == "fr" and corps["expire_dans"] == 30 * 60 and corps["medecin"] == "Dr Test Docteur"
@@ -245,7 +245,7 @@ def test_five_wrong_tries_kill_the_code(client, invite):
         assert connexion(client, lien, faux).status_code == 403
     r = connexion(client, lien, juste)  # even the right code no longer works
     assert r.status_code == 403 and r.json()["code"] == "serveur.espace_code_perdu"
-    demander_code(client, lien)  # il en faut un nouveau
+    demander_code(client, lien)  # a new one is needed
     assert connexion(client, lien, code_envoye()).status_code == 200
 
 

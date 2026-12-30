@@ -64,7 +64,7 @@ def test_tool_is_offered(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour"))
     chat(client, auth, "Bonjour")
     outil = next(o for o in claude.last["body"]["tools"] if o["name"] == "rechercher_patientele")
-    assert set(outil["input_schema"]["required"]) == set(CRITERES)  # lecture seule : non strict (test_jarvis)
+    assert set(outil["input_schema"]["required"]) == set(CRITERES)  # read-only: not strict (test_jarvis)
 
 
 def test_search_a_treatment_in_records_and_validated_consultations(client, auth, claude, cabinet):
@@ -92,7 +92,7 @@ def test_search_in_diagnostics(client, auth, claude, cabinet):
 
 def test_patients_not_seen_for_a_while(client, auth, claude, cabinet):
     texte, _ = rechercher(client, auth, claude, sans_visite_depuis_jours=180)
-    assert "Marie DURAND" in texte and "Luc PETIT" not in texte  # vue il y a 10 jours
+    assert "Marie DURAND" in texte and "Luc PETIT" not in texte  # seen 10 days ago
     assert "Paul MARTIN" not in texte  # never seen in a validated consultation: not "lost to follow-up"
 
 
@@ -138,7 +138,7 @@ def test_search_is_traced(client, auth, claude, cabinet):
 @pytest.mark.parametrize(("nom", "molecules"), [
     ("metformine", {"metformin"}),  # molecule in French → registry name
     ("Metformin", {"metformin"}),
-    ("Glucophage XR 1000 mg", {"metformin"}),  # marque du registre
+    ("Glucophage XR 1000 mg", {"metformin"}),  # registry brand
     ("מטפורמין טבע", {"metformin"}),  # Hebrew name from the registry
     ("ibuprofène", {"ibuprofen"}),
     ("Acamol", {"paracetamol"}),
@@ -158,9 +158,9 @@ def test_molecules_of_a_drug_name_said_any_way(nom, molecules):
     ("Metformin 1000 mg matin et soir", "metformine", True),
     ("Diabète ; Metformine 850 mg x2", "Metformin", True),  # old record written in French
     ("Glucophage XR 500 mg le soir", "metformine", True),
-    ("Acamol si douleur, Cartia 100 mg", "aspirine", True),  # milieu du texte
-    ("Augmentin 875 mg", "amoxicilline", True),  # contient l'amoxicilline
-    ("Moxypen 500 mg", "Augmentin", False),  # amoxicilline seule : pas tout l'Augmentin
+    ("Acamol si douleur, Cartia 100 mg", "aspirine", True),  # middle of the text
+    ("Augmentin 875 mg", "amoxicilline", True),  # contains amoxicillin
+    ("Moxypen 500 mg", "Augmentin", False),  # amoxicillin alone: not all of Augmentin
     ("Metformin 1000 mg matin et soir", "diabète", False),  # never a disease deduced from a treatment
     ("Nurofen 400 mg", "paracétamol", False),
 ])
@@ -188,7 +188,7 @@ def test_search_a_french_molecule_finds_registry_names(client, auth, claude, cab
     texte, r = rechercher(client, auth, claude, terme="metformine", champ="traitements")
     assert "Eitan MIZRAHI" in texte and "Michal PERETZ" in texte and "Rivka LEVI" in texte
     assert "Dov BITON" not in texte and "Liat AZOULAY" not in texte
-    assert "Metformin" in texte  # Claude sait pourquoi « Glucophage » sort pour « metformine »
+    assert "Metformin" in texte  # Claude knows why "Glucophage" comes out for "metformine"
     assert sorted(p["id"] for p in r["payload"]["patients"]) == sorted(
         cabinet_israelien[k] for k in ("eitan", "michal", "rivka"))
 

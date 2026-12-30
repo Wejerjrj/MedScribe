@@ -295,7 +295,7 @@ def verifier_code(db: Session, acces: AccesPatient, numero_identite: str, code: 
     audit.log(db, acces.doctor_id, "espace_connexion", "acces_patient", acces.id)
 
 
-# ---------- Session du patient ----------
+# ---------- Patient session ----------
 
 def cle_session() -> str:
     """Key of the patient's token: derived from SECRET_KEY but DIFFERENT from the doctor's (one token is never valid for
@@ -340,7 +340,7 @@ def acces_courant(token: str | None = Depends(oauth2_patient), db: Session = Dep
     return acces
 
 
-# ---------- 17.9b : son dossier, en lecture seule ----------
+# ---------- 17.9b: their record, read-only ----------
 
 def numero_masque(numero: str | None) -> str | None:
     """"039337423" → "•••••• 423": the patient knows it, a screen left on a desk does not show it."""

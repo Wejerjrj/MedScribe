@@ -24,9 +24,9 @@ def test_rules_doctor_block_and_conversation_are_cached(client, auth, claude):
     regles, medecin, *_ = corps["system"]
     assert regles["cache_control"] == {"type": "ephemeral"} and "RÈGLES" in regles["text"]
     assert medecin["cache_control"] == {"type": "ephemeral"} and "<informations_medecin>" in medecin["text"]
-    assert corps["cache_control"] == {"type": "ephemeral"}  # fin de conversation (cache automatique)
+    assert corps["cache_control"] == {"type": "ephemeral"}  # end of conversation (automatic cache)
     marqueurs = sum("cache_control" in bloc for bloc in corps["system"]) + 1
-    assert marqueurs <= 4  # limite de l'API
+    assert marqueurs <= 4  # API limit
 
 
 def test_cached_prefix_is_identical_for_every_doctor_and_patient(client, auth, claude, patient):

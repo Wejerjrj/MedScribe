@@ -1,10 +1,10 @@
 "use strict";
-// MedScribe — Connexion, inscription, mot de passe oublié, déconnexion et session (inactivité, renouvellement).
+// MedScribe — Login, sign-up, forgotten password, logout and session (inactivity, renewal).
 
-// ---------- Connexion ----------
+// ---------- Login ----------
 
-// Langue des écrans de connexion (étape 11.7), en bas du formulaire : retenue sur cet appareil ; une fois connecté,
-// c'est celle du compte qui s'applique.
+// Language of the login screens (step 11.7), at the bottom of the form: kept on this device; once logged in, the
+// account's language applies.
 function choixLangueConnexion(redessiner) {
   const liste = h("select", { id: "f-langue", "aria-label": tr("connexion.langue"), onchange: async () => {
     await appliquerLangue(liste.value);
@@ -24,7 +24,8 @@ function renderAuth(mode = "login", notice = "") {
       value: config.demo && mode === "login" ? (config.demo_password || "") : "" }),
     otp: h("input", { type: "text", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 20 }),
   };
-  // Champ de double authentification : caché tant que le serveur ne le demande pas (mot de passe correct, 2FA activée).
+  // Two-factor authentication field: hidden as long as the server does not ask for it (correct password, 2FA turned
+  // on).
   const otpField = field(tr("connexion.code_2fa"), inputs.otp, "f-otp");
   otpField.hidden = true;
   const reg = mode === "register";
@@ -34,7 +35,7 @@ function renderAuth(mode = "login", notice = "") {
       if (reg) {
         await api("/auth/register", { method: "POST", json: {
           ...profil.valeurs(), email: inputs.email.value, password: inputs.password.value, langue } });
-        location.hash = "#/signature"; // étape 12.7 : la signature est demandée juste après l'inscription
+        location.hash = "#/signature"; // step 12.7: the signature is asked for right after sign-up
       }
       const params = new URLSearchParams({ username: inputs.email.value, password: inputs.password.value });
       if (!otpField.hidden && inputs.otp.value.trim()) params.set("otp", inputs.otp.value.trim());
@@ -43,7 +44,7 @@ function renderAuth(mode = "login", notice = "") {
       lastActivity = lastRefresh = Date.now();
       await boot();
     } catch (err) {
-      if (err.code === "serveur.code_requis") { // code stable du serveur (routers/auth.py : CODE_REQUIS), toutes langues
+      if (err.code === "serveur.code_requis") { // stable code from the server (routers/auth.py: CODE_REQUIS), all languages
         otpField.hidden = false;
         inputs.otp.focus();
         flash(msg, tr("connexion.code_2fa_demande"));
@@ -69,7 +70,7 @@ function renderAuth(mode = "login", notice = "") {
   $app.append(form);
 }
 
-// Mot de passe oublié : la réponse est toujours la même (on ne révèle pas quels e-mails ont un compte).
+// Forgotten password: the answer is always the same (we do not reveal which e-mails have an account).
 function renderForgot() {
   const email = h("input", { type: "email", autocomplete: "username", required: true });
   const msg = h("p", { class: "msg", role: "alert" });
@@ -89,7 +90,7 @@ function renderForgot() {
     choixLangueConnexion(renderForgot)));
 }
 
-// Page ouverte depuis le lien de l'e-mail : #/reinitialiser/<jeton> (après le « # » : jamais envoyé au serveur).
+// Page opened from the e-mail's link: #/reinitialiser/<jeton> (after the “#”: never sent to the server).
 function renderReset(jeton) {
   const nouveau = h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 10 });
   const confirmation = h("input", { type: "password", autocomplete: "new-password", required: true, minLength: 10 });
@@ -99,7 +100,7 @@ function renderReset(jeton) {
     if (nouveau.value !== confirmation.value) { flash(msg, tr("mdp.differents"), "err"); return; }
     try {
       await api("/auth/password/reset", { method: "POST", json: { token: jeton, new_password: nouveau.value } });
-      history.replaceState(null, "", location.pathname); // le jeton (déjà consommé) disparaît de la barre d'adresse
+      history.replaceState(null, "", location.pathname); // the token (already used) disappears from the address bar
       renderAuth("login", tr("reinit.fait"));
     } catch (err) { flash(msg, err.message, "err"); }
   } },
@@ -111,26 +112,27 @@ function renderReset(jeton) {
 }
 
 function logout(notice = "", revoke = true) {
-  // Révocation côté serveur : le jeton ne doit plus servir, même s'il a été copié. Sans attendre la réponse.
+  // Server-side revocation: the token must no longer work, even if it was copied. Without waiting for the answer.
   if (token && revoke) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + token } }).catch(() => {});
   routeSeq++; clearTimeout(pollTimer); releaseMic(); arreterEnregistrementGlobal();
   token = null; me = null; activePatient = null; photoMedecin = null; sessionStorage.removeItem("ms_token");
   cleAudio = null;
-  if (location.hash) location.hash = ""; // sinon le médecin suivant retomberait sur la fiche du précédent
-  // Le chat de Jarvis (hors de #app) contient la conversation et des noms de patients : il disparaît avec la session,
-  // sinon le médecin suivant sur un poste partagé lirait la conversation du précédent.
+  if (location.hash) location.hash = ""; // otherwise the next doctor would land on the previous one's file
+  // Jarvis's chat (outside #app) contains the conversation and patients' names: it disappears with the session,
+  // otherwise the next doctor on a shared computer would read the previous one's conversation.
   const jarvis = document.getElementById("jarvis-widget");
   if (jarvis) jarvis.remove();
-  document.querySelectorAll(".zikaron-robot").forEach((r) => r.remove()); // idem pour Zikaron (archives)
+  document.querySelectorAll(".zikaron-robot").forEach((r) => r.remove()); // same for Zikaron (archives)
   Object.assign(zikaronEtat, { echanges: [], resultats: [], ouvert: false });
-  // Même raison pour une fenêtre restée ouverte (rendez-vous : nom du patient, motif), ex. déconnexion après inactivité.
+  // Same reason for a window left open (appointment: patient's name, reason), e.g. logout after inactivity.
   document.querySelectorAll("dialog.fenetre").forEach((d) => d.remove());
   renderAuth("login", notice);
 }
 
-// Étape 14.3b : déconnexion voulue par le médecin. L'audio pas encore reçu par le serveur (écoute coupée) est gardé
-// sur ce poste (chiffré depuis 14.3b2) : s'il y en a, le médecin confirme, puis tout est effacé de ce poste. La déconnexion
-// automatique (inactivité, session expirée) le garde : le médecin le reprendra après s'être reconnecté (48 h au plus).
+// Step 14.3b: logout chosen by the doctor. The audio not yet received by the server (listening cut off) is kept on this
+// computer (encrypted since 14.3b2): if there is some, the doctor confirms, then everything is erased from this
+// computer. The automatic logout (inactivity, expired session) keeps it: the doctor will resume it after logging in
+// again (48 h at most).
 async function deconnexionVoulue() {
   if ((await paquetsGardes.consultations()).length && !confirm(tr("direct.deconnexion_audio"))) return;
   await paquetsGardes.toutEffacer();
@@ -138,8 +140,8 @@ async function deconnexionVoulue() {
   logout();
 }
 
-// 18.7g : après une déconnexion voulue, cet appareil ne reçoit plus les notifications de ce médecin (poste partagé).
-// La déconnexion automatique (inactivité) les garde. Jamais bloquant.
+// 18.7g: after a deliberate logout, this device no longer receives this doctor's notifications (shared computer). The
+// automatic logout (inactivity) keeps them. Never blocking.
 async function oublierNotifications() {
   try {
     if (!("serviceWorker" in navigator)) return;
@@ -148,10 +150,10 @@ async function oublierNotifications() {
     if (!s) return;
     await api("/push/abonnements", { method: "DELETE", json: { endpoint: s.endpoint } }).catch(() => {});
     await s.unsubscribe();
-  } catch { /* la déconnexion continue */ }
+  } catch { /* the logout goes on */ }
 }
 
-// ---------- Session : déconnexion après inactivité, renouvellement tant que le médecin est actif ----------
+// ---------- Session: logout after inactivity, renewal as long as the doctor is active ----------
 let lastActivity = Date.now(), lastRefresh = Date.now();
 for (const ev of ["keydown", "pointerdown", "pointermove", "touchstart", "scroll"]) {
   window.addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true, capture: true });
@@ -159,10 +161,10 @@ for (const ev of ["keydown", "pointerdown", "pointermove", "touchstart", "scroll
 setInterval(async () => {
   if (!token) return;
   const now = Date.now();
-  if (recordingNow) lastActivity = now; // consultation en cours d'enregistrement : le médecin parle, il ne tape pas
+  if (recordingNow) lastActivity = now; // consultation being recorded: the doctor is talking, not typing
   const idleMin = config.idle_minutes || 15;
   if (now - lastActivity > idleMin * 60000) {
-    // Écran laissé ouvert dans le cabinet : on ferme la session pour protéger les dossiers.
+    // Screen left open in the practice: the session is closed to protect the records.
     logout(tr("session.inactivite", { n: idleMin }));
     return;
   }
@@ -170,6 +172,6 @@ setInterval(async () => {
     try {
       const t = await api("/auth/refresh", { method: "POST" });
       token = t.access_token; sessionStorage.setItem("ms_token", token); lastRefresh = now;
-    } catch { /* jeton déjà expiré : api() a déconnecté le médecin */ }
+    } catch { /* token already expired: api() has logged the doctor out */ }
   }
 }, 30000);

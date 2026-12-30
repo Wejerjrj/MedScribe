@@ -56,7 +56,7 @@ def cabinet_israelien(client):
     return auth, r.json()["id"]
 
 
-# ---------- Les textes ----------
+# ---------- The texts ----------
 
 def test_only_the_israeli_legal_text_remains():
     """13.5c: the French text (French law) is removed; a single text, in Hebrew, for all accounts."""
@@ -77,7 +77,7 @@ def test_hebrew_text_says_the_same_true_things():
     assert len(il.details) == 5  # why, which data, who has access to it, for how long, your rights
     tout = il.phrase + " ".join(titre + texte for titre, texte in il.details) + " ".join(il.pdf.values())
     assert all(hebreu(titre) and hebreu(texte) for titre, texte in il.details)
-    assert "לסרב" in tout and "העתק" in tout  # droit de refuser, droit d'obtenir une copie
+    assert "לסרב" in tout and "העתק" in tout  # right to refuse, right to get a copy
     assert not re.search(r"\d", tout.replace("{version}", ""))  # no invented figure (retention period...)
 
 
@@ -95,10 +95,10 @@ def test_screen_keeps_no_copy_of_the_legal_text():
     debut = SOURCE.index("function phraseConsentement(")
     corps = SOURCE[debut:SOURCE.index("\n}\n", debut)]
     assert "config.consentement" in corps and "paysDuCabinet" not in corps and "isoler(me.full_name)" in corps
-    assert 'lang: phrase.langue, dir: sensDe(phrase.langue)' in SOURCE  # sens de la langue (12.15b : sensDe)
+    assert 'lang: phrase.langue, dir: sensDe(phrase.langue)' in SOURCE  # direction of the language (12.15b: sensDe)
 
 
-# ---------- Les PDF ----------
+# ---------- The PDFs ----------
 
 def test_israeli_consent_pdf_is_in_hebrew(client, cabinet_israelien, ecrits):
     auth, pid = cabinet_israelien

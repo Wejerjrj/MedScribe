@@ -19,7 +19,7 @@ from app.models import Consultation, Doctor
 
 log = logging.getLogger("medscribe.worker")
 
-# Initialisation de Celery avec Redis
+# Celery set up with Redis
 celery_app = Celery("medscribe_worker", broker=get_settings().redis_url)
 
 # Keeps the worker from running Whisper 15 times in parallel and blowing up the CPU
@@ -59,7 +59,7 @@ def precharger(**_) -> None:
     try:
         llm.precharger_whisper()
     except Exception:
-        log.exception("Préchargement de Whisper impossible ; nouvel essai à la première transcription.")
+        log.exception("Preloading Whisper failed; new try at the first transcription.")
 
 
 @celery_app.task(name="purger_audio_abandonne")
@@ -69,7 +69,7 @@ def purger_audio_abandonne_celery() -> int:
         with SessionLocal() as db:
             return flux.purger_abandonnes(db)
     except Exception:
-        log.exception("Effacement de l'audio des écoutes abandonnées impossible ; nouvel essai la nuit prochaine.")
+        log.exception("Erasing the audio of abandoned listenings failed; new try next night.")
         return 0
 
 
@@ -86,7 +86,7 @@ def purger_exports_celery() -> int:
         with SessionLocal() as db:
             return cabinet_export.purger(db)
     except Exception:
-        log.exception("Effacement des exports du cabinet impossible ; nouvel essai dans une heure.")
+        log.exception("Erasing the practice exports failed; new try in an hour.")
         return 0
 
 
@@ -99,7 +99,7 @@ def purger_courriels_celery() -> int:
             db.commit()
             return n
     except Exception:
-        log.exception("Effacement des e-mails non rattachés impossible ; nouvel essai la nuit prochaine.")
+        log.exception("Erasing the unfiled e-mails failed; new try next night.")
         return 0
 
 
@@ -109,7 +109,7 @@ def purger_audio_orphelin_celery() -> int:
     try:
         return retention.purger_audio_orphelin(get_settings().audio_tmp_dir)
     except Exception:
-        log.exception("Effacement de l'audio oublié impossible ; nouvel essai la nuit prochaine.")
+        log.exception("Erasing the forgotten audio failed; new try next night.")
         return 0
 
 
@@ -125,7 +125,7 @@ def sauvegarde_nocturne_celery() -> bool:
         sauvegarde.controler(copie)
         return True
     except Exception:
-        log.exception("Sauvegarde de la base impossible ou illisible ; nouvel essai la nuit prochaine.")
+        log.exception("Database backup failed or unreadable; new try next night.")
         return False
 
 
@@ -136,7 +136,7 @@ def detecter_incidents_celery() -> int:
         with SessionLocal() as db:
             return len(alertes.detecter(db))
     except Exception:
-        log.exception("Détection d'incidents impossible ; nouvel essai dans 15 minutes.")
+        log.exception("Incident detection failed; new try in 15 minutes.")
         return 0
 
 
@@ -150,11 +150,11 @@ def sceller_journal_celery() -> bool:
             audit.purger(db)
             r = audit.verifier(db)
         if r["alterees"] or r["manquantes"]:
-            log.error("Journal des accès altéré : lignes modifiées %s, lignes manquantes %s", r["alterees"], r["manquantes"])
+            log.error("Access log tampered: lines changed %s, lines missing %s", r["alterees"], r["manquantes"])
             return False
         return True
     except Exception:
-        log.exception("Scellé du journal des accès impossible ; nouvel essai dans une heure.")
+        log.exception("Sealing the access log failed; new try in an hour.")
         return False
 
 
@@ -168,7 +168,7 @@ def maj_registre_israel_celery() -> bool:
 
     dossier = get_settings().medicaments_maj_dir
     if not dossier:
-        log.info("MEDICAMENTS_MAJ_DIR vide : pas de mise à jour automatique de la liste des médicaments.")
+        log.info("MEDICAMENTS_MAJ_DIR empty: no automatic update of the drug list.")
         return False
     return maj_israel.mettre_a_jour(Path(dossier))
 
@@ -216,7 +216,7 @@ def process_audio_task_celery(cid: int, doctor_id: int, tmp_path: str):
             db.commit()
             push.prevenir(doctor_id, "brouillon")  # 18.7g: the doctor may be on another page, or elsewhere
         except Exception as e:
-            log.error("Erreur de traitement audio : %s", type(e).__name__)
+            log.error("Audio processing error: %s", type(e).__name__)
             db.rollback()
             c = db.get(Consultation, cid)
             if c is not None:
@@ -270,7 +270,7 @@ def transcrire_flux_celery(cid: int, doctor_id: int, fin: bool = False, envoyes:
                 db.commit()
                 push.prevenir(doctor_id, "brouillon")
             except Exception as e:
-                log.error("Erreur de l'écoute en direct : %s", type(e).__name__)
+                log.error("Live listening error: %s", type(e).__name__)
                 db.rollback()
                 c = db.get(Consultation, cid)
                 if c is not None and c.flux is not None and c.flux.termine:

@@ -14,7 +14,7 @@ from app.config import FUSEAU
 from app.routers import agenda
 from tests.conftest import make_doctor
 
-# 14/10/2026 est un mercredi.
+# 14/10/2026 is a Wednesday.
 
 
 def tache(client, auth, texte="Rappeler pour les résultats", echeance="2026-10-16", patient_id=None):

@@ -44,7 +44,7 @@ def icone(taille: int, arrondi: bool, lettre: float) -> Image.Image:
 
 
 ICONES = {
-    "icone-180.png": (180, False, 0.52),  # iPhone (apple-touch-icon) : pas de transparence, iOS arrondit
+    "icone-180.png": (180, False, 0.52),  # iPhone (apple-touch-icon): no transparency, iOS rounds the corners
     "icone-192.png": (192, True, 0.52),
     "icone-512.png": (512, True, 0.52),
     "icone-maskable-512.png": (512, False, 0.40),  # Android cuts out a circle: "M" in the central 80 %

@@ -68,7 +68,7 @@ def test_each_message_gets_a_new_key_and_salt_and_decrypts_on_the_device():
     assert a != b and a[:16] != b[:16]
     assert dechiffrer(a, recepteur, b64(RFC_AUTH)) == b"bonjour"
     with pytest.raises(ValueError):
-        push.chiffrer(b"x", b"\x04" + b"\x01" * 64, b64(RFC_AUTH))  # point hors de la courbe P-256 (RFC 8291 §7)
+        push.chiffrer(b"x", b"\x04" + b"\x01" * 64, b64(RFC_AUTH))  # point outside the P-256 curve (RFC 8291 §7)
 
 
 def test_vapid_header_is_a_short_es256_token_for_the_push_service_origin():
@@ -80,7 +80,7 @@ def test_vapid_header_is_a_short_es256_token_for_the_push_service_origin():
     contenu = jwt.decode(jeton, publique, algorithms=["ES256"], audience="https://web.push.apple.com",
                          options={"verify_exp": False})
     assert contenu["sub"] == "mailto:contact@medscribe.test"
-    assert 0 < contenu["exp"] - 1_800_000_000 <= 24 * 3600  # 24 h au plus (RFC 8292)
+    assert 0 < contenu["exp"] - 1_800_000_000 <= 24 * 3600  # 24 h at most (RFC 8292)
 
 
 @pytest.mark.parametrize("adresse, ok", [

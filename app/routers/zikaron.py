@@ -38,6 +38,6 @@ def demander_a_zikaron(req: ZikaronRequest, db: Session = Depends(get_db), docto
         return zikaron.demander(req.message, db, doctor, req.history, fuseau)
     except Exception:
         # The technical detail stays in the server logs, never in the answer to the browser.
-        log.exception("Erreur inattendue de Zikaron.")
+        log.exception("Unexpected Zikaron error.")
         db.rollback()
         raise ErreurApi(500, "serveur.zikaron_erreur") from None

@@ -33,7 +33,7 @@ def test_page_tells_iphone_how_to_install_it():
     assert '<link rel="apple-touch-icon" href="/static/icones/icone-180.png">' in html
     assert '<meta name="apple-mobile-web-app-title" content="MedScribe">' in html
     assert '<meta name="mobile-web-app-capable" content="yes">' in html
-    assert '<meta name="apple-mobile-web-app-capable" content="yes">' in html  # iOS avant 17
+    assert '<meta name="apple-mobile-web-app-capable" content="yes">' in html  # iOS before 17
     # Normal status bar: the top of the application is never hidden under the time and the battery.
     assert '<meta name="apple-mobile-web-app-status-bar-style" content="default">' in html
     assert "viewport-fit=cover" in html and 'href="data:,"' not in html  # a real small tab icon
@@ -73,7 +73,7 @@ def test_offline_page_works_alone_in_every_language_without_inline_code(client):
     page = client.get("/static/hors-ligne.html")
     assert page.status_code == 200 and client.get("/static/hors-ligne.css").status_code == 200
     html = page.text
-    assert "<script" not in html and "style=" not in html  # CSP stricte : rien en ligne
+    assert "<script" not in html and "style=" not in html  # strict CSP: nothing inline
     assert '<link rel="stylesheet" href="/static/hors-ligne.css">' in html and 'href="/"' in html
     for langue in ("he", "en", "fr", "ru", "ar", "es"):
         assert f'lang="{langue}"' in html, langue

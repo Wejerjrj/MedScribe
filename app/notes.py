@@ -152,7 +152,7 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
         return _notes_demo(db, f)  # demo: no call to the AI
     coupes = [k for k in f.notes_coupes or [] if 0 < k <= len(texte)]
     if not texte[coupes[-1] if coupes else 0:].strip():
-        return False  # rien de nouveau depuis le dernier appel
+        return False  # nothing new since the last call
     maintenant = utcnow()
     if f.notes_le and (maintenant - en_utc(f.notes_le)).total_seconds() < s.notes_intervalle_s:
         return False
@@ -164,7 +164,7 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
         resp = llm.client._ask_claude(model=s.notes_model,
                                **requete(morceaux, f.notes or [], langue, llm.dossier_medical(c.patient)))
         if resp.stop_reason == "max_tokens":
-            raise ValueError("réponse coupée")
+            raise ValueError("answer cut off")
         nouveaux = verifier(json.loads(llm._text(resp)), texte, f.notes or [])
         u = resp.usage
         log.info("Notes en direct : %d nouveau(x) point(s) (tokens : %s lus en cache, %s nouveaux, %s en sortie)",
@@ -174,7 +174,7 @@ def mettre_a_jour(db: Session, c: Consultation | None, langue: str = LANGUE_DEFA
         db.commit()
         return True
     except Exception as e:  # never the content in the log (health data)
-        log.warning("Notes en direct non mises à jour : %s", type(e).__name__)
+        log.warning("Live notes not updated: %s", type(e).__name__)
         db.rollback()
         return False
 

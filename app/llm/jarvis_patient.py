@@ -124,7 +124,7 @@ def requete(vue: dict, historique: list[tuple[str, str]], message: str, langue: 
     messages.append({"role": "user", "content": message})
     return {
         "max_tokens": 2000, "output_config": {"effort": s.patient_effort},
-        "system": [{"type": "text", "text": PATIENT_REGLES, "cache_control": CACHE},  # tous les patients
+        "system": [{"type": "text", "text": PATIENT_REGLES, "cache_control": CACHE},  # all patients
                    # this patient: stable for the length of the conversation
                    {"type": "text", "text": bloc_dossier(vue), "cache_control": CACHE},
                    {"type": "text", "text": _langue_demandee(message, passe, langue)}],

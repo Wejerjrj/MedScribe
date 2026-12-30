@@ -1,25 +1,26 @@
 "use strict";
-// MedScribe — Réglages : apparence, couleur, langue, archives, données (export, imports), messagerie, rendez-vous en ligne, double authentification.
+// MedScribe — Settings: appearance, colour, language, archives, data (export, imports), messages, online appointments,
+// two-factor authentication.
 
-// Réglages de l'application (étapes 11.6, 11.7) : apparence, langue, archives, sécurité.
+// Application settings (steps 11.6, 11.7): appearance, language, archives, security.
 async function viewReglages(main) {
-  me = await api("/auth/me"); // état à jour (double authentification activée ou non, thème, langue)
+  me = await api("/auth/me"); // up-to-date state (two-factor authentication on or off, theme, language)
   main.append(enTete(tr("reglages.titre")),
     panneauApparence(), panneauCouleur(), panneauLangue(), panneauArchives(), panneauDonnees(), panneauMessagerie(),
     panneauPriseRdv(), panneauNotifications(),
     h("h2", { class: "titre-section" }, tr("reglages.securite")), panneau2FA(), passwordPanel(), panneauFermeture());
 }
 
-// Notifications sur cet appareil (étape 18.7g) : rendez-vous pris en ligne, nouvel e-mail, compte-rendu prêt ; jamais
-// de nom ni de donnée médicale (texte fixé par le serveur, app/push.py). Sur iPhone, seulement une fois MedScribe
-// ajouté à l'écran d'accueil (iOS 16.4 et plus) : le panneau explique comment. Caché si le serveur n'a pas de clé.
+// Notifications on this device (step 18.7g): appointments booked online, new e-mail, report ready; never a name or
+// medical data (text set by the server, app/push.py). On iPhone, only once MedScribe has been added to the Home Screen
+// (iOS 16.4 and later): the panel explains how. Hidden if the server has no key.
 function panneauNotifications() {
   const msg = h("p", { class: "msg", role: "status" });
   const bouton = h("button", { class: "btn", type: "button", hidden: true });
   const panel = h("section", { class: "panel panneau-notifications", hidden: true },
     h("h3", {}, tr("notifs.titre")), h("div", { class: "row" }, bouton), msg);
   const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent)
-    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPad se présente comme un Mac
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPad presents itself as a Mac
   const enOctets = (cle) => Uint8Array.from(atob(cle.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
   const abonnementActuel = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
   const montrer = (actif) => {
@@ -31,17 +32,17 @@ function panneauNotifications() {
   (async () => {
     let cle;
     try { cle = (await api("/push/cle")).cle; } catch { return; }
-    if (!cle) return; // serveur sans notifications : rien à proposer
+    if (!cle) return; // server without notifications: nothing to offer
     panel.hidden = false;
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !window.Notification) {
-      msg.textContent = iphone ? tr("notifs.iphone") : tr("notifs.impossible"); // iPhone : pas encore sur l'écran d'accueil
+      msg.textContent = iphone ? tr("notifs.iphone") : tr("notifs.impossible"); // iPhone: not on the Home Screen yet
       return;
     }
     if (Notification.permission === "denied") { msg.textContent = tr("notifs.refusees"); return; }
     let actuel = null;
     try { actuel = await abonnementActuel(); } catch { actuel = null; }
     if (actuel) {
-      try { await api("/push/abonnements", { method: "POST", json: actuel.toJSON() }); } catch { /* réessayé au clic */ }
+      try { await api("/push/abonnements", { method: "POST", json: actuel.toJSON() }); } catch { /* retried on click */ }
       msg.textContent = tr("notifs.actives");
     }
     montrer(Boolean(actuel));
@@ -56,7 +57,7 @@ function panneauNotifications() {
           }
           montrer(false); flash(msg, tr("notifs.desactivees"), "ok");
         } else {
-          // Demandé dans le clic : Safari d'iPhone n'affiche la question d'autorisation qu'après un geste du médecin.
+          // Asked inside the click: iPhone Safari only shows the permission prompt after a gesture by the doctor.
           const s = await (await navigator.serviceWorker.ready).pushManager.subscribe({
             userVisibleOnly: true, applicationServerKey: enOctets(cle) });
           await api("/push/abonnements", { method: "POST", json: s.toJSON() });
@@ -70,8 +71,8 @@ function panneauNotifications() {
   return panel;
 }
 
-// Boîte MedScribe (étape 16.5c) : le médecin choisit son adresse ; l'ancienne ne reçoit plus rien (elle lui reste,
-// jamais redonnée à un autre médecin). Adresse écrite de gauche à droite, même en hébreu / arabe.
+// MedScribe mailbox (step 16.5c): the doctor chooses their address; the old one receives nothing any more (it stays
+// theirs, never given to another doctor). Address written left to right, even in Hebrew / Arabic.
 function panneauMessagerie() {
   const msg = h("p", { class: "msg", role: "status" });
   const actuelle = h("p", { class: "who" });
@@ -98,9 +99,9 @@ function panneauMessagerie() {
     actuelle, form, msg);
 }
 
-// Prise de rendez-vous en ligne (étape 16.7a) : page publique éteinte par défaut, à un lien tiré au hasard (changeable),
-// heures d'ouverture par jour (semaine israélienne d'abord : dimanche en tête), durée, horizon, délai, message.
-const JOURS_PRISE_RDV = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]; // index = jour JS - 1
+// Online appointment booking (step 16.7a): public page off by default, at a random link (can be changed), opening hours
+// per day (Israeli week first: Sunday at the top), length, horizon, notice, message.
+const JOURS_PRISE_RDV = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]; // index = JS day - 1
 const PLAGES_MAX_PRISE_RDV = 4;
 
 function panneauPriseRdv() {
@@ -115,11 +116,11 @@ function panneauPriseRdv() {
   const message = h("textarea", { id: "prise-rdv-message", rows: 2, maxLength: 300, dir: "auto",
     placeholder: tr("prise_rdv.message_exemple") });
   const jours = h("div", { class: "prise-rdv-jours" });
-  const noms = tr("date.jours").split(","); // lundi … dimanche, dans la langue de l'interface
+  const noms = tr("date.jours").split(","); // Monday … Sunday, in the interface's language
   let horaires = {};
 
   const dessinerJours = () => {
-    // Dimanche d'abord : la semaine de travail israélienne commence le dimanche.
+    // Sunday first: the Israeli working week starts on Sunday.
     jours.replaceChildren(...[6, 0, 1, 2, 3, 4, 5].map((i) => {
       const jour = JOURS_PRISE_RDV[i];
       const plages = horaires[jour] || [];
@@ -184,20 +185,20 @@ function panneauPriseRdv() {
     form, msg);
 }
 
-// Porte de l'espace « Archives » (étape 12.13, demande du propriétaire : « un bloc Archives dans les Réglages qui fait
-// entrer dans les archives »).
+// Door to the “Archives” space (step 12.13, owner's request: "an Archives block in Settings that leads into the
+// archives").
 function panneauArchives() {
   return h("section", { class: "panel panneau-archives" }, h("h3", {}, tr("archives.titre")),
     h("button", { class: "btn ghost", type: "button", id: "entrer-archives",
       onclick: () => { location.hash = "#/archives"; } }, "🗄️ " + tr("archives.entrer")));
 }
 
-// « Mes données » (étape 16.2a) : copie de tout le cabinet en ZIP (données, CSV pour Excel, PDF des consultations).
+// “My data” (step 16.2a): copy of the whole practice as a ZIP (data, CSV for Excel, PDFs of the consultations).
 function panneauDonnees() {
   const msg = h("p", { class: "msg", role: "status" });
   const bouton = h("button", { class: "btn ghost", type: "button", id: "export-cabinet" }, "📦 " + tr("donnees.exporter"));
-  // Étape 19.7 : le worker fabrique le ZIP (long pour un grand cabinet) ; l'écran suit la progression toutes les 2 s,
-  // même après être revenu sur la page, puis propose le téléchargement tant que l'export est gardé (24 h).
+  // Step 19.7: the worker builds the ZIP (long for a big practice); the screen follows the progress every 2 s, even
+  // after coming back to the page, then offers the download as long as the export is kept (24 h).
   const barre = h("progress", { id: "export-progression", max: 1, value: 0, hidden: true });
   const etat = h("p", { class: "who", id: "export-etat", "aria-live": "polite" });
   const telecharger = h("button", { class: "btn", type: "button", id: "export-telecharger", hidden: true });
@@ -212,7 +213,7 @@ function panneauDonnees() {
       barre.value = e.fait;
       etat.textContent = tr("donnees.export_progression", { fait: e.fait, total: e.total });
       setTimeout(() => {
-        if (!etat.isConnected) return; // page quittée : le suivi s'arrête (il reprendra au retour)
+        if (!etat.isConnected) return; // page left: the tracking stops (it will resume on return)
         api(`/export/cabinet/${e.id}`).then(afficher).catch((err) => flash(msg, err.message, "err"));
       }, 2000);
     } else if (e.statut === "pret") {
@@ -233,14 +234,14 @@ function panneauDonnees() {
     try { afficher(await api("/export/cabinet", { method: "POST" })); msg.textContent = ""; }
     catch (e) { flash(msg, e.message, "err"); bouton.disabled = false; }
   });
-  api("/export/cabinet").then(afficher).catch(() => {}); // un export en cours ou prêt, retrouvé en revenant
+  api("/export/cabinet").then(afficher).catch(() => {}); // an export in progress or ready, found again on coming back
   return h("div", {}, h("section", { class: "panel" }, h("h3", {}, tr("donnees.titre")),
     h("div", { class: "row" }, bouton, telecharger), barre, etat, msg),
     panneauImport(), panneauImportCabinet());
 }
 
-// Parcours commun des deux imports (16.2b, 16.2c ; mis en commun en 18.5d) : fichier → aperçu (rien n'est écrit) →
-// confirmation du médecin → import. Le fichier est renvoyé à la confirmation (le serveur ne le garde pas).
+// Shared path of the two imports (16.2b, 16.2c; merged in 18.5d): file → preview (nothing is written) → the doctor's
+// confirmation → import. The file is sent again at confirmation (the server does not keep it).
 function parcoursImport({ champ, resume, confirmer, msg, apercu, importer, lignes, pret, fait }) {
   confirmer.hidden = true;
   const envoi = (chemin) => {
@@ -253,7 +254,7 @@ function parcoursImport({ champ, resume, confirmer, msg, apercu, importer, ligne
     if (!champ.files.length) return;
     try {
       const a = await envoi(apercu);
-      resume.replaceChildren(...lignes(a).filter(Boolean)); // replaceChildren écrirait « null » pour une valeur vide
+      resume.replaceChildren(...lignes(a).filter(Boolean)); // replaceChildren would write “null” for an empty value
       if (pret(a)) { confirmer.hidden = false; confirmer.disabled = false; }
       else flash(msg, tr("donnees.import_rien"), "err");
     } catch (e) { flash(msg, e.message, "err"); }
@@ -264,12 +265,12 @@ function parcoursImport({ champ, resume, confirmer, msg, apercu, importer, ligne
       const r = await envoi(importer);
       flash(msg, fait(r), "ok");
       vider(); champ.value = "";
-      loadPatients(); // les nouveaux dossiers apparaissent dans le menu
+      loadPatients(); // the new records appear in the menu
     } catch (e) { flash(msg, e.message, "err"); confirmer.disabled = false; }
   });
 }
 
-// Import de patients depuis un CSV (étape 16.2b) : l'aperçu montre colonnes ignorées, valeurs refusées et doublons.
+// Import of patients from a CSV (step 16.2b): the preview shows ignored columns, refused values and duplicates.
 function panneauImport() {
   const msg = h("p", { class: "msg", role: "status" });
   const champ = h("input", { type: "file", id: "import-fichier", accept: ".csv,.txt,text/csv",
@@ -307,7 +308,7 @@ function panneauImport() {
     exemple, h("div", { class: "row" }, champ), resume, confirmer, msg);
 }
 
-// Import d'un export MedScribe (étape 16.2c) : même parcours (aperçu sans rien écrire, puis confirmation).
+// Import of a MedScribe export (step 16.2c): same path (preview without writing anything, then confirmation).
 function panneauImportCabinet() {
   const msg = h("p", { class: "msg", role: "status" });
   const champ = h("input", { type: "file", id: "import-cabinet-fichier", accept: ".zip,.json,application/zip,application/json",
@@ -341,7 +342,7 @@ function panneauApparence() {
   const boutons = CHOIX.map(([valeur, libelle, precision]) => h("button", { type: "button", class: "choix-theme",
     "data-choix": valeur, onclick: async () => {
       const avant = themeChoisi;
-      appliquerTheme(valeur); marquer(); // appliqué tout de suite, retenu sur le compte ensuite
+      appliquerTheme(valeur); marquer(); // applied at once, kept on the account afterwards
       try { await api("/auth/reglages", { method: "PUT", json: { theme: valeur } }); me.theme = valeur; flash(msg, tr("apparence.enregistree"), "ok"); }
       catch (e) { appliquerTheme(avant); marquer(); flash(msg, e.message, "err"); }
     } }, libelle, precision && h("span", { class: "who" }, ` (${precision})`)));
@@ -350,10 +351,9 @@ function panneauApparence() {
     h("div", { class: "row choix-groupe", role: "group", "aria-label": tr("apparence.groupe") }, boutons), msg);
 }
 
-// Couleur du site (étape 12.12c, demande du propriétaire : « un arc-en-ciel, bien présenté, pas une liste de 30
-// couleurs ») : une barre arc-en-ciel et son curseur ; tout le site change en direct pendant qu'il glisse. Étape 20.1
-// (demande du 28/10) : retenue toute seule dès que le curseur s'arrête, comme le thème clair / sombre ; plus de bouton
-// « Enregistrer » ni de bloc d'aperçu.
+// Site colour (step 12.12c, owner's request: “a rainbow, nicely presented, not a list of 30 colours”): a rainbow bar
+// and its slider; the whole site changes live while it moves. Step 20.1 (request of 28/10): saved by itself as soon as
+// the slider stops, like the light / dark theme; no more “Save” button or preview block.
 function panneauCouleur() {
   const msg = h("p", { class: "msg", role: "status" });
   const ligneNom = h("p", { class: "couleur-nom", "aria-hidden": "true" });
@@ -373,7 +373,7 @@ function panneauCouleur() {
     onclick: () => { curseur.value = table.defaut; montrer(); enregistrer(); } }, tr("couleur.origine"));
   function montrer() {
     const teinte = Number(curseur.value), p = table.palettes.find((x) => x.teinte === teinte);
-    appliquerCouleurs({ clair: p.clair, sombre: p.sombre }, false); // tout le site change pendant qu'il glisse
+    appliquerCouleurs({ clair: p.clair, sombre: p.sombre }, false); // the whole site changes while it moves
     ligneNom.textContent = tr("couleur.nom", { nom: nomCouleur(teinte) });
     curseur.setAttribute("aria-valuetext", nomCouleur(teinte));
     curseur.style.setProperty("--pouce", p.vive);
@@ -388,7 +388,7 @@ function panneauCouleur() {
     ligneNom, curseur, h("div", { class: "row" }, origine), msg);
 }
 
-// Nom de la teinte (degrés du cercle des couleurs d'app/couleurs.py), lu sous la barre et par le lecteur d'écran.
+// Name of the hue (degrees on the colour wheel of app/couleurs.py), read under the bar and by the screen reader.
 function nomCouleur(teinte) {
   const NOMS = [[20, tr("couleur.rose")], [40, tr("couleur.rouge")], [75, tr("couleur.orange")], [115, tr("couleur.jaune")],
     [150, tr("couleur.vert")], [200, tr("couleur.turquoise")], [262, tr("couleur.bleu")], [290, tr("couleur.indigo")],
@@ -396,8 +396,8 @@ function nomCouleur(teinte) {
   return NOMS.find(([fin]) => teinte < fin)[1];
 }
 
-// Langue (étape 11.7) : retenue sur le compte. Le dictionnaire est chargé AVANT d'enregistrer (une langue qui ne se
-// charge pas n'est pas enregistrée), puis tout l'écran est redessiné dans la nouvelle langue, menu compris.
+// Language (step 11.7): kept on the account. The dictionary is loaded BEFORE saving (a language that does not load is
+// not saved), then the whole screen is redrawn in the new language, menu included.
 function panneauLangue() {
   const msg = h("p", { class: "msg", role: "alert" });
   const liste = h("select", { onchange: async () => {
@@ -406,8 +406,8 @@ function panneauLangue() {
       await lireDictionnaire(choisie);
       me = await api("/auth/reglages", { method: "PUT", json: { langue: choisie } });
       await appliquerLangue(me.langue);
-      // Le chat de Jarvis (hors de l'écran redessiné) est reconstruit dans la nouvelle langue ; sa conversation repart
-      // de zéro, comme après un rechargement de la page.
+      // Jarvis's chat (outside the redrawn screen) is rebuilt in the new language; its conversation starts again from
+      // zero, as after reloading the page.
       const jarvis = document.getElementById("jarvis-widget");
       if (jarvis) { jarvis.remove(); document.body.classList.remove("jarvis-ouvert"); }
       renderShell();
@@ -419,13 +419,13 @@ function panneauLangue() {
     msg);
 }
 
-// Double authentification (étape 6.3b), dans les Réglages depuis l'étape 11.6.
+// Two-factor authentication (step 6.3b), in Settings since step 11.6.
 function panneau2FA() {
   const panel = h("section", { class: "panel" });
   const msg = h("p", { class: "msg", role: "alert" });
 
   const showCodes = (codes) => {
-    // Codes de secours : affichés UNE seule fois (le serveur n'en garde que l'empreinte).
+    // Backup codes: shown only ONCE (the server only keeps their fingerprint).
     const texte = tr("double_auth.fichier_titre", { email: me.email }) + "\n" + tr("double_auth.fichier_regle") + "\n\n" +
       codes.join("\n") + "\n";
     panel.replaceChildren(
@@ -454,7 +454,7 @@ function panneau2FA() {
         e.preventDefault();
         try {
           const r = await api("/auth/2fa/enable", { method: "POST", json: { code: code.value.trim() } });
-          token = r.access_token; sessionStorage.setItem("ms_token", token); // autres sessions révoquées
+          token = r.access_token; sessionStorage.setItem("ms_token", token); // other sessions revoked
           showCodes(r.recovery_codes);
         }
         catch (err) { flash(msg, err.message, "err"); }
@@ -497,8 +497,8 @@ function panneau2FA() {
   return panel;
 }
 
-// Fermer son compte (18.7h : règle 5.1.1(v) d'Apple, droit de la personne). Mot de passe + code de double authentification si
-// elle est activée. Accès coupé tout de suite ; RIEN n'est effacé avant le délai de grâce (le serveur donne la date).
+// Close the account (18.7h: Apple's rule 5.1.1(v), the person's right). Password + two-factor code if it is turned on.
+// Access cut at once; NOTHING is erased before the grace period ends (the server gives the date).
 function panneauFermeture() {
   const msg = h("p", { class: "msg", role: "alert" });
   const mdp = h("input", { type: "password", autocomplete: "current-password", required: true });

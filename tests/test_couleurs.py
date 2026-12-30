@@ -39,7 +39,7 @@ FIXES = {"clair": _jetons(CLAIR), "sombre": {**_jetons(CLAIR), **_jetons(SOMBRE)
 
 def test_contrast_matches_the_wcag_reference():
     assert contraste("#000000", "#ffffff") == pytest.approx(21)
-    assert contraste("#777777", "#ffffff") == pytest.approx(4.48, abs=0.01)  # gris connu : juste sous le minimum
+    assert contraste("#777777", "#ffffff") == pytest.approx(4.48, abs=0.01)  # known grey: just under the minimum
     assert contraste("#ffffff", "#ffffff") == pytest.approx(1)
 
 

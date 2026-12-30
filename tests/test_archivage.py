@@ -60,7 +60,7 @@ def test_patient_with_validated_record_is_archived(client, auth, patient, fake_l
     assert client.get(f"/api/patients/{pid}", headers=auth).status_code == 404
     assert client.get("/api/patients", headers=auth).json() == []
     assert client.get("/api/patients", params={"q": "Dupont"}, headers=auth).json() == []
-    assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404  # son dossier aussi
+    assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404  # their record too
     assert client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE,
                        headers=auth).status_code == 404  # no more new consultation on an archived patient
     with SessionLocal() as db:

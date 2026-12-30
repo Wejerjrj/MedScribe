@@ -1,19 +1,19 @@
 "use strict";
-// MedScribe — Agenda du mois et fenêtre d'un rendez-vous.
+// MedScribe — Month calendar and appointment window.
 
-// ---------- Agenda : le calendrier du mois (étape 9.3) ----------
-// Adresse : #/agenda/AAAA-MM/AAAA-MM-JJ (mois affiché, jour choisi) : un rechargement garde la vue.
-// Les jours sont ceux de l'appareil du médecin (même fuseau que le serveur grâce à avecFuseau).
+// ---------- Calendar: the month view (step 9.3) ----------
+// Address: #/agenda/YYYY-MM/YYYY-MM-DD (month shown, day chosen): a reload keeps the view.
+// The days are those of the doctor's device (same time zone as the server thanks to avecFuseau).
 const cleJour = (d) => d.toLocaleDateString("sv-SE"); // « 2026-10-20 »
-// Premier jour de la semaine (étape 11.8b) : le dimanche en Israël (hébreu), le lundi ailleurs (France, Maghreb...).
-// getDay() : 0 = dimanche. Rang d'un jour dans la semaine affichée : 0 à 6.
+// First day of the week (step 11.8b): Sunday in Israel (Hebrew), Monday elsewhere (France, Maghreb...).
+// getDay(): 0 = Sunday. Position of a day in the week shown: 0 to 6.
 const premierJourSemaine = () => (langue === "he" ? 0 : 1);
 const rangDansSemaine = (d) => (d.getDay() - premierJourSemaine() + 7) % 7;
 
-// « Lundi 19 octobre » (sans « Aujourd'hui » : dans le calendrier, c'est la date qui compte).
+// “Monday 19 October” (without “Today”: in the calendar, the date is what counts).
 const libelleCase = (d) => majuscule(d.toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long" }));
 
-// Étape 19.5 : pastille de l'agenda = rendez-vous pris en ligne, à venir, pas encore vus.
+// Step 19.5: calendar badge = appointments booked online, upcoming, not yet seen.
 async function majPastilleAgenda() {
   await majPastille("pastille-agenda", async () => (await api(avecFuseau("/rdv/nouveaux"))).nombre);
 }
@@ -24,7 +24,7 @@ async function viewAgenda(main) {
   const [an, mois] = /^\d{4}-\d{2}$/.test(moisTexte || "") ? moisTexte.split("-").map(Number)
     : [new Date().getFullYear(), new Date().getMonth() + 1];
   const premier = new Date(an, mois - 1, 1);
-  // Grille du début de la semaine du 1er à la fin de la semaine du dernier jour du mois (5 ou 6 semaines).
+  // Grid from the start of the week of the 1st to the end of the week of the month's last day (5 or 6 weeks).
   const debut = new Date(an, mois - 1, 1 - rangDansSemaine(premier));
   const dernier = new Date(an, mois, 0);
   const fin = new Date(an, mois - 1, dernier.getDate() + 6 - rangDansSemaine(dernier));
@@ -39,7 +39,7 @@ async function viewAgenda(main) {
   const choisi = /^\d{4}-\d{2}-\d{2}$/.test(jourTexte || "") ? jourTexte : (dansLeMois(auj) ? auj : cleJour(premier));
   const aller = (m, j) => { location.hash = `#/agenda/${m}` + (j ? "/" + j : ""); };
   const titre = premier.toLocaleDateString(formatLocal(), { month: "long", year: "numeric" });
-  // En-têtes des colonnes : les 7 premiers jours de la grille, abrégés par le navigateur (« Lun », « Mon », « יום ב׳ »).
+  // Column headers: the first 7 days of the grid, abbreviated by the browser (“Lun”, “Mon”, “יום ב׳”).
   const entetes = Array.from({ length: 7 }, (_, i) => majuscule(
     new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + i)
       .toLocaleDateString(formatLocal(), { weekday: "short" }).replace(/\.$/, "")));
@@ -54,14 +54,14 @@ async function viewAgenda(main) {
       onclick: () => aller(cle.slice(0, 7), cle) },
       h("span", { class: "jour-num" }, String(d.getDate())),
       liste.length ? h("span", { class: "jour-point", "aria-hidden": "true" }, String(liste.length)) : null,
-      // dir="auto" : la pastille prend le sens de son contenu. Sinon, en hébreu, un nom en lettres latines trop long est
-      // coupé au début (« …ouveau patient) » au lieu de « M. Leroy (n… ») : vu sur les captures.
+      // dir=“auto”: the badge takes the direction of its content. Otherwise, in Hebrew, a name in Latin letters that is
+      // too long is cut at the start (“…ouveau patient)” instead of “M. Leroy (n…”): seen on the screenshots.
       h("span", { class: "jour-rdv" }, liste.slice(0, 3).map((r) => h("span", { class: "puce-rdv", dir: "auto" },
         h("b", {}, heureDe(r.debut)), " " + r.patient)),
         liste.length > 3 ? h("span", { class: "puce-plus" }, tr("agenda.autres", { n: liste.length - 3 })) : null)));
   }
 
-  // Le jour choisi : ses rendez-vous, à ajouter / modifier / annuler.
+  // The chosen day: its appointments, to add / edit / cancel.
   const duJour = parJour[choisi] || [];
   const dateChoisie = new Date(choisi + "T00:00:00");
   const jourLong = libelleCase(dateChoisie);
@@ -75,7 +75,8 @@ async function viewAgenda(main) {
       r.nouveau ? h("span", { class: "badge nouveau" }, tr("rdv.nouveau")) : null),
     h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreRdv(r) }, tr("commun.modifier")));
 
-  // 19.5 : les rendez-vous pris en ligne pas encore vus, en tête (même s'ils tombent un autre mois), puis marqués vus.
+  // 19.5: the appointments booked online not yet seen, at the top (even if they fall in another month), then marked as
+  // seen.
   const bandeauNouveaux = nouveaux.rendez_vous.length ? h("section", { class: "panel nouveaux-rdv", role: "status" },
     h("h3", {}, "🌐 " + tr("rdv.nouveaux_titre", { n: nouveaux.nombre })),
     h("ul", {}, nouveaux.rendez_vous.map((r) => h("li", {},
@@ -89,10 +90,10 @@ async function viewAgenda(main) {
       h("button", { class: "btn ghost small", type: "button", onclick: () => aller(cleJour(new Date()).slice(0, 7), auj) },
         libelleJour(auj)),
       h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: choisi }) }, tr("accueil.ajouter_rdv"))),
-    ...[bandeauNouveaux].filter(Boolean), // append() écrirait « null »
+    ...[bandeauNouveaux].filter(Boolean), // append() would write “null”
     h("section", { class: "panel calendrier" },
       h("div", { class: "cal-tete" },
-        // ‹ et › se retournent d'eux-mêmes en hébreu et en arabe (caractères « miroir ») : « précédent » pointe vers la droite.
+        // ‹ and › flip by themselves in Hebrew and Arabic (“mirrored” characters): “previous” points to the right.
         h("button", { class: "btn ghost small", type: "button", "aria-label": tr("agenda.mois_precedent"),
           onclick: () => aller(moisVoisin(-1)) }, "‹"),
         h("h2", { "aria-live": "polite" }, majuscule(titre)),
@@ -109,14 +110,14 @@ async function viewAgenda(main) {
       duJour.length ? h("ul", { class: "jour-liste" }, duJour.map(ligne)) : null));
 }
 
-// Fenêtre « Rendez-vous » : création (rdv = null) ou modification / annulation. Le patient est un patient du cabinet
-// (cherché par son nom) ou une personne sans dossier (nom libre).
+// “Appointment” window: creation (rdv = null) or editing / cancellation. The patient is a patient of the practice
+// (searched by name) or a person without a record (free-text name).
 function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
   const prochainQuart = () => {
     const d = new Date(Date.now() + 15 * 60000);
     return `${String(d.getHours()).padStart(2, "0")}:${String(Math.floor(d.getMinutes() / 15) * 15).padStart(2, "0")}`;
   };
-  const aujourdHui = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-JJ dans le fuseau du navigateur
+  const aujourdHui = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD in the browser's time zone
   let choisi = rdv && rdv.patient_id ? { id: rdv.patient_id, nom: rdv.patient } : patient;
   const sansDossier = h("input", { type: "checkbox", id: "rdv-nouveau", checked: Boolean(rdv && rdv.patient_id == null) });
   const recherche = h("input", { type: "search", id: "rdv-patient", placeholder: tr("rdv.nom_patient"), autocomplete: "off" });
@@ -162,13 +163,13 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
 
   const fermer = () => { dialog.close(); dialog.remove(); };
   const apres = async () => { fermer(); route(); };
-  dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); }); // touche Échap
+  dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); }); // Escape key
 
   dialog.append(h("form", { onsubmit: async (e) => {
     e.preventDefault();
     const libre = sansDossier.checked;
     if (!libre && !choisi) { flash(msg, tr("rdv.choisir_patient"), "err"); return; }
-    const corps = { debut: new Date(`${date.value}T${heure.value}`).toISOString(), // heure locale → instant exact
+    const corps = { debut: new Date(`${date.value}T${heure.value}`).toISOString(), // local time → exact instant
       duree_minutes: Number(duree.value), motif: motif.value.trim() || null,
       patient_id: libre ? null : choisi.id, nom_libre: libre ? nomLibre.value.trim() || null : null };
     try { await api(avecFuseau(rdv ? "/rdv/" + rdv.id : "/rdv"), { method: rdv ? "PUT" : "POST", json: corps }); await apres(); }
@@ -180,7 +181,7 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
         tr("commun.ouvrir_dossier")),
        h("button", { class: "btn small", type: "button",
          onclick: () => { location.hash = `#/p/${rdv.patient_id}/consultation`; } }, tr("rdv.demarrer_consultation")),
-       // Étape 16.5e2 : confirmation au patient par e-mail (accord e-mail exigé ; aucune information médicale).
+       // Step 16.5e2: confirmation to the patient by e-mail (e-mail consent required; no medical information).
        new Date(rdv.debut) > new Date() && h("button", { class: "btn ghost small", type: "button", id: "rdv-confirmer",
          onclick: async (ev) => {
            const bouton = ev.currentTarget;
@@ -194,7 +195,7 @@ function fenetreRdv(rdv, { jour = null, patient = null } = {}) {
          } }, "✉️ " + tr("envoi.confirmer_rdv"))]
     : [h("button", { class: "btn small", type: "button", onclick: () => { rdvARattacher = rdv; location.hash = "#/new"; } },
         tr("rdv.creer_dossier"))]),
-  // Étape 16.7d : pris par le patient sur la page publique : ses coordonnées, pour le joindre.
+  // Step 16.7d: booked by the patient on the public page: their contact details, to reach them.
   rdv && rdv.en_ligne && h("p", { class: "note-rdv", role: "note" }, "🌐 " + tr("rdv.en_ligne_aide"),
     rdv.contact_telephone ? [h("br"), "📞 ", h("bdi", { dir: "ltr" }, rdv.contact_telephone)] : null,
     rdv.contact_email ? [h("br"), "✉️ ", h("bdi", { dir: "ltr" }, rdv.contact_email)] : null),

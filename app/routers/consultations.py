@@ -102,7 +102,7 @@ def create_from_text(patient_id: int, body: TextIn, db: Session = Depends(get_db
                      doctor: Doctor = Depends(current_doctor), fuseau: ZoneInfo = Depends(fuseau_medecin)):
     patient = get_patient_or_404(db, doctor, patient_id)
     consentement.exiger(patient, body.consentement)
-    moment = agenda.maintenant(fuseau)  # heure du consentement : avant l'analyse de l'IA
+    moment = agenda.maintenant(fuseau)  # time of the consent: before the AI's analysis
     # The doctor's style and language (step 11.9): report written in THEIR language, whatever the language spoken.
     # Patient record (13.1f3c): to recognise a badly transcribed name, never a source of the day's facts.
     ex = _llm_call(llm.compte_rendu.extract_from_text, body.transcription, doctor.prompt_personnalise, doctor.langue,
@@ -206,7 +206,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     # It waits there encrypted (step 14.3f2): the worker decrypts it only in memory, for Whisper.
     if settings.audio_tmp_dir:
         os.makedirs(settings.audio_tmp_dir, exist_ok=True)
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".audio", dir=settings.audio_tmp_dir or None)  # noqa: SIM115 (gardé pour le worker)
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".audio", dir=settings.audio_tmp_dir or None)  # noqa: SIM115 (kept for the worker)
     try:
         chiffre = FichierChiffre(tmp)
         size = 0
@@ -237,7 +237,7 @@ def create_from_audio(patient_id: int, audio: UploadFile = File(...),
     except Exception:
         # Queue (Redis) unavailable: the task will never go out. Neither orphan audio on the disk nor a consultation stuck
         # "in progress" is left; the doctor can retry.
-        log.exception("Impossible de mettre l'analyse audio en file d'attente.")
+        log.exception("Could not queue the audio analysis.")
         if os.path.exists(tmp.name):
             os.remove(tmp.name)
         c.status = "error"
@@ -304,7 +304,7 @@ def recevoir_paquet(cid: int, paquet: UploadFile = File(...),
         try:
             transcrire_flux_celery.delay(c.id, doctor.id)
         except Exception:  # queue unavailable: the chunk is kept, the next one (or the end) will pick it up
-            log.exception("Impossible de mettre la transcription en direct en file d'attente.")
+            log.exception("Could not queue the live transcription.")
     db.expire_all()  # live notes (13.1d) written by the task (local mode: in another session, just now)
     return {"recu": recu, "notes": (c.flux.notes if c.flux else None) or []}
 
@@ -343,7 +343,7 @@ def terminer_direct(cid: int, body: DirectFinIn | None = None, db: Session = Dep
     try:
         transcrire_flux_celery.delay(c.id, doctor.id, True, [body.segment, body.paquets] if body else None)
     except Exception:
-        log.exception("Impossible de mettre la fin de l'écoute en direct en file d'attente.")
+        log.exception("Could not queue the end of the live listening.")
         raise ErreurApi(503, "serveur.audio_indisponible") from None
     db.refresh(c)
     return c

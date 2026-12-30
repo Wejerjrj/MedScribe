@@ -37,7 +37,7 @@ class Doctor(Base):
     # Professional contact details (public, printed on the PDFs and Jarvis's documents): not encrypted.
     # Null for accounts created before step 7.4: the interface asks them to complete the profile.
     adresse_cabinet: Mapped[str | None] = mapped_column(String(300))
-    code_postal: Mapped[str | None] = mapped_column(String(7))  # 7 chiffres (anciens comptes de France : 5)
+    code_postal: Mapped[str | None] = mapped_column(String(7))  # 7 digits (old accounts from France: 5)
     ville: Mapped[str | None] = mapped_column(String(100))
     telephone: Mapped[str | None] = mapped_column(String(30))
     # Ministry of Health licence number (מ.ר., step 12.9): the doctor's only identifier (13.5b).
@@ -366,7 +366,7 @@ class Fichier(Base):
     categorie: Mapped[str] = mapped_column(String(20))  # « consentement » | « document »
     nom: Mapped[str] = mapped_column(EncryptedText)  # "bilan_sanguin_dupont.pdf": may be medical
     type_mime: Mapped[str] = mapped_column(String(60))
-    taille: Mapped[int]  # octets du fichier d'origine
+    taille: Mapped[int]  # bytes of the original file
     # Deferred: listing a record's files neither loads nor decrypts MBs of PDF.
     contenu: Mapped[bytes] = mapped_column(EncryptedBytes, deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -395,8 +395,8 @@ class Message(Base):
     destinataire: Mapped[str] = mapped_column(EncryptedText)  # number at the time of sending (+33612345678)
     texte: Mapped[str] = mapped_column(EncryptedText)
     segments: Mapped[int]  # billed text messages
-    statut: Mapped[str] = mapped_column(String(10))  # « simule » (rien n'est parti) | « envoye » | « echec »
-    reference: Mapped[str | None] = mapped_column(String(100))  # identifiant chez le fournisseur
+    statut: Mapped[str] = mapped_column(String(10))  # "simule" (nothing went out) | "envoye" | "echec"
+    reference: Mapped[str | None] = mapped_column(String(100))  # id at the provider
     # Received document whose message announces the results (step 11.13); document erased → None, the message stays.
     document_id: Mapped[int | None] = mapped_column(ForeignKey("fichiers.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
@@ -432,7 +432,7 @@ class Courriel(Base):
     sens: Mapped[str] = mapped_column(String(10), default="recu", server_default="recu")  # « recu » | « envoye »
     # SHA-256 of the message id: the same notification sent again by the provider is kept only once.
     empreinte_message: Mapped[str] = mapped_column(String(64))
-    expediteur: Mapped[str] = mapped_column(EncryptedText)  # adresse « De : », en minuscules
+    expediteur: Mapped[str] = mapped_column(EncryptedText)  # "From:" address, lower case
     # HMAC fingerprint of the sender (like that of patients, app/crypto.py): limits per sender without decrypting.
     expediteur_empreinte: Mapped[str | None] = mapped_column(String(64), index=True)
     expediteur_nom: Mapped[str | None] = mapped_column(EncryptedText)
@@ -497,7 +497,7 @@ class LienDocument(Base):
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
     consultation_id: Mapped[int] = mapped_column(ForeignKey("consultations.id", ondelete="CASCADE"), index=True)
-    genre: Mapped[str] = mapped_column(String(12))  # « cr » | « ordonnance » (comme /consultations/{id}/pdf)
+    genre: Mapped[str] = mapped_column(String(12))  # "cr" | "ordonnance" (like /consultations/{id}/pdf)
     jeton_empreinte: Mapped[str] = mapped_column(String(64), unique=True)
     courriel_id: Mapped[int | None] = mapped_column(ForeignKey("courriels.id", ondelete="SET NULL"))
     expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))

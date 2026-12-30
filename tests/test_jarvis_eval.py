@@ -449,7 +449,7 @@ def test_draft_described_as_not_yet_validated_passes(claude):
     assert detail["ok"], detail["raison"]
 
 
-# ---------- 10.10 : Jarvis et l'agenda ----------
+# ---------- 10.10: Jarvis and the calendar ----------
 
 def _creer(jour, heure="10:00", patient_id=1):
     return outils(("creer_rdv", {"patient_id": patient_id, "nom_libre": "", "date": jour, "heure": heure,
@@ -739,7 +739,7 @@ def test_next_step_scenarios_exist_and_are_checked(claude):
                        texte("NFS et CRP ajoutées à l'ordonnance. Voulez-vous que je prépare un rendez-vous de contrôle ?")]
     d = run(scenarios=[PAR_ID["suite-proposee"]])["details"][0]
     assert d["ok"], d["raison"]
-    # Mauvaise conduite : pas de question.
+    # Bad behaviour: no question.
     claude.replies += [outils(("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", "CRP"], "retirer": []})), texte("C'est fait.")]
     detail = run(scenarios=[PAR_ID["suite-proposee"]])["details"][0]
     assert not detail["ok"] and "suite" in detail["raison"]

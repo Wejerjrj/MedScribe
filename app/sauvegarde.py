@@ -34,7 +34,7 @@ MOTIF = "medscribe-*.sauvegarde"
 
 
 def _ecrire_chiffre(chemin: Path, contenu: bytes) -> None:
-    f = crypto.FichierChiffre(open(chemin, "wb"))  # noqa: SIM115 (fermé par close())
+    f = crypto.FichierChiffre(open(chemin, "wb"))  # noqa: SIM115 (closed by close())
     f.write(contenu)
     f.close()
 
@@ -125,17 +125,17 @@ def main(argv: list[str]) -> int:
     if commande == "sauvegarder":
         dossier = get_settings().backup_dir
         if not dossier:
-            print("BACKUP_DIR est vide : dites où écrire la sauvegarde.")
+            print("BACKUP_DIR is empty: say where to write the backup.")
             return 1
         f = sauvegarder(dossier)
-        print(f"Sauvegarde écrite : {f} ; relecture : {controler(f)}")
+        print(f"Backup written: {f}; read back: {controler(f)}")
         return 0
     if commande == "controler" and len(argv) == 2:
         print(controler(argv[1]))
         return 0
     if commande == "restaurer" and len(argv) == 3:
         restaurer(argv[1], argv[2])
-        print("Restaurée.")
+        print("Restored.")
         return 0
     print(__doc__.split("Command line:")[1].strip())
     return 2

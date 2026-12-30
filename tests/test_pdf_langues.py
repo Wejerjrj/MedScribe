@@ -182,7 +182,7 @@ def test_hebrew_inside_a_latin_paragraph_is_not_reversed():
     style = pdf._styles("he")["body"]
     para = pdf._p("• Hemoglobin : " + pdf._iso("13.5 g/dL") + " (" + t("pdf.normes", "he", normes=pdf._iso("12 - 16"))
                   + ")", style)
-    assert para.style.alignment == TA_LEFT  # le paragraphe commence en lettres latines
+    assert para.style.alignment == TA_LEFT  # the paragraph starts in Latin letters
     assert para.text.startswith("• Hemoglobin : 13.5 g/dL (") and get_display("טווח תקין", base_dir="R") in para.text
 
 

@@ -88,7 +88,7 @@ def reserver(client, lien, **kw) -> dict:
     return r.json()
 
 
-# ---------- Le parcours ----------
+# ---------- The journey ----------
 
 def test_booking_by_sms_code_creates_an_online_appointment(client, auth, lien):
     r = demander(client, lien)
@@ -191,7 +191,7 @@ def test_turned_off_page_takes_no_booking(client, auth, lien):
     assert demander(client, lien).status_code == 404
 
 
-# ---------- Le code ----------
+# ---------- The code ----------
 
 def test_five_wrong_codes_block_the_request_and_free_the_slot(client, auth, lien):
     jeton = demander(client, lien).json()["jeton"]
@@ -251,7 +251,7 @@ def test_two_upcoming_online_appointments_per_phone(client, auth, lien):
     assert r.status_code == 429 and r.json()["code"] == "serveur.prise_rdv_trop_de_rdv"
 
 
-# ---------- Annulation par le patient ----------
+# ---------- Cancellation by the patient ----------
 
 def jeton_annulation() -> str:
     dernier = SMS_ENVOYES[-1][1] if SMS_ENVOYES else COURRIELS_PARTIS[-1]
@@ -276,7 +276,7 @@ def test_the_patient_cancels_with_the_link(client, auth, lien):
 
 def test_too_late_to_cancel_online(client, auth, lien, horloge_et_facteurs):
     reserver(client, lien)
-    horloge_et_facteurs["maintenant"] = datetime(2026, 10, 22, 4, 30, tzinfo=UTC)  # 7 h 30 : 30 min avant
+    horloge_et_facteurs["maintenant"] = datetime(2026, 10, 22, 4, 30, tzinfo=UTC)  # 7:30: 30 min before
     jeton = jeton_annulation()
     assert client.get(f"/api/public/rdv-annulation/{jeton}").json()["annulable"] is False
     r = client.post(f"/api/public/rdv-annulation/{jeton}")

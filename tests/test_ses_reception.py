@@ -60,7 +60,7 @@ def boite(client, auth):
     return mon_id(client, auth)
 
 
-# ---------- Fabrication d'un e-mail et de sa notification ----------
+# ---------- Making an e-mail and its notification ----------
 
 def un_mime(sujet="Rendez-vous", texte="Bonjour docteur, puis-je avancer mon rendez-vous ?", html=None,
             de="Dana Cohen <dana.cohen@example.com>", pieces=(), **en_tetes) -> bytes:
@@ -381,14 +381,14 @@ def test_forged_notifications_are_refused_and_nothing_is_fetched(client, auth, b
 
 
 @pytest.mark.parametrize("url", [
-    "http://sns.il-central-1.amazonaws.com/cert.pem",                    # pas https
+    "http://sns.il-central-1.amazonaws.com/cert.pem",                    # not https
     "https://evil.example.com/SimpleNotificationService-1.pem",           # autre site
     "https://sns.il-central-1.amazonaws.com.evil.com/cert.pem",           # trap sub-domain
     "https://evil.com/sns.il-central-1.amazonaws.com/cert.pem",
     "https://sns.us-east-1.amazonaws.com/cert.pem",                       # another region
-    "https://sns.il-central-1.amazonaws.com@evil.com/cert.pem",           # identifiant avant l'@
+    "https://sns.il-central-1.amazonaws.com@evil.com/cert.pem",           # id before the @
     "https://sns.il-central-1.amazonaws.com:8443/cert.pem",               # autre port
-    "https://sns.il-central-1.amazonaws.com/cert.txt",                    # pas un .pem
+    "https://sns.il-central-1.amazonaws.com/cert.txt",                    # not a .pem
     "https://sns.il-central-1.amazonaws.com/../../etc/passwd.pem",
     "",
 ])
@@ -459,7 +459,7 @@ def test_a_subscription_of_another_topic_or_to_another_host_is_not_confirmed(cli
     assert all(r.url.path.endswith(".pem") for r in aws.requetes)  # only the certificate was downloaded
 
 
-# ---------- De l'e-mail brut au format commun ----------
+# ---------- From the raw e-mail to the common format ----------
 
 def lire(raw: bytes, **options):
     return ses_reception.courriel_depuis_mime(ses_reception.lire_notification(json.dumps(notification(**options))), raw)

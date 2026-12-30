@@ -18,7 +18,7 @@ _PATIENT_ID = {"type": "integer",
 _TEXTE_DIT = "Uniquement ce que le médecin a dit ; chaîne vide sinon."
 
 
-# Outils de Jarvis.
+# Jarvis's tools.
 JARVIS_TOOLS = [
     _outil("creer_patient",
            "Crée le dossier d'un nouveau patient. N'utilise QUE ce que le médecin a dit : n'invente jamais une date de "

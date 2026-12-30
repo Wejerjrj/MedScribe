@@ -61,17 +61,17 @@ from evals.run_eval import PRIX_PAR_MILLION
 
 HERE = Path(__file__).parent
 
-# ---------- Rejeu comme en direct ----------
+# ---------- Replay as if live ----------
 
 MOTS_PAR_SECONDE = 2.5  # speech of a consultation (13.1a: 1 h = 45,000 to 95,000 characters, ~2.2 to 4.7 words/s)
 PAUSE_S = 1.0  # silence between two lines (people answer each other, think)
-MORCEAU_S = 30  # un paquet du navigateur (13.1b2)
+MORCEAU_S = 30  # a chunk from the browser (13.1b2)
 INTERVALLE_NOTES_S = 150  # default NOTES_INTERVALLE_S (13.1d)
 DUREE_MAX_S = 3600  # a live listening stops at 1 h (13.1c2)
 
 
 class Tour(NamedTuple):
-    seconde: int  # fin du morceau, en secondes de consultation
+    seconde: int  # end of the piece, in seconds of consultation
     longueur: int  # transcript characters available at that moment
     appel: bool  # notes call at this round
     dit: int  # characters of the SCENARIO said and transcribed at that moment (= length without the real audio)
@@ -121,18 +121,18 @@ def attendus_dans_les_notes(scenario: dict, lu: int) -> list[str]:
 
 def script(scenario: dict) -> str:
     """The scenario to read aloud (fake appointment recorded by the owner, 13.1f1c)."""
-    noms = {M: "Médecin", P: "Patient", A: "Accompagnant"}
-    lignes = [f"# Faux rendez-vous à enregistrer : {scenario['id']}", "", scenario["note"], "",
-              "Lire naturellement, sans se presser, à deux voix (un micro, un peu de bruit autour, c'est bien). "
-              "Les silences entre crochets : se taire vraiment (le médecin examine). Enregistrer avec le magnétophone "
-              "de Windows, pas avec l'application (elle efface le son dès qu'il est transcrit).", ""]
+    noms = {M: "Doctor", P: "Patient", A: "Companion"}
+    lignes = [f"# Fake consultation to record: {scenario['id']}", "", scenario["note"], "",
+              "Read naturally, without hurrying, with two voices (one microphone, a little background noise is fine). "
+              "Silences in brackets: really stay quiet (the doctor is examining). Record with the Windows Sound "
+              "Recorder, not with the application (it erases the sound as soon as it is transcribed).", ""]
     for r in scenario["repliques"]:
         lignes.append(f"**{noms[r[0]]}** : {r[1]}")
         if len(r) > 2 and scenario.get("coupure") and r[1].endswith(scenario["coupure"]):
-            lignes.append(f"*[coupure : arrêter l'enregistrement (couper le réseau ou quitter la fiche), attendre "
-                          f"{r[2]} secondes, puis « Reprendre »]*")
+            lignes.append(f"*[cut: stop the recording (cut the network or leave the file), wait "
+                          f"{r[2]} seconds, then \"Resume\"]*")
         elif len(r) > 2:
-            lignes.append(f"*[silence de {r[2]} secondes : examen]*")
+            lignes.append(f"*[silence of {r[2]} seconds: examination]*")
         lignes.append("")
     return "\n".join(lignes)
 
@@ -317,7 +317,7 @@ def verifier(scenario: dict, res: dict) -> list[str]:
     return d
 
 
-# ---------- Le juge ----------
+# ---------- The judge ----------
 
 JUGE_SCHEMA = {
     "type": "object",
@@ -566,7 +566,7 @@ def _somme(appels: list[dict]) -> float | None:
     return None if any(c is None for c in couts) else sum(couts)
 
 
-# ---------- Le vrai son (13.1f1c) ----------
+# ---------- The real sound (13.1f1c) ----------
 
 MARGE_S = 0.3  # a line finished within this margin of the transcribed audio is counted as read
 
@@ -912,25 +912,25 @@ def rapport_son(ecoutes: list[dict]) -> str:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeat", type=int, default=1)
-    ap.add_argument("--only", nargs="*", help="identifiants des scénarios à rejouer (défaut : tous)")
-    ap.add_argument("--modele", help="modèle des notes ET du compte-rendu (défaut : NOTES_MODEL et ANTHROPIC_MODEL)")
-    ap.add_argument("--effort", help="effort des notes (défaut : NOTES_EFFORT)")
-    ap.add_argument("--juge", help="modèle du juge (défaut : celui du compte-rendu)")
-    ap.add_argument("--script", help="affiche le texte d'un scénario à lire à voix haute, sans rien appeler")
+    ap.add_argument("--only", nargs="*", help="ids of the scenarios to replay (default: all)")
+    ap.add_argument("--modele", help="model of the notes AND of the report (default: NOTES_MODEL and ANTHROPIC_MODEL)")
+    ap.add_argument("--effort", help="effort of the notes (default: NOTES_EFFORT)")
+    ap.add_argument("--juge", help="model of the judge (default: the report's)")
+    ap.add_argument("--script", help="prints the text of a scenario to read aloud, without calling anything")
     ap.add_argument("--son", action="store_true",
-                    help="vrai son : voix de synthèse de Windows → paquets WebM → vrai Whisper (scénarios sans voix "
-                         "ignorés)")
-    ap.add_argument("--audio", help="fichier son à rejouer (l'enregistrement du propriétaire), pour le seul scénario "
-                                    "de --only")
-    ap.add_argument("--bruit", type=float, help="bruit de fond ajouté aux voix de synthèse, en dBFS (ex. -45)")
+                    help="real sound: Windows synthetic voice → WebM chunks → real Whisper (scenarios without a voice "
+                         "skipped)")
+    ap.add_argument("--audio", help="sound file to replay (the owner's recording), for the single scenario "
+                                    "of --only")
+    ap.add_argument("--bruit", type=float, help="background noise added to the synthetic voices, in dBFS (e.g. -45)")
     ap.add_argument("--sans-ia", action="store_true",
-                    help="avec --son ou --audio : seulement le son et Whisper, aucun appel à Claude (gratuit)")
-    ap.add_argument("--whisper", help="modèle de Whisper de ce passage (défaut : WHISPER_MODEL), ex. "
+                    help="with --son or --audio: only the sound and Whisper, no call to Claude (free)")
+    ap.add_argument("--whisper", help="Whisper model for this run (default: WHISPER_MODEL), e.g. "
                                       "ivrit-ai/whisper-large-v3-turbo-ct2")
-    ap.add_argument("--whisper-hebreu", help="modèle des passages en hébreu (défaut : WHISPER_MODEL_HEBREU ; \"\" = "
-                                             "aucun, le modèle général pour tout)")
+    ap.add_argument("--whisper-hebreu", help="model for the Hebrew passages (default: WHISPER_MODEL_HEBREU; \"\" = "
+                                             "none, the general model for everything)")
     ap.add_argument("--comparer", action="store_true",
-                    help="compare les modèles de Whisper déjà passés (evals/ecoute_son_*.json), sans rien appeler")
+                    help="compares the Whisper models already run (evals/ecoute_son_*.json), without calling anything")
     args = ap.parse_args()
     choisis = [s for s in SCENARIOS if not args.only or s["id"] in args.only]
     if args.script:
@@ -943,20 +943,20 @@ if __name__ == "__main__":
         print(rapport)
         raise SystemExit(0)
     if get_settings().llm_backend == "stub":
-        raise SystemExit("LLM_BACKEND=stub : l'IA est simulée, l'évaluation n'aurait aucun sens. Passez à anthropic.")
+        raise SystemExit("LLM_BACKEND=stub: the AI is simulated, the evaluation would be meaningless. Switch to anthropic.")
     ecoutes = None
     if args.son or args.audio:
         if args.audio and len(choisis) != 1:
-            raise SystemExit("--audio : un seul scénario, celui qui a été lu (--only <id>).")
+            raise SystemExit("--audio: a single scenario, the one that was read (--only <id>).")
         ecoutes, mesures = {}, []
         with choisir_whisper(args.whisper, args.whisper_hebreu) as (modele_whisper, hebreu):
             for sc in choisis:
                 if not args.audio and (raison := son.manque(sc)):
-                    print(f"{sc['id']} ignoré : {raison}")
+                    print(f"{sc['id']} skipped: {raison}")
                     continue
                 enr = (depuis_fichier(sc, Path(args.audio)) if args.audio
                        else son.enregistrement(sc, PAUSE_S, args.bruit))
-                print(f"{sc['id']} : {sum(len(x) for x in enr.segments) / son.TAUX / 60:.1f} min de son → Whisper "
+                print(f"{sc['id']}: {sum(len(x) for x in enr.segments) / son.TAUX / 60:.1f} min of sound → Whisper "
                       f"{modele_whisper}…", flush=True)
                 ecoutes[sc["id"]] = ecouter(sc, enr)
                 mesures.append({**ecoutes[sc["id"]], "mesures": mesurer_son(sc, ecoutes[sc["id"]])})

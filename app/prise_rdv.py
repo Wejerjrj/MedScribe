@@ -65,19 +65,19 @@ def minutes(heure: str) -> int:
 def plages_valides(plages: list) -> list[list[str]]:
     """Ranges of a day, sorted; ValueError if one is badly written, empty, reversed, or if two overlap."""
     if len(plages) > PLAGES_MAX:
-        raise ValueError("trop de plages")
+        raise ValueError("too many ranges")
     propres = []
     for plage in plages:
         if not (isinstance(plage, list | tuple) and len(plage) == 2
                 and all(isinstance(h, str) and HEURE_RE.fullmatch(h) for h in plage)):
-            raise ValueError("plage mal écrite")
+            raise ValueError("badly written range")
         if minutes(plage[0]) >= minutes(plage[1]):
-            raise ValueError("plage vide ou à l'envers")
+            raise ValueError("empty or reversed range")
         propres.append([plage[0], plage[1]])
     propres.sort(key=lambda p: minutes(p[0]))
     for avant, apres in pairwise(propres):
         if minutes(apres[0]) < minutes(avant[1]):
-            raise ValueError("plages qui se chevauchent")
+            raise ValueError("overlapping ranges")
     return propres
 
 

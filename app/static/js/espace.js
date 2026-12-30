@@ -1,9 +1,9 @@
 "use strict";
-// Espace patient, côté médecin (étape 17.9e) : inviter le patient, voir son état, fermer son accès, changer son adresse,
-// lire ses messages et ce que Jarvis lui a expliqué. Page de la fiche : #/p/<id>/espace.
+// Patient space, doctor side (step 17.9e): invite the patient, see their status, close their access, change their
+// address, read their messages and what Jarvis explained to them. File page: #/p/<id>/espace.
 
-// Ce que le serveur renvoie quand un canal est impossible : la CLÉ du texte (« serveur.sms_sans_accord »...). Chaque clé est
-// écrite en toutes lettres (les traductions ne se calculent jamais).
+// What the server returns when a channel is impossible: the text's KEY (“serveur.sms_sans_accord”...). Each key is
+// written out in full (translations are never computed).
 function raisonCanal(cle) {
   const raisons = {
     "serveur.sms_sans_accord": () => tr("serveur.sms_sans_accord"),
@@ -113,7 +113,7 @@ async function viewEspacePatient(main, id) {
   return id;
 }
 
-// Accueil : les messages de patients à traiter (sans leur texte : il se lit dans l'espace du patient).
+// Home screen: the patients' messages to handle (without their text: it is read in the patient's space).
 function panneauDemandesAccueil(demandes) {
   if (!demandes.length) return null;
   const GENRES = { modification: tr("espacemed.genre_modification"), question: tr("espacemed.genre_question"), autre: tr("espacemed.genre_autre") };

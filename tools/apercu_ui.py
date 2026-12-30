@@ -197,7 +197,7 @@ def _demarrer_demo(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen
         except OSError:
             time.sleep(0.5)
     serveur.kill()
-    raise RuntimeError("Le serveur de démo n'a pas démarré.")
+    raise RuntimeError("The demo server did not start.")
 
 
 def _son_de_test(dossier: Path) -> Path:
@@ -241,7 +241,7 @@ def _navigateur(p, son: Path):
     for canal in ("chrome", "msedge"):
         try:
             return p.chromium.launch(channel=canal, args=args)
-        except Exception:  # navigateur absent : on essaie le suivant
+        except Exception:  # browser missing: try the next one
             continue
     return p.chromium.launch(args=args)  # browser downloaded by "playwright install chromium"
 
@@ -337,7 +337,7 @@ def _parcours(page, url: str):
         haut = page.locator("button", has_text="Démarrer l'enregistrement").first.bounding_box()
         champ = page.locator("#consent").bounding_box()
         if not (haut and champ and champ["y"] > haut["y"]):
-            raise RuntimeError("le consentement n'est pas sous « Démarrer l'enregistrement »")
+            raise RuntimeError("the consent is not under \"Start recording\"")
         # Step 12.11: Israeli practice, interface in French: the sentence read by the patient is the country's Hebrew text,
         # right to left.
         page.wait_for_selector('#consent-texte[dir="rtl"][lang="he"] >> text=אני מסכים/ה')
@@ -383,7 +383,7 @@ def _parcours(page, url: str):
                 page.wait_for_selector("#c-complements", timeout=10000)
             except Exception:
                 erreur = page.locator("#main .msg.err").all_text_contents()
-                raise RuntimeError(f"consultation non affichée, message à l'écran : {erreur}") from None
+                raise RuntimeError(f"consultation not shown, message on screen: {erreur}") from None
             page.wait_for_selector("#banner:has-text('redémarr')", timeout=10000)
         finally:
             page.unroute("**/api/config")
@@ -395,7 +395,7 @@ def _parcours(page, url: str):
         page.reload()
         page.wait_for_selector("#plist li button")
         if "redémarr" in (page.text_content("#banner") or ""):
-            raise RuntimeError("bandeau « redémarrez le serveur » affiché alors que le serveur est à jour")
+            raise RuntimeError("\"restart the server\" banner shown although the server is up to date")
         return "ignorer"
 
     def telephone_pays():
@@ -428,7 +428,7 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=patient.exemple@example.com")
         # 17.3b: the consents are a small "✓" mark in the header (date in the tooltip).
         if page.locator(".fiche-tete .accord-ok").count() < 2:
-            raise RuntimeError("accord du patient aux SMS ou aux e-mails absent de la fiche")
+            raise RuntimeError("patient's text message or e-mail consent missing from the file")
 
     def rappel_sms():
         """Step 11.12: appointment tomorrow for שירה דוגמה (text messages accepted in Hebrew at the previous step) → run
@@ -445,11 +445,11 @@ def _parcours(page, url: str):
         subprocess.run([sys.executable, "-c", RAPPELS, str(DEMO["decalage"].total_seconds())], cwd=RACINE,
                        env=DEMO["env"], check=True, capture_output=True)
         page.reload()
-        page.locator("#voir-messages").click()  # 17.3d : les messages ont leur propre page
+        page.locator("#voir-messages").click()  # 17.3d: the messages have their own page
         page.wait_for_selector("text=Mode simulation : aucun SMS")  # empty list possible: the reminder is not there
         # Step 12.2: the reminder went out in the background, but is not shown to the doctor.
         if page.locator(".messages >> text=שלום שירה, תזכורת").count():
-            raise RuntimeError("rappel de rendez-vous affiché sur la fiche")
+            raise RuntimeError("appointment reminder shown on the file")
 
     def message_resultats():
         """Step 11.13: "Notify about results" on the file → test, "To review", advice → "Prepare the message": preview of
@@ -464,7 +464,7 @@ def _parcours(page, url: str):
         page.wait_for_selector("#res-texte:visible")
         page.wait_for_selector("dialog.large >> text=la langue du patient")
         if "נשמח לראות אותך שוב השבוע" not in page.input_value("#res-texte"):
-            raise RuntimeError("le conseil du médecin n'est pas dans le message préparé")
+            raise RuntimeError("the doctor's advice is not in the prepared message")
 
     def message_resultats_envoye():
         """"Send to the patient" → the window closes, the (simulated) message is in "Sent messages"."""
@@ -479,7 +479,7 @@ def _parcours(page, url: str):
         page.locator(".tabs button", has_text="Manuel").click()
         page.wait_for_selector("button:has-text('Commencer la consultation')")
         if page.is_visible("#consent") or page.locator("text=Pourquoi sans enregistrement").count():
-            raise RuntimeError("consentement ou question « pourquoi » encore affichés en mode Manuel")
+            raise RuntimeError("consent or \"why\" question still shown in Manual mode")
 
     def manuel_consultation():
         """"Start the consultation" → empty draft, same fields as a recorded consultation, "Consultation notes", without
@@ -488,7 +488,7 @@ def _parcours(page, url: str):
         page.wait_for_selector("#c-notes")
         page.wait_for_selector("#c-examen-clinique", state="attached")
         if page.locator("aside.margin").count() or page.locator("text=sans enregistrement").count():
-            raise RuntimeError("mention inutile sur la consultation manuelle")
+            raise RuntimeError("useless mention on the manual consultation")
         page.fill("#c-notes", "Patient venu pour une toux ; réseau coupé dans le cabinet.")
 
     def modifier_consultation():
@@ -542,7 +542,7 @@ def _parcours(page, url: str):
         valide.click()
         page.wait_for_selector("dialog.large >> text=Validé le")
         if page.locator("dialog.large td", has_text="1,62 g/L").count() != 1:
-            raise RuntimeError("valeur validée absente du tableau des résultats")
+            raise RuntimeError("validated value missing from the results table")
 
     def document_ferme():
         page.keyboard.press("Escape")
@@ -564,13 +564,13 @@ def _parcours(page, url: str):
         page.reload()
         page.wait_for_selector("text=Apparence")
         if page.evaluate("document.documentElement.dataset.theme") != "dark":
-            raise RuntimeError("le thème sombre choisi n'est pas resté après un rechargement")
+            raise RuntimeError("the chosen dark theme did not stay after a reload")
         page.locator(".choix-theme", has_text="Automatique").click()
         page.wait_for_selector("text=Apparence enregistrée.")
         if page.evaluate("document.documentElement.dataset.theme") != appareil:
-            raise RuntimeError("« Automatique » ne suit pas le réglage de l'appareil")
+            raise RuntimeError("\"Automatic\" does not follow the device's setting")
         if page.locator("text=Double authentification").count() == 0:
-            raise RuntimeError("la double authentification n'est pas dans les Réglages")
+            raise RuntimeError("two-factor authentication is not in Settings")
 
     def accent():
         return page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
@@ -584,13 +584,13 @@ def _parcours(page, url: str):
         page.locator("#r-couleur").fill("140")
         page.wait_for_selector("text=Couleur : Vert")
         if accent() == origine:
-            raise RuntimeError("le site ne change pas de couleur pendant que le curseur glisse")
+            raise RuntimeError("the site does not change colour while the slider moves")
         page.wait_for_selector("text=Couleur enregistrée.")
         vert = accent()
         page.reload()
         page.wait_for_selector("#r-couleur:not([disabled])")
         if accent() != vert or page.locator("#r-couleur").input_value() != "140":
-            raise RuntimeError("la couleur choisie n'est pas restée après un rechargement")
+            raise RuntimeError("the chosen colour did not stay after a reload")
         DEMO["accent_origine"] = origine
 
     def couleur_retour():
@@ -598,7 +598,7 @@ def _parcours(page, url: str):
         page.locator("button", has_text="Couleur d'origine").click()
         page.wait_for_selector("text=Couleur enregistrée.")
         if accent() != DEMO.pop("accent_origine"):
-            raise RuntimeError("« Couleur d'origine » ne remet pas l'indigo")
+            raise RuntimeError("\"Original colour\" does not bring back indigo")
         return "ignorer"
 
     def messagerie_adresse():
@@ -628,9 +628,9 @@ def _parcours(page, url: str):
         page.evaluate("location.hash = '#/messagerie'")
         page.wait_for_selector(".courriel-liste li")
         if page.locator(".courriel-ligne", has_text="Gagnez un voyage").count():
-            raise RuntimeError("un pourriel est dans la réception")
+            raise RuntimeError("a spam is in the inbox")
         if page.locator(".courriel-ligne.non-lu").count() < 3:
-            raise RuntimeError("les e-mails reçus ne sont pas marqués non lus")
+            raise RuntimeError("received e-mails are not marked unread")
         page.wait_for_selector("#pastille-messagerie:not([hidden])")
 
     def messagerie_lecture():
@@ -663,7 +663,7 @@ def _parcours(page, url: str):
         page.locator(".courriel-ligne", has_text="Résultats à télécharger").click()
         page.wait_for_selector(".alerte-courriel")
         if page.locator(".courriel-reponse").count():
-            raise RuntimeError("réponse proposée à un expéditeur non vérifié")
+            raise RuntimeError("reply offered to an unverified sender")
 
     def messagerie_hebreu():
         """Step 16.5d: the mailbox in Hebrew: list on the right, text of the e-mail right to left, addresses left to
@@ -673,7 +673,7 @@ def _parcours(page, url: str):
         page.locator(".courriel-ligne", has_text="שאלה לגבי תור").click()
         page.wait_for_selector(".courriel-titre")
         if page.locator(r"text=/^messagerie\.[a-z_]+$/").count():  # a key shown as it is
-            raise RuntimeError("texte non traduit dans la messagerie en hébreu")
+            raise RuntimeError("untranslated text in the Hebrew messages screen")
 
     def import_patients():
         """Step 16.2b: Settings → "Import patients": the sample file gives a preview (nothing created), then "Import"
@@ -689,13 +689,13 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=Patients prêts à importer")
         page.locator("#import-confirmer").scroll_into_view_if_needed()
         if page.evaluate("api('/patients?q=" + DEMO["import_nom"] + "').then(l => l.length)"):
-            raise RuntimeError("l'aperçu a déjà créé un patient")
+            raise RuntimeError("the preview has already created a patient")
 
     def import_patients_fait():
         page.locator("#import-confirmer").click()
         page.wait_for_selector("text=Import terminé")
         if not page.evaluate("api('/patients?q=" + DEMO["import_nom"] + "').then(l => l.length)"):
-            raise RuntimeError("l'import n'a créé aucun patient")
+            raise RuntimeError("the import created no patient")
         return "ignorer"
 
     def import_cabinet():
@@ -734,13 +734,13 @@ def _parcours(page, url: str):
         page.wait_for_selector(".bandeau-archives >> text=lecture seule")
         page.wait_for_selector("text=Bienvenue dans les archives")
         if page.locator(".clist button").count() and page.locator(".clist button").first.is_visible():
-            raise RuntimeError("la liste des archives s'affiche avant toute recherche")
+            raise RuntimeError("the archives list shows before any search")
         page.fill("#archives-filtre", "a")  # the list appears only once something is typed
         page.wait_for_selector(".clist button >> text=Archivée le")
         if accent() == origine:
-            raise RuntimeError("l'espace « Archives » n'a pas sa couleur marron clair")
+            raise RuntimeError("the \"Archives\" space does not have its light brown colour")
         if page.is_visible(".jarvis-fab"):
-            raise RuntimeError("Jarvis est proposé dans les archives, où il n'a pas accès")
+            raise RuntimeError("Jarvis is offered in the archives, where it has no access")
         DEMO["accent_origine"] = origine
 
     def zikaron_simule(reponse: dict, question: str, attendu: str) -> None:
@@ -791,9 +791,9 @@ def _parcours(page, url: str):
         page.wait_for_selector("#c-restaurer")
         modifiable = ":not([readonly]):not([disabled])"
         if page.locator(f".paper input{modifiable}, .paper textarea{modifiable}").count():
-            raise RuntimeError("une consultation des archives est modifiable")
+            raise RuntimeError("a consultation in the archives can be edited")
         if page.locator("#c-modifier").count():
-            raise RuntimeError("« Modifier » est proposé dans les archives")
+            raise RuntimeError("\"Edit\" is offered in the archives")
 
     def archives_restauree():
         """"Restore this consultation": it comes back on the file, the site takes its colour back, Jarvis comes back."""
@@ -801,7 +801,7 @@ def _parcours(page, url: str):
         page.locator("#c-restaurer").click()
         page.wait_for_selector("#c-modifier")
         if accent() != DEMO.pop("accent_origine") or not page.is_visible(".jarvis-fab"):
-            raise RuntimeError("après la restauration, le site ne reprend pas sa couleur ou Jarvis ne revient pas")
+            raise RuntimeError("after the restore, the site does not get its colour back or Jarvis does not come back")
         return "ignorer"
 
     def langue_hebreu():
@@ -814,7 +814,7 @@ def _parcours(page, url: str):
         page.reload()
         page.wait_for_selector("text=שפת האפליקציה")
         if page.evaluate("[document.documentElement.lang, document.documentElement.dir]") != ["he", "rtl"]:
-            raise RuntimeError("l'hébreu choisi n'est pas resté (ou la page n'est pas de droite à gauche)")
+            raise RuntimeError("the chosen Hebrew did not stay (or the page is not right to left)")
 
     def langue_hebreu_menu():
         """Menu on the right in Hebrew: on the right of the screen on a large screen, a drawer that comes out from the
@@ -826,26 +826,26 @@ def _parcours(page, url: str):
             page.wait_for_timeout(300)
         boite, largeur = page.locator(".side").bounding_box(), page.evaluate("window.innerWidth")
         if abs(boite["x"] + boite["width"] - largeur) > 2:
-            raise RuntimeError(f"menu pas collé à droite en hébreu ({boite}, fenêtre de {largeur} px)")
+            raise RuntimeError(f"menu not stuck to the right in Hebrew ({boite}, window of {largeur} px)")
 
     def accueil_hebreu():
         """Step 11.8a: home screen in Hebrew (appointments, "היום", tasks); on a phone, the menu is closed."""
         page.evaluate("document.querySelector('.shell').classList.remove('menu-ouvert')")
         page.wait_for_selector("text=התורים הקרובים")
         if page.locator("text=Aujourd'hui").count() or page.locator("text=Demain").count():
-            raise RuntimeError("date restée en français sur l'accueil en hébreu")
+            raise RuntimeError("date left in French on the Hebrew home screen")
 
     def agenda_hebreu():
         """Step 11.8b: month calendar in Hebrew, week starting on Sunday (usage in Israel)."""
         page.evaluate("location.hash = '#/agenda'")
         page.wait_for_selector(".cal-grille .jour")
         premiere = page.locator(".cal-entete").first.text_content()
-        dimanche = page.evaluate("new Date(2026, 9, 18).toLocaleDateString('he-IL', { weekday: 'short' })")  # un dimanche
+        dimanche = page.evaluate("new Date(2026, 9, 18).toLocaleDateString('he-IL', { weekday: 'short' })")  # a Sunday
         if premiere != dimanche:
-            raise RuntimeError(f"la semaine ne commence pas le dimanche en hébreu ({premiere!r} au lieu de {dimanche!r})")
+            raise RuntimeError(f"the week does not start on Sunday in Hebrew ({premiere!r} instead of {dimanche!r})")
         titre = page.locator(".cal-tete h2").text_content()
         if any("a" <= c.lower() <= "z" for c in titre):
-            raise RuntimeError(f"mois pas écrit en hébreu : {titre!r}")
+            raise RuntimeError(f"month not written in Hebrew: {titre!r}")
 
     def patient_hebreu():
         """Step 11.8c: patient file in Hebrew (identity, consultation, history, medical record)."""
@@ -853,7 +853,7 @@ def _parcours(page, url: str):
         page.wait_for_selector("text=ביקור חדש")
         page.wait_for_selector("#voir-historique >> text=היסטוריית ביקורים")
         if page.locator("text=Démarrer l'enregistrement").count():
-            raise RuntimeError("enregistreur resté en français sur la fiche en hébreu")
+            raise RuntimeError("recorder left in French on the Hebrew file")
 
     def dossier_hebreu():
         """Record form in Hebrew ("עריכת התיק")."""
@@ -867,7 +867,7 @@ def _parcours(page, url: str):
         page.wait_for_selector("#p-tz")
         page.wait_for_selector("#p-caisse >> text=כללית", state="attached")
         if page.locator("#p-nir").count():
-            raise RuntimeError("n° de sécurité sociale français proposé dans un cabinet israélien")
+            raise RuntimeError("French social security number offered in an Israeli practice")
 
     def consultation_hebreu():
         """Step 11.8d: consultation screen in Hebrew (report, prescription, AI checks)."""
@@ -965,7 +965,7 @@ def _parcours(page, url: str):
         page.unroute("**/api/copilot/chat")
         sens = page.locator(".jarvis-bubble.ai").last.evaluate("b => getComputedStyle(b).direction")
         if sens != "rtl":
-            raise RuntimeError(f"réponse de Jarvis en hébreu affichée en {sens} (nom latin en tête)")
+            raise RuntimeError(f"Jarvis's Hebrew answer shown {sens} (Latin name first)")
         page.locator(".jarvis-panel button", has_text="⚙️").click()
         page.wait_for_selector("text=העדפות ניסוח")
 
@@ -987,11 +987,11 @@ def _parcours(page, url: str):
         page.evaluate("logout()")
         page.wait_for_selector("#f-langue")
         if page.locator("dialog.fenetre").count():
-            raise RuntimeError("fenêtre de rendez-vous restée affichée après la déconnexion")
+            raise RuntimeError("appointment window still shown after logout")
         page.select_option("#f-langue", "ar")
         page.wait_for_selector("button:has-text('تسجيل الدخول')")
         if page.evaluate("document.documentElement.dir") != "rtl":
-            raise RuntimeError("écran de connexion en arabe pas de droite à gauche")
+            raise RuntimeError("Arabic login screen not right to left")
 
     def connexion_arabe_erreur():
         """Step 11.8g-1: SERVER error message in the screen's language (wrong password, in Arabic)."""
@@ -1008,7 +1008,7 @@ def _parcours(page, url: str):
                              " document.querySelector('form.auth .tel-pays').value,"
                              " !!document.querySelector('#pf-licence'), !!document.querySelector('#pf-rpps')]")
         if etat != [False, "[0-9]{7}", "IL", True, False]:
-            raise RuntimeError(f"inscription : formulaire pas israélien ({etat})")
+            raise RuntimeError(f"sign-up: form not Israeli ({etat})")
 
     def inscription_retour():
         """Back to the login screen (demo credentials pre-filled)."""
@@ -1026,13 +1026,13 @@ def _parcours(page, url: str):
         page.click("form.auth button[type=submit]")  # demo credentials pre-filled
         page.wait_for_selector("#plist li button")
         if page.evaluate("document.documentElement.lang") != "he":
-            raise RuntimeError("après connexion, la langue du compte (hébreu) ne s'applique pas")
+            raise RuntimeError("after login, the account's language (Hebrew) is not applied")
         page.evaluate("location.hash = '#/reglages'")
         page.wait_for_selector("#r-langue")
         page.select_option("#r-langue", "fr")
         page.wait_for_selector("text=Langue de l'application")
         if page.evaluate("[document.documentElement.lang, document.documentElement.dir]") != ["fr", "ltr"]:
-            raise RuntimeError("retour au français incomplet")
+            raise RuntimeError("incomplete return to French")
         return "ignorer"
 
     def menu_compte():
@@ -1120,7 +1120,7 @@ def _parcours(page, url: str):
             if page.locator(".cal-tete h2").inner_text() != titre:
                 return
             page.wait_for_timeout(100)
-        raise RuntimeError("le mois affiché n'a pas changé")
+        raise RuntimeError("the month shown did not change")
 
     def fenetre_modifier():
         accueil_propre()
@@ -1137,9 +1137,9 @@ def _parcours(page, url: str):
                 break
             page.wait_for_timeout(100)
         else:
-            raise RuntimeError("le champ de consentement n'a pas le focus")
+            raise RuntimeError("the consent field does not have the focus")
         if page.evaluate("location.hash").endswith("/consultation"):
-            raise RuntimeError("l'adresse aurait dû redevenir celle de la fiche")
+            raise RuntimeError("the address should have gone back to the file's")
 
     def rattacher():
         """"New patient" → "Create their record": the appointment follows the created record."""
@@ -1225,10 +1225,10 @@ def _parcours(page, url: str):
                 break
             page.wait_for_timeout(100)
         else:
-            raise RuntimeError("les examens ajoutés par Jarvis ne sont pas apparus à l'écran")
+            raise RuntimeError("the tests added by Jarvis did not appear on screen")
         page.unroute("**/api/copilot/chat")
         if "Bien s'hydrater" not in page.locator("#c-reco").input_value():
-            raise RuntimeError("les recommandations n'ont pas été mises à jour à l'écran")
+            raise RuntimeError("the recommendations were not updated on screen")
 
     def jarvis_complement():
         """Validated consultation shown: the addition made by Jarvis (on the server side) appears without reloading by
@@ -1286,7 +1286,7 @@ def _parcours(page, url: str):
         accueil_propre()
         jarvis_simule("https://site-pirate.example/")
         if page.evaluate("location.hostname") != "127.0.0.1" or page.evaluate("location.hash") not in ("", "#/"):
-            raise RuntimeError("une adresse extérieure a été suivie")
+            raise RuntimeError("an outside address was followed")
 
     def jarvis_patientele():
         """Step 10.8: patients found among the practice's patients → one button per patient, which opens their record."""
@@ -1314,7 +1314,7 @@ def _parcours(page, url: str):
                 break
             page.wait_for_timeout(100)
         else:
-            raise RuntimeError("le bouton du patient trouvé n'ouvre pas son dossier")
+            raise RuntimeError("the button of the patient found does not open their record")
         if not page.is_visible(".jarvis-panel"):  # phone: the chat closed, it is reopened for the screenshot
             page.locator(".jarvis-fab").evaluate("b => b.click()")
         page.wait_for_selector(".jarvis-resultats")
@@ -1378,7 +1378,7 @@ def _parcours(page, url: str):
         statut = page.evaluate(f"""async () => (await fetch("/api/rdv/{rid}", {{ method: "DELETE", headers: {{
           Authorization: "Bearer " + sessionStorage.getItem("ms_token") }} }})).status""")
         if statut != 404:
-            raise RuntimeError("le rendez-vous n'a pas été annulé")
+            raise RuntimeError("the appointment was not cancelled")
 
     def jarvis_dictee():
         """Step 10.6: 🎤 → fake microphone (1.5 s of sound then silence) → automatic stop → transcription (demo) → the text
@@ -1394,9 +1394,9 @@ def _parcours(page, url: str):
                 break
             page.wait_for_timeout(100)
         else:
-            raise RuntimeError("la dictée n'a pas rempli le champ de Jarvis")
+            raise RuntimeError("the dictation did not fill Jarvis's field")
         if page.is_visible(".jarvis-micro.ecoute"):
-            raise RuntimeError("le micro écoute encore après la dictée")
+            raise RuntimeError("the microphone is still listening after the dictation")
 
     def jarvis_pdf():
         """Step 11.10b: PDF attached in the chat from the home screen → the server recognises the patient written on the
@@ -1452,7 +1452,7 @@ def _parcours(page, url: str):
         page.wait_for_timeout(2500)
         # Live listening (step 13.1b2): "Finish" sends the end and the consultation opens on its own.
         if page.is_visible("button:has-text('Générer le compte-rendu')"):
-            raise RuntimeError("« Générer le compte-rendu » encore affiché en écoute en direct")
+            raise RuntimeError("\"Generate the report\" still shown in live listening")
         cliquer(page.locator("button", has_text="Terminer"))
         page.wait_for_selector("#c-consentement", timeout=60000)
         with page.expect_popup() as attente:
@@ -1474,7 +1474,7 @@ def _parcours(page, url: str):
         avant = page.inner_text("#barre-enregistrement .barre-texte")
         page.wait_for_timeout(2500)
         if page.inner_text("#barre-enregistrement .barre-texte") == avant:
-            raise RuntimeError("la durée de la barre n'avance plus : l'enregistrement s'est arrêté hors de la fiche")
+            raise RuntimeError("the bar's duration no longer moves: the recording stopped outside the file")
 
     def enregistrement_retour():
         """"Back to the file": the SAME recording is still running (no "interrupted" banner)."""
@@ -1483,12 +1483,12 @@ def _parcours(page, url: str):
         page.wait_for_selector("#barre-enregistrement", state="hidden")
         page.wait_for_selector("button:has-text('Terminer'):not([disabled])", timeout=10000)
         if page.locator("div.alerte-direct").count():
-            raise RuntimeError("bandeau « interrompue » affiché alors que l'enregistrement continue")
+            raise RuntimeError("\"interrupted\" banner shown although the recording goes on")
 
     def ecoute_coupee():
         """Step 13.1c2: the tab closed (here reloaded) during the recording = a cut; on return, the file offers "Resume
         recording" (the SAME consultation) or "Finish and write the report"."""
-        page.once("dialog", lambda boite: boite.accept())  # « quitter la page ? » pendant un enregistrement
+        page.once("dialog", lambda boite: boite.accept())  # "leave the page?" during a recording
         page.reload()
         page.wait_for_selector("div.alerte-direct >> text=Rien n'est perdu", timeout=15000)
         page.locator("div.alerte-direct").first.evaluate("b => b.scrollIntoView({ block: 'center' })")
@@ -1512,7 +1512,7 @@ def _parcours(page, url: str):
         terminer.evaluate("b => b.click()")
         page.wait_for_selector("#c-consentement", timeout=60000)
         if page.is_visible("section.notes-direct"):
-            raise RuntimeError("notes en direct encore affichées une fois le compte-rendu rédigé")
+            raise RuntimeError("live notes still shown once the report is written")
         return "ignorer"
 
     def enregistrement_termine_ailleurs():
@@ -1560,7 +1560,7 @@ def _parcours(page, url: str):
         (autres.nth(1) if autres.count() > 1 else autres.first).click()
         page.wait_for_selector(".cal-jour.libre[aria-pressed=true]")
         if page.locator(".cal-jour.libre[aria-pressed=true]").count() != 1:
-            raise RuntimeError("plusieurs jours choisis à la fois dans le calendrier")
+            raise RuntimeError("several days chosen at once in the calendar")
 
     def rdv_public_mois_suivant():
         """The next month arrow: its free days, the first one chosen automatically."""
@@ -1578,7 +1578,7 @@ def _parcours(page, url: str):
         page.goto(url.rstrip("/") + "/document/" + JETON_APERCU)
         page.wait_for_selector("#numero")
         if page.locator("text=Famille").count() or page.locator(r"text=/^lien\.[a-z_]+$/").count():
-            raise RuntimeError("la page publique montre le nom du patient ou une clé non traduite")
+            raise RuntimeError("the public page shows the patient's name or an untranslated key")
 
     def document_public_faux():
         """Step 16.5e3: a wrong number: message and attempts left (5 attempts in all, then the link is blocked)."""

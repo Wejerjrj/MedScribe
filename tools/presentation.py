@@ -123,7 +123,7 @@ def _demarrer(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen, str
         except OSError:
             time.sleep(0.5)
     serveur.kill()
-    raise RuntimeError("Le serveur de démo n'a pas démarré.")
+    raise RuntimeError("The demo server did not start.")
 
 
 def masquer_demo(page, mention: str = "simulation") -> None:
@@ -190,7 +190,7 @@ def _captures(page, url: str, langue: str) -> None:
     page.keyboard.press("Enter")
     page.wait_for_selector(".jarvis-msgs >> text=מרים כהן")
     masquer_demo(page, textes["messages.simulation"])
-    page.locator(".jarvis-msgs").screenshot(path=str(dossier / "jarvis.png"))  # la conversation seule
+    page.locator(".jarvis-msgs").screenshot(path=str(dossier / "jarvis.png"))  # the conversation alone
 
 
 def construire(langues: tuple[str, ...] = LANGUES) -> list[Path]:
@@ -207,7 +207,7 @@ def construire(langues: tuple[str, ...] = LANGUES) -> list[Path]:
                     try:
                         navigateur = p.chromium.launch(channel=canal)
                         break
-                    except Exception:  # navigateur absent : on essaie le suivant
+                    except Exception:  # browser missing: try the next one
                         continue
                 navigateur = navigateur or p.chromium.launch()
                 for langue in langues:

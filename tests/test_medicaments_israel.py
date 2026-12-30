@@ -99,7 +99,7 @@ def test_refused_download_leaves_the_list_untouched(tmp_path, capsys):
     faux = tmp_path / "medicaments.json"
     faux.write_bytes(b"<html>erreur</html>")
     assert maj_israel.main(["--fichier", str(faux)]) == 1
-    assert maj_israel.CIBLE.read_bytes() == avant and "refusé" in capsys.readouterr().err
+    assert maj_israel.CIBLE.read_bytes() == avant and "refused" in capsys.readouterr().err
 
 
 def test_written_list_has_a_traceability_header(tmp_path):
@@ -192,7 +192,7 @@ def test_search_never_offers_the_french_list_to_a_french_speaking_doctor(client,
     assert any("ACAMOL" in n for n in chercher(client, auth, "acamol"))
 
 
-# ---------- Alertes du brouillon ----------
+# ---------- Draft warnings ----------
 
 TRANSCRIPTION = "יש לה חום וכאבי ראש. אני רושם לה אקמול 500 מ\"ג שלוש פעמים ביום."
 
@@ -297,4 +297,4 @@ def test_jarvis_tool_examples_are_israeli():
     for francais in ("Doliprane", "Amoxicilline", "paracétamol"):
         assert francais not in descriptions
     assert "Acamol" in descriptions and "Amoxicillin" in descriptions
-    assert descriptions.index("+972") < descriptions.index("+33")  # Israël d'abord
+    assert descriptions.index("+972") < descriptions.index("+33")  # Israel first

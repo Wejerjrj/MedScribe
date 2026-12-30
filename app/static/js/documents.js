@@ -1,8 +1,9 @@
 "use strict";
-// MedScribe — Documents reçus (relecture, validation) et messages de résultats au patient.
+// MedScribe — Received documents (review, validation) and results messages to the patient.
 
-// Documents et résultats (étape 11.10) : PDF reçus (bilans, radios, courriers), lus par l'IA puis relus, corrigés et
-// validés par le médecin. Rien n'entre dans le dossier sans sa validation ; le PDF reste toujours ouvrable.
+// Documents and results (step 11.10): received PDFs (blood tests, X-rays, letters), read by the AI then reviewed,
+// corrected and validated by the doctor. Nothing enters the record without their validation; the PDF can always be
+// opened.
 function typesDocument() {
   return { biologie: tr("docs.type_biologie"), imagerie: tr("docs.type_imagerie"), courrier: tr("docs.type_courrier"),
     autre: tr("docs.type_autre") };
@@ -23,7 +24,7 @@ function documentsPatient(p, docs) {
     vide.hidden = items.length > 0;
   };
   const recharger = async () => {
-    // Fiche redessinée entre-temps (autre action, Jarvis...) : cette liste n'est plus affichée, on recharge la fiche.
+    // File redrawn in the meantime (another action, Jarvis...): this list is no longer shown, the file is reloaded.
     if (!liste.isConnected) { if (location.hash === "#/p/" + p.id) route(); return; }
     try { dessiner(await api(`/patients/${p.id}/documents`)); } catch (e) { flash(msg, e.message, "err"); }
   };
@@ -31,7 +32,7 @@ function documentsPatient(p, docs) {
   const ajouter = h("button", { class: "btn ghost small", type: "button", onclick: () => fichier.click() }, tr("docs.ajouter"));
   fichier.addEventListener("change", async () => {
     const f = fichier.files[0];
-    fichier.value = ""; // le même fichier pourra être choisi à nouveau
+    fichier.value = ""; // the same file can be chosen again
     if (!f) return;
     ajouter.disabled = true;
     flash(msg, tr("docs.lecture", { nom: isoler(f.name) }));
@@ -40,7 +41,7 @@ function documentsPatient(p, docs) {
       const d = await api(`/patients/${p.id}/documents`, { method: "POST", form: fd });
       flash(msg, "");
       await recharger();
-      fenetreDocument(d, recharger); // relecture tout de suite
+      fenetreDocument(d, recharger); // review right away
     } catch (e) { flash(msg, e.message, "err"); }
     finally { ajouter.disabled = false; }
   });
@@ -50,14 +51,14 @@ function documentsPatient(p, docs) {
     fichier, liste, vide, msg);
 }
 
-// Message au patient après des résultats (étape 11.13) : le médecin dit « bons » ou « à revoir » et donne son conseil ;
-// le serveur rédige avec les modèles fixes (aucune valeur, aucun diagnostic) ; le médecin relit, modifie s'il veut,
-// puis envoie. Depuis la fiche (« Prévenir de résultats ») ou un document validé (« Prévenir le patient »).
+// Message to the patient after results (step 11.13): the doctor says “good” or “to be reviewed” and gives their advice;
+// the server writes it with the fixed templates (no value, no diagnosis); the doctor reviews, edits if they want, then
+// sends. From the file (“Notify about results”) or a validated document (“Notify the patient”).
 function fenetreMessageResultats(patientId, { examen = "", documentId = null } = {}, apres = async () => {}) {
   const dialog = h("dialog", { class: "fenetre large", "aria-labelledby": "res-titre" });
   const msg = h("p", { class: "msg", role: "alert" });
   const fermer = () => { dialog.close(); dialog.remove(); };
-  dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); }); // touche Échap
+  dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); }); // Escape key
   const champExamen = h("input", { type: "text", maxLength: 100, value: examen, placeholder: tr("resultats.examen_exemple") });
   const bons = h("input", { type: "radio", name: "res-appreciation", id: "res-bons", checked: true });
   const revoir = h("input", { type: "radio", name: "res-appreciation", id: "res-revoir" });
@@ -65,14 +66,14 @@ function fenetreMessageResultats(patientId, { examen = "", documentId = null } =
   const libelleConseil = h("label", { for: "res-conseil" });
   const texte = h("textarea", { rows: 5, maxLength: 1000, id: "res-texte", dir: "auto" });
   const cout = h("p", { class: "who" });
-  const noteLangue = h("p", { class: "note" }); // patient qui lit une autre langue : examen et conseil dans SA langue
+  const noteLangue = h("p", { class: "note" }); // patient who reads another language: test and advice in THEIR language
   const envoyer = h("button", { class: "btn", type: "button", disabled: true }, tr("resultats.envoyer"));
   const zoneMessage = h("div", { hidden: true }, noteLangue, h("label", { for: "res-texte" }, tr("resultats.texte")), texte,
     cout, envoyer);
   const majConseil = () => {
     libelleConseil.textContent = bons.checked ? tr("resultats.conseil_bons") : tr("resultats.conseil_a_revoir");
     conseil.placeholder = bons.checked ? tr("resultats.conseil_bons_exemple") : tr("resultats.conseil_a_revoir_exemple");
-    zoneMessage.hidden = true; // une autre réponse : le message est à préparer de nouveau
+    zoneMessage.hidden = true; // another answer: the message has to be prepared again
   };
   [bons, revoir].forEach((r) => r.addEventListener("change", majConseil));
   const preparer = async () => {
@@ -114,15 +115,15 @@ function fenetreMessageResultats(patientId, { examen = "", documentId = null } =
   dialog.showModal();
 }
 
-// Messages envoyés au patient (étape 11.11) : rappels (11.12), résultats (11.13). En simulation, rien n'est parti.
+// Messages sent to the patient (step 11.11): reminders (11.12), results (11.13). In simulation, nothing went out.
 function messagesPatient(p, messages) {
-  // Les rappels de rendez-vous partent en arrière-plan et ne sont pas montrés (étape 12.2) : seuls les messages que le
-  // médecin a envoyés lui-même apparaissent ici.
+  // Appointment reminders go out in the background and are not shown (step 12.2): only the messages the doctor sent
+  // themselves appear here.
   const TYPES = { resultats: tr("messages.type_resultats") };
   const STATUTS = { simule: tr("messages.statut_simule"), envoye: tr("messages.statut_envoye"),
     echec: tr("messages.statut_echec") };
   const CLASSES = { envoye: "validated", echec: "error" };
-  // Sa propre page depuis 17.3d (titre « Messages envoyés » en haut de la page).
+  // Its own page since 17.3d (title “Messages sent” at the top of the page).
   return h("section", { class: "panel" },
     h("div", { class: "row" },
       h("button", { class: "btn ghost small", type: "button", onclick: () => fenetreMessageResultats(p.id, {}, async () => route()) },
@@ -137,15 +138,15 @@ function messagesPatient(p, messages) {
       : h("p", { class: "who" }, tr("messages.aucun")));
 }
 
-// Fenêtre d'un document : relecture (formulaire, alertes du dépôt, PDF à côté) tant qu'il n'est pas validé, lecture
-// seule ensuite. Valeurs et normes restent telles qu'écrites dans le document.
+// Window of a document: review (form, upload warnings, PDF alongside) as long as it is not validated, read-only
+// afterwards. Values and reference ranges stay as written in the document.
 function fenetreDocument(d, apres) {
   const a = d.analyse;
   const valide = d.statut === "valide";
   const msg = h("p", { class: "msg", role: "alert" });
   const dialog = h("dialog", { class: "fenetre large", "aria-labelledby": "doc-titre" });
   const fermer = () => { dialog.close(); dialog.remove(); };
-  dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); }); // touche Échap
+  dialog.addEventListener("cancel", (e) => { e.preventDefault(); fermer(); }); // Escape key
   const ouvrir = h("button", { class: "btn ghost small", type: "button", onclick: async () => {
     try { await ouvrirPdf(`/fichiers/${d.id}`, d.nom); } catch (e) { flash(msg, e.message, "err"); }
   } }, tr("docs.ouvrir_pdf"));
@@ -155,7 +156,7 @@ function fenetreDocument(d, apres) {
   if (valide) {
     const infos = [TYPES[a.type_document], a.date_document && fmtDay(a.date_document), a.emetteur && isoler(a.emetteur)]
       .filter(Boolean).join(" · ");
-    // h() et non dialog.append() directement : append() écrirait « null » pour une partie absente (pas de conclusion).
+    // h() and not dialog.append() directly: append() would write “null” for a missing part (no conclusion).
     dialog.append(h("div", {},
       h("h2", { id: "doc-titre" }, a.titre || d.nom), entete,
       h("p", { class: "who" }, infos),
@@ -170,7 +171,7 @@ function fenetreDocument(d, apres) {
       h("p", { class: "who" }, tr("docs.valide_le", { date: fmtDate(d.valide_le) })),
       msg,
       h("div", { class: "row fenetre-actions" },
-        // Étape 11.13 : prévenir le patient que ces résultats sont arrivés (message lié à ce document).
+        // Step 11.13: notify the patient that these results have arrived (message linked to this document).
         h("button", { class: "btn", type: "button", onclick: () => {
           fermer();
           fenetreMessageResultats(d.patient_id, { examen: a.titre || "", documentId: d.id }, apres);
@@ -188,7 +189,7 @@ function fenetreDocument(d, apres) {
   const patientNom = h("input", { type: "text", maxLength: 200, value: a.patient_nom });
   const conclusion = h("textarea", { rows: 3, maxLength: 4000 }, a.conclusion);
   const resume = h("textarea", { rows: 3, maxLength: 2000 }, a.resume);
-  // Une ligne par résultat. « ligne » (la ligne du document recopiée par l'IA, sa preuve) est gardée telle quelle.
+  // One line per result. “ligne” (the document's line copied by the AI, its proof) is kept as is.
   const lignes = h("div", { class: "doc-lignes" });
   const COLONNES = [["nom", tr("docs.col_examen"), 200], ["valeur", tr("docs.col_valeur"), 100],
     ["unite", tr("docs.col_unite"), 50], ["normes", tr("docs.col_normes"), 100]];

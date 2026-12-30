@@ -74,7 +74,7 @@ def test_nightly_task(client, auth, patient, tmp_path, monkeypatch, caplog):
         monkeypatch.setattr(sauvegarde, "controler", lambda f: (_ for _ in ()).throw(RuntimeError("illisible")))
         with caplog.at_level("ERROR"):
             assert sauvegarde_nocturne_celery() is False
-        assert "sauvegarde" in caplog.text.lower()
+        assert "backup" in caplog.text.lower()
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()

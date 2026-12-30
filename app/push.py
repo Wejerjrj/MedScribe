@@ -68,8 +68,8 @@ def chiffrer(texte: bytes, p256dh: bytes, auth: bytes, *, cle_ephemere: ec.Ellip
     cek = HKDF(SHA256(), 16, sel, b"Content-Encoding: aes128gcm\x00").derive(ikm)
     nonce = HKDF(SHA256(), 12, sel, b"Content-Encoding: nonce\x00").derive(ikm)
     if len(texte) + 1 + 16 > TAILLE_ENREGISTREMENT:
-        raise ValueError("message trop long pour un seul enregistrement")
-    chiffre = AESGCM(cek).encrypt(nonce, texte + b"\x02", None)  # 0x02 : dernier (et seul) enregistrement
+        raise ValueError("message too long for a single record")
+    chiffre = AESGCM(cek).encrypt(nonce, texte + b"\x02", None)  # 0x02: last (and only) record
     return sel + TAILLE_ENREGISTREMENT.to_bytes(4, "big") + bytes([len(emetteur)]) + emetteur + chiffre
 
 
@@ -143,14 +143,14 @@ def envoyer(db: Session, doctor_id: int, sujet: str) -> int:
                 "Authorization": entete_vapid(a.endpoint, cle, contact), "Content-Encoding": "aes128gcm",
                 "Content-Type": "application/octet-stream", "TTL": str(DUREE_VIE_S), "Urgency": "normal"})
         except Exception:
-            log.warning("Notification non envoyée (service injoignable).")
+            log.warning("Notification not sent (service unreachable).")
             continue
         if statut in (404, 410):
             db.delete(a)
         elif 200 <= statut < 300:
             acceptes += 1
         else:
-            log.warning("Notification refusée par le service (%s).", statut)
+            log.warning("Notification refused by the service (%s).", statut)
     db.commit()
     return acceptes
 
@@ -164,7 +164,7 @@ def prevenir(doctor_id: int, sujet: str) -> None:
 
         envoyer_notification_celery.delay(doctor_id, list(SUJETS).index(sujet))  # Redis: numbers only
     except Exception:
-        log.warning("Notification non mise en file d'attente.")
+        log.warning("Notification not queued.")
 
 
 if __name__ == "__main__":  # python -m app.push: a new key pair, to put in the .env

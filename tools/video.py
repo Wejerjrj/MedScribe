@@ -67,7 +67,7 @@ NARRATION = {
 }
 MEDECIN = "ירון גיבלי"
 BOITE = "dr.gibli"  # address of the doctor's MedScribe mailbox (the rich demo creates it under another name)
-VERT = 140  # teinte de app/couleurs.py (« Vert »)
+VERT = 140  # hue from app/couleurs.py ("Vert")
 PATIENTE = ("מרים", "כהן")  # appointment "in progress" at 10 am in the demo practice (demo_cabinet_il.AGENDA)
 
 # Demo filled like `python -m tools.demo --riche`, with the same clock as the server, then the video's doctor.
@@ -254,7 +254,7 @@ def _demarrer(dossier: Path, decalage: timedelta) -> tuple[subprocess.Popen, str
         except OSError:
             time.sleep(0.5)
     serveur.kill()
-    raise RuntimeError("Le serveur de démo n'a pas démarré.")
+    raise RuntimeError("The demo server did not start.")
 
 
 class Api:
@@ -281,7 +281,7 @@ def _son(dossier: Path) -> Path:
 
     chemin, taux, alea = dossier / "voix.wav", 16000, random.Random(7)
     echantillons = []
-    for s in range(240):  # 4 minutes, par syllabes de ~0,25 s
+    for s in range(240):  # 4 minutes, in syllables of ~0.25 s
         # Level on screen ≈ normal voice (0.3 to 0.6), under VU_FORT even at the peak of a syllable ("move the microphone
         # away").
         volume = 0.0 if alea.random() < 0.18 else alea.uniform(0.12, 0.24)
@@ -299,7 +299,7 @@ def _son(dossier: Path) -> Path:
 
 # ---------- Camera: every frame shown by Chrome ----------
 
-# ---------- Voix off et musique ----------
+# ---------- Voice-over and music ----------
 
 def _parler(texte: str, chemin: Path) -> None:
     import edge_tts
@@ -375,7 +375,7 @@ def musique(duree: float) -> np.ndarray:
         alea = np.random.default_rng(int(t0 * 10))
         x = np.arange(int(0.05 * taux)) / taux
         for k in range(4):
-            bruit = np.diff(alea.uniform(-1, 1, len(x) + 1))  # aigus seulement
+            bruit = np.diff(alea.uniform(-1, 1, len(x) + 1))  # treble only
             poser(t0 + (k + 0.5) * temps, 0.025 * np.exp(-x * 80) * bruit)
         t0 += mesure
     son /= max(1e-9, np.abs(son).max())
@@ -515,7 +515,7 @@ class Tournage:
     def __init__(self, page, url: str, api: Api, env: dict, durees: dict[str, float] | None = None):
         self.page, self.url, self.api, self.env = page, url, api, env
         self.jarvis_route, self.consultation, self.paquets, self.enrichies = None, None, 0, set()
-        self.durees = durees or {}  # secondes de chaque phrase de la voix
+        self.durees = durees or {}  # seconds of each sentence of the voice
         self.repliques, self.zooms, self.retards = [], [], []  # (time, key); (start, end, target, factor); (key, s)
         self._zoom = None
 
@@ -673,7 +673,7 @@ def _creneau_libre(api: Api, jour) -> datetime:
                 if not any(a < debut + timedelta(minutes=20) and debut < b for a, b in pris):
                     return debut
         jour += timedelta(days=1)
-    raise RuntimeError("Aucun créneau libre le matin dans les deux semaines.")
+    raise RuntimeError("No free morning slot in the next two weeks.")
 
 
 ACCROCHE = "<div><div class='choc'>עוד ערב שלם של הקלדת תיקים?</div></div>"
@@ -839,7 +839,7 @@ def main(args: list[str]) -> int:
 
     sortie = Path(args[0]) if args else RACINE / "docs" / "video" / "medscribe_presentation_he.mp4"
     sortie.parent.mkdir(parents=True, exist_ok=True)
-    sons = {cle: lire_audio(chemin) for cle, chemin in synthetiser(NARRATION).items()}  # la voix d'abord
+    sons = {cle: lire_audio(chemin) for cle, chemin in synthetiser(NARRATION).items()}  # the voice first
     durees = {cle: len(son) / TAUX_AUDIO for cle, son in sons.items()}
     reel = datetime.now().astimezone()
     decalage = reel.replace(hour=HEURE_DEMO, minute=0, second=0, microsecond=0) - reel
@@ -876,9 +876,9 @@ def main(args: list[str]) -> int:
                 d, [(s, sons[cle]) for s, cle in repliques], musique(d) * MUSIQUE_VOLUME))
         finally:
             serveur.kill()
-    print(f"Vidéo : {sortie} ({duree:.0f} s, {LARGEUR}x{HAUTEUR}, {sortie.stat().st_size / 1e6:.1f} Mo)")
+    print(f"Video: {sortie} ({duree:.0f} s, {LARGEUR}x{HAUTEUR}, {sortie.stat().st_size / 1e6:.1f} MB)")
     for cle, retard in t.retards:  # gap in the voice: this scene's action must be shortened
-        print(f"  scène « {cle} » : l'action a duré {retard} s de plus que la phrase")
+        print(f"  scene \"{cle}\": the action took {retard} s longer than the sentence")
     return 0
 
 

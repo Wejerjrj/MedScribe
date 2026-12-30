@@ -108,7 +108,7 @@ def test_rows_without_a_name_are_invalid_and_skipped(client, auth):
 
 def test_duplicates_of_existing_patients_and_inside_the_file_are_not_created(client, auth, patient):
     texte = ("nom,prenom,date_naissance\n"
-             "dupont,JEAN,\n"           # existant (casse sans importance, date inconnue)
+             "dupont,JEAN,\n"           # existing (case does not matter, unknown date)
              "Cohen,Noa,1985-03-12\nCohen,Noa,1985-03-12\n"  # twice in the file
              "Cohen,Noa,1999-01-01\n")  # same name, different birth date: a namesake, imported
     a = apercu(client, auth, texte).json()
@@ -128,7 +128,7 @@ def test_an_archived_patient_counts_as_existing(client, auth, patient, fake_llm)
 
 def test_import_is_private_to_the_doctor(client, auth, patient):
     autre = make_doctor(client, "autre@example.com")
-    assert apercu(client, autre, "nom,prenom\nDupont,Jean\n").json()["doublons"] == 0  # pas SON patient
+    assert apercu(client, autre, "nom,prenom\nDupont,Jean\n").json()["doublons"] == 0  # not THEIR patient
     client.post(IMPORT, files=fichier("nom,prenom\nDupont,Jean\n"), headers=autre)
     assert [p["nom"] for p in client.get("/api/patients", headers=autre).json()] == ["Dupont"]
     assert len(client.get("/api/patients", headers=auth).json()) == 1  # the first doctor received nothing
@@ -213,7 +213,7 @@ def test_settings_screen_has_the_import_flow_preview_before_confirmation():
     corps = _fonction(source, "function panneauImport(")
     assert corps.index('"/import/patients/apercu"') < corps.index('"/import/patients"')
     assert '"/import/patients/exemple.csv"' in corps and "parcoursImport(" in corps
-    parcours = _fonction(source, "function parcoursImport(")  # parcours commun aux deux imports (18.5d)
+    parcours = _fonction(source, "function parcoursImport(")  # path shared by the two imports (18.5d)
     assert "FormData" in parcours and "confirmer.hidden = true" in parcours
     assert parcours.index("envoi(apercu)") < parcours.index("envoi(importer)")
     assert "confirmer.disabled = true" in parcours  # no import without a preview

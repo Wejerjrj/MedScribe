@@ -60,7 +60,7 @@ def test_prompt_asks_for_the_exam_and_todays_measures():
     assert "today" in p.split('"mesures"')[1][:400].lower()  # a weight from a month ago does not go to the record
 
 
-# ---------- Alertes du brouillon ----------
+# ---------- Draft warnings ----------
 
 def test_grounded_exam_has_no_alert():
     assert llm.check_grounding(extraction()) == []
@@ -99,7 +99,7 @@ def test_jarvis_and_zikaron_read_the_exam():
     assert "Examen clinique : Tension 150/85, Saturation 94 %, Crépitants aux deux bases" in \
         llm._resume_consultation(consultation(cr))
     assert "Poids : 88 kg" in llm._resume_consultation(consultation(cr))
-    assert "crepitants aux deux bases" in zikaron._texte_cherche(consultation(cr))  # sans accents
+    assert "crepitants aux deux bases" in zikaron._texte_cherche(consultation(cr))  # without accents
     ancien = {"motif_consultation": "Toux", "symptomes": [], "diagnostic_presume": ""}
     assert "Examen clinique : aucun" in llm._resume_consultation(consultation(ancien))
 
@@ -156,7 +156,7 @@ def dossier(client, auth, patient) -> dict:
 def test_weight_measured_today_goes_to_the_record_at_validation(client, auth, patient, brouillon):
     c = brouillon()
     assert c["compte_rendu"]["mesures"] == {"poids_kg": 88, "taille_cm": None}
-    assert dossier(client, auth, patient)["poids_kg"] == 84  # brouillon : rien au dossier
+    assert dossier(client, auth, patient)["poids_kg"] == 84  # draft: nothing in the record
     r = client.post(f"/api/consultations/{c['id']}/validate", headers=auth).json()
     assert r["dossier_mis_a_jour"] == [{"champ": "poids_kg", "avant": 84, "apres": 88}]
     p = dossier(client, auth, patient)

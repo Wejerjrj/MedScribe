@@ -45,7 +45,7 @@ def test_same_answer_whether_the_account_exists_or_not(client, auth, boite):
     existe, inconnu = demander(client), demander(client, "inconnu@example.com")
     assert existe.status_code == inconnu.status_code == 202
     assert existe.json() == inconnu.json() == {"detail": t(MESSAGE_OUBLI)}
-    assert [dest for dest, *_ in boite] == ["doc@example.com"]  # un seul e-mail, au vrai compte
+    assert [dest for dest, *_ in boite] == ["doc@example.com"]  # a single e-mail, to the real account
 
 
 def test_full_reset_flow(client, auth, boite):
@@ -68,7 +68,7 @@ def test_email_is_written_in_the_language_of_the_account(client, auth, boite):
     he = json.loads((Path(__file__).parent.parent / "app" / "static" / "langues" / "he.json").read_text(encoding="utf-8"))
     assert langue == "he" and sujet == he["email.reinit_sujet"]
     assert texte.startswith("שלום ד״ר Test Docteur,") and "30 דקות" in texte
-    assert re.search(r"/#/reinitialiser/[\w-]+", texte)  # le lien, intact
+    assert re.search(r"/#/reinitialiser/[\w-]+", texte)  # the link, intact
     assert reinitialiser(client, jeton_recu(boite)).status_code == 204
 
 
@@ -138,7 +138,7 @@ def test_other_doctors_are_not_affected(client, auth, boite):
     assert client.get("/api/auth/me", headers=autre).status_code == 200
 
 
-# ---------- Module d'envoi (SMTP) ----------
+# ---------- Sending module (SMTP) ----------
 
 def test_no_smtp_configured_sends_nothing(monkeypatch):
     from app.config import get_settings

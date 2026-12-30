@@ -24,7 +24,7 @@ def rediger(patient, doctor, examen: str, appreciation: str, conseil: str) -> st
     """Text of the message, ready to reread. `conseil`: for "good", a sentence; for "to review", what follows "the doctor
     would like …" ("to see you again this week")."""
     if appreciation not in APPRECIATIONS:
-        raise ValueError(f"Appréciation inconnue : {appreciation}")
+        raise ValueError(f"Unknown assessment: {appreciation}")
     langue = langue_du_patient(patient, doctor)
     examen = examen.strip().rstrip(".")
     conseil = (conseil or "").strip()

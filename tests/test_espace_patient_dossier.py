@@ -171,7 +171,7 @@ def test_changing_anything_is_refused(client, monde):
     assert client.put(f"/api/patients/{monde['pid']}", json={"allergies": "rien"}, headers=h).status_code == 401
 
 
-# ---------- PDF et fichiers ----------
+# ---------- PDFs and files ----------
 
 def test_the_patient_downloads_his_report_and_prescription(client, monde):
     h = entete(monde["token"])

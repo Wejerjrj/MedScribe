@@ -203,7 +203,7 @@ def analyser(db: Session, doctor_id: int, brut: bytes) -> Analyse:
 
     if col_archive is not None and any(len(r) > col_archive and _cle(r[col_archive]) in ("oui", "yes", "true")
                                        for r in lignes):
-        a.colonnes_ignorees.append(entetes[col_archive].strip())  # ces patients arrivent comme patients actifs
+        a.colonnes_ignorees.append(entetes[col_archive].strip())  # these patients arrive as active patients
     existants = _existants(db, doctor_id)
     dans_le_fichier: dict = {}
     for n, ligne in enumerate(lignes, start=2):

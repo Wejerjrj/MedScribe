@@ -1,17 +1,17 @@
 "use strict";
-// MedScribe — Messagerie : boîte MedScribe du médecin, lecture, rattachement, réponse, pièces jointes.
+// MedScribe — Messages: the doctor's MedScribe mailbox, reading, filing, reply, attachments.
 
-// ---------- Messagerie (étape 16.5d) ----------
-// Boîte MedScribe du médecin : à gauche les dossiers et la liste, à droite l'e-mail ouvert (sur téléphone, l'un ou
-// l'autre). Tout ce qui vient d'un expéditeur s'affiche en texte (jamais en HTML) et garde son propre sens d'écriture
-// (dir="auto") ; les adresses restent de gauche à droite.
+// ---------- Messages (step 16.5d) ----------
+// The doctor's MedScribe mailbox: folders and list on the left, the open e-mail on the right (on a phone, one or the
+// other). Everything that comes from a sender is shown as text (never as HTML) and keeps its own writing direction
+// (dir=“auto”); addresses stay left to right.
 const DOSSIERS_MESSAGERIE = ["recus", "non_lus", "patients", "inconnus", "indesirables", "envoyes"];
 const ETIQUETTES_DOSSIER = {
   recus: () => tr("messagerie.dossier_recus"), non_lus: () => tr("messagerie.dossier_non_lus"),
   patients: () => tr("messagerie.dossier_patients"), inconnus: () => tr("messagerie.dossier_inconnus"),
   indesirables: () => tr("messagerie.dossier_indesirables"), envoyes: () => tr("messagerie.dossier_envoyes"),
 };
-let messageMessagerie = null; // confirmation à montrer après le rechargement de l'écran : { texte, genre }
+let messageMessagerie = null; // confirmation to show after the screen reloads: { texte, genre }
 
 function texteAlerteCourriel(a) {
   if (a.code === "expediteur_non_verifie") return tr("messagerie.alerte_expediteur_non_verifie");
@@ -22,13 +22,13 @@ function texteAlerteCourriel(a) {
   return null;
 }
 
-// Pastille du menu : nombre d'e-mails non lus.
+// Menu badge: number of unread e-mails.
 async function majPastilleMessagerie() {
   await majPastille("pastille-messagerie", async () => (await api("/messagerie?dossier=non_lus&limite=1")).compteurs.non_lus);
 }
 
-// « De : Nom (adresse) » : le nom suit son propre sens d'écriture, l'adresse reste de gauche à droite, même dans une
-// phrase en hébreu ou en arabe. `modele` contient #NOM# à la place du nom.
+// “From: Name (address)”: the name follows its own writing direction, the address stays left to right, even in a
+// sentence in Hebrew or Arabic. `modele` contains #NOM# in place of the name.
 function ligneAdresse(modele, nom, adresse) {
   const [avant, apres] = modele.split("#NOM#");
   return h("span", {}, avant, nom ? [h("bdi", {}, nom), " ("] : null, h("bdi", { dir: "ltr" }, adresse), nom ? ")" : null, apres);
@@ -41,7 +41,7 @@ async function viewMessagerie(main) {
   const dossier = DOSSIERS_MESSAGERIE.includes(dossierTexte) ? dossierTexte : "recus";
   const ouvert = /^\d+$/.test(idTexte || "") ? +idTexte : null;
   const aller = (d, id) => { location.hash = "#/messagerie/" + d + (id ? "/" + id : ""); };
-  // L'e-mail ouvert d'abord : l'ouvrir le marque lu, et les compteurs de la liste doivent déjà le savoir.
+  // The open e-mail first: opening it marks it as read, and the list's counters must already know it.
   let detail = null, erreurDetail = null;
   if (ouvert !== null) { try { detail = await api("/messagerie/" + ouvert); } catch (e) { erreurDetail = e; } }
   const [liste, adresse] = await Promise.all([api(`/messagerie?dossier=${dossier}&limite=50`), api("/messagerie/adresse")]);
@@ -75,14 +75,14 @@ async function viewMessagerie(main) {
     : [tr("messagerie.vide_adresse") + " ", h("a", { href: "#/reglages" }, tr("messagerie.choisir_adresse"))]);
 
   const volet = h("section", { class: "panel courriel-volet", "aria-live": "polite" });
-  if (ouvert !== null) { // aucun message ouvert : la liste suffit (17.7b, plus de « Choisissez un message »)
+  if (ouvert !== null) { // no message open: the list is enough (17.7b, no more “Choose a message”)
     if (detail) afficherCourriel(volet, detail, dossier);
     else volet.append(h("p", { class: "msg err", role: "alert" }, erreurDetail.message));
   }
-  // h() ignore les éléments absents (null) : un append() du navigateur écrirait « null » à l'écran.
+  // h() ignores missing elements (null): a browser append() would write “null” on screen.
   main.append(h("div", {}, enTete(tr("messagerie.page_titre"), adresse.adresse || tr("messagerie.aucune")),
     h("div", { class: "messagerie" + (ouvert === null ? "" : " ouvert") },
-      // Étape 20.1 : sans message ouvert, pas de volet de lecture vide à côté de la liste.
+      // Step 20.1: with no message open, no empty reading pane next to the list.
       h("div", { class: "messagerie-liste" }, onglets, vide, items, voirPlus), ouvert === null ? null : volet)));
 }
 
@@ -93,7 +93,7 @@ function afficherCourriel(volet, c, dossier) {
   const recharger = (texte) => { if (texte) messageMessagerie = { texte, genre: "ok" }; route(); };
   const envoye = c.sens === "envoye";
 
-  // Rattachement : un patient reconnu à son adresse, un choix dans une famille, ou une recherche.
+  // Filing: a patient recognised by their address, a choice within a family, or a search.
   const rattacher = async (patient) => {
     try {
       await api(`/messagerie/${c.id}/patient`, { method: "PUT", json: { patient_id: patient ? patient.id : null } });
@@ -129,7 +129,7 @@ function afficherCourriel(volet, c, dossier) {
       h("summary", {}, tr("messagerie.rattacher_titre")),
       c.patients_possibles.length > 1 ? h("p", { class: "who" }, tr("messagerie.famille")) : null, champ, resultats));
 
-  // Pièces jointes : téléchargées ; un PDF d'un e-mail rattaché peut devenir un document reçu (relu par le médecin).
+  // Attachments: downloaded; a PDF from a filed e-mail can become a received document (reviewed by the doctor).
   const blocPieces = c.pieces.length ? h("div", { class: "courriel-pieces" }, h("h3", {}, tr("messagerie.pieces")),
     h("ul", {}, c.pieces.map((p) => {
       const etat = h("span", { class: "who" });
@@ -153,7 +153,7 @@ function afficherCourriel(volet, c, dossier) {
         !p.fichier_id && p.type_mime === "application/pdf" && c.patient ? [" ", verser] : null, etat.textContent ? [" ", etat] : null);
     }))) : null;
 
-  // Réponse en texte, à l'expéditeur vérifié seulement.
+  // Text reply, to the verified sender only.
   const peutRepondre = !envoye && c.expediteur_verifie && !c.indesirable;
   const texteReponse = h("textarea", { rows: 5, maxLength: 10000, dir: "auto", id: "texte-reponse", required: true });
   const formReponse = peutRepondre ? h("form", { class: "courriel-reponse", onsubmit: async (e) => {

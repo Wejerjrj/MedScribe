@@ -23,7 +23,7 @@ def test_real_drugs_are_recognised(nom):
     "Paracetamolix", "Acamolix 500 mg", "Xyzoline",  # made up
     "Acid", "Acid inventix",  # generic word alone or followed by an unknown word
     "A",  # mot trop court
-    "", "500 mg",  # pas de nom
+    "", "500 mg",  # no name
     "Pastilles pour la gorge", "Repos", "Sport",  # recommendations, not drugs
     "Cream", "Ointment", "Drops", "Syrup", "טבליות",  # dosage form alone: we do not know which drug
 ])

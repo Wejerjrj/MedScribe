@@ -1,5 +1,5 @@
-// Page publique du lien vers un document (étape 16.5e3) : le patient tape son ת״ז, le PDF se télécharge.
-// Sans dépendance, jamais d'insertion de HTML (tout passe par h() / textContent), rien de gardé dans le navigateur.
+// Public page of the link to a document (step 16.5e3): the patient types their ת״ז, the PDF downloads.
+// No dependency, never any HTML insertion (everything goes through h() / textContent), nothing kept in the browser.
 "use strict";
 
 (function () {
@@ -52,7 +52,7 @@
   }
 
   function afficher(...enfants) {
-    // replaceChildren() écrirait « null » pour un élément absent : on ne garde que les vrais.
+    // replaceChildren() would write “null” for a missing element: only the real ones are kept.
     racine.replaceChildren(h("p", { class: "marque" }, "MedScribe"), ...enfants.filter((e) => e != null && e !== false));
   }
 
@@ -109,7 +109,7 @@
     if (r.ok) { telecharger(await r.blob()); return; }
     if (r.status === 429) { ferme("trop"); return; }
     let corps = {};
-    try { corps = await r.json(); } catch (_e) { /* réponse vide */ }
+    try { corps = await r.json(); } catch (_e) { /* empty answer */ }
     if (r.status === 403) {
       etat = { ...etat, ...corps };
       formulaire(message(tr("lien.faux", { n: corps.essais_restants }), "erreur"));

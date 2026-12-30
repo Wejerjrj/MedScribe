@@ -27,7 +27,7 @@ def test_reading_a_consultation_gives_what_was_said_word_for_word(client, auth, 
     r = resultat_outil(claude)
     assert not r.get("is_error"), r
     texte = r["content"]
-    assert TRANSCRIPTION in texte and "Transcription" in texte  # mot pour mot
+    assert TRANSCRIPTION in texte and "Transcription" in texte  # word for word
     assert "Bronchite virale" in texte and "Radio du thorax normale" in texte
     assert c["compte_rendu"]["motif_consultation"] in texte
     assert ("jarvis_lecture_consultation", cid) in {(a["action"], a["entity_id"]) for a in journal(client, auth)}

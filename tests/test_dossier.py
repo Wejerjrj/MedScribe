@@ -28,7 +28,7 @@ def creer(client, auth, **modifs):
     return client.post("/api/patients", json={**DOSSIER, **modifs}, headers=auth)
 
 
-# ---------- Le dossier ----------
+# ---------- The record ----------
 
 def test_full_record_is_stored_and_returned(client, auth):
     r = creer(client, auth)
@@ -87,7 +87,7 @@ def test_export_includes_the_full_record(client, auth):
     assert "numero_secu" not in exporte
 
 
-# ---------- L'IA lit le dossier ----------
+# ---------- The AI reads the record ----------
 
 def test_dossier_medical_summary():
     from types import SimpleNamespace as NS

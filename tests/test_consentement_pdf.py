@@ -113,7 +113,7 @@ def test_recording_consent_is_attached_to_the_consultation(client, auth, patient
     assert r.status_code == 202
     c = client.get(f"/api/consultations/{r.json()['id']}", headers=auth).json()
     assert c["consentement_id"] == fid
-    [f] = consentements()  # pas de second PDF
+    [f] = consentements()  # no second PDF
     assert f.consultation_id == c["id"]
 
 

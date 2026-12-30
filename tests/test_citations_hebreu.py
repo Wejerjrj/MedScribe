@@ -54,17 +54,17 @@ def test_nurofen_is_heard_through_its_quotation():
 
 
 @pytest.mark.parametrize("dit, cite", [
-    ("ונורופן מאתיים מיליגרם", "נורופן מאתיים מיליגרם"),        # ו : et
+    ("ונורופן מאתיים מיליגרם", "נורופן מאתיים מיליגרם"),        # ו: and
     ("ראיתי את הילד", "ילד"),                                  # ה: the
-    ("כואב לי בגרון מאוד", "גרון מאוד"),                        # ב : dans
+    ("כואב לי בגרון מאוד", "גרון מאוד"),                        # ב: in
     ("תן לו לאקמול חצי שעה", "אקמול חצי שעה"),                  # ל: to, for
-    ("הוא חזר מהעבודה עייף", "העבודה עייף"),                    # מ : de
-    ("הוא אמר שכואב לו", "כואב לו"),                            # ש : que
-    ("חם כשמש", "שמש"),                                         # כ : comme
+    ("הוא חזר מהעבודה עייף", "העבודה עייף"),                    # מ: from
+    ("הוא אמר שכואב לו", "כואב לו"),                            # ש: that
+    ("חם כשמש", "שמש"),                                         # כ: like
     ("ניקח גם והאקמול בערב", "אקמול בערב"),                     # וה: and the
     ("יש לו כאב שבגרון", "גרון"),                               # שב: that in
     ("וכשהחום עולה הוא בוכה", "חום עולה"),                      # וכשה: and when the
-    ("ונוּרוֹפֵן מאתיים", "נורופן מאתיים"),                      # avec voyelles (niqqud)
+    ("ונוּרוֹפֵן מאתיים", "נורופן מאתיים"),                      # with vowels (niqqud)
 ])
 def test_hebrew_prefix_letters_glued_to_the_first_word_are_accepted(dit, cite):
     assert citation_seule(dit, cite) == []
@@ -79,7 +79,7 @@ def test_hebrew_prefix_letters_glued_to_the_first_word_are_accepted(dit, cite):
     ("נורופן ואקמול", "נורופן אקמול"),                     # only the letter of the FIRST word is tolerated
     ("ונורופן מאתיים", "נורופן מאה"),                       # changed sequence
     ("ונורופנים מאתיים", "נורופן מאתיים"),                  # different end of the word
-    ("ונורופן", "ן"),                                        # bout de mot d'une lettre
+    ("ונורופן", "ן"),                                        # one-letter word ending
     ("והו לא", "ו לא"),
 ])
 def test_anything_else_is_still_flagged(dit, cite):

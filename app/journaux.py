@@ -37,7 +37,7 @@ def trace_sans_message(exc: BaseException) -> str:
     return "".join(parties).rstrip("\n")
 
 
-# Liens vers un PDF (16.5e3), demande de rendez-vous et lien d'annulation (16.7c).
+# Links to a PDF (16.5e3), appointment request and cancellation link (16.7c).
 _JETONS = re.compile(r"(/document/|/rdv/annuler/|/rdv-annulation/|/demandes/|/patient/|/api/public/patient/)[^/?#\s]+")
 
 
@@ -51,7 +51,7 @@ def _nettoyer(record: logging.LogRecord) -> None:
     if isinstance(record.msg, BaseException):
         record.msg = _nom(record.msg)
     if record.exc_info and record.exc_info[1] is not None:
-        record.exc_text = trace_sans_message(record.exc_info[1])  # le Formatter n'appelle plus formatException
+        record.exc_text = trace_sans_message(record.exc_info[1])  # the Formatter no longer calls formatException
     args = record.args
     if isinstance(args, dict):
         if record.name == "celery.app.trace" and "exc" in args:

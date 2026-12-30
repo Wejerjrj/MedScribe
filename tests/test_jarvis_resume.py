@@ -57,7 +57,7 @@ def test_tool_is_offered(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour"))
     chat(client, auth, "Bonjour")
     outil = next(o for o in claude.last["body"]["tools"] if o["name"] == "resume_patient")
-    assert outil["input_schema"]["required"] == ["patient_id"]  # lecture seule : non strict (test_jarvis)
+    assert outil["input_schema"]["required"] == ["patient_id"]  # read-only: not strict (test_jarvis)
 
 
 def test_summary_has_identity_and_permanent_record(client, auth, claude, durand):

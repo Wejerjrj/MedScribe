@@ -24,7 +24,7 @@ def test_preferences_are_saved_per_doctor_and_encrypted(client, auth):
     assert enregistrer(client, auth).json()["preferences"] == PREFS
     assert client.get("/api/auth/preferences", headers=auth).json()["preferences"] == PREFS
     autre = make_doctor(client, "autre@example.com")
-    assert client.get("/api/auth/preferences", headers=autre).json()["preferences"] == ""  # chacun les siennes
+    assert client.get("/api/auth/preferences", headers=autre).json()["preferences"] == ""  # each their own
 
     from app.database import engine
 

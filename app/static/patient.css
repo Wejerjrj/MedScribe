@@ -1,5 +1,5 @@
-/* Espace patient (étape 17.9d) : s'appuie sur document.css (variables, carte, boutons, messages). Téléphone d'abord ;
-   propriétés logiques (début / fin) pour que l'hébreu et l'arabe (droite à gauche) se lisent sans règle à part. */
+/* Patient space (step 17.9d): builds on document.css (variables, card, buttons, messages). Phone first; logical
+   properties (start / end) so that Hebrew and Arabic (right to left) read correctly without separate rules. */
 body { align-items: flex-start; padding: 16px 12px 40px; }
 .carte-patient { max-width: 720px; padding: 20px 16px 24px; }
 .carte-patient input, .carte-patient select, .carte-patient textarea { text-align: start; letter-spacing: normal; font-size: 1rem; }

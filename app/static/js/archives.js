@@ -1,23 +1,23 @@
 "use strict";
-// MedScribe — Espace « Archives » : lecture seule, restauration, Zikaron, export d'un dossier.
+// MedScribe — “Archives” space: read-only, restore, Zikaron, export of a record.
 
-// ---------- Espace « Archives » (étape 12.13, remarque R4 du propriétaire) ----------
-// Ce qui a quitté l'activité : patients partis et consultations archivées à part. Tout s'y lit sans désarchiver, rien
-// ne s'y modifie ; on restaure au choix un patient OU une consultation. Ambiance marron clair (posée par route()),
-// Jarvis caché (il n'y a pas accès). #/archives, #/archives/p/<id>, #/archives/c/<id>.
+// ---------- “Archives” space (step 12.13, owner's remark R4) ----------
+// What has left the active practice: patients who left and consultations archived on their own. Everything can be read
+// without unarchiving, nothing can be changed; either a patient OR a consultation can be restored. Light brown look
+// (set by route()), Jarvis hidden (it has no access). #/archives, #/archives/p/<id>, #/archives/c/<id>.
 async function viewArchives(main, sous, id) {
-  const couleurs = api("/couleurs").then((t) => t.archives).catch(() => null); // sans elles, la page reste lisible
+  const couleurs = api("/couleurs").then((t) => t.archives).catch(() => null); // without them, the page stays readable
   main.append(h("div", { class: "bandeau-archives", role: "note" },
     h("span", {}, "🗄️ " + tr("archives.lecture_seule")),
     h("button", { class: "btn ghost small", type: "button", onclick: () => { location.hash = "#/"; } },
       tr("archives.quitter"))));
-  document.body.append(robotZikaron()); // hors de la page (comme Jarvis) : toujours en bas de l'écran
+  document.body.append(robotZikaron()); // outside the page (like Jarvis): always at the bottom of the screen
   if (sous === "p") await archivePatient(main, +id);
   else if (sous === "c") await viewConsultation(main, +id, false, true);
   else {
     const a = await api("/archives");
     const msg = h("p", { class: "msg", role: "status" });
-    // Filtre sans accents ni majuscules, sur ce qui est écrit à l'écran (nom, motif, dates).
+    // Filter without accents or capitals, on what is written on screen (name, reason, dates).
     const simple = (texte) => texte.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase();
     const ligne = (cherche, lien, ...contenu) => {
       const li = h("li", {}, h("button", { type: "button", onclick: () => { location.hash = lien; } }, contenu));
@@ -51,7 +51,7 @@ async function viewArchives(main, sous, id) {
         videC));
     const filtrer = () => {
       const mots = simple(filtre.value).split(/\s+/).filter(Boolean);
-      resultats.hidden = !mots.length; // la liste des archives ne s'affiche qu'une fois quelque chose tapé
+      resultats.hidden = !mots.length; // the archives list only shows once something is typed
       for (const [lignes, vide, aucun] of [[patients, videP, tr("archives.aucun_patient")], [consultations, videC,
         tr("archives.aucune_consultation")]]) {
         lignes.forEach((li) => { li.hidden = !mots.every((m) => li.dataset.cherche.includes(m)); });
@@ -69,17 +69,17 @@ async function viewArchives(main, sous, id) {
   main.couleurs = await couleurs;
 }
 
-// Zikaron (étape 12.14) : l'agent des archives, en haut de leur accueil. Il cherche, lit et ouvre ; pour restaurer, il
-// propose et seul le clic « Confirmer » du médecin appelle la route habituelle. La conversation survit à la navigation
-// dans les archives et s'efface quand on les quitte (`route()`).
+// Zikaron (step 12.14): the archives agent, at the top of their home page. It searches, reads and opens; to restore, it
+// suggests and only the doctor's “Confirm” click calls the usual route. The conversation survives navigation within the
+// archives and is erased when leaving them (`route()`).
 const zikaronEtat = { echanges: [], resultats: [], ouvert: false };
 const NOTES_ZIKARON = {
   restaure: (element) => `Restauration de « ${element} » confirmée par le médecin : sorti des archives.`,
   conserve: (element) => `Restauration de « ${element} » refusée par le médecin : resté aux archives.`,
 };
 
-// Zikaron (étape 16.3) : robot flottant en bas à droite de toutes les pages des archives, tête différente de Jarvis et
-// aucun lien avec lui. Un clic ouvre / ferme sa fenêtre ; l'état ouvert survit à la navigation entre les archives.
+// Zikaron (step 16.3): floating robot at the bottom right of every archives page, a different head from Jarvis and no
+// link with it. A click opens / closes its window; the open state survives navigation between the archives pages.
 function robotZikaron() {
   const fenetre = h("div", { class: "zikaron-fenetre", role: "dialog", "aria-label": tr("zikaron.titre"),
     hidden: !zikaronEtat.ouvert }, panneauZikaron());
@@ -98,12 +98,12 @@ function panneauZikaron() {
   const fil = h("div", { class: "zikaron-fil", role: "log", "aria-live": "polite" });
   const cartes = h("div", {});
   const bulle = (role, texte) => {
-    // Réponse dans le sens de la langue de l'interface (12.15b : un nom latin en tête ne la retourne plus).
+    // Answer in the direction of the interface's language (12.15b: a Latin name at the start no longer flips it).
     fil.append(h("div", { class: "zikaron-bulle " + role, dir: role === "user" ? "auto" : sensDe(langue),
       lang: role === "user" ? null : langue },
-      role === "ai" ? richText(texte) : texte)); // seul Zikaron met en forme ; le texte du médecin reste brut
+      role === "ai" ? richText(texte) : texte)); // only Zikaron is formatted; the doctor's text stays raw
   };
-  // Éléments trouvés par la dernière recherche : tirés du résultat de l'outil (serveur), jamais du texte de l'IA.
+  // Items found by the last search: taken from the tool's result (server), never from the AI's text.
   const montrerCartes = (resultats) => {
     zikaronEtat.resultats = resultats || [];
     cartes.replaceChildren(h("ul", { class: "clist zikaron-cartes" }, zikaronEtat.resultats.map((r) => {
@@ -117,13 +117,13 @@ function panneauZikaron() {
         h("span", { class: "who" }, r.a_part ? tr("archives.a_part") : tr("zikaron.patient_parti"))];
       return h("li", {}, h("button", { type: "button", class: r.type === "patient" ? "carte-patient" : null,
         onclick: () => { if (innerWidth <= 800) zikaronEtat.ouvert = false; location.hash = lien; } }, contenu));
-    })));  // petit écran : la fenêtre se ferme pour montrer la page ouverte
+    })));  // small screen: the window closes to show the opened page
   };
   const noter = (role, texte, affiche = texte) => {
-    zikaronEtat.echanges.push({ role, content: texte, affiche }); // content : pour Zikaron ; affiche : à l'écran
+    zikaronEtat.echanges.push({ role, content: texte, affiche }); // content: for Zikaron; affiche: on screen
     bulle(role === "user" ? "user" : "ai", affiche);
   };
-  // Restauration proposée : rien ne change sans le clic du médecin (routes `restore`, journalisées).
+  // Suggested restore: nothing changes without the doctor's click (`restore` routes, logged).
   const confirmer = (res) => {
     const { type, id, libelle } = res.payload || {};
     const annuler = h("button", { type: "button", class: "btn ghost small" }, tr("commun.annuler"));
@@ -139,8 +139,8 @@ function panneauZikaron() {
         await api(type === "patient" ? `/patients/${id}/restore` : `/consultations/${id}/restore`, { method: "POST" });
         noter("assistant", NOTES_ZIKARON.restaure(libelle), "✅ " + tr("zikaron.restaure", { element: isoler(libelle) }));
         zikaronEtat.resultats = [];
-        if (type === "patient") loadPatients(); // le dossier revient dans le menu des patients
-        route(); // l'élément quitte la liste des archives
+        if (type === "patient") loadPatients(); // the record comes back into the patients menu
+        route(); // the item leaves the archives list
       } catch (e) { bulle("ai", "❌ " + e.message); }
     });
     fil.append(h("div", { role: "alertdialog", class: "zikaron-confirm" }, "⚠️ " + isoler(res.reply),
@@ -169,7 +169,7 @@ function panneauZikaron() {
       }
       else noter("assistant", res.reply, res.status === "error" ? "❌ " + res.reply : res.reply);
       if (res.status !== "error" && res.resultats) montrerCartes(res.resultats);
-      // Page demandée à Zikaron : adresse construite par le serveur, revérifiée ici (archives seulement).
+      // Page asked of Zikaron: address built by the server, checked again here (archives only).
       const cible = res.status === "action" && res.payload && res.payload.hash;
       if (cible && /^#\/archives\/[pc]\/\d+$/.test(cible)) location.hash = cible;
     } catch (err) {
@@ -188,7 +188,7 @@ function panneauZikaron() {
     h("form", { class: "zikaron-form", onsubmit: envoyer }, champ, bouton));
 }
 
-// Fiche d'un patient parti, en lecture seule : dossier médical, consultations (même archivées à part), PDF.
+// File of a patient who left, read-only: medical record, consultations (even archived on their own), PDF.
 async function archivePatient(main, id) {
   const p = await api(`/archives/patients/${id}`);
   const msg = h("p", { class: "msg", role: "status" });
@@ -203,7 +203,7 @@ async function archivePatient(main, id) {
       tr("archives.retour")),
     h("div", { class: "fiche-tete" },
       h("span", { class: "avatar grand " + classeAvatar(p.id), "aria-hidden": "true" }, initiales(p)),
-      // Coordonnées, ת״ז et caisse : les mêmes lignes que sur la fiche (17.3), sous la date d'archivage.
+      // Contact details, ת״ז and health fund: the same lines as on the file (17.3), under the archiving date.
       h("div", { class: "fiche-id" }, h("h1", {}, nom), h("p", { class: "who" }, identite.filter(Boolean).join(" · ")),
         identitePatient({ ...p, date_naissance: null, sexe: null })),
       h("div", { class: "row fiche-actions" },
@@ -236,8 +236,8 @@ async function archivePatient(main, id) {
       h("div", { class: "fiche-droite" }, resumeDossier(p))));
 }
 
-// Export complet d'un dossier en JSON (demandes légales : droit d'accès, portabilité, tribunal) : déplacé dans les
-// archives à la demande du propriétaire (12.6). Patient actif OU archivé.
+// Full export of a record as JSON (legal requests: right of access, portability, court): moved to the archives at the
+// owner's request (12.6). Active OR archived patient.
 function boutonExport(patientId, msg) {
   return h("button", { class: "btn ghost small", type: "button", onclick: async () => {
     try { download(await api(`/patients/${patientId}/export`, { blob: true }), `dossier_${patientId}.json`); }
@@ -255,7 +255,7 @@ function panneauExport(archives, msg) {
     if (q.length < 2) { resultats.replaceChildren(); return; }
     try {
       const actifs = await api("/patients?q=" + encodeURIComponent(q) + "&limit=20");
-      if (mien !== seq) return; // une recherche plus récente a été lancée entre-temps
+      if (mien !== seq) return; // a more recent search was started in the meantime
       const mots = q.toLocaleLowerCase().split(/\s+/);
       const partis = archives.filter((p) => mots.every((m) => `${p.nom} ${p.prenom}`.toLocaleLowerCase().includes(m)));
       const ligne = (p, etat) => h("li", { class: "row ligne-export" },

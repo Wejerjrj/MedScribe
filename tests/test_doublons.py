@@ -115,7 +115,7 @@ def test_daily_dose_is_read_when_it_is_unambiguous(nom, posologie, mg):
     ("Doliprane", "si douleur"),
     ("Acamol 500 mg", "si fièvre"),
     ("Acamol 500 mg", ""),
-    ("Doliprane 1000 mg", "500 mg 3 fois par jour"),  # deux doses qui se contredisent
+    ("Doliprane 1000 mg", "500 mg 3 fois par jour"),  # two doses that contradict each other
 ])
 def test_daily_dose_is_unknown_when_it_cannot_be_read_safely(nom, posologie):
     assert doublons.dose_par_jour_mg(nom, posologie) is None
@@ -163,7 +163,7 @@ def test_total_is_written_like_the_doctor_reads_numbers(total, langue, texte):
     assert doublons.ecrire_dose(total, langue) == texte
 
 
-# ---------- Alerte du brouillon ----------
+# ---------- Draft warning ----------
 
 TRANSCRIPTION = "Fièvre depuis deux jours. Acamol 500 mg jusqu'à 4 fois par jour, et Paracetamol 1 g trois fois par jour."
 
@@ -225,7 +225,7 @@ SORTIE = {
 
 
 @pytest.fixture
-def brouillon_acamol(client, auth_il, claude):  # noqa: F811 (fixture importée)
+def brouillon_acamol(client, auth_il, claude):  # noqa: F811 (imported fixture)
     patient = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth_il).json()
     claude.replies.append(text_reply(json.dumps(SORTIE, ensure_ascii=False)))
     r = client.post(f"/api/patients/{patient['id']}/consultations/text",

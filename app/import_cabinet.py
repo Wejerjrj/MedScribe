@@ -99,7 +99,7 @@ class PatientPret:
     rdv: list = field(default_factory=list)
     taches: list = field(default_factory=list)
     fichiers: list = field(default_factory=list)
-    accords: dict = field(default_factory=dict)  # « sms_accepte_le » / « email_accepte_le » → date de l'accord
+    accords: dict = field(default_factory=dict)  # "sms_accepte_le" / "email_accepte_le" → date of the consent
     photo: bytes | None = None  # re-encoded by app/photos.py (17.3e), never the file's image as it is
 
 
@@ -114,7 +114,7 @@ def _accords(pret: "PatientPret", brut: dict) -> None:
         if not getattr(pret.patient, accord):
             continue
         try:
-            quand = _utc(_DATE_ACCORD.validate_python(brut.get(champ_date)))  # sans fuseau (SQLite) = UTC
+            quand = _utc(_DATE_ACCORD.validate_python(brut.get(champ_date)))  # without a time zone (SQLite) = UTC
         except ValidationError:
             quand = None
         if quand is None or quand > datetime.now(UTC):

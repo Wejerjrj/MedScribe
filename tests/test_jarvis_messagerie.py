@@ -44,7 +44,7 @@ def journal(action: str) -> list[AuditLog]:
         return list(db.scalars(select(AuditLog).where(AuditLog.action == action)))
 
 
-# ---------- L'outil ----------
+# ---------- The tool ----------
 
 def test_the_tool_is_offered_read_only_and_not_strict(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour"))

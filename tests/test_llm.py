@@ -104,7 +104,7 @@ def test_model_used_is_the_one_that_answered(claude):
 
 
 def test_truncated_answer_gives_clear_error(claude):
-    claude.replies += [text_reply('{"compte_rendu": {"motif', stop="max_tokens")] * 2  # refaite une fois (13.1e)
+    claude.replies += [text_reply('{"compte_rendu": {"motif', stop="max_tokens")] * 2  # done again once (13.1e)
     with pytest.raises(llm.LLMError) as e:
         llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert e.value.status == 422 and "trop longue" in str(e.value)
@@ -170,7 +170,7 @@ class FakeDB:
     def query(self, *a):
         return EmptyQuery()
 
-    def add(self, obj):  # lignes du journal d'audit
+    def add(self, obj):  # lines of the audit log
         self.added.append(obj)
 
     def commit(self):

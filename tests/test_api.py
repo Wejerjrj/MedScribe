@@ -98,7 +98,7 @@ def test_consultation_workflow(client, auth, patient, fake_llm):
     upd = client.patch(f"/api/consultations/{c['id']}", json={"compte_rendu": c["compte_rendu"], "ordonnance": c["ordonnance"]}, headers=auth)
     assert upd.json()["compte_rendu"]["diagnostic_presume"] == "Bronchite aiguë"
 
-    # Validation puis verrouillage
+    # Validation then locking
     assert client.post(f"/api/consultations/{c['id']}/validate", headers=auth).json()["status"] == "validated"
     assert client.patch(f"/api/consultations/{c['id']}", json={"compte_rendu": c["compte_rendu"], "ordonnance": c["ordonnance"]}, headers=auth).status_code == 409
     assert client.post(f"/api/consultations/{c['id']}/validate", headers=auth).status_code == 409
@@ -236,7 +236,7 @@ def test_data_encrypted_at_rest(client, auth, patient, fake_llm):
     phone = raw.execute("select telephone from patients").fetchone()[0]
     transcription, cr = raw.execute("select transcription, compte_rendu from consultations").fetchone()
     assert "507654321" not in phone and "bronchite" not in transcription and "Bronchite" not in cr
-    # ...mais l'API les relit en clair
+    # ...but the API reads them back in clear text
     assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["telephone"] == "+972507654321"
 
 
@@ -387,7 +387,7 @@ def test_demo_mode_seeds_a_fictional_account(client, monkeypatch):
     assert me["numero_licence"] and len(me["code_postal"]) == 7 and me["telephone"].startswith("+972")
 
 
-# ---------- Verrouillage du compte (force brute) ----------
+# ---------- Account lockout (brute force) ----------
 
 def connexion(client, mot_de_passe, email="doc@example.com"):
     return client.post("/api/auth/login", data={"username": email, "password": mot_de_passe})
@@ -408,7 +408,7 @@ def test_lock_expires(client, auth):
 
     for _ in range(5):
         connexion(client, "mauvais")
-    with SessionLocal() as db:  # 15 minutes plus tard...
+    with SessionLocal() as db:  # 15 minutes later...
         from datetime import UTC, datetime, timedelta
 
         doc = db.scalar(select(Doctor).where(Doctor.email == "doc@example.com"))

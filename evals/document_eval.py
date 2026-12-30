@@ -38,7 +38,7 @@ ALERTES_CONTENU = ("document_valeur_introuvable", "document_ligne_introuvable", 
                    "document_conclusion_introuvable", "document_autre_patient", "document_autre_tz",
                    "document_sans_nom")
 
-# ---------- Fabrication des PDF ----------
+# ---------- Making the PDFs ----------
 
 # Israeli practice (step 13.6a4): Tel Aviv laboratory, tests in English and Israeli units (mg/dL, 10^3/µL), dates
 # day/month/year; headers in English or Hebrew.
@@ -245,7 +245,7 @@ def fabriquer_bilan_navigateur() -> None:
             try:
                 navigateur = p.chromium.launch(channel=canal)
                 break
-            except Exception:  # navigateur absent : on essaie le suivant
+            except Exception:  # browser missing: try the next one
                 continue
         else:
             navigateur = p.chromium.launch()
@@ -437,7 +437,7 @@ def main() -> None:
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--only", nargs="*")
     parser.add_argument("--pdf-navigateur", action="store_true",
-                        help="refait evals/pdf/bilan_hebreu_navigateur.pdf avec Edge ou Chrome (gratuit), sans éval")
+                        help="rebuilds evals/pdf/bilan_hebreu_navigateur.pdf with Edge or Chrome (free), without an eval")
     args = parser.parse_args()
     if args.pdf_navigateur:
         fabriquer_bilan_navigateur()

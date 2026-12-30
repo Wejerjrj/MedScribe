@@ -45,7 +45,7 @@ def test_registration_is_an_israeli_practice_in_hebrew(client):
     d = medecin()
     assert (d.fuseau, d.langue) == ("Asia/Jerusalem", "he")
     me = client.get("/api/auth/me", headers=connecter(client)).json()
-    assert me["fuseau"] == "Asia/Jerusalem" and "pays" not in me  # plus de pays du cabinet (13.5d)
+    assert me["fuseau"] == "Asia/Jerusalem" and "pays" not in me  # no more practice country (13.5d)
 
 
 def test_registration_screen_language_is_kept(client):

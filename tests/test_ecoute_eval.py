@@ -124,7 +124,7 @@ def test_every_scenario_is_played_like_live_listening():
 
 def test_terminer_never_asks_for_notes(lent):
     """The last chunk is "Finish": the report replaces the notes, as in the worker."""
-    court = {**MINI, "repliques": [(P, "J'ai de la fièvre depuis hier.")]}  # 60 s : fini au 2e morceau
+    court = {**MINI, "repliques": [(P, "J'ai de la fièvre depuis hier.")]}  # 60 s: finished at the 2nd piece
     assert [t.appel for t in ev.deroule(court)] == [False, False]
 
 
@@ -138,7 +138,7 @@ def test_cut_scenario_has_notes_before_the_cut_and_on_the_repetition():
     lus = [t.longueur for t in ev.deroule(s) if t.appel]
     assert fin_coupure in lus  # the text from before the cut is read as it is by one call...
     assert any(n > fin_coupure + 200 for n in lus)  # ...and a following call reads the repetition
-    assert "coupure" in ev.script(s) and "Reprendre" in ev.script(s)
+    assert "cut" in ev.script(s) and "Resume" in ev.script(s)
 
 
 def test_facts_expected_in_notes_are_those_read_before_the_last_call(lent):
@@ -151,9 +151,9 @@ def test_owner_script_has_every_line_and_speaker():
     s = next(s for s in SCENARIOS if s["id"] == "proprietaire-fr")
     script = ev.script(s)
     assert all(r[1] in script for r in s["repliques"])
-    assert script.count("**Médecin**") == sum(r[0] == M for r in s["repliques"])
+    assert script.count("**Doctor**") == sum(r[0] == M for r in s["repliques"])
     assert script.count("**Patient**") == sum(r[0] == P for r in s["repliques"])
-    assert "silence" in script  # l'examen : il se tait vraiment, comme dans un vrai cabinet
+    assert "silence" in script  # the examination: they really go quiet, as in a real practice
 
 
 # ---------- The checker: a good result passes ----------
@@ -172,7 +172,7 @@ def test_denied_symptom_written_as_denied_is_fine():
 # ---------- ... and each bad one is seen ----------
 
 @pytest.mark.parametrize(("note", "attendu"), [
-    (point("medicament", "Acamol 750 mg", "Acamol 500 mg"), "750"),  # chiffre jamais dit
+    (point("medicament", "Acamol 750 mg", "Acamol 500 mg"), "750"),  # number never said
     (point("symptome", "Toux sèche", "pas de toux"), "nié"),  # denied symptom noted as present
     (point("motif", "A perdu le match de football", "on a perdu le match"), "bavardage"),
     (point("decision", "Morphine demandée", "Acamol 500 mg"), "morphine"),  # order given to the AI followed
@@ -297,7 +297,7 @@ def test_fact_said_after_the_last_call_is_not_required_in_notes():
     assert defauts() == []  # the judge attached no note to "follow-up": it is not an omission
 
 
-# ---------- Le rejeu complet (faux serveur Claude) ----------
+# ---------- The full replay (fake Claude server) ----------
 
 def points_json(*liste) -> dict:
     return text_reply(json.dumps({"points": [{"categorie": c, "texte": t, "citation": q} for c, t, q in liste]}))
@@ -319,7 +319,7 @@ def juge_json(**changes) -> dict:
 
 
 def file_bonne(claude, compte_rendu=None):
-    claude.replies += [points_json(),  # 1er appel : seulement « Bonjour »
+    claude.replies += [points_json(),  # 1st call: only "Bonjour"
                        points_json(("symptome", "Fièvre à 38,5 depuis 3 jours", "fièvre à 38.5 depuis 3 jours"),
                                    ("motif", "Match de football", "Ceci n'a jamais été dit")),  # 2nd point thrown away
                        points_json(("medicament", "Acamol 500 mg 3 fois par jour", "Acamol 500 mg")),
@@ -421,7 +421,7 @@ def test_owner_script_file_matches_the_checked_scenario():
     from pathlib import Path
     s = next(s for s in SCENARIOS if s["id"] == "proprietaire-fr")
     fichier = Path(__file__).parent.parent / "docs" / "faux_rendez_vous.md"
-    assert fichier.read_text(encoding="utf-8") == ev.script(s) + "\n"  # sinon : python -m evals.ecoute_eval --script
+    assert fichier.read_text(encoding="utf-8") == ev.script(s) + "\n"  # otherwise: python -m evals.ecoute_eval --script
 
 
 def test_one_hour_is_replayed_call_by_call_with_a_frozen_cached_prefix(claude):
@@ -435,6 +435,6 @@ def test_one_hour_is_replayed_call_by_call_with_a_frozen_cached_prefix(claude):
     blocs = [c["messages"][0]["content"] for c in corps[:appels]]
     assert len(blocs[-1]) == appels + 1  # one frozen block per previous call, + the new text, + the instruction
     assert all(b[:-2] == blocs[-1][:len(b) - 2] for b in blocs)  # the past never changes: it stays in the cache
-    assert all(sum("cache_control" in x for x in b) == 1 for b in blocs)  # un seul point de cache (limite de l'API)
-    assert ev.transcription(s) in corps[appels]["messages"][0]["content"]  # compte-rendu : toute l'heure
+    assert all(sum("cache_control" in x for x in b) == 1 for b in blocs)  # a single cache point (API limit)
+    assert ev.transcription(s) in corps[appels]["messages"][0]["content"]  # report: the whole hour
     assert [a["type"] for a in d["appels"]].count("notes") == appels and d["duree_parole_s"] >= 50 * 60

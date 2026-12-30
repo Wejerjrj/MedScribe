@@ -14,7 +14,7 @@ from app.photos import ouvrir
 
 TRAVAIL = 1200  # longest side during the cleaning (px): fine enough for a photographed pen stroke
 LARGEUR_MAX, HAUTEUR_MAX = 900, 300  # output: ~6 cm printed at 380 ppi, a few tens of KB
-ENCRE = (20, 33, 61)  # bleu nuit, comme un stylo
+ENCRE = (20, 33, 61)  # midnight blue, like a pen
 # Difference from the surrounding paper (0 to 255): below, paper grain or photo noise; above, solid ink.
 ECART_MIN, ECART_PLEIN = 28, 80
 ENCRE_MIN = 0.001  # share of the image: below this, nothing was signed
@@ -71,7 +71,7 @@ def normaliser(contenu: bytes) -> bytes:
     if part > ENCRE_MAX:
         raise SignatureInvalide("serveur.signature_fond")
 
-    # Recadrage : moyenne de chaque colonne / ligne (redimensionnement en une seule ligne / colonne).
+    # Cropping: average of each column / row (resized to a single row / column).
     x0, x1 = _bornes(list(encre.resize((encre.width, 1), Image.BOX).get_flattened_data()))
     y0, y1 = _bornes(list(encre.resize((1, encre.height), Image.BOX).get_flattened_data()))
     marge = round(MARGE * max(x1 - x0, y1 - y0))

@@ -102,7 +102,7 @@ def test_folders_unread_patients_unknown_junk_and_sent(client, auth, boite):
     assert ids(client, auth, dossier="inconnus") == [inconnu]
     assert ids(client, auth, dossier="indesirables") == [pourriel]
     assert set(ids(client, auth, dossier="non_lus")) == {connu, inconnu}
-    client.get(f"/api/messagerie/{connu}", headers=auth)  # ouvert : n'est plus « non lu »
+    client.get(f"/api/messagerie/{connu}", headers=auth)  # opened: no longer "unread"
     assert ids(client, auth, dossier="non_lus") == [inconnu]
     r = client.post(f"/api/messagerie/{connu}/reponse", json={"texte": "Bien reçu."}, headers=auth)
     assert r.status_code == 201

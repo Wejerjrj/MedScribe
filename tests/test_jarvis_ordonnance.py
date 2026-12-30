@@ -61,7 +61,7 @@ def test_unknown_medication_is_reported(client, auth, patient, brouillon, claude
     echec(client, auth, claude, "retirer_medicament", patient_id=patient["id"], nom="Moxypen")
     assert len(ordonnance(client, auth, brouillon)["medicaments"]) == 1
     retour = resultat_outil(claude)
-    assert retour["is_error"] and "Paracétamol 1 g" in retour["content"]  # Claude voit ce qu'il y a vraiment
+    assert retour["is_error"] and "Paracétamol 1 g" in retour["content"]  # Claude sees what is really there
 
 
 def test_ambiguous_medication_asks_which_one(client, auth, patient, brouillon, claude):
@@ -117,7 +117,7 @@ def test_add_and_remove_exams(client, auth, patient, brouillon, claude):
 def test_removing_an_unknown_exam_changes_nothing(client, auth, patient, brouillon, claude):
     preparer(client, auth, brouillon, examens_a_realiser=["NFS"])
     echec(client, auth, claude, "modifier_examens", patient_id=patient["id"], ajouter=["CRP"], retirer=["Scanner"])
-    assert ordonnance(client, auth, brouillon)["examens_a_realiser"] == ["NFS"]  # pas d'ajout partiel
+    assert ordonnance(client, auth, brouillon)["examens_a_realiser"] == ["NFS"]  # no partial addition
     assert "NFS" in resultat_outil(claude)["content"]
 
 

@@ -66,7 +66,7 @@ def test_the_worker_gives_whisper_the_decrypted_audio_in_memory_then_deletes_the
     recu = []
 
     def espion(source, *_):
-        assert not isinstance(source, str | bytes)  # jamais un chemin vers un fichier en clair
+        assert not isinstance(source, str | bytes)  # never a path to a clear-text file
         recu.append(source.read())
         return fake_extraction()
 
@@ -96,7 +96,7 @@ def test_an_unreadable_waiting_file_puts_the_consultation_in_error_and_is_delete
     assert list(partage.iterdir()) == []
 
 
-# ---------- Le format ----------
+# ---------- The format ----------
 
 @pytest.mark.parametrize("taille", [0, 1, 16, 17, 3 * 16 + 5], ids=["vide", "un_octet", "un_morceau_plein",
                                                                       "morceau_plus_un", "plusieurs"])

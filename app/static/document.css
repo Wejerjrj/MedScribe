@@ -1,4 +1,4 @@
-/* Page publique du lien vers un document (étape 16.5e3) : une carte, lisible sur téléphone, mode sombre. */
+/* Public page of the link to a document (step 16.5e3): a card, readable on a phone, dark mode. */
 :root {
   --fond: #f3f5f8;
   --carte: #ffffff;
@@ -96,7 +96,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .message.erreur { background: var(--alerte-fond); color: var(--alerte); }
 .message.reussi { background: var(--ok-fond); color: var(--ok); }
 
-/* Page publique de prise de rendez-vous (étape 16.7c). */
+/* Public appointment booking page (step 16.7c). */
 .carte-large { max-width: 560px; }
 .haut { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .haut .marque { margin: 0; }
@@ -105,7 +105,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 h2 { margin: 22px 0 8px; font-size: 1.1rem; }
 h3 { margin: 18px 0 8px; font-size: 0.98rem; }
 h3::first-letter { text-transform: uppercase; }
-/* Calendrier de la page publique (étape 17.2) : 7 colonnes égales, jours libres en couleur, tient sur 320 px. */
+/* Calendar of the public page (step 17.2): 7 equal columns, free days in colour, fits in 320 px. */
 .calendrier { margin-top: 16px; border: 1px solid var(--bord); border-radius: 12px; padding: 12px; }
 .cal-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .cal-titre { margin: 0; font-weight: 700; }

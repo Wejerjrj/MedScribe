@@ -23,7 +23,7 @@ from pypdf import PdfReader, PdfWriter
 
 from app import llm, pdf
 from app.i18n import langue_courante, t
-from app.schemas import RESULTATS_MAX, AnalyseDocument, tz_valide  # noqa: F401 (RESULTATS_MAX : limite exposée aux tests)
+from app.schemas import RESULTATS_MAX, AnalyseDocument, tz_valide  # noqa: F401 (RESULTATS_MAX: limit exposed to the tests)
 
 log = logging.getLogger("medscribe.documents")
 
@@ -83,7 +83,7 @@ def lire_pdf(contenu: bytes) -> tuple[str, int, bytes]:
 # read it as the eye sees it (pypdf's "layout" mode, from left to right), then each line is put back in reading order.
 
 CASES = re.compile(r" {2,}")  # two or more spaces in the displayed page: we move to another table cell
-ATOMES = re.compile(r"[^\W\d_]+|\d+|.", re.DOTALL)  # mots, nombres, autres signes un par un
+ATOMES = re.compile(r"[^\W\d_]+|\d+|.", re.DOTALL)  # words, numbers, other signs one by one
 TEXTE_IA_MAX = 60_000  # characters of the text given to the AI (20 pages of a busy lab report); the server checks everything
 
 
@@ -152,7 +152,7 @@ def _texte_page(page) -> str:
     try:
         return ordre_de_lecture(page.extract_text(extraction_mode="layout"))
     except Exception as e:  # newer pypdf mode: an unusual PDF must never prevent reading
-        log.warning("Mise en page du PDF illisible : %s", type(e).__name__)
+        log.warning("Unreadable PDF layout: %s", type(e).__name__)
         return texte
 
 
@@ -306,7 +306,7 @@ def patients_cites(contenu: bytes, patients: list) -> list:
     mots = _mots(texte)
     return [p for p in patients
             if (_mots(p.nom) and _mots(p.nom) <= mots and (not _mots(p.prenom) or _mots(p.prenom) & mots))
-            or (p.numero_identite and tz_dans_texte(p.numero_identite, texte))]  # nom dans l'autre alphabet (13.6a4b)
+            or (p.numero_identite and tz_dans_texte(p.numero_identite, texte))]  # name in the other alphabet (13.6a4b)
 
 
 def analyser(contenu: bytes, patient, langue: str) -> Lecture:

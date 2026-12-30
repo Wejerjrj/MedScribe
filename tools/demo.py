@@ -79,13 +79,13 @@ def cles_de_demo(base: Path = BASE, fichier_env: Path = RACINE / ".env") -> dict
 
 def arguments(args: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--reset", action="store_true", help="efface demo.db et recrée la démo")
-    parser.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas le navigateur (vérifications)")
-    parser.add_argument("--riche", action="store_true", help="ajoute beaucoup de données partout (app/demo_volume.py)")
+    parser.add_argument("--reset", action="store_true", help="erases demo.db and recreates the demo")
+    parser.add_argument("--sans-navigateur", action="store_true", help="does not open the browser (checks)")
+    parser.add_argument("--riche", action="store_true", help="adds a lot of data everywhere (app/demo_volume.py)")
     # An old demo server still holds port 8001 and `demo.db` (locked on Windows): start a new one elsewhere, without touching
     # it.
-    parser.add_argument("--port", type=int, default=PORT, help=f"port du serveur (défaut : {PORT})")
-    parser.add_argument("--base", type=Path, default=BASE, help="fichier de la base de démo (défaut : demo.db)")
+    parser.add_argument("--port", type=int, default=PORT, help=f"server port (default: {PORT})")
+    parser.add_argument("--base", type=Path, default=BASE, help="demo database file (default: demo.db)")
     from app.langues import LANGUES
 
     parser.add_argument("--langue", choices=LANGUES, default="he",
@@ -132,12 +132,12 @@ def main() -> None:
     if args.reset and base.exists():
         base.unlink()
         base.with_suffix(".keys").unlink(missing_ok=True)  # a new demo base can get new keys
-        print("Démo remise à zéro.")
+        print("Demo reset.")
     os.environ.update(cles_de_demo(base))  # a clone without .env (interviewer): the demo's own keys
     migrer()  # first: a very old demo does not have all the columns yet
     if cabinet_a_remplacer(base):
         base.unlink()
-        print("La démo contenait l'ancien cabinet de Paris : elle est recréée avec le cabinet israélien.")
+        print("The demo contained the old Paris practice: it is recreated with the Israeli practice.")
         migrer()
     from app import demo_cabinet
     from app.database import SessionLocal
@@ -148,14 +148,14 @@ def main() -> None:
             from app import demo_volume
 
             if demo_volume.remplir_volume(db):
-                print("Démo riche ajoutée (patients, agenda, e-mails…).")
+                print("Rich demo added (patients, calendar, e-mails…).")
         choisir_langue(db, args.langue)
     url = f"http://localhost:{args.port}/"
-    print(f"Démo prête : {url}  (compte demo@medscribe.dev, mot de passe affiché sur la page). Ctrl+C pour arrêter.")
+    print(f"Demo ready: {url}  (account demo@medscribe.dev, password shown on the page). Ctrl+C to stop.")
     from app.demo_cabinet_il import ESPACE, PATIENTS
 
     tz = next(d["tz"] for d in PATIENTS if d["nom"] == ESPACE["nom"])
-    print(f"Espace patient (démo) : {url}patient/{ESPACE['lien']}  (ת״ז {tz} ; le code s'affiche à l'écran)")
+    print(f"Patient space (demo): {url}patient/{ESPACE['lien']}  (ת״ז {tz}; the code is shown on screen)")
     if not args.sans_navigateur:
         threading.Thread(target=lambda: (time.sleep(2), webbrowser.open(url)), daemon=True).start()
     import uvicorn

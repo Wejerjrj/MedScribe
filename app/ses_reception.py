@@ -88,7 +88,7 @@ def _client() -> httpx.Client:  # replaced in the tests (fake AWS)
     return httpx.Client(timeout=DELAI, follow_redirects=False)
 
 
-# ---------- Notification SNS : adresses et signature ----------
+# ---------- SNS notification: addresses and signature ----------
 
 def _adresse_sns(url: str, chemin: re.Pattern | None = None) -> bool:
     """True for an HTTPS address of `sns.<region>.amazonaws.com` (without credentials or a separate port); `chemin` =
@@ -138,7 +138,7 @@ def verifier_sns(message: dict) -> None:
     for champ in champs:
         valeur = message.get(champ)
         if valeur is None and champ == "Subject":
-            continue  # seul champ facultatif
+            continue  # only optional field
         if not isinstance(valeur, str):
             raise SnsInvalide("champ manquant")
         morceaux.append(f"{champ}\n{valeur}\n")
@@ -220,7 +220,7 @@ def lire_notification(texte: str) -> NotificationRecue | None:
         dmarc_politique=politique if politique in ("none", "quarantine", "reject") else None, recu_le=recu_le)
 
 
-# ---------- S3 : lire puis effacer ----------
+# ---------- S3: read then erase ----------
 
 def _demande_s3(methode: str, cle: str):
     s = get_settings()
@@ -262,10 +262,10 @@ def effacer_objet(cle: str) -> bool:
         with _client() as client:
             r = client.delete(url, headers=entetes)
     except httpx.HTTPError as e:
-        log.warning("Effacement d'un e-mail chez AWS impossible (%s).", type(e).__name__)
+        log.warning("Erasing an e-mail at AWS failed (%s).", type(e).__name__)
         return False
     if r.status_code not in (200, 204):
-        log.warning("Effacement d'un e-mail chez AWS refusé (HTTP %s).", r.status_code)
+        log.warning("Erasing an e-mail at AWS refused (HTTP %s).", r.status_code)
         return False
     return True
 

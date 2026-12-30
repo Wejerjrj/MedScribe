@@ -43,10 +43,10 @@ def message(role, contenu):
 
 def test_reply_language_follows_the_message_then_the_conversation_then_the_account():
     russe = [message("user", "Добавь пациенту Yossi Cohen Acamol."), message("assistant", "Какую дозу?")]
-    assert langue_de_reponse("Put Yossi Cohen on Acamol.", russe, "he") == "en"  # le message d'abord
+    assert langue_de_reponse("Put Yossi Cohen on Acamol.", russe, "he") == "en"  # the message first
     assert langue_de_reponse("500, 3", russe, "he") == "ru"  # then the conversation (the doctor's last message)
     assert langue_de_reponse("Yossi Cohen", [], "he") == "he"  # at the first message: the account
-    assert langue_de_reponse("Zorglub Martínez Acamol Optalgin Nurofen", [], "he") is None  # l'IA juge
+    assert langue_de_reponse("Zorglub Martínez Acamol Optalgin Nurofen", [], "he") is None  # the AI decides
 
 
 def test_history_with_image_blocks_is_read():

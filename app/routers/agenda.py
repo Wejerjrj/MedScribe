@@ -81,7 +81,7 @@ def _entre(db: Session, doctor: Doctor, debut: datetime, fin: datetime) -> list[
 def _verifier_creneau(db: Session, doctor: Doctor, debut: datetime, duree: int, fuseau: ZoneInfo,
                       ignorer: int | None = None) -> None:
     fin = debut + timedelta(minutes=duree)
-    for autre in _entre(db, doctor, debut - DUREE_MAX, fin):  # un rendez-vous dure au plus DUREE_MAX
+    for autre in _entre(db, doctor, debut - DUREE_MAX, fin):  # an appointment lasts at most DUREE_MAX
         autre_debut = en_utc(autre.debut)
         if autre.id != ignorer and autre_debut < fin and autre_debut + timedelta(minutes=autre.duree_minutes) > debut:
             sortie = rdv_out(autre, fuseau)

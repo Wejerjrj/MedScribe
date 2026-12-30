@@ -1,7 +1,7 @@
 :root {
-  /* Couleurs tirées de la teinte du site (app/couleurs.py, étape 12.12b) : valeurs de la teinte par défaut (indigo),
-     remplacées par app.js quand le médecin choisit la sienne (12.12c). Ne pas les changer à la main : un test les
-     compare à couleurs.palette(DEFAUT). */
+  /* Colours derived from the site's hue (app/couleurs.py, step 12.12b): values of the default hue (indigo), replaced by
+     app.js when the doctor chooses theirs (12.12c). Do not change them by hand: a test compares them with
+     couleurs.palette(DEFAUT). */
   --ink: #1a1e32; --muted: #5d6278; --line: #dce0f2; --bg: #f4f6ff; --paper: #ffffff;
   --accent: #4d53d9; --accent-2: #7d40c8; --accent-ink: #ffffff; --accent-doux: #e9eeff; --trait: #bbc7ff;
   --warn-bg: #fff4d6; --warn-ink: #7a4b00; --danger: #b3261e; --ok: #1b6b3a;
@@ -10,8 +10,8 @@
   --serif: Georgia, "Times New Roman", serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-/* Mode sombre (étape 11.6) : posé par app.js (appliquerTheme) selon le réglage du médecin : « automatique » suit
-   l'appareil, « clair » / « sombre » le forcent. Le CSS ne lit QUE data-theme, jamais directement le réglage de l'ordinateur. */
+/* Dark mode (step 11.6): set by app.js (appliquerTheme) from the doctor's setting: "automatic" follows the device,
+   "light" / "dark" force it. The CSS reads ONLY data-theme, never the computer's setting directly. */
 :root[data-theme="dark"] { --ink: #e8ebf6; --muted: #a8adc1; --line: #2d3147; --bg: #0c0e1c; --paper: #141728;
   --accent: #9aaaff; --accent-2: #bf9bfc; --accent-ink: #11143f; --accent-doux: #232849; --trait: #404986;
   --warn-bg: #3a2c0b; --warn-ink: #ffd98a; --danger: #ff8a80; --ok: #7fd6a0;
@@ -20,11 +20,11 @@
 html { height: 100%; }
 body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans);
        -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
-       /* iPhone couché (18.7a, viewport-fit=cover) : rien sous l'encoche */
+       /* iPhone in landscape (18.7a, viewport-fit=cover): nothing under the notch */
        padding-inline-start: env(safe-area-inset-left); padding-inline-end: env(safe-area-inset-right); }
-/* L'encoche est à gauche ou à droite de l'écran, quelle que soit la langue : en hébreu / arabe, début = droite. */
+/* The notch is on the left or the right of the screen, whatever the language: in Hebrew / Arabic, start = right. */
 [dir="rtl"] body { padding-inline-start: env(safe-area-inset-right); padding-inline-end: env(safe-area-inset-left); }
-/* Écran tactile (18.7a) : Safari d'iPhone agrandit toute la page quand on touche un champ écrit en moins de 16 px. */
+/* Touch screen (18.7a): iPhone Safari zooms the whole page when a field written smaller than 16 px is tapped. */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px !important; }
 }
@@ -34,27 +34,27 @@ button, input, textarea, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
-/* Bandeau de démo : toujours visible ; sa hauteur (--bandeau, mesurée par app.js) décale le menu fixe */
+/* Demo banner: always visible; its height (--bandeau, measured by app.js) shifts the fixed menu */
 .banner { position: sticky; top: 0; z-index: 60; background: var(--warn-bg); color: var(--warn-ink); padding: .5rem 1rem; text-align: center; font-size: .9rem; }
 
-/* Connexion */
+/* Login */
 .auth { max-width: 380px; margin: 8vh auto; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 2rem; }
 .auth h1 { font-size: 1.9rem; color: var(--accent); }
 .auth p.lead { color: var(--muted); margin: 0 0 1.25rem; }
-/* Langue des écrans de connexion (étape 11.7), en bas du formulaire */
+/* Language of the login screens (step 11.7), at the bottom of the form */
 .auth-langue { display: flex; align-items: center; gap: .45rem; margin: 1.1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--line); }
 .auth-langue select { width: auto; font-size: .9rem; padding: .3rem .5rem; }
 
-/* Hébreu et arabe (étape 11.7) : la page entière se retourne, car tout ce fichier n'utilise que des côtés « début /
-   fin » (inline-start / inline-end), jamais gauche / droite — un test le vérifie. Restent de gauche à droite : e-mails,
-   numéros de téléphone, clés et codes de double authentification. */
+/* Hebrew and Arabic (step 11.7): the whole page mirrors, because this whole file only uses "start / end" sides
+   (inline-start / inline-end), never left / right — a test checks it. Left to right stay: e-mails, phone numbers, keys
+   and two-factor codes. */
 [dir="rtl"] input[type=email], [dir="rtl"] input[type=tel] { direction: ltr; text-align: right; }
 [dir="rtl"] .secret, [dir="rtl"] .codes { direction: ltr; }
-/* Champs de texte libre : chaque ligne prend le sens de ce qui y est tapé (adresse en français dans une page en
-   hébreu : « 1 rue... » ne devient plus « rue... 1 » ; étape 11.8c). */
+/* Free-text fields: each line takes the direction of what is typed in it (French address in a Hebrew page: "1 rue..."
+   no longer becomes "rue... 1"; step 11.8c). */
 input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 
-/* Mise en page (étape 8.1) : menu de gauche fixe et sombre + contenu. Petit écran : le menu devient un tiroir (☰). */
+/* Layout (step 8.1): fixed dark left menu + content. Small screen: the menu becomes a drawer (☰). */
 :root {
   --nav-bg: #181958; --nav-haut: #212370; --nav-bas: #111243; --nav-ink: #f2f5ff; --nav-muted: #b6bcd8; --nav-active: #323981;
   --nav-hover: rgba(255, 255, 255, .08); --nav-line: rgba(255, 255, 255, .1);
@@ -91,7 +91,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .titre-section { margin: 1.6rem 0 .6rem; font-size: 1.1rem; }
 .side-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--nav-muted); padding: .35rem .35rem 0; }
 .plist { list-style: none; margin: 0 -.35rem; padding: 0 .35rem; overflow-y: auto; flex: 1; }
-/* Style Indigo (étape 12.12b) : dans le menu, « Nouveau patient » se détache en clair sur le dégradé */
+/* Indigo style (step 12.12b): in the menu, "New patient" stands out in light colour on the gradient */
 .side .btn { background: var(--nav-ink); color: var(--nav-haut); box-shadow: none; }
 .plist button { width: 100%; display: flex; align-items: center; gap: .65rem; text-align: start; background: none; border: 0;
                 color: inherit; padding: .45rem .5rem; border-radius: 8px; cursor: pointer; }
@@ -107,7 +107,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .pl-meta { font-size: .75rem; color: var(--nav-muted); }
 .voile { display: none; }
 .contenu { min-width: 0; }
-/* Compte du médecin : en petit, en haut à droite */
+/* Doctor's account: small, at the top right */
 .barre-haut { display: flex; justify-content: flex-end; padding: .9rem clamp(1rem, 3vw, 2.5rem) 0; max-width: 1240px; }
 .compte { position: relative; }
 .compte summary { list-style: none; display: flex; align-items: center; gap: .5rem; cursor: pointer; padding: .3rem; padding-inline-end: .6rem;
@@ -120,10 +120,10 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .compte-tete { align-items: flex-start; }
 .compte-tete .avatar.grand { width: 96px; height: 96px; font-size: 1.8rem; }
 .compte-tete .who { margin: .2rem 0 0; }
-/* Signature (étape 12.7) : un cadre blanc comme une feuille, même en mode sombre ; la ligne de base n'est qu'un repère
-   (fond CSS, absent de l'image envoyée). */
+/* Signature (step 12.7): a white frame like a sheet of paper, even in dark mode; the baseline is only a guide (CSS
+   background, absent from the uploaded image). */
 .signature-toile { display: block; width: 100%; max-width: 600px; height: auto; margin: .6rem 0; border: 1px dashed var(--line);
-  border-radius: 10px; cursor: crosshair; touch-action: none; color: #14213d; /* couleur de l'encre */
+  border-radius: 10px; cursor: crosshair; touch-action: none; color: #14213d; /* ink colour */
   background: linear-gradient(to bottom, transparent 74%, #d5dbe1 74%, #d5dbe1 calc(74% + 1px), transparent calc(74% + 1px)), #fff; }
 .signature-image { display: block; max-width: min(300px, 100%); max-height: 100px; margin: .3rem 0 .6rem; padding: .4rem .6rem;
   background: #fff; border: 1px solid var(--line); border-radius: 8px; }
@@ -135,7 +135,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .compte-id span { color: var(--muted); font-size: .8rem; }
 .compte-menu button { display: block; width: 100%; text-align: start; background: none; border: 0; padding: .5rem .6rem; border-radius: 6px; cursor: pointer; }
 .compte-menu button:hover { background: var(--bg); }
-/* Accueil : frise des prochains rendez-vous (étape 9.2) */
+/* Home: timeline of the next appointments (step 9.2) */
 .rdv-panel { max-width: 860px; }
 .rdv-tete { display: flex; justify-content: space-between; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; margin-bottom: .75rem; }
 .rdv-tete h3 { margin: 0; }
@@ -165,7 +165,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .badge.suivant { background: var(--accent-doux); border-color: transparent; color: var(--accent); font-weight: 600; }
 .vide { text-align: center; padding: 1.5rem 1rem; }
 .vide p { margin: .2rem 0; }
-/* Accueil : rendez-vous et tâches côte à côte (étape 10.9), l'un sous l'autre sur écran étroit */
+/* Home: appointments and tasks side by side (step 10.9), one under the other on a narrow screen */
 .accueil-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 1rem; align-items: start; max-width: 1220px; }
 .accueil-grille > .panel { margin: 0; }
 .accueil-grille .rdv-panel { max-width: none; }
@@ -174,7 +174,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .tache input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: .15rem 0 0; flex: none; accent-color: var(--accent); cursor: pointer; }
 .tache-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .tache-txt .who { font-size: .8rem; margin: .1rem 0 0; }
-.tache-txt .who a { display: inline-block; } /* 18.3 : le nom du patient passe à la ligne d'un bloc, jamais coupé */
+.tache-txt .who a { display: inline-block; } /* 18.3: the patient's name wraps as one block, never cut */
 .tache.retard .tache-txt .who { color: var(--danger); font-weight: 600; }
 .tache.faite .tache-txt > span:first-child { text-decoration: line-through; color: var(--muted); }
 .tache-suppr { background: none; border: 0; color: var(--muted); cursor: pointer; padding: .1rem .3rem; border-radius: 6px; }
@@ -185,7 +185,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .tache-ajout button { flex: none; }
 .taches-panel .msg:empty { display: none; }
 
-/* Agenda : calendrier du mois (étape 9.3) */
+/* Calendar: month view (step 9.3) */
 .cal-tete { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
 .cal-tete h2 { margin: 0; font-size: 1.15rem; }
 .cal-grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line);
@@ -218,13 +218,13 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .j-patient:hover strong { color: var(--accent); }
 .jour-detail { max-width: 860px; }
 
-/* Fenêtre (rendez-vous) : <dialog> natif, Échap pour fermer */
+/* Window (appointment): native <dialog>, Escape to close */
 .fenetre { width: min(560px, calc(100vw - 2rem)); border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem 1.4rem;
            background: var(--paper); color: var(--ink); box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
 .fenetre::backdrop { background: rgba(10, 20, 30, .45); }
 .fenetre h2 { margin-bottom: .75rem; }
 .fenetre-actions { margin-top: .5rem; }
-/* Documents reçus (étape 11.10) : fenêtre plus large, un résultat par ligne (examen, valeur, unité, normes) */
+/* Received documents (step 11.10): wider window, one result per line (test, value, unit, reference range) */
 .fenetre.large { width: min(860px, calc(100vw - 2rem)); }
 .fenetre .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; padding: .55rem .7rem; margin-bottom: .5rem; }
 .fenetre h3 { margin-top: 1rem; }
@@ -234,7 +234,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .doc-table { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; font-size: .92rem; }
 .doc-table th, .doc-table td { text-align: start; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
 .doc-table th { color: var(--muted); font-weight: 600; font-size: .82rem; }
-/* Téléphone : l'examen sur toute la ligne (avec ✕), puis valeur et unité, puis les normes */
+/* Phone: the test on the whole line (with ✕), then value and unit, then the reference range */
 @media (max-width: 640px) {
   .doc-ligne { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
   .doc-ligne [data-cle="nom"] { grid-column: 1 / 3; }
@@ -252,14 +252,14 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .main { padding: .5rem clamp(1rem, 3vw, 2.5rem) 6rem; width: 100%; max-width: 1240px; min-width: 0; }
 .who { font-size: .85rem; color: var(--muted); }
 
-/* En-têtes de page et liens de retour */
+/* Page headers and back links */
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
 .page-head h1 { margin: 0; font-size: 1.65rem; }
 .page-head .who { margin: .25rem 0 0; }
-/* Enregistrement continu (17.5) : barre collée en haut de toutes les pages pendant une écoute. */
+/* Continuous recording (17.5): bar stuck to the top of every page during a listening. */
 .barre-enregistrement { position: sticky; top: var(--bandeau, 0px); z-index: 20; display: flex; align-items: center;
   flex-wrap: wrap; gap: .5rem .8rem; padding: .55rem .9rem; border-radius: 12px;
-  /* mêmes bords que le contenu de la page (.main) */
+  /* same edges as the page content (.main) */
   margin: 0 clamp(1rem, 3vw, 2.5rem) .75rem; max-width: calc(1240px - 2 * clamp(1rem, 3vw, 2.5rem));
   background: var(--paper); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0, 0, 0, .08); font-weight: 600; }
 .barre-enregistrement[hidden] { display: none; }
@@ -270,7 +270,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .barre-enregistrement.redaction .barre-point, .barre-enregistrement.pret .barre-point { background: var(--accent); }
 @keyframes battement { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .barre-enregistrement.enregistre .barre-point { animation: none; } }
-/* Date de l'accueil (17.6) : vignette de calendrier, bandeau de la couleur du site en haut, grand chiffre du jour. */
+/* Home date (17.6): calendar tile, band in the site colour at the top, big day number. */
 .date-du-jour { display: grid; justify-items: center; min-width: 8.5rem; overflow: hidden; border-radius: 14px;
                 background: var(--paper); border: 1px solid var(--line); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 14%, transparent); }
 .date-du-jour > span { display: block; width: 100%; text-align: center; }
@@ -282,7 +282,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .lien-retour:hover { text-decoration: underline; }
 
 
-/* Fiche patient : en-tête, puis consultation (gauche) et dossier permanent (droite) */
+/* Patient file: header, then consultation (left) and permanent record (right) */
 .fiche-tete { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .fiche-id { flex: 1; min-width: 220px; }
 .fiche-id h1 { margin: 0; font-size: 1.65rem; }
@@ -292,7 +292,7 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .fiche .panel { margin: 0 0 1.25rem; }
 .fiche-droite { position: sticky; top: calc(var(--bandeau, 0px) + 1rem); }
 .fiche-droite .panel { margin: 0 0 1rem; }
-/* Fiche rangée (17.3) : en-tête en lignes courtes, photo cliquable, dossier en cases, liens vers les pages à part. */
+/* Tidied file (17.3): header in short lines, clickable photo, record in tiles, links to the separate pages. */
 .fiche-ligne { margin: .2rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
 .accord-ok { font-size: .75rem; color: var(--ok); border: 1px solid currentColor; border-radius: 999px;
              padding: 0 .4rem; white-space: nowrap; }
@@ -319,14 +319,14 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
 .lien-fiche .fleche { color: var(--muted); font-size: 1.2rem; line-height: 1; }
 .note-rdv { background: var(--bg); border-inline-start: 3px solid var(--accent); border-radius: 0; border-start-end-radius: 8px; border-end-end-radius: 8px; padding: .55rem .8rem; margin: 0 0 .5rem; }
 .fenetre-liens { margin: -.25rem 0 .5rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
-/* Consentement (étape 11.2) : une phrase discrète sous l'enregistreur, le nom du patient dessous. */
+/* Consent (step 11.2): a discreet sentence under the recorder, the patient's name below. */
 .consent { margin-top: 1rem; padding-top: .8rem; border-top: 1px dashed var(--line); }
 .consent-texte { margin: 0 0 .5rem; font-size: .82rem; line-height: 1.45; color: var(--muted); }
 .consent input { max-width: 26rem; }
 .c-ligne { display: flex; flex-direction: column; }
 .c-date { font-size: .8rem; color: var(--muted); }
 
-/* Consultation : sections séparées et barre d'actions toujours visible */
+/* Consultation: separate sections and an action bar always visible */
 .section { margin: 1.6rem 0 .25rem; padding-top: 1rem; border-top: 1px solid var(--line); text-transform: uppercase;
            font-size: .78rem; letter-spacing: .08em; color: var(--muted); }
 .barre-actions { position: sticky; bottom: 0; z-index: 5; background: var(--paper); border-top: 1px solid var(--line);
@@ -334,13 +334,13 @@ input[type=text], input[type=search], textarea { unicode-bidi: plaintext; }
                  border-radius: 0 0 12px 12px; }
 .barre-actions .msg { margin: .4rem 0 0; min-height: 0; }
 
-/* Éléments */
+/* Elements */
 label { display: block; font-size: .85rem; color: var(--muted); margin: .6rem 0 .2rem; }
 input[type=text], input[type=email], input[type=password], input[type=date], input[type=tel], input[type=search], input[type=number], input[type=time], select, textarea {
   width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: .5rem .6rem; }
 textarea { min-height: 4.5rem; resize: vertical; }
 input:disabled, textarea:disabled { background: transparent; border-style: dashed; opacity: .9; }
-/* Boutons en dégradé de la couleur du site, avec une ombre de la même couleur */
+/* Buttons in a gradient of the site colour, with a shadow of the same colour */
 .btn { background: var(--accent-fond); color: var(--accent-ink); border: 0; padding: .55rem 1.1rem; border-radius: 10px; cursor: pointer;
        font-weight: 600; box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 25%, transparent); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -352,25 +352,25 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .6rem; }
 .dossier { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 0; }
 .dossier dt { color: var(--muted); }
-.dossier dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }  /* adresse e-mail longue (16.5b) */
+.dossier dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }  /* long e-mail address (16.5b) */
 .msg { margin: .6rem 0; font-size: .9rem; min-height: 1.3em; }
-.msg:empty { min-height: 0; margin: 0; } /* 20.1 : un message vide ne laisse pas de grand blanc (onglet « Manuel ») */
+.msg:empty { min-height: 0; margin: 0; } /* 20.1: an empty message leaves no big blank space ("Manual" tab) */
 .msg.err { color: var(--danger); } .msg.ok { color: var(--ok); }
-/* Blocs : un trait de la couleur du site en haut, ombre douce */
+/* Blocks: a line in the site colour at the top, soft shadow */
 .panel { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--trait); border-radius: 14px; padding: 1.1rem 1.25rem; margin: 1rem 0; box-shadow: var(--shadow); }
 .panel > h3:first-child { font-size: 1.02rem; margin-bottom: .75rem; }
-/* Onglets en pastille */
+/* Pill-shaped tabs */
 .tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .75rem; }
 .tabs button { background: none; border: 0; padding: .45rem 1rem; cursor: pointer; border-radius: 99px; color: var(--muted); }
 .tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-doux); font-weight: 600; }
 .clist { list-style: none; margin: 0; padding: 0; }
 .clist button { width: 100%; text-align: start; background: none; border: 0; border-top: 1px solid var(--line); padding: .7rem .2rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .clist button:hover { background: var(--bg); }
-/* Case à cocher et sa phrase côte à côte, même sur téléphone (accord du patient aux SMS, étape 11.11) */
+/* Checkbox and its sentence side by side, even on a phone (patient's text message consent, step 11.11) */
 .case-a-cocher { display: flex; align-items: flex-start; gap: .55rem; }
 .case-a-cocher input { flex: none; width: auto; margin: .2rem 0 0; }
 .case-a-cocher label { margin: 0; }
-/* Historique des corrections d'une consultation validée (étape 12.5) */
+/* History of the corrections of a validated consultation (step 12.5) */
 .historique-versions { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .6rem; }
 .historique-versions summary { cursor: pointer; font-weight: 600; }
 .historique-versions .version { border-inline-start: 3px solid var(--line); padding: .3rem .8rem; margin: .7rem 0; }
@@ -380,8 +380,8 @@ input:disabled, textarea:disabled { background: transparent; border-style: dashe
 .choix-resultats .case-a-cocher { margin-top: .35rem; }
 .clist.messages li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
                      border-top: 1px solid var(--line); padding: .7rem .2rem; }
-/* Espace « Archives » (étape 12.13) : ses couleurs marron clair viennent de couleurs.palette_archives ; Jarvis n'y a
-   pas accès, il n'y est donc pas proposé. */
+/* "Archives" space (step 12.13): its light brown colours come from couleurs.palette_archives; Jarvis has no access to
+   it, so it is not offered there. */
 body.en-archives #jarvis-widget { display: none; }
 .bandeau-archives { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap;
                     background: var(--accent-doux); border: 1px solid var(--trait); border-radius: 10px;
@@ -390,7 +390,7 @@ body.en-archives #jarvis-widget { display: none; }
 .liste-archives .avatar { flex: none; }
 .ligne-export { justify-content: space-between; border-top: 1px solid var(--line); padding: .5rem .2rem; }
 #archives-filtre, #export-recherche { width: 100%; }
-/* Zikaron, l'agent des archives (étape 12.14) : bloc en haut de leur accueil. */
+/* Zikaron, the archives agent (step 12.14): block at the top of their home page. */
 .zikaron { border: 1px solid var(--trait); background: var(--accent-doux); }
 .zikaron h3 { margin-bottom: .2rem; }
 .zikaron-fil { display: flex; flex-direction: column; gap: 8px; margin: .6rem 0; }
@@ -410,7 +410,7 @@ body.en-archives #jarvis-widget { display: none; }
 .tag.validated { border-color: var(--ok); color: var(--ok); }
 .tag.error { border-color: var(--danger); color: var(--danger); }
 .tag.processing { border-color: var(--accent); color: var(--accent); }
-/* Espace patient, côté médecin (17.9e) */
+/* Patient space, doctor side (17.9e) */
 .tag.actif, .tag.traitee { border-color: var(--ok); color: var(--ok); }
 .tag.bloque, .tag.revoque { border-color: var(--danger); color: var(--danger); }
 .tag.invite, .tag.lue { border-color: var(--accent); color: var(--accent); }
@@ -421,15 +421,15 @@ body.en-archives #jarvis-widget { display: none; }
 .espace-texte { margin: .2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .demandes-accueil { margin-bottom: 1rem; }
 .rec { display: flex; align-items: center; gap: .6rem; }
-/* Ondes de la voix pendant l'enregistrement (voiceMeter dans app.js) : couleur = accent du thème */
+/* Voice waves during the recording (voiceMeter in app.js): colour = the theme's accent */
 .vu { display: block; width: 100%; max-width: 320px; height: 48px; margin-top: .6rem; color: var(--accent); }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s infinite; }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 @keyframes pulse { 50% { opacity: .25; } }
 
-/* Dossier : une « feuille » avec marge d'annotations */
+/* Record: a "sheet" with an annotation margin */
 .sheet { display: grid; grid-template-columns: 1fr 250px; gap: 1.25rem; align-items: start; }
-.sheet.seule { grid-template-columns: minmax(0, 1fr); }  /* consultation manuelle (17.4) : pas de contrôles */
+.sheet.seule { grid-template-columns: minmax(0, 1fr); }  /* manual consultation (17.4): no checks */
 .paper { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--trait); border-radius: 14px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow); }
 .margin { position: sticky; top: 1rem; font-size: .88rem; }
 .taches-groupe h4 { margin: .9rem 0 .3rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -453,7 +453,7 @@ body.en-archives #jarvis-widget { display: none; }
 .margin .good { color: var(--ok); }
 .item { display: flex; gap: .4rem; margin-bottom: .4rem; }
 .item input:first-child { flex: 1; } .item .posologie { flex: 1; }
-/* Poids et taille mesurés pendant la consultation (étape 13.1f2b) */
+/* Weight and height measured during the consultation (step 13.1f2b) */
 .mesures { margin: .6rem 0 .9rem; } .mesures h4 { margin: 0 0 .35rem; font-size: .9rem; color: var(--muted); }
 .mesures .row { gap: 1rem; flex-wrap: wrap; } .mesure input { width: 8rem; max-width: 100%; }
 details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
@@ -468,14 +468,14 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 @media (max-width: 900px) {
   .sheet { grid-template-columns: minmax(0, 1fr); } .margin { position: static; }
 }
-/* Petit écran : le menu sort de l'écran et s'ouvre par ☰ (au lieu de pousser le contenu vers le bas) */
+/* Small screen: the menu leaves the screen and opens with ☰ (instead of pushing the content down) */
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .topbar { display: flex; align-items: center; gap: .5rem; position: sticky; top: var(--bandeau, 0px); z-index: 50; background: var(--nav-fond);
             color: var(--nav-ink); padding: .55rem .8rem; }
   .side { position: fixed; top: 0; bottom: 0; inset-inline-start: 0; height: auto; width: min(300px, 86vw); z-index: 200; transform: translateX(-100%);
           transition: transform .2s ease; }
-  [dir="rtl"] .side { transform: translateX(100%); } /* le tiroir sort par la droite */
+  [dir="rtl"] .side { transform: translateX(100%); } /* the drawer comes out from the right */
   .menu-ouvert .side { transform: none; box-shadow: 0 0 30px rgba(0, 0, 0, .35); }
   .menu-close { display: block; }
   .barre-haut { display: none; }
@@ -493,10 +493,10 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .cal-entete { font-size: .64rem; letter-spacing: 0; }
   .main { padding-top: 1.1rem; }
   .compte-id .compte-nom { display: block; }
-  .barre-actions { padding-inline-end: 84px; } /* place pour le bouton de Jarvis */
-  /* Vu sur iPhone le 28/10 : la barre collante gardait des boutons au format ordinateur, un par ligne (220 px, un
-     quart de l'écran). Deux colonnes sur toute la largeur : avec un nombre impair de boutons (brouillon : 3, validée :
-     5), la case vide de la dernière ligne tombe sous le bouton de Jarvis ; nombre pair : sa place reste réservée. */
+  .barre-actions { padding-inline-end: 84px; } /* room for Jarvis's button */
+  /* Seen on iPhone on 28/10: the sticky bar kept desktop-sized buttons, one per row (220 px, a quarter of the screen).
+     Two columns across the whole width: with an odd number of buttons (draft: 3, validated: 5), the empty cell of the
+     last row falls under Jarvis's button; even number: its place stays reserved. */
   .barre-actions { padding-inline-end: 1rem; padding-top: .55rem; padding-bottom: calc(.55rem + env(safe-area-inset-bottom, 0px)); }
   .barre-actions:has(.row > :nth-child(even):last-child) { padding-inline-end: 84px; }
   .barre-actions .row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; align-items: stretch; }
@@ -504,16 +504,16 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
 
-/* Sécurité : double authentification */
-.qr { width: 200px; height: 200px; background: #fff; padding: 10px; border-radius: 8px; border: 1px solid var(--line); } /* toujours noir sur blanc, même en mode sombre : sinon illisible pour les téléphones */
+/* Security: two-factor authentication */
+.qr { width: 200px; height: 200px; background: #fff; padding: 10px; border-radius: 8px; border: 1px solid var(--line); } /* always black on white, even in dark mode: otherwise unreadable for phones */
 .secret { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08em; word-break: break-all; }
 .codes { list-style: none; padding: 0; columns: 2; font: 1rem/1.9 ui-monospace, Consolas, monospace; max-width: 22rem; }
 
-/* Réponses de Jarvis mises en forme (richText) */
+/* Formatted Jarvis answers (richText) */
 .jarvis-list { margin: .25rem 0; padding-inline-start: 1.2rem; }
 .jarvis-gap { height: .5rem; }
 
-/* --- Jarvis (copilote) : mêmes variables de couleur que le reste du site, donc mode sombre inclus --- */
+/* --- Jarvis (copilot): same colour variables as the rest of the site, so dark mode included --- */
 :root {
   --chat-head: #212370; --chat-head-ink: #f2f5ff; --chat-bg: #f9faff; --chat-user: #4d53d9; --chat-user-ink: #ffffff; --jarvis-1: #5d67ee; --jarvis-2: #b243ba; --jarvis-tete-2: #5d1c62;
   --jarvis-fond: linear-gradient(135deg, var(--jarvis-1), var(--jarvis-2));
@@ -549,7 +549,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .jarvis-loading { align-self: flex-start; font-size: .85em; color: var(--muted); margin-inline-start: 5px; font-style: italic; }
 .jarvis-confirm { padding: 12px 15px; border-radius: 12px; max-width: 85%; align-self: flex-start; background: var(--alert-bg); border: 1px solid var(--alert-line); color: var(--alert-ink); font-size: .95em; line-height: 1.4; }
 .jarvis-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-.jarvis-choix { background: var(--paper); border-color: var(--line); color: var(--ink); } /* PDF joint : quel dossier ? */
+.jarvis-choix { background: var(--paper); border-color: var(--line); color: var(--ink); } /* Attached PDF: which record? */
 .jarvis-resultats { display: flex; flex-wrap: wrap; gap: 6px; max-width: 85%; align-self: flex-start; }
 .jarvis-patient { border: 1px solid var(--line); background: var(--paper); color: var(--accent); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: .9em; font-weight: 600; }
 .jarvis-patient:hover, .jarvis-patient:focus-visible { background: var(--accent); color: var(--accent-ink); }
@@ -566,39 +566,39 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .jarvis-input input[type=text] { flex: 1; width: auto; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--bg); font-size: .95em; }
 .jarvis-attach { background: none; border: none; font-size: 1.2rem; cursor: pointer; padding: 0 6px; }
 .jarvis-micro { background: none; border: none; font-size: 1.15rem; cursor: pointer; padding: 0 6px; color: var(--ink); }
-.jarvis-micro.ecoute { color: var(--danger); animation: pulse 1.2s infinite; } /* écoute en cours */
+.jarvis-micro.ecoute { color: var(--danger); animation: pulse 1.2s infinite; } /* listening in progress */
 .voix-option { align-items: flex-start; flex-wrap: nowrap; margin: .35rem 0; }
 .voix-option label { margin: 0; color: var(--ink); font-size: .9rem; }
 .jarvis-send { background: var(--chat-user); color: var(--chat-user-ink); border: none; border-radius: 20px; padding: 0 15px; cursor: pointer; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .jarvis-fab { transition: none; } .jarvis-fab:hover { transform: none; } }
-/* Téléphone : le chat occupe tout le bas de l'écran */
+/* Phone: the chat takes up the whole bottom of the screen */
 @media (max-width: 600px) {
   .jarvis-panel { inset-inline: 0; bottom: 0; width: auto; max-width: none; height: 85vh; max-height: none; border-radius: 12px 12px 0 0; }
   .jarvis-fab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 16px; }
-  /* Barre d'actions collante (consultation) : un rond plus petit, logé dans la case vide de sa dernière ligne, au lieu
-     de mordre sur le bouton du dessus (vu sur iPhone le 28/10). */
+  /* Sticky action bar (consultation): a smaller circle, placed in the empty cell of its last row, instead of
+     overlapping the button above (seen on iPhone on 28/10). */
   body:has(.barre-actions) .zikaron-fab, body:has(.barre-actions) .jarvis-fab {
     width: 44px; height: 44px; font-size: 22px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 12px; }
-  .jarvis-ouvert .jarvis-fab { display: none; } /* le chat plein écran a sa croix ✖ ; sinon le rond cache « Envoyer » */
+  .jarvis-ouvert .jarvis-fab { display: none; } /* the full-screen chat has its ✖ cross; otherwise the circle hides "Send" */
   .jarvis-input { padding: 10px; }
   .grid3 { grid-template-columns: 1fr 1fr; }
 }
 
-/* Champ que Jarvis vient de modifier (surligner() dans app.js) */
+/* Field Jarvis has just changed (surligner() in app.js) */
 .jarvis-flash { background: var(--warn-bg) !important; color: var(--warn-ink); transition: background-color .5s; }
 
-/* Bandeau des antécédents et allergies sur la fiche patient */
+/* History and allergies banner on the patient file */
 .allergies { background: var(--alert-bg); color: var(--alert-ink); border: 1px solid var(--alert-line); padding: .6rem .9rem; border-radius: 12px; border-inline-start: 5px solid var(--danger-solid); font-size: .92em;
              margin-bottom: 1.25rem; font-weight: 700; }
 
-/* Écoute en direct coupée (étape 13.1c2) : alerte de l'enregistreur et bandeaux « Reprendre » de la fiche */
+/* Live listening cut (step 13.1c2): the recorder's alert and the file's "Resume" banners */
 .alerte-direct { background: var(--alert-bg); color: var(--alert-ink); border: 1px solid var(--alert-line);
                  border-inline-start: 5px solid var(--danger-solid); padding: .6rem .9rem; border-radius: 12px;
                  margin: .6rem 0; font-weight: 600; }
 .alerte-direct p { margin: 0 0 .5rem; }
 .alerte-direct .msg { margin: .3rem 0 0; font-weight: 400; }
 
-/* Notes en direct (étape 13.1d2) : discrètes, sous l'enregistreur ; un point se déplie sur la phrase entendue */
+/* Live notes (step 13.1d2): discreet, under the recorder; a point unfolds to the sentence heard */
 .notes-direct { margin: .8rem 0 0; padding-inline-start: .8rem; border-inline-start: 3px solid var(--trait); }
 .notes-direct h3 { margin: 0; font-size: .95rem; }
 .notes-direct .hint { margin: .1rem 0 .4rem; font-size: .8rem; color: var(--muted); }
@@ -613,13 +613,13 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .alerte-direct .notes-direct { margin: .5rem 0 0; font-weight: 400; color: var(--ink); }
 .alerte-direct .notes-direct > summary { color: inherit; font-weight: 600; }
 
-/* Téléphone avec le pays (étape 11.5) : la liste des pays à gauche du numéro, toujours visible. */
+/* Phone with its country (step 11.5): the list of countries to the left of the number, always visible. */
 .tel { display: flex; gap: .4rem; }
 .tel .tel-pays { flex: 0 1 auto; width: auto; max-width: 55%; }
 .tel input { flex: 1 1 8rem; min-width: 0; }
 
-/* Avatars des patients (étape 12.12b) : une couleur par patient, tirée de son numéro (classeAvatar dans app.js), la
-   même dans le menu, la frise du jour et sa fiche ; on les reconnaît d'un coup d'œil. */
+/* Patient avatars (step 12.12b): one colour per patient, taken from their number (classeAvatar in app.js), the same in
+   the menu, the day's timeline and their file; they can be recognised at a glance. */
 .avatar.av-0 { background: var(--av-0); color: var(--av-ink); }
 .avatar.av-1 { background: var(--av-1); color: var(--av-ink); }
 .avatar.av-2 { background: var(--av-2); color: var(--av-ink); }
@@ -627,13 +627,13 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .avatar.av-4 { background: var(--av-4); color: var(--av-ink); }
 .avatar.av-5 { background: var(--av-5); color: var(--av-ink); }
 
-/* Grand écran : une marge de fin pour le rond de Jarvis (il cachait « Ajouter » des tâches de l'accueil, vu en 12.12) */
+/* Large screen: an end margin for Jarvis's circle (it hid "Add" in the home screen's tasks, seen in 12.12) */
 @media (min-width: 761px) {
   .main { padding-inline-end: 96px; }
 }
 
-/* Mouvement léger (étape 12.12b) : la page apparaît en douceur, les cartes se soulèvent au survol, le rond de Jarvis
-   « respire ». Tout s'arrête si l'appareil demande moins d'animations. */
+/* Light motion (step 12.12b): the page appears smoothly, cards lift on hover, Jarvis's circle "breathes". Everything
+   stops if the device asks for fewer animations. */
 @keyframes apparition { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes halo { 50% { box-shadow: 0 6px 30px color-mix(in srgb, var(--jarvis-2) 60%, transparent); } }
 .main > * { animation: apparition .3s ease-out both; }
@@ -647,9 +647,8 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .frise-carte:hover { transform: none; }
 }
 
-/* Couleur du site (étape 12.12c) : barre arc-en-ciel (dégradé posé par app.js dans --arc, la version la plus vive de
-   chaque teinte) et curseur rond de la couleur choisie (--pouce). Toujours de gauche à droite : un spectre de couleurs
-   n'a pas de sens de lecture. */
+/* Site colour (step 12.12c): rainbow bar (gradient set by app.js in --arc, the brightest version of each hue) and round
+   slider of the chosen colour (--pouce). Always left to right: a colour spectrum has no reading direction. */
 .couleur-nom { margin: .6rem 0 0; font-weight: 700; color: var(--accent); }
 .arc-en-ciel { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: .7rem 0 1rem;
   padding: 0; border: 0; border-radius: 99px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
@@ -662,7 +661,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   border: 4px solid #ffffff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); cursor: grab; }
 .arc-en-ciel:focus-visible { outline-offset: 4px; }
 
-/* Zikaron, robot flottant des archives (étape 16.3) : en bas à droite, sans lien avec le widget de Jarvis. */
+/* Zikaron, the archives' floating robot (step 16.3): at the bottom right, unrelated to Jarvis's widget. */
 .zikaron-fab {
   position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 20px; width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--trait);
   background: var(--accent-doux); color: var(--ink); font-size: 28px; cursor: pointer; z-index: 10000;
@@ -675,12 +674,12 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 }
 .zikaron-fenetre[hidden] { display: none; }
 .zikaron-fenetre .zikaron { margin: 0; border: none; background: transparent; }
-/* Boîte MedScribe dans les Réglages (16.5c) : « dr.cohen » + « @domaine » sur une ligne, sans déborder sur téléphone. */
+/* MedScribe mailbox in Settings (16.5c): "dr.cohen" + "@domain" on one line, without overflowing on a phone. */
 .alias-ligne { display: flex; gap: .4rem; align-items: center; margin-bottom: .75rem; }
 .alias-ligne input { flex: 1; min-width: 0; }
 .alias-domaine { color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
 
-/* Messagerie (étape 16.5d) : dossiers et liste à gauche, e-mail ouvert à droite ; sur téléphone, l'un ou l'autre. */
+/* Messages (step 16.5d): folders and list on the left, open e-mail on the right; on a phone, one or the other. */
 .side-messagerie { position: relative; }
 .pastille { position: absolute; top: -6px; inset-inline-end: -6px; min-width: 1.15rem; padding: 0 .3rem; border-radius: 99px;
             background: var(--danger); color: var(--paper); font-size: .7rem; font-weight: 700; line-height: 1.15rem; text-align: center; }
@@ -728,7 +727,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
   .messagerie-retour { display: inline-block; }
 }
 
-/* Étape 16.5e : envois au patient (lien sécurisé vers un PDF) et état des e-mails envoyés. */
+/* Step 16.5e: sending to the patient (secure link to a PDF) and status of the e-mails sent. */
 .envoi-patient .row { align-items: center; gap: .5rem; flex-wrap: wrap; }
 .envoi-patient select { width: auto; min-width: 12rem; }
 .liens-envoyes { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .6rem; }
@@ -737,7 +736,7 @@ details { margin: 1rem 0; } summary { cursor: pointer; color: var(--muted); }
 .envoi-echec { color: var(--danger); }
 .badge.envoi-echec { border-color: currentColor; }
 
-/* Étape 16.7a : réglages de la prise de rendez-vous en ligne. */
+/* Step 16.7a: settings of the online appointment booking. */
 .prise-rdv-jours { display: grid; gap: .45rem; margin-bottom: 1rem; }
 .prise-rdv-jour { display: grid; grid-template-columns: 7.5rem 1fr; align-items: start; gap: .5rem; }
 .prise-rdv-nom { font-weight: 600; padding-top: .35rem; text-transform: capitalize; }

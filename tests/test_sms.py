@@ -104,10 +104,10 @@ def test_old_number_without_country_code_is_refused(client, auth):
 
 
 @pytest.mark.parametrize("texte, attendu", [
-    ("a" * 160, 1), ("a" * 161, 2), ("a" * 306, 2), ("a" * 307, 3),  # alphabet SMS de base : 160, puis 153 par SMS
+    ("a" * 160, 1), ("a" * 161, 2), ("a" * 306, 2), ("a" * 307, 3),  # basic SMS alphabet: 160, then 153 per text message
     ("Résultats à 10 h, merci.", 1),  # é and à are part of the basic SMS alphabet
     ("ש" * 70, 1), ("ש" * 71, 2), ("é" * 10 + "ê", 1),  # Hebrew, "ê": 70 characters, then 67 per text message
-    ("{}" * 40, 1), ("{}" * 41, 2),  # { et } comptent double (extension de l'alphabet)
+    ("{}" * 40, 1), ("{}" * 41, 2),  # { and } count double (alphabet extension)
 ])
 def test_segments_are_counted_like_operators_do(texte, attendu):
     assert sms.segments(texte) == attendu
@@ -128,7 +128,7 @@ def test_daily_limit_per_doctor(client, auth, monkeypatch):
     envoyer(p["id"])
     with pytest.raises(sms.EnvoiRefuse, match=re.escape(t("serveur.sms_limite", max=2))):
         envoyer(p["id"])
-    with SessionLocal() as db:  # plus de 24 h : ne compte plus
+    with SessionLocal() as db:  # more than 24 h: no longer counts
         for m in db.query(Message):
             m.created_at = datetime.now(UTC) - timedelta(hours=25)
         db.commit()

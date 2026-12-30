@@ -1,18 +1,18 @@
 "use strict";
-// MedScribe — Mon compte : profil professionnel, signature, préférences de rédaction, mot de passe.
+// MedScribe — My account: professional profile, signature, writing preferences, password.
 
-// Informations professionnelles du médecin (en-tête des PDF, documents de Jarvis) : inscription et « Mon compte ».
+// The doctor's professional information (header of the PDFs, Jarvis's documents): sign-up and “My account”.
 function champsProfil(d) {
   const input = (props, valeur) => h("input", { type: "text", value: valeur || "", ...props });
   const inputs = {
     full_name: input({ autocomplete: "name", required: true, maxLength: 120 }, d.full_name),
     specialty: input({ required: true, maxLength: 80 }, d.specialty || tr("profil.specialite_defaut")),
     adresse_cabinet: input({ autocomplete: "street-address", required: true, maxLength: 300 }, d.adresse_cabinet),
-    // Code postal israélien (מיקוד) : 7 chiffres.
+    // Israeli postcode (מיקוד): 7 digits.
     code_postal: input({ autocomplete: "postal-code", inputMode: "numeric", required: true, pattern: "[0-9]{7}",
       maxLength: 7, title: tr("profil.code_postal_aide") }, d.code_postal),
     ville: input({ autocomplete: "address-level2", required: true, maxLength: 100 }, d.ville),
-    // Licence du ministère de la Santé (מ.ר., étape 12.9) : seul identifiant du médecin (13.5b).
+    // Ministry of Health licence (מ.ר., step 12.9): the doctor's only identifier (13.5b).
     numero_licence: input({ pattern: "([0-9]{1,2}-)?[0-9]{4,7}", maxLength: 10, title: tr("profil.licence_aide") },
       d.numero_licence),
   };
@@ -39,19 +39,19 @@ function profilPanel() {
       e.preventDefault();
       try {
         me = await api("/auth/profil", { method: "PUT", json: profil.valeurs() });
-        carteMedecin(); // nom et spécialité du menu du compte
+        carteMedecin(); // name and specialty in the account menu
         flash(msg, tr("compte.profil_enregistre"), "ok");
       } catch (err) { flash(msg, err.message, "err"); }
     } }, profil.champs, msg, h("button", { class: "btn", type: "submit" }, tr("compte.profil_enregistrer"))));
 }
 
-// Signature du médecin (étape 12.7) : dessinée dans le cadre (souris, doigt, stylet) ou prise en photo sur une feuille
-// blanche ; le serveur ne garde que l'encre (app/signatures.py) et l'appose sur ses PDF. `apres` : appelée après un
-// enregistrement (page qui suit l'inscription).
+// The doctor's signature (step 12.7): drawn in the frame (mouse, finger, stylus) or photographed on a white sheet; the
+// server only keeps the ink (app/signatures.py) and applies it to their PDFs. `apres`: called after saving (page that
+// follows sign-up).
 function panneauSignature(apres) {
   const msg = h("p", { class: "msg", role: "alert" });
   const actuelle = h("div", { class: "signature-actuelle" });
-  // Signature déjà enregistrée : elle est montrée, et le cadre de dessin n'apparaît qu'au clic sur « Changer ».
+  // Signature already saved: it is shown, and the drawing frame only appears after a click on “Change”.
   const montrer = async () => {
     let image = null;
     try { image = me.a_signature ? (await api("/auth/signature")).signature : null; } catch { image = null; }
@@ -69,7 +69,7 @@ function panneauSignature(apres) {
       : h("p", { class: "who" }, tr("signature.aucune")));
   };
 
-  // Cadre de dessin : 900 x 300 points, affiché à la largeur de l'écran ; les positions sont ramenées à ces points.
+  // Drawing frame: 900 x 300 points, shown at the screen's width; positions are brought back to these points.
   const toile = h("canvas", { class: "signature-toile", width: 900, height: 300, role: "img", "aria-label": tr("signature.zone") });
   const ctx = toile.getContext("2d");
   let trace = false, crayon = null;
@@ -83,11 +83,11 @@ function panneauSignature(apres) {
     crayon = e.pointerId; trace = true;
     Object.assign(ctx, { lineWidth: 5, lineCap: "round", lineJoin: "round", strokeStyle: getComputedStyle(toile).color });
     const [x, y] = point(e);
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y); ctx.stroke(); // un simple point (accent, i) se voit
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y); ctx.stroke(); // a single dot (accent, i) shows
   });
   toile.addEventListener("pointermove", (e) => {
     if (e.pointerId !== crayon) return;
-    const fins = (e.getCoalescedEvents && e.getCoalescedEvents()) || []; // tous les points du geste : trait lisse
+    const fins = (e.getCoalescedEvents && e.getCoalescedEvents()) || []; // all the points of the gesture: smooth stroke
     for (const ev of fins.length ? fins : [e]) { const [x, y] = point(ev); ctx.lineTo(x, y); }
     ctx.stroke();
     const [x, y] = point(e);
@@ -131,7 +131,7 @@ function panneauSignature(apres) {
     msg);
 }
 
-// Page qui suit l'inscription (étape 12.7) : la signature est demandée tout de suite, « Plus tard » possible.
+// Page that follows sign-up (step 12.7): the signature is asked for right away, “Later” possible.
 function viewSignature(main) {
   const suite = h("button", { class: "btn ghost", type: "button", onclick: () => { location.hash = "#/"; } }, tr("signature.plus_tard"));
   main.append(enTete(tr("signature.titre"), tr("signature.sous_titre")),
@@ -140,7 +140,7 @@ function viewSignature(main) {
     h("p", { class: "who" }, tr("signature.plus_tard_aide")));
 }
 
-// ---------- Mon compte : préférences de rédaction, mot de passe, double authentification ----------
+// ---------- My account: writing preferences, password, two-factor authentication ----------
 async function preferencesPanel() {
   const { preferences } = await api("/auth/preferences");
   const zone = h("textarea", { rows: 6, maxLength: 2000, value: preferences,
@@ -176,7 +176,7 @@ function passwordPanel() {
       try {
         const t = await api("/auth/password", { method: "POST",
           json: { current_password: actuel.value, new_password: nouveau.value } });
-        token = t.access_token; sessionStorage.setItem("ms_token", token); // les autres sessions sont fermées
+        token = t.access_token; sessionStorage.setItem("ms_token", token); // the other sessions are closed
         actuel.value = nouveau.value = confirmation.value = "";
         flash(msg, tr("mdp.change"), "ok");
       } catch (err) { flash(msg, err.message, "err"); }
@@ -188,7 +188,7 @@ function passwordPanel() {
       h("button", { class: "btn", type: "submit" }, tr("mdp.changer"))));
 }
 
-// En-tête de « Mon compte » : la photo du médecin en grand, en haut à gauche, et de quoi la changer.
+// Header of “My account”: the doctor's photo shown large, at the top left, and a way to change it.
 function enteteCompte() {
   const msg = h("p", { class: "msg", role: "alert" });
   const fichier = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
@@ -214,8 +214,8 @@ function enteteCompte() {
       msg));
 }
 
-// « Mon compte » : qui je suis (photo, profil professionnel, signature). La sécurité, l'apparence, la langue et les
-// archives sont dans les Réglages (étapes 11.6, 11.7, 12.13).
+// “My account”: who I am (photo, professional profile, signature). Security, appearance, language and archives are in
+// Settings (steps 11.6, 11.7, 12.13).
 async function viewSecurity(main) {
   me = await api("/auth/me");
   main.append(enteteCompte(), profilPanel(), panneauSignature());

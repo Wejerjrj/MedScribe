@@ -118,7 +118,7 @@ EXTRACTION_SCHEMA = anthropic.transform_schema(LLMExtraction)
 EXTRACTION_SCHEMA["required"] = [*EXTRACTION_SCHEMA["required"], "langue_transcription"]
 
 
-EXTRACTION_SCHEMA["properties"]["langue_transcription"].pop("description", None)  # « {default: } » : sans objet ici
+EXTRACTION_SCHEMA["properties"]["langue_transcription"].pop("description", None)  # "{default: }": not relevant here
 
 
 # Clinical examination and measurements (13.1f2b): optional for old reports, but always filled in by the AI (empty list,
@@ -307,7 +307,7 @@ def _generate_json_claude(transcription: str, preferences: str | None = None, la
     Answer cut off (`max_tokens`): redone ONCE at medium effort (less thinking, same writing), then an error."""
     usage = {"input_tokens": 0, "output_tokens": 0}  # both calls counted: that is the real cost
     for effort in ("high", "medium"):  # medical report: accuracy comes before cost
-        log.info("Appel à Claude (extraction, effort %s)...", effort)
+        log.info("Calling Claude (extraction, effort %s)...", effort)
         resp = client._ask_claude(
             en_continu=True,
             max_tokens=EXTRACTION_MAX_TOKENS,
@@ -324,7 +324,7 @@ def _generate_json_claude(transcription: str, preferences: str | None = None, la
         usage["output_tokens"] += resp.usage.output_tokens  # thinking included
         if resp.stop_reason != "max_tokens":
             return _text(resp), resp.model, usage
-        log.warning("Compte-rendu coupé par max_tokens en effort %s.", effort)
+        log.warning("Report cut by max_tokens at effort %s.", effort)
     raise LLMError(traduire("serveur.consultation_trop_longue"), status=422)
 
 

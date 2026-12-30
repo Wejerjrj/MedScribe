@@ -71,7 +71,7 @@ def test_expected_languages_come_from_the_patient_the_doctor_and_hebrew():
     assert flux.langues_attendues(SimpleNamespace(langue="he"), SimpleNamespace(langue_messages="")) == ["he"]
 
 
-# ---------- La transcription ----------
+# ---------- The transcription ----------
 
 class FauxWhisper:
     """Each segment is a plateau of amplitude v: its language is given by `langues[v]`, its words are "vN-k"."""
@@ -134,8 +134,8 @@ def test_mixed_packet_one_call_per_language_and_words_back_in_order(faux):
     plateaux = [1, 0, 2, 0, 3, 0, 4]
     etat = {"entendues": ["ru"], "sures": {"ru": 2}}
     texte = flux.transcrire_passage(audio_de(plateaux), paroles_de(plateaux), ["he"], etat)
-    assert texte == "v1-1 v1-2 v2-1 v2-2 v3-1 v3-2 v4-1 v4-2"  # l'ordre de la consultation
-    assert [(lg, mots) for lg, mots, _ in w.appels] == [("he", True), ("ru", True)]  # un appel par langue
+    assert texte == "v1-1 v1-2 v2-1 v2-2 v3-1 v3-2 v4-1 v4-2"  # the order of the consultation
+    assert [(lg, mots) for lg, mots, _ in w.appels] == [("he", True), ("ru", True)]  # one call per language
     # Each call only receives its segments (plus a short silence between them), not the whole chunk.
     assert all(n < 3 * TAUX for _, _, n in w.appels)
     assert etat["derniere"] == "ru"

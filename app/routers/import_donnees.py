@@ -35,7 +35,7 @@ def importer(fichier: UploadFile = File(...), db: Session = Depends(get_db), doc
     for _, saisie in a.importables:
         creer_patient(db, doctor, saisie)
     audit.log(db, doctor.id, "import_patients", "cabinet", doctor.id)
-    db.commit()  # tout ou rien
+    db.commit()  # all or nothing
     return {"crees": len(a.importables), "doublons_ignores": len(a.doublons), "invalides": len(a.invalides)}
 
 
@@ -55,5 +55,5 @@ def importer_cabinet(fichier: UploadFile = File(...), db: Session = Depends(get_
                      doctor: Doctor = Depends(current_doctor)):
     a = import_cabinet.analyser(db, doctor.id, _lire_cabinet(fichier))
     resultat = import_cabinet.ecrire(db, doctor.id, a)
-    db.commit()  # tout ou rien
+    db.commit()  # all or nothing
     return resultat

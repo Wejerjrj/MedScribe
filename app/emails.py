@@ -18,7 +18,7 @@ def envoyer(destinataire: str, sujet: str, texte: str, langue: str = "fr") -> bo
     impossible (not configured or an error), without raising."""
     s = get_settings()
     if not s.smtp_host:
-        log.warning("Envoi d'e-mail non configuré (SMTP_HOST vide) : message « %s » non envoyé.", sujet)
+        log.warning("E-mail sending not configured (SMTP_HOST empty): message \"%s\" not sent.", sujet)
         return False
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.smtp_from, destinataire, sujet
@@ -30,7 +30,7 @@ def envoyer(destinataire: str, sujet: str, texte: str, langue: str = "fr") -> bo
         remettre_smtp(msg)
         return True
     except (OSError, smtplib.SMTPException):
-        log.exception("Échec de l'envoi de l'e-mail « %s ».", sujet)
+        log.exception("Sending the e-mail \"%s\" failed.", sujet)
         return False
 
 

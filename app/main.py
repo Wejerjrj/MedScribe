@@ -85,7 +85,7 @@ def base_a_jour(moteur: Engine = engine) -> bool:
                 return True
             return MigrationContext.configure(conn).get_current_revision() == derniere_migration()
     except Exception:
-        log.exception("Version de la base impossible à vérifier.")
+        log.exception("Database version could not be checked.")
         return True
 
 
@@ -98,10 +98,10 @@ def _expirer_analyses_bloquees() -> None:
             expirees = [c for c in en_cours if expirer_si_bloquee(c)]
             if expirees:
                 db.commit()
-                log.warning("%d analyse(s) audio bloquée(s) passée(s) en erreur.", len(expirees))
+                log.warning("%d stuck audio analysis(es) set to error.", len(expirees))
     except Exception:
         # Database not migrated yet, etc.: never prevent the API from starting for that.
-        log.exception("Nettoyage des consultations en cours impossible.")
+        log.exception("Cleaning up the consultations in progress failed.")
 
 
 @asynccontextmanager

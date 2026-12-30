@@ -277,7 +277,7 @@ AUTRES = {"rechercher_patient_par_nom", "rechercher_patientele", "resume_patient
           "preparer_message_resultats",
           # 16.5f: read-only access to the MedScribe mailbox.
           "lire_messagerie",
-          # 17.8 : une consultation en entier, transcription comprise (lecture seule).
+          # 17.8: a whole consultation, transcript included (read-only).
           "lire_consultation",
           # 19.1b: two ids; the drugs come from the validated consultation, never from Claude.
           "renouveler_ordonnance"}

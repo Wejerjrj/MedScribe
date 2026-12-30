@@ -104,7 +104,7 @@ def test_one_hour_live_consultation_gives_a_full_draft(client, auth, patient, cl
     r = client.post(f"/api/patients/{patient['id']}/consultations/direct", json={"consentement": CONSENTEMENT},
                     headers=auth)
     cid = r.json()["id"]
-    for numero in range(heure_en_direct):  # un paquet (une parole puis un silence) par bloc de ~5 min
+    for numero in range(heure_en_direct):  # one chunk (speech then silence) per block of ~5 min
         envoyer(client, auth, cid, numero, (EN_TETE if numero == 0 else b"") + cluster(1) + cluster(0))
     claude.replies.append(reponse([phrase(0), phrase(PHRASES // 2), phrase(PHRASES - 1)]))
     r = client.post(f"/api/consultations/{cid}/direct/fin", json={"segment": 0, "paquets": heure_en_direct},
@@ -124,7 +124,7 @@ def test_one_hour_live_consultation_gives_a_full_draft(client, auth, patient, cl
     assert r.json()["transcription"] == corrigee
 
 
-# ---------- Limites de longueur ----------
+# ---------- Length limits ----------
 
 @pytest.mark.parametrize("modele", [schemas.TextIn, schemas.ConsultationUpdate, schemas.ModificationIn])
 def test_every_transcript_field_accepts_one_hour(modele):

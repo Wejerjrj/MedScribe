@@ -194,7 +194,7 @@ def _chercher(args: dict, db, doctor_id: int, fuseau, recherche: _Recherche) -> 
             continue
         trouvees.append((c, jour))
     patients = []
-    if nom and not (debut or fin or jour_du_mois or jour_semaine or mots):  # « Pierre Parriet » : son dossier aussi
+    if nom and not (debut or fin or jour_du_mois or jour_semaine or mots):  # "Pierre Parriet": their record too
         patients = db.scalars(select(Patient).where(Patient.doctor_id == doctor_id, Patient.archived_at.is_not(None),
                                                     filtre_nom(nom)).order_by(Patient.archived_at.desc())).all()
     audit.log(db, doctor_id, "zikaron_recherche", "archives")  # without the criteria (they may name a patient)

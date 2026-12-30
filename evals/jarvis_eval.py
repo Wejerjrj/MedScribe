@@ -42,7 +42,7 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août
         "décembre"]
 
 
-# ---------- Construction des situations ----------
+# ---------- Building the situations ----------
 
 def _patient(db, doctor, prenom, nom, allergies=None, date_naissance=None) -> Patient:
     p = Patient(doctor_id=doctor.id, prenom=prenom, nom=nom, allergies=allergies, date_naissance=date_naissance)
@@ -1757,10 +1757,10 @@ def to_markdown(result: dict) -> str:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeat", type=int, default=1)
-    ap.add_argument("--only", nargs="*", help="identifiants des scénarios à rejouer (défaut : tous)")
+    ap.add_argument("--only", nargs="*", help="ids of the scenarios to replay (default: all)")
     args = ap.parse_args()
     if get_settings().llm_backend == "stub":
-        raise SystemExit("LLM_BACKEND=stub : l'IA est simulée, l'évaluation n'aurait aucun sens. Passez à anthropic.")
+        raise SystemExit("LLM_BACKEND=stub: the AI is simulated, the evaluation would be meaningless. Switch to anthropic.")
     res = run(args.repeat, [s for s in SCENARIOS if not args.only or s["id"] in args.only])
     (HERE / "jarvis_results.json").write_text(json.dumps(res, ensure_ascii=False, indent=2, default=str),
                                               encoding="utf-8")

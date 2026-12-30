@@ -1,10 +1,10 @@
 "use strict";
-// MedScribe — Accueil : rendez-vous du jour, tâches, date du jour.
+// MedScribe — Home: today's appointments, tasks, today's date.
 
-// ---------- Accueil : les prochains rendez-vous (étape 9.2) ----------
-// L'agenda suit le fuseau horaire de l'appareil du médecin : il est envoyé au serveur, qui calcule « aujourd'hui » /
-// « demain » et renvoie les heures dans ce fuseau, avec leur décalage (« 2026-10-20T09:00:00+02:00 ») ; on lit donc
-// l'heure et la date dans le texte. Les heures saisies partent en heure exacte (toISOString).
+// ---------- Home: the next appointments (step 9.2) ----------
+// The calendar follows the time zone of the doctor's device: it is sent to the server, which computes “today” /
+// “tomorrow” and returns the times in that time zone, with their offset (“2026-10-20T09:00:00+02:00”); so the time and
+// the date are read from the text. The times entered are sent as exact instants (toISOString).
 const FUSEAU_APPAREIL = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
 const avecFuseau = (url) => url + (url.includes("?") ? "&" : "?") + "fuseau=" + encodeURIComponent(FUSEAU_APPAREIL);
 const heureDe = (iso) => iso.slice(11, 16);
@@ -18,8 +18,8 @@ function dansCombien(ms) {
     : tr("accueil.dans_heures_pile", { h: hres });
 }
 
-// Tâches et rappels (étape 10.9), à côté des rendez-vous : cochées, elles restent barrées jusqu'au lendemain.
-// Étape 19.6 : chaque groupe de tâches en montre 5, le reste est replié (l'accueil reste calme avec 17 tâches).
+// Tasks and reminders (step 10.9), next to the appointments: once ticked, they stay crossed out until the next day.
+// Step 19.6: each group of tasks shows 5, the rest is folded (the home screen stays calm with 17 tasks).
 const TACHES_VISIBLES = 5;
 
 function groupeTaches(titre, liste, ligne, classe = "") {
@@ -53,7 +53,7 @@ function panneauTaches(taches) {
       "aria-label": tr("taches.supprimer", { texte: t.texte }),
       onclick: () => agir("/taches/" + t.id, { method: "DELETE" }) }, "✕"));
   const restantes = taches.filter((t) => !t.faite).length;
-  // Groupes (19.6) : le jour est celui de l'appareil, le même que celui du serveur grâce à avecFuseau.
+  // Groups (19.6): the day is the device's, the same as the server's thanks to avecFuseau.
   const auj = new Date().toLocaleDateString("sv-SE");
   const aFaire = taches.filter((t) => !t.faite);
   const groupes = [
@@ -73,8 +73,8 @@ function panneauTaches(taches) {
     msg);
 }
 
-// Date du jour sur l'accueil (étape 17.6, « plus grande, à un meilleur endroit ») : une vignette de calendrier à droite
-// de « Bonjour », lue en entier par un lecteur d'écran (jour, date, mois et année).
+// Today's date on the home screen (step 17.6, “bigger, in a better place”): a calendar tile to the right of “Hello”,
+// read in full by a screen reader (weekday, date, month and year).
 function vignetteDate() {
   const d = new Date();
   const format = (options) => d.toLocaleDateString(formatLocal(), options);
@@ -121,7 +121,7 @@ async function viewAccueil(main) {
   const ajouter = h("button", { class: "btn", type: "button", onclick: () => fenetreRdv(null, { jour: p.jour }) },
     tr("accueil.ajouter_rdv"));
   main.append(enTete(tr("accueil.bonjour", { medecin: tr("medecin.titre", { nom: me.full_name }) }), null, vignetteDate()),
-    ...[panneauDemandesAccueil(demandes)].filter(Boolean), // append(null) écrirait « null » dans la page
+    ...[panneauDemandesAccueil(demandes)].filter(Boolean), // append(null) would write “null” in the page
     h("div", { class: "accueil-grille" }, h("section", { class: "panel rdv-panel" },
       h("div", { class: "rdv-tete" },
         h("div", {}, h("h3", {}, tr("accueil.prochains")),
@@ -132,7 +132,7 @@ async function viewAccueil(main) {
         ? h("ol", { class: "frise" }, p.rendez_vous.map(carte))
         : h("div", { class: "vide" }, h("p", {}, tr("accueil.aucun_rdv")))),
       panneauTaches(taches)));
-  // Les « En cours » / « Dans 25 min » restent justes : rafraîchissement chaque minute (sauf fenêtre ouverte).
+  // “In progress” / “In 25 min” stay right: refreshed every minute (unless a window is open).
   const rafraichir = () => {
     if (!["", "#", "#/"].includes(location.hash)) return;
     if (document.querySelector("dialog[open]")) { pollTimer = setTimeout(rafraichir, 60000); return; }

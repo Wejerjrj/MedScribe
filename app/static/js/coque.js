@@ -1,8 +1,9 @@
 "use strict";
-// MedScribe — Coque : 2FA obligatoire, menu, patients du menu, routeur, barre d'enregistrement, bandeau d'alertes.
+// MedScribe — Shell: mandatory 2FA, menu, patients in the menu, router, recording bar, warnings banner.
 
-// ---------- Coque de l'application ----------
-// Étape 14.3e2 : double authentification exigée et pas encore activée → ce seul écran (le serveur refuse tout le reste).
+// ---------- Application shell ----------
+// Step 14.3e2: two-factor authentication required and not yet turned on → this screen only (the server refuses
+// everything else).
 function renderDoubleAuthObligatoire() {
   $app.replaceChildren(h("main", { class: "main", style: "max-width:640px;margin:2rem auto;padding:0 16px" },
     h("h1", {}, tr("double_auth.obligatoire_titre")), h("p", {}, tr("double_auth.obligatoire_texte")),
@@ -15,8 +16,8 @@ function renderShell() {
   const search = h("input", { type: "search", placeholder: tr("menu.rechercher"), "aria-label": tr("menu.rechercher"),
     oninput: () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadPatients(search.value), 250); } });
 
-  // Menu de gauche (étape 8.1) : toujours à gauche (à droite en hébreu et en arabe) ; sur petit écran, il devient un
-  // tiroir ouvert par ☰.
+  // Left menu (step 8.1): always on the left (on the right in Hebrew and Arabic); on a small screen, it becomes a
+  // drawer opened by ☰.
   const menu = (ouvert) => document.querySelector(".shell").classList.toggle("menu-ouvert", ouvert);
   $app.replaceChildren(h("div", { class: "shell" },
     h("header", { class: "topbar" },
@@ -28,42 +29,42 @@ function renderShell() {
       search,
       h("div", { class: "side-actions" },
         h("button", { class: "btn side-new", onclick: () => { location.hash = "#/new"; } }, tr("menu.nouveau_patient")),
-        // Agenda du mois (étape 9.3) : une petite icône, en évidence quand la page est ouverte (markActive).
+        // Month calendar (step 9.3): a small icon, highlighted when the page is open (markActive).
         h("button", { class: "side-agenda", id: "lien-agenda", type: "button", "aria-label": tr("menu.agenda"),
           title: tr("menu.agenda"), onclick: () => { location.hash = "#/agenda"; } },
         "📅", h("span", { class: "pastille", id: "pastille-agenda", hidden: true })),
-        // Messagerie (étape 16.5d) : la boîte MedScribe du médecin, avec le nombre d'e-mails non lus.
+        // Messages (step 16.5d): the doctor's MedScribe mailbox, with the number of unread e-mails.
         h("button", { class: "side-agenda side-messagerie", id: "lien-messagerie", type: "button",
           "aria-label": tr("messagerie.menu"), title: tr("messagerie.menu"), onclick: () => { location.hash = "#/messagerie"; } },
         "✉️", h("span", { class: "pastille", id: "pastille-messagerie", hidden: true }))),
       h("div", { class: "side-label", id: "plist-titre" }, tr("menu.patients_titre")),
       h("ul", { class: "plist", id: "plist", "aria-labelledby": "plist-titre" })),
     h("div", { class: "voile", onclick: () => menu(false) }),
-    // Compte du médecin : discret, en haut à droite (usage courant ; ce n'est pas ce qu'il consulte au quotidien).
+    // Doctor's account: discreet, at the top right (common practice; it is not what they look at every day).
     h("div", { class: "contenu" }, h("div", { class: "barre-haut" }, compteMenu()),
-      // Étape 17.5 : « on enregistre » visible sur toutes les pages (sauf la fiche du patient, qui a l'enregistreur).
+      // Step 17.5: “recording” visible on every page (except the patient's file, which has the recorder).
       h("div", { class: "barre-enregistrement", id: "barre-enregistrement", role: "status", hidden: true }),
       h("main", { class: "main", id: "main" }))));
   clearInterval(minuteurBarre);
   minuteurBarre = setInterval(majBarreEnregistrement, 500);
-  appliquerTheme(me.theme); // thème retenu sur le compte (Réglages), le même sur tous ses appareils
-  appliquerCouleurs(me.palette); // couleur du site retenue sur le compte (étape 12.12c)
+  appliquerTheme(me.theme); // theme kept on the account (Settings), the same on all their devices
+  appliquerCouleurs(me.palette); // site colour kept on the account (step 12.12c)
   carteMedecin();
-  chargerPhoto().then(carteMedecin); // la photo arrive après : les initiales s'affichent en attendant
+  chargerPhoto().then(carteMedecin); // the photo arrives later: the initials are shown meanwhile
   loadPatients();
   route();
   initJarvis();
 }
 
-// Réglages : dans le menu du compte (nom du médecin, en haut). Le bouton ⚙️ qui faisait doublon en haut à gauche a été
-// retiré à l'étape 12.2, à la demande du propriétaire.
+// Settings: in the account menu (the doctor's name, at the top). The ⚙️ button that duplicated it at the top left was
+// removed at step 12.2, at the owner's request.
 
-// « MedScribe » ramène à l'accueil, comme sur la plupart des sites.
+// “MedScribe” goes back to the home screen, as on most sites.
 const marque = () => h("a", { class: "brand", href: "#/", title: tr("menu.accueil") },
   h("span", { class: "brand-mark", "aria-hidden": "true" }, "M"), "MedScribe");
 
-// Menu du compte (en haut à droite) : nom du médecin, « Mon compte », « Déconnexion ». <details> natif : s'ouvre au
-// clic, se referme quand on clique ailleurs ou qu'on change de page.
+// Account menu (at the top right): the doctor's name, “My account”, “Log out”. Native <details>: opens on click, closes
+// when clicking elsewhere or changing page.
 function compteMenu() {
   return h("details", { class: "compte" },
     h("summary", { "aria-label": tr("menu.mon_compte") },
@@ -75,7 +76,7 @@ function compteMenu() {
       h("button", { type: "button", onclick: () => deconnexionVoulue() }, tr("menu.deconnexion"))));
 }
 
-// Photo du médecin si elle existe, sinon ses initiales (pastille du compte, page « Mon compte »).
+// The doctor's photo if there is one, otherwise their initials (account badge, “My account” page).
 function avatarMedecin(cls) {
   if (photoMedecin) return h("img", { class: "avatar photo " + cls, src: photoMedecin, alt: "" });
   const mots = me.full_name.split(/\s+/).filter(Boolean);
@@ -85,10 +86,10 @@ function avatarMedecin(cls) {
 
 async function chargerPhoto() {
   try { photoMedecin = me && me.a_photo ? (await api("/auth/photo")).photo : null; }
-  catch { photoMedecin = null; } // pas de photo affichée : les initiales suffisent
+  catch { photoMedecin = null; } // no photo shown: the initials are enough
 }
 
-// Nom et photo du médecin dans le menu du compte (mis à jour quand il modifie son profil ou sa photo).
+// The doctor's name and photo in the account menu (updated when they change their profile or photo).
 function carteMedecin() {
   if (!me) return;
   document.querySelectorAll(".compte-nom").forEach((el) => { el.textContent = tr("medecin.titre", { nom: me.full_name }); });
@@ -100,8 +101,8 @@ document.addEventListener("click", (e) => {
   document.querySelectorAll("details.compte[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
 });
 
-// Menu des patients, par pages de 100 (18.3 : un cabinet en a ~2 000) : le titre donne le vrai total, « Afficher la
-// suite » ajoute la page suivante (`suite`) sous celles déjà là.
+// Patients menu, in pages of 100 (18.3: a practice has ~2,000): the title gives the real total, “Show more” adds the
+// next page (`suite`) under the ones already there.
 async function loadPatients(q = "", suite = false) {
   const list = document.getElementById("plist");
   if (!list) return;
@@ -109,7 +110,7 @@ async function loadPatients(q = "", suite = false) {
   const deja = suite ? list.querySelectorAll("button[data-id]").length : 0;
   try {
     const { liste: patients, total } = await api(`/patients?q=${encodeURIComponent(q)}&offset=${deja}`, { total: true });
-    if (seq !== listSeq) return; // une recherche plus récente a été lancée entre-temps
+    if (seq !== listSeq) return; // a more recent search was started in the meantime
     document.getElementById("plist-titre").textContent = q ? tr("menu.resultats", { n: total })
       : tr("menu.patients_nombre", { n: total });
     const lignes = patients.map((p) => h("li", {},
@@ -143,23 +144,23 @@ async function route() {
   const main = document.getElementById("main");
   if (!me || !main) return;
   const seq = ++routeSeq;
-  appliquerCouleurs(me.palette); // Réglages quittés pendant un aperçu de couleur : la couleur retenue revient
+  appliquerCouleurs(me.palette); // Settings left during a colour preview: the saved colour comes back
   clearTimeout(pollTimer);
-  document.querySelectorAll(".zikaron-robot").forEach((r) => r.remove()); // celui des archives est reposé par leur page
-  releaseMic(); // fiche quittée : remet l'enregistreur à zéro, sauf une écoute en direct qui continue (17.5)
+  document.querySelectorAll(".zikaron-robot").forEach((r) => r.remove()); // the archives' colour is set again by their page
+  releaseMic(); // file left: resets the recorder, except a live listening that goes on (17.5)
   
-  // Nettoyage de la mémoire du Copilot
+  // Clean up the Copilot's memory
   copilotListeners.forEach(cb => window.removeEventListener("copilot-action", cb));
   copilotListeners = [];
   
   const [, kind, id] = location.hash.split("/");
   if (kind !== "new") rdvARattacher = null;
   const shell = document.querySelector(".shell");
-  if (shell) shell.classList.remove("menu-ouvert"); // petit écran : le tiroir se ferme quand on change de page
+  if (shell) shell.classList.remove("menu-ouvert"); // small screen: the drawer closes when the page changes
   document.querySelectorAll("details.compte").forEach((d) => { d.open = false; });
-  document.querySelectorAll("dialog.fenetre").forEach((d) => d.remove()); // une fenêtre ne survit pas au changement de page
-  // Rendu dans un conteneur détaché : si l'utilisateur navigue pendant le chargement, ce rendu périmé est jeté
-  // au lieu de s'empiler dans la page.
+  document.querySelectorAll("dialog.fenetre").forEach((d) => d.remove()); // a window does not survive a page change
+  // Rendered in a detached container: if the user navigates during loading, this outdated render is thrown away instead
+  // of piling up in the page.
   const stage = h("div", {});
   let active = null;
   try {
@@ -179,16 +180,16 @@ async function route() {
     else await viewAccueil(stage);
   } catch (e) { stage.replaceChildren(h("p", { class: "msg err", role: "alert" }, e.message)); }
   if (seq !== routeSeq) return;
-  // Espace « Archives » (étape 12.13) : ambiance marron clair (pas retenue : la page suivante remet la couleur du
-  // médecin) et Jarvis caché, car il n'a pas accès aux archives.
+  // “Archives” space (step 12.13): light brown look (not saved: the next page puts back the doctor's colour) and Jarvis
+  // hidden, because it has no access to the archives.
   if (stage.couleurs) appliquerCouleurs(stage.couleurs, false);
   document.body.classList.toggle("en-archives", kind === "archives");
-  if (kind !== "archives") Object.assign(zikaronEtat, { echanges: [], resultats: [], ouvert: false }); // effacée hors des archives
+  if (kind !== "archives") Object.assign(zikaronEtat, { echanges: [], resultats: [], ouvert: false }); // erased outside the archives
   activePatient = active;
   releaseMic = stage.releaseMic || (() => {});
   main.replaceChildren(...stage.childNodes);
-  // Nouvel écran : on repart du haut (sur téléphone, la fiche s'ouvrait défilée comme la liste d'avant). Même adresse
-  // (rafraîchissement, action) : le médecin garde sa place.
+  // New screen: we start again from the top (on a phone, the file opened scrolled like the previous list). Same address
+  // (refresh, action): the doctor keeps their place.
   if (location.hash !== dernierEcran) window.scrollTo(0, 0);
   dernierEcran = location.hash;
   markActive();
@@ -196,8 +197,8 @@ async function route() {
   majPastilleAgenda();
 }
 
-// Pastille d'une icône du menu (messagerie 16.5d, agenda 19.5) : un nombre, cachée à zéro, « 99+ » au-delà.
-// Un confort : une erreur ne dérange pas.
+// Badge of a menu icon (messages 16.5d, calendar 19.5): a number, hidden at zero, “99+” beyond. A comfort: an error
+// does not get in the way.
 async function majPastille(id, compter) {
   const pastille = document.getElementById(id);
   if (!pastille) return;
@@ -205,19 +206,19 @@ async function majPastille(id, compter) {
     const n = await compter();
     pastille.textContent = n > 99 ? "99+" : String(n);
     pastille.hidden = n === 0;
-  } catch { /* rien */ }
+  } catch { /* nothing */ }
 }
 window.addEventListener("hashchange", route);
 
-// ---------- Enregistrement continu dans tout le site (étape 17.5) ----------
-// Le MÊME enregistreur reste vivant quand le médecin quitte la fiche (agenda, autre patient, Jarvis...) ; seuls
-// « Terminer », la déconnexion, la fermeture de l'onglet ou une coupure du micro l'arrêtent. Cette barre le rappelle.
+// ---------- Continuous recording across the whole site (step 17.5) ----------
+// The SAME recorder stays alive when the doctor leaves the file (calendar, another patient, Jarvis...); only “Finish”,
+// logout, closing the tab or a microphone cut stop it. This bar reminds them of it.
 let minuteurBarre = null;
 
 function arreterEnregistrementGlobal() {
   const g = enregistrementGlobal;
   enregistrementGlobal = null;
-  if (g && g.pane) g.pane.reset(); // déconnexion : coupure (13.1c2), ce qui a été dit part et reste gardé sur le poste
+  if (g && g.pane) g.pane.reset(); // logout: a cut (13.1c2), what was said is sent and stays kept on the computer
   majBarreEnregistrement();
 }
 
@@ -226,9 +227,9 @@ function majBarreEnregistrement() {
   if (!barre) return;
   let g = enregistrementGlobal;
   const etat = g && g.pane ? g.pane.etat() : null;
-  if (etat && !etat.enCours && !g.redaction) g = enregistrementGlobal = null; // remis à zéro ailleurs
+  if (etat && !etat.enCours && !g.redaction) g = enregistrementGlobal = null; // reset elsewhere
   if (!g || location.hash === `#/p/${g.patientId}` || (g.pret && location.hash === `#/c/${g.cid}`)) {
-    if (g && g.pret && location.hash === `#/c/${g.cid}`) enregistrementGlobal = null; // compte-rendu ouvert
+    if (g && g.pret && location.hash === `#/c/${g.cid}`) enregistrementGlobal = null; // report open
     barre.hidden = true; barre.replaceChildren(); delete barre.dataset.etat;
     return;
   }
@@ -240,7 +241,7 @@ function majBarreEnregistrement() {
   barre.hidden = false;
   barre.className = "barre-enregistrement " + genre;
   if (barre.dataset.etat === genre + g.patientId) { barre.querySelector(".barre-texte").textContent = texte; return; }
-  // Boutons recréés seulement quand l'état change (sinon le clic ou le focus se perdrait toutes les 500 ms).
+  // Buttons recreated only when the state changes (otherwise the click or the focus would be lost every 500 ms).
   barre.dataset.etat = genre + g.patientId;
   const fiche = () => { location.hash = `#/p/${g.patientId}`; };
   barre.replaceChildren(...[
@@ -253,16 +254,16 @@ function majBarreEnregistrement() {
       onclick: () => g.pane.terminerEnCours() }, tr("enreg.barre_terminer")),
     genre === "pret" && h("button", { class: "btn ghost small", type: "button", "aria-label": tr("commun.fermer"),
       onclick: () => { enregistrementGlobal = null; majBarreEnregistrement(); } }, "×"),
-  ].filter(Boolean)); // replaceChildren() écrirait « false » pour un bouton absent
+  ].filter(Boolean)); // replaceChildren() would write “false” for a missing button
 }
 
-// Bandeau d'alertes en haut de page, redessiné par appliquerLangue (il suit la langue de l'interface).
+// Warnings banner at the top of the page, redrawn by appliquerLangue (it follows the interface's language).
 function afficherBandeau() {
   const alertes = [];
-  // Étape 11.1 : un serveur qui ne confirme pas que son code est à jour (lancé avant une mise à jour sans --reload, ou
-  // trop ancien pour le savoir) sert cette interface avec une API périmée → écrans cassés. On le dit clairement.
+  // Step 11.1: a server that does not confirm its code is up to date (started before an update without --reload, or too
+  // old to know) serves this interface with an outdated API → broken screens. We say so clearly.
   if ("demo" in config && config.code_a_jour !== true) alertes.push(tr("bandeau.ancien_code"));
-  // Étape 11.3 : base restée à une ancienne migration → tables ou colonnes manquantes, pages en erreur.
+  // Step 11.3: database left at an old migration → missing tables or columns, pages in error.
   if (config.base_a_jour === false) alertes.push(tr("bandeau.base"));
   if (config.demo) {
     alertes.push(tr("bandeau.demo"));
@@ -277,6 +278,6 @@ function afficherBandeau() {
   $banner.textContent = alertes.join(" ");
   mesurerBandeau();
 }
-// Le menu fixe se place sous le bandeau (sa hauteur change selon la largeur de l'écran et la langue).
+// The fixed menu sits under the banner (its height changes with the screen width and the language).
 const mesurerBandeau = () => document.documentElement.style.setProperty("--bandeau", $banner.offsetHeight + "px");
 window.addEventListener("resize", mesurerBandeau);

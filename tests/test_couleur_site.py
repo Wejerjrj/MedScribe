@@ -79,7 +79,7 @@ def test_settings_page_has_the_rainbow_panel():
     assert 'api("/couleurs")' in panneau
     for cle in ("couleur.titre", "couleur.origine"):
         assert f'tr("{cle}")' in panneau
-    assert "oninput" in panneau and "setTimeout(enregistrer" in panneau  # en direct, puis retenue seule (20.1)
+    assert "oninput" in panneau and "setTimeout(enregistrer" in panneau  # live, then saved on its own (20.1)
     assert '"aria-valuetext"' in panneau  # the colour's name is read by the screen reader
 
 

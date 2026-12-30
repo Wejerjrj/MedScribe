@@ -15,7 +15,7 @@ from evals import ecoute_son as son
 from evals.ecoute_scenarios import SCENARIOS, M, P
 from tests.test_ecoute_eval import MINI, compte_rendu_json, juge_json, point, points_json
 
-# ---------- Les voix ----------
+# ---------- The voices ----------
 
 
 @pytest.mark.parametrize("texte, langues, attendu", [
@@ -51,7 +51,7 @@ def test_ssml_escapes_the_text_and_gives_the_patient_another_voice():
     assert son.ssml("שלום", "he", P) != son.ssml("שלום", "he", M)  # a single Hebrew voice: different pitch
 
 
-# ---------- L'enregistrement ----------
+# ---------- The recording ----------
 
 def sons_de(durees: list[float]) -> list[np.ndarray]:
     return [np.full(int(d * son.TAUX), 0.3, np.float32) for d in durees]
@@ -132,12 +132,12 @@ def rafales(n: int) -> np.ndarray:
 
 
 def test_real_webm_through_the_server_chain_loses_and_doubles_nothing(faux_whisper):
-    sons = [rafales(15) for _ in MINI["repliques"]]  # 5 × 22,5 s ≈ 2 min de « parole » : 4 paquets
+    sons = [rafales(15) for _ in MINI["repliques"]]  # 5 × 22.5 s ≈ 2 min of "speech": 4 chunks
     e = son.assembler(MINI, sons, pause_s=0)  # no pause: the last word is only transcribed by "Finish"
     ecoute = ev.ecouter(MINI, e)
     assert ecoute["transcription"].split() == ["mot"] * 75 and ecoute["alertes"] == [] and ecoute["termine"]
     tours = [ev.Tour(**t) for t in ecoute["tours"]]
-    assert len(tours) == len(ecoute["secondes_whisper"]) == 4  # un tour par paquet de 30 s
+    assert len(tours) == len(ecoute["secondes_whisper"]) == 4  # one round per 30 s chunk
     assert [t.seconde for t in tours] == [30, 60, 90, round(len(e.segments[0]) / son.TAUX)]
     assert tours[-1].longueur == len(ecoute["transcription"]) and not tours[-1].appel  # « Terminer »
     assert tours[0].appel and not any(t.appel for t in tours[1:])  # then 2 min 30 without a call: that is the end
@@ -173,7 +173,7 @@ def test_a_real_cut_through_the_server_chain_loses_nothing(faux_whisper):
     e = son.assembler(coupe, [rafales(10) for _ in r], pause_s=1)
     assert len(e.segments) == 2
     ecoute = ev.ecouter(coupe, e)
-    assert ecoute["transcription"].split() == ["mot"] * 50 and ecoute["alertes"] == []  # rien de « manquant »
+    assert ecoute["transcription"].split() == ["mot"] * 50 and ecoute["alertes"] == []  # nothing "missing"
 
 
 def test_owner_recording_is_replayed_with_the_lines_spread_over_its_length(tmp_path):
@@ -188,13 +188,13 @@ def test_owner_recording_is_replayed_with_the_lines_spread_over_its_length(tmp_p
     assert len(e.fins) == len(MINI["repliques"]) and e.fins == sorted(e.fins) and e.fins[-1] <= 12
 
 
-# ---------- Les mesures de Whisper ----------
+# ---------- Whisper's measurements ----------
 
 def test_word_error_rate():
     assert ev.taux_erreur("a b c d", "a b c d") == 0
     assert ev.taux_erreur("a b c d", "a x c d") == 0.25
     assert ev.taux_erreur("a b c d", "a b c d e f") == 0.5  # mots en trop
-    assert ev.taux_erreur("Bonjour, Docteur !", "bonjour docteur") == 0  # ni majuscules ni ponctuation
+    assert ev.taux_erreur("Bonjour, Docteur !", "bonjour docteur") == 0  # neither capitals nor punctuation
 
 
 def test_whisper_measures_find_lost_and_invented_numbers_and_damaged_facts():
@@ -211,7 +211,7 @@ def test_mixed_languages_measure_tells_which_alphabet_was_lost():
     s = next(s for s in SCENARIOS if s["id"] == "russe-hebreu")
     tout_hebreu = "".join(c for c in ev.transcription(s) if not "Ѐ" <= c <= "ӿ")
     m = ev.mesurer_son(s, {"transcription": tout_hebreu, "secondes_whisper": [1.0], "duree_s": 60.0, "alertes": []})
-    assert m["alphabets"]["ru"][0] > 0.2 and m["alphabets"]["ru"][1] == 0  # le russe a disparu
+    assert m["alphabets"]["ru"][0] > 0.2 and m["alphabets"]["ru"][1] == 0  # the Russian has disappeared
 
 
 def test_sound_report_in_plain_french():
@@ -314,7 +314,7 @@ def test_models_are_compared_side_by_side_from_their_saved_listenings():
     lignes = [x for x in md.splitlines() if x.startswith(("| small", "| ivrit"))]
     assert len(lignes) == 4  # one row per model in the overall table AND in the per-scenario one
     ensemble = {x.split("|")[1].strip(): x for x in lignes[:2]}
-    assert "❌" in ensemble["small"] and "✅" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"]  # tour de 45 s
+    assert "❌" in ensemble["small"] and "✅" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"]  # 45 s round
     assert "0 %" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"] and "2/3" in ensemble["small"]
 
 
@@ -337,7 +337,7 @@ def test_delay_behind_live_accumulates_only_when_whisper_is_slower_than_the_pack
     """13.1f1e4: a 30 s chunk every 30 s, one round at a time. A 43 s round only puts 13 s of delay on the next (caught up
     if it is fast); rounds always > 30 s make the delay grow the whole hour."""
     assert ev.retards([20, 43, 20, 25]) == [20, 43, 33, 28]
-    assert ev.retards([35] * 10)[-1] == 80  # 5 s perdues par paquet : le retard grandit
+    assert ev.retards([35] * 10)[-1] == 80  # 5 s lost per chunk: the delay grows
     m = ev.mesurer_son(MINI, {"transcription": ev.transcription(MINI), "secondes_whisper": [20.0, 43.0, 20.0],
                               "duree_s": 90.0, "alertes": []})
     assert m["retard_max_s"] == 43 and m["retard_fin_s"] == 33

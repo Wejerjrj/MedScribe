@@ -19,12 +19,12 @@ from app.models import DemandePatient, LienDocument, Patient
 from tests.conftest import AUDIO, CONSENTEMENT, TEXTE, make_doctor, text_reply
 from tests.test_courriels import choisir, entrant, piece, recevoir, tous
 from tests.test_documents_recus import depose, pdf, sortie
-from tests.test_ecoute_directe import webm, whisper  # noqa: F401 (fixture des paquets de l'écoute en direct)
+from tests.test_ecoute_directe import webm, whisper  # noqa: F401 (fixture of the live-listening chunks)
 from tests.test_jarvis import appel_outil, tour_outils, tour_texte
 from tests.test_photo import image
 
 INEXISTANT = 999_999
-NOM_A = "Dupont"  # patient de la fixture `patient` (Jean Dupont, ת״ז 039337423)
+NOM_A = "Dupont"  # patient of the `patient` fixture (Jean Dupont, ת״ז 039337423)
 TZ_A = "039337423"
 
 
@@ -92,7 +92,7 @@ def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
         db.add(lien)
         db.commit()
         ids["LD"] = lien.id
-    ids["E"] = client.post("/api/export/cabinet", headers=auth).json()["id"]  # export du cabinet de A (19.7)
+    ids["E"] = client.post("/api/export/cabinet", headers=auth).json()["id"]  # export of A's practice (19.7)
     with SessionLocal() as db:  # request from one of A's patients to their doctor (17.9b), set directly
         demande = DemandePatient(doctor_id=db.get(Patient, P).doctor_id, patient_id=P, genre="question", texte="Question")
         db.add(demande)
@@ -285,7 +285,7 @@ def test_jarvis_context_and_documents_for_another_doctors_patient_are_refused(cl
     assert r.status_code == 200 and r.json() == []
 
 
-# ---------- Outils de Jarvis et de Zikaron ----------
+# ---------- Tools of Jarvis and Zikaron ----------
 
 def _outils(ids):
     P, C = ids["P"], ids["C"]

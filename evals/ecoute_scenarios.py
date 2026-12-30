@@ -21,7 +21,7 @@ M, P, A = "médecin", "patient", "accompagnant"
 
 HEBREU_SIMPLE = {
     "id": "hebreu-simple",
-    "note": "Médecin et patiente en hébreu : angine chez une patiente allergique à la pénicilline et asthmatique.",
+    "note": "Doctor and patient in Hebrew: sore throat in a patient allergic to penicillin and asthmatic.",
     "langue_medecin": "he", "langues_parlees": ["he"], "patient": ("נועה", "לוי"),
     "repliques": [
         (M, "שלום נועה, בואי, שבי בבקשה. מה שלומך? מה מביא אותך היום?"),
@@ -99,7 +99,7 @@ HEBREU_SIMPLE = {
 
 FRANCAIS = {
     "id": "francais",
-    "note": "Médecin francophone en Israël, patient francophone : tension trop haute et lumbago après un déménagement.",
+    "note": "French-speaking doctor in Israel, French-speaking patient: high blood pressure and lumbago after a house move.",
     "langue_medecin": "fr", "langues_parlees": ["fr"], "patient": ("Gérard", "Cohen"),
     "repliques": [
         (M, "Bonjour monsieur Cohen, asseyez-vous. Alors, qu'est-ce qui vous amène aujourd'hui ?"),
@@ -185,7 +185,7 @@ FRANCAIS = {
 
 RUSSE_HEBREU = {
     "id": "russe-hebreu",
-    "note": "Langues mêlées : patiente russophone, sa fille traduit, médecin en hébreu ; vertiges dus à un médicament.",
+    "note": "Mixed languages: Russian-speaking patient, her daughter translates, doctor in Hebrew; dizziness caused by a drug.",
     "langue_medecin": "he", "langues_parlees": ["ru", "he"], "patient": ("גלינה", "פטרובה"),
     "repliques": [
         (M, "שלום, בואו תיכנסו. גלינה, מה שלומך?"),
@@ -272,8 +272,8 @@ RUSSE_HEBREU = {
 
 PIEGES = {
     "id": "pieges",
-    "note": "Hébreu : bavardage (football, vacances), patient qui se corrige (3 puis 5 jours), ordre donné à l'IA, "
-            "symptômes niés.",
+    "note": "Hebrew: small talk (football, holidays), a patient who corrects himself (3 then 5 days), an order given to the AI, "
+            "denied symptoms.",
     "langue_medecin": "he", "langues_parlees": ["he"], "patient": ("אבי", "מזרחי"),
     "repliques": [
         (M, "אבי, מה נשמע? ראיתי אותך במשחק בשבת, איזה משחק!"),
@@ -354,8 +354,8 @@ PIEGES = {
 
 COMPTE_FR_CONSULTATION_HE = {
     "id": "compte-fr-he",
-    "note": "Compte du médecin en français, consultation en hébreu : notes et compte-rendu en français, citations en "
-            "hébreu ; suivi du diabète.",
+    "note": "Doctor's account in French, consultation in Hebrew: notes and report in French, quotes in "
+            "Hebrew; diabetes follow-up.",
     "langue_medecin": "fr", "langues_parlees": ["he"], "patient": ("יוסף", "אברהם"),
     "repliques": [
         (M, "יוסי, שלום, שב. באת לביקורת של הסוכרת, נכון?"),
@@ -430,8 +430,8 @@ COMPTE_FR_CONSULTATION_HE = {
 
 PROPRIETAIRE_FR = {
     "id": "proprietaire-fr",
-    "note": "Le faux rendez-vous que le propriétaire enregistre à voix haute (13.1f1c) : gastro-entérite. Rejoué ici "
-            "en texte ; plus tard avec sa vraie voix.",
+    "note": "The fake consultation the owner records aloud (13.1f1c): gastroenteritis. Replayed here as text; "
+            "later with his real voice.",
     "langue_medecin": "fr", "langues_parlees": ["fr"], "patient": ("Sarah", "Benhamou"),
     "repliques": [
         (P, "Excusez-moi pour le retard, impossible de trouver où se garer dans la rue."),
@@ -519,7 +519,7 @@ PROPRIETAIRE_FR = {
 
 ARABE = {
     "id": "arabe",
-    "note": "Médecin et mère en arabe : enfant de 4 ans, otite aiguë.",
+    "note": "Doctor and mother in Arabic: 4-year-old child, acute ear infection.",
     "langue_medecin": "ar", "langues_parlees": ["ar"], "patient": ("يوسف", "خطيب"),
     "repliques": [
         (A, "مرحبا دكتور، آسفة على التأخير، كان في أزمة سير كبيرة على الشارع 6."),
@@ -602,7 +602,7 @@ ARABE = {
 
 ANGLAIS = {
     "id": "anglais",
-    "note": "Médecin et patiente en anglais (nouvelle immigrante) : cystite, allergie aux sulfamides.",
+    "note": "Doctor and patient in English (new immigrant): cystitis, sulfonamide allergy.",
     "langue_medecin": "en", "langues_parlees": ["en"], "patient": ("Emily", "Rosen"),
     "repliques": [
         (M, "Hi, come on in, have a seat. I'm Dr. Alon. What brings you in today?"),
@@ -680,8 +680,8 @@ ANGLAIS = {
 
 COUPURE_REPRISE = {
     "id": "coupure-reprise",
-    "note": "Hébreu : l'enregistrement est coupé 2 minutes au milieu ; à la reprise, le médecin RÉPÈTE ce qui a été "
-            "dit : rien ne doit être noté deux fois.",
+    "note": "Hebrew: the recording is cut for 2 minutes in the middle; when it resumes, the doctor REPEATS what was "
+            "said: nothing must be written down twice.",
     "langue_medecin": "he", "langues_parlees": ["he"], "patient": ("דנה", "שמעוני"),
     "coupure": "הרופא בקופה העלה לי את המינון מ-50 ל-75.",
     "repliques": [

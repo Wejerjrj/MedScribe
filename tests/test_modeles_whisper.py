@@ -121,7 +121,7 @@ def test_no_preload_without_real_worker(reglages, monkeypatch, cle, valeur):
 def test_worker_preloads_at_process_start(reglages, monkeypatch):
     from celery.signals import worker_process_init
 
-    from app import worker  # noqa: F401  (branche le signal)
+    from app import worker  # noqa: F401  (connects the signal)
 
     monkeypatch.setattr(reglages, "audio_traitement_local", False)
     charges = []
@@ -143,7 +143,7 @@ def test_preload_failure_never_stops_the_worker(reglages, monkeypatch):
     worker.precharger()
 
 
-# ---------- Docker et .env.example ----------
+# ---------- Docker and .env.example ----------
 
 def test_docker_downloads_the_models_before_api_and_worker_start():
     compose = yaml.safe_load((RACINE / "docker-compose.yml").read_text(encoding="utf-8"))

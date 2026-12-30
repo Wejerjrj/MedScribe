@@ -1,6 +1,6 @@
-// Espace patient (étape 17.9d) : le patient lit SON dossier en lecture seule, écrit à son médecin, interroge Jarvis.
-// Sans dépendance, jamais d'insertion de HTML (tout passe par h() / textContent). La session ne vit que dans
-// l'onglet (sessionStorage) et se ferme après 10 minutes sans geste ; le jeton est court (30 min) et renouvelé par l'usage.
+// Patient space (step 17.9d): the patient reads THEIR record read-only, writes to their doctor, asks Jarvis. No
+// dependency, never any HTML insertion (everything goes through h() / textContent). The session only lives in the tab
+// (sessionStorage) and closes after 10 minutes without a gesture; the token is short (30 min) and renewed by use.
 "use strict";
 
 (function () {
@@ -13,14 +13,14 @@
   const racine = document.getElementById("page");
   let textes = {};
   let langue = "he";
-  let etat = null; // réponse publique du lien (médecin, canaux, couleurs)
+  let etat = null; // public answer of the link (doctor, channels, colours)
   let session = null; // { token, expire }
-  let donnees = null; // dossier complet (GET /api/patient/dossier)
+  let donnees = null; // full record (GET /api/patient/dossier)
   let onglet = "accueil";
   let connexion = { canal: null, envoye: false, codeDemo: null, erreur: null, info: null, attente: false };
-  let demande = null; // formulaire « écrire à mon médecin » ouvert : { section } ou null
+  let demande = null; // “write to my doctor” form open: { section } or null
   let notice = null; // { texte, genre }
-  let discussion = null; // échanges avec Jarvis (chargés à l'ouverture de l'onglet)
+  let discussion = null; // exchanges with Jarvis (loaded when the tab opens)
   let attenteJarvis = false;
   let minuterie = null;
   let renouvellement = false;
@@ -44,7 +44,7 @@
     return el;
   }
 
-  // ---------- Session (dans l'onglet seulement) ----------
+  // ---------- Session (in the tab only) ----------
 
   function lireSession() {
     try {
@@ -60,7 +60,7 @@
     try {
       if (s) sessionStorage.setItem(CLE_SESSION, JSON.stringify(s));
       else sessionStorage.removeItem(CLE_SESSION);
-    } catch (_e) { /* navigation privée : la session vit alors en mémoire */ }
+    } catch (_e) { /* private browsing: the session then lives in memory */ }
   }
 
   function surveillerInactivite() {
@@ -94,7 +94,7 @@
     }
     let corps = {};
     if (options.blob && r.ok) corps = await r.blob();
-    else { try { corps = await r.json(); } catch (_e) { /* réponse vide */ } }
+    else { try { corps = await r.json(); } catch (_e) { /* empty answer */ } }
     if (r.status === 401 && session && options.auth !== false) fermerSession(true);
     else if (r.ok && session && options.auth !== false) {
       surveillerInactivite();
@@ -111,7 +111,7 @@
     if (r.ok) garderSession({ token: r.corps.token, expire: Date.now() + r.corps.expire_dans * 1000 });
   }
 
-  // ---------- Langue, couleurs, dates ----------
+  // ---------- Language, colours, dates ----------
 
   async function choisirLangue(code) {
     langue = code in LANGUES ? code : "he";
@@ -126,7 +126,8 @@
     document.title = tr("espace.titre") + " · MedScribe";
   }
 
-  // La couleur du cabinet, moitié claire ou sombre selon l'appareil. Par le CSSOM : la CSP refuse un attribut style.
+  // The practice's colour, light or dark half depending on the device. Through the CSSOM: the CSP refuses a style
+  // attribute.
   function poserCouleurs(couleurs) {
     if (!couleurs) return;
     const theme = matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair";
@@ -160,7 +161,7 @@
     return valeur ? dateLisible(valeur + "T12:00:00") : null;
   }
 
-  // ---------- Éléments communs ----------
+  // ---------- Shared elements ----------
 
   function message(texte, genre) {
     return h("p", { class: "message " + genre, role: genre === "erreur" ? "alert" : "status" }, texte);
@@ -179,7 +180,7 @@
   }
 
   function afficher(...enfants) {
-    // replaceChildren() écrirait « null » pour un élément absent : on ne garde que les vrais.
+    // replaceChildren() would write “null” for a missing element: only the real ones are kept.
     racine.replaceChildren(enTete(), ...enfants.flat().filter((e) => e != null && e !== false));
   }
 
@@ -188,12 +189,12 @@
   }
 
   function champ(etiquette, valeur) {
-    // <bdi> : un numéro, une adresse en lettres latines ou un texte du dossier gardent leur sens dans une page en hébreu,
-    // sans changer le côté où le paragraphe est aligné.
+    // <bdi>: a number, an address in Latin letters or a text from the record keep their direction in a Hebrew page,
+    // without changing the side the paragraph is aligned to.
     return [h("p", { class: "etiquette" }, etiquette), h("p", { class: "valeur" }, h("bdi", {}, valeur || tr("espace.non_renseigne")))];
   }
 
-  // ---------- Connexion ----------
+  // ---------- Login ----------
 
   function ecranConnexion() {
     const canaux = etat.canaux || [];
@@ -276,7 +277,7 @@
     dessiner();
   }
 
-  // ---------- Espace ----------
+  // ---------- Space ----------
 
   async function chargerDossier() {
     const r = await api("/api/patient/dossier");
@@ -507,7 +508,7 @@
       demande ? formulaireDemande() : h("p", { class: "doux" }, tr("espace.assistant_ecrire"), " ", boutonEcrire("autre"))];
   }
 
-  // ---------- Démarrage ----------
+  // ---------- Start-up ----------
 
   function dessiner() {
     if (!etat) return;

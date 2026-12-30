@@ -152,7 +152,7 @@ def analyser_document(pdf: bytes, langue: str = LANGUE_DEFAUT, texte: str = "") 
     server, given in addition to the PDF."""
     if get_settings().llm_backend == "stub":
         return LectureDocument(AnalyseDocument(), False, STUB_MODEL, {})
-    log.info("Appel à Claude (lecture d'un document)...")
+    log.info("Calling Claude (reading a document)...")
     resp = client._ask_claude(
         max_tokens=16000,  # the model's thinking counts in this ceiling
         output_config={"effort": "high", "format": {"type": "json_schema", "schema": DOCUMENT_SCHEMA}},

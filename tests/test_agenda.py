@@ -14,7 +14,7 @@ from app.config import FUSEAU
 from app.routers import agenda
 from tests.conftest import make_doctor
 
-# 14/10/2026 est un mercredi : 19/10 lundi, 20/10 mardi.
+# 14/10/2026 is a Wednesday: 19/10 Monday, 20/10 Tuesday.
 
 
 def rdv(client, auth, debut, patient_id=None, nom_libre=None, duree=20, motif="Suivi tension"):
@@ -46,7 +46,7 @@ def test_appointment_with_a_patient(client, auth, patient):
     assert r.status_code == 201, r.text
     cree = r.json()
     assert cree["patient_id"] == patient["id"] and cree["patient"] == "Jean DUPONT"
-    assert cree["debut"].startswith("2026-10-20T09:00:00") and cree["debut"].endswith("+03:00")  # heure d'Israël
+    assert cree["debut"].startswith("2026-10-20T09:00:00") and cree["debut"].endswith("+03:00")  # Israel time
     assert cree["fin"].startswith("2026-10-20T09:20:00") and cree["motif"] == "Suivi tension"
     assert [x["id"] for x in periode(client, auth).json()] == [cree["id"]]
 
@@ -72,7 +72,7 @@ def test_explicit_timezone_is_respected(client, auth, patient):
 
 
 def test_winter_time_is_handled(client, auth, patient):
-    r = rdv(client, auth, "2026-11-10T09:00", patient_id=patient["id"])  # heure d'hiver en Israël : UTC+2
+    r = rdv(client, auth, "2026-11-10T09:00", patient_id=patient["id"])  # winter time in Israel: UTC+2
     assert r.json()["debut"] == "2026-11-10T09:00:00+02:00"
 
 
@@ -87,7 +87,7 @@ def test_appointment_can_be_moved_and_cancelled(client, auth, patient):
 
 
 def test_period_is_bounded(client, auth):
-    assert periode(client, auth, "2026-10-01", "2026-12-31").status_code == 422  # plus de 62 jours
+    assert periode(client, auth, "2026-10-01", "2026-12-31").status_code == 422  # more than 62 days
     assert periode(client, auth, "2026-10-31", "2026-10-01").status_code == 422
     assert periode(client, auth, "2026-10-01", "2026-10-01").status_code == 200
 
@@ -137,7 +137,7 @@ def test_appointments_are_private_to_each_doctor(client, auth, patient):
     assert client.delete(f"/api/rdv/{cid}", headers=autre).status_code == 404
     assert client.put(f"/api/rdv/{cid}", json={"debut": "2026-10-20T10:00", "nom_libre": "X"},
                       headers=autre).status_code == 404
-    assert rdv(client, autre, "2026-10-22T09:00", patient_id=patient["id"]).status_code == 404  # patient d'un autre
+    assert rdv(client, autre, "2026-10-22T09:00", patient_id=patient["id"]).status_code == 404  # another doctor's patient
 
 
 def test_appointments_are_traced_and_encrypted(client, auth, patient):
@@ -193,7 +193,7 @@ def test_in_the_evening_it_shows_tomorrow(client, auth, maintenant):
 
 
 def test_next_working_day_is_named(client, auth, maintenant):
-    rdv(client, auth, "2026-10-19T09:00", nom_libre="Lundi")  # rien samedi ni dimanche
+    rdv(client, auth, "2026-10-19T09:00", nom_libre="Lundi")  # nothing on Saturday or Sunday
     maintenant("2026-10-16T18:30")  # vendredi soir
     r = client.get("/api/rdv/prochains", headers=auth).json()
     assert r["libelle"] == "Lundi 19 octobre" and r["jour"] == "2026-10-19"
@@ -261,7 +261,7 @@ def test_unknown_time_zone_is_refused(client, auth, fuseau):
     assert r.status_code == 422
 
 
-# ---------- Étape 9.4 : rendez-vous ↔ dossier ----------
+# ---------- Step 9.4: appointment ↔ record ----------
 
 def a_venir(client, auth, patient_id, **params):
     return client.get(f"/api/rdv/patient/{patient_id}", params=params, headers=auth)

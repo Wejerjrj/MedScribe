@@ -297,7 +297,7 @@ RESULTATS = ("כהן", "בדיקות הדם", "לראות אותך כדי להת
 # What the doctor says in the transcript (she speaks Hebrew, whatever the patient's language).
 DIALOGUE = {"accueil": "— שלום {prenom}, מה מביא אותך היום?", "diagnostic": "נראה שמדובר ב{diagnostic}.",
             "examen": "נעשה בדיקה.", "prescription": " אני רושמת לך {prescription}."}
-NON_SPECIFIE = "לא צוין"  # diagnostic d'un brouillon
+NON_SPECIFIE = "לא צוין"  # diagnosis of a draft
 JOURS_FERMES = (4, 5)  # Monday = 0: no consultation or appointment on Friday and Saturday (except today)
 LANGUE_LATINE = "en"  # language of a patient who speaks in Latin letters, unless "parle" is in their record
 

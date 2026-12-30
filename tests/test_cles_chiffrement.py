@@ -98,7 +98,7 @@ def test_data_written_with_the_old_key_stays_readable_and_new_writes_use_the_new
     assert Fernet(nouvelle.encode()).decrypt(_brut("patients", "allergies", pid).encode()) == "Pénicilline, latex".encode()
 
 
-# ---------- Rechiffrement de la base ----------
+# ---------- Re-encrypting the database ----------
 
 def test_every_encrypted_column_is_known_to_the_rotation():
     noms = {f"{table.name}.{colonne.name}" for table, colonne in rotation_cles.colonnes_chiffrees()}
@@ -122,7 +122,7 @@ def test_rotation_reencrypts_everything_then_the_old_key_can_be_removed(client, 
     avant = rotation_cles.rechiffrer(engine, verifier=True)
     assert avant.ancienne_cle >= 5 and avant.rechiffrees == 0 and avant.illisibles == 0 and not avant.ok
     assert rotation_cles.main(["--verifier"]) == 1
-    assert "ancienne" in capsys.readouterr().out
+    assert "old key" in capsys.readouterr().out
 
     bilan = rotation_cles.rechiffrer(engine, lot=2)  # plusieurs lots par table
     assert (bilan.rechiffrees, bilan.ancienne_cle, bilan.illisibles, bilan.modifiees) == (avant.ancienne_cle, 0, 0, 0)
@@ -130,14 +130,14 @@ def test_rotation_reencrypts_everything_then_the_old_key_can_be_removed(client, 
 
     cles(nouvelle)  # the old key is removed from the .env
     assert rotation_cles.main(["--verifier"]) == 0
-    assert "peut être retirée" in capsys.readouterr().out
+    assert "can be removed" in capsys.readouterr().out
     c = client.get(f"/api/consultations/{cid}", headers=auth).json()
     assert c["transcription"] == TRANSCRIPTION and c["compte_rendu"]["symptomes"] == ["Toux", "Fièvre"]
     p = client.get(f"/api/patients/{pid}", headers=auth).json()
     assert (p["allergies"], p["numero_identite"]) == ("Latex", "039337423")
     with Session(engine) as db:
         assert db.scalars(select(Doctor)).one().cle_audio == b"\x00cle-du-poste\xff"
-    assert rotation_cles.rechiffrer(engine).rechiffrees == 0  # relancer ne change rien
+    assert rotation_cles.rechiffrer(engine).rechiffrees == 0  # running it again changes nothing
 
 
 def test_a_value_no_key_can_read_is_reported_and_never_touched(client, auth, patient):
@@ -155,7 +155,7 @@ def test_a_value_changed_during_the_rotation_is_not_overwritten(client, auth, pa
     url = f"/api/patients/{pid}/dossier"
     client.patch(url, json={"champ": "allergies", "valeur": "Latex"}, headers=auth)
     cles(_cle(), get_settings().encryption_key)
-    lu = _brut("patients", "allergies", pid)  # lu par la rotation...
+    lu = _brut("patients", "allergies", pid)  # read by the rotation...
     r = client.patch(url, json={"champ": "allergies", "valeur": "Latex, iode"}, headers=auth)  # ...the doctor corrects
     assert r.status_code == 200, r.text
     table = Base.metadata.tables["patients"]
@@ -191,7 +191,7 @@ def test_celery_task_failures_are_logged_without_the_exception_text(caplog):
     except ValueError as e:
         contexte = {"name": "transcrire_flux", "id": "1", "description": "raised unexpected", "exc": repr(e),
                     "traceback": "Traceback ... ValueError: " + allergie, "args": "(1, 2)", "kwargs": "{}"}
-        logging.getLogger("celery.app.trace").error(  # noqa: G201 (écrit comme le fait Celery lui-même)
+        logging.getLogger("celery.app.trace").error(  # noqa: G201 (written the way Celery itself does)
             "Task %(name)s[%(id)s] %(description)s: %(exc)s", contexte, exc_info=True)
     assert "transcrire_flux" in caplog.text and "ValueError" in caplog.text and allergie not in caplog.text
 

@@ -114,7 +114,7 @@ def test_previous_exchanges_are_replayed_in_order_and_capped(client, monde, clau
     assert roles[1] == ("assistant", "réponse 2")
 
 
-# ---------- Ce qu'il rend ----------
+# ---------- What it returns ----------
 
 def test_the_answer_is_returned_and_kept_for_the_patient_and_the_doctor(client, auth, monde, claude):
     claude.replies.append(text_reply("Votre médecin a noté une toux."))

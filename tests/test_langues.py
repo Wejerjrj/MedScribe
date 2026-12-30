@@ -46,7 +46,7 @@ IDENTIQUES_PERMIS = {("en", "menu.patients_titre"), ("en", "menu.patients_nombre
     ("en", "couleur.orange"), ("en", "couleur.turquoise"), ("en", "couleur.indigo"),  # same words in English (12.12c)
     ("en", "messagerie.dossier_patients"), ("en", "messagerie.liste")} | {  # 16.5d
     ("en", "espace.nav_documents"), ("en", "espace.nav_assistant")} | {  # same words in English (17.9d)
-    (code, "espace.medicament_ligne") for code in ("en", "es", "ar", "ru", "he")} | {  # « {nom} — {posologie} » : sans langue
+    (code, "espace.medicament_ligne") for code in ("en", "es", "ar", "ru", "he")} | {  # "{nom} — {posologie}": without language
     ("en", "espacemed.par_sms"), ("ru", "espacemed.par_sms"), ("es", "espacemed.par_sms"),  # 17.9e : sigles, mots proches
     ("en", "espacemed.par_email"), ("ru", "espacemed.par_email"), ("en", "espacemed.genre_question")}
 
@@ -375,13 +375,13 @@ def test_css_uses_only_start_and_end_sides():
         assert not PROPRIETES_PHYSIQUES.search(regle), regle.strip()
         # 4-side values (top right bottom left) that differ on the left and the right: to be written as "start / end".
         for valeurs in re.findall(r"(?<![\w-])(?:margin|padding):\s*([^;}]+)", regle):
-            v = re.sub(r"\([^()]*\)", "()", valeurs).split()  # clamp(1rem, 3vw, 2.5rem) = une seule valeur
+            v = re.sub(r"\([^()]*\)", "()", valeurs).split()  # clamp(1rem, 3vw, 2.5rem) = a single value
             assert len(v) < 4 or v[1] == v[3], regle.strip()
 
 
 def test_rtl_mirrors_what_logical_sides_cannot():
     assert '[dir="rtl"] .side { transform: translateX(100%); }' in CSS  # menu drawer, on phone
-    assert CSS.index('[dir="rtl"] .side {') < CSS.index(".menu-ouvert .side {")  # ouvert : il doit rester visible
+    assert CSS.index('[dir="rtl"] .side {') < CSS.index(".menu-ouvert .side {")  # open: it must stay visible
     assert '[dir="rtl"] .plist button[aria-current="true"]' in CSS
     # E-mails and phone numbers stay left to right.
     assert re.search(r'\[dir="rtl"\] input\[type=email\], \[dir="rtl"\] input\[type=tel\] \{ direction: ltr;', CSS)

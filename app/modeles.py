@@ -39,13 +39,13 @@ def telecharger() -> dict[str, str]:
             continue
         if (present := _present(nom)) is not None:
             chemins[nom] = present
-            log.info("Modèle déjà présent : %s", nom)
+            log.info("Model already present: %s", nom)
             continue
-        log.info("Téléchargement du modèle %s (jusqu'à ~1,5 Go, plusieurs minutes)…", nom)
+        log.info("Downloading the model %s (up to ~1.5 GB, several minutes)…", nom)
         chemins[nom] = download_model(nom)
         if not os.path.isfile(os.path.join(chemins[nom], POIDS)):
-            raise FileNotFoundError(f"{POIDS} absent après le téléchargement de {nom}")
-        log.info("Modèle téléchargé : %s", nom)
+            raise FileNotFoundError(f"{POIDS} missing after downloading {nom}")
+        log.info("Model downloaded: %s", nom)
     return chemins
 
 
@@ -64,10 +64,10 @@ def main() -> None:
     try:
         chemins = telecharger()
     except Exception as e:
-        log.error("Téléchargement des modèles de Whisper impossible (%s : %s). Vérifiez la connexion à Internet "
-                  "(huggingface.co) et la place sur le disque, puis relancez.", type(e).__name__, e)
+        log.error("Downloading the Whisper models failed (%s: %s). Check the Internet connection "
+                  "(huggingface.co) and the disk space, then start again.", type(e).__name__, e)
         sys.exit(1)
-    log.info("Modèles de Whisper prêts : %s", ", ".join(chemins) or "aucun (IA simulée)")
+    log.info("Whisper models ready: %s", ", ".join(chemins) or "aucun (IA simulée)")
 
 
 if __name__ == "__main__":

@@ -63,7 +63,7 @@ def test_results_to_review_message_does_not_alarm(client, auth):
 def test_review_needs_the_doctors_advice(client, auth):
     p = creer(client, auth)
     assert apercu(client, auth, p["id"], appreciation="a_revoir", conseil=" ").status_code == 422
-    assert apercu(client, auth, p["id"], appreciation="normal").status_code == 422  # deux choix seulement
+    assert apercu(client, auth, p["id"], appreciation="normal").status_code == 422  # only two choices
 
 
 def test_good_results_without_advice(client, auth):
@@ -124,7 +124,7 @@ def test_message_is_linked_to_its_document(client, auth):
     doc = document(p["id"], BILAN)
     assert envoyer(client, auth, p["id"], document_id=doc).json()["document_id"] == doc
     autre = creer(client, auth, nom="Martin")
-    assert envoyer(client, auth, autre["id"], document_id=doc).status_code == 404  # document d'un autre patient
+    assert envoyer(client, auth, autre["id"], document_id=doc).status_code == 404  # document of another patient
 
 
 def test_other_doctor_gets_404(client, auth):

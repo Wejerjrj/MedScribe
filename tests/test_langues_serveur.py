@@ -11,7 +11,7 @@ from app import i18n
 from app.langues import LANGUES
 from app.routers.auth import CODE_REQUIS
 from tests.conftest import PROFIL
-from tests.test_2fa import MDP, codes_secours, secret  # noqa: F401 — fixtures : double authentification activée
+from tests.test_2fa import MDP, codes_secours, secret  # noqa: F401 — fixtures: two-factor authentication turned on
 from tests.test_langues import FR, SOURCE, corps_de, dictionnaire
 
 APP = Path(__file__).parent.parent / "app"

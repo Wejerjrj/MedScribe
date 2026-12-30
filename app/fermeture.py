@@ -73,17 +73,17 @@ def main(args: list[str]) -> int:
     with SessionLocal() as db:
         if args[:1] == ["--rouvrir"] and len(args) == 2:
             if not rouvrir(db, args[1]):
-                print("Aucun compte fermé pour cet e-mail.")
+                print("No closed account for this e-mail.")
                 return 1
             db.commit()
-            print("Compte rouvert (ses pages, liens et espaces patients restent fermés : il les rouvre lui-même).")
+            print("Account reopened (its pages, links and patient spaces stay closed: the doctor reopens them).")
             return 0
         fermes = list(db.scalars(select(Doctor).where(Doctor.fermeture_demandee_le.is_not(None))))
         for d in fermes:
             echu = "DÉLAI PASSÉ" if fin_du_delai(d) <= datetime.now(UTC) else "dans le délai"
-            print(f"{d.email} : fermé le {en_utc(d.fermeture_demandee_le):%d/%m/%Y}, effaçable dès le "
+            print(f"{d.email}: closed on {en_utc(d.fermeture_demandee_le):%d/%m/%Y}, can be erased from "
                   f"{fin_du_delai(d):%d/%m/%Y} ({echu})")
-        print(f"{len(fermes)} compte(s) fermé(s). Rien n'est effacé automatiquement (avis de l'avocat attendu).")
+        print(f"{len(fermes)} account(s) closed. Nothing is erased automatically (waiting for the lawyer's opinion).")
     return 0
 
 

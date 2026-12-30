@@ -113,7 +113,7 @@ def test_an_address_is_never_given_to_another_doctor_even_after_being_left(clien
     assert choisir(client, autre, "dr.cohen").status_code == 409
     assert choisir(client, auth, "cabinet.cohen").status_code == 200  # the 1st doctor changes address
     assert choisir(client, autre, "dr.cohen").status_code == 409  # the old one stays theirs forever
-    assert choisir(client, auth, "dr.cohen").status_code == 200  # il peut la reprendre
+    assert choisir(client, auth, "dr.cohen").status_code == 200  # they can take it back
 
 
 def test_the_old_address_no_longer_receives(client, auth, boite):
@@ -179,7 +179,7 @@ def test_same_message_twice_is_stored_once(client, auth, boite):
 # ---------- Fake sender, virus, spam ----------
 
 @pytest.mark.parametrize("v", [verdicts(dmarc="FAIL", spf="FAIL", dkim="FAIL"),
-                               verdicts(dmarc="GRAY", dkim="GRAY", spf="PASS"),  # SPF seul : enveloppe ≠ « De : »
+                               verdicts(dmarc="GRAY", dkim="GRAY", spf="PASS"),  # SPF alone: envelope ≠ "From:"
                                verdicts(dmarc="PROCESSING_FAILED")])
 def test_unverified_sender_is_flagged_and_never_attached(client, auth, boite, v):
     creer_patient(client, auth)
@@ -422,7 +422,7 @@ def test_settings_let_the_doctor_choose_his_address():
     assert '"/messagerie/adresse"' in source and 'id: "alias-messagerie"' in source and "panneauMessagerie()" in source
     for fichier in (racine / "langues").glob("*.json"):
         textes = json.loads(fichier.read_text(encoding="utf-8"))
-        for cle in ("messagerie.titre", "messagerie.alias", "messagerie.enregistrer",  # 20.1 : sans phrase d'aide
+        for cle in ("messagerie.titre", "messagerie.alias", "messagerie.enregistrer",  # 20.1: without a help sentence
                     "messagerie.enregistree", "serveur.alias_invalide", "serveur.alias_pris"):
             assert textes.get(cle), f"{cle} manque dans {fichier.name}"
 

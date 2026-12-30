@@ -56,7 +56,7 @@ def enregistrer(db: Session, doctor_id: int, patient: Patient, contenu: bytes, n
     """Checks, then saves a PDF in the patient's record (the caller has checked that the patient belongs to the doctor,
     and commits). Raises FichierInvalide if the file is refused."""
     if categorie not in CATEGORIES:
-        raise ValueError(f"Catégorie de fichier inconnue : {categorie}")
+        raise ValueError(f"Unknown file category: {categorie}")
     verifier_pdf(contenu)
     f = Fichier(doctor_id=doctor_id, patient_id=patient.id, categorie=categorie, nom=nom_propre(nom),
                 type_mime=TYPE_PDF, taille=len(contenu), contenu=contenu,

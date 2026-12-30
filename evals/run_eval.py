@@ -35,7 +35,7 @@ PRIX_PAR_MILLION = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 1
 def run(repeat: int = 1, extractor=None, only: list[str] | None = None) -> dict:
     extractor = extractor or llm.compte_rendu.extract_from_text
     cases = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
-    if only:  # rejouer seulement certains cas (moins cher)
+    if only:  # replay only some cases (cheaper)
         cases = [c for c in cases if c["id"] in only]
     scores, failures, details = [], 0, []
     tokens_in = tokens_out = 0
@@ -96,10 +96,10 @@ def to_markdown(result: dict) -> str:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeat", type=int, default=1)
-    ap.add_argument("--only", nargs="*", help="identifiants des cas à rejouer (défaut : tous)")
+    ap.add_argument("--only", nargs="*", help="ids of the cases to replay (default: all)")
     args = ap.parse_args()
     if get_settings().llm_backend == "stub":
-        raise SystemExit("LLM_BACKEND=stub : l'IA est simulée, l'évaluation n'aurait aucun sens. Passez à anthropic.")
+        raise SystemExit("LLM_BACKEND=stub: the AI is simulated, the evaluation would be meaningless. Switch to anthropic.")
     res = run(args.repeat, only=args.only)
     (HERE / "results.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     print(to_markdown(res))

@@ -79,7 +79,7 @@ def _transmettre(numero: str, texte: str) -> tuple[str, str | None]:
     """(status, reference at the provider). Simulation: nothing goes out."""
     if get_settings().sms_backend == "simulation":
         return "simule", None
-    raise RuntimeError("Fournisseur SMS non branché")  # impossible: the configuration accepts only "simulation"
+    raise RuntimeError("Text message provider not plugged in")  # impossible: the configuration accepts only "simulation"
 
 
 def verifier_destinataire(patient, doctor) -> str:
@@ -94,7 +94,7 @@ def envoyer_sms(db, doctor, patient, texte: str, type_message: str, document_id:
     """Checks then sends (or simulates) a text message to the patient; the caller has checked that the patient (and the
     cited document) belongs to the doctor, and commits. Raises EnvoiRefuse with the reason, without saving anything."""
     if type_message not in TYPES:
-        raise ValueError(f"Type de message inconnu : {type_message}")
+        raise ValueError(f"Unknown message type: {type_message}")
     numero = verifier_destinataire(patient, doctor)
     texte = (texte or "").strip()
     if not texte:

@@ -1,22 +1,22 @@
 "use strict";
-// MedScribe — Dossier du patient : formulaire, fiche, photo, historique, consentement, nouvelle consultation.
+// MedScribe — Patient record: form, file, photo, history, consent, new consultation.
 
-// ---------- Dossier patient (étape 7.2) ----------
-// Le dossier est PERMANENT (identité, allergies, antécédents, traitements de fond, mesures) ; la consultation ne
-// garde que le jour même. Un seul formulaire pour la création et la modification.
-// Fonction (pas une liste fixe) : les libellés suivent la langue choisie après le chargement de la page.
+// ---------- Patient record (step 7.2) ----------
+// The record is PERMANENT (identity, allergies, history, long-term treatments, measurements); the consultation only
+// keeps the day itself. A single form for creating and editing. A function (not a fixed list): the labels follow the
+// language chosen after the page has loaded.
 const sexes = () => [["", "—"], ["F", tr("sexe.femme")], ["M", tr("sexe.homme")]];
 const GROUPES = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-// Caisses maladie israéliennes (קופות חולים, étape 12.9), dans la langue de l'interface.
+// Israeli health funds (קופות חולים, step 12.9), in the interface's language.
 const CAISSES_MALADIE = ["clalit", "maccabi", "meuhedet", "leumit"];
 function nomCaisse(code) {
   return { clalit: tr("caisse.clalit"), maccabi: tr("caisse.maccabi"), meuhedet: tr("caisse.meuhedet"),
     leumit: tr("caisse.leumit") }[code] || code;
 }
 
-// Nouveau dossier ouvert depuis un rendez-vous pris en ligne (16.7d) : nom, prénom, téléphone et e-mail donnés par le
-// patient sur la page publique. Les accords aux SMS / e-mails ne sont PAS cochés : il n'a accepté que pour ce rendez-vous.
+// New record opened from an appointment booked online (16.7d): last name, first name, phone and e-mail given by the
+// patient on the public page. The text message / e-mail consents are NOT ticked: they only agreed for this appointment.
 function depuisRdvEnLigne(rv) {
   if (!rv || !rv.en_ligne) return {};
   const [prenom, ...nom] = rv.patient.split(" ");
@@ -39,7 +39,7 @@ function formulairePatient(main, patient) {
       p.caisse_maladie),
     medecin_traitant: texte({ maxLength: 200 }, p.medecin_traitant),
     adresse: texte({ maxLength: 300 }, p.adresse),
-    // Adresse e-mail (16.5b) : de gauche à droite même en hébreu / arabe ; vérifiée et mise en minuscules par le serveur.
+    // E-mail address (16.5b): left to right even in Hebrew / Arabic; checked and lower-cased by the server.
     email: h("input", { type: "email", maxLength: 254, dir: "ltr", autocomplete: "off", value: p.email || "" }),
     allergies: zone(tr("dossier.allergies_exemple"), p.allergies),
     antecedents: zone(tr("dossier.antecedents_exemple"), p.antecedents),
@@ -49,7 +49,7 @@ function formulairePatient(main, patient) {
     groupe_sanguin: choix(GROUPES.map((g) => [g, g || "—"]), p.groupe_sanguin),
   };
   const tel = champTelephone("p-tel", p.telephone_infos, p.telephone);
-  // Messages au patient (étape 11.11) : accord recueilli auprès de lui ; langue de ses messages (vide = la mienne).
+  // Messages to the patient (step 11.11): consent collected from them; language of their messages (empty = mine).
   const sms = h("input", { type: "checkbox", id: "p-sms", checked: Boolean(p.sms_accepte) });
   const emailAccord = h("input", { type: "checkbox", id: "p-email-accord", checked: Boolean(p.email_accepte) });
   const langueMessages = choix([["", tr("dossier.langue_messages_moi", { langue: nomLangue(langue) })],
@@ -59,12 +59,12 @@ function formulairePatient(main, patient) {
     return [k, !v ? null : el.type === "number" ? Number(v) : v];
   })), ...tel.valeurs(), sms_accepte: sms.checked, email_accepte: emailAccord.checked,
   langue_messages: langueMessages.value || null });
-  // Identifiants du patient (étape 12.9) : ת״ז et caisse maladie, toujours affichés (13.5c : plus de NIR français).
+  // The patient's identifiers (step 12.9): ת״ז and health fund, always shown (13.5c: no more French NIR).
   const identifiants = [h("div", { class: "grid2" },
     field(tr("dossier.tz"), f.numero_identite, "p-tz"), field(tr("dossier.caisse"), f.caisse_maladie, "p-caisse"))];
   const msg = h("p", { class: "msg", role: "alert" });
   const retour = patient ? "#/p/" + patient.id : "#/";
-  // « Retour » seulement pour un dossier existant. Jamais « patient && h(...) » ici : append() écrirait « null ».
+  // “Back” only for an existing record. Never “patient && h(...)” here: append() would write “null”.
   main.append(
     ...(patient ? [h("button", { class: "lien-retour", type: "button", onclick: () => { location.hash = retour; } }, tr("dossier.retour"))] : []),
     enTete(patient ? tr("dossier.titre_modifier", { patient: isoler(`${p.prenom} ${p.nom.toUpperCase()}`) }) : tr("dossier.titre_nouveau"),
@@ -74,7 +74,7 @@ function formulairePatient(main, patient) {
       try {
         const r = await api(patient ? "/patients/" + patient.id : "/patients",
           { method: patient ? "PUT" : "POST", json: valeurs() });
-        if (!patient && rdvARattacher) { // le rendez-vous de ce « nouveau patient » suit son dossier
+        if (!patient && rdvARattacher) { // the appointment of this “new patient” follows their record
           const rv = rdvARattacher;
           await api(avecFuseau("/rdv/" + rv.id), { method: "PUT",
             json: { debut: rv.debut, duree_minutes: rv.duree_minutes, motif: rv.motif, patient_id: r.id } });
@@ -113,15 +113,15 @@ function viewNewPatient(main) { formulairePatient(main, null); }
 
 function viewEditPatient(main, patient) { formulairePatient(main, patient); }
 
-// « lundi 19 octobre » (dans une phrase : sans majuscule).
+// “Monday 19 October” (inside a sentence: without a capital in French).
 const jourLisible = (iso) => new Date(jourDe(iso) + "T00:00:00")
   .toLocaleDateString(formatLocal(), { weekday: "long", day: "numeric", month: "long" });
 
-// Fiche du patient rangée (étape 17.3, demande du propriétaire : « en désordre », « plein de lignes qui ne servent à
-// rien ») : plus de bloc « rendez-vous » (l'agenda suffit) ; une case vide ne s'affiche pas (plus de « non renseigné »).
+// Patient file tidied up (step 17.3, owner's request: “messy”, “lots of lines that are useless”): no more
+// “appointments” block (the calendar is enough); an empty field is not shown (no more “not filled in”).
 
-// Dossier médical permanent en cases (17.3c). Identité, ת״ז, caisse et coordonnées sont dans l'en-tête. Dossier vide :
-// rien du tout (« Modifier le dossier » est dans l'en-tête).
+// Permanent medical record in tiles (17.3c). Identity, ת״ז, health fund and contact details are in the header. Empty
+// record: nothing at all (“Edit the record” is in the header).
 function resumeDossier(p) {
   const imc = p.poids_kg && p.taille_cm ? (p.poids_kg / (p.taille_cm / 100) ** 2).toFixed(1) : null;
   const cases = [
@@ -136,11 +136,11 @@ function resumeDossier(p) {
       h("div", { class: "dossier-case" + (large ? " large" : "") }, h("h4", {}, titre), h("p", {}, isoler(valeur))))));
 }
 
-// En-tête de la fiche (17.3b) : âge et sexe, puis coordonnées (accords SMS / e-mail en petite marque ✓), puis ת״ז et
-// caisse. Rien n'est écrit pour ce qui manque.
+// Header of the file (17.3b): age and sex, then contact details (text message / e-mail consents as a small ✓ mark),
+// then ת״ז and health fund. Nothing is written for what is missing.
 function identitePatient(p) {
   const sexe = { F: tr("sexe.femme"), M: tr("sexe.homme") }[p.sexe];
-  // Téléphone lisible (+972 50-765-4321) ; ancien numéro sans indicatif (avant 11.5) : tel quel, signalé.
+  // Readable phone (+972 50-765-4321); old number without a calling code (before 11.5): as is, flagged.
   const telephone = p.telephone && (p.telephone_infos ? isoler(p.telephone_infos.affiche)
     : tr("patient.tel_a_verifier", { numero: isoler(p.telephone) }));
   const accord = (texte, titre) => h("span", { class: "accord-ok", title: titre }, `${texte} ✓`);
@@ -160,9 +160,9 @@ function identitePatient(p) {
   ];
 }
 
-// Photo du patient (17.3e) : la pastille de l'en-tête. Sans photo, un clic ouvre le choix du fichier (ou l'appareil
-// photo du téléphone) ; avec, une fenêtre la montre en grand avec « Changer » et « Supprimer ». Recadrée et ré-encodée
-// par le serveur, chiffrée en base.
+// The patient's photo (17.3e): the header's badge. Without a photo, a click opens the file picker (or the phone's
+// camera); with one, a window shows it large with “Change” and “Delete”. Cropped and re-encoded by the server,
+// encrypted in the database.
 function photoPatient(p, msg) {
   const fichier = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
   fichier.addEventListener("change", async () => {
@@ -200,19 +200,19 @@ function photoPatient(p, msg) {
     api(`/patients/${p.id}/photo`).then((r) => {
       image = r.photo;
       pastille.replaceWith(h("img", { class: "avatar grand photo", src: image, alt: "" }));
-    }).catch(() => {}); // pas de photo affichée : les initiales suffisent
+    }).catch(() => {}); // no photo shown: the initials are enough
   }
   return [bouton, fichier];
 }
 
-// Historique des consultations et messages envoyés (17.3d) : un bouton chacun vers sa propre page.
+// History of consultations and messages sent (17.3d): one button each to its own page.
 function liensFiche(p, messages, espace) {
   const lien = (cible, id, texte, n) => h("a", { class: "lien-fiche", id, href: `#/p/${p.id}/${cible}` },
     h("span", {}, texte), h("span", { class: "compte" }, String(n)), h("span", { class: "fleche", "aria-hidden": "true" }, "›"));
   return h("nav", { class: "liens-fiche" },
     lien("historique", "voir-historique", tr("patient.historique"), p.consultations.length),
     lien("messages", "voir-messages", tr("messages.titre"), messages.length),
-    // Espace patient (17.9e) : seulement si le site l'a allumé ; le nombre = ses messages encore à traiter.
+    // Patient space (17.9e): only if the site has turned it on; the number = their messages still to handle.
     espace && espace.actif ? lien("espace", "voir-espace", tr("espacemed.lien"), espace.demandes_a_traiter) : null);
 }
 
@@ -227,7 +227,7 @@ function listeConsultations(p) {
           h("span", { class: "c-ligne" }, h("span", { class: "c-date" }, fmtDate(c.created_at)),
             h("span", {}, c.motif ? isoler(c.motif) : c.en_direct ? tr("patient.a_reprendre")
               : c.status === "processing" ? tr("patient.generation") : tr("accueil.sans_motif"))),
-          // Écoute en direct coupée (13.1c2) : ni « Analyse IA » ni « Erreur » ; elle attend une reprise.
+          // Live listening cut (13.1c2): neither “AI analysis” nor “Error”; it waits for a resume.
           h("span", { class: "tag " + (c.en_direct ? "processing" : c.status) },
             c.en_direct ? tr("statut.interrompue") : STATUTS[c.status] || c.status)))))
     : h("p", { class: "who" }, tr("patient.aucune_consultation"));
@@ -247,30 +247,29 @@ async function viewMessagesPatient(main, id) {
   return id;
 }
 
-// Bandeau des allergies (lu en premier par le médecin). Les anciens dossiers avaient les allergies mêlées aux
-// antécédents : on invite à les ranger (tri automatique refusé : une erreur sur une allergie est grave). Le mot est
-// cherché dans les 6 langues (le dossier est écrit dans la langue du médecin) : allergie, alergia, аллергия, אלרגיה,
-// حساسية.
+// Allergies banner (read first by the doctor). Old records had allergies mixed with the history: we invite the doctor
+// to file them (automatic sorting refused: a mistake on an allergy is serious). The word is searched in the 6 languages
+// (the record is written in the doctor's language): allergie, alergia, аллергия, אלרגיה, حساسية.
 const MOT_ALLERGIE = /allerg|alerg|аллерг|אלרג|حساسي/i;
 function bandeauAllergies(p) {
   if (p.allergies) return h("div", { class: "allergies", role: "note" }, tr("patient.allergies", { allergies: isoler(p.allergies) }));
   if (MOT_ALLERGIE.test(p.antecedents || "")) return h("div", { class: "note", role: "note" }, tr("patient.allergies_a_ranger"));
-  return null; // rien de noté : rien d'écrit (17.3f, plus de « non renseigné »)
+  return null; // nothing noted: nothing written (17.3f, no more “not filled in”)
 }
 
-// Consentement (étape 7.8) : le patient écrit lui-même son nom complet, tel qu'il figure au dossier (« prénom nom »
-// ou « nom prénom »). Majuscules et espaces en trop sont tolérés ; accents et traits d'union doivent être identiques.
+// Consent (step 7.8): the patient writes their full name themselves, as it appears in the record (“first last” or "last
+// first"). Capitals and extra spaces are allowed; accents and hyphens must be identical.
 const normNom = (s) => String(s || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
 function consentementValide(saisie, p) {
   const s = normNom(saisie);
   return s !== "" && [`${p.prenom} ${p.nom}`, `${p.nom} ${p.prenom}`].some((n) => normNom(n) === s);
 }
-// Phrase lue par le patient avant d'écrire son nom (étapes 11.2, 12.11) : le texte juridique du PAYS du cabinet
-// (hébreu en Israël, français en France), quelle que soit la langue de l'interface. Donnée par le serveur
-// (`/api/config`, app/consentement.py) : la même que dans le PDF, jamais recopiée ici. ⚠️ Texte PROVISOIRE, à
-// faire valider par un avocat (6.3d).
+// Sentence read by the patient before writing their name (steps 11.2, 12.11): the legal text of the practice's COUNTRY
+// (Hebrew in Israel, French in France), whatever the interface's language. Given by the server (`/api/config`,
+// app/consentement.py): the same as in the PDF, never copied here. ⚠️ PROVISIONAL text, to be checked by a lawyer
+// (6.3d).
 function phraseConsentement() {
-  const texte = config.consentement || { phrase: "", langue: "he" }; // texte israélien, le seul (13.5c)
+  const texte = config.consentement || { phrase: "", langue: "he" }; // Israeli text, the only one (13.5c)
   return { langue: texte.langue, phrase: texte.phrase.replace("{medecin}", isoler(me.full_name)) };
 }
 
@@ -282,15 +281,15 @@ async function viewPatient(main, id) {
   const consent = h("input", { type: "text", id: "consent", autocomplete: "off", spellcheck: false, maxLength: 210,
     placeholder: tr("patient.consent_exemple"), "aria-describedby": "consent-texte" });
   const consentEtat = h("p", { class: "who", role: "status" });
-  // Sous « Démarrer l'enregistrement » (étape 11.2) : une phrase, et le patient écrit son nom dessous. Commun aux trois
-  // façons de créer la consultation (enregistrement, fichier audio, texte).
+  // Under “Start recording” (step 11.2): one sentence, and the patient writes their name under it. Shared by the three
+  // ways of creating the consultation (recording, audio file, text).
   const phrase = phraseConsentement();
   const consentBloc = h("div", { class: "consent" },
     h("p", { class: "consent-texte", id: "consent-texte",
       lang: phrase.langue, dir: sensDe(phrase.langue) }, phrase.phrase),
     h("label", { for: "consent" }, tr("patient.consent_nom")), consent, consentEtat);
   const consentOk = () => consentementValide(consent.value, p);
-  const MANQUE = tr("patient.consent_manque"); // comparé au message affiché : le même texte, dans toutes les langues
+  const MANQUE = tr("patient.consent_manque"); // compared with the message shown: the same text, in every language
   let pending = null;
   const go = h("button", { class: "btn", type: "button", disabled: true }, tr("patient.generer"));
   const refresh = () => {
@@ -298,14 +297,14 @@ async function viewPatient(main, id) {
     go.disabled = !(ok && pending);
     consentEtat.textContent = !consent.value.trim() ? ""
       : ok ? tr("patient.consent_ok") : tr("patient.consent_pas_identique", { attendu: isoler(attendu) });
-    // Consultation prête mais pas de consentement : on dit pourquoi le bouton reste grisé.
+    // Consultation ready but no consent: we say why the button stays greyed out.
     if (pending && !ok) flash(msg, MANQUE);
     else if (msg.textContent === MANQUE) flash(msg, "");
   };
   consent.addEventListener("input", refresh);
   const setPending = (v) => { pending = v; refresh(); };
-  // Étape 11.4 : au démarrage de l'enregistrement, le serveur range le PDF de consentement dans le dossier AVANT
-  // l'ouverture du micro ; réutilisé si l'on recommence sans changer le nom ; son id part avec l'audio.
+  // Step 11.4: when the recording starts, the server files the consent PDF in the record BEFORE the microphone opens;
+  // reused if we start again without changing the name; its id goes with the audio.
   let consentementPdf = null; // { id, nom }
   const recueillirConsentement = async () => {
     if (consentementPdf && consentementPdf.nom === consent.value) return true;
@@ -315,17 +314,17 @@ async function viewPatient(main, id) {
       return true;
     } catch (e) { flash(msg, e.message, "err"); return false; }
   };
-  // Écoute en direct (étape 13.1b2) : la consultation naît au clic « Démarrer », avec le consentement recueilli.
+  // Live listening (step 13.1b2): the consultation is created on the “Start” click, with the consent collected.
   const demarrerDirect = async () => {
     try {
       const c = await api(avecFuseau(`/patients/${id}/consultations/direct`), { method: "POST", json: {
         consentement: consent.value,
         consentement_id: consentementPdf && consentementPdf.nom === consent.value ? consentementPdf.id : null } });
-      consentementPdf = null; // rattaché à cette consultation : le prochain enregistrement en recueillera un neuf
+      consentementPdf = null; // attached to this consultation: the next recording will collect a new one
       return c;
     } catch (e) { flash(msg, e.message, "err"); return null; }
   };
-  // Brouillon « en cours » : interrogé jusqu'à la fin de l'IA, puis ouvert si le médecin est resté sur la fiche.
+  // Draft “in progress”: polled until the AI is done, then opened if the doctor stayed on the file.
   const attendreBrouillon = async (c) => {
     while (c.status === "processing") {
       await new Promise((r) => setTimeout(r, 2500));
@@ -348,10 +347,10 @@ async function viewPatient(main, id) {
       location.hash = "#/c/" + c.id;
     } catch (e) { flash(msgManuel, e.message, "err"); commencer.disabled = false; }
   } }, tr("patient.manuel_commencer"));
-  // Bouton « Générer le compte-rendu » : seulement pour l'enregistrement (le consentement aussi).
+  // “Generate the report” button: only for the recording (the consent too).
   const ligneGo = h("div", { class: "row", style: "margin-top:.6rem" }, go);
-  // Enregistrement continu (17.5) : la fiche rouverte pendant l'écoute de CE patient reprend le même panneau, rebranché
-  // sur cette page ; sinon un panneau neuf.
+  // Continuous recording (17.5): the file reopened during the listening of THIS patient takes back the same panel,
+  // plugged into this page; otherwise a new panel.
   const enCours = enregistrementGlobal && enregistrementGlobal.patientId === id && enregistrementGlobal.pane
     ? enregistrementGlobal : null;
   const liensRec = { onAudio: (blob, ext) => setPending(blob ? { kind: "audio", blob, name: "consultation." + ext, enregistre: true } : null),
@@ -361,20 +360,20 @@ async function viewPatient(main, id) {
   const panes = {
     rec: enCours ? enCours.pane
       : recorderPane(liensRec.onAudio, liensRec.consentOk, liensRec.avantEnregistrement, directRec, liensRec.qui),
-    // Étape 12.4 : « Fichier audio » et « Texte » retirés à la demande du propriétaire. « Manuel » : rien n'est
-    // enregistré, le médecin rédige lui-même. Étape 17.4 : plus de question « pourquoi » ni de PDF de la raison.
+    // Step 12.4: “Audio file” and “Text” removed at the owner's request. “Manual”: nothing is recorded, the doctor
+    // writes it themselves. Step 17.4: no more “why” question or PDF of the reason.
     manuel: h("div", { class: "manuel" }, commencer, msgManuel),
   };
   const labels = { rec: tr("patient.onglet_enregistrer"), manuel: tr("patient.onglet_manuel") };
   const tabs = h("div", { class: "tabs", role: "tablist" });
   const show = (key) => {
-    // Pas d'onglet « Manuel » pendant une écoute : il couperait l'enregistrement (17.5).
+    // No “Manual” tab during a listening: it would cut the recording (17.5).
     if (key !== "rec" && panes.rec.actif()) { flash(msg, tr("enreg.deja_en_cours"), "err"); return; }
     setPending(null);
     if (key !== "rec") panes.rec.reset();
     for (const [k, el] of Object.entries(panes)) el.hidden = k !== key;
-    consentBloc.hidden = key === "manuel"; // sans enregistrement : rien à consentir ni à générer
-    ligneGo.hidden = key === "manuel" || panes.rec.direct; // écoute en direct : « Terminer » lance la rédaction
+    consentBloc.hidden = key === "manuel"; // without recording: nothing to consent to or generate
+    ligneGo.hidden = key === "manuel" || panes.rec.direct; // live listening: “Finish” starts the writing
     tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === key)));
   };
   for (const k of Object.keys(panes)) tabs.append(h("button", { type: "button", role: "tab", "data-k": k, onclick: () => show(k) }, labels[k]));
@@ -385,23 +384,23 @@ async function viewPatient(main, id) {
     try {
       let c;
       const fd = new FormData(); fd.append("audio", pending.blob, pending.name);
-      fd.append("consentement", consent.value); // vérifié et journalisé par le serveur (étape 7.9)
-      // PDF de consentement recueilli au démarrage de l'enregistrement (sinon, le serveur en crée un maintenant).
+      fd.append("consentement", consent.value); // checked and logged by the server (step 7.9)
+      // Consent PDF collected at the start of the recording (otherwise, the server creates one now).
       if (pending.enregistre && consentementPdf && consentementPdf.nom === consent.value) {
         fd.append("consentement_id", consentementPdf.id);
       }
       c = await api(avecFuseau(`/patients/${id}/consultations/audio`), { method: "POST", form: fd });
       await attendreBrouillon(c);
     } catch (err) {
-      // Le consentement a pu être rattaché à une tentative en erreur : un nouvel essai en recevra un neuf du serveur.
+      // The consent may have been attached to a failed attempt: a new try will get a new one from the server.
       consentementPdf = null;
       if (stillHere()) { flash(msg, err.message, "err"); refresh(); }
     }
   });
 
-  // En-tête de la fiche (étape 8.1, rangé en 17.3) : photo, identité, allergies et toutes les actions au même endroit ;
-  // en dessous, deux colonnes : la consultation (ce qu'on fait maintenant) à gauche, le dossier permanent à droite.
-  // Écoute en direct coupée (13.1c2) : « Reprendre », « Terminer » ou « Relancer », en tête de « Nouvelle consultation ».
+  // Header of the file (step 8.1, tidied in 17.3): photo, identity, allergies and all the actions in the same place;
+  // below, two columns: the consultation (what is being done now) on the left, the permanent record on the right. Live
+  // listening cut (13.1c2): “Resume”, “Finish” or “Restart”, at the top of “New consultation”.
   const bandeaux = await bandeauxDirect(p, panes.rec, finDirect, enCours && enCours.pane.cid());
 
   main.append(
@@ -412,12 +411,12 @@ async function viewPatient(main, id) {
         identitePatient(p)),
       h("div", { class: "row fiche-actions" },
         h("button", { class: "btn small", onclick: () => { location.hash = "#/edit/" + id; } }, tr("patient.modifier_dossier")),
-        // Résumé médical à remettre au patient (étape 12.6) ; l'export complet (JSON) ira dans les Archives.
+        // Medical summary to hand to the patient (step 12.6); the full export (JSON) will go into the Archives.
         h("button", { class: "btn ghost small", onclick: async () => {
           try { await ouvrirPdf(`/patients/${id}/resume-medical`, `resume_medical_${id}.pdf`); }
           catch (e) { flash(msg, e.message, "err"); }
         } }, tr("patient.resume_medical")),
-        // 19.4 : « Supprimer » rangé dans un menu « ⋯ », loin de « Modifier » (un doigt de travers sur téléphone).
+        // 19.4: “Delete” put in a “⋯” menu, away from “Edit” (a finger slipping on a phone).
         h("details", { class: "plus-actions" },
           h("summary", { class: "btn ghost small", "aria-label": tr("patient.plus_actions"), title: tr("patient.plus_actions") }, "⋯"),
           h("div", { class: "plus-menu" },
@@ -426,7 +425,7 @@ async function viewPatient(main, id) {
               try { await api("/patients/" + id, { method: "DELETE" }); await loadPatients(); location.hash = "#/"; }
               catch (e) { flash(msg, e.message, "err"); }
             } }, tr("patient.supprimer_dossier")))))),
-    // Aucune allergie notée : rien (append() écrirait « null » pour un élément absent).
+    // No allergy noted: nothing (append() would write “null” for a missing element).
     ...[bandeauAllergies(p)].filter(Boolean),
     h("div", { class: "fiche" },
       h("div", {},
@@ -436,8 +435,8 @@ async function viewPatient(main, id) {
       h("div", { class: "fiche-droite" }, liensFiche(p, messages, espace), resumeDossier(p))));
   main.releaseMic = () => { if (!panes.rec.actif()) panes.rec.reset(); };
   show("rec");
-  // « Démarrer la consultation » (depuis un rendez-vous) : on arrive sur le consentement, prêt à commencer. L'adresse
-  // redevient celle de la fiche (le reste de la page compare l'adresse à « #/p/<id> »).
+  // “Start the consultation” (from an appointment): we land on the consent, ready to begin. The address becomes the
+  // file's again (the rest of the page compares the address with “#/p/<id>”).
   if (location.hash === `#/p/${id}/consultation`) {
     history.replaceState(null, "", `#/p/${id}`);
     setTimeout(() => { consent.closest(".panel").scrollIntoView({ block: "start" }); consent.focus(); }, 0);

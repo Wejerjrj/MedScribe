@@ -1,17 +1,17 @@
 "use strict";
-// MedScribe — Démarrage : configuration, langue, session reprise ou écran de connexion. Chargé en dernier.
+// MedScribe — Start-up: configuration, language, resumed session or login screen. Loaded last.
 
-// ---------- Démarrage ----------
+// ---------- Start-up ----------
 
 async function boot() {
   try { config = await (await fetch("/api/config")).json(); } catch { config = {}; }
-  await appliquerLangue(langueDeLAppareil()); // avant tout texte affiché
-  const reset = /^#\/reinitialiser\/([\w-]+)$/.exec(location.hash); // lien « mot de passe oublié » reçu par e-mail
+  await appliquerLangue(langueDeLAppareil()); // before any text is shown
+  const reset = /^#\/reinitialiser\/([\w-]+)$/.exec(location.hash); // “forgotten password” link received by e-mail
   if (reset) { renderReset(reset[1]); return; }
   if (token) {
     try {
       me = await api("/auth/me");
-      await appliquerLangue(me.langue); // la langue du compte l'emporte sur celle de l'appareil
+      await appliquerLangue(me.langue); // the account's language wins over the device's
       renderShell();
       return;
     } catch { token = null; sessionStorage.removeItem("ms_token"); }
@@ -19,10 +19,10 @@ async function boot() {
   renderAuth();
 }
 boot();
-// Site installable (18.7a) : le service worker ne garde aucune donnée (seulement la page « hors ligne ») ; s'il ne
-// s'installe pas, le site marche comme avant.
+// Installable site (18.7a): the service worker keeps no data (only the “offline” page); if it does not install, the
+// site works as before.
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-// Notification touchée alors que MedScribe est déjà ouvert (18.7g) : on va sur l'écran voulu sans recharger la page.
+// Notification tapped while MedScribe is already open (18.7g): we go to the wanted screen without reloading the page.
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (ev) => {
     if (!ev.data || ev.data.medscribe !== "ouvrir" || !token) return;

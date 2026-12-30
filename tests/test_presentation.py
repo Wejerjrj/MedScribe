@@ -203,7 +203,7 @@ def document():
             try:
                 navigateur = p.chromium.launch(channel=canal)
                 break
-            except Exception:  # navigateur absent : on essaie le suivant
+            except Exception:  # browser missing: try the next one
                 continue
         if navigateur is None:
             pytest.skip("ni Edge ni Chrome sur cette machine")

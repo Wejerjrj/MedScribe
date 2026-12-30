@@ -146,7 +146,7 @@ def _appliquer_rdv(db, doctor_id: int, r, champs: dict, fuseau) -> str | None:
         return ("indique un patient du cabinet (patient_id) OU le nom d'une personne sans dossier (nom_libre), pas "
                 "les deux, et une durée de 5 à 480 minutes.")
     try:
-        _appliquer(db, db.get(Doctor, doctor_id), r, body, fuseau)  # refuse avant de rien modifier
+        _appliquer(db, db.get(Doctor, doctor_id), r, body, fuseau)  # refuses before changing anything
     except HTTPException as e:
         return str(e.detail)
     return None

@@ -35,7 +35,7 @@ def test_validated_consultation_can_be_corrected_and_the_old_version_is_kept(cli
     assert nouvelle["status"] == "validated" and nouvelle["ordonnance"]["medicaments"] == medicaments
     assert nouvelle["modifiee_le"]
     [ancienne] = nouvelle["versions"]
-    assert ancienne["ordonnance"]["medicaments"] == c["ordonnance"]["medicaments"]  # rien n'est perdu
+    assert ancienne["ordonnance"]["medicaments"] == c["ordonnance"]["medicaments"]  # nothing is lost
     assert ancienne["raison"] == "L'IA a mal entendu le médicament" and ancienne["remplacee_le"]
     assert client.get(f"/api/consultations/{c['id']}", headers=auth).json()["versions"] == nouvelle["versions"]
 

@@ -110,7 +110,7 @@ def test_upload_is_read_by_the_ai_and_waits_for_review(client, auth, patient, cl
     a = d["analyse"]
     assert a["type_document"] == "biologie" and a["date_document"] == "2026-10-10" and a["titre"] == "Bilan sanguin"
     assert a["resultats"][0] == RESULTATS[0]
-    assert client.get(f"/api/fichiers/{d['id']}", headers=auth).content == contenu  # le PDF reste ouvrable
+    assert client.get(f"/api/fichiers/{d['id']}", headers=auth).content == contenu  # the PDF can still be opened
 
 
 def test_the_pdf_itself_is_sent_to_the_ai_with_strict_rules(client, auth, patient, claude):
@@ -220,7 +220,7 @@ def test_value_given_to_the_wrong_exam_is_flagged(client, auth, patient, claude)
 
 @pytest.mark.parametrize("faux", [
     {**RESULTATS[1], "valeur": "13,5", "ligne": RESULTATS[0]["ligne"]},  # real line, but the haemoglobin one
-    {**RESULTATS[1], "valeur": "13,0", "ligne": RESULTATS[1]["ligne"]},  # valeur absente de sa propre ligne
+    {**RESULTATS[1], "valeur": "13,0", "ligne": RESULTATS[1]["ligne"]},  # value missing from its own line
 ])
 def test_quoted_line_must_hold_the_exam_and_its_value(client, auth, patient, claude, faux):
     d = depose(client, auth, patient, claude, resultats=[RESULTATS[0], faux, RESULTATS[2]])
@@ -327,7 +327,7 @@ def test_tz_read_by_the_ai_wins_over_another_number_of_the_document(client, auth
 def test_tz_from_the_ai_not_found_or_invalid_is_ignored(client, auth, patient, claude, lu):
     d = depose(client, auth, patient, claude, pdf([BILAN[0], "Patient : DUPONT Jean  ID 123456789", *BILAN[2:]]),
                patient_numero_identite=lu)
-    assert d["alertes"] == []  # comparaison des noms, comme avant
+    assert d["alertes"] == []  # name comparison, as before
 
 
 def test_scanned_document_uses_the_tz_read_by_the_ai(client, auth, patient, claude):
@@ -359,7 +359,7 @@ def test_document_without_the_patient_name_is_flagged(client, auth, patient, cla
 
 def test_scanned_document_cannot_be_checked_automatically(client, auth, patient, claude):
     d = depose(client, auth, patient, claude, pdf_scanne())
-    assert d["alertes"] == [t("serveur.document_scanne")]  # et aucune fausse alerte « valeur introuvable »
+    assert d["alertes"] == [t("serveur.document_scanne")]  # and no false "value not found" warning
 
 
 def test_scanned_document_of_another_patient_is_still_flagged(client, auth, patient, claude):

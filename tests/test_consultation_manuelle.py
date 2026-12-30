@@ -34,7 +34,7 @@ def test_manual_consultation_is_empty_with_every_field_and_no_pdf(client, auth, 
     assert r.status_code == 201, r.text
     c = r.json()
     assert c["status"] == "draft" and c["source"] == "manuel" and c["transcription"] == ""
-    assert c["consentement_id"] is None  # plus de PDF « sans enregistrement » (17.4)
+    assert c["consentement_id"] is None  # no more "without recording" PDF (17.4)
     cr = c["compte_rendu"]
     assert cr["motif_consultation"] == "" and cr["symptomes"] == [] and cr["examen_clinique"] == []
     assert cr["diagnostic_presume"] == "" and set(cr["mesures"]) >= {"poids_kg", "taille_cm"}

@@ -7,7 +7,7 @@ import httpx2
 import redis
 from cryptography.fernet import Fernet
 
-# Fixtures de l'espace patient (17.9) : `facteurs`, `invite`, `session` (tests/espace.py).
+# Fixtures of the patient space (17.9): `facteurs`, `invite`, `session` (tests/espace.py).
 pytest_plugins = ["tests.espace"]
 
 # The test environment must be set BEFORE the application is imported.
@@ -57,8 +57,8 @@ TRANSCRIPTION = (
 
 # Consent (step 7.9): the patient of the `patient` fixture writes their full name.
 CONSENTEMENT = "Jean Dupont"
-TEXTE = {"transcription": TRANSCRIPTION, "consentement": CONSENTEMENT}  # corps d'une consultation « texte »
-AUDIO = {"consentement": CONSENTEMENT}  # champ de formulaire d'une consultation « audio »
+TEXTE = {"transcription": TRANSCRIPTION, "consentement": CONSENTEMENT}  # body of a "texte" consultation
+AUDIO = {"consentement": CONSENTEMENT}  # form field of an "audio" consultation
 
 
 def fake_extraction(text: str = TRANSCRIPTION, extra_med: str | None = None) -> Extraction:
@@ -84,7 +84,7 @@ class _RedisInjoignable:
     def set(self, *a, **k):
         raise redis.ConnectionError("injoignable")
 
-    eval = set  # noqa: A003 (mêmes noms que les méthodes de redis.Redis)
+    eval = set  # noqa: A003 (same names as the methods of redis.Redis)
 
 
 @pytest.fixture(autouse=True)

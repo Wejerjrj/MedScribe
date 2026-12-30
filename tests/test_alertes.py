@@ -37,7 +37,7 @@ def test_mass_access_by_one_doctor_is_detected(client, caplog):
     with caplog.at_level("ERROR"):
         trouvees = detecter()
     assert [a["type"] for a in trouvees] == ["acces_massif"]
-    assert "ALERTE SÉCURITÉ" in caplog.text and "acces_massif" in caplog.text
+    assert "SECURITY ALERT" in caplog.text and "acces_massif" in caplog.text
 
 
 def test_reading_the_same_dossier_again_and_again_is_not_mass_access(client):

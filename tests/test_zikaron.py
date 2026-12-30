@@ -81,7 +81,7 @@ def ids(reponse, type_):
     return {r["id"] for r in reponse["resultats"] if r["type"] == type_}
 
 
-# ---------- La route ----------
+# ---------- The route ----------
 
 def test_zikaron_needs_a_logged_in_doctor(client):
     assert client.post("/api/archives/zikaron", json={"message": "Bonjour"}).status_code == 401

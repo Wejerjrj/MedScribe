@@ -36,7 +36,7 @@ def contenu(headers: dict) -> dict:
     return jwt.decode(headers["Authorization"].split()[1], options={"verify_signature": False})
 
 
-# ---------- Documentation de l'API ----------
+# ---------- API documentation ----------
 
 def test_api_documentation_is_closed_by_default(client):
     assert Settings.model_fields["docs_api"].default is False

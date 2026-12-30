@@ -99,7 +99,7 @@ def test_israeli_pdf_shows_the_licence_and_the_patient_id(client, fake_llm, monk
     and health fund under their name."""
     assert inscrire(client, **PROFIL_IL, langue="fr", numero_licence="1-12345").status_code == 201
     auth = connecter(client)
-    pid = creer(client, auth, nom="Dupont", prenom="Jean", numero_identite="123456782",  # nom du consentement de TEXTE
+    pid = creer(client, auth, nom="Dupont", prenom="Jean", numero_identite="123456782",  # name of the TEXT consent
                 caisse_maladie="clalit").json()["id"]
     cid = consultation_validee(client, auth, pid)
     tout = textes_pdf(client, auth, f"/api/consultations/{cid}/pdf?kind=ordonnance", monkeypatch)

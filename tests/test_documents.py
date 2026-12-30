@@ -78,7 +78,7 @@ def test_document_pdf_has_letterhead_patient_and_ai_notice(client, auth, lea, te
     for attendu in ("Dr Test Docteur", "12 rue Rothschild, 6688101 Tel-Aviv", "DURAND Léa", "02/03/2015",
                     "Certificat médical", "certifie avoir examiné Léa Durand", "assistance d'une IA"):
         assert attendu in tout
-    assert "ordonnance" not in tout.lower()  # mention propre aux ordonnances
+    assert "ordonnance" not in tout.lower()  # wording specific to prescriptions
 
 
 def test_document_pdf_is_traced_without_content(client, auth, lea):

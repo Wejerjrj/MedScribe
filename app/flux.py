@@ -105,7 +105,7 @@ def _boites(octets: bytes):
     i = 0
     while i + 8 <= len(octets):
         taille, type_ = int.from_bytes(octets[i:i + 4], "big"), octets[i + 4:i + 8]
-        if taille == 1:  # taille sur 8 octets
+        if taille == 1:  # size on 8 bytes
             if i + 16 > len(octets):
                 yield i, type_  # its size has not arrived yet
                 return
@@ -140,7 +140,7 @@ def _decoder_sans_perte(tete: bytes, octets: bytes, alertes: set[str]) -> np.nda
     try:
         return _decoder(tete + octets)
     except Exception:
-        log.warning("Audio illisible : décodage Cluster par Cluster.")
+        log.warning("Unreadable audio: decoding Cluster by Cluster.")
     bornes = sorted({0, *debuts_de_morceaux(tete, octets), len(octets)})
     morceaux = []
     for a, b in pairwise(bornes):
@@ -193,7 +193,7 @@ def choisir_langues(probas: list[dict[str, float]], durees: list[int], attendues
             sures[libre] = sures.get(libre, 0) + 1
             if sures[libre] >= FOIS_ENTENDUE:
                 entendues.append(libre)
-                log.info("Langue entendue dans la consultation : %s.", libre)
+                log.info("Language heard in the consultation: %s.", libre)
         possibles = list(dict.fromkeys(attendues + entendues))
         langue = max(possibles, key=lambda x: p.get(x, 0))
         total = sum(p.get(x, 0) for x in possibles)
@@ -215,7 +215,7 @@ def transcrire_passage(audio: np.ndarray, paroles: list[tuple[int, int]], attend
                               [b - a for a, b in paroles], attendues, etat)
     if len(set(langues)) == 1:
         return llm.transcription.transcrire_audio(audio, langues[0]).texte
-    log.info("Morceau en plusieurs langues (%s) : un appel par langue.", ", ".join(dict.fromkeys(langues)))
+    log.info("Piece in several languages (%s): one call per language.", ", ".join(dict.fromkeys(langues)))
     textes: list[list[str]] = [[] for _ in paroles]
     joint = np.zeros(JOINT, np.float32)
     for langue in dict.fromkeys(langues):
@@ -300,7 +300,7 @@ def _prendre_redis(cid: int, jeton: str, attendre: bool) -> bool | None:
             if redis_client.set(cle_verrou(cid), jeton, nx=True, ex=DUREE_VERROU_S):
                 return True
         except redis.RedisError:
-            log.warning("Verrou partagé indisponible (Redis) : verrou local seulement")
+            log.warning("Shared lock unavailable (Redis): local lock only")
             return None
         if not attendre:
             return False
@@ -386,7 +386,7 @@ def purger_abandonnes(db: Session) -> int:
                 avancer(db, c)
             except Exception:  # Whisper unavailable: the audio stays, we will try again
                 db.rollback()
-                log.warning("Écoute abandonnée %s : transcription impossible, audio gardé", c.id)
+                log.warning("Abandoned listening %s: transcription impossible, audio kept", c.id)
                 continue
             db.query(PaquetAudio).filter(PaquetAudio.flux_id == f.id).delete()
             f.en_tete = f.octets = f.audio = None

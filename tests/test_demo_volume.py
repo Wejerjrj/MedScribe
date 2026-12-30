@@ -10,7 +10,7 @@ from app import demo_cabinet, demo_volume
 from app.database import SessionLocal
 from app.models import AdresseMessagerie, Consultation, Courriel, Message, PageRendezVous, Patient, RendezVous, Tache
 from app.schemas import tz_valide
-from tests.test_demo_cabinet import cabinet  # noqa: F401 (fixture : démo de base remplie et médecin connecté)
+from tests.test_demo_cabinet import cabinet  # noqa: F401 (fixture: base demo filled in and doctor logged in)
 
 
 def compter(modele, *conditions) -> int:

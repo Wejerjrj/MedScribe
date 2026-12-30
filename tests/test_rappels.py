@@ -57,7 +57,7 @@ def heure_figee(monkeypatch):
 # ---------- Quels rendez-vous ----------
 
 @pytest.mark.parametrize("dans, rappele", [
-    (timedelta(hours=23, minutes=30), True),  # demain matin : le rappel part
+    (timedelta(hours=23, minutes=30), True),  # tomorrow morning: the reminder goes out
     (timedelta(hours=5), True),  # appointment booked for later in the day: reminded too
     (timedelta(hours=1, minutes=30), False),  # too close: a reminder would be of no use any more
     (timedelta(hours=24, minutes=30), False),  # not yet: it will be at the next hour's run
@@ -167,7 +167,7 @@ def test_other_doctors_are_independent(client, auth):
         assert db.query(Message).one().patient_id == p["id"]
 
 
-# ---------- Le texte ----------
+# ---------- The text ----------
 
 def texte_du_rappel(client, auth, debut=datetime(2026, 10, 16, 7, 30, tzinfo=UTC), **patient) -> str:
     p = creer_patient(client, auth, **patient)

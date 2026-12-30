@@ -180,7 +180,7 @@ def resume(db: Session = Depends(get_db), doctor: Doctor = Depends(current_docto
             "demandes_a_traiter": db.scalar(select(func.count(DemandePatient.id)).where(*ouvertes)) or 0}
 
 
-# ---------- Patient : avant la connexion (public) ----------
+# ---------- Patient: before login (public) ----------
 
 @router.get("/patient/{lien}", include_in_schema=False)
 def page(lien: str):
@@ -214,7 +214,7 @@ def connexion(lien: str, body: ConnexionIn, db: Session = Depends(get_db)):
     try:
         espace.verifier_code(db, acces, body.numero_identite, body.code)
     except espace.Refus:
-        db.commit()  # l'essai faux compte
+        db.commit()  # the wrong try counts
         raise
     db.commit()
     doctor = db.get(Doctor, acces.doctor_id)
@@ -222,7 +222,7 @@ def connexion(lien: str, body: ConnexionIn, db: Session = Depends(get_db)):
             "langue": rappels.langue_du_patient(acces.patient, doctor), "medecin": espace.etat_public(db, acces)["medecin"]}
 
 
-# ---------- Patient : avec sa session ----------
+# ---------- Patient: with their session ----------
 
 patient_router = APIRouter(prefix="/api/patient", tags=["espace-patient"],
                            dependencies=[Depends(session_limiter), Depends(sans_cache)])

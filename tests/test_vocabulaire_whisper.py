@@ -45,7 +45,7 @@ def modele(monkeypatch):
     return m
 
 
-# ---------- Le vocabulaire ----------
+# ---------- The vocabulary ----------
 
 @pytest.mark.parametrize("langue", LANGUES)
 def test_each_language_of_the_app_gets_its_medical_vocabulary(modele, langue):

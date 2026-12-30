@@ -86,9 +86,9 @@ def main() -> int:
     with SessionLocal() as db:
         r = verifier(db)
     if r["alterees"] or r["manquantes"]:
-        print(f"Journal altéré : lignes modifiées {r['alterees']}, lignes manquantes {r['manquantes']}")
+        print(f"Log tampered: lines changed {r['alterees']}, lines missing {r['manquantes']}")
         return 1
-    print(f"Journal intact ({r['lignes']} lignes scellées).")
+    print(f"Log intact ({r['lignes']} sealed lines).")
     return 0
 
 

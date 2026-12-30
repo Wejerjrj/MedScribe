@@ -12,7 +12,7 @@ from app.i18n import langue_courante, t
 from app.models import Consultation
 from app.schemas import Extraction
 
-MODEL_MAX_LEN = 60  # taille de la colonne consultations.model
+MODEL_MAX_LEN = 60  # size of the consultations.model column
 
 
 def expirer_si_bloquee(c: Consultation) -> bool:
@@ -52,7 +52,7 @@ def remplir_brouillon(c: Consultation, ex: Extraction, dossier: str | None, lang
     finally:
         langue_courante.reset(jeton)
     if alerte:
-        warnings.insert(0, alerte)  # l'alerte vitale s'affiche tout en haut
+        warnings.insert(0, alerte)  # the vital warning is shown at the very top
     c.warnings = warnings
 
     c.model = llm.model_name(ex)[:MODEL_MAX_LEN]

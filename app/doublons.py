@@ -25,7 +25,7 @@ _MOTS_NOMBRES = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 
 # A number in digits ("x3" included) or in words (whole word: "une", never the end of "brune").
 _N = rf"(\d+|(?<!\w)(?:{'|'.join(_MOTS_NOMBRES)})(?!\w))"
 _JUSQUA = rf"(?:{_N}\s*(?:à|a|-|to|או|עד)\s*)?"  # "1 à 2", "1-2", "3 to 4": we keep the largest
-# Nombre de prises par jour.
+# Number of doses per day.
 _PRISES = [
     re.compile(rf"{_JUSQUA}{_N}\s*(?:fois|x)\s*(?:par|/|\s)\s*(?:jour|j|24\s*h)\b"),
     re.compile(rf"\bx\s*{_N}\s*/\s*(?:jour|j)\b"),

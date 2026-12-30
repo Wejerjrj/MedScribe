@@ -17,7 +17,7 @@ from app.models import AuditLog, Courriel, Message, RendezVous
 from tests.conftest import make_doctor
 from tests.test_courriels import DOMAINE, choisir
 from tests.test_courriels_envoi import FauxSMTP
-from tests.test_rappels import MAINTENANT, creer_rdv, heure_figee  # noqa: F401  (fixture de l'heure)
+from tests.test_rappels import MAINTENANT, creer_rdv, heure_figee  # noqa: F401  (time fixture)
 
 MOTIF = "Contrôle du diabète"
 
@@ -118,7 +118,7 @@ def test_confirmation_is_logged_without_content(client, auth, boite):
             ["courriel_simule"]
 
 
-# ---------- Rappel 24 h avant ----------
+# ---------- Reminder 24 h before ----------
 
 def lancer() -> dict:
     with SessionLocal() as db:
@@ -134,7 +134,7 @@ def test_reminder_goes_by_email_when_no_sms_is_possible(client, auth, boite):
     assert c.genre == "rappel_rdv" and "demain" in c.texte and "10:00" in c.texte and "diabète" not in c.texte.lower()
     with SessionLocal() as db:
         assert db.get(RendezVous, rid).rappel_pour is not None
-    assert lancer()["envoyes"] == 0  # une seule fois
+    assert lancer()["envoyes"] == 0  # only once
 
 
 def test_reminder_by_sms_only_when_both_are_possible(client, auth, boite):

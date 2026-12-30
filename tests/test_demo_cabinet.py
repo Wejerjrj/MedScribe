@@ -113,7 +113,7 @@ def test_israeli_practice_is_set_in_israel(cabinet):
         assert len({p.numero_identite for p in tous}) == len(tous)  # never the same ת״ז twice
         telephones = [p.telephone or "" for p in actifs]
         assert sum(n.startswith("+9725") for n in telephones) >= 12  # Israeli mobiles
-        assert any(n.startswith("+9723") for n in telephones)  # un fixe de Tel-Aviv : pas de SMS
+        assert any(n.startswith("+9723") for n in telephones)  # a Tel Aviv landline: no text messages
         assert any(n.startswith("+33") for n in telephones)  # a French number: text message refused (step 12.8)
         assert any(n and not n.startswith("+") for n in telephones)  # old number to check
         langues = {p.langue_messages for p in actifs if p.sms_accepte}
@@ -155,7 +155,7 @@ def test_agenda_of_the_week_is_busy_and_without_overlap(cabinet):
     with SessionLocal() as db:
         rdvs = sorted(db.query(RendezVous).all(), key=lambda r: r.debut)
     du_jour = [r for r in rdvs if en_utc(r.debut).astimezone(FUSEAU).date() == aujourd_hui]
-    assert len(du_jour) >= 6 and any(r.nom_libre for r in rdvs)  # un nouveau patient sans dossier
+    assert len(du_jour) >= 6 and any(r.nom_libre for r in rdvs)  # a new patient without a record
     for a, b in pairwise(rdvs):
         assert en_utc(a.debut) + timedelta(minutes=a.duree_minutes) <= en_utc(b.debut)
 

@@ -1,9 +1,9 @@
 "use strict";
-// MedScribe — service worker du site installable (étape 18.7a). Il ne garde AUCUNE donnée : l'API, l'audio, les PDF
-// et les écrans passent toujours par le réseau, sans lui. Seule une page « hors ligne » (sans rien de personnel) est
-// préparée à l'installation, pour la montrer quand l'application s'ouvre sans réseau au lieu d'une page d'erreur.
+// MedScribe — service worker of the installable site (step 18.7a). It keeps NO data: the API, the audio, the PDFs and
+// the screens always go through the network, without it. Only an “offline” page (with nothing personal) is prepared at
+// installation, to show it when the application opens without a network instead of an error page.
 
-const VERSION = "medscribe-hors-ligne-1"; // à changer quand la page hors ligne change
+const VERSION = "medscribe-hors-ligne-1"; // to be changed when the offline page changes
 const PAGE_HORS_LIGNE = "/static/hors-ligne.html";
 const FICHIERS = [PAGE_HORS_LIGNE, "/static/hors-ligne.css", "/static/icones/icone-192.png"];
 const ICONE = FICHIERS[2];
@@ -21,7 +21,7 @@ self.addEventListener("activate", (ev) => {
 self.addEventListener("fetch", (ev) => {
   const requete = ev.request;
   if (requete.mode !== "navigate") {
-    // Feuille de style et icône de la page hors ligne quand le réseau manque ; tout le reste : le navigateur seul.
+    // Stylesheet and icon of the offline page when the network is missing; everything else: the browser alone.
     if (FICHIERS.includes(new URL(requete.url).pathname)) {
       ev.respondWith(fetch(requete).catch(() => caches.match(requete)));
     }
@@ -30,9 +30,9 @@ self.addEventListener("fetch", (ev) => {
   ev.respondWith(fetch(requete).catch(() => caches.match(PAGE_HORS_LIGNE)));
 });
 
-// Notifications (étape 18.7g) : le texte vient du serveur et ne contient jamais de nom ni de donnée médicale
-// (app/push.py). Toucher la notification ouvre MedScribe sur l'écran indiqué, sans recharger une page déjà ouverte
-// (un enregistrement en cours continuerait).
+// Notifications (step 18.7g): the text comes from the server and never contains a name or medical data (app/push.py).
+// Tapping the notification opens MedScribe on the indicated screen, without reloading a page already open (a recording
+// in progress would go on).
 self.addEventListener("push", (ev) => {
   let m = {};
   try { m = ev.data ? ev.data.json() : {}; } catch { m = {}; }
@@ -43,7 +43,7 @@ self.addEventListener("push", (ev) => {
 self.addEventListener("notificationclick", (ev) => {
   ev.notification.close();
   const voulu = new URL((ev.notification.data && ev.notification.data.lien) || "/", self.location.origin);
-  const lien = voulu.origin === self.location.origin ? voulu.href : self.location.origin + "/"; // jamais un autre site
+  const lien = voulu.origin === self.location.origin ? voulu.href : self.location.origin + "/"; // never another site
   ev.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((fenetres) => {
     const ouverte = fenetres.find((f) => new URL(f.url).origin === self.location.origin);
     if (!ouverte) return self.clients.openWindow(lien);

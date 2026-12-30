@@ -46,7 +46,7 @@ def test_jpeg_and_webp_are_accepted(client, auth, fmt, type_):
 
 def test_camera_metadata_is_removed(client, auth):
     exif = Image.Exif()
-    exif[0x010E] = "Cabinet du Dr X, 12 rue des Lilas"  # ImageDescription (comme une position GPS)
+    exif[0x010E] = "Cabinet du Dr X, 12 rue des Lilas"  # ImageDescription (like a GPS position)
     envoyer(client, auth, image("JPEG", exif=exif.tobytes()), "photo.jpg", "image/jpeg")
     assert dict(photo_recue(client, auth).getexif()) == {}
 

@@ -12,7 +12,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from app.i18n import t
 
 PHOTO_MAX_OCTETS = 5 * 1024 * 1024
-PHOTO_COTE = 256  # pixels : assez pour l'affichage (pastille, page « Mon compte »), ~15 Ko en base
+PHOTO_COTE = 256  # pixels: enough for display (badge, "My account" page), ~15 KB in the database
 FORMATS = {"JPEG", "PNG", "WEBP"}
 PIXELS_MAX = 40_000_000  # beyond this, a "bomb" (small file, gigantic image) would fill the memory when decoded
 
@@ -26,7 +26,7 @@ def ouvrir(contenu: bytes) -> Image.Image:
     Also used for the doctor's signature (app/signatures.py)."""
     try:
         with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)  # alerte de Pillow = refus, pas un log
+            warnings.simplefilter("error", Image.DecompressionBombWarning)  # Pillow warning = refusal, not a log
             # Reading of the header only, and only by the JPEG / PNG / WEBP readers (14.3a: Pillow's flaws are often in the
             # other formats, TIFF, GIF, EPS..., which this way never read a single byte).
             img = Image.open(BytesIO(contenu), formats=sorted(FORMATS))

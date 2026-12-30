@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     courriel_backend: Literal["simulation", "webhook", "ses"] = "simulation"
     courriel_secret: str | None = None
     ses_sns_rubrique: str | None = Field(default=None, pattern=r"^arn:aws:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]{1,256}$")
-    ses_seau: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")  # sans point (HTTPS)
+    ses_seau: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")  # without a dot (HTTPS)
     ses_prefixe: str = Field(default="", pattern=r"^([A-Za-z0-9_-]+/)*$", max_length=200)
     messagerie_domaine: str = "messagerie.medscribe.local"  # subdomain of the doctors' addresses (MX at the provider)
     # Notifications on the doctor's devices (step 18.7g, app/push.py). Empty: turned off. P-256 private key in base64url (32
@@ -98,7 +98,7 @@ class Settings(BaseSettings):
     # doctor's.
     espace_patient: bool = False
     patient_session_minutes: int = Field(default=30, ge=5, le=240)  # without activity (renewed at every screen)
-    patient_session_max_heures: int = Field(default=8, ge=1, le=24)  # depuis la connexion, renouvellements compris
+    patient_session_max_heures: int = Field(default=8, ge=1, le=24)  # since login, renewals included
     patient_code_minutes: int = Field(default=10, ge=2, le=30)
     patient_code_essais: int = Field(default=5, ge=3, le=10)  # par code
     patient_codes_par_heure: int = Field(default=5, ge=1, le=20)
@@ -192,7 +192,7 @@ class Settings(BaseSettings):
             Fernet(v.encode())
         except Exception as e:
             raise ValueError(
-                "ENCRYPTION_KEY invalide. Générez-en une avec : "
+                "Invalid ENCRYPTION_KEY. Generate one with: "
                 'python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'
             ) from e
         return v
@@ -204,9 +204,9 @@ class Settings(BaseSettings):
             try:
                 Fernet(cle.encode())
             except Exception as e:
-                raise ValueError("ENCRYPTION_OLD_KEYS : une des anciennes clés est invalide.") from e
+                raise ValueError("ENCRYPTION_OLD_KEYS: one of the old keys is invalid.") from e
             if cle == info.data.get("encryption_key"):
-                raise ValueError("ENCRYPTION_OLD_KEYS : la clé actuelle (ENCRYPTION_KEY) n'est pas une ancienne clé.")
+                raise ValueError("ENCRYPTION_OLD_KEYS: the current key (ENCRYPTION_KEY) is not an old key.")
         return v
 
     @field_validator("vapid_cle_privee")
@@ -217,9 +217,9 @@ class Settings(BaseSettings):
         try:
             brut = base64.urlsafe_b64decode(v + "=" * (-len(v) % 4))
         except ValueError as e:
-            raise ValueError("VAPID_CLE_PRIVEE : base64url illisible (python -m app.push en tire une).") from e
+            raise ValueError("VAPID_CLE_PRIVEE: unreadable base64url (python -m app.push generates one).") from e
         if len(brut) != 32:
-            raise ValueError("VAPID_CLE_PRIVEE : 32 octets attendus (python -m app.push en tire une).")
+            raise ValueError("VAPID_CLE_PRIVEE: 32 bytes expected (python -m app.push generates one).")
         return v
 
     @property
@@ -230,18 +230,18 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _secret_courriel(self):
         if self.courriel_backend == "webhook" and len(self.courriel_secret or "") < 32:
-            raise ValueError("COURRIEL_SECRET : 32 caractères au moins quand COURRIEL_BACKEND=webhook.")
+            raise ValueError("COURRIEL_SECRET: at least 32 characters when COURRIEL_BACKEND=webhook.")
         if self.courriel_backend == "ses":
             if not (self.ses_access_key_id and self.ses_secret_access_key):
-                raise ValueError("SES_ACCESS_KEY_ID et SES_SECRET_ACCESS_KEY sont requis quand COURRIEL_BACKEND=ses.")
+                raise ValueError("SES_ACCESS_KEY_ID and SES_SECRET_ACCESS_KEY are required when COURRIEL_BACKEND=ses.")
             if not self.ses_sns_rubrique:
-                raise ValueError("SES_SNS_RUBRIQUE est requis quand COURRIEL_BACKEND=ses.")
+                raise ValueError("SES_SNS_RUBRIQUE is required when COURRIEL_BACKEND=ses.")
             if not self.ses_seau:
-                raise ValueError("SES_SEAU est requis quand COURRIEL_BACKEND=ses.")
+                raise ValueError("SES_SEAU is required when COURRIEL_BACKEND=ses.")
         if self.courriel_envoi == "smtp" and not self.smtp_host:
-            raise ValueError("SMTP_HOST est requis quand COURRIEL_ENVOI=smtp.")
+            raise ValueError("SMTP_HOST is required when COURRIEL_ENVOI=smtp.")
         if self.courriel_envoi == "ses" and not (self.ses_access_key_id and self.ses_secret_access_key):
-            raise ValueError("SES_ACCESS_KEY_ID et SES_SECRET_ACCESS_KEY sont requis quand COURRIEL_ENVOI=ses.")
+            raise ValueError("SES_ACCESS_KEY_ID and SES_SECRET_ACCESS_KEY are required when COURRIEL_ENVOI=ses.")
         return self
 
     def cles_chiffrement(self) -> list[str]:

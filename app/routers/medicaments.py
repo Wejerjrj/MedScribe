@@ -80,11 +80,11 @@ class Base:
         # Absolute path: the database must load whatever folder the application is started from (otherwise it would be empty
         # and ALL drugs would be flagged as invented).
         if not os.path.exists(fichier):
-            log.error("Base de médicaments introuvable : %s", fichier)
+            log.error("Drug database not found: %s", fichier)
             return
         with open(fichier, encoding="utf-8") as f:
             for line in f:
-                nom, _, molecules = line.strip().partition("\t")  # « DOLIPRANE 1000 mg<tab>PARACÉTAMOL »
+                nom, _, molecules = line.strip().partition("\t")  # "DOLIPRANE 1000 mg<tab>PARACÉTAMOL"
                 if nom and not nom.startswith("#"):  # header (source, date): otherwise "source" would be a drug
                     self._ajouter(nom, [m for m in molecules.split(" + ") if m])
 
@@ -218,7 +218,7 @@ def rafraichir(force: bool = False) -> None:
     molecules_du_nom.cache_clear()
     _lues.clear()
     _lues.update(etats)
-    log.info("Liste israélienne des médicaments relue : %s", etats["medicaments_il.txt"][0])
+    log.info("Israeli drug list reloaded: %s", etats["medicaments_il.txt"][0])
 
 
 def _cle_hebreu(mot: str) -> str:

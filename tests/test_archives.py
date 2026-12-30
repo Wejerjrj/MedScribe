@@ -88,7 +88,7 @@ def test_archived_patient_record_is_fully_readable(client, auth, patient, fake_l
     assert consultations[cid]["status"] == "validated" and "motif" in consultations[cid]
     fichiers = {f["id"]: f for f in d["fichiers"]}
     assert fid in fichiers and fichiers[fid]["nom"] == "bilan.pdf"
-    assert {f["categorie"] for f in d["fichiers"]} == {"consentement", "document"}  # PDF de consentement aussi
+    assert {f["categorie"] for f in d["fichiers"]} == {"consentement", "document"}  # consent PDF too
     assert all("contenu" not in f and "contenu_base64" not in f for f in d["fichiers"])
     assert ("view_archive", "patient", pid) in lectures(client, auth)
     # Still invisible elsewhere: reading is not unarchiving.
@@ -211,7 +211,7 @@ def test_restoring_a_patient_does_not_restore_what_was_archived_apart(client, au
     assert client.post(f"/api/consultations/{a_part}/restore", headers=auth).status_code == 200
 
 
-# ---------- Couleur des archives ----------
+# ---------- Archives colour ----------
 
 def test_archives_have_a_light_brown_palette():
     assert 30 <= couleurs.ARCHIVES <= 70  # orange-ish: brown when the colour is not very saturated

@@ -36,7 +36,7 @@ from app.i18n import t
 from app.langues import DROITE_A_GAUCHE, VIRGULE_DECIMALE
 from app.models import Consultation, Doctor, Patient
 
-if TYPE_CHECKING:  # app.consentement importe ce module
+if TYPE_CHECKING:  # app.consentement imports this module
     from app.consentement import Texte
 
 INK = colors.HexColor("#12263A")
@@ -74,7 +74,7 @@ def _fonts() -> tuple[str, str]:
                 pdfmetrics.registerFont(TTFont("DejaVuSans", str(reg)))
                 pdfmetrics.registerFont(TTFont("DejaVuSans-Bold", str(bold)))
                 return "DejaVuSans", "DejaVuSans-Bold"
-            except Exception:  # police illisible : on se rabat sur Helvetica
+            except Exception:  # unreadable font: fall back to Helvetica
                 continue
     return "Helvetica", "Helvetica-Bold"
 

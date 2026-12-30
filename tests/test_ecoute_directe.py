@@ -123,21 +123,21 @@ def nb_paquets() -> int:
         return db.query(PaquetAudio).count()
 
 
-# ---------- Coupe au dernier silence ----------
+# ---------- Cut at the last silence ----------
 
 def test_cut_waits_for_the_last_silence():
     s = TAUX
-    # L'audio finit par un silence assez long : tout se transcrit.
+    # The audio ends with a long enough silence: everything is transcribed.
     assert flux.point_de_coupe([(0, 2 * s)], 3 * s, fin=False) == 3 * s
     # The speech goes on to the end: we cut in the middle of the last silence, the end waits for the next round.
     assert flux.point_de_coupe([(0, 2 * s), (4 * s, 6 * s)], 6 * s, fin=False) == 3 * s
     # A single passage that goes to the end: we wait.
     assert flux.point_de_coupe([(s, 6 * s)], 6 * s, fin=False) == 0
-    # ... sauf s'il dure trop longtemps sans aucun silence.
+    # ... unless it lasts too long without any silence.
     assert flux.point_de_coupe([(0, flux.RESTE_MAX)], flux.RESTE_MAX, fin=False) == flux.RESTE_MAX
     # No speech passage: everything is silence, nothing to wait for.
     assert flux.point_de_coupe([], 5 * s, fin=False) == 5 * s
-    # Fin de l'enregistrement : tout se transcrit.
+    # End of the recording: everything is transcribed.
     assert flux.point_de_coupe([(s, 6 * s)], 6 * s, fin=True) == 6 * s
 
 
@@ -176,7 +176,7 @@ def test_mp4_fragments_like_iphone_safari_are_found_by_reading_the_boxes():
     assert flux.debuts_de_fragment(boite(b"moof") + (3).to_bytes(4, "big") + b"moof" + boite(b"moof")) == [0]
     # Not the start of a recording: no header (the server refuses this first chunk).
     assert flux.en_tete(frag) is None
-    assert flux.en_tete(boite(b"ftyp") + frag) is None  # sans `moov`
+    assert flux.en_tete(boite(b"ftyp") + frag) is None  # without `moov`
     assert flux.en_tete(boite(b"ftyp") + boite(b"moov")) is None  # non-fragmented MP4: nothing to listen to live
     # A WebM header keeps the search for Clusters.
     assert flux.debuts_de_morceaux(EN_TETE, webm([1, 2])[len(EN_TETE):]) == [0, len(cluster(0))]
@@ -210,7 +210,7 @@ def test_start_uses_the_consent_collected_when_recording_began(client, auth, pat
     assert c["consentement_id"] == pdf["id"]
 
 
-# ---------- Transcription au fil de l'eau ----------
+# ---------- Transcription as it comes ----------
 
 def test_packets_cut_anywhere_are_transcribed_once_in_order(client, auth, direct, whisper):
     # 1 (2 s), silence, 2 (3 s), silence, 3 and 4 (1 s each, joined), silence, 5 (2 s).
@@ -306,12 +306,12 @@ def test_silence_only_rounds_do_not_call_whisper(client, auth, direct, whisper):
 def test_mixed_language_chunk_one_whisper_call_per_language(client, auth, patient, direct, whisper):
     """13.1f1e1: the patient's Russian sentence in the middle of the Hebrew is transcribed in Russian, at its place."""
     with SessionLocal() as db:
-        db.get(Patient, patient["id"]).langue_messages = "ru"  # langue attendue : celle de ses messages
+        db.get(Patient, patient["id"]).langue_messages = "ru"  # expected language: that of their messages
         db.commit()
     whisper.langue_de = {2: "ru"}
     envoyer(client, auth, direct["id"], 0, webm([1, 0, 2, 0, 3, 0, 0]))
     assert transcription(direct["id"]).split() == ["parole1", "parole2", "parole3"]
-    assert whisper.langues_demandees == ["he", "ru"]  # un appel par langue, pas un par passage
+    assert whisper.langues_demandees == ["he", "ru"]  # one call per language, not one per passage
     assert [len(a) // TAUX for a in whisper.appels] == [2, 1]  # only the passages of this language
     with SessionLocal() as db:
         assert db.query(FluxAudio).one().langues == {"entendues": [], "sures": {}, "derniere": "he"}
@@ -320,7 +320,7 @@ def test_mixed_language_chunk_one_whisper_call_per_language(client, auth, patien
 def test_one_language_chunk_is_one_call_with_that_language(client, auth, direct, whisper):
     envoyer(client, auth, direct["id"], 0, webm([1, 0, 2, 0, 0]))
     assert transcription(direct["id"]).split() == ["parole1", "parole2"]
-    assert whisper.langues_demandees == ["he"] and [len(a) // TAUX for a in whisper.appels] == [4]  # le dernier Cluster attend
+    assert whisper.langues_demandees == ["he"] and [len(a) // TAUX for a in whisper.appels] == [4]  # the last Cluster waits
 
 
 def test_whisper_failure_keeps_the_audio_for_the_next_round(client, auth, direct, whisper):
@@ -328,7 +328,7 @@ def test_whisper_failure_keeps_the_audio_for_the_next_round(client, auth, direct
     whisper.panne = True
     envoyer(client, auth, cid, 0, webm([1, 0, 0]))
     envoyer(client, auth, cid, 1, cluster(2) + cluster(0))
-    assert transcription(cid) == "" and nb_paquets() == 2  # rien de perdu
+    assert transcription(cid) == "" and nb_paquets() == 2  # nothing lost
     assert lire(client, auth, cid)["status"] == "processing"
     whisper.panne = False
     envoyer(client, auth, cid, 2, cluster(3) + cluster(0))
@@ -443,9 +443,9 @@ def test_live_recording_does_not_expire_while_packets_arrive(client, auth, direc
         c = db.get(Consultation, direct["id"])
         c.created_at = datetime.now(UTC) - timedelta(hours=2)  # consultation started a long time ago...
         db.commit()
-        assert not expirer_si_bloquee(c)  # ... mais un paquet vient d'arriver
+        assert not expirer_si_bloquee(c)  # ... but a chunk has just arrived
         c.flux.mis_a_jour = datetime.now(UTC) - timedelta(hours=2)
-        assert expirer_si_bloquee(c)  # plus rien depuis longtemps : enregistrement perdu
+        assert expirer_si_bloquee(c)  # nothing for a long time: recording lost
 
 
 def test_deleting_the_consultation_deletes_its_audio(client, auth, direct, whisper):
@@ -617,7 +617,7 @@ def test_finishing_is_refused_for_a_ready_or_ordinary_consultation(client, auth,
     assert client.post(f"/api/consultations/{texte['id']}/direct/fin", headers=auth).status_code == 409
 
 
-# ---------- Vrai WebM/Opus (PyAV) : rien de perdu, rien en double ----------
+# ---------- Real WebM/Opus (PyAV): nothing lost, nothing twice ----------
 
 def vrai_webm(secondes: int) -> tuple[bytes, np.ndarray]:
     """2 s of sound, 2 s of silence, etc. encoded in Opus 32 kbit/s, Clusters of unknown size like Chrome."""

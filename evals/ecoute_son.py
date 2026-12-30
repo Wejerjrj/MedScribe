@@ -27,10 +27,10 @@ import numpy as np
 from evals.ecoute_scenarios import A, M, P
 
 SONS = Path(__file__).parent / "son"
-TAUX = 48000  # Opus du navigateur
-DEBIT = 32000  # 32 kbit/s, comme l'enregistreur (13.1b2)
+TAUX = 48000  # the browser's Opus
+DEBIT = 32000  # 32 kbit/s, like the recorder (13.1b2)
 TRAME = 960  # 20 ms
-TRAME_AAC = 1024  # trame de l'AAC (MP4 de Safari)
+TRAME_AAC = 1024  # AAC frame (Safari's MP4)
 
 ALPHABETS = {"he": (0x0590, 0x05FF), "ru": (0x0400, 0x04FF), "ar": (0x0600, 0x06FF)}
 
@@ -67,7 +67,7 @@ foreach ($d in (Get-Content -Raw -Encoding UTF8 $demandes | ConvertFrom-Json)) {
 """
 
 
-# ---------- Les voix ----------
+# ---------- The voices ----------
 
 def _alphabet(mot: str) -> str | None:
     for langue, (debut, fin) in ALPHABETS.items():
@@ -107,11 +107,11 @@ def ssml(texte: str, langue: str, locuteur: str) -> str:
 def _powershell(*arguments: str) -> str:
     with tempfile.TemporaryDirectory() as dossier:
         script = Path(dossier) / "voix.ps1"
-        script.write_text(SCRIPT_PS, encoding="utf-8-sig")  # BOM : PowerShell 5.1 lit alors le script en UTF-8
+        script.write_text(SCRIPT_PS, encoding="utf-8-sig")  # BOM: PowerShell 5.1 then reads the script as UTF-8
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                             str(script), *arguments], capture_output=True, text=True, check=False)  # code read right after
     if r.returncode:
-        raise RuntimeError(f"synthèse vocale de Windows en échec : {r.stderr.strip()[:500]}")
+        raise RuntimeError(f"Windows speech synthesis failed: {r.stderr.strip()[:500]}")
     return r.stdout
 
 
@@ -129,10 +129,10 @@ def synthetiser(demandes: list[tuple[str, Path]]) -> None:
         _powershell(str(liste))
     absents = [f.name for _, f in demandes if not f.exists()]
     if absents:
-        raise RuntimeError(f"synthèse vocale : fichiers non écrits {absents[:3]}")
+        raise RuntimeError(f"speech synthesis: files not written {absents[:3]}")
 
 
-# ---------- Le son ----------
+# ---------- The sound ----------
 
 def lire(fichier: Path) -> np.ndarray:
     """Any audio file (WAV, M4A from the Windows recorder, WebM...) → mono 48 kHz, float32."""
@@ -195,7 +195,7 @@ def enregistrement(scenario: dict, pause_s: float, bruit_db: float | None = None
     return assembler(scenario, [np.concatenate([lire(f) for f in fs]) for fs in par_replique], pause_s, bruit_db)
 
 
-# ---------- Comme le navigateur ----------
+# ---------- Like the browser ----------
 
 class _Sortie:
     """Output that cannot be rewound: the muxer writes each Cluster once finished, like a live recording (bytes already

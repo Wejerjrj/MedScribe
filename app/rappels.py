@@ -95,7 +95,7 @@ def envoyer_rappels(db, maintenant: datetime | None = None) -> dict:
             sms.envoyer_sms(db, doctor, patient, texte_rappel(rdv, doctor, patient, maintenant), "rappel_rdv")
         except sms.EnvoiRefuse:
             # 16.5e2: by e-mail only when the text message cannot go out (never two reminders).
-            from app import courriels, courriels_patients  # courriels_patients emprunte les textes d'ici
+            from app import courriels, courriels_patients  # courriels_patients borrows the texts from here
 
             try:
                 envoi = courriels_patients.rappeler_rdv(db, doctor, rdv, maintenant).envoi
@@ -110,7 +110,7 @@ def envoyer_rappels(db, maintenant: datetime | None = None) -> dict:
         bilan["envoyes"] += 1
         db.commit()  # reminder by reminder: an incident in the middle does not send again those already gone
     db.commit()
-    log.info("Rappels de rendez-vous : %(envoyes)d envoyé(s) dont %(par_courriel)d par e-mail, %(ignores)d ignoré(s)",
+    log.info("Appointment reminders: %(envoyes)d sent including %(par_courriel)d by e-mail, %(ignores)d skipped",
              bilan)
     return bilan
 

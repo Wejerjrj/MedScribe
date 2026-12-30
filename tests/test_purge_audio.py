@@ -43,7 +43,7 @@ def test_abandoned_audio_is_transcribed_then_erased(client, auth, whisper, direc
         assert flux.purger_abandonnes(db) == 1
     with SessionLocal() as db:
         c = db.get(Consultation, cid)
-        assert c.transcription == "parole1 parole2"  # rien d'entendu n'est perdu
+        assert c.transcription == "parole1 parole2"  # nothing heard is lost
         assert db.query(PaquetAudio).count() == 0
         assert c.flux.en_tete is None and c.flux.octets is None and c.flux.audio is None
         assert c.flux.termine and c.status == "error" and c.warnings == [t("serveur.direct_relancer")]

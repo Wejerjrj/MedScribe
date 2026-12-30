@@ -18,7 +18,7 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-from app import models  # noqa: F401  (enregistre les tables)
+from app import models  # noqa: F401  (registers the tables)
 from app.config import get_settings
 from app.database import Base
 

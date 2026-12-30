@@ -72,7 +72,7 @@ def chat_with_copilot(req: CopilotRequest, db: Session = Depends(get_db), doctor
         )
     except Exception:
         # The technical detail stays in the server logs, never in the answer to the browser.
-        log.exception("Erreur inattendue de Jarvis.")
+        log.exception("Unexpected Jarvis error.")
         db.rollback()
         raise ErreurApi(500, "serveur.jarvis_erreur") from None
 

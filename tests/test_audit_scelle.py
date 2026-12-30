@@ -27,7 +27,7 @@ def test_a_fresh_line_is_not_sealed_yet_and_old_ones_are(client):
         db.add(AuditLog(doctor_id=1, action="login", entity="auth", entity_id=1))  # from just now
         db.commit()
         assert audit.sceller(db) == 3
-        assert audit.sceller(db) == 0  # rien de nouveau
+        assert audit.sceller(db) == 0  # nothing new
         assert db.query(AuditLog).filter(AuditLog.empreinte.is_(None)).count() == 1
 
 
@@ -122,7 +122,7 @@ def test_nightly_task_seals_purges_and_raises_the_alarm(client, caplog):
         db.commit()
     with caplog.at_level("ERROR"):
         sceller_journal_celery()
-    assert "journal" in caplog.text.lower() and "altéré" in caplog.text
+    assert "log" in caplog.text.lower() and "tampered" in caplog.text
 
 
 def test_command_line_exit_code(client, capsys):
@@ -134,7 +134,7 @@ def test_command_line_exit_code(client, capsys):
         db.query(AuditLog).filter(AuditLog.entity_id == 1).one().action = "x"
         db.commit()
     assert audit.main() == 1
-    assert "altéré" in capsys.readouterr().out
+    assert "tampered" in capsys.readouterr().out
 
 
 def test_migration_adds_an_empty_seal_column_and_back(tmp_path):

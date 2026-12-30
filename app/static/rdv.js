@@ -1,6 +1,7 @@
-// Page publique de prise de rendez-vous (étape 16.7c) : le patient choisit un créneau libre, donne ses coordonnées
-// (aucun motif), confirme avec le code reçu par SMS ou e-mail ; ou annule par le lien reçu (/rdv/annuler/<jeton>).
-// Sans dépendance, jamais d'insertion de HTML (tout passe par h() / textContent), rien de gardé dans le navigateur.
+// Public appointment booking page (step 16.7c): the patient chooses a free slot, gives their contact details (no
+// reason), confirms with the code received by text message or e-mail; or cancels through the link received
+// (/rdv/annuler/<jeton>). No dependency, never any HTML insertion (everything goes through h() / textContent), nothing
+// kept in the browser.
 "use strict";
 
 (function () {
@@ -12,7 +13,7 @@
   const racine = document.getElementById("page");
   let textes = {};
   let langue = "he";
-  let page = null; // réponse de l'API (médecin, créneaux, canaux)
+  let page = null; // API answer (doctor, slots, channels)
   let choisi = null; // { date, heure, debut }
 
   function tr(cle, vars = {}) {
@@ -41,12 +42,12 @@
       body: options.corps ? JSON.stringify(options.corps) : undefined,
     });
     let corps = {};
-    try { corps = await r.json(); } catch (_e) { /* réponse vide */ }
+    try { corps = await r.json(); } catch (_e) { /* empty answer */ }
     return { ok: r.ok, statut: r.status, corps };
   }
 
-  // 20.4 : la couleur du cabinet (choisie par le médecin), moitié claire ou sombre selon le téléphone. Par le CSSOM :
-  // la CSP refuse un attribut style.
+  // 20.4: the practice's colour (chosen by the doctor), light or dark half depending on the phone. Through the CSSOM:
+  // the CSP refuses a style attribute.
   function poserCouleurs(couleurs) {
     if (!couleurs) return;
     const theme = matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair";
@@ -91,7 +92,7 @@
   }
 
   function afficher(...enfants) {
-    // replaceChildren() écrirait « null » pour un élément absent : on ne garde que les vrais.
+    // replaceChildren() would write “null” for a missing element: only the real ones are kept.
     racine.replaceChildren(...[...entete(), ...enfants.flat()].filter((e) => e != null && e !== false));
   }
 
@@ -110,17 +111,17 @@
       h("p", { class: "doux" }, (demande.canal === "email" ? tr("rdvpub.confirmation_email") : tr("rdvpub.confirmation_sms"))));
   }
 
-  // Calendrier (étape 17.2) : un mois, semaine du dimanche au samedi (Israël), jours libres en couleur ; un clic sur un
-  // jour montre ses heures en dessous. Dates en « AAAA-MM-JJ » calculées en UTC : jamais décalées par le fuseau du
-  // téléphone (les bornes viennent du serveur, au jour du cabinet).
-  let jourChoisi = null; // « AAAA-MM-JJ »
-  let moisAffiche = null; // « AAAA-MM »
+  // Calendar (step 17.2): one month, week from Sunday to Saturday (Israel), free days in colour; a click on a day shows
+  // its times below. Dates as “YYYY-MM-DD” computed in UTC: never shifted by the phone's time zone (the bounds come
+  // from the server, in the practice's day).
+  let jourChoisi = null; // “YYYY-MM-DD”
+  let moisAffiche = null; // “YYYY-MM”
 
   const versDate = (iso) => new Date(iso.slice(0, 10) + "T12:00:00Z");
   const versIso = (d) => d.toISOString().slice(0, 10);
 
   function jourDuCalendrier() {
-    // Le jour choisi s'il a encore des heures libres, sinon le premier jour libre (créneau pris entre-temps).
+    // The chosen day if it still has free times, otherwise the first free day (slot taken in the meantime).
     const libres = page.jours.map((j) => j.date);
     if (!libres.includes(jourChoisi)) { jourChoisi = libres[0]; moisAffiche = jourChoisi.slice(0, 7); }
   }
@@ -138,9 +139,9 @@
     const libres = new Set(page.jours.map((j) => j.date));
     const debut = versDate(moisAffiche + "-01");
     const titre = new Intl.DateTimeFormat(langue, { month: "long", year: "numeric", timeZone: "UTC" }).format(debut);
-    // Arabe : noms courts trop longs pour 7 colonnes sur téléphone (« الثلاثاء ») → une lettre.
+    // Arabic: short names too long for 7 columns on a phone (“الثلاثاء”) → one letter.
     const nomJour = new Intl.DateTimeFormat(langue, { weekday: langue === "ar" ? "narrow" : "short", timeZone: "UTC" });
-    const dimanche = versDate("2026-01-04"); // un dimanche quelconque : en-têtes dim. → sam.
+    const dimanche = versDate("2026-01-04"); // any Sunday: headers Sun. → Sat.
     const entetes = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(dimanche.getTime() + i * 86400000);
       return h("span", { class: "cal-nom", "aria-hidden": "true" }, nomJour.format(d).replace(/^יום /, ""));
@@ -205,7 +206,7 @@
         dir: "ltr", placeholder: "054-123-4567" }),
       ...champ("email", tr("rdvpub.email"), { type: "email", autocomplete: "email", maxlength: 254, dir: "ltr" }),
       canal,
-      // Piège à robots : invisible pour un humain, jamais rempli par lui.
+      // Robot trap: invisible to a human, never filled in by one.
       h("div", { class: "piege", "aria-hidden": "true" }, h("label", { for: "site_web" }, "Website"),
         h("input", { id: "site_web", name: "site_web", tabindex: "-1", autocomplete: "off" })),
       h("label", { class: "accord" }, h("input", { type: "checkbox", name: "accord", required: true }), " ", tr("rdvpub.accord")),

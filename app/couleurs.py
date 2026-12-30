@@ -73,7 +73,7 @@ def _lisible(clarte: float, chroma: float, teinte: float, fonds: list[str], sens
         if all(contraste(couleur, fond) >= MINIMUM for fond in fonds):
             return couleur
         clarte += sens * 0.01
-    raise ValueError(f"aucune couleur lisible pour la teinte {teinte}")
+    raise ValueError(f"no readable colour for hue {teinte}")
 
 
 def _clair(t: float, s: float = 1.0) -> dict[str, str]:
@@ -145,9 +145,9 @@ def palette(teinte: int) -> dict[str, dict[str, str]]:
     """Colours of the site for a hue in degrees (read modulo 360): {"clair": {variable: "#rrggbb"}, "sombre": ...}. The
     names are those of the CSS variables of style.css, without "--"."""
     if not isinstance(teinte, int) or isinstance(teinte, bool):
-        raise TypeError("teinte : un nombre entier de degrés")
+        raise TypeError("hue: a whole number of degrees")
     resultat = _palette(teinte % 360)
-    return {theme: dict(couleurs) for theme, couleurs in resultat.items()}  # copie : le cache reste intact
+    return {theme: dict(couleurs) for theme, couleurs in resultat.items()}  # copy: the cache stays intact
 
 
 @cache

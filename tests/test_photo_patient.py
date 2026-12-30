@@ -1,7 +1,7 @@
-"""Étape 17.3e : photo du patient sur sa fiche (pour le reconnaître dans la salle d'attente).
+"""Step 17.3e: the patient's photo on their file (to recognise them in the waiting room).
 
-Comme la photo du médecin (étape 8.3) : jamais le fichier envoyé tel quel (carré JPEG 256 px ré-encodé, sans
-métadonnées) ; en plus, c'est une donnée du patient : chiffrée en base, isolée par médecin, journalisée, effacée avec lui.
+Like the doctor's photo (step 8.3): never the uploaded file as is (re-encoded 256 px JPEG square, without metadata); in
+addition, it is patient data: encrypted in the database, isolated per doctor, logged, erased with the patient.
 """
 
 import base64
@@ -31,7 +31,7 @@ def test_photo_is_cropped_encrypted_and_announced_on_the_patient(client, auth, p
     entete, donnees = r.json()["photo"].split(",", 1)
     img = Image.open(BytesIO(base64.b64decode(donnees)))
     assert entete == "data:image/jpeg;base64" and img.format == "JPEG" and img.size == (256, 256)
-    with SessionLocal() as db:  # chiffrée : aucun JPEG lisible en base
+    with SessionLocal() as db:  # encrypted: no readable JPEG in the database
         brut = db.execute(text("SELECT photo FROM patients WHERE id = :id"), {"id": pid}).scalar_one()
     assert b"\xff\xd8\xff" not in bytes(brut) and b"JFIF" not in bytes(brut)
 
@@ -84,7 +84,7 @@ def test_photo_changes_are_audited(client, auth, patient):
 
 
 def test_patient_list_does_not_carry_the_image(client, auth, patient):
-    """La liste des patients dit seulement s'il y a une photo (jamais l'image : liste rapide, rien de lourd)."""
+    """The list of patients only says whether there is a photo (never the image: a fast list, nothing heavy)."""
     envoyer(client, auth, patient["id"], image())
     r = client.get("/api/patients", headers=auth)
     assert r.status_code == 200 and "base64" not in r.text and "/9j/" not in r.text

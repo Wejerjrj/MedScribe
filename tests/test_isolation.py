@@ -1,14 +1,13 @@
-"""Étape 14.3d : isolation entre médecins, vérifiée sur TOUTES les routes qui prennent un identifiant.
+"""Step 14.3d: isolation between doctors, checked on ALL routes that take an id.
 
-Le médecin A a de tout : patient, consultations (brouillon, validée, écoute en direct, archivée), consentement,
-document reçu, rendez-vous, tâche, patient archivé. Le médecin B essaie chaque route avec les identifiants de A :
-il reçoit la MÊME réponse qu'avec un identifiant qui n'existe pas (404 et même code : rien ne révèle qu'il existe),
-et A, juste après, réussit la même requête (contre-épreuve : le 404 de B vient bien de l'isolation, pas d'une
-requête mal formée ; et B n'a rien modifié ni effacé). Une nouvelle route avec un identifiant fait échouer
-`test_every_route_with_an_identifier_is_checked` tant qu'elle n'est pas ajoutée à `ROUTES`.
+Doctor A has everything: patient, consultations (draft, validated, live listening, archived), consent, received document,
+appointment, task, archived patient. Doctor B tries each route with A's ids: they get the SAME answer as with an id that does
+not exist (404 and same code: nothing reveals that it exists), and A, right after, succeeds with the same request
+(counter-check: B's 404 really comes from the isolation, not from a badly formed request; and B changed and erased nothing).
+A new route with an id makes `test_every_route_with_an_identifier_is_checked` fail until it is added to `ROUTES`.
 
-Les identifiants passés dans le CORPS d'une requête (rendez-vous, tâche, consentement, document, Jarvis) et ceux que
-Jarvis ou Zikaron donnent à leurs outils sont vérifiés de la même façon."""
+The ids passed in the BODY of a request (appointment, task, consent, document, Jarvis) and those that Jarvis or Zikaron
+give their tools are checked the same way."""
 
 from datetime import UTC, date, datetime, timedelta
 
@@ -30,7 +29,7 @@ TZ_A = "039337423"
 
 
 def jour_ouvre(depuis: int) -> date:
-    """Un jour ouvert du cabinet (ni vendredi ni samedi) dans `depuis` jours au moins."""
+    """An open day of the practice (neither Friday nor Saturday) at least `depuis` days ahead."""
     d = date.today() + timedelta(days=depuis)
     while d.weekday() in (4, 5):
         d += timedelta(days=1)
@@ -39,7 +38,7 @@ def jour_ouvre(depuis: int) -> date:
 
 @pytest.fixture
 def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
-    """Tout ce que possède le médecin A (`auth`) ; `b` = en-têtes du médecin B."""
+    """Everything doctor A owns (`auth`); `b` = doctor B's headers."""
     def texte(pid, consentement=CONSENTEMENT, valider=False):
         r = client.post(f"/api/patients/{pid}/consultations/text", json={**TEXTE, "consentement": consentement},
                         headers=auth)
@@ -71,7 +70,7 @@ def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
                     headers=auth)
     assert r.status_code == 201, r.text
     ids["T"] = r.json()["id"]
-    # Patient archivé (consultation validée : archivé, pas effacé) et son consentement.
+    # Archived patient (validated consultation: archived, not erased) and their consent.
     r = client.post("/api/patients", json={"nom": "Durand", "prenom": "Marie"}, headers=auth)
     pa = r.json()["id"]
     texte(pa, "Marie Durand", valider=True)
@@ -79,14 +78,14 @@ def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
     ids["FA"] = r.json()["id"]
     assert client.delete(f"/api/patients/{pa}", headers=auth).json() == {"resultat": "archive"}
     ids["PA"] = pa
-    # Boîte MedScribe (16.5d) : un e-mail avec un PDF, rattaché au patient de A.
+    # MedScribe mailbox (16.5d): an e-mail with a PDF, attached to A's patient.
     assert choisir(client, auth, "dr.cohen").status_code == 200
     assert recevoir(entrant(pieces_jointes=[piece("bilan.pdf", pdf())])).livres == 1
     ids["M"] = tous()[0].id
     r = client.put(f"/api/messagerie/{ids['M']}/patient", json={"patient_id": P}, headers=auth)
     assert r.status_code == 200, r.text
     ids["PJ"] = r.json()["pieces"][0]["id"]
-    # Lien vers le PDF d'une consultation de A (16.5e3), posé directement (le patient n'a pas d'adresse e-mail).
+    # Link to the PDF of one of A's consultations (16.5e3), set directly (the patient has no e-mail address).
     with SessionLocal() as db:
         lien = LienDocument(doctor_id=db.get(Patient, P).doctor_id, patient_id=P, consultation_id=ids["C"], genre="cr",
                             jeton_empreinte="0" * 64, expire_le=datetime.now(UTC) + timedelta(days=14))
@@ -94,7 +93,7 @@ def monde(client, auth, patient, fake_llm, claude, whisper):  # noqa: F811
         db.commit()
         ids["LD"] = lien.id
     ids["E"] = client.post("/api/export/cabinet", headers=auth).json()["id"]  # export du cabinet de A (19.7)
-    with SessionLocal() as db:  # demande d'un patient de A à son médecin (17.9b), posée directement
+    with SessionLocal() as db:  # request from one of A's patients to their doctor (17.9b), set directly
         demande = DemandePatient(doctor_id=db.get(Patient, P).doctor_id, patient_id=P, genre="question", texte="Question")
         db.add(demande)
         db.commit()
@@ -108,7 +107,7 @@ def _consultation(client, m, cle):
 
 
 def _avec_photo(client, m) -> dict:
-    """Contre-épreuve des routes photo (17.3e) : le patient de A a une photo (sinon GET répondrait 404 à A aussi)."""
+    """Counter-check of the photo routes (17.3e): A's patient has a photo (otherwise GET would answer 404 to A too)."""
     client.put(f"/api/patients/{m['ids']['P']}/photo", files={"photo": ("p.png", image(), "image/png")}, headers=m["a"])
     return {}
 
@@ -117,13 +116,13 @@ def _document(client, m):
     return client.get(f"/api/documents/{m['ids']['G']}", headers=m["a"]).json()["analyse"]
 
 
-# (méthode, chemin de la route, identifiants de A à y mettre, corps de la requête)
+# (method, route path, A's ids to put in it, request body)
 ROUTES = [
     ("GET", "/api/rdv/patient/{patient_id}", {"patient_id": "P"}, None),
     ("PUT", "/api/rdv/{rid}", {"rid": "R"},
      lambda c, m: {"json": {"debut": f"{jour_ouvre(4)}T10:00:00+03:00", "nom_libre": "M. Levi"}}),
     ("DELETE", "/api/rdv/{rid}", {"rid": "R"}, None),
-    # 16.5e2 : contre-épreuve = 409 (le patient de A n'a pas d'adresse e-mail), jamais 404.
+    # 16.5e2: counter-check = 409 (A's patient has no e-mail address), never 404.
     ("POST", "/api/rdv/{rid}/confirmation", {"rid": "R"}, None),
     ("GET", "/api/archives/patients/{patient_id}", {"patient_id": "PA"}, None),
     ("GET", "/api/archives/consultations/{cid}", {"cid": "CA"}, None),
@@ -153,11 +152,11 @@ ROUTES = [
     ("GET", "/api/export/cabinet/{eid}", {"eid": "E"}, None),
     ("GET", "/api/export/cabinet/{eid}/zip", {"eid": "E"}, None),
     ("GET", "/api/consultations/{cid}/pdf", {"cid": "C"}, None),
-    # 16.5e3 : lien sécurisé vers le PDF (contre-épreuve de l'envoi = 409 : pas d'accord e-mail).
+    # 16.5e3: secure link to the PDF (counter-check of the sending = 409: no e-mail consent).
     ("POST", "/api/consultations/{cid}/envoi-courriel", {"cid": "C"}, lambda c, m: {"json": {"kind": "cr"}}),
     ("GET", "/api/consultations/{cid}/liens", {"cid": "C"}, None),
     ("POST", "/api/liens/{lid}/revoquer", {"lid": "LD"}, None),
-    # 17.9a : espace patient (éteint dans ce test : contre-épreuve = 200 ou 409, jamais 404).
+    # 17.9a: patient space (off in this test: counter-check = 200 or 409, never 404).
     ("GET", "/api/patients/{pid}/espace", {"pid": "P"}, None),
     ("POST", "/api/patients/{pid}/espace/invitation", {"pid": "P"}, lambda c, m: {"json": {"canal": "sms"}}),
     ("POST", "/api/patients/{pid}/espace/revoquer", {"pid": "P"}, None),
@@ -207,9 +206,9 @@ ROUTES = [
 
 
 def test_every_route_with_an_identifier_is_checked():
-    # Schéma OpenAPI : toutes les routes de l'API (FastAPI 0.143 ne met plus celles des routeurs dans app.routes).
-    # Les routes du PATIENT (/api/patient/...) s'ouvrent avec SA session, pas celle d'un médecin : leur isolation (un
-    # patient n'atteint ni la consultation ni le fichier d'un autre, même 404 qu'un identifiant inconnu) est vérifiée dans
+    # OpenAPI schema: all the API routes (FastAPI 0.143 no longer puts those of the routers in app.routes).
+    # The PATIENT's routes (/api/patient/...) open with THEIR session, not a doctor's: their isolation (a patient reaches
+    # neither another patient's consultation nor their file, same 404 as an unknown id) is checked in
     # tests/test_espace_patient_dossier.py.
     routes = {(methode.upper(), chemin) for chemin, operations in app.openapi()["paths"].items()
               if "{" in chemin and not chemin.startswith("/api/patient/") for methode in operations}
@@ -226,19 +225,19 @@ def test_other_doctor_gets_the_same_404_as_an_unknown_id(client, monde, methode,
     ids_a = {param: m["ids"][cle] for param, cle in cles.items()}
     args = corps(client, m) if corps else None
     if chemin.endswith(("/documents", "/document")) and methode == "POST":
-        m["claude"].replies.append(text_reply(sortie()))  # contre-épreuve : le dépôt de A est lu par l'IA
+        m["claude"].replies.append(text_reply(sortie()))  # counter-check: A's upload is read by the AI
     r_b = _appel(client, methode, chemin, ids_a, m["b"], args)
     r_inconnu = _appel(client, methode, chemin, dict.fromkeys(ids_a, INEXISTANT), m["b"], args)
     assert r_inconnu.status_code == 404, r_inconnu.text
     assert r_b.status_code == 404, r_b.text
-    assert r_b.json() == r_inconnu.json()  # rien ne dit à B que l'identifiant existe
+    assert r_b.json() == r_inconnu.json()  # nothing tells B that the id exists
     assert NOM_A not in r_b.text and TZ_A not in r_b.text
     r_a = _appel(client, methode, chemin, ids_a, m["a"], args)
     validation = r_a.status_code == 422 and isinstance(r_a.json().get("detail"), list)
     assert r_a.status_code != 404 and not validation, f"contre-épreuve ratée : {r_a.status_code} {r_a.text[:300]}"
 
 
-# ---------- Identifiants dans le corps des requêtes ----------
+# ---------- Ids in the request body ----------
 
 def test_appointment_or_task_for_another_doctors_patient_is_refused(client, monde):
     m, P = monde, monde["ids"]["P"]
@@ -350,11 +349,11 @@ def test_jarvis_tool_refuses_another_doctors_identifiers(client, monde, outil):
     reponse, resultat = _jarvis(client, m, m["b"], outil, arguments)
     texte = str(reponse) + str(resultat)
     assert NOM_A not in texte and TZ_A not in texte, texte[:500]
-    assert reponse.get("status") != "confirmation"  # jamais de « Confirmer » sur le patient d'un autre médecin
+    assert reponse.get("status") != "confirmation"  # never a "Confirm" on another doctor's patient
     assert resultat is not None and resultat.get("is_error"), texte[:500]
-    # Contre-épreuve : les mêmes arguments marchent pour le médecin A.
+    # Counter-check: the same arguments work for doctor A.
     reponse, resultat = _jarvis(client, m, m["a"], outil, arguments)
-    if resultat is None:  # tour fini par l'outil : carte « Confirmer », document ou message à relire
+    if resultat is None:  # turn ended by the tool: "Confirm" card, document or message to review
         assert reponse.get("status") in ("confirmation", "document", "message_resultats"), str(reponse)[:300]
     else:
         assert not resultat.get("is_error"), str(resultat)[:300]
@@ -384,7 +383,7 @@ def test_zikaron_tool_refuses_another_doctors_archives(client, monde, outil, cib
     assert "Durand" not in texte and "Dupont" not in texte, texte[:500]
     assert resultat is not None and resultat.get("is_error"), texte[:500]
     reponse, resultat = demander(m["a"])
-    if resultat is None:  # carte « Restaurer » : le tour finit là
+    if resultat is None:  # "Restore" card: the turn ends there
         assert reponse.get("status") == "confirmation", str(reponse)[:300]
     else:
         assert not resultat.get("is_error"), str(resultat)[:300]

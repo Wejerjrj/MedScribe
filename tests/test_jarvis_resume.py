@@ -1,8 +1,8 @@
-"""Étape 10.7 : « Briefe-moi sur Mme Durand » — résumé avant consultation.
+"""Step 10.7: "Brief me on Mrs Durand" — summary before consultation.
 
-L'outil resume_patient donne à Jarvis, en une fois : identité, dossier permanent, 3 dernières consultations validées,
-compléments, et ce qui est en suspens (brouillon non validé, examens demandés, prochain rendez-vous). Jarvis travaille
-dans le fuseau horaire de l'appareil du médecin (date du jour, heures des rendez-vous).
+The resume_patient tool gives Jarvis, in one go: identity, permanent record, last 3 validated consultations, additions, and
+what is pending (unvalidated draft, tests ordered, next appointment). Jarvis works in the time zone of the doctor's device
+(today's date, appointment times).
 """
 
 from datetime import UTC, date, datetime, time, timedelta
@@ -19,7 +19,7 @@ from tests.test_jarvis_patients import resultat_outil
 
 @pytest.fixture
 def durand(client, auth, fake_llm) -> dict:
-    """Alice Durand : dossier rempli, 4 consultations validées, 1 brouillon, 1 complément, 1 rendez-vous à venir."""
+    """Alice Durand: record filled in, 4 validated consultations, 1 draft, 1 addition, 1 upcoming appointment."""
     p = client.post("/api/patients", headers=auth, json={
         "nom": "Durand", "prenom": "Alice", "date_naissance": "1958-04-12", "sexe": "F",
         "allergies": "Pénicilline (œdème de Quincke)", "antecedents": "Diabète de type 2",
@@ -39,7 +39,7 @@ def durand(client, auth, fake_llm) -> dict:
     rdv = (date.today() + timedelta(days=7)).isoformat()
     client.post("/api/rdv", headers=auth, json={"debut": f"{rdv}T07:30:00Z", "patient_id": p["id"],
                                                 "motif": "Résultats HbA1c"})
-    with SessionLocal() as db:  # dates distinctes et ordonnées (la plus récente en dernier)
+    with SessionLocal() as db:  # distinct and ordered dates (most recent last)
         for i, cid in enumerate(ids):
             c = db.get(Consultation, cid)
             c.validated_at = c.created_at = c.created_at.replace(year=2026, month=1 + 2 * i, day=10)
@@ -70,13 +70,13 @@ def test_summary_has_identity_and_permanent_record(client, auth, claude, durand)
 def test_summary_has_the_three_latest_validated_consultations(client, auth, claude, durand):
     texte = resume(client, auth, claude, durand["patient"]["id"])
     assert "Contrôle diabète" in texte and "Bronchite" in texte and "Entorse" in texte
-    assert "Grippe" not in texte  # la 4e plus ancienne n'est pas reprise
-    assert texte.index("Contrôle diabète") < texte.index("Entorse")  # la plus récente d'abord
+    assert "Grippe" not in texte  # the 4th oldest is not included
+    assert texte.index("Contrôle diabète") < texte.index("Entorse")  # most recent first
 
 
 def test_summary_lists_what_is_pending(client, auth, claude, durand):
     texte = resume(client, auth, claude, durand["patient"]["id"])
-    assert "HbA1c reçue : 7,1 %." in texte  # complément
+    assert "HbA1c reçue : 7,1 %." in texte  # addition
     assert f"n°{durand['brouillon']}" in texte and "non validé" in texte  # brouillon
     assert "Examens demandés" in texte and "HbA1c" in texte
     assert "Prochain rendez-vous" in texte and "Résultats HbA1c" in texte
@@ -84,9 +84,9 @@ def test_summary_lists_what_is_pending(client, auth, claude, durand):
 
 def test_appointment_time_follows_the_doctors_time_zone(client, auth, claude, durand):
     paris = resume(client, auth, claude, durand["patient"]["id"], fuseau="Europe/Paris")
-    jerusalem = resume(client, auth, claude, durand["patient"]["id"])  # sans fuseau : heure d'Israël (13.5b)
-    # 7 h 30 UTC dans 7 jours : heure attendue calculée avec le vrai fuseau (heure d'été ou d'hiver selon la date ;
-    # « 09:30 » en dur échouait à partir du 25/10/2026, jour du passage à l'heure d'hiver).
+    jerusalem = resume(client, auth, claude, durand["patient"]["id"])  # without a time zone: Israel time (13.5b)
+    # 7:30 UTC in 7 days: expected time computed with the real time zone (summer or winter time depending on the date; a
+    # hard-coded "09:30" failed from 25/10/2026, the day winter time starts).
     debut = datetime.combine(date.today() + timedelta(days=7), time(7, 30), tzinfo=UTC)
     attendu = {f: f"{debut.astimezone(ZoneInfo(f)):%H:%M}" for f in ("Europe/Paris", "Asia/Jerusalem")}
     assert attendu["Europe/Paris"] in paris and attendu["Asia/Jerusalem"] in jerusalem

@@ -1,5 +1,5 @@
-"""L'interface (app/static/js/*.js, chargés dans l'ordre de index.html) doit au moins être du JavaScript valide : une
-erreur de syntaxe = page blanche."""
+"""The interface (app/static/js/*.js, loaded in the order of index.html) must at least be valid JavaScript: a syntax error
+= blank page."""
 
 import json
 import re
@@ -10,53 +10,53 @@ import esprima
 from tests.interface import source_js
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
-# Textes français de l'interface (dictionnaire, étape 11.7).
+# French texts of the interface (dictionary, step 11.7).
 FR_TEXTES = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
 
 
 def test_app_js_is_valid_javascript():
     source = source_js()
-    # esprima 4 s'arrête à ES2017 : « catch { » sans variable (ES2019, accepté par tous les navigateurs actuels)
-    # est réécrit pour l'analyse uniquement.
+    # esprima 4 stops at ES2017: "catch {" without a variable (ES2019, accepted by all current browsers) is rewritten for the
+    # analysis only.
     esprima.parseScript(re.sub(r"catch\s*\{", "catch (_e) {", source))
 
 
 def test_no_html_injection_sinks_in_frontend():
-    """Règle du projet : jamais d'insertion de HTML brut (risque d'injection de code via les données des patients).
-    Tout passe par h() / textContent. On cherche les usages dans le code, pas les mentions dans les commentaires."""
+    """Project rule: never insert raw HTML (risk of code injection through patient data).
+    Everything goes through h() / textContent. We look for uses in the code, not mentions in comments."""
     source = source_js()
     for dangereux in (".innerHTML", ".outerHTML", "insertAdjacentHTML", "document.write"):
         assert dangereux not in source, dangereux
 
 
 def test_no_hardcoded_colors_in_javascript():
-    """Les couleurs vivent dans style.css (variables, mode sombre) : une couleur écrite en dur dans app.js casse le
-    mode sombre (c'était le cas du chat de Jarvis et du bandeau des allergies)."""
+    """Colours live in style.css (variables, dark mode): a colour hard-coded in app.js breaks dark mode (this was the case
+    for Jarvis's chat and the allergy banner)."""
     source = source_js()
     assert re.findall(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b", source) == []
 
 
 def test_logout_removes_jarvis_conversation():
-    """Poste partagé au cabinet : le médecin suivant ne doit pas lire la conversation (et les patients) du précédent."""
+    """Shared computer at the practice: the next doctor must not read the previous one's conversation (and patients)."""
     source = source_js()
     debut = source.index("function logout(")
     corps = source[debut:source.index("\n}\n", debut)]
     assert 'getElementById("jarvis-widget")' in corps and ".remove()" in corps
-    # Étape 11.8a : une fenêtre de rendez-vous ouverte (nom du patient, motif) disparaît aussi (outil de captures :
-    # parcours fenetre_rdv_hebreu puis connexion_arabe).
+    # Step 11.8a: an open appointment window (patient's name, reason) disappears too (screenshot tool: run fenetre_rdv_hebreu
+    # then connexion_arabe).
     assert 'querySelectorAll("dialog.fenetre").forEach((d) => d.remove())' in corps
 
 
 def test_consent_is_the_patient_typing_their_full_name():
-    """Étape 7.8 : plus de case à cocher ; le patient écrit son nom complet, identique au dossier, et cela conditionne
-    l'enregistrement ET la génération du compte-rendu."""
+    """Step 7.8: no more checkbox; the patient writes their full name, identical to the record, and that conditions the
+    recording AND the generation of the report."""
     source = source_js()
     debut = source.index("async function viewPatient(")
     corps = source[debut:source.index("\n}\n", debut)]
     assert 'type: "checkbox"' not in corps
     assert "consentementValide(consent.value, p)" in corps
-    assert "recorderPane(" in corps and "consentOk" in corps  # l'enregistrement ne démarre pas sans consentement
-    # Étape 7.9 : le nom saisi part avec la demande (texte et audio), le serveur le vérifie et le journalise.
+    assert "recorderPane(" in corps and "consentOk" in corps  # the recording does not start without consent
+    # Step 7.9: the typed name goes with the request (text and audio), the server checks it and logs it.
     assert "consentement: consent.value" in corps and 'fd.append("consentement", consent.value)' in corps
     debut = source.index("function consentementValide(")
     regle = source[debut:source.index("\n}\n", debut)]
@@ -64,28 +64,28 @@ def test_consent_is_the_patient_typing_their_full_name():
 
 
 def test_recorder_listens_live_when_the_browser_records_webm():
-    """Étape 13.1b2 : en WebM (Chrome, Edge, Firefox), un paquet part toutes les 30 s à 32 kbit/s, numéroté, et
-    « Terminer » envoie la fin avec le nombre de paquets ; sinon, un seul fichier comme avant. 18.7b : en MP4
-    (Safari d'iPhone avant 18.4) aussi, les paquets portant le type du navigateur, jamais « webm » écrit en dur."""
+    """Step 13.1b2: in WebM (Chrome, Edge, Firefox), a chunk goes out every 30 s at 32 kbit/s, numbered, and "Finish"
+    sends the end with the number of chunks; otherwise, a single file as before. 18.7b: in MP4 (iPhone Safari before
+    18.4) too, the chunks carrying the browser's type, never a hard-coded "webm"."""
     source = source_js()
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
     assert "const PAQUET_MS = 30000;" in source and "const DEBIT_AUDIO = 32000;" in source
     assert 'const enDirect = mime === "audio/webm" || mime === "audio/mp4";' in enregistreur
-    assert '"audio/webm" })' not in source  # paquets en MP4 sur iPhone : le Blob prend le type de l'enregistreur
+    assert '"audio/webm" })' not in source  # chunks in MP4 on iPhone: the Blob takes the recorder's type
     assert '"paquet.webm"' not in enregistreur
     assert "audioBitsPerSecond: DEBIT_AUDIO" in enregistreur
     assert "/direct/paquets" in enregistreur and 'fd.append("numero"' in enregistreur
     assert "/direct/fin" in enregistreur and "paquets: e.numero" in enregistreur
-    assert "onAudio(blob" in enregistreur  # l'ancien chemin reste pour les navigateurs sans WebM
-    # Micro ouvert avant de créer la consultation : un micro refusé ne laisse pas de consultation « en cours ».
+    assert "onAudio(blob" in enregistreur  # the old path stays for browsers without WebM
+    # Microphone opened before creating the consultation: a refused microphone leaves no consultation "in progress".
     assert enregistreur.index("getUserMedia") < enregistreur.index("direct.demarrer()")
 
 
 def test_live_recording_survives_a_cut():
-    """Étape 13.1c2 : chaque seconde enregistrée est gardée sur le poste (IndexedDB) jusqu'à l'accord du serveur ;
-    micro coupé, réseau perdu, veille → alerte ; la fiche propose « Reprendre » (paquets gardés renvoyés AVANT ceux du
-    nouvel enregistreur), « Terminer » ou « Relancer » ; un seul onglet par consultation ; écran allumé ; 1 h au plus."""
+    """Step 13.1c2: every recorded second is kept on the computer (IndexedDB) until the server acknowledges it; microphone
+    cut, network lost, sleep → warning; the file offers "Resume" (kept chunks sent again BEFORE those of the new
+    recorder), "Finish" or "Retry"; a single tab per consultation; screen kept on; 1 h at most."""
     source = source_js()
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
@@ -93,14 +93,14 @@ def test_live_recording_survives_a_cut():
     assert "paquetsGardes.garder(" in enregistreur and "paquetsGardes.oublier(" in enregistreur
     assert 'fd.append("segment", String(p.segment))' in enregistreur and 'fd.append("duree_ms"' in enregistreur
     assert "/direct/reprise" in enregistreur
-    # Les paquets gardés passent en tête de la file, avant ceux du nouvel enregistreur.
+    # The kept chunks go to the front of the queue, before those of the new recorder.
     assert enregistreur.index("paquetsGardes.lister(") < enregistreur.index("await reprendre(e)")
     assert "navigator.locks" in source and "navigator.wakeLock" in source
     assert "const DUREE_MAX_S = 3600;" in source
     for cle in ("enreg.coupure_micro", "enreg.coupure_reseau", "enreg.coupure_veille", "enreg.limite_proche"):
         assert f'tr("{cle}"' in enregistreur, cle
     assert "bip()" in enregistreur  # alerte sonore aussi
-    assert '"beforeunload"' in source  # onglet fermé pendant l'enregistrement : le navigateur demande confirmation
+    assert '"beforeunload"' in source  # tab closed during the recording: the browser asks for confirmation
     debut = source.index("async function viewPatient(")
     fiche = source[debut:source.index("\n}\n", debut)]
     assert "bandeauxDirect(" in fiche
@@ -113,10 +113,10 @@ def test_live_recording_survives_a_cut():
 
 
 def test_audio_kept_in_the_browser_does_not_outlive_its_use():
-    """Étape 14.3b : l'audio gardé sur le poste (IndexedDB, chiffré depuis 14.3b2) n'y reste pas plus que nécessaire. Déconnexion
-    voulue : s'il reste de l'audio pas encore envoyé, le médecin confirme, puis tout est effacé de ce poste ;
-    déconnexion automatique (inactivité, session expirée) : gardé pour « Reprendre » après la reconnexion ; dans tous
-    les cas, effacé au bout de 48 h (choix recommandé, fait pendant la nuit du 20 au 21/10, à confirmer)."""
+    """Step 14.3b: the audio kept on the computer (IndexedDB, encrypted since 14.3b2) does not stay there longer than
+    needed. Deliberate logout: if there is audio not sent yet, the doctor confirms, then everything is erased from this
+    computer; automatic logout (inactivity, expired session): kept for "Resume" after logging in again; in every case,
+    erased after 48 h (recommended choice, made during the night of 20 to 21/10, to confirm)."""
     source = source_js()
     assert 'onclick: () => deconnexionVoulue()' in source and 'onclick: () => logout()' not in source
     debut = source.index("async function deconnexionVoulue(")
@@ -125,15 +125,15 @@ def test_audio_kept_in_the_browser_does_not_outlive_its_use():
     assert voulue.index('confirm(tr("direct.deconnexion_audio"))') < voulue.index("paquetsGardes.toutEffacer()")
     assert voulue.index("paquetsGardes.toutEffacer()") < voulue.index("logout()")
     debut = source.index("function logout(")
-    assert "toutEffacer" not in source[debut:source.index("\n}\n", debut)]  # inactivité : gardé pour la reprise
+    assert "toutEffacer" not in source[debut:source.index("\n}\n", debut)]  # inactivity: kept for the resume
     assert "le: Date.now()" in source and "const AUDIO_GARDE_MAX_MS = 48 * 3600 * 1000;" in source
-    assert "paquetsGardes.purgerAnciens();" in source  # au chargement de la page
+    assert "paquetsGardes.purgerAnciens();" in source  # when the page loads
 
 
 def test_interrupted_banner_counts_the_audio_kept_on_this_computer():
-    """Étape 14.3b3 (défaut vu en 14.3b2) : réseau coupé puis plantage, rien n'est arrivé au serveur ; le bandeau disait
-    « interrompue après 0:00 d'enregistrement » alors que des secondes étaient gardées sur ce poste. La durée affichée
-    = reçue par le serveur + gardée ici (durée de chaque morceau, lisible sans la clé)."""
+    """Step 14.3b3 (defect seen in 14.3b2): network cut then crash, nothing reached the server; the banner said
+    "interrupted after 0:00 of recording" while seconds were kept on this computer. The duration shown = received by
+    the server + kept here (duration of each piece, readable without the key)."""
     source = source_js()
     debut = source.index("const paquetsGardes = (() => {")
     gardes = source[debut:source.index("\n})();\n", debut)]
@@ -147,17 +147,17 @@ def test_interrupted_banner_counts_the_audio_kept_on_this_computer():
 
 
 def test_audio_kept_in_the_browser_is_encrypted():
-    """Étape 14.3b2 : chaque seconde gardée sur le poste est chiffrée (AES-GCM, WebCrypto) avec la clé du médecin,
-    donnée par le serveur au médecin connecté (`/auth/cle-audio`), gardée en mémoire seulement (non exportable) et
-    oubliée à la déconnexion. Jamais d'audio en clair dans IndexedDB : sans clé, rien n'est écrit (l'audio reste en
-    mémoire et part au serveur comme avant) ; un morceau en clair d'avant 14.3b2 est effacé au chargement."""
+    """Step 14.3b2: every second kept on the computer is encrypted (AES-GCM, WebCrypto) with the doctor's key, given by
+    the server to the logged-in doctor (`/auth/cle-audio`), kept in memory only (not exportable) and forgotten at
+    logout. Never clear audio in IndexedDB: without a key, nothing is written (the audio stays in memory and goes to
+    the server as before); a clear piece from before 14.3b2 is erased on loading."""
     source = source_js()
     debut = source.index("const paquetsGardes = (() => {")
     gardes = source[debut:source.index("\n})();\n", debut)]
     assert "s.put({ segment, numero, blob" not in gardes  # l'ancien morceau en clair
     assert "crypto.subtle.encrypt(" in gardes and "crypto.subtle.decrypt(" in gardes and '"AES-GCM"' in gardes
     assert "crypto.getRandomValues(new Uint8Array(12))" in gardes  # un vecteur neuf par morceau
-    assert "additionalData" in gardes  # un morceau chiffré ne peut pas être déplacé à la place d'un autre
+    assert "additionalData" in gardes  # an encrypted piece cannot be moved in place of another
     debut = gardes.index("garder:")
     garder = gardes[debut:gardes.index("oublier:", debut)]
     assert garder.index("if (!cle) return;") < garder.index("s.put(")
@@ -172,14 +172,14 @@ def test_audio_kept_in_the_browser_is_encrypted():
 
 
 def test_live_notes_are_shown_while_recording_and_on_the_interrupted_banner():
-    """Étape 13.1d2 : les notes de l'IA arrivent avec la réponse de chaque paquet (et de la reprise) et s'affichent
-    sous l'enregistreur, les dernières en haut ; chaque point se déplie pour montrer la phrase entendue ; le bandeau
-    « interrompue » les résume ; elles disparaissent quand le compte-rendu est prêt."""
+    """Step 13.1d2: the AI's notes arrive with the answer to each chunk (and to the resume) and are shown under the
+    recorder, the latest at the top; each point unfolds to show the sentence heard; the "interrupted" banner summarises
+    them; they disappear when the report is ready."""
     source = source_js()
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
-    assert "afficheurNotes.afficher(r.notes)" in enregistreur  # réponse du paquet : rien d'autre à demander
-    assert "afficherNotes(c.direct.notes" in enregistreur  # reprise : les notes déjà prises reviennent
+    assert "afficheurNotes.afficher(r.notes)" in enregistreur  # answer to the chunk: nothing else to ask for
+    assert "afficherNotes(c.direct.notes" in enregistreur  # resume: the notes already taken come back
     assert enregistreur.index("e.liberer(); paquetsGardes.effacer(e.cid);") < enregistreur.index("afficherNotes([], true)")
     debut = source.index("function listeNotes(")
     liste = source[debut:source.index("\n}\n", debut)]
@@ -193,30 +193,30 @@ def test_live_notes_are_shown_while_recording_and_on_the_interrupted_banner():
 
 
 def test_consent_is_a_short_sentence_below_the_recorder():
-    """Étape 11.2 : le consentement n'est plus un gros bloc en tête de « Nouvelle consultation » mais une phrase
-    juridique (provisoire, à valider par un avocat) sous « Démarrer l'enregistrement », avec le nom du patient dessous.
-    Étape 12.4 : seul l'enregistrement en a besoin (le mode « Manuel » n'enregistre rien et cache ce bloc)."""
+    """Step 11.2: the consent is no longer a big block at the top of "New consultation" but a legal sentence (provisional, to
+    be approved by a lawyer) under "Start recording", with the patient's name below it.
+    Step 12.4: only the recording needs it (the "Manual" mode records nothing and hides this block)."""
     source = source_js()
     debut = source.index("async function viewPatient(")
     corps = source[debut:source.index("\n}\n", debut)]
     panneau = corps[corps.index('tr("patient.nouvelle_consultation")'):corps.index("documentsPatient(p, docs)")]
     assert panneau.index("panes.manuel") < panneau.index("consentBloc") < panneau.index("ligneGo")
     assert 'consentBloc.hidden = key === "manuel"' in corps
-    assert 'ligneGo.hidden = key === "manuel" || panes.rec.direct' in corps  # écoute en direct : pas de « Générer »
-    assert "phraseConsentement()" in corps  # texte du pays du cabinet, donné par le serveur (étape 12.11)
+    assert 'ligneGo.hidden = key === "manuel" || panes.rec.direct' in corps  # live listening: no "Generate"
+    assert "phraseConsentement()" in corps  # text of the practice's country, given by the server (step 12.11)
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
-    # Textes dans les dictionnaires depuis l'étape 11.8c : le message renvoie au nom écrit SOUS l'enregistreur.
+    # Texts in the dictionaries since step 11.8c: the message points to the name written UNDER the recorder.
     assert 'tr("enreg.consent_avant")' in enregistreur
     assert "ci-dessous" in FR_TEXTES["enreg.consent_avant"] and "ci-dessus" not in FR_TEXTES["enreg.consent_avant"]
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     regle = re.search(r"\.consent\s*\{([^}]*)\}", css).group(1)
-    assert "background" not in regle  # plus de bloc coloré
+    assert "background" not in regle  # no more coloured block
 
 
 def test_consent_pdf_is_created_before_the_microphone_starts():
-    """Étape 11.4 : au clic « Démarrer », le PDF de consentement est créé par le serveur AVANT d'ouvrir le micro (échec
-    = pas d'enregistrement), son identifiant part avec l'audio, et la consultation affiche une icône pour l'ouvrir."""
+    """Step 11.4: on the "Start" click, the consent PDF is created by the server BEFORE the microphone opens (failure = no
+    recording), its id goes with the audio, and the consultation shows an icon to open it."""
     source = source_js()
     debut = source.index("function recorderPane(")
     enregistreur = source[debut:source.index("\n}\n", debut)]
@@ -230,8 +230,8 @@ def test_consent_pdf_is_created_before_the_microphone_starts():
 
 
 def test_phone_fields_ask_for_the_country():
-    """Étape 11.5 : le pays (indicatif) est choisi à côté du numéro, pour le patient comme pour le cabinet, et part
-    avec le numéro ; la fiche affiche la forme lisible et signale un ancien numéro sans indicatif."""
+    """Step 11.5: the country (country code) is chosen next to the number, for the patient as for the practice, and goes
+    with the number; the file shows the readable form and flags an old number without a country code."""
     source = source_js()
     for fonction in ("function champsProfil(", "function formulairePatient("):
         debut = source.index(fonction)
@@ -239,17 +239,17 @@ def test_phone_fields_ask_for_the_country():
         assert "champTelephone(" in corps and "tel.valeurs()" in corps, fonction
     debut = source.index("function champTelephone(")
     champ = source[debut:source.index("\n}\n", debut)]
-    # Noms des pays dans la langue de l'interface, fournis par le navigateur depuis l'étape 11.7 (test_langues).
+    # Country names in the interface's language, provided by the browser since step 11.7 (test_langues).
     assert "telephone_pays" in champ and '["IL", 972]' in source and '["FR", 33]' in source
-    assert source.count('type: "tel"') == 1 and 'type: "tel"' in champ  # aucun numéro saisi sans son pays
-    debut = source.index("function identitePatient(")  # en-tête de la fiche (17.3)
+    assert source.count('type: "tel"') == 1 and 'type: "tel"' in champ  # no number entered without its country
+    debut = source.index("function identitePatient(")  # header of the file (17.3)
     fiche = source[debut:source.index("\n}\n", debut)]
     assert "telephone_infos" in fiche and 'tr("patient.tel_a_verifier"' in fiche
     assert "pays à vérifier" in FR_TEXTES["patient.tel_a_verifier"]
 
 
 def test_ai_preferences_live_in_jarvis_settings():
-    """Étape 7.6 : les préférences de l'IA se règlent depuis le chat de Jarvis (bouton ⚙️), plus dans « Mon compte »."""
+    """Step 7.6: the AI preferences are set from Jarvis's chat (⚙️ button), no longer in "My account"."""
     source = source_js()
     debut = source.index("async function viewSecurity(")
     assert "preferencesPanel()" not in source[debut:source.index("\n}\n", debut)]
@@ -259,21 +259,21 @@ def test_ai_preferences_live_in_jarvis_settings():
 
 
 def test_patient_form_has_the_permanent_record():
-    """Étape 7.2 : un seul formulaire (création et modification) avec le dossier permanent ; la consultation n'a plus
-    de champ « antécédents » (sauf ancien compte-rendu qui en contient un)."""
+    """Step 7.2: a single form (creation and editing) with the permanent record; the consultation no longer has a
+    "history" field (except an old report that contains one)."""
     source = source_js()
     debut = source.index("function formulairePatient(")
     formulaire = source[debut:source.index("\n}\n", debut)]
     for champ in ("sexe", "numero_identite", "allergies", "antecedents", "traitements_fond", "poids_kg", "taille_cm",
                   "groupe_sanguin", "medecin_traitant"):
         assert f"{champ}:" in formulaire, champ
-    assert "numero_secu" not in source and "dossier.nir" not in source  # NIR retiré (13.5c)
+    assert "numero_secu" not in source and "dossier.nir" not in source  # NIR removed (13.5c)
     assert 'textField("Antécédents", cr' not in source
     assert "cr.historique_medical && textField(" in source
 
 
 def test_brand_leads_back_home():
-    """Étape 8.3 : « MedScribe » (en haut à gauche) est un lien vers l'accueil."""
+    """Step 8.3: "MedScribe" (at the top left) is a link to the home screen."""
     source = source_js()
     debut = source.index("const marque = ")
     assert 'h("a", { class: "brand", href: "#/"' in source[debut:source.index("\n\n", debut)]
@@ -281,13 +281,13 @@ def test_brand_leads_back_home():
 
 
 def test_jarvis_navigation_only_opens_app_pages():
-    """Étape 10.5 : une adresse reçue de Jarvis est revérifiée (liste blanche), même construite par le serveur."""
+    """Step 10.5: an address received from Jarvis is checked again (allow-list), even when built by the server."""
     source = source_js()
     assert "const pageAutorisee = " in source and "pageAutorisee(a.payload.hash)" in source
 
 
 def test_dictation_defaults_are_safe():
-    """Étape 10.6 : la dictée remplit le champ sans l'envoyer (sauf réglage), lecture à voix haute désactivée."""
+    """Step 10.6: dictation fills the field without sending it (unless set otherwise), reading aloud turned off."""
     source = source_js()
     assert '"/copilot/transcrire"' in source and "if (reglagesVoix.envoiAuto) send();" in source
     assert 'lireReglage("ms_jarvis_envoi_auto")' in source and 'localStorage.getItem(cle) === "1"' in source
@@ -299,20 +299,20 @@ def _fonction(source: str, debut: str) -> str:
 
 
 def test_archives_home_welcomes_and_hides_the_list_until_a_search():
-    """Étape 16.3 : l'accueil des Archives n'a plus le bloc Zikaron ni la liste : un message de bienvenue, une recherche
-    manuelle d'un patient, et la liste n'apparaît qu'une fois quelque chose tapé."""
+    """Step 16.3: the Archives home no longer has the Zikaron block or the list: a welcome message, a manual search for a
+    patient, and the list appears only once something is typed."""
     source = source_js()
     corps = _fonction(source, "async function viewArchives(")
     assert 'tr("archives.bienvenue")' in corps
     assert "panneauZikaron()" not in corps.split("main.append(enTete(")[1].split("panneauExport")[0]
-    assert "robotZikaron(" in corps  # le robot flotte sur toutes les pages des archives
-    assert "resultats.hidden = !mots.length" in corps  # rien d'affiché tant que la recherche est vide
+    assert "robotZikaron(" in corps  # the robot floats on every page of the archives
+    assert "resultats.hidden = !mots.length" in corps  # nothing shown as long as the search is empty
     assert "archives.bienvenue" in FR_TEXTES and "zikaron.robot_ouvrir" in FR_TEXTES
 
 
 def test_zikaron_robot_is_floating_bottom_right_with_its_own_head():
-    """Étape 16.3 : robot flottant en bas à droite, tête différente de Jarvis (🤖), sans lien avec lui (autre classe CSS
-    que `jarvis-*`, autre nœud que `#jarvis-widget`)."""
+    """Step 16.3: floating robot at the bottom right, a different head from Jarvis (🤖), unrelated to it (a CSS class other
+    than `jarvis-*`, a node other than `#jarvis-widget`)."""
     source = source_js()
     corps = _fonction(source, "function robotZikaron(")
     assert "zikaron-fab" in corps and "jarvis" not in corps.lower()
@@ -324,22 +324,22 @@ def test_zikaron_robot_is_floating_bottom_right_with_its_own_head():
 
 
 def test_live_notes_never_go_backwards():
-    """16.8 : après « Reprendre », la réponse de la reprise (photo prise avant la première note) arrivait après celle du
-    paquet qui apportait la note, et l'effaçait : l'aperçu ne voyait jamais les notes revenir (depuis 16.2). Pendant
-    une écoute, les notes ne font que s'ajouter ; seuls le début d'une écoute et la fin les remettent à zéro."""
+    """16.8: after "Resume", the answer to the resume (snapshot taken before the first note) arrived after that of the
+    chunk that brought the note, and erased it: the preview never saw the notes come back (since 16.2). During a
+    listening, notes are only added; only the start and the end of a listening reset them."""
     source = source_js()
     debut = source.index("const afficherNotes = (notes, remettre = false) => {")
     assert "notes.length <= nbNotes" in source[debut:debut + 200]
     assert source.count("afficherNotes([], true)") == 2 and source.count("afficherNotes([])") == 0
-    # Et ce qu'avait vu l'aperçu : fiche quittée pendant l'écoute puis « Reprendre » : les derniers paquets de l'ancien
-    # enregistreur (détaché) portaient la note ; elle allait à son panneau invisible. Elle va au panneau affiché.
+    # And what the preview had seen: file left during the listening then "Resume": the last chunks of the old (detached)
+    # recorder carried the note; it went to its invisible panel. It goes to the panel shown.
     assert "afficheurNotes.cid === e.cid" in source and "enr === e && !e.fin && r && r.notes" not in source
 
 
 def test_patient_page_is_tidy():
-    """Étape 17.3 (« fiche en désordre », « plein de lignes qui ne servent à rien ») : plus de bloc « rendez-vous »
-    (l'agenda suffit) ; historique et messages sur leur propre page ; photo dans l'en-tête ; une case vide ne
-    s'affiche pas (plus aucun « non renseigné ») ; une allergie, elle, reste en grand."""
+    """Step 17.3 ("messy file", "lots of lines that are useless"): no more "appointments" block (the calendar is enough);
+    history and messages on their own page; photo in the header; an empty field is not shown (no more "not filled in");
+    an allergy stays shown large."""
     source = source_js()
 
     def corps(signature):
@@ -358,14 +358,13 @@ def test_patient_page_is_tidy():
     allergies = corps("function bandeauAllergies(")
     assert "return null;" in allergies and 'class: "allergies"' in allergies
     fr = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
-    # Sauf sur les PDF (« pdf.* ») : une ordonnance dit clairement qu'une date de naissance manque.
+    # Except on the PDFs ("pdf.*"): a prescription says clearly that a date of birth is missing.
     assert not [k for k, v in fr.items() if isinstance(v, str) and "non renseign" in v and not k.startswith("pdf.")]
 
 
 def test_home_date_is_a_big_calendar_tile():
-    """Étape 17.6 : la date de l'accueil n'est plus une petite ligne grise sous « Bonjour » mais une vignette de
-    calendrier à droite du titre (jour de la semaine, grand chiffre du jour, mois et année), lue en entier par un
-    lecteur d'écran."""
+    """Step 17.6: the home screen date is no longer a small grey line under "Hello" but a calendar tile to the right of
+    the title (weekday, large day number, month and year), read in full by a screen reader."""
     source = source_js()
     debut = source.index("async function viewAccueil(")
     accueil = source[debut:source.index("\n}\n", debut)]
@@ -379,33 +378,33 @@ def test_home_date_is_a_big_calendar_tile():
 
 
 def test_useless_small_lines_are_gone_and_long_ones_shortened():
-    """Étape 17.7b (le propriétaire : « fais tes recommandations » sur docs/fine_print.md) : 12 lignes d'aide
-    enlevées, 26 raccourcies ; les lignes de sécurité ou de droit restent (raccourcies au besoin)."""
+    """Step 17.7b (the owner: "make your recommendations" on docs/fine_print.md): 12 help lines removed, 26 shortened; the
+    security or legal lines stay (shortened if needed)."""
     source = source_js()
     fr = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))
     for cle in ("accueil.aucun_rdv_aide", "rdv.ou_decocher", "enreg.pret", "docs.tels_quels", "messagerie.choisir",
                 "compte.photo_aide", "compte.ailleurs", "reglages.ailleurs", "apparence.aide", "langue.aide",
                 "langue.en_cours"):
         assert cle not in fr and f'tr("{cle}")' not in source, cle
-    assert 'lectureSeule ? [h("p", { class: "who" }, tr("compl.aucun"))] : []' in source  # aux archives seulement
+    assert 'lectureSeule ? [h("p", { class: "who" }, tr("compl.aucun"))] : []' in source  # in the archives only
     assert fr["consult.genere_par"] == "Brouillon rédigé par l'IA : vous restez responsable du contenu."
     assert fr["docs.consigne_relecture"] == "Comparez avec le PDF : l'IA peut se tromper."
     for cle in ("envoi.aide", "resultats.aide", "messagerie.reponse_note", "dossier.sms_aide", "patient.allergies_a_ranger"):
-        assert fr[cle], cle  # 🔒 gardées
+        assert fr[cle], cle  # 🔒 kept
 
 
 def test_patient_name_of_a_task_is_never_cut_in_two():
-    """18.3 : dans les tâches de l'accueil, « סמאר ביטון » s'affichait « סמאר » en fin de ligne et « ביטון » dessous
-    (lien en ligne dans une colonne étroite qui coupe n'importe où) : le lien du patient passe à la ligne d'un bloc."""
+    """18.3: in the home screen tasks, "סמאר ביטון" was shown as "סמאר" at the end of a line and "ביטון" below (inline
+    link in a narrow column that breaks anywhere): the patient's link wraps as one block."""
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     regle = re.search(r"\.tache-txt \.who a\s*\{([^}]*)\}", css)
     assert regle and "inline-block" in regle.group(1)
 
 
 def test_the_interface_is_split_into_scripts_all_loaded_by_the_page():
-    """18.5b : app.js (4 444 lignes) est découpé par écran dans app/static/js. Chaque fichier est chargé par index.html
-    (aucun oublié, aucun en double), se lit seul, commence par "use strict" et reste de taille raisonnable ; démarrage
-    en dernier (il lance la page quand tout le reste est défini)."""
+    """18.5b: app.js (4,444 lines) is split by screen into app/static/js. Each file is loaded by index.html (none
+    forgotten, none twice), reads on its own, starts with "use strict" and stays a reasonable size; start-up last (it
+    launches the page once everything else is defined)."""
     from tests.interface import scripts
 
     charges = scripts()
@@ -420,9 +419,9 @@ def test_the_interface_is_split_into_scripts_all_loaded_by_the_page():
 
 
 def test_page_scrolls_back_to_the_top_when_the_screen_changes_but_not_on_a_refresh():
-    """18.7 (vu sur iPhone, 28/10) : toucher un patient dans une liste défilée ouvrait sa fiche déjà défilée en bas.
-    On remonte quand l'adresse change ; pas quand `route()` se rappelle sur la même page (rafraîchissement toutes les
-    2,5 s d'une consultation, après une action) : le médecin perdrait sa place."""
+    """18.7 (seen on iPhone, 28/10): tapping a patient in a scrolled list opened their file already scrolled to the
+    bottom. We scroll back up when the address changes; not when `route()` calls itself again on the same page (refresh
+    every 2.5 s of a consultation, after an action): the doctor would lose their place."""
     source = source_js()
     debut = source.index("async function route(")
     routeur = source[debut:source.index("\n}\n", debut)]

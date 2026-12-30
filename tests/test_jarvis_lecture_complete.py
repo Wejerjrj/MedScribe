@@ -1,13 +1,13 @@
-"""Étape 17.8 : Jarvis du médecin sait-il vraiment tout ? (demande du propriétaire, 27/10).
+"""Step 17.8: does the doctor's Jarvis really know everything? (owner's request, 27/10).
 
-Trous trouvés et comblés : (1) la TRANSCRIPTION d'une consultation (ce qui a été dit mot pour mot) et les notes d'une
-consultation manuelle n'étaient jamais lisibles → outil `lire_consultation` (une consultation en entier, lecture
-seule, isolée, journalisée, longueur bornée ; un brouillon est signalé comme non validé) ; (2) les recommandations de
-l'ordonnance manquaient aux résumés → ajoutées ; (3) les SMS envoyés au patient étaient invisibles → dans le résumé
-du patient (jamais les rappels automatiques, que le médecin ne voit pas non plus).
+Gaps found and filled: (1) the TRANSCRIPT of a consultation (what was said word for word) and the notes of a manual
+consultation could never be read → tool `lire_consultation` (a whole consultation, read-only, isolated, logged, bounded
+length; a draft is flagged as not validated); (2) the prescription's recommendations were missing from the summaries → added;
+(3) the text messages sent to the patient were invisible → in the patient's summary (never the automatic reminders, which the
+doctor does not see either).
 
-Volontairement fermés (inchangé) : les archives (Zikaron, étape 12.13) et le contenu des documents « à relire »
-(pas encore vérifiés par le médecin)."""
+Closed on purpose (unchanged): the archives (Zikaron, step 12.13) and the content of documents "to review" (not yet
+checked by the doctor)."""
 
 from app import llm
 from app.database import SessionLocal
@@ -64,7 +64,7 @@ def test_another_doctors_or_archived_consultation_is_refused(client, auth, patie
     jarvis_appelle(claude, "lire_consultation", consultation_id=cid)
     chat(client, auth, "Lis la consultation")
     r = resultat_outil(claude)
-    assert r["is_error"] and TRANSCRIPTION not in r["content"]  # archivée : aux archives (Zikaron), pas à Jarvis
+    assert r["is_error"] and TRANSCRIPTION not in r["content"]  # archived: in the archives (Zikaron), not for Jarvis
 
 
 def test_a_very_long_transcription_is_cut_and_says_so(client, auth, patient, fake_llm, claude, monkeypatch):
@@ -104,7 +104,7 @@ def test_summary_lists_the_sms_sent_to_the_patient_but_not_the_automatic_reminde
 
 
 def test_reading_tool_is_read_only_and_described_for_the_ai():
-    assert "lire_consultation" in llm.OUTILS_LECTURE  # utilisable même après avoir lu des e-mails (16.5f)
+    assert "lire_consultation" in llm.OUTILS_LECTURE  # usable even after reading e-mails (16.5f)
     outil = next(o for o in llm.JARVIS_TOOLS if o["name"] == "lire_consultation")
     assert "mot pour mot" in outil["description"] and "brouillon" in outil["description"].lower()
     assert "lire_consultation" in llm.JARVIS_REGLES

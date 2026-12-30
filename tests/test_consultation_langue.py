@@ -1,6 +1,6 @@
-"""Étape 11.9 : consultation dans n'importe quelle langue. Le compte-rendu est rédigé dans la langue du MÉDECIN ; la
-langue parlée est conservée et affichée ; les citations restent dans la langue d'origine et prouvent ce qui a été dit
-(y compris un médicament nommé dans une autre langue) ; les alertes du brouillon sont dans la langue du médecin."""
+"""Step 11.9: consultation in any language. The report is written in the DOCTOR's language; the spoken language is kept
+and shown; the quotes stay in the original language and prove what was said (including a drug named in another
+language); the draft warnings are in the doctor's language."""
 
 import json
 from pathlib import Path
@@ -42,14 +42,14 @@ def extraction(medicaments=("Amoxicillin",), extraits=None, diagnostic="Non spé
 def test_report_is_written_in_the_doctor_language(code, nom):
     consignes = llm.build_system_prompt(None, code)
     assert f"Write every free-text field in {nom}" in consignes
-    assert f'write "{t("pdf.non_specifie", code)}"' in consignes  # « Non spécifié » dans sa langue
+    assert f'write "{t("pdf.non_specifie", code)}"' in consignes  # "Not specified" in their language
     assert "langue_transcription" in consignes and "any language" in consignes
 
 
 def test_global_output_language_setting_is_gone():
     from app.config import Settings
 
-    assert "output_language" not in Settings.model_fields  # remplacé par la langue de chaque médecin
+    assert "output_language" not in Settings.model_fields  # replaced by each doctor's language
 
 
 def test_spoken_language_is_required_from_the_ai_but_tolerated_if_missing():
@@ -61,11 +61,11 @@ def test_spoken_language_is_required_from_the_ai_but_tolerated_if_missing():
     assert llm._parse(json.dumps(invalide), TRANSCRIPTION_HE).langue_source is None
 
 
-# ---------- Contrôles du brouillon ----------
+# ---------- Draft checks ----------
 
 def test_medicine_named_in_another_language_is_proved_by_its_quotation():
-    """« Amoxicillin » dans un compte-rendu en français, « אמוקסיצילין » dans la transcription : la citation, copiée
-    mot pour mot, prouve qu'il a été prescrit. Avant 11.9 : « ALERTE IA : invention probable »."""
+    """"Amoxicillin" in a report in French, "אמוקסיצילין" in the transcript: the quote, copied word for word, proves it
+    was prescribed. Before 11.9: "AI WARNING: probable invention"."""
     assert llm.check_grounding(extraction()) == []
 
 
@@ -82,7 +82,7 @@ def test_quotation_must_really_be_in_the_transcription():
 
 @pytest.mark.parametrize("code", ["he", "ar", "ru", "es", "en"])
 def test_unspecified_diagnosis_is_recognised_in_every_language(code):
-    """Sans cela, un compte-rendu en hébreu sans diagnostic déclenchait « Diagnostic présumé sans citation »."""
+    """Without this, a report in Hebrew without a diagnosis triggered "Presumed diagnosis without a quote"."""
     assert llm.check_grounding(extraction(diagnostic=t("pdf.non_specifie", code))) == []
 
 
@@ -125,7 +125,7 @@ def test_drug_safety_alert_is_written_in_the_doctor_language(claude, monkeypatch
 
 @pytest.mark.usefixtures("russophone")
 def test_audio_worker_works_in_the_doctor_language(client, auth, patient, monkeypatch):
-    """Tâche de fond (audio) : la langue du médecin arrive jusqu'à l'IA, et une erreur s'affiche dans sa langue."""
+    """Background task (audio): the doctor's language reaches the AI, and an error is shown in their language."""
     recu = []
 
     def panne(path, prefs=None, langue="fr", dossier=None):

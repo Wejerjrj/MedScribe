@@ -1,9 +1,9 @@
-"""Étape 12.11 : consentement d'un cabinet israélien en hébreu.
+"""Step 12.11: consent of an Israeli practice in Hebrew.
 
-Un texte juridique PROVISOIRE (`consentement.TEXTE`, le seul depuis 13.5c : le texte français est retiré) : la
-phrase lue par le patient à l'écran, le PDF de consentement et le PDF « sans enregistrement » sont en hébreu, quelle
-que soit la langue de l'interface du médecin. Une seule source : le serveur donne la phrase à l'écran
-(`/api/config`), `app.js` n'en garde pas de copie."""
+A PROVISIONAL legal text (`consentement.TEXTE`, the only one since 13.5c: the French text was removed): the sentence read
+by the patient on screen, the consent PDF and the "without recording" PDF are in Hebrew, whatever the language of the
+doctor's interface. A single source: the server gives the sentence to the screen (`/api/config`), `app.js` keeps no copy
+of it."""
 
 import re
 import unicodedata
@@ -19,8 +19,8 @@ from tests.interface import source_js
 from tests.test_pays import PROFIL_IL, connecter, inscrire
 
 SOURCE = source_js()
-INSTANT = datetime(2026, 10, 14, 13, 32, tzinfo=UTC)  # 16 h 32 à Jérusalem
-# Phrase française d'avant 12.11, recopiée ici : elle ne doit pas changer d'un mot (texte déjà présenté aux patients).
+INSTANT = datetime(2026, 10, 14, 13, 32, tzinfo=UTC)  # 16:32 in Jerusalem
+# French sentence from before 12.11, copied here: it must not change by a single word (text already shown to patients).
 PHRASE_FR = ("Je consens à ce que le Dr {medecin} enregistre cette consultation et à ce qu'un outil d'intelligence "
              "artificielle la transcrive et la résume pour mon dossier médical. L'audio est effacé après la "
              "transcription ; le texte reste protégé par le secret médical.")
@@ -37,7 +37,7 @@ def horloge(monkeypatch):
 
 @pytest.fixture
 def ecrits(monkeypatch) -> list:
-    """(texte reçu sans marques de sens, paragraphe produit) pour chaque paragraphe des PDF."""
+    """(text received without direction marks, paragraph produced) for each paragraph of the PDFs."""
     vus = []
     original = pdf._p
     monkeypatch.setattr(pdf, "_p", lambda text, style: vus.append((pdf._sans_marques(text), original(text, style)))
@@ -47,7 +47,7 @@ def ecrits(monkeypatch) -> list:
 
 @pytest.fixture
 def cabinet_israelien(client):
-    """Médecin francophone installé en Israël : l'interface est en français, le patient lit l'hébreu."""
+    """French-speaking doctor settled in Israel: the interface is in French, the patient reads Hebrew."""
     assert inscrire(client, **PROFIL_IL, langue="fr").status_code == 201
     auth = connecter(client)
     r = client.post("/api/patients", json={"nom": "Cohen", "prenom": "Dana", "telephone": "054-412-3456",
@@ -59,29 +59,29 @@ def cabinet_israelien(client):
 # ---------- Les textes ----------
 
 def test_only_the_israeli_legal_text_remains():
-    """13.5c : le texte français (loi française) est retiré ; un seul texte, en hébreu, pour tous les comptes."""
+    """13.5c: the French text (French law) is removed; a single text, in Hebrew, for all accounts."""
     il = consentement.TEXTE
     assert not hasattr(consentement, "TEXTES") and il.langue == "he" and "provisoire" in il.version
     assert PHRASE_FR[:20] not in Path(consentement.__file__).read_text(encoding="utf-8")
     assert set(il.pdf) >= {"titre", "recueil", "nom_ecrit"}
-    assert not {"sans_titre", "refus", "technique"} & set(il.pdf)  # PDF « sans enregistrement » retiré en 17.4
+    assert not {"sans_titre", "refus", "technique"} & set(il.pdf)  # "without recording" PDF removed in 17.4
 
 
 def test_hebrew_text_says_the_same_true_things():
-    """Ce que le texte affirme doit rester vrai dans le code : IA, audio effacé après la transcription, texte
-    protégé ; refus sans conséquence ; et rien d'inventé (pas de durée chiffrée, que l'avocat fixera)."""
+    """What the text states must stay true in the code: AI, audio erased after transcription, protected text; refusal
+    without consequence; and nothing invented (no figure for a duration, which the lawyer will set)."""
     il = consentement.TEXTE
     assert "{medecin}" in il.phrase and hebreu(il.phrase)
     assert "בינה מלאכותית" in il.phrase and "נמחקת" in il.phrase and "סודיות" in il.phrase
-    assert "מסכים/ה" in il.phrase  # formulaire épicène : le patient peut être un homme ou une femme
-    assert len(il.details) == 5  # pourquoi, quelles données, qui y a accès, combien de temps, vos droits
+    assert "מסכים/ה" in il.phrase  # gender-neutral form: the patient can be a man or a woman
+    assert len(il.details) == 5  # why, which data, who has access to it, for how long, your rights
     tout = il.phrase + " ".join(titre + texte for titre, texte in il.details) + " ".join(il.pdf.values())
     assert all(hebreu(titre) and hebreu(texte) for titre, texte in il.details)
     assert "לסרב" in tout and "העתק" in tout  # droit de refuser, droit d'obtenir une copie
-    assert not re.search(r"\d", tout.replace("{version}", ""))  # aucun chiffre inventé (durée de conservation...)
+    assert not re.search(r"\d", tout.replace("{version}", ""))  # no invented figure (retention period...)
 
 
-# ---------- À l'écran : une seule source ----------
+# ---------- On screen: a single source ----------
 
 def test_config_gives_the_hebrew_sentence(client):
     phrase = client.get("/api/config").json()["consentement"]
@@ -89,8 +89,8 @@ def test_config_gives_the_hebrew_sentence(client):
 
 
 def test_screen_keeps_no_copy_of_the_legal_text():
-    """Avant 12.11, la phrase était écrite deux fois (app.js et serveur, tenues égales par un test) : désormais
-    l'écran l'affiche depuis `/api/config`, dans le sens de sa langue, avec le nom du médecin isolé."""
+    """Before 12.11, the sentence was written twice (app.js and the server, kept equal by a test): now the screen shows it
+    from `/api/config`, in its language's direction, with the doctor's name isolated."""
     assert "Je consens" not in SOURCE and "PHRASE_CONSENTEMENT" not in SOURCE
     debut = SOURCE.index("function phraseConsentement(")
     corps = SOURCE[debut:SOURCE.index("\n}\n", debut)]
@@ -109,19 +109,19 @@ def test_israeli_consent_pdf_is_in_hebrew(client, cabinet_israelien, ecrits):
     textes = [texte for texte, _ in ecrits]
     tout = "\n".join(textes)
     assert il.pdf["titre"] in textes and il.phrase.format(medecin="Test Docteur") in textes
-    assert "ד״ר Test Docteur" in textes  # en-tête du cabinet en hébreu
+    assert "ד״ר Test Docteur" in textes  # practice header in Hebrew
     assert all(f"{titre}: {texte}" in textes for titre, texte in il.details)
     assert '"Dana Cohen"' in tout and "14/10/2026" in tout and "16:32" in tout and "Asia/Jerusalem" in tout
     assert il.version in tout
     assert "Je consens" not in tout and "Recueil du consentement" not in tout and "Patient :" not in tout
     titre = next(p for texte, p in ecrits if texte == il.pdf["titre"])
-    assert titre.style.alignment == TA_RIGHT  # de droite à gauche
+    assert titre.style.alignment == TA_RIGHT  # right to left
     assert client.get(f"/api/fichiers/{r.json()['id']}", headers=auth).content.startswith(b"%PDF")
 
 
 def test_a_french_speaking_doctor_gets_the_hebrew_consent_too(client, ecrits):
-    """13.5c : médecin francophone (ancien cabinet parisien passé en Israël en 13.5d, ou nouveau compte en français) :
-    le patient lit l'hébreu."""
+    """13.5c: French-speaking doctor (old Paris practice moved to Israel in 13.5d, or new account in French): the patient
+    reads Hebrew."""
     assert inscrire(client, **PROFIL_IL, langue="fr").status_code == 201
     auth = connecter(client)
     pid = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=auth).json()["id"]

@@ -1,6 +1,6 @@
-"""Étape 14.3e2 : la double authentification est OBLIGATOIRE pour un vrai compte (données de santé, niveau « élevé » des
-règlements de 2017). Tant qu'elle n'est pas activée, le compte ne peut RIEN ouvrir sauf s'y mettre (et se déconnecter) ;
-la démo et les tests (réglage éteint dans conftest) sont exemptés. Choix du 25/10/2026 (recommandé, voir ROADMAP)."""
+"""Step 14.3e2: two-factor authentication is MANDATORY for a real account (health data, "high" level of the 2017
+regulations). As long as it is not on, the account can open NOTHING except setting it up (and logging out); the demo
+and the tests (setting off in conftest) are exempt. Choice of 25/10/2026 (recommended, see ROADMAP)."""
 
 import time
 
@@ -58,7 +58,7 @@ def test_disabling_2fa_closes_the_account_again(client, obligatoire):
     codes = r["recovery_codes"]
     d = client.post("/api/auth/2fa/disable", json={"password": "motdepasse-solide", "code": codes[0]}, headers=nouveau)
     assert d.status_code == 204
-    # Le jeton est révoqué par la désactivation ou, sinon, le compte est refermé : dans les deux cas, rien ne s'ouvre.
+    # The token is revoked by the deactivation or, otherwise, the account is closed again: in both cases, nothing opens.
     auth2 = {"Authorization": "Bearer " + client.post(
         "/api/auth/login", data={"username": "doc@example.com", "password": "motdepasse-solide"}).json()["access_token"]}
     assert client.get("/api/patients", headers=auth2).status_code == 403

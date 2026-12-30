@@ -1,8 +1,8 @@
-"""Étape 19.3 (amélioration n° 9 de l'essai complet 18.3) : l'envoi d'un document au patient s'explique AVANT le clic.
+"""Step 19.3 (improvement no. 9 of the full trial 18.3): sending a document to the patient explains itself BEFORE the click.
 
-Avant, le bouton « Envoyer au patient » était toujours actif et la raison d'un refus n'apparaissait qu'après le clic.
-Maintenant l'écran demande d'abord si l'envoi est possible : sinon le bouton est grisé et la raison est écrite
-(pas d'adresse, pas d'accord du patient, pas de ת״ז, pas de boîte MedScribe). Une seule règle, partagée avec l'envoi."""
+Before, the "Send to the patient" button was always active and the reason for a refusal only appeared after the click. Now
+the screen first asks whether sending is possible: otherwise the button is greyed out and the reason is written (no
+address, no patient consent, no ת״ז, no MedScribe mailbox). A single rule, shared with the sending."""
 
 from app.i18n import t
 from tests.interface import source_js
@@ -33,7 +33,7 @@ def test_each_reason_is_given_before_the_click_and_matches_the_real_refusal(clie
         cid = consultation(client, auth, p["id"])
         assert possible(client, auth, cid) == _refus(code), code
         r = envoyer(client, auth, cid)
-        assert r.status_code == 409 and r.json()["code"] == code, i  # la même règle que l'envoi
+        assert r.status_code == 409 and r.json()["code"] == code, i  # the same rule as the sending
 
 
 def test_a_doctor_without_a_medscribe_address_is_told(client, auth, fake_llm):

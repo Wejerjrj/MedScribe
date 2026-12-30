@@ -1,9 +1,9 @@
-"""Étape 13.8c : la liste israélienne se met à jour toute seule chaque semaine (D3 : « à jour »).
+"""Step 13.8c: the Israeli list updates itself every week (D3: "up to date").
 
-Le worker télécharge le registre (Celery beat, dimanche 4 h en Israël), le contrôle comme `python -m
-app.data.maj_israel` (une liste refusée ne remplace jamais la bonne) et l'écrit dans un dossier partagé avec l'API
-(`MEDICAMENTS_MAJ_DIR`, volume Docker). L'API prend la plus récente des deux listes (livrée ou mise à jour, d'après la
-date écrite dans l'en-tête) et la relit d'elle-même, sans redémarrage."""
+The worker downloads the registry (Celery beat, Sunday 4 am in Israel), checks it like `python -m app.data.maj_israel` (a
+refused list never replaces the good one) and writes it to a folder shared with the API (`MEDICAMENTS_MAJ_DIR`, Docker
+volume). The API takes the more recent of the two lists (shipped or updated, according to the date written in the header)
+and reloads it by itself, without a restart."""
 
 from pathlib import Path
 
@@ -30,7 +30,7 @@ def faux_telechargement(actifs: bytes, tous: bytes):
     return lambda demande=maj_israel.DEMANDE: tous if demande.get("includeCanceled") else actifs
 
 
-# ---------- Le téléchargement contrôlé, écrit dans le dossier partagé ----------
+# ---------- The checked download, written to the shared folder ----------
 
 def test_update_writes_the_three_lists_in_the_shared_folder(tmp_path, petit_registre):
     livree = maj_israel.CIBLE.read_bytes()
@@ -39,7 +39,7 @@ def test_update_writes_the_three_lists_in_the_shared_folder(tmp_path, petit_regi
                                                    maj_israel.CIBLE_RETIRES.name}
     assert "ZORGLUMAB 10 MG\tZORGLUMAB" in (tmp_path / maj_israel.CIBLE.name).read_text(encoding="utf-8")
     assert "OLDZORG\tZORGLUMAB" in (tmp_path / maj_israel.CIBLE_RETIRES.name).read_text(encoding="utf-8")
-    assert maj_israel.CIBLE.read_bytes() == livree  # la liste livrée avec l'application n'est jamais touchée
+    assert maj_israel.CIBLE.read_bytes() == livree  # the list shipped with the application is never touched
 
 
 @pytest.mark.parametrize("panne", ["page HTML", "réseau"])
@@ -56,7 +56,7 @@ def test_refused_or_failed_download_keeps_the_previous_lists(tmp_path, petit_reg
     assert (tmp_path / maj_israel.CIBLE.name).read_bytes() == avant
 
 
-# ---------- L'API prend la liste la plus récente et la relit d'elle-même ----------
+# ---------- The API takes the most recent list and reloads it by itself ----------
 
 def _liste(dossier: Path, jour: str, *noms: str) -> None:
     (dossier / "medicaments_il.txt").write_text(
@@ -66,12 +66,12 @@ def _liste(dossier: Path, jour: str, *noms: str) -> None:
 
 def test_the_most_recent_list_is_chosen(tmp_path):
     livree = Path(medicaments.DOSSIER_DATA) / "medicaments_il.txt"
-    assert medicaments.plus_recente("medicaments_il.txt", str(tmp_path)) == str(livree)  # rien de mis à jour
+    assert medicaments.plus_recente("medicaments_il.txt", str(tmp_path)) == str(livree)  # nothing updated
     _liste(tmp_path, "01/01/2020", "ACAMOL")
     assert medicaments.plus_recente("medicaments_il.txt", str(tmp_path)) == str(livree)  # plus ancienne
     _liste(tmp_path, "31/12/2999", "ACAMOL")
     assert medicaments.plus_recente("medicaments_il.txt", str(tmp_path)) == str(tmp_path / "medicaments_il.txt")
-    assert medicaments.plus_recente("medicaments_il.txt", None) == str(livree)  # pas de dossier réglé
+    assert medicaments.plus_recente("medicaments_il.txt", None) == str(livree)  # no folder set
 
 
 @pytest.fixture
@@ -79,7 +79,7 @@ def dossier_maj(tmp_path, monkeypatch):
     monkeypatch.setattr(medicaments, "dossier_maj", lambda: str(tmp_path))
     yield tmp_path
     monkeypatch.undo()
-    medicaments.rafraichir(force=True)  # les autres tests retrouvent la liste livrée
+    medicaments.rafraichir(force=True)  # the other tests get the shipped list back
     assert not est_medicament_valide("Zorglumab")
 
 
@@ -88,13 +88,13 @@ def test_new_list_is_read_without_restarting(dossier_maj, petit_registre):
     assert maj_israel.mettre_a_jour(dossier_maj, faux_telechargement(*petit_registre))
     medicaments.rafraichir(force=True)
     assert est_medicament_valide("Zorglumab 10 mg") and est_medicament_valide("זורגלומב")
-    assert marque_etrangere("Oldzorg").molecules == ["Zorglumab"]  # marques retirées relues aussi
+    assert marque_etrangere("Oldzorg").molecules == ["Zorglumab"]  # withdrawn brands reloaded too
 
 
 def test_the_list_is_rechecked_by_itself_after_a_while(dossier_maj, petit_registre, monkeypatch):
     medicaments.rafraichir(force=True)
     assert maj_israel.mettre_a_jour(dossier_maj, faux_telechargement(*petit_registre))
-    assert not est_medicament_valide("Zorglumab")  # vérifiée il y a moins de REVERIFIER_S secondes
+    assert not est_medicament_valide("Zorglumab")  # checked less than REVERIFIER_S seconds ago
     monkeypatch.setattr(medicaments, "_prochaine_verification", 0.0)
     assert est_medicament_valide("Zorglumab")
 
@@ -113,7 +113,7 @@ def test_worker_task_never_raises(monkeypatch, tmp_path):
     monkeypatch.setattr(maj_israel, "mettre_a_jour", lambda dossier, *a: vus.append(dossier) or False)
     assert worker.maj_registre_israel_celery() is False and vus == [Path(tmp_path)]
     monkeypatch.setattr(worker.get_settings(), "medicaments_maj_dir", None)
-    assert worker.maj_registre_israel_celery() is False  # aucun dossier réglé : rien à faire
+    assert worker.maj_registre_israel_celery() is False  # no folder set: nothing to do
 
 
 def test_docker_shares_the_updated_lists_between_worker_and_api():

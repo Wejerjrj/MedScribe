@@ -1,8 +1,8 @@
-"""Étape 19.1b : « Renouvelle l'ordonnance de Dupont » à Jarvis.
+"""Step 19.1b: "Renew Dupont's prescription" to Jarvis.
 
-Même règle que le bouton (19.1) : un brouillon sans enregistrement reprend les médicaments d'une consultation validée
-(la dernière qui en a, si consultation_id vaut 0), à relire et valider par le médecin ; Jarvis l'ouvre à l'écran. Il ne
-valide jamais lui-même, et ne touche qu'aux patients du médecin connecté."""
+Same rule as the button (19.1): a draft without a recording takes the drugs of a validated consultation (the last one that
+has some, if consultation_id is 0), to be reviewed and validated by the doctor; Jarvis opens it on screen. It never
+validates itself, and only touches the logged-in doctor's patients."""
 
 from app.database import SessionLocal
 from app.i18n import t

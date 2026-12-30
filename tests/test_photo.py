@@ -1,7 +1,7 @@
-"""Étape 8.3 : photo du médecin (pastille du compte en haut à droite, page « Mon compte »).
+"""Step 8.3: the doctor's photo (account badge at the top right, "My account" page).
 
-Le serveur ne garde jamais le fichier envoyé : il le recadre (carré 256 px) et le ré-encode en JPEG, ce qui retire
-les métadonnées (position GPS de l'appareil photo...) et neutralise un fichier piégé.
+The server never keeps the uploaded file: it crops it (256 px square) and re-encodes it as JPEG, which removes the metadata
+(the camera's GPS position...) and neutralises a booby-trapped file.
 """
 
 import base64
@@ -59,9 +59,9 @@ def test_other_files_are_refused(client, auth, contenu):
 
 @pytest.mark.parametrize("fmt", ["TIFF", "GIF", "PPM", "BMP"])
 def test_other_image_formats_are_never_parsed(client, auth, monkeypatch, fmt):
-    """14.3a : Pillow 12.3 avait 8 failles (TIFF, GIF, PPM, EPS...). Seuls les lecteurs JPEG, PNG et WEBP sont
-    essayés sur un fichier envoyé (photo, signature photographiée) : les autres ne lisent jamais un octet (défense en
-    profondeur, en plus de la mise à jour de Pillow ; la route refuse déjà ces fichiers, 415)."""
+    """14.3a: Pillow 12.3 had 8 vulnerabilities (TIFF, GIF, PPM, EPS...). Only the JPEG, PNG and WEBP readers are tried on
+    an uploaded file (photo, photographed signature): the others never read a byte (defence in depth, on top of the
+    Pillow update; the route already refuses those files, 415)."""
     from app import photos
 
     vus = []
@@ -75,8 +75,8 @@ def test_other_image_formats_are_never_parsed(client, auth, monkeypatch, fmt):
 
 
 def test_pillow_has_no_known_vulnerability():
-    """14.3a : version de Pillow sans faille connue le 21/10/2026 (pip-audit : 8 failles en 12.3.0, corrigées en
-    13.0.0). À revérifier à chaque mise à jour (`python -m pip_audit -r requirements.txt`)."""
+    """14.3a: Pillow version with no known vulnerability on 21/10/2026 (pip-audit: 8 vulnerabilities in 12.3.0, fixed in
+    13.0.0). To be checked again at each update (`python -m pip_audit -r requirements.txt`)."""
     import PIL
 
     assert tuple(int(x) for x in PIL.__version__.split(".")[:2]) >= (13, 0)
@@ -87,7 +87,7 @@ def test_oversized_file_is_refused(client, auth):
 
 
 def test_image_bomb_is_refused(client, auth):
-    """Petit fichier, dimensions gigantesques : décodée, l'image saturerait la mémoire du serveur."""
+    """Small file, gigantic dimensions: once decoded, the image would fill the server's memory."""
     bombe = image("PNG", (10000, 10000), mode="1")
     assert len(bombe) < 5 * 1024 * 1024
     assert envoyer(client, auth, bombe).status_code == 415

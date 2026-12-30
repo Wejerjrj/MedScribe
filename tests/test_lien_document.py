@@ -1,9 +1,9 @@
-"""Étape 16.5e3 : le PDF d'une consultation validée remis au patient par un LIEN SÉCURISÉ (choix du propriétaire, 25/10).
+"""Step 16.5e3: the PDF of a validated consultation handed to the patient through a SECURE LINK (owner's choice, 25/10).
 
-Le PDF n'est jamais joint à l'e-mail : l'e-mail (sans aucune information médicale) porte un lien unique ; la page publique
-demande le ת״ז du patient ; 5 essais faux et le lien est bloqué ; valable 14 jours ; révocable par le médecin ; chaque
-ouverture et chaque échec au journal. Le jeton n'est gardé qu'haché (une copie de la base ne permet pas d'ouvrir les
-liens) et n'apparaît jamais dans les journaux du serveur."""
+The PDF is never attached to the e-mail: the e-mail (with no medical information at all) carries a unique link; the public
+page asks for the patient's ת״ז; 5 wrong tries and the link is blocked; valid 14 days; can be revoked by the doctor; each
+opening and each failure in the log. The token is only kept hashed (a copy of the database cannot open the links) and
+never appears in the server's logs."""
 
 import logging
 import re
@@ -52,7 +52,7 @@ def dernier_courriel() -> Courriel:
         return db.scalars(select(Courriel).where(Courriel.sens == "envoye").order_by(Courriel.id.desc())).first()
 
 
-PARTIS: list[str] = []  # textes réellement remis au fournisseur (celui gardé dans « Envoyés » masque le lien)
+PARTIS: list[str] = []  # texts really handed to the provider (the one kept in "Sent" masks the link)
 
 
 @pytest.fixture(autouse=True)
@@ -89,7 +89,7 @@ def actions() -> list[str]:
         return [a.action for a in db.scalars(select(AuditLog).where(AuditLog.entity == "lien").order_by(AuditLog.id))]
 
 
-# ---------- Envoi par le médecin ----------
+# ---------- Sending by the doctor ----------
 
 def test_the_email_carries_a_link_and_no_medical_information(client, auth, boite, fake_llm):
     p = creer_patient(client, auth)
@@ -112,7 +112,7 @@ def test_the_token_is_only_kept_hashed(client, auth, lien):
     with engine.connect() as conn:
         lignes = conn.execute(text("SELECT * FROM liens_documents")).all()
     assert lien not in repr(lignes)
-    garde = dernier_courriel().texte  # l'historique de « Envoyés » montre le lien masqué
+    garde = dernier_courriel().texte  # the "Sent" history shows the masked link
     assert lien not in garde and "/document/•••" in garde
 
 
@@ -183,7 +183,7 @@ def test_five_wrong_ids_block_the_link(client, lien):
         assert r.status_code == 403 and r.json()["essais_restants"] == restants
     r = ouvrir(client, lien, "000000018")
     assert r.status_code == 410 and r.json()["etat"] == "bloque"
-    assert ouvrir(client, lien).status_code == 410  # même le bon numéro : le lien est mort
+    assert ouvrir(client, lien).status_code == 410  # even the right number: the link is dead
     assert client.get(f"/api/public/document/{lien}").json()["etat"] == "bloque"
     assert actions().count("lien_echec") == 5 and actions()[-1] == "lien_bloque"
 
@@ -245,8 +245,7 @@ def test_the_token_never_reaches_the_server_logs(client, lien, caplog):
         client.get(f"/document/{lien}")
         client.get(f"/api/public/document/{lien}")
         ouvrir(client, lien)
-    # Journaux du serveur seulement : « httpx » est le client des tests (il écrit l'adresse qu'il appelle), absent en
-    # production.
+    # Server logs only: "httpx" is the tests' client (it writes the address it calls), absent in production.
     journal = " ".join(r.getMessage() for r in caplog.records if not r.name.startswith("httpx"))
     assert "/api/public/document/" in journal and lien not in journal
 

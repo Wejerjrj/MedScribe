@@ -1,8 +1,9 @@
-"""Étape 17.9a : l'accès du patient à son espace (app/espace_patient.py, routers/espace_patient.py).
+"""Step 17.9a: the patient's access to their space (app/espace_patient.py, routers/espace_patient.py).
 
-Le médecin invite (SMS ou e-mail, accord déjà coché) ; le patient ouvre son adresse `/patient/<lien>` (lien au hasard, un
-par médecin, qui n'ouvre rien tout seul), reçoit un code par SMS ou e-mail et se connecte avec SON ת״ז + ce code. Session
-courte, séparée de celle du médecin (autre clé, autre sorte de jeton), révoquée par le médecin. Éteint par défaut."""
+The doctor invites (text message or e-mail, consent already ticked); the patient opens their `/patient/<lien>` address
+(random link, one per doctor, which opens nothing on its own), receives a code by text message or e-mail and logs in with
+THEIR ת״ז + this code. Short session, separate from the doctor's (another key, another kind of token), revoked by the
+doctor. Off by default."""
 
 import re
 from datetime import UTC, datetime, timedelta
@@ -31,7 +32,7 @@ from tests.espace import (
 )
 from tests.test_courriels import choisir
 
-pytestmark = pytest.mark.usefixtures("facteurs")  # espace allumé, SMS et e-mails retenus (tests/espace.py)
+pytestmark = pytest.mark.usefixtures("facteurs")  # space on, text messages and e-mails captured (tests/espace.py)
 
 
 def acces() -> AccesPatient:
@@ -44,7 +45,7 @@ def actions() -> list[str]:
         return [a.action for a in db.scalars(select(AuditLog).where(AuditLog.entity == "acces_patient").order_by(AuditLog.id))]
 
 
-# ---------- Éteint par défaut ----------
+# ---------- Off by default ----------
 
 def test_the_patient_space_is_off_by_default(client, auth, monkeypatch):
     monkeypatch.setattr(get_settings(), "espace_patient", False)
@@ -63,7 +64,7 @@ def test_the_demo_turns_it_on(client, auth, monkeypatch):
     assert inviter(client, auth, p["id"]).status_code == 201
 
 
-# ---------- Invitation par le médecin ----------
+# ---------- Invitation by the doctor ----------
 
 def test_invitation_by_sms_carries_a_link_and_nothing_medical(client, auth):
     p = creer_patient(client, auth)
@@ -140,7 +141,7 @@ def test_the_public_state_shows_the_doctor_and_masked_channels_only(client, invi
     assert e["canaux"] == [{"canal": "sms", "masque": "•••• 4321"}, {"canal": "email", "masque": "j•••@example.com"}]
     texte = r.text.lower()
     assert "dupont" not in texte and "jean" not in texte and TZ not in texte and "0507654321" not in texte
-    assert client.get(f"/patient/{lien}").status_code == 200  # la page, la même pour tous les liens
+    assert client.get(f"/patient/{lien}").status_code == 200  # the page, the same for every link
 
 
 @pytest.mark.parametrize("lien", ["a" * 16, "court", "x" * 40, "..%2f..%2fmoi"])
@@ -242,7 +243,7 @@ def test_five_wrong_tries_kill_the_code(client, invite):
     faux = "000000" if juste != "000000" else "111111"
     for _ in range(5):
         assert connexion(client, lien, faux).status_code == 403
-    r = connexion(client, lien, juste)  # même le bon code ne marche plus
+    r = connexion(client, lien, juste)  # even the right code no longer works
     assert r.status_code == 403 and r.json()["code"] == "serveur.espace_code_perdu"
     demander_code(client, lien)  # il en faut un nouveau
     assert connexion(client, lien, code_envoye()).status_code == 200
@@ -296,7 +297,7 @@ def test_too_many_failures_block_the_access_until_the_doctor_invites_again(clien
     assert demander_code(client, lien).status_code == 410 and etat(client, lien).json()["etat"] == "bloque"
     e = client.get(f"/api/patients/{pid}/espace", headers=auth).json()
     assert e["statut"] == "bloque"
-    assert inviter(client, auth, pid).json()["statut"] == "invite"  # le médecin rouvre
+    assert inviter(client, auth, pid).json()["statut"] == "invite"  # the doctor reopens
     assert demander_code(client, lien).status_code == 200
 
 
@@ -311,9 +312,9 @@ def test_the_sms_code_text_has_no_medical_information_and_names_the_validity(cli
 
 def test_the_session_token_opens_the_patient_routes_and_only_those(client, auth, session):
     assert client.get("/api/patient/moi", headers=entete(session)).status_code == 200
-    assert client.get("/api/patients", headers=entete(session)).status_code == 401  # pas un jeton de médecin
+    assert client.get("/api/patients", headers=entete(session)).status_code == 401  # not a doctor's token
     assert client.get("/api/auth/me", headers=entete(session)).status_code == 401
-    assert client.get("/api/patient/moi", headers=auth).status_code == 401  # le jeton d'un médecin n'ouvre pas le patient
+    assert client.get("/api/patient/moi", headers=auth).status_code == 401  # a doctor's token does not open the patient's side
     assert client.get("/api/patient/moi").status_code == 401
 
 

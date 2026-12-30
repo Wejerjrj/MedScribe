@@ -1,6 +1,6 @@
-"""Vrai son pour l'éval de l'écoute en direct (étape 13.1f1c) : voix de synthèse, enregistrement découpé comme dans le
-navigateur, passage par la vraie chaîne du serveur (`flux`), mesures de Whisper. Gratuit : Whisper est remplacé par
-un faux qui compte les passages de parole ; seuls l'encodage WebM et le décodage sont réels."""
+"""Real audio for the live listening eval (step 13.1f1c): synthetic voices, recording split as in the browser, passage
+through the server's real chain (`flux`), Whisper measurements. Free: Whisper is replaced by a fake one that counts
+speech passages; only the WebM encoding and the decoding are real."""
 
 import json
 import sys
@@ -28,12 +28,12 @@ from tests.test_ecoute_eval import MINI, compte_rendu_json, juge_json, point, po
     ("J'ai de la fièvre à 38.5.", ["fr"], [("fr", "J'ai de la fièvre à 38.5.")]),
 ])
 def test_a_line_is_cut_into_passages_of_one_language(texte, langues, attendu):
-    """Une réplique qui mêle deux langues est lue par deux voix ; mots latins (TSH) et chiffres : par la voix du passage."""
+    """A line that mixes two languages is read by two voices; Latin words (TSH) and digits: by the passage's voice."""
     assert son.passages(texte, langues) == attendu
 
 
 def test_every_scenario_has_voices_except_french_ones():
-    """Pas de voix française sur ce PC : les scénarios en français ne se jouent qu'avec un enregistrement (--audio)."""
+    """No French voice on this PC: the scenarios in French can only be played with a recording (--audio)."""
     for s in SCENARIOS:
         langues = {lg for r in s["repliques"] for lg, _ in son.passages(r[1], s["langues_parlees"])}
         if "fr" in langues:
@@ -48,7 +48,7 @@ def test_every_scenario_has_voices_except_french_ones():
 def test_ssml_escapes_the_text_and_gives_the_patient_another_voice():
     a = son.ssml("לחץ 120 < 140 & דופק", "he", M)
     assert "&lt;" in a and "&amp;" in a and "Microsoft Asaf" in a and 'xml:lang="he-IL"' in a
-    assert son.ssml("שלום", "he", P) != son.ssml("שלום", "he", M)  # une seule voix hébraïque : autre hauteur
+    assert son.ssml("שלום", "he", P) != son.ssml("שלום", "he", M)  # a single Hebrew voice: different pitch
 
 
 # ---------- L'enregistrement ----------
@@ -65,7 +65,7 @@ def test_recording_puts_pauses_and_exam_silences_between_lines():
 
 
 def test_a_real_cut_stops_the_recorder_and_its_silence_is_never_recorded():
-    """Coupure : le 1er enregistreur s'arrête, un nouveau reprend (nouvel en-tête WebM) ; le temps coupé n'existe pas."""
+    """Cut: the 1st recorder stops, a new one takes over (new WebM header); the cut time does not exist."""
     r = MINI["repliques"]
     coupe = {**MINI, "coupure": r[1][1][-12:], "repliques": [r[0], (*r[1], 120), *r[2:]]}
     e = son.assembler(coupe, sons_de([1, 2, 3, 4, 5]), pause_s=1)
@@ -90,19 +90,19 @@ def test_webm_is_opus_at_32_kbits_cut_into_30_s_packets_in_the_middle_of_a_clust
     morceaux = son.paquets(octets, ecritures, 30)
     assert len(morceaux) == 3 and b"".join(morceaux) == octets
     assert morceaux[0].startswith(flux.EBML) and flux.en_tete(morceaux[0]) is not None
-    assert flux.en_tete(morceaux[1]) is None  # seul le 1er paquet porte l'en-tête, comme dans le navigateur
+    assert flux.en_tete(morceaux[1]) is None  # only the 1st chunk carries the header, as in the browser
     coupes = [len(morceaux[0]), len(morceaux[0]) + len(morceaux[1])]
-    assert not set(coupes) & set(flux.debuts_de_cluster(octets))  # coupé au milieu d'un Cluster : le cas difficile
+    assert not set(coupes) & set(flux.debuts_de_cluster(octets))  # cut in the middle of a Cluster: the hard case
     assert len(flux._decoder(octets)) / flux.TAUX == pytest.approx(75, abs=0.1)
-    # Débit mesuré sur un bruit (plus proche de la voix : un son pur reçoit plus de bits de l'Opus à débit variable).
+    # Bit rate measured on noise (closer to a voice: a pure tone gets more bits from variable bit rate Opus).
     bruit = np.random.default_rng(0).normal(0, 0.1, 75 * son.TAUX).astype(np.float32)
     assert 25_000 <= len(son.webm(bruit)[0]) * 8 / 75 <= 36_000
 
 
-# ---------- La vraie chaîne du serveur (Whisper remplacé) ----------
+# ---------- The server's real chain (Whisper replaced) ----------
 
 def paroles_par_energie(audio: np.ndarray) -> list[tuple[int, int]]:
-    """Passages où le son est fort (fenêtres de 10 ms), les trous de moins de 100 ms comblés."""
+    """Passages where the sound is loud (10 ms windows), gaps of less than 100 ms filled."""
     n = len(audio) // 160
     actif = np.sqrt((audio[: n * 160].reshape(n, 160) ** 2).mean(axis=1)) > 0.05
     passages, debut = [], None
@@ -119,7 +119,7 @@ def paroles_par_energie(audio: np.ndarray) -> list[tuple[int, int]]:
 
 @pytest.fixture
 def faux_whisper(monkeypatch):
-    """Un mot par passage de parole : on compte à la fin si un passage a été perdu ou transcrit deux fois."""
+    """One word per speech passage: we count at the end whether a passage was lost or transcribed twice."""
     monkeypatch.setattr(flux, "_paroles", paroles_par_energie)
     monkeypatch.setattr(llm.transcription, "transcrire_audio", lambda audio, langue=None, mots=False: llm.Transcription(
         " ".join("mot" for _ in paroles_par_energie(audio)), "fr", 1.0))
@@ -127,33 +127,33 @@ def faux_whisper(monkeypatch):
 
 
 def rafales(n: int) -> np.ndarray:
-    """n « mots » d'1 s séparés de 0,5 s de silence."""
+    """n "words" of 1 s separated by 0.5 s of silence."""
     return np.concatenate([np.concatenate([tonalite(1), np.zeros(son.TAUX // 2, np.float32)]) for _ in range(n)])
 
 
 def test_real_webm_through_the_server_chain_loses_and_doubles_nothing(faux_whisper):
     sons = [rafales(15) for _ in MINI["repliques"]]  # 5 × 22,5 s ≈ 2 min de « parole » : 4 paquets
-    e = son.assembler(MINI, sons, pause_s=0)  # sans pause : le dernier mot n'est transcrit que par « Terminer »
+    e = son.assembler(MINI, sons, pause_s=0)  # no pause: the last word is only transcribed by "Finish"
     ecoute = ev.ecouter(MINI, e)
     assert ecoute["transcription"].split() == ["mot"] * 75 and ecoute["alertes"] == [] and ecoute["termine"]
     tours = [ev.Tour(**t) for t in ecoute["tours"]]
     assert len(tours) == len(ecoute["secondes_whisper"]) == 4  # un tour par paquet de 30 s
     assert [t.seconde for t in tours] == [30, 60, 90, round(len(e.segments[0]) / son.TAUX)]
     assert tours[-1].longueur == len(ecoute["transcription"]) and not tours[-1].appel  # « Terminer »
-    assert tours[0].appel and not any(t.appel for t in tours[1:])  # puis 2 min 30 sans appel : c'est la fin
+    assert tours[0].appel and not any(t.appel for t in tours[1:])  # then 2 min 30 without a call: that is the end
     assert [t.dit for t in tours] == sorted(t.dit for t in tours) and tours[-1].dit == len(ev.transcription(MINI))
-    assert 0 < tours[0].dit < tours[-1].dit  # au 1er appel, seule la 1re réplique (22 s) est finie et transcrite
+    assert 0 < tours[0].dit < tours[-1].dit  # at the 1st call, only the 1st line (22 s) is finished and transcribed
 
 
 def test_mp4_like_iphone_safari_is_aac_in_one_second_fragments_cut_in_the_middle_of_a_fragment():
-    """18.7b : ce que fait Safari d'iPhone avec `MediaRecorder` en `audio/mp4` (un fragment par seconde)."""
+    """18.7b: what iPhone Safari does with `MediaRecorder` in `audio/mp4` (one fragment per second)."""
     octets, ecritures = son.mp4(tonalite(75))
     morceaux = son.paquets(octets, ecritures, 30)
     assert len(morceaux) == 3 and b"".join(morceaux) == octets
     assert octets[4:8] == b"ftyp" and flux.en_tete(morceaux[0]) is not None
     assert flux.en_tete(morceaux[1]) is None
     coupes = [len(morceaux[0]), len(morceaux[0]) + len(morceaux[1])]
-    assert not set(coupes) & set(flux.debuts_de_fragment(octets))  # coupé au milieu d'un fragment
+    assert not set(coupes) & set(flux.debuts_de_fragment(octets))  # cut in the middle of a fragment
     assert len(flux.debuts_de_fragment(octets)) == pytest.approx(75, abs=2)
     assert len(flux._decoder(octets)) / flux.TAUX == pytest.approx(75, abs=0.1)
 
@@ -164,7 +164,7 @@ def test_real_iphone_mp4_through_the_server_chain_loses_and_doubles_nothing(faux
     ecoute = ev.ecouter(MINI, e, conteneur=son.mp4)
     assert ecoute["transcription"].split() == ["mot"] * 75 and ecoute["alertes"] == [] and ecoute["termine"]
     tours = [ev.Tour(**t) for t in ecoute["tours"]]
-    assert len(tours) == 4 and 0 < tours[0].dit < tours[-1].dit  # transcrit au fil de l'eau, pas seulement à la fin
+    assert len(tours) == 4 and 0 < tours[0].dit < tours[-1].dit  # transcribed as it goes, not only at the end
 
 
 def test_a_real_cut_through_the_server_chain_loses_nothing(faux_whisper):
@@ -219,13 +219,13 @@ def test_sound_report_in_plain_french():
               "alertes": [], "tours": []}
     md = ev.rapport_son([{**ecoute, "mesures": ev.mesurer_son(MINI, ecoute)}])
     assert "mini" in md and "mots mal entendus" in md.lower() and "0 %" in md
-    assert "Revenez dans une semaine" in md  # la transcription entière, à relire
+    assert "Revenez dans une semaine" in md  # the whole transcript, to reread
 
 
-# ---------- L'éval avec le vrai son (faux serveur Claude) ----------
+# ---------- The eval with real audio (fake Claude server) ----------
 
 def test_numbers_heard_by_whisper_are_not_numbers_invented_by_the_ai():
-    """La note recopie un chiffre que Whisper a mal entendu : ce n'est pas l'IA qui l'invente (mesure de Whisper)."""
+    """The note copies a number Whisper misheard: it is not the AI that invents it (Whisper measurement)."""
     res = {"notes": [point("symptome", "Fièvre à 35 depuis 3 jours", "fièvre à 35 depuis 3 jours")], "lu": 10,
            "compte_rendu": None, "juge": None, "erreurs": [], "alertes": []}
     assert any("jamais dit (35)" in x for x in ev.verifier(MINI, res))
@@ -244,7 +244,7 @@ def test_eval_with_real_sound_reads_what_whisper_wrote_and_the_judge_gets_both(c
     res = ev.run(scenarios=[MINI], juge="claude-haiku-5-5", ecoutes={"mini": ecoute})
     d = res["details"][0]
     corps = [r["body"] for r in claude.requests]
-    assert "Bonjours" in json.dumps(corps[0], ensure_ascii=False)  # les notes lisent la vraie transcription
+    assert "Bonjours" in json.dumps(corps[0], ensure_ascii=False)  # the notes read the real transcript
     juge = json.loads(corps[3]["messages"][0]["content"])
     assert juge["transcription"] == entendu and juge["texte_dit"] == ev.transcription(MINI)
     assert "texte_dit" in corps[3]["system"]
@@ -252,7 +252,7 @@ def test_eval_with_real_sound_reads_what_whisper_wrote_and_the_judge_gets_both(c
     assert "Whisper" in ev.to_markdown(res)
 
 
-# ---------- La vraie voix de Windows (seulement là où elle existe) ----------
+# ---------- The real Windows voice (only where it exists) ----------
 
 @pytest.mark.skipif(sys.platform != "win32", reason="voix de synthèse de Windows")
 def test_windows_voices_really_speak_hebrew_and_russian(tmp_path):
@@ -265,25 +265,25 @@ def test_windows_voices_really_speak_hebrew_and_russian(tmp_path):
         assert len(audio) / son.TAUX > 0.8 and np.abs(audio).max() > 0.05
 
 
-# ---------- Comparer les modèles de Whisper (13.1f1d) ----------
+# ---------- Comparing Whisper models (13.1f1d) ----------
 
 def test_whisper_model_is_chosen_for_the_run_then_restored(monkeypatch):
     from app.config import get_settings
     s = get_settings()
     avant, avant_hebreu = s.whisper_model, s.whisper_model_hebreu
-    monkeypatch.setattr(llm.transcription, "_modeles_whisper", {"small": object()})  # modèle déjà chargé : il doit être rechargé
+    monkeypatch.setattr(llm.transcription, "_modeles_whisper", {"small": object()})  # model already loaded: it must be reloaded
     with ev.choisir_whisper("ivrit-ai/whisper-large-v3-turbo-ct2", "") as choix:
         assert choix == ("ivrit-ai/whisper-large-v3-turbo-ct2", "")
         assert s.whisper_model == "ivrit-ai/whisper-large-v3-turbo-ct2" and s.whisper_model_hebreu == ""
         assert llm.transcription._modeles_whisper == {}
     assert (s.whisper_model, s.whisper_model_hebreu) == (avant, avant_hebreu) and llm.transcription._modeles_whisper == {}
-    with ev.choisir_whisper(None, None) as choix:  # rien de demandé : les réglages
+    with ev.choisir_whisper(None, None) as choix:  # nothing requested: the settings
         assert choix == (avant, avant_hebreu)
     assert ev.fichier_son("ivrit-ai/whisper-large-v3-turbo-ct2").name == "ecoute_son_ivrit-ai-whisper-large-v3-turbo-ct2.json"
-    # 13.1f1e1 : la langue reconnue passage par passage fait partie du nom (les écoutes d'avant ne sont pas écrasées).
+    # 13.1f1e1: the language recognised passage by passage is part of the name (earlier listenings are not overwritten).
     assert ev.etiquette_son("small") == "small + langue faster-whisper-base"
     assert ev.fichier_son(ev.etiquette_son("small")).name == "ecoute_son_small-langue-faster-whisper-base.json"
-    # 13.1f1e2 : le modèle des passages en hébreu aussi.
+    # 13.1f1e2: the model for Hebrew passages too.
     assert (ev.etiquette_son("deepdml/faster-whisper-large-v3-turbo-ct2", "ivrit-ai/whisper-large-v3-turbo-ct2")
             == "deepdml/faster-whisper-large-v3-turbo-ct2 + hébreu ivrit-ai/whisper-large-v3-turbo-ct2 + langue "
                "faster-whisper-base")
@@ -300,7 +300,7 @@ def test_facts_heard_word_for_word_and_letters_of_a_language_never_spoken():
     s = next(s for s in SCENARIOS if s["id"] == "russe-hebreu")
     arabe = ev.transcription(s).replace("להפסיק את הנורווסק מהיום", "لفسيكة نوفسك مهيوم")
     m = ev.mesurer_son(s, {"transcription": arabe, "secondes_whisper": [1.0], "duree_s": 60.0, "alertes": []})
-    assert m["alphabet_etranger"] > 0  # de l'hébreu écrit en lettres arabes : l'arabe n'est jamais parlé ici
+    assert m["alphabet_etranger"] > 0  # Hebrew written in Arabic letters: Arabic is never spoken here
 
 
 def test_models_are_compared_side_by_side_from_their_saved_listenings():
@@ -312,15 +312,15 @@ def test_models_are_compared_side_by_side_from_their_saved_listenings():
                  {"whisper": "ivrit-ai/whisper-large-v3-turbo-ct2", "ecoutes": [ecoute(dit, [20.0, 25.0])]}]
     md = ev.comparer(resultats, [MINI])
     lignes = [x for x in md.splitlines() if x.startswith(("| small", "| ivrit"))]
-    assert len(lignes) == 4  # une ligne par modèle dans le tableau d'ensemble ET dans celui par scénario
+    assert len(lignes) == 4  # one row per model in the overall table AND in the per-scenario one
     ensemble = {x.split("|")[1].strip(): x for x in lignes[:2]}
     assert "❌" in ensemble["small"] and "✅" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"]  # tour de 45 s
     assert "0 %" in ensemble["ivrit-ai/whisper-large-v3-turbo-ct2"] and "2/3" in ensemble["small"]
 
 
 def test_drugs_of_whisper_vocabulary_are_counted_well_written_or_never_said():
-    """13.1f1e3 : la liste de médicaments donnée à Whisper doit l'aider à les écrire juste, et jamais lui en faire
-    écrire un que personne n'a dit (consigne recopiée sur un son peu clair = médicament inventé)."""
+    """13.1f1e3: the list of drugs given to Whisper must help it write them correctly, and never make it write one that
+    nobody said (instruction copied on unclear audio = invented drug)."""
     entendu = ev.transcription(MINI).replace("Acamol", "a comal") + " Norvasc."
     m = ev.mesurer_son(MINI, {"transcription": entendu, "secondes_whisper": [1.0], "duree_s": 60.0, "alertes": []})
     assert m["medicaments_dits"] == ["acamol"] and m["medicaments_ecrits"] == []
@@ -334,8 +334,8 @@ def test_drugs_of_whisper_vocabulary_are_counted_well_written_or_never_said():
 
 
 def test_delay_behind_live_accumulates_only_when_whisper_is_slower_than_the_packets():
-    """13.1f1e4 : un paquet de 30 s toutes les 30 s, un tour à la fois. Un tour de 43 s ne met que 13 s de retard au
-    suivant (rattrapé s'il est rapide) ; des tours toujours > 30 s font grandir le retard toute l'heure."""
+    """13.1f1e4: a 30 s chunk every 30 s, one round at a time. A 43 s round only puts 13 s of delay on the next (caught up
+    if it is fast); rounds always > 30 s make the delay grow the whole hour."""
     assert ev.retards([20, 43, 20, 25]) == [20, 43, 33, 28]
     assert ev.retards([35] * 10)[-1] == 80  # 5 s perdues par paquet : le retard grandit
     m = ev.mesurer_son(MINI, {"transcription": ev.transcription(MINI), "secondes_whisper": [20.0, 43.0, 20.0],

@@ -1,10 +1,9 @@
-"""Étape 11.5 : numéro de téléphone avec le pays (indicatif).
+"""Step 11.5: phone number with its country (calling code).
 
-Le médecin choisit le pays (France par défaut) ; le serveur vérifie que le numéro existe pour CE pays (bibliothèque
-de référence `phonenumbers`) et l'enregistre au format international E.164 (+33612345678), indispensable avant
-d'envoyer des messages aux patients (11.11 à 11.13 : un mauvais numéro = fuite de données de santé). Les anciens
-numéros sans indicatif ne sont PAS devinés (« 05 41 23 45 67 » : fixe français ou portable israélien ?) : affichés tels
-quels et signalés à vérifier."""
+The doctor chooses the country (France by default); the server checks that the number exists for THAT country (reference
+library `phonenumbers`) and saves it in the international E.164 format (+33612345678), required before sending messages to
+patients (11.11 to 11.13: a wrong number = a health data leak). The old numbers without a calling code are NOT guessed
+("05 41 23 45 67": French landline or Israeli mobile?): shown as they are and flagged to be checked."""
 
 import pytest
 
@@ -15,17 +14,17 @@ from tests.conftest import PROFIL, make_doctor
 from tests.test_jarvis import chat, jarvis_appelle
 from tests.test_jarvis_patients import resultat_outil
 
-# ---------- Règles ----------
+# ---------- Rules ----------
 
 
 @pytest.mark.parametrize("saisie, pays, attendu", [
     ("06 12 34 56 78", "FR", "+33612345678"),
-    ("054.765.4321", None, "+972547654321"),  # sans pays : Israël (13.5c)
+    ("054.765.4321", None, "+972547654321"),  # without a country: Israel (13.5c)
     ("054-412-3456", "IL", "+972544123456"),
-    ("+972 54 412 3456", "FR", "+972544123456"),  # indicatif écrit : il l'emporte sur le pays choisi
-    ("0033 6 12 34 56 78", "IL", "+33612345678"),  # « 00 » = préfixe international
-    ("0692 12 34 56", "RE", "+262692123456"),  # La Réunion
-    ("02 623 4567", "il", "+97226234567"),  # minuscules tolérées
+    ("+972 54 412 3456", "FR", "+972544123456"),  # calling code written: it wins over the chosen country
+    ("0033 6 12 34 56 78", "IL", "+33612345678"),  # "00" = international prefix
+    ("0692 12 34 56", "RE", "+262692123456"),  # Réunion
+    ("02 623 4567", "il", "+97226234567"),  # lower case allowed
     ("  ", "FR", None),
 ])
 def test_number_is_stored_in_international_format(saisie, pays, attendu):
@@ -33,7 +32,7 @@ def test_number_is_stored_in_international_format(saisie, pays, attendu):
 
 
 @pytest.mark.parametrize("saisie, pays", [
-    ("0692 12 34 56", "FR"),  # numéro de La Réunion avec la France choisie : refusé, pas transformé
+    ("0692 12 34 56", "FR"),  # Réunion number with France chosen: refused, not converted
     ("12", "FR"),
     ("appelez-moi", "FR"),
     ("06 12 34 56 78", "XX"),  # pays inconnu
@@ -54,7 +53,7 @@ def test_description_for_display_and_editing():
 @pytest.mark.parametrize("ancien", ["05 41 23 45 67", "0612345678", "n'importe quoi", "", None])
 def test_old_numbers_without_country_are_not_guessed(ancien):
     assert telephones.decrire(ancien) is None
-    assert telephones.affiche(ancien) == ancien  # affiché tel quel
+    assert telephones.affiche(ancien) == ancien  # shown as is
 
 
 # ---------- Dossier patient ----------
@@ -90,8 +89,8 @@ def ancien_numero(pid: int, valeur: str) -> None:
 
 
 def test_old_number_still_opens_and_does_not_block_other_changes(client, auth):
-    """Dossier saisi avant 11.5 : il s'ouvre (pas d'erreur 500), le numéro est signalé, et une allergie confirmée
-    (Jarvis, PATCH du dossier) s'enregistre sans exiger de corriger d'abord le téléphone."""
+    """Record entered before 11.5: it opens (no 500 error), the number is flagged, and a confirmed allergy (Jarvis, PATCH
+    of the record) is saved without requiring the phone to be fixed first."""
     pid = creer(client, auth).json()["id"]
     ancien_numero(pid, "05 41 23 45 67")
     p = client.get(f"/api/patients/{pid}", headers=auth).json()
@@ -103,8 +102,8 @@ def test_old_number_still_opens_and_does_not_block_other_changes(client, auth):
 
 
 def test_jarvis_must_give_the_country_code(client, auth, claude):
-    """« Son numéro est le 054-412-3456 » : sans indicatif, Jarvis ne devine pas le pays (ce serait un numéro
-    français valide mais faux) : il doit demander, puis écrire +972..."""
+    """"Their number is 054-412-3456": without a calling code, Jarvis does not guess the country (it would be a valid but
+    wrong French number): it must ask, then write +972..."""
     pid = creer(client, auth).json()["id"]
     jarvis_appelle(claude, "modifier_dossier", patient_id=pid, champ="telephone", operation="remplacer",
                    valeur="054-412-3456")
@@ -118,7 +117,7 @@ def test_jarvis_must_give_the_country_code(client, auth, claude):
     assert client.get(f"/api/patients/{pid}", headers=auth).json()["telephone"] == "+972544123456"
 
 
-# ---------- Téléphone du cabinet ----------
+# ---------- The practice's phone ----------
 
 def test_practice_phone_with_country(client):
     corps = {**PROFIL, "telephone": "03-555-1234", "telephone_pays": "IL", "email": "il@example.com",

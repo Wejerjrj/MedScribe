@@ -1,8 +1,8 @@
-"""Étape 16.7b : les créneaux libres de la page publique de prise de rendez-vous.
+"""Step 16.7b: the free slots of the public appointment booking page.
 
-Heures d'ouverture découpées en créneaux de la durée choisie, à l'heure du CABINET (changement d'heure compris), moins
-les rendez-vous déjà pris (même ceux d'un patient archivé : le créneau reste occupé), moins le passé et le délai
-minimum, jusqu'à l'horizon choisi. L'API publique ne montre que des heures : jamais un nom, un motif ni un rendez-vous."""
+Opening hours cut into slots of the chosen length, in the PRACTICE's time (clock change included), minus the appointments
+already booked (even those of an archived patient: the slot stays taken), minus the past and the minimum notice, up to the
+chosen horizon. The public API only shows times: never a name, a reason or an appointment."""
 
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
@@ -15,7 +15,7 @@ from app.models import Doctor, PageRendezVous, Patient, RendezVous
 from tests.conftest import make_doctor
 
 IL = ZoneInfo("Asia/Jerusalem")
-MAINTENANT = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)  # jeudi 15 octobre 2026, 11 h en Israël (heure d'été, UTC+3)
+MAINTENANT = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)  # Thursday 15 October 2026, 11 am in Israel (summer time, UTC+3)
 JOURS = list(prise_rdv.JOURS)
 
 
@@ -54,17 +54,17 @@ def jour(d: int, h: int, m: int = 0) -> datetime:
 
 def test_opening_hours_are_cut_into_slots(client, auth):
     regler(client, auth, jeudi=[["08:00", "10:00"]])
-    assert libres() == [jour(22, 8), jour(22, 8, 30), jour(22, 9), jour(22, 9, 30)]  # le 15 à 8 h est déjà passé
+    assert libres() == [jour(22, 8), jour(22, 8, 30), jour(22, 9), jour(22, 9, 30)]  # the 15th at 8 am is already past
 
 
 def test_a_slot_that_does_not_fit_before_closing_is_not_offered(client, auth):
     regler(client, auth, duree=45, jeudi=[["08:00", "10:00"]])
-    assert libres() == [jour(22, 8), jour(22, 8, 45)]  # 9 h 30 – 10 h 15 dépasserait
+    assert libres() == [jour(22, 8), jour(22, 8, 45)]  # 9:30 – 10:15 would go over
 
 
 def test_booked_appointments_remove_overlapping_slots(client, auth):
     regler(client, auth, jeudi=[["08:00", "10:00"]])
-    rdv(jour(22, 8, 40), duree=20)  # 8 h 40 – 9 h : chevauche le créneau de 8 h 30
+    rdv(jour(22, 8, 40), duree=20)  # 8:40 – 9:00: overlaps the 8:30 slot
     assert libres() == [jour(22, 8), jour(22, 9), jour(22, 9, 30)]
 
 
@@ -82,16 +82,16 @@ def test_an_archived_patient_appointment_still_takes_the_slot(client, auth):
 def test_minimum_notice_and_past_are_respected(client, auth):
     regler(client, auth, delai=2, jeudi=[["08:00", "18:00"]])
     aujourd_hui = [c for c in libres() if c.date() == jour(15, 0).date()]
-    assert aujourd_hui[0] == jour(15, 13)  # 11 h + 2 h de délai
+    assert aujourd_hui[0] == jour(15, 13)  # 11 am + 2 h notice
 
 
 def test_horizon_is_respected(client, auth):
     regler(client, auth, horizon=3, **{j: [["08:00", "08:30"]] for j in JOURS})
-    assert [c.date().day for c in libres()] == [16, 17, 18]  # le 15 à 8 h est passé ; jusqu'au 18
+    assert [c.date().day for c in libres()] == [16, 17, 18]  # the 15th at 8 am is past; up to the 18th
 
 
 def test_slots_follow_the_israeli_clock_change(client, auth):
-    """Fin de l'heure d'été le dimanche 25 octobre 2026 : 8 h en Israël = 5 h UTC avant, 6 h UTC après."""
+    """End of summer time on Sunday 25 October 2026: 8 am in Israel = 5 am UTC before, 6 am UTC after."""
     regler(client, auth, horizon=14, dimanche=[["08:00", "08:30"]])
     utc = [c.astimezone(UTC) for c in libres()]
     assert [(c.day, c.hour) for c in utc] == [(18, 5), (25, 6)]
@@ -125,16 +125,16 @@ def test_public_api_shows_hours_only(client, auth):
 
 
 def test_public_api_gives_the_calendar_bounds(client, auth):
-    """Étape 17.2 : le calendrier de la page publique grise les jours hors de la période (passé, après l'horizon) ;
-    il lui faut « aujourd'hui » et le dernier jour à l'heure du CABINET, pas à celle du téléphone du patient."""
+    """Step 17.2: the public page's calendar greys out the days outside the period (past, after the horizon); it needs
+    "today" and the last day in the PRACTICE's time, not in the time of the patient's phone."""
     page = regler(client, auth, horizon=7, jeudi=[["08:00", "09:00"]])
     corps = client.get(f"/api/public/rdv/{page['lien']}").json()
     assert corps["aujourdhui"] == "2026-10-15" and corps["dernier_jour"] == "2026-10-22"
 
 
 def test_public_page_takes_the_doctors_color(client, auth):
-    """20.4 : la page du cabinet prend la couleur choisie par le médecin (le vert de la vidéo), en clair et en sombre,
-    avec les couleurs lisibles de `couleurs.palette` ; sans choix, elle garde ses couleurs d'origine."""
+    """20.4: the practice's page takes the colour chosen by the doctor (the green of the video), light and dark, with the
+    readable colours of `couleurs.palette`; with no choice, it keeps its original colours."""
     from app import couleurs
 
     page = regler(client, auth, jeudi=[["08:00", "09:00"]])
@@ -148,7 +148,7 @@ def test_public_page_takes_the_doctors_color(client, auth):
 
 
 def test_public_page_applies_the_color_through_the_cssom():
-    """La CSP de la page refuse un attribut style : la couleur passe par setProperty, choisie selon le thème."""
+    """The page's CSP refuses a style attribute: the colour goes through setProperty, chosen according to the theme."""
     from pathlib import Path
 
     source = (Path(__file__).parent.parent / "app" / "static" / "rdv.js").read_text(encoding="utf-8")
@@ -156,7 +156,7 @@ def test_public_page_applies_the_color_through_the_cssom():
 
 
 def test_calendar_today_is_the_cabinet_day(client, auth, monkeypatch):
-    """23 h 30 à Paris le 14 = 0 h 30 le 15 en Israël : le calendrier commence le 15."""
+    """11:30 pm in Paris on the 14th = 0:30 am on the 15th in Israel: the calendar starts on the 15th."""
     from app.routers import agenda
 
     monkeypatch.setattr(agenda, "maintenant", lambda fuseau: datetime(2026, 10, 14, 21, 30, tzinfo=UTC).astimezone(fuseau))

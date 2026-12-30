@@ -1,8 +1,8 @@
-"""Étape 19.4 (amélioration n° 8 de l'essai complet 18.3) : « Supprimer » n'est plus à côté de « Modifier le dossier ».
+"""Step 19.4 (improvement no. 8 of the full trial 18.3): "Remove" is no longer next to "Edit the record".
 
-Sur téléphone, un doigt pouvait toucher « Supprimer » en visant « Modifier » (la confirmation existait déjà). Le bouton
-est rangé dans un menu « ⋯ » (élément <details> : clavier et lecteur d'écran sans code en plus), avec un libellé qui dit
-ce qu'il fait : « Supprimer le dossier »."""
+On a phone, a finger could touch "Remove" while aiming at "Edit" (the confirmation already existed). The button is put
+away in a "⋯" menu (<details> element: keyboard and screen reader without extra code), with a label that says what it
+does: "Remove the record"."""
 
 from tests.interface import source_js
 from tests.test_frontend import _fonction
@@ -19,8 +19,8 @@ def test_delete_is_inside_the_more_actions_menu():
 
 
 def test_every_css_variable_used_is_defined():
-    """Vu en 19.4 : `var(--card)` n'existait pas (fond transparent, sans erreur visible). Une variable s'utilise
-    seulement si la feuille de style, l'interface ou `couleurs.py` (teinte du site) la définit."""
+    """Seen in 19.4: `var(--card)` did not exist (transparent background, without any visible error). A variable is used
+    only if the style sheet, the interface or `couleurs.py` (site hue) defines it."""
     import re
     from pathlib import Path
 

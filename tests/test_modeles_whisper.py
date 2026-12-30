@@ -1,6 +1,6 @@
-"""Étape 13.1f1e4 : les modèles de Whisper (~3 Go : turbo, ivrit.ai, base) sont téléchargés AVANT le premier
-enregistrement, pas pendant la première consultation (elle aurait attendu ~10 min), puis chargés dès le démarrage du
-worker (le premier paquet ne paie pas le chargement). Rien n'est téléchargé ici : faux téléchargeur."""
+"""Step 13.1f1e4: the Whisper models (~3 GB: turbo, ivrit.ai, base) are downloaded BEFORE the first recording, not during
+the first consultation (it would have waited ~10 min), then loaded as soon as the worker starts (the first chunk does
+not pay for the loading). Nothing is downloaded here: fake downloader."""
 import re
 from pathlib import Path
 
@@ -24,8 +24,8 @@ def reglages(monkeypatch):
 
 @pytest.fixture
 def depot(monkeypatch, tmp_path):
-    """Faux Hugging Face : `presents` sont déjà sur le disque, `incomplets` aussi mais sans leur model.bin
-    (téléchargement interrompu) ; les autres se téléchargent (ou échouent)."""
+    """Fake Hugging Face: `presents` are already on disk, `incomplets` too but without their model.bin (interrupted
+    download); the others download (or fail)."""
     etat = {"presents": set(), "incomplets": set(), "telecharges": [], "panne": False}
 
     def dossier(nom, complet):
@@ -52,7 +52,7 @@ def depot(monkeypatch, tmp_path):
 
 def test_the_three_models_of_the_settings_are_needed_once_each(reglages, monkeypatch):
     assert modeles.necessaires() == ["general", "hebreu", "langue"]
-    monkeypatch.setattr(reglages, "whisper_model_hebreu", "")  # un seul modèle de transcription
+    monkeypatch.setattr(reglages, "whisper_model_hebreu", "")  # a single transcription model
     monkeypatch.setattr(reglages, "whisper_model_langue", "general")
     assert modeles.necessaires() == ["general"]
 
@@ -66,13 +66,13 @@ def test_missing_models_are_downloaded_present_ones_are_not(reglages, depot):
     depot["presents"].add("langue")
     assert [Path(c).name for c in modeles.telecharger().values()] == ["general", "hebreu", "langue"]
     assert depot["telecharges"] == ["general", "hebreu"]
-    modeles.telecharger()  # 2e lancement : rien à télécharger, et pas besoin du réseau
+    modeles.telecharger()  # 2nd launch: nothing to download, and no network needed
     assert depot["telecharges"] == ["general", "hebreu"]
 
 
 def test_an_interrupted_download_is_done_again(reglages, depot):
-    """Docker arrêté pendant le téléchargement : le dossier existe mais sans model.bin ; « hors ligne », Hugging Face
-    le rendait quand même, et le worker aurait échoué à chaque démarrage."""
+    """Docker stopped during the download: the folder exists but without model.bin; "offline", Hugging Face returned it
+    anyway, and the worker would have failed at every start."""
     depot["presents"].update({"general", "langue"})
     depot["incomplets"].add("hebreu")
     modeles.telecharger()
@@ -97,7 +97,7 @@ def test_main_succeeds_when_everything_is_there(reglages, depot):
     modeles.main()
 
 
-# ---------- Le worker les charge dès son démarrage ----------
+# ---------- The worker loads them as soon as it starts ----------
 
 def test_preload_loads_each_model_once(reglages, monkeypatch):
     charges = []
@@ -108,7 +108,7 @@ def test_preload_loads_each_model_once(reglages, monkeypatch):
 
 @pytest.mark.parametrize("cle, valeur", [("llm_backend", "stub"), ("audio_traitement_local", True)])
 def test_no_preload_without_real_worker(reglages, monkeypatch, cle, valeur):
-    """IA simulée (démo) ou audio traité par l'API elle-même : rien à charger au démarrage."""
+    """Simulated AI (demo) or audio handled by the API itself: nothing to load at start-up."""
     from app import worker
 
     monkeypatch.setattr(reglages, cle, valeur)
@@ -131,7 +131,7 @@ def test_worker_preloads_at_process_start(reglages, monkeypatch):
 
 
 def test_preload_failure_never_stops_the_worker(reglages, monkeypatch):
-    """Modèle illisible : le worker démarre quand même (la transcription donnera l'erreur claire habituelle)."""
+    """Unreadable model: the worker starts anyway (the transcription will give the usual clear error)."""
     from app import worker
 
     monkeypatch.setattr(reglages, "audio_traitement_local", False)
@@ -152,13 +152,13 @@ def test_docker_downloads_the_models_before_api_and_worker_start():
     assert services["modeles"]["restart"] == "no"
     for nom in ("api", "worker"):
         assert services[nom]["depends_on"]["modeles"] == {"condition": "service_completed_successfully"}
-        # Même volume au même endroit : ce que `modeles` télécharge, l'API et le worker le trouvent.
+        # Same volume in the same place: what `modeles` downloads, the API and the worker find.
         assert set(services["modeles"]["volumes"]) <= set(services[nom]["volumes"])
 
 
 def test_env_example_proposes_the_models_of_the_sale():
-    """Défaut trouvé le 19/10 : `.env.example` disait encore `WHISPER_MODEL=small` (21 % de mots mal entendus contre
-    10 %) ; copié pour un nouveau serveur, il aurait remis le petit modèle."""
+    """Defect found on 19/10: `.env.example` still said `WHISPER_MODEL=small` (21% of words misheard against 10%); copied
+    for a new server, it would have brought back the small model."""
     lignes = dict(re.findall(r"^(WHISPER_[A-Z_]+)=(.*)$", (RACINE / ".env.example").read_text(encoding="utf-8"),
                              re.MULTILINE))
     defauts = Settings.model_fields

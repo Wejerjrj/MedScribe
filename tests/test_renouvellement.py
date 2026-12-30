@@ -1,9 +1,9 @@
-"""Étape 19.1 (amélioration n° 1 de l'essai complet 18.3) : « Renouveler l'ordonnance » en un clic.
+"""Step 19.1 (improvement no. 1 from the full trial 18.3): "Renew the prescription" in one click.
 
-En médecine de famille, beaucoup de visites renouvellent un traitement chronique. Depuis une consultation validée, une
-nouvelle consultation « sans enregistrement » (brouillon) reprend les mêmes médicaments et posologies, avec le motif
-« Renouvellement d'ordonnance » ; le médecin relit, corrige et valide comme d'habitude. Rien n'est envoyé à l'IA, la
-consultation d'origine ne change pas, et un médicament sorti du registre depuis est signalé, jamais retiré en silence."""
+In family medicine, many visits renew a chronic treatment. From a validated consultation, a new consultation "without
+recording" (draft) takes the same drugs and dosages, with the reason "Prescription renewal"; the doctor reviews, corrects
+and validates as usual. Nothing is sent to the AI, the original consultation does not change, and a drug that has left the
+registry since is flagged, never silently removed."""
 
 from app.database import SessionLocal
 from app.i18n import t
@@ -35,8 +35,8 @@ def test_renewal_is_a_new_draft_with_the_same_drugs(client, auth, patient, fake_
     assert c["ordonnance"]["examens_a_realiser"] == [] and c["ordonnance"]["recommandations_generales"] == ""
     assert c["compte_rendu"]["motif_consultation"] == t("serveur.renouvellement_motif", "fr")
     assert c["compte_rendu"]["diagnostic_presume"] == "" and c["compte_rendu"]["symptomes"] == []
-    assert c["warnings"] == [] and claude.requests == []  # rien n'est envoyé à l'IA
-    # Le médecin valide tel quel (le motif est déjà écrit) ; la consultation d'origine n'a pas bougé.
+    assert c["warnings"] == [] and claude.requests == []  # nothing is sent to the AI
+    # The doctor validates as is (the reason is already written); the original consultation has not moved.
     assert client.post(f"/api/consultations/{c['id']}/validate", headers=auth).status_code == 200
     assert client.get(f"/api/consultations/{origine['id']}", headers=auth).json()["ordonnance"] == origine["ordonnance"]
     with SessionLocal() as db:
@@ -54,7 +54,7 @@ def test_the_reason_is_written_in_the_doctor_language(client, patient, fake_llm)
 
 
 def test_a_drug_no_longer_in_the_registry_is_kept_and_flagged(client, auth, patient, fake_llm):
-    fake_llm["extra_med"] = "Prozac 20 mg"  # retiré du registre israélien (13.8b)
+    fake_llm["extra_med"] = "Prozac 20 mg"  # withdrawn from the Israeli registry (13.8b)
     origine = consultation(client, auth, patient)
     c = renouveler(client, auth, origine["id"]).json()
     assert [m["nom"] for m in c["ordonnance"]["medicaments"]] == ["Paracétamol 1 g", "Prozac 20 mg"]
@@ -72,7 +72,7 @@ def test_only_a_validated_consultation_with_drugs_can_be_renewed(client, auth, p
     r = renouveler(client, auth, vide["id"])
     assert r.status_code == 422 and r.json()["detail"] == t("serveur.renouvellement_sans_medicament", "fr")
     with SessionLocal() as db:
-        assert db.query(Consultation).filter_by(patient_id=patient["id"]).count() == 2  # rien de créé
+        assert db.query(Consultation).filter_by(patient_id=patient["id"]).count() == 2  # nothing created
 
 
 def test_another_doctor_cannot_renew(client, auth, patient, fake_llm):

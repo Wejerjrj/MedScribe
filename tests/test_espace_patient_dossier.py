@@ -1,9 +1,9 @@
-"""Étape 17.9b : le dossier du patient, EN LECTURE SEULE, et ses demandes au médecin.
+"""Step 17.9b: the patient's record, READ-ONLY, and their requests to the doctor.
 
-Le patient voit ce que le médecin a validé : son identité, son dossier permanent, ses consultations validées (compte-rendu,
-ordonnance, compléments, PDF), les documents du dossier validés par le médecin et ses prochains rendez-vous. Jamais la
-transcription, les brouillons, les alertes de l'IA, les notes en direct, les tâches ni les e-mails. Il ne modifie rien :
-« demander une modification » envoie un message au médecin, qui le lit et le traite."""
+The patient sees what the doctor validated: their identity, their permanent record, their validated consultations (report,
+prescription, additions, PDF), the record's documents validated by the doctor and their upcoming appointments. Never the
+transcript, the drafts, the AI warnings, the live notes, the tasks or the e-mails. They change nothing: "request a change"
+sends a message to the doctor, who reads and handles it."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -29,7 +29,7 @@ CLES_INTERDITES = {"transcription", "warnings", "extraits", "model", "prompt_ver
 
 
 def valider_consultation(client, auth, pid, nom="Jean Dupont") -> int:
-    corps = {**TEXTE, "consentement": nom}  # le patient écrit son nom complet (consentement, 7.9)
+    corps = {**TEXTE, "consentement": nom}  # the patient writes their full name (consent, 7.9)
     r = client.post(f"/api/patients/{pid}/consultations/text", json=corps, headers=auth)
     assert r.status_code == 201, r.text
     cid = r.json()["id"]
@@ -47,8 +47,8 @@ def toutes_les_cles(valeur) -> set[str]:
 
 @pytest.fixture
 def monde(client, auth, fake_llm):
-    """Un patient au dossier rempli, une consultation validée, un brouillon, un document validé et un en attente, un
-    rendez-vous à venir (avec un motif que le patient ne doit pas voir) ; le patient est connecté."""
+    """A patient with a filled-in record, a validated consultation, a draft, a validated document and a pending one, an
+    upcoming appointment (with a reason the patient must not see); the patient is logged in."""
     p = creer_patient(client, auth, **DOSSIER)
     pid = p["id"]
     valide = valider_consultation(client, auth, pid)
@@ -69,7 +69,7 @@ def dossier(client, token):
     return client.get("/api/patient/dossier", headers=entete(token))
 
 
-# ---------- Ce que le patient voit ----------
+# ---------- What the patient sees ----------
 
 def test_the_patient_sees_his_record_and_nothing_internal(client, monde):
     r = dossier(client, monde["token"])
@@ -124,7 +124,7 @@ def test_a_corrected_consultation_shows_the_current_version_not_the_old_ones(cli
 def test_documents_are_the_validated_ones_and_the_consent_forms(client, auth, monde):
     ajouter(monde["pid"], nom="consentement.pdf", categorie="consentement")
     noms = {x["nom"] for x in dossier(client, monde["token"]).json()["documents"]}
-    # + le consentement signé à la consultation (créé tout seul) ; jamais le document encore à relire
+    # + the consent signed at the consultation (created on its own); never the document still to review
     assert {"bilan validé.pdf", "consentement.pdf"} <= noms and "en attente.pdf" not in noms
     assert all(n in ("bilan validé.pdf", "consentement.pdf") or n.startswith("consentement_") for n in noms)
 
@@ -228,7 +228,7 @@ def test_a_new_document_never_appears_before_the_doctor_validates_it(client, mon
     assert "nouveau.pdf" in dossier(client, monde["token"]).text
 
 
-# ---------- Demandes au médecin ----------
+# ---------- Requests to the doctor ----------
 
 def demander(client, token, **corps):
     return client.post("/api/patient/demandes", headers=entete(token),
@@ -304,7 +304,7 @@ def test_the_request_text_is_encrypted_and_not_in_the_audit_log(client, monde):
 
 
 def test_requests_leave_with_the_patient(client, auth, facteurs):
-    p = creer_patient(client, auth, nom="Zed", prenom="Dan")  # sans consultation : effacé, pas archivé
+    p = creer_patient(client, auth, nom="Zed", prenom="Dan")  # without a consultation: erased, not archived
     token = connecter(client, auth, p["id"])
     demander(client, token)
     assert client.delete(f"/api/patients/{p['id']}", headers=auth).json() == {"resultat": "supprime"}
@@ -312,7 +312,7 @@ def test_requests_leave_with_the_patient(client, auth, facteurs):
         assert db.query(DemandePatient).count() == 0
 
 
-# ---------- Écrans du médecin (17.9e) ----------
+# ---------- The doctor's screens (17.9e) ----------
 
 def test_the_home_list_shows_open_requests_with_the_patient_name_and_without_the_text(client, auth, monde):
     demander(client, monde["token"], texte="Phrase très reconnaissable")
@@ -343,7 +343,7 @@ def test_the_patient_file_counts_the_open_requests(client, auth, monde):
 
 
 def test_the_config_tells_the_screen_whether_the_space_is_on(client, monkeypatch):
-    assert client.get("/api/config").json()["espace_patient"] is True  # allumé par la fixture « facteurs »
+    assert client.get("/api/config").json()["espace_patient"] is True  # turned on by the "facteurs" fixture
     monkeypatch.setattr(get_settings(), "espace_patient", False)
     assert client.get("/api/config").json()["espace_patient"] is False
     assert client.get("/api/espace/demandes", headers=make_doctor(client, "x@example.com")).json() == []

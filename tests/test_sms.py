@@ -1,7 +1,7 @@
-"""Étape 11.11 : socle d'envoi de messages (SMS) aux patients, base des rappels (11.12) et des messages de résultats
-(11.13). Un seul point d'envoi (`app.sms.envoyer_sms`) : accord du patient coché par le médecin, numéro de portable au
-format international, texte borné, limite d'envoi, historique chiffré, journal sans contenu. Mode « simulation » par
-défaut : rien ne part réellement tant qu'aucun fournisseur n'est branché."""
+"""Step 11.11: base for sending messages (text messages) to patients, the basis of the reminders (11.12) and of the
+results messages (11.13). A single sending point (`app.sms.envoyer_sms`): patient consent ticked by the doctor, mobile
+number in international format, bounded text, sending limit, encrypted history, log without content. "Simulation" mode
+by default: nothing really goes out as long as no provider is plugged in."""
 
 import re
 from datetime import UTC, datetime, timedelta
@@ -36,7 +36,7 @@ def envoyer(patient_id: int, texte: str = "Bonjour, rappel de votre rendez-vous 
         return m.id
 
 
-# ---------- Accord du patient et langue des messages (dossier) ----------
+# ---------- Patient consent and language of the messages (record) ----------
 
 def test_sms_are_refused_by_default(client, auth):
     p = creer(client, auth)
@@ -48,7 +48,7 @@ def test_agreement_is_dated_and_withdrawn(client, auth):
     assert p["sms_accepte"] is True and p["sms_accepte_le"] and p["langue_messages"] == "he"
     date_accord = p["sms_accepte_le"]
     meme = client.put(f"/api/patients/{p['id']}", json={**p, "adresse": "1 rue X"}, headers=auth).json()
-    # Date de l'accord inchangée tant qu'il n'est pas retiré (SQLite rend la date sans le « Z » final).
+    # Consent date unchanged as long as it is not withdrawn (SQLite returns the date without the final "Z").
     assert meme["sms_accepte_le"].rstrip("Z") == date_accord.rstrip("Z")
     retire = client.put(f"/api/patients/{p['id']}", json={**p, "sms_accepte": False}, headers=auth).json()
     assert retire["sms_accepte"] is False and retire["sms_accepte_le"] is None
@@ -63,11 +63,12 @@ def test_unknown_message_language_is_refused(client, auth):
 
 
 def test_jarvis_cannot_tick_the_agreement():
-    """L'accord se recueille auprès du patient : le médecin le coche lui-même, jamais Jarvis sur une phrase."""
+    """The consent is collected from the patient: the doctor ticks it themselves, never Jarvis on the strength of a
+    sentence."""
     assert "sms_accepte" not in CHAMPS_DOSSIER and "langue_messages" not in CHAMPS_DOSSIER
 
 
-# ---------- Envoi : contrôles ----------
+# ---------- Sending: checks ----------
 
 def test_simulated_sending_is_recorded_not_sent(client, auth):
     p = creer(client, auth, sms_accepte=True)
@@ -83,7 +84,7 @@ def test_simulated_sending_is_recorded_not_sent(client, auth):
 @pytest.mark.parametrize("champs, cle", [
     ({"sms_accepte": False}, "serveur.sms_sans_accord"),
     ({"sms_accepte": True, "telephone": None}, "serveur.sms_numero_invalide"),
-    ({"sms_accepte": True, "telephone": "03-555-1234"}, "serveur.sms_numero_fixe"),  # un fixe ne reçoit pas de SMS
+    ({"sms_accepte": True, "telephone": "03-555-1234"}, "serveur.sms_numero_fixe"),  # a landline does not receive text messages
 ])
 def test_sending_is_refused_without_agreement_or_mobile(client, auth, champs, cle):
     p = creer(client, auth, **champs)
@@ -95,7 +96,7 @@ def test_sending_is_refused_without_agreement_or_mobile(client, auth, champs, cl
 
 def test_old_number_without_country_code_is_refused(client, auth):
     p = creer(client, auth, sms_accepte=True)
-    with SessionLocal() as db:  # numéro d'avant 11.5 : jamais deviné
+    with SessionLocal() as db:  # number from before 11.5: never guessed
         db.get(Patient, p["id"]).telephone = "0544123456"
         db.commit()
     with pytest.raises(sms.EnvoiRefuse, match=re.escape(t("serveur.sms_numero_invalide"))):
@@ -104,8 +105,8 @@ def test_old_number_without_country_code_is_refused(client, auth):
 
 @pytest.mark.parametrize("texte, attendu", [
     ("a" * 160, 1), ("a" * 161, 2), ("a" * 306, 2), ("a" * 307, 3),  # alphabet SMS de base : 160, puis 153 par SMS
-    ("Résultats à 10 h, merci.", 1),  # é et à font partie de l'alphabet SMS de base
-    ("ש" * 70, 1), ("ש" * 71, 2), ("é" * 10 + "ê", 1),  # hébreu, « ê » : 70 caractères, puis 67 par SMS
+    ("Résultats à 10 h, merci.", 1),  # é and à are part of the basic SMS alphabet
+    ("ש" * 70, 1), ("ש" * 71, 2), ("é" * 10 + "ê", 1),  # Hebrew, "ê": 70 characters, then 67 per text message
     ("{}" * 40, 1), ("{}" * 41, 2),  # { et } comptent double (extension de l'alphabet)
 ])
 def test_segments_are_counted_like_operators_do(texte, attendu):
@@ -135,20 +136,20 @@ def test_daily_limit_per_doctor(client, auth, monkeypatch):
 
 
 def test_only_simulation_can_be_configured_for_now():
-    """Aucun fournisseur réel branché : une configuration qui en demanderait un est refusée au démarrage."""
+    """No real provider plugged in: a configuration that would ask for one is refused at start-up."""
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
         Settings(sms_backend="brevo")
     with pytest.raises(ValidationError):
-        Settings(sms_expediteur="NomBeaucoupTropLong")  # 11 caractères au plus (norme des opérateurs)
+        Settings(sms_expediteur="NomBeaucoupTropLong")  # 11 characters at most (operators' standard)
 
 
-# ---------- Historique, confidentialité ----------
+# ---------- History, confidentiality ----------
 
 def test_history_is_encrypted_and_listed_newest_first(client, auth):
     p = creer(client, auth, sms_accepte=True)
-    premier = envoyer(p["id"], "Premier message", "resultats")  # un rappel ne serait pas listé (12.2)
+    premier = envoyer(p["id"], "Premier message", "resultats")  # a reminder would not be listed (12.2)
     second = envoyer(p["id"], "Second message", "resultats")
     with SessionLocal() as db:
         brut = db.execute(text("SELECT texte, destinataire FROM messages WHERE id = :i"), {"i": premier}).one()
@@ -191,7 +192,7 @@ def test_form_and_patient_page_have_the_messages_parts():
     debut = SOURCE.index("function formulairePatient(")
     formulaire = SOURCE[debut:SOURCE.index("\n}\n", debut)]
     assert 'type: "checkbox", id: "p-sms"' in formulaire and '"p-langue-messages"' in formulaire
-    # Messages envoyés : leur propre page depuis 17.3d, un lien depuis la fiche.
+    # Messages sent: their own page since 17.3d, a link from the file.
     debut = SOURCE.index("async function viewMessagesPatient(")
     assert "messagesPatient(" in SOURCE[debut:SOURCE.index("\n}\n", debut)]
     debut = SOURCE.index("function liensFiche(")

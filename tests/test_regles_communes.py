@@ -1,7 +1,8 @@
-"""Étape 18.5d : une seule fonction pour chaque règle répétée entre modules (dates lues en base, empreinte d'un jeton).
+"""Step 18.5d: a single function for each rule repeated between modules (dates read from the database, a token's
+fingerprint).
 
-Les tests de chaque écran prouvent que le comportement n'a pas changé ; ceux-ci prouvent la règle elle-même et
-empêchent qu'elle soit réécrite à la main ailleurs."""
+The tests of each screen prove that the behaviour did not change; these ones prove the rule itself and stop it from being
+rewritten by hand elsewhere."""
 
 import re
 from datetime import UTC, datetime, timedelta, timezone
@@ -22,14 +23,14 @@ def _base(dialecte: str):
 def test_a_date_read_from_sqlite_is_utc():
     assert en_utc(datetime(2026, 10, 27, 8, 0)) == datetime(2026, 10, 27, 8, 0, tzinfo=UTC)
     deja = datetime(2026, 10, 27, 11, 0, tzinfo=ISRAEL_ETE)
-    assert en_utc(deja) is deja  # une date qui a son fuseau n'est pas touchée
+    assert en_utc(deja) is deja  # a date that has its time zone is not touched
     assert en_utc(None) is None
 
 
 def test_a_date_compared_in_sqlite_is_converted_to_utc_before_losing_its_zone():
     heure_israel = datetime(2026, 10, 27, 11, 0, tzinfo=ISRAEL_ETE)
     assert pour_requete(_base("sqlite"), heure_israel) == datetime(2026, 10, 27, 8, 0)
-    assert pour_requete(_base("sqlite"), datetime(2026, 10, 27, 8, 0)) == datetime(2026, 10, 27, 8, 0)  # déjà UTC
+    assert pour_requete(_base("sqlite"), datetime(2026, 10, 27, 8, 0)) == datetime(2026, 10, 27, 8, 0)  # already UTC
     assert pour_requete(_base("postgresql"), heure_israel) is heure_israel
 
 
@@ -38,7 +39,7 @@ def test_a_token_is_stored_as_its_sha256():
 
 
 def test_the_rules_are_not_rewritten_by_hand_elsewhere():
-    """Un module qui a besoin d'une de ces règles appelle la fonction commune."""
+    """A module that needs one of these rules calls the shared function."""
     regles = {
         "date sans fuseau lue comme UTC": re.compile(r"else \w[\w.\[\]]*\.replace\(tzinfo=UTC\)"),
         "fuseau ôté pour SQLite": re.compile(r"replace\(tzinfo=None\) if db\.bind"),
@@ -54,7 +55,7 @@ def test_the_rules_are_not_rewritten_by_hand_elsewhere():
 
 
 def test_every_module_says_what_it_is():
-    """18.5f : la première chose qu'un lecteur voit d'un module est ce qu'il fait (plan : docs/architecture.md)."""
+    """18.5f: the first thing a reader sees of a module is what it does (map: docs/architecture.md)."""
     import ast
     muets = [str(f.relative_to(APP)) for f in APP.rglob("*.py")
              if f.read_text(encoding="utf-8").strip() and not ast.get_docstring(ast.parse(f.read_text(encoding="utf-8")))]

@@ -1,6 +1,6 @@
-"""Liste des patients du menu (défaut trouvé en 18.3) : un vrai cabinet a ~2 000 patients ; la liste arrive par pages
-de 100 et le serveur donne le nombre total (en-tête `X-Total-Count`), pour que le menu n'annonce jamais « 100 » quand
-il y en a 2 000 et puisse montrer la suite."""
+"""List of patients in the menu (defect found in 18.3): a real practice has ~2,000 patients; the list arrives in pages of
+100 and the server gives the total number (`X-Total-Count` header), so that the menu never says "100" when there are
+2,000 and can show the rest."""
 
 from app.database import SessionLocal
 from app.models import Patient

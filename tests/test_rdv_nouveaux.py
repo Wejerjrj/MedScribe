@@ -1,8 +1,8 @@
-"""Étape 19.5 (amélioration n° 7 de l'essai complet 18.3) : pastille des rendez-vous pris en ligne.
+"""Step 19.5 (improvement no. 7 from the full trial 18.3): badge for the appointments booked online.
 
-Avant, le médecin ne voyait un rendez-vous pris sur sa page publique qu'en ouvrant l'agenda. Maintenant l'icône de
-l'agenda porte le nombre de rendez-vous en ligne À VENIR qu'il n'a pas encore vus (comme la messagerie) ; ouvrir
-l'agenda les montre avec « Nouveau » puis les marque vus. Colonne `rendez_vous.vu_le` (migration montée et descente)."""
+Before, the doctor only saw an appointment booked on their public page by opening the calendar. Now the calendar icon
+carries the number of UPCOMING online appointments they have not seen yet (like the messages); opening the calendar shows
+them with "New" then marks them as seen. Column `rendez_vous.vu_le` (migration up and down)."""
 
 from sqlalchemy import create_engine
 
@@ -13,7 +13,7 @@ from tests.interface import source_js
 from tests.test_migration_israel import alembic, colonnes, monter
 from tests.test_prise_rdv_reservation import horloge_et_facteurs, lien, reserver  # noqa: F401 (fixtures)
 
-AVANT = "e5a6b7c8d9f0"  # photo du patient (17.3e), dernière migration d'avant 19.5
+AVANT = "e5a6b7c8d9f0"  # patient's photo (17.3e), last migration before 19.5
 
 
 def nouveaux(client, auth) -> int:
@@ -41,7 +41,7 @@ def test_appointments_entered_by_the_doctor_are_never_new(client, auth, lien):  
 
 def test_a_past_unseen_booking_no_longer_counts(client, auth, lien, horloge_et_facteurs):  # noqa: F811
     reserver(client, lien)
-    horloge_et_facteurs["maintenant"] = horloge_et_facteurs["maintenant"].replace(day=23)  # le rendez-vous est passé
+    horloge_et_facteurs["maintenant"] = horloge_et_facteurs["maintenant"].replace(day=23)  # the appointment is past
     assert nouveaux(client, auth) == 0
 
 

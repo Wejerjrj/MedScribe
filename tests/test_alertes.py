@@ -1,7 +1,7 @@
-"""Étape 14.6 : détection d'incidents de sécurité. Trois signaux : un médecin qui ouvre une quantité anormale de
-dossiers en peu de temps (compte volé, extraction), une rafale de connexions échouées (tentative de devinette), un
-journal des accès altéré (14.4a). Une alerte = une ligne d'erreur dans les journaux + une ligne du journal des accès
-+ un message à `ALERT_WEBHOOK_URL` s'il est réglé. Jamais un nom, un patient ni un contenu médical."""
+"""Step 14.6: detection of security incidents. Three signals: a doctor who opens an abnormal number of records in a short
+time (stolen account, extraction), a burst of failed logins (guessing attempt), an altered access log (14.4a). An alert
+= an error line in the logs + a line in the access log + a message to `ALERT_WEBHOOK_URL` if it is set. Never a name, a
+patient or medical content."""
 
 import json
 import urllib.request
@@ -130,19 +130,19 @@ def test_detection_task_is_scheduled_and_never_raises(client, monkeypatch):
 
 
 def test_the_drill_triggers_the_alarm_and_leaves_no_trace(client):
-    """L'exercice (`python -m app.alertes exercice`) simule un accès en masse, vérifie que l'alerte part, puis retire ses
-    lignes : on s'entraîne sans polluer le journal."""
+    """The drill (`python -m app.alertes exercice`) simulates bulk access, checks that the alert goes out, then removes
+    its lines: one can practise without polluting the log."""
     with SessionLocal() as db:
         assert alertes.exercice(db) is True
         assert db.query(AuditLog).count() == 0
 
 
-# ---------- Messagerie (étape 16.5g) ----------
+# ---------- Mailbox (step 16.5g) ----------
 
 def test_a_burst_of_received_emails_is_detected_per_doctor(client):
     ajouter(70, action="courriel_recu", entity="courriel")
-    ajouter(40, action="courriel_refuse", entity="courriel")  # refusés par les limites : comptent aussi
-    ajouter(90, action="courriel_recu", entity="courriel", doctor_id=2)  # un autre médecin, sous le seuil
+    ajouter(40, action="courriel_refuse", entity="courriel")  # refused by the limits: they count too
+    ajouter(90, action="courriel_recu", entity="courriel", doctor_id=2)  # another doctor, under the threshold
     (alerte,) = detecter()
     assert alerte["type"] == "rafale_courriels" and alerte["medecin"] == 1 and alerte["nombre"] == 110
 
@@ -156,7 +156,7 @@ def test_mass_sending_by_one_doctor_is_detected(client):
 
 def test_guessing_ids_on_document_links_is_detected(client):
     ajouter(8, action="lien_echec", entity="lien", doctor_id=1)
-    ajouter(8, action="lien_echec", entity="lien", doctor_id=2)  # tous liens et médecins confondus
+    ajouter(8, action="lien_echec", entity="lien", doctor_id=2)  # all links and doctors together
     (alerte,) = detecter()
     assert alerte["type"] == "essais_liens" and alerte["medecin"] is None and alerte["nombre"] == 16
 
@@ -178,7 +178,7 @@ def test_mail_alerts_are_documented_in_the_incident_procedure():
 
 
 def test_a_burst_of_booking_requests_is_detected(client):
-    """16.7d : 30 demandes de code en 15 min sur la page d'un médecin (inondation, créneaux bloqués)."""
+    """16.7d: 30 code requests in 15 min on a doctor's page (flooding, slots blocked)."""
     ajouter(35, action="prise_rdv_demande", entity="demande_rdv")
     (alerte,) = detecter()
     assert alerte["type"] == "rafale_demandes_rdv" and alerte["medecin"] == 1 and alerte["nombre"] == 35

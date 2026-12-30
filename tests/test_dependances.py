@@ -1,7 +1,7 @@
-"""L'image Docker n'installe que `requirements.txt` (pas `requirements-dev.txt`) : tout paquet importé par `app/` doit y
-être. `httpx` (app/ses.py, app/push.py) n'y était pas : l'API de l'image ne démarrait pas (vu au 1er essai réel de
-Docker, le 28/10). Ne couvre que les imports directs : une dépendance qu'un paquet oublie de déclarer (`requests` de
-faster-whisper) ne se voit que dans l'image (`docker compose up --build`)."""
+"""The Docker image installs only `requirements.txt` (not `requirements-dev.txt`): every package imported by `app/` must
+be there. `httpx` (app/ses.py, app/push.py) was not: the image's API did not start (seen at the 1st real Docker trial,
+on 28/10). Covers only direct imports: a dependency that a package forgets to declare (`requests` of faster-whisper)
+only shows in the image (`docker compose up --build`)."""
 
 import ast
 import re
@@ -10,8 +10,8 @@ from importlib.metadata import packages_distributions
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-# Importés directement mais toujours installés par un paquet de requirements.txt (vu dans l'image) : pas à épingler à
-# part, au risque de contredire la version que ce paquet exige.
+# Imported directly but always installed by a package of requirements.txt (seen in the image): not to pin separately, at the
+# risk of contradicting the version that package requires.
 VIENT_AVEC = {"numpy": "faster-whisper (ctranslate2)", "starlette": "fastapi"}
 
 

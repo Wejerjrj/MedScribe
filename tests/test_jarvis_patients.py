@@ -1,8 +1,8 @@
-"""Phase 10 : les mains de Jarvis sur les dossiers patients.
+"""Phase 10: Jarvis's hands on the patient records.
 
-10.1 — créer un patient : uniquement ce que le médecin a dit (rien d'inventé : ni date, ni allergie, ni sexe déduit du
-prénom) ; un homonyme existant bloque la création tant que le médecin n'a pas confirmé qu'il s'agit d'une autre
-personne ; mêmes contrôles que le formulaire ; journalisé.
+10.1 — create a patient: only what the doctor said (nothing made up: no date, no allergy, no sex deduced from the first
+name); an existing namesake blocks the creation until the doctor has confirmed that it is another person; same checks as the
+form; logged.
 """
 
 import pytest
@@ -16,7 +16,7 @@ PAUL = {"nom": "Martin", "prenom": "Paul", "date_naissance": "1980-03-03", "sexe
 
 
 def resultat_outil(claude) -> dict:
-    """Ce que Claude a reçu en retour de l'outil."""
+    """What Claude received back from the tool."""
     return claude.last["body"]["messages"][-1]["content"][0]
 
 
@@ -56,10 +56,10 @@ def test_homonym_blocks_creation_until_confirmed(client, auth, claude):
     client.post("/api/patients", json={"nom": "MARTIN", "prenom": "paul", "date_naissance": "1955-01-20"}, headers=auth)
     jarvis_appelle(claude, "creer_patient", **PAUL)
     chat(client, auth, "Crée Paul Martin")
-    assert len(patients(client, auth)) == 1  # rien créé
+    assert len(patients(client, auth)) == 1  # nothing created
     retour = resultat_outil(claude)
     assert not retour.get("is_error") and "existe déjà" in retour["content"] and "20/01/1955" in retour["content"]
-    # Le médecin confirme : c'est une autre personne.
+    # The doctor confirms: it is another person.
     jarvis_appelle(claude, "creer_patient", **{**PAUL, "confirmer_homonyme": True})
     chat(client, auth, "Oui, c'est un autre Paul Martin, crée-le")
     assert len(patients(client, auth)) == 2
@@ -70,7 +70,7 @@ def test_other_doctors_patients_are_not_homonyms(client, auth, claude):
     client.post("/api/patients", json={"nom": "Martin", "prenom": "Paul"}, headers=autre)
     jarvis_appelle(claude, "creer_patient", **PAUL)
     chat(client, auth, "Crée Paul Martin")
-    assert len(patients(client, auth)) == 1  # le Paul Martin d'un autre cabinet n'empêche rien
+    assert len(patients(client, auth)) == 1  # the Paul Martin of another practice prevents nothing
     retour = resultat_outil(claude)
     assert not retour.get("is_error") and "existe déjà" not in retour["content"]
 
@@ -84,7 +84,7 @@ def test_invalid_values_are_refused(client, auth, claude, modif):
 
 
 def test_created_patient_is_in_jarvis_context_for_the_next_action(client, auth, claude):
-    """Créer puis enchaîner (ex. « crée-le et ajoute de l'Acamol ») : Claude reçoit l'ID du dossier créé."""
+    """Create then go on (e.g. "create them and add Acamol"): Claude receives the id of the record created."""
     jarvis_appelle(claude, "creer_patient", **PAUL)
     chat(client, auth, "Crée Paul Martin")
     (cree,) = patients(client, auth)
@@ -95,9 +95,9 @@ def test_rule_forbids_inventing_values():
     assert "invente" in llm.JARVIS_TOOLS[[o["name"] for o in llm.JARVIS_TOOLS].index("creer_patient")]["description"]
 
 
-# ---------- 10.2 : mettre à jour le dossier ----------
-# Ajouter complète sans rien effacer ; remplacer (donc retirer / effacer) un élément médical (allergies, antécédents,
-# traitements de fond) n'est appliqué qu'après la confirmation du médecin, via PATCH /api/patients/{id}/dossier.
+# ---------- 10.2: updating the record ----------
+# Adding completes without erasing anything; replacing (so removing / erasing) a medical item (allergies, history, long-term
+# treatments) is applied only after the doctor's confirmation, through PATCH /api/patients/{id}/dossier.
 
 @pytest.fixture
 def alice(client, auth) -> dict:
@@ -150,7 +150,7 @@ def test_replacing_medical_text_needs_confirmation(client, auth, alice, claude, 
     avant = dossier(client, auth, alice["id"])
     modifier(claude, alice["id"], champ, "remplacer", valeur)
     r = chat(client, auth, "Corrige son dossier")
-    assert dossier(client, auth, alice["id"]) == avant  # rien n'a changé
+    assert dossier(client, auth, alice["id"]) == avant  # nothing changed
     assert r["status"] == "confirmation" and r["action"] == "modifier_dossier"
     assert r["payload"]["champ"] == champ and r["payload"]["avant"] == avant[champ]
     assert r["payload"]["apres"] == (valeur or None) and r["payload"]["patient_id"] == alice["id"]

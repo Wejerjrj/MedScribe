@@ -1,4 +1,4 @@
-"""Jarvis à travers la vraie API (/api/copilot/chat), avec un faux serveur Claude qui décide quel outil appeler."""
+"""Jarvis through the real API (/api/copilot/chat), with a fake Claude server that decides which tool to call."""
 
 import pytest
 
@@ -17,7 +17,7 @@ def appel_outil(outil: str, id_: str = "tu_1", **arguments) -> dict:
 
 
 def tour_outils(*appels) -> dict:
-    """Un tour de Claude qui appelle un ou plusieurs outils."""
+    """A Claude turn that calls one or more tools."""
     return {"content": [THINK, *appels], "stop_reason": "tool_use"}
 
 
@@ -26,7 +26,7 @@ def tour_texte(texte: str) -> dict:
 
 
 def jarvis_appelle(claude, outil: str, **arguments) -> None:
-    """Claude appelle `outil` avec ces arguments, puis (après le résultat de l'outil) conclut par une phrase."""
+    """Claude calls `outil` with these arguments, then (after the tool's result) ends with a sentence."""
     claude.replies += [tour_outils(appel_outil(outil, **arguments)), tour_texte("Voilà.")]
 
 
@@ -36,7 +36,7 @@ def chat(client, headers, message="Fais-le"):
 
 @pytest.fixture
 def brouillon(client, auth, patient, fake_llm):
-    """Une consultation en brouillon du patient du médecin `auth`."""
+    """A draft consultation of the patient of doctor `auth`."""
     r = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth)
     return r.json()["id"]
 
@@ -53,7 +53,7 @@ def test_jarvis_cannot_write_into_another_doctors_patient(client, auth, patient,
     assert reponse["status"] != "action"
     assert apres["compte_rendu"] == avant["compte_rendu"] and apres["ordonnance"] == avant["ordonnance"]
     resultat = claude.last["body"]["messages"][-1]["content"][0]
-    assert resultat["is_error"] and "introuvable" in resultat["content"]  # l'outil a refusé
+    assert resultat["is_error"] and "introuvable" in resultat["content"]  # the tool refused
 
 
 @pytest.mark.parametrize("outil, arguments", ECRITURES)
@@ -73,18 +73,18 @@ def test_jarvis_cannot_delete_another_doctors_patient(client, auth, patient, cla
 
 
 def test_jarvis_never_deletes_a_patient_without_confirmation(client, auth, patient, brouillon, claude):
-    """Effacement définitif d'un dossier médical : Jarvis propose seulement, rien n'est supprimé."""
+    """Permanent erasing of a medical record: Jarvis only suggests, nothing is removed."""
     jarvis_appelle(claude, "supprimer_patient", patient_id=patient["id"])
     reponse = chat(client, auth, "Supprime Jean Dupont")
     assert reponse["status"] == "confirmation"
     assert reponse["payload"] == {"patient_id": patient["id"], "patient": "Jean Dupont"}
     assert "archivées" in reponse["reply"]
     dossier = client.get(f"/api/patients/{patient['id']}", headers=auth)
-    assert dossier.status_code == 200 and len(dossier.json()["consultations"]) == 1  # rien n'a été effacé
+    assert dossier.status_code == 200 and len(dossier.json()["consultations"]) == 1  # nothing was erased
 
 
 def test_confirmed_deletion_goes_through_the_audited_route(client, auth, patient, claude):
-    """Le clic « Supprimer définitivement » du front appelle DELETE /api/patients/{id}, qui journalise l'effacement."""
+    """The front end's "Remove permanently" click calls DELETE /api/patients/{id}, which logs the erasing."""
     jarvis_appelle(claude, "supprimer_patient", patient_id=patient["id"])
     pid = chat(client, auth, "Supprime Jean Dupont")["payload"]["patient_id"]
     assert client.delete(f"/api/patients/{pid}", headers=auth).json() == {"resultat": "supprime"}
@@ -99,12 +99,12 @@ def journal(client, headers):
 
 @pytest.mark.parametrize("outil, arguments", ECRITURES)
 def test_jarvis_writes_are_traced_in_the_audit_log(client, auth, patient, brouillon, claude, outil, arguments):
-    """Si une ordonnance est contestée, on doit savoir ce que Jarvis a écrit (et non le médecin), et quand."""
+    """If a prescription is disputed, we must know what Jarvis wrote (and not the doctor), and when."""
     jarvis_appelle(claude, outil, patient_id=patient["id"], **arguments)
     chat(client, auth)
     lignes = [a for a in journal(client, auth) if a["action"] == f"jarvis_{outil}"]
     assert len(lignes) == 1 and lignes[0]["entity"] == "consultation" and lignes[0]["entity_id"] == brouillon
-    # Le journal ne contient jamais de contenu médical : ni le médicament, ni le symptôme, ni le diagnostic.
+    # The log never contains medical content: neither the drug, nor the symptom, nor the diagnosis.
     assert next(iter(arguments.values())) not in str(journal(client, auth))
 
 
@@ -121,7 +121,7 @@ def test_jarvis_search_and_deletion_proposal_are_traced(client, auth, patient, c
 
 
 def test_jarvis_cannot_modify_a_validated_consultation(client, auth, patient, brouillon, claude):
-    """Une consultation validée est verrouillée : ni le médecin ni Jarvis ne peuvent plus la modifier."""
+    """A validated consultation is locked: neither the doctor nor Jarvis can change it any more."""
     client.post(f"/api/consultations/{brouillon}/validate", headers=auth)
     avant = client.get(f"/api/consultations/{brouillon}", headers=auth).json()
     jarvis_appelle(claude, "ajouter_medicament", patient_id=patient["id"], nom="Nurofen", posologie="400 mg")
@@ -130,7 +130,7 @@ def test_jarvis_cannot_modify_a_validated_consultation(client, auth, patient, br
     assert apres["ordonnance"] == avant["ordonnance"] and apres["status"] == "validated"
 
 
-# ---------- Étape 3.4 : ce qui vient du navigateur n'est pas digne de confiance ----------
+# ---------- Step 3.4: what comes from the browser is not trustworthy ----------
 
 @pytest.fixture
 def allergique(client, auth):
@@ -142,14 +142,14 @@ def allergique(client, auth):
 def test_jarvis_reads_allergies_from_the_database(client, auth, allergique, claude):
     claude.replies.append({"content": [THINK, {"type": "text", "text": "Noté."}], "stop_reason": "end_turn"})
     client.post("/api/copilot/chat", json={"message": "Prescris de l'amoxicilline", "patient_id": allergique["id"],
-                                           "antecedents": "RAS"},  # valeur falsifiée par le navigateur : ignorée
+                                           "antecedents": "RAS"},  # value forged by the browser: ignored
                 headers=auth)
     systeme = texte_systeme(claude.last)
     assert "Allergie à la pénicilline" in systeme and "RAS" not in systeme
 
 
 def test_jarvis_search_result_includes_allergies(client, auth, allergique, claude):
-    """Depuis l'accueil (« Mets de l'amoxicilline à Alice »), Jarvis doit connaître les allergies du patient trouvé."""
+    """From the home screen ("Put Alice on amoxicillin"), Jarvis must know the allergies of the patient found."""
     claude.replies.append({"content": [THINK, {"type": "tool_use", "id": "tu_1", "name": "rechercher_patient_par_nom",
                                                "input": {"recherche": "Durand"}}], "stop_reason": "tool_use"})
     claude.replies.append({"content": [THINK, {"type": "text", "text": "Attention, allergie."}], "stop_reason": "end_turn"})
@@ -169,7 +169,7 @@ def test_jarvis_search_treats_wildcards_literally(client, auth, patient, allergi
 def test_jarvis_refuses_another_doctors_patient_as_context(client, auth, patient, claude):
     pirate = make_doctor(client, "pirate@example.com")
     r = client.post("/api/copilot/chat", json={"message": "Résume ce dossier", "patient_id": patient["id"]}, headers=pirate)
-    assert r.status_code == 404 and claude.requests == []  # refusé avant même d'appeler Claude
+    assert r.status_code == 404 and claude.requests == []  # refused even before calling Claude
 
 
 def test_jarvis_internal_error_does_not_leak_details(client, auth, monkeypatch):
@@ -194,7 +194,7 @@ def test_jarvis_rejects_forged_or_oversized_requests(client, auth, claude, corps
 
 
 def test_jarvis_is_rate_limited(client, auth, claude, monkeypatch):
-    """Un script qui appelle Jarvis en boucle ne doit pas pouvoir vider le crédit API."""
+    """A script that calls Jarvis in a loop must not be able to drain the API credit."""
     from app import security
     from app.routers import copilot
     from tests.test_api import FakeRedis
@@ -207,10 +207,10 @@ def test_jarvis_is_rate_limited(client, auth, claude, monkeypatch):
     assert codes == [200, 200, 429] and len(claude.requests) == 2
 
 
-# ---------- Étape 3.5 : la vraie boucle d'outils ----------
+# ---------- Step 3.5: the real tool loop ----------
 
 def test_jarvis_chains_search_then_action_in_one_message(client, auth, patient, brouillon, claude):
-    """« Mets du Nurofen à Dupont » : Jarvis trouve le patient PUIS ajoute le médicament, sans faire reformuler."""
+    """"Put Dupont on Nurofen": Jarvis finds the patient THEN adds the drug, without asking to rephrase."""
     claude.replies += [
         tour_outils(appel_outil("rechercher_patient_par_nom", recherche="Dupont")),
         tour_outils(appel_outil("ajouter_medicament", "tu_2", patient_id=patient["id"], nom="Nurofen", posologie="400 mg")),
@@ -224,7 +224,7 @@ def test_jarvis_chains_search_then_action_in_one_message(client, auth, patient, 
 
 
 def test_jarvis_handles_parallel_tool_calls(client, auth, patient, brouillon, claude):
-    """Deux outils dans le même tour : tous exécutés, tous les résultats renvoyés dans UN seul message."""
+    """Two tools in the same turn: all run, all results sent back in ONE single message."""
     claude.replies += [
         tour_outils(appel_outil("ajouter_medicament", "tu_1", patient_id=patient["id"], nom="Nurofen", posologie="400 mg"),
                     appel_outil("ajouter_symptome", "tu_2", patient_id=patient["id"], description="Vertiges")),
@@ -237,8 +237,8 @@ def test_jarvis_handles_parallel_tool_calls(client, auth, patient, brouillon, cl
 
 
 def test_jarvis_adds_a_clinical_finding_said_by_the_doctor(client, auth, patient, brouillon, claude):
-    """« Jarvis, ajoute tension 150/85 » (étape 13.1f2b3) : la constatation va dans l'examen clinique du brouillon,
-    l'écran la reçoit (action), le journal le trace."""
+    """"Jarvis, add blood pressure 150/85" (step 13.1f2b3): the finding goes into the draft's clinical examination, the
+    screen receives it (action), the log records it."""
     jarvis_appelle(claude, "ajouter_examen_clinique", patient_id=patient["id"], constatation="Tension 150/85")
     reponse = chat(client, auth, "Ajoute tension 150 sur 85 à l'examen")
     assert [a["action"] for a in reponse["actions"]] == ["ajouter_examen_clinique"]
@@ -252,7 +252,7 @@ def test_jarvis_adds_a_clinical_finding_said_by_the_doctor(client, auth, patient
 def test_jarvis_stops_after_too_many_turns(client, auth, patient, claude):
     claude.replies += [tour_outils(appel_outil("rechercher_patient_par_nom", recherche="Dupont"))] * 10
     reponse = chat(client, auth)
-    assert "découper" in reponse["reply"] and len(claude.requests) == 6  # JARVIS_MAX_TOURS : le coût reste borné
+    assert "découper" in reponse["reply"] and len(claude.requests) == 6  # JARVIS_MAX_TOURS: the cost stays bounded
 
 
 def test_jarvis_document_is_returned_with_its_content(client, auth, claude):
@@ -263,22 +263,23 @@ def test_jarvis_document_is_returned_with_its_content(client, auth, claude):
     assert reponse["status"] == "document" and reponse["payload"]["contenu_redige"].startswith("Je soussigné")
 
 
-# Outils qui écrivent du CONTENU MÉDICAL : stricts (l'API garantit le format de leurs arguments).
+# Tools that write MEDICAL CONTENT: strict (the API guarantees the format of their arguments).
 STRICTS = {"creer_patient", "modifier_dossier", "ajouter_complement", "rediger_document", "ajouter_medicament",
            "retirer_medicament", "modifier_medicament", "modifier_examens", "ecrire_recommandations", "ajouter_symptome",
            "modifier_diagnostic", "ajouter_examen_clinique"}
-# Arguments simples (ID, dates, heures), revérifiés par le serveur (test ci-dessous) : non stricts. L'API refuse trop
-# d'outils stricts (erreurs 400 mesurées le 14/10 : « too many strict tools », puis « compiled grammar is too large »).
+# Simple arguments (IDs, dates, times), checked again by the server (test below): not strict. The API refuses too many strict
+# tools (400 errors measured on 14/10: "too many strict tools", then "compiled grammar is too large").
 AUTRES = {"rechercher_patient_par_nom", "rechercher_patientele", "resume_patient", "consulter_historique",
           "lister_taches", "lister_rdv", "ouvrir_page", "supprimer_patient", "creer_tache", "cocher_tache",
           "creer_rdv", "modifier_rdv", "annuler_rdv",
-          # 11.13 : texte du message tiré de modèles fixes du serveur, arguments revérifiés (langue, accord, conseil).
+          # 11.13: text of the message taken from fixed server templates, arguments checked again (language, consent,
+          # advice).
           "preparer_message_resultats",
-          # 16.5f : lecture seule de la boîte MedScribe.
+          # 16.5f: read-only access to the MedScribe mailbox.
           "lire_messagerie",
           # 17.8 : une consultation en entier, transcription comprise (lecture seule).
           "lire_consultation",
-          # 19.1b : deux identifiants ; les médicaments viennent de la consultation validée, jamais de Claude.
+          # 19.1b: two ids; the drugs come from the validated consultation, never from Claude.
           "renouveler_ordonnance"}
 
 
@@ -287,32 +288,32 @@ def test_jarvis_tools_respect_the_api_limits_and_medical_writing_tools_are_stric
     chat(client, auth, "Bonjour")
     outils = claude.last["body"]["tools"]
     assert {o["name"] for o in outils} == STRICTS | AUTRES
-    assert {o["name"] for o in outils if o.get("strict")} == STRICTS  # ensemble accepté par la vraie API
+    assert {o["name"] for o in outils if o.get("strict")} == STRICTS  # set accepted by the real API
     assert all(o["input_schema"]["additionalProperties"] is False
                and set(o["input_schema"]["required"]) == set(o["input_schema"]["properties"]) for o in outils)
-    from app.llm import _TYPES  # tout type déclaré est revérifié par le serveur (sinon : plantage à l'appel)
+    from app.llm import _TYPES  # every declared type is checked again by the server (otherwise: crash on the call)
 
     assert all(p["type"] in _TYPES and p.get("items", {"type": "string"})["type"] in _TYPES
                for o in outils for p in o["input_schema"]["properties"].values())
 
 
 @pytest.mark.parametrize("nom, arguments", [
-    ("resume_patient", {"patient_id": "1"}),  # texte au lieu d'un nombre (PostgreSQL le refuserait)
+    ("resume_patient", {"patient_id": "1"}),  # text instead of a number (PostgreSQL would refuse it)
     ("consulter_historique", {}),  # champ obligatoire absent
     ("consulter_historique", {"patient_id": 1, "question": "?"}),  # champ en trop
     ("rechercher_patient_par_nom", {"recherche": 5}),
     ("lister_taches", {"jusqu_au": None}),
-    ("lister_rdv", {"du": "2026-10-15", "au": "2026-10-15", "patient_id": True}),  # booléen : pas un entier
+    ("lister_rdv", {"du": "2026-10-15", "au": "2026-10-15", "patient_id": True}),  # boolean: not an integer
     ("rechercher_patientele", {"terme": "asthme", "champ": "partout", "sans_visite_depuis_jours": 0}),  # hors enum
-    ("modifier_examens", {"patient_id": 1, "ajouter": "NFS", "retirer": []}),  # texte au lieu d'une liste
-    ("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", 3], "retirer": []}),  # élément de liste invalide
+    ("modifier_examens", {"patient_id": 1, "ajouter": "NFS", "retirer": []}),  # text instead of a list
+    ("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", 3], "retirer": []}),  # invalid list item
 ])
 def test_malformed_arguments_are_refused(client, auth, claude, patient, nom, arguments):
     claude.replies += [tour_outils(appel_outil(nom, **arguments)), tour_texte("Je corrige.")]
     reponse = chat(client, auth, "Cherche")
     resultat = next(b for b in claude.last["body"]["messages"][-1]["content"] if b["type"] == "tool_result")
     assert resultat["is_error"] and "Arguments invalides" in resultat["content"]
-    assert reponse["reply"] == "Je corrige."  # Jarvis peut se reprendre : rien n'a planté
+    assert reponse["reply"] == "Je corrige."  # Jarvis can correct itself: nothing crashed
 
 
 PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -331,7 +332,7 @@ def test_jarvis_rejects_unknown_image_format(client, auth, claude):
     assert r["status"] == "error" and "Format" in r["reply"] and claude.requests == []
 
 
-# ---------- Étape 4.4 : mémoire patient (historique relu dans PostgreSQL) ----------
+# ---------- Step 4.4: patient memory (history re-read from PostgreSQL) ----------
 
 def consultation_validee(client, auth, patient_id: int) -> int:
     cid = client.post(f"/api/patients/{patient_id}/consultations/text", json=TEXTE,
@@ -341,7 +342,7 @@ def consultation_validee(client, auth, patient_id: int) -> int:
 
 
 def historique_renvoye(claude) -> dict:
-    """Résultat de l'outil consulter_historique tel que Claude l'a reçu."""
+    """Result of the consulter_historique tool as Claude received it."""
     return claude.last["body"]["messages"][-1]["content"][0]
 
 
@@ -352,7 +353,7 @@ def test_jarvis_reads_validated_history_only(client, auth, patient, fake_llm, cl
     jarvis_appelle(claude, "consulter_historique", patient_id=patient["id"])
     chat(client, auth, "Combien de bronchites a-t-il eues ?")
     texte = historique_renvoye(claude)["content"]
-    assert f"n°{validee}" in texte and f"n°{brouillon}" not in texte  # un brouillon n'est pas encore validé
+    assert f"n°{validee}" in texte and f"n°{brouillon}" not in texte  # a draft is not validated yet
     assert "Bronchite virale" in texte and "Paracétamol 1 g (3 fois par jour)" in texte and "Consultation du " in texte
 
 
@@ -392,7 +393,7 @@ def test_jarvis_history_is_capped_to_most_recent(client, auth, patient, fake_llm
 
 
 def test_jarvis_finds_patient_by_full_name_first_time(client, auth, patient, claude):
-    """« Jean Dupont » doit être trouvé au premier essai : une relance coûterait un appel à Claude de plus."""
+    """"Jean Dupont" must be found at the first try: a retry would cost one more call to Claude."""
     claude.replies += [tour_outils(appel_outil("rechercher_patient_par_nom", recherche="Jean Dupont")),
                        tour_texte("Trouvé.")]
     chat(client, auth, "Ouvre Jean Dupont")
@@ -406,7 +407,7 @@ def test_jarvis_empty_search_is_an_error(client, auth, claude):
 
 
 def test_jarvis_is_told_which_formatting_the_chat_displays(client, auth, claude):
-    """Le chat n'affiche que le gras et les listes : Jarvis doit le savoir (sinon le médecin voit des symboles bruts)."""
+    """The chat only shows bold and lists: Jarvis must know it (otherwise the doctor sees raw symbols)."""
     claude.replies.append(tour_texte("Bonjour."))
     chat(client, auth, "Bonjour")
     assert "**gras**" in texte_systeme(claude.last) and "listes" in texte_systeme(claude.last)

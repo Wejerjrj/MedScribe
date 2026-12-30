@@ -1,13 +1,13 @@
-"""Étape 16.7c : un patient réserve lui-même un créneau sur la page publique du médecin.
+"""Step 16.7c: a patient books a slot themselves on the doctor's public page.
 
-1. Il choisit un créneau libre et donne prénom, nom, portable israélien, e-mail facultatif (aucun motif : pas de donnée
-   médicale sur une page publique) ; un champ caché piège les robots.
-2. Un code à 6 chiffres part par SMS ou par e-mail (depuis la boîte MedScribe du médecin) ; le créneau est TENU 10 min
-   (personne d'autre ne peut le prendre) ; 5 essais.
-3. Le bon code crée le rendez-vous « pris en ligne » (nom libre, jamais rattaché seul à un dossier) et envoie une
-   confirmation avec un lien d'annulation (jamais d'information médicale).
-Limites : par adresse IP, par téléphone (3 demandes par 24 h, 2 rendez-vous à venir), par médecin et par jour. Les
-jetons (demande, annulation) ne sont gardés que hachés et n'entrent dans aucun journal."""
+1. They choose a free slot and give first name, last name, Israeli mobile, optional e-mail (no reason: no medical data on a
+   public page); a hidden field traps robots.
+2. A 6-digit code goes out by text message or by e-mail (from the doctor's MedScribe mailbox); the slot is HELD for 10 min
+   (nobody else can take it); 5 tries.
+3. The right code creates the appointment "booked online" (free-text name, never attached to a record on its own) and sends a
+   confirmation with a cancellation link (never medical information).
+Limits: per IP address, per phone (3 requests per 24 h, 2 upcoming appointments), per doctor and per day. The tokens
+(request, cancellation) are only kept hashed and go into no log."""
 
 import logging
 import re
@@ -97,14 +97,14 @@ def test_booking_by_sms_code_creates_an_online_appointment(client, auth, lien):
     assert demande["canal"] == "sms" and "code_demo" not in demande
     ((numero, texte_sms),) = SMS_ENVOYES
     assert numero == "+972544123456" and re.search(r"\b\d{6}\b", texte_sms) and "Dr Test Docteur" in texte_sms
-    assert CRENEAU not in heures_libres(client, lien)  # tenu pendant la vérification
+    assert CRENEAU not in heures_libres(client, lien)  # held during the check
     r = confirmer(client, lien, demande["jeton"], code_envoye())
     assert r.status_code == 201, r.text
     assert r.json()["debut"] == CRENEAU
     (rdv,) = rdvs()
     assert rdv.source == "en_ligne" and rdv.patient_id is None and rdv.motif is None
     assert rdv.nom_libre == "Dana Cohen" and rdv.contact_telephone == "+972544123456" and rdv.duree_minutes == 30
-    assert "/rdv/annuler/" in SMS_ENVOYES[-1][1]  # confirmation avec le lien d'annulation
+    assert "/rdv/annuler/" in SMS_ENVOYES[-1][1]  # confirmation with the cancellation link
     assert CRENEAU not in heures_libres(client, lien)
     with SessionLocal() as db:
         assert db.scalars(select(AuditLog).where(AuditLog.action == "rdv_en_ligne")).first() is not None
@@ -115,7 +115,7 @@ def test_the_appointment_appears_in_the_doctor_calendar_marked_online(client, au
     (r,) = client.get("/api/rdv", params={"debut": "2026-10-22", "fin": "2026-10-23"}, headers=auth).json()
     assert r["patient"] == "Dana Cohen" and r["en_ligne"] is True and r["contact_telephone"] == "+972 54-412-3456"
     assert r["contact_telephone_e164"] == "+972544123456" and r["contact_telephone_infos"]["pays"] == "IL"
-    assert r["motif"] is None  # rien de médical n'a été demandé
+    assert r["motif"] is None  # nothing medical was asked
 
 
 def test_booking_by_email_comes_from_the_doctor_box_and_never_keeps_the_code(client, auth, lien):
@@ -147,12 +147,12 @@ def test_demo_shows_the_code_on_screen(client, auth, lien, monkeypatch):
     assert r.json()["code_demo"] == code_envoye()
 
 
-# ---------- Ce qui est refusé ----------
+# ---------- What is refused ----------
 
-@pytest.mark.parametrize("debut", ["2026-10-22T08:10:00+03:00",  # pas un début de créneau
-                                   "2026-10-22T11:00:00+03:00",  # fermé
-                                   "2026-10-15T09:00:00+03:00",  # passé
-                                   "2026-11-26T08:00:00+02:00"])  # au-delà de l'horizon
+@pytest.mark.parametrize("debut", ["2026-10-22T08:10:00+03:00",  # not the start of a slot
+                                   "2026-10-22T11:00:00+03:00",  # closed
+                                   "2026-10-15T09:00:00+03:00",  # past
+                                   "2026-11-26T08:00:00+02:00"])  # beyond the horizon
 def test_only_a_free_slot_can_be_asked(client, auth, lien, debut):
     r = demander(client, lien, debut=debut)
     assert r.status_code == 409 and r.json()["code"] == "serveur.prise_rdv_creneau_pris"
@@ -224,7 +224,7 @@ def test_unknown_request_or_other_page(client, auth, lien):
     jeton = demander(client, lien).json()["jeton"]
     assert confirmer(client, lien, "inconnu" * 6, "123456").status_code == 404
     autre = client.post("/api/prise-rdv/nouveau-lien", headers=auth).json()["lien"]
-    assert confirmer(client, autre, jeton, code_envoye()).status_code == 201  # même médecin, nouveau lien : valable
+    assert confirmer(client, autre, jeton, code_envoye()).status_code == 201  # same doctor, new link: valid
 
 
 # ---------- Limites ----------
@@ -263,14 +263,14 @@ def test_the_patient_cancels_with_the_link(client, auth, lien):
     jeton = jeton_annulation()
     r = client.get(f"/api/public/rdv-annulation/{jeton}")
     assert r.status_code == 200 and r.json()["debut"] == CRENEAU and r.json()["annulable"] is True
-    assert "Dana" not in r.text  # rien que l'heure et le médecin
-    assert r.json()["couleurs"] is None  # 20.4 : la couleur du cabinet, ici celle d'origine (aucune choisie)
+    assert "Dana" not in r.text  # only the time and the doctor
+    assert r.json()["couleurs"] is None  # 20.4: the practice's colour, here the original one (none chosen)
     r = client.post(f"/api/public/rdv-annulation/{jeton}")
     assert r.status_code == 200
     assert rdvs() == [] and CRENEAU in heures_libres(client, lien)
     with SessionLocal() as db:
         (tache,) = db.scalars(select(Tache)).all()
-    assert "Dana Cohen" in tache.texte and "en ligne" in tache.texte  # le médecin est prévenu
+    assert "Dana Cohen" in tache.texte and "en ligne" in tache.texte  # the doctor is notified
     assert client.post(f"/api/public/rdv-annulation/{jeton}").status_code == 404
 
 
@@ -292,7 +292,7 @@ def test_a_cancelled_by_the_doctor_appointment_cannot_be_cancelled_again(client,
     assert client.get(f"/api/public/rdv-annulation/{jeton}").status_code == 404
 
 
-# ---------- Ce qui est gardé ----------
+# ---------- What is kept ----------
 
 def test_patient_details_are_encrypted_and_tokens_only_hashed(client, auth, lien):
     r = demander(client, lien)
@@ -336,7 +336,7 @@ def test_public_page_script_is_valid_and_safe():
 
 
 def test_a_confirmed_online_booking_notifies_the_doctor_devices(client, auth, lien, monkeypatch):
-    """18.7g : « Nouveau rendez-vous pris en ligne » sur ses appareils, après le commit ; pas pour une demande seule."""
+    """18.7g: "New appointment booked online" on their devices, after the commit; not for a request alone."""
     from app import push
 
     prevenus = []

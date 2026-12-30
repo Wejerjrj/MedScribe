@@ -1,9 +1,9 @@
-"""Étape 16.5e2 : confirmation et rappel de rendez-vous par e-mail, depuis la boîte MedScribe du médecin.
+"""Step 16.5e2: appointment confirmation and reminder by e-mail, from the doctor's MedScribe mailbox.
 
-Seulement au patient qui a donné son accord aux e-mails (case cochée par le médecin, datée) ; jamais d'information
-médicale (ni motif ni diagnostic) ; dans la langue du patient ; à l'heure du cabinet. Confirmation : le médecin clique
-dans l'agenda. Rappel : la tâche de chaque heure (`rappels.envoyer_rappels`) envoie un e-mail seulement quand le SMS ne
-peut pas partir (pas d'accord SMS, numéro fixe...) : jamais deux rappels pour un même rendez-vous."""
+Only to the patient who agreed to e-mails (box ticked by the doctor, dated); never medical information (neither reason nor
+diagnosis); in the patient's language; in the practice's time. Confirmation: the doctor clicks in the calendar. Reminder:
+the hourly task (`rappels.envoyer_rappels`) sends an e-mail only when the text message cannot go out (no text message
+consent, landline number...): never two reminders for the same appointment."""
 
 from datetime import timedelta
 
@@ -43,7 +43,7 @@ def envoyes() -> list[Courriel]:
         return list(db.scalars(select(Courriel).where(Courriel.sens == "envoye").order_by(Courriel.id)))
 
 
-DEMAIN_10H = MAINTENANT + timedelta(days=1, hours=-1)  # vendredi 16 octobre, 10 h à Tel-Aviv (7 h UTC)
+DEMAIN_10H = MAINTENANT + timedelta(days=1, hours=-1)  # Friday 16 October, 10 am in Tel Aviv (7 am UTC)
 
 
 # ---------- Confirmation ----------
@@ -126,7 +126,7 @@ def lancer() -> dict:
 
 
 def test_reminder_goes_by_email_when_no_sms_is_possible(client, auth, boite):
-    p = creer_patient(client, auth)  # pas de téléphone, pas d'accord SMS
+    p = creer_patient(client, auth)  # no phone, no text message consent
     rid = creer_rdv(client, auth, DEMAIN_10H, p["id"], motif=MOTIF)
     bilan = lancer()
     assert bilan["envoyes"] == 1 and bilan["par_courriel"] == 1
@@ -167,13 +167,13 @@ def test_failed_email_reminder_is_retried_next_hour(client, auth, boite, monkeyp
     FauxSMTP.panne = False
     assert lancer()["envoyes"] == 1
     (msg,) = FauxSMTP.remis
-    assert msg["Auto-Submitted"] == "auto-generated"  # les répondeurs automatiques ne répondent pas
+    assert msg["Auto-Submitted"] == "auto-generated"  # automatic responders do not reply
     assert [c.envoi for c in envoyes()] == ["echec", "envoye"]
 
 
 def test_automatic_reminders_are_kept_but_never_shown(client, auth, boite):
-    """Étape 12.2 (propriétaire) : « tout se passe en arrière-plan, le site ne doit rien voir » : le rappel par e-mail est
-    gardé (preuve, export) mais n'apparaît pas dans « Envoyés » ; une confirmation demandée par le médecin, si."""
+    """Step 12.2 (owner): "everything happens in the background, the site must see nothing": the e-mail reminder is kept
+    (proof, export) but does not appear in "Sent"; a confirmation asked for by the doctor does."""
     p = creer_patient(client, auth)
     rid = creer_rdv(client, auth, DEMAIN_10H, p["id"])
     lancer()

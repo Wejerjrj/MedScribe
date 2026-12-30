@@ -1,6 +1,6 @@
-"""Étape 13.1f1e2 : deux modèles de Whisper — `large-v3-turbo` (général) et ivrit.ai (passages en hébreu) —,
-chargés une fois, 8 cœurs, nouvelles tentatives limitées ; la dictée à Jarvis choisit aussi son modèle.
-Faux modèles : rien n'est téléchargé ni calculé."""
+"""Step 13.1f1e2: two Whisper models — `large-v3-turbo` (general) and ivrit.ai (Hebrew passages) —, loaded once, 8 cores,
+limited retries; the dictation to Jarvis also chooses its model.
+Fake models: nothing is downloaded or computed."""
 from types import SimpleNamespace
 
 import numpy as np
@@ -25,7 +25,7 @@ class FauxModele:
 
 @pytest.fixture
 def deux_modeles(monkeypatch):
-    """Réglages de la vente : un modèle général + un modèle pour l'hébreu ; les modèles « chargés » sont gardés."""
+    """Production settings: a general model + a model for Hebrew; the "loaded" models are kept."""
     s = get_settings()
     monkeypatch.setattr(s, "whisper_model", "general")
     monkeypatch.setattr(s, "whisper_model_hebreu", "hebreu")
@@ -66,18 +66,18 @@ def test_each_model_is_loaded_once_with_the_chosen_cpu_threads(monkeypatch):
     monkeypatch.setattr(llm.transcription, "_modeles_whisper", {})
     for _ in range(3):
         llm.transcription._get_whisper("he"), llm.transcription._get_whisper("ar"), llm.transcription._get_whisper(), llm.transcription._get_whisper_langue()
-    assert construits == [("hebreu", 8), ("general", 8), ("langue", 8)]  # 3 modèles en mémoire, chacun une fois
+    assert construits == [("hebreu", 8), ("general", 8), ("langue", 8)]  # 3 models in memory, each once
 
 
 def test_retries_are_bounded(deux_modeles):
-    """faster-whisper refait une fenêtre ratée jusqu'à 6 fois (températures 0 à 1) : un paquet pouvait coûter 6 fois
-    son temps (tours de 48 à 68 s en 13.1f1c). Au plus une nouvelle tentative."""
+    """faster-whisper redoes a failed window up to 6 times (temperatures 0 to 1): a chunk could cost 6 times its time
+    (rounds of 48 to 68 s in 13.1f1c). At most one retry."""
     llm.transcription.transcrire_audio(np.zeros(TAUX, np.float32), "he")
     temperatures = deux_modeles["hebreu"].appels[0]["temperature"]
     assert temperatures == llm.WHISPER_TEMPERATURES and len(temperatures) == 2 and temperatures[0] == 0
 
 
-# ---------- Un fichier entier (dictée à Jarvis, consultation envoyée d'un bloc) ----------
+# ---------- A whole file (dictation to Jarvis, consultation sent in one block) ----------
 
 @pytest.fixture
 def fichier(deux_modeles, monkeypatch):
@@ -99,7 +99,7 @@ def test_a_hebrew_dictation_goes_to_the_hebrew_model(fichier, deux_modeles):
 @pytest.mark.parametrize("probas, langue", [({"ru": 0.99, "he": 0.01}, "ru"), ({"he": 0.4, "ar": 0.35}, None)],
                          ids=["russe", "peu_sur"])
 def test_other_or_unsure_dictations_go_to_the_general_model(fichier, deux_modeles, probas, langue):
-    """Langue sûre : imposée (et ses mots médicaux, 13.1f1e3) ; peu sûre : le modèle général la reconnaît lui-même."""
+    """Certain language: imposed (and its medical words, 13.1f1e3); uncertain: the general model recognises it itself."""
     fichier(probas)
     assert llm.transcription.transcrire("dictee.webm") == "texte general"
     assert deux_modeles["general"].appels[0]["language"] == langue and "hebreu" not in deux_modeles

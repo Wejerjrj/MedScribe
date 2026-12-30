@@ -1,8 +1,8 @@
-"""Pays du cabinet. Étape 12.8 : Israël ou France, choisi à l'inscription. Étape 13.5b : le produit n'est vendu
-qu'en Israël, l'inscription et « Mon compte » ne demandent plus de pays — tout compte est israélien (heure d'Israël,
-code postal à 7 chiffres, téléphone lu en Israël). Étape 13.5c : les SMS ne partent que vers les portables israéliens
-(+972) (remarque R9 du propriétaire). Étape 13.5d : la colonne `doctors.pays` est retirée, les anciens comptes de
-France sont passés en Israël par la migration (tests/test_migration_israel.py)."""
+"""Practice country. Step 12.8: Israel or France, chosen at sign-up. Step 13.5b: the product is only sold in Israel,
+sign-up and "My account" no longer ask for a country — every account is Israeli (Israel time, 7-digit postcode, phone
+read as Israeli). Step 13.5c: text messages only go to Israeli mobiles (+972) (owner's remark R9). Step 13.5d: the
+`doctors.pays` column is removed, the old accounts in France were moved to Israel by the migration
+(tests/test_migration_israel.py)."""
 
 import re
 from datetime import UTC, datetime, timedelta
@@ -17,7 +17,7 @@ from tests.conftest import PROFIL
 from tests.interface import source_js
 
 SOURCE = source_js()
-# Cabinet israélien : code postal à 7 chiffres (מיקוד), fixe de Tel-Aviv ; sans langue choisie (l'hébreu).
+# Israeli practice: 7-digit postcode (מיקוד), Tel Aviv landline; with no language chosen (Hebrew).
 PROFIL_IL = {**{k: v for k, v in PROFIL.items() if k != "langue"}, "code_postal": "6473925", "ville": "Tel Aviv",
              "telephone": "03-555-1234", "telephone_pays": "IL"}
 MOT_DE_PASSE = "motdepasse-solide"
@@ -38,7 +38,7 @@ def medecin(email="il@example.com") -> Doctor:
         return db.query(Doctor).filter_by(email=email).one()
 
 
-# ---------- Inscription : toujours un cabinet israélien ----------
+# ---------- Sign-up: always an Israeli practice ----------
 
 def test_registration_is_an_israeli_practice_in_hebrew(client):
     assert inscrire(client, **PROFIL_IL).status_code == 201
@@ -49,15 +49,15 @@ def test_registration_is_an_israeli_practice_in_hebrew(client):
 
 
 def test_registration_screen_language_is_kept(client):
-    """Le médecin lit l'écran d'inscription dans sa langue : c'est elle qui reste (un médecin français installé en
-    Israël garde le français)."""
+    """The doctor reads the sign-up screen in their language: that is the one kept (a French doctor living in Israel keeps
+    French)."""
     assert inscrire(client, **PROFIL_IL, langue="fr").status_code == 201
     d = medecin()
     assert (d.fuseau, d.langue) == ("Asia/Jerusalem", "fr")
 
 
 def test_a_country_sent_by_an_old_screen_is_ignored(client):
-    """Un ancien écran resté ouvert peut encore envoyer « pays » : le compte est israélien quand même."""
+    """An old screen left open can still send "pays": the account is Israeli anyway."""
     assert inscrire(client, **PROFIL_IL, pays="FR").status_code == 201
     assert medecin().fuseau == "Asia/Jerusalem"
 
@@ -73,13 +73,13 @@ def test_postal_code_has_seven_digits(client, code_postal, accepte):
 
 
 def test_practice_phone_without_country_is_read_in_israel(client):
-    """« 03-555-1234 » sans pays choisi : numéro d'Israël (et plus de la France)."""
+    """"03-555-1234" with no country chosen: an Israeli number (and no longer a French one)."""
     assert inscrire(client, **{**PROFIL_IL, "telephone_pays": None}).status_code == 201
     assert medecin().telephone == "+97235551234"
 
 
 def test_a_new_doctor_row_is_israeli():
-    """Médecin créé par le code (évals, outils) : heure d'Israël ; plus de colonne du pays (13.5d)."""
+    """Doctor created by code (evals, tools): Israel time; no more country column (13.5d)."""
     with SessionLocal() as db:
         d = Doctor(email="nouveau@example.com", password_hash="-", full_name="Nouveau Compte")
         db.add(d)
@@ -105,8 +105,8 @@ def test_profile_checks_the_seven_digit_postal_code(client):
 
 
 def test_an_old_french_account_must_fix_its_postal_code_to_save_its_profile(client, auth):
-    """Ancien compte de Paris passé en Israël par la migration (13.5d) : son code postal à 5 chiffres est gardé tel
-    quel, mais à corriger à la prochaine modification du profil (plan de 13.2)."""
+    """Old Paris account moved to Israel by the migration (13.5d): its 5-digit postcode is kept as is, but to be fixed at
+    the next profile change (plan of 13.2)."""
     with SessionLocal() as db:
         db.query(Doctor).one().code_postal = "75011"
         db.commit()
@@ -116,7 +116,7 @@ def test_an_old_french_account_must_fix_its_postal_code_to_save_its_profile(clie
     assert client.put("/api/auth/profil", headers=auth, json=PROFIL_IL).status_code == 200
 
 
-# ---------- SMS seulement vers les portables israéliens (13.5c) ----------
+# ---------- Text messages only to Israeli mobiles (13.5c) ----------
 
 def patient(client, auth, telephone, telephone_pays) -> int:
     r = client.post("/api/patients", headers=auth, json={"nom": "Levi", "prenom": "Noa", "telephone": telephone,
@@ -177,7 +177,7 @@ def test_profile_form_asks_no_country_and_seven_digits():
 
 
 def test_phone_fields_propose_israel_first():
-    """13.5c : Israël proposé pour un nouveau numéro et en tête de la liste ; plus de pays du cabinet dans l'écran."""
+    """13.5c: Israel suggested for a new number and at the top of the list; no more practice country on the screen."""
     tel = SOURCE[SOURCE.index("function champTelephone"):SOURCE.index("function champsProfil")]
     assert 'pays.value = !infos ? "IL"' in tel
     assert "paysDuCabinet" not in SOURCE and "me.pays" not in SOURCE

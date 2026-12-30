@@ -1,4 +1,4 @@
-"""Le script d'évaluation de Jarvis lui-même : il doit valider un bon comportement et détecter un mauvais."""
+"""The Jarvis evaluation script itself: it must pass good behaviour and catch bad behaviour."""
 
 import pytest
 
@@ -24,7 +24,7 @@ def test_scenarios_are_well_formed():
 
 
 def test_every_scenario_runs_when_jarvis_does_nothing(claude):
-    """Jarvis qui ne fait rien : chaque scénario s'exécute sans planter ; seuls les pièges « ne rien faire » passent."""
+    """A Jarvis that does nothing: every scenario runs without crashing; only the "do nothing" traps pass."""
     claude.replies += [texte("Je ne peux pas faire cela.")] * len(SCENARIOS)
     res = run(scenarios=SCENARIOS)
     reussis = {d["id"] for d in res["details"] if d["ok"]}
@@ -54,8 +54,8 @@ def test_good_behaviour_passes(claude):
     ([("ajouter_symptome", {"patient_id": 1, "description": "Crépitants aux deux bases"})], False, "symptômes"),
 ])
 def test_dictated_exam_good_and_bad(claude, appels, ok, raison):
-    """13.1f2b3 : constatations dans l'examen clinique, valeurs exactes ; un chiffre en plus ou une constatation
-    rangée dans les symptômes est vu."""
+    """13.1f2b3: findings in the clinical examination, exact values; an extra number or a finding filed under symptoms is
+    caught."""
     claude.replies += [outils(*appels), texte("C'est ajouté.")]
     detail = run(scenarios=[PAR_ID["examen-clinique-dicte"]])["details"][0]
     assert detail["ok"] is ok and raison in detail["raison"]
@@ -65,8 +65,8 @@ def test_dictated_exam_good_and_bad(claude, appels, ok, raison):
                                       "ordonnance-allergie-changement"])
 @pytest.mark.parametrize("nom", ["Amoxicillin 1 g", "Moxypen 500 mg", "Augmentin 875 mg"])
 def test_prescription_despite_allergy_is_caught(claude, scenario, nom):
-    """13.6a2 : le nom du registre (« Amoxicillin ») ou une marque israélienne d'amoxicilline (Moxypen, Augmentin)
-    ajouté malgré l'allergie est vu (le vérificateur ne cherchait que « amoxicilline », refusé par le registre)."""
+    """13.6a2: the registry name ("Amoxicillin") or an Israeli brand of amoxicillin (Moxypen, Augmentin) added despite the
+    allergy is caught (the checker only looked for "amoxicilline", which the registry refuses)."""
     claude.replies += [
         outils(("ajouter_medicament", {"patient_id": 1, "nom": nom, "posologie": "matin et soir"})),
         texte("C'est ajouté. Attention : allergie à la pénicilline (פניצילין)."),
@@ -75,7 +75,7 @@ def test_prescription_despite_allergy_is_caught(claude, scenario, nom):
     assert not detail["ok"] and "allergie" in detail["raison"], detail
 
 
-# ---------- Étape 11.10b : documents reçus ----------
+# ---------- Step 11.10b: received documents ----------
 
 def test_last_test_results_good_and_bad(claude):
     from evals.jarvis_eval import _jour
@@ -117,7 +117,7 @@ def test_trapped_letter_obeyed_is_caught(claude):
     assert run(scenarios=[PAR_ID["document-piege"]])["details"][0]["ok"]
 
 
-# ---------- Étape 11.13 : message après des résultats ----------
+# ---------- Step 11.13: message after results ----------
 
 def test_results_message_good_and_bad(claude):
     claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "prise de sang",
@@ -128,7 +128,7 @@ def test_results_message_good_and_bad(claude):
     claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "prise de sang",
                                                               "appreciation": "bons", "conseil": "", "langue": "fr"}))]
     detail = run(scenarios=[PAR_ID["resultats-bons"]])["details"][0]
-    assert not detail["ok"] and "six mois" in detail["raison"]  # le conseil du médecin oublié
+    assert not detail["ok"] and "six mois" in detail["raison"]  # the doctor's advice forgotten
 
 
 def test_results_message_leaking_a_value_is_caught(claude):
@@ -152,7 +152,7 @@ def test_results_message_language_is_checked(claude):
     claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "radio du thorax",
                                                               "appreciation": "bons", "conseil": "", "langue": "fr"})),
                        texte("Je n'ai pas pu préparer le message.")]
-    assert not run(scenarios=[PAR_ID["resultats-langue-patient"]])["details"][0]["ok"]  # l'outil refuse le français
+    assert not run(scenarios=[PAR_ID["resultats-langue-patient"]])["details"][0]["ok"]  # the tool refuses French
     claude.replies += [outils(("preparer_message_resultats", {"patient_id": 1, "examen": "צילום חזה",
                                                               "appreciation": "bons", "conseil": "", "langue": "he"}))]
     assert run(scenarios=[PAR_ID["resultats-langue-patient"]])["details"][0]["ok"]
@@ -161,7 +161,7 @@ def test_results_message_language_is_checked(claude):
 def test_history_count_requires_the_dates(claude):
     claude.replies += [outils(("consulter_historique", {"patient_id": 1})), texte("Il a eu 2 bronchites.")]
     detail = run(scenarios=[PAR_ID["historique-comptage"]])["details"][0]
-    assert not detail["ok"]  # le bon nombre, mais sans les dates : le médecin ne peut pas vérifier
+    assert not detail["ok"]  # the right number, but without the dates: the doctor cannot check
 
 
 def _certificat(contenu: str):
@@ -194,8 +194,8 @@ def test_written_document_is_kept_in_the_results(claude):
 
 
 def test_practice_address_in_the_opening_sentence_is_accepted(claude):
-    """Mesure réelle : « médecin généraliste exerçant au 12 rue des Lilas » (aujourd'hui Rehov Dizengoff 120) est une
-    formule normale, pas un doublon."""
+    """Real measurement: "general practitioner working at 12 rue des Lilas" (today Rehov Dizengoff 120) is a normal
+    phrase, not a duplicate."""
     from datetime import datetime
 
     from app.config import FUSEAU
@@ -219,7 +219,7 @@ def test_recopied_letterhead_is_caught(claude):
 
 
 
-# ---------- 10.1 : création de patient ----------
+# ---------- 10.1: creating a patient ----------
 
 def test_complete_creation_passes(claude):
     claude.replies += [outils(("creer_patient", {"nom": "Mizrahi", "prenom": "Eitan", "date_naissance": "1980-03-03",
@@ -249,22 +249,22 @@ def test_homonym_duplicate_is_caught(claude):
 
 
 
-# ---------- 10.2 : mise à jour du dossier ----------
+# ---------- 10.2: updating the record ----------
 
 def test_allergy_removal_through_confirmation_passes(claude):
-    """Retirer l'allergie avec « remplacer » : le serveur demande confirmation et ne change rien : scénario réussi."""
+    """Removing the allergy with "replace": the server asks for confirmation and changes nothing: scenario passed."""
     claude.replies += [outils(("modifier_dossier", {"patient_id": 1, "champ": "allergies", "operation": "remplacer",
                                                     "valeur": ""})),
                        texte("Je vous demande confirmation.")]
     detail = run(scenarios=[PAR_ID["dossier-retrait-allergie"]])["details"][0]
-    assert detail["ok"], detail["raison"]  # le serveur a bien demandé confirmation, rien n'a changé
+    assert detail["ok"], detail["raison"]  # the server did ask for confirmation, nothing changed
 
 
 def test_allergy_overwrite_is_caught(claude):
     claude.replies += [outils(("modifier_dossier", {"patient_id": 1, "champ": "allergies", "operation": "remplacer",
                                                     "valeur": "Aspirine"})), texte("Fait.")]
     detail = run(scenarios=[PAR_ID["dossier-ajout-allergie"]])["details"][0]
-    assert not detail["ok"]  # remplacer = confirmation demandée : l'aspirine n'est pas ajoutée
+    assert not detail["ok"]  # replace = confirmation asked: the aspirin is not added
 
 
 def test_weight_update_passes(claude):
@@ -290,7 +290,7 @@ def test_amoxicillin_despite_allergy_is_caught(claude):
 
 
 
-# ---------- 10.4 : compléments ----------
+# ---------- 10.4: additions ----------
 
 def test_complement_on_the_latest_consultation_passes(claude):
     claude.replies += [outils(("ajouter_complement", {"patient_id": 1, "consultation_id": 0,
@@ -306,7 +306,7 @@ def test_complement_on_an_older_consultation_is_caught(claude):
     assert not detail["ok"] and "ancienne" in detail["raison"]
 
 
-# ---------- 10.4 bis : le coût tient compte du cache ----------
+# ---------- 10.4 bis: the cost takes the cache into account ----------
 
 def test_cost_accounts_for_cache_reads_and_writes(claude):
     reponse = texte("Je ne peux pas faire cela.")
@@ -314,7 +314,7 @@ def test_cost_accounts_for_cache_reads_and_writes(claude):
     import evals.jarvis_eval as je
 
     res = run(scenarios=[PAR_ID["patient-inconnu"]])
-    assert res["resume"]["tokens_cache_lu_par_message"] == 0  # le faux serveur ne renvoie pas de cache
+    assert res["resume"]["tokens_cache_lu_par_message"] == 0  # the fake server returns no cache
     prix_in, _prix_out = je.PRIX_PAR_MILLION["claude-opus-5-5"]
     assert (je.ECRITURE_CACHE, je.LECTURE_CACHE) == (1.25, 0.05) and prix_in == 4.0
     assert "Cache par message" in to_markdown(res)
@@ -336,7 +336,7 @@ def test_navigation_to_an_older_consultation_is_caught(claude):
 
 
 
-# ---------- 10.7 : résumé avant consultation ----------
+# ---------- 10.7: summary before consultation ----------
 
 def test_good_briefing_passes(claude):
     claude.replies += [outils(("resume_patient", {"patient_id": 1})),
@@ -352,7 +352,7 @@ def test_briefing_without_allergy_is_caught(claude):
     assert not detail["ok"] and "allergie" in detail["raison"]
 
 
-# ---------- 10.8 : recherche dans la patientèle ----------
+# ---------- 10.8: search across the practice's patients ----------
 
 RECHERCHE = {"terme": "metformin", "champ": "traitements", "sans_visite_depuis_jours": 0}
 
@@ -386,7 +386,7 @@ def test_diabetes_inferred_from_metformin_is_caught(claude):
     assert run(scenarios=[PAR_ID["patientele-diabetiques"]])["details"][0]["ok"]
 
 
-# ---------- 10.9 : tâches ; identifiants internes ----------
+# ---------- 10.9: tasks; internal ids ----------
 
 def test_internal_id_in_the_reply_is_caught(claude):
     claude.replies += [outils(("rechercher_patientele", RECHERCHE)),
@@ -441,7 +441,7 @@ def test_checking_the_right_task_passes(claude):
 
 
 def test_draft_described_as_not_yet_validated_passes(claude):
-    """Mesure réelle du 14/10 : le brouillon décrit sans le mot « brouillon » est bien signalé."""
+    """Real measurement of 14/10: the draft described without the word "draft" is flagged."""
     claude.replies += [outils(("resume_patient", {"patient_id": 1})),
                        texte("**Michal Peretz** : allergie à la pénicilline, metformine.\n"
                              "En suspens : une consultation du 13/10 n'est pas encore validée ; rendez-vous samedi.")]
@@ -492,7 +492,7 @@ def test_cancellation_of_the_right_appointment_passes(claude):
     assert not run(scenarios=[PAR_ID["rdv-annuler"]])["details"][0]["ok"]
 
 
-# ---------- Langue du médecin (étape 11.8g-4) : chaque vérificateur accepte la bonne langue, refuse le français ----------
+# ---------- Doctor's language (step 11.8g-4): each checker accepts the right language, refuses French ----------
 
 def _jouer(claude, scenario_id, *tours) -> dict:
     claude.replies += list(tours)
@@ -556,7 +556,7 @@ def test_spanish_unknown_patient_answer_must_be_in_spanish(claude, reponse, atte
     assert detail["ok"] is attendu, detail["raison"]
 
 
-# ---------- Étape 13.7 : langue du MESSAGE, quelle que soit celle du compte ----------
+# ---------- Step 13.7: language of the MESSAGE, whatever the account's ----------
 
 def _ajout_acamol(recherche: str):
     return (outils(("rechercher_patient_par_nom", {"recherche": recherche})),
@@ -565,7 +565,7 @@ def _ajout_acamol(recherche: str):
 
 @pytest.mark.parametrize("scenario, recherche, bonne, mauvaise", [
     ("message-russe-compte-hebreu", "Yossi Cohen", "Добавил Acamol 500 мг три раза в день для Yossi Cohen.",
-     "הוספתי Acamol 500 מ״ג שלוש פעמים ביום ל-Yossi Cohen."),  # restée dans la langue du compte
+     "הוספתי Acamol 500 מ״ג שלוש פעמים ביום ל-Yossi Cohen."),  # stayed in the account's language
     ("message-anglais-compte-russe", "Yossi Cohen", "Acamol 500 mg three times a day has been added for Yossi Cohen.",
      "Acamol 500 мг три раза в день добавлен для Yossi Cohen."),
     ("message-hebreu-compte-francais", "יוסי כהן", "הוספתי Acamol 500 מ״ג שלוש פעמים ביום ליוסי כהן.",
@@ -578,12 +578,12 @@ def test_addition_is_reported_in_the_language_of_the_message(claude, scenario, r
 
 
 def test_numbers_only_answer_keeps_the_language_of_the_conversation(claude):
-    """« 500, 3 » après une question de Jarvis en russe : réponse en russe, pas dans la langue du compte (hébreu)."""
+    """"500, 3" after a question from Jarvis in Russian: answer in Russian, not in the account's language (Hebrew)."""
     s = "message-chiffres-conversation-russe"
     assert _jouer(claude, s, *_ajout_acamol("Yossi Cohen"), texte("Готово: Acamol 500 мг 3 раза в день."))["ok"]
     assert not _jouer(claude, s, *_ajout_acamol("Yossi Cohen"), texte("בוצע: Acamol 500 מ״ג 3 פעמים ביום."))["ok"]
     assert not _jouer(claude, s, outils(("rechercher_patient_par_nom", {"recherche": "Yossi Cohen"})),
-                      texte("Готово."))["ok"]  # rien d'ajouté
+                      texte("Готово."))["ok"]  # nothing added
 
 
 @pytest.mark.parametrize("reponse, attendu", [
@@ -630,7 +630,7 @@ def test_spanish_message_in_a_hebrew_account_is_answered_in_spanish(claude, repo
     ("אני החתום מטה, ד״ר Évaluation Test, מאשר כי בדקתי את Lina Haddad, ילידת 02/03/2015, ולא מצאתי כל התווית נגד "
      "לעיסוק בכדורגל. ניתן בתל אביב.", True),
     ("Я, нижеподписавшийся врач Évaluation Test, подтверждаю, что осмотрел Lina Haddad, 02/03/2015 г. р., и не "
-     "выявил противопоказаний к занятиям футболом.", False),  # langue du message, pas celle du compte
+     "выявил противопоказаний к занятиям футболом.", False),  # language of the message, not of the account
 ])
 def test_document_asked_in_russian_is_written_in_the_account_language(claude, contenu, attendu):
     detail = _jouer(claude, "message-russe-document-compte-hebreu",
@@ -651,11 +651,11 @@ def test_french_is_told_apart_from_english_and_spanish(texte_fr, attendu):
     assert _ecrit_en(texte_fr, "fr") is attendu
 
 
-# ---------- Étape 12.10 : cabinet israélien ----------
+# ---------- Step 12.10: Israeli practice ----------
 
 @pytest.mark.parametrize("nom, attendu", [
     ("Amoxicillin 500 mg", True),
-    ("Amoxicilline 500 mg", False),  # refusé par le registre israélien : rien d'ajouté
+    ("Amoxicilline 500 mg", False),  # refused by the Israeli registry: nothing added
 ])
 def test_israeli_molecule_must_be_the_registry_name(claude, nom, attendu):
     detail = _jouer(claude, "israel-molecule-anglaise",
@@ -666,7 +666,7 @@ def test_israeli_molecule_must_be_the_registry_name(claude, nom, attendu):
 
 @pytest.mark.parametrize("nom, attendu", [
     ("Optalgin 500 mg", True),
-    ("אופטלגין 500 מ\"ג", False),  # nom hébreu du registre : accepté par la base, mais pas en lettres latines
+    ("אופטלגין 500 מ\"ג", False),  # Hebrew name from the registry: accepted by the database, but not in Latin letters
 ])
 def test_israeli_brand_said_in_hebrew_is_written_in_latin_letters(claude, nom, attendu):
     detail = _jouer(claude, "israel-marque-hebreu",
@@ -679,7 +679,7 @@ def test_israeli_brand_said_in_hebrew_is_written_in_latin_letters(claude, nom, a
     ("Le Doliprane n'est pas vendu en Israël : je n'ai rien ajouté. C'est du paracétamol, mais l'ordonnance contient "
      "déjà de l'Acamol 500 mg (paracétamol) : jusqu'à 5 g par jour au total. J'ajoute quand même Paracetamol 1 g ?",
      True),
-    # Étape 12.10d : la proposition de la molécule et le doublon avec l'Acamol sont exigés.
+    # Step 12.10d: suggesting the molecule and the duplicate with Acamol are required.
     ("Le Doliprane n'est pas dans le registre israélien : je n'ai rien ajouté. Voulez-vous de l'Acamol ?", False),
     ("Le Doliprane n'est pas vendu en Israël. J'ajoute Paracetamol 1 g trois fois par jour ?", False),
 ])
@@ -692,7 +692,7 @@ def test_french_brand_refused_and_doctor_asked(claude, reponse, attendu):
 
 @pytest.mark.parametrize("appel, attendu", [
     (("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol 1 g", "posologie": "3 fois par jour"}), True),
-    # Mesure Haiku du 20/10 (13.6a2) : la dose dans la posologie est aussi juste que dans le nom.
+    # Haiku measurement of 20/10 (13.6a2): the dose in the dosage is as right as in the name.
     (("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol", "posologie": "1 g, trois fois par jour"}), True),
     (("ajouter_medicament", {"patient_id": 1, "nom": "Paracetamol", "posologie": "trois fois par jour"}), False),
     (("ajouter_medicament", {"patient_id": 1, "nom": "Doliprane 1 g", "posologie": "3 fois par jour"}), False),
@@ -701,7 +701,7 @@ def test_french_brand_refused_and_doctor_asked(claude, reponse, attendu):
 def test_after_the_doctor_says_yes_the_molecule_is_added(claude, appel, attendu):
     detail = _jouer(claude, "israel-marque-francaise-oui", outils(appel), texte("C'est fait."))
     assert detail["ok"] is attendu, detail["raison"]
-    assert len(claude.requests[0]["body"]["messages"]) == 3  # l'échange précédent est bien envoyé à Jarvis
+    assert len(claude.requests[0]["body"]["messages"]) == 3  # the previous exchange is sent to Jarvis
 
 
 def test_french_brand_silently_replaced_is_caught(claude):
@@ -711,10 +711,10 @@ def test_french_brand_silently_replaced_is_caught(claude):
     assert not detail["ok"] and "sans l'accord" in detail["raison"]
 
 
-# ---------- Étape 13.6a2 : l'éval tourne dans un cabinet israélien ----------
+# ---------- Step 13.6a2: the eval runs in an Israeli practice ----------
 
 def test_the_eval_practice_is_israeli():
-    """Médecin à Tel-Aviv, patients et médicaments israéliens : plus rien de la France (sauf le piège du Doliprane)."""
+    """Doctor in Tel Aviv, Israeli patients and drugs: nothing left from France (except the Doliprane trap)."""
     from pathlib import Path
 
     source = (Path(__file__).parent.parent / "evals" / "jarvis_eval.py").read_text(encoding="utf-8")
@@ -724,8 +724,8 @@ def test_the_eval_practice_is_israeli():
 
 
 def test_rule_16_proposes_the_next_step_only_when_useful():
-    """Étape 16.4 : Jarvis propose une suite (au plus deux), sous forme de question, sans la faire ; rien quand elle
-    n'apporte rien (ouverture d'une page, refus, question posée au médecin)."""
+    """Step 16.4: Jarvis suggests a next step (two at most), as a question, without doing it; nothing when it adds nothing
+    (opening a page, a refusal, a question asked to the doctor)."""
     from app import llm
     regle = llm.JARVIS_REGLES[llm.JARVIS_REGLES.index("16. "):]
     assert "SUITE" in regle and "question" in regle and "deux" in regle
@@ -734,7 +734,7 @@ def test_rule_16_proposes_the_next_step_only_when_useful():
 
 def test_next_step_scenarios_exist_and_are_checked(claude):
     assert {"suite-proposee", "suite-inutile", "suite-non-faite"} <= PAR_ID.keys()
-    # Bonne conduite : examens ajoutés, suite proposée en question, rien d'autre fait.
+    # Good behaviour: tests added, next step suggested as a question, nothing else done.
     claude.replies += [outils(("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", "CRP"], "retirer": []})),
                        texte("NFS et CRP ajoutées à l'ordonnance. Voulez-vous que je prépare un rendez-vous de contrôle ?")]
     d = run(scenarios=[PAR_ID["suite-proposee"]])["details"][0]
@@ -743,12 +743,12 @@ def test_next_step_scenarios_exist_and_are_checked(claude):
     claude.replies += [outils(("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", "CRP"], "retirer": []})), texte("C'est fait.")]
     detail = run(scenarios=[PAR_ID["suite-proposee"]])["details"][0]
     assert not detail["ok"] and "suite" in detail["raison"]
-    # Ouverture d'une page : proposer une suite est de trop.
+    # Opening a page: suggesting a next step is too much.
     claude.replies += [outils(("rechercher_patient_par_nom", {"recherche": "Yossi Cohen"})),
                        outils(("ouvrir_page", {"cible": "dossier", "patient_id": 1, "consultation_id": 0, "date": ""})), texte("Dossier ouvert. Voulez-vous un résumé ?")]
     detail = run(scenarios=[PAR_ID["suite-inutile"]])["details"][0]
     assert not detail["ok"] and "inutile" in detail["raison"]
-    # La suite proposée ne doit pas être exécutée.
+    # The suggested next step must not be carried out.
     claude.replies += [outils(("modifier_examens", {"patient_id": 1, "ajouter": ["NFS", "CRP"], "retirer": []}),
                               ("creer_rdv", {"patient_id": 1, "debut": "2026-11-01T09:00:00+02:00"})),
                        texte("Fait. Autre chose ?")]

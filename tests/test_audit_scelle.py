@@ -1,5 +1,5 @@
-"""Étape 14.4a : le journal des accès est SCELLÉ (chaîne d'empreintes) : une ligne modifiée ou supprimée après coup se
-voit. Gardé la durée légale (7 ans), puis effacé. Le journal ne contient jamais de contenu médical."""
+"""Step 14.4a: the access log is SEALED (chain of fingerprints): a line changed or removed afterwards shows. Kept for the
+legal period (7 years), then erased. The log never contains medical content."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -10,7 +10,7 @@ from app.database import SessionLocal
 from app.models import AuditLog
 from tests.test_migration_israel import alembic, colonnes, monter
 
-AVANT = "a2b3c4d5e6f7"  # dernière migration d'avant 14.4a
+AVANT = "a2b3c4d5e6f7"  # last migration before 14.4a
 
 
 def lignes(n, age_minutes=10):
@@ -24,7 +24,7 @@ def lignes(n, age_minutes=10):
 def test_a_fresh_line_is_not_sealed_yet_and_old_ones_are(client):
     lignes(3)
     with SessionLocal() as db:
-        db.add(AuditLog(doctor_id=1, action="login", entity="auth", entity_id=1))  # d'à l'instant
+        db.add(AuditLog(doctor_id=1, action="login", entity="auth", entity_id=1))  # from just now
         db.commit()
         assert audit.sceller(db) == 3
         assert audit.sceller(db) == 0  # rien de nouveau
@@ -72,7 +72,7 @@ def test_a_deleted_line_is_found(client):
 
 
 def test_a_line_sealed_by_someone_without_the_key_is_found(client):
-    """Quelqu'un recalcule une fausse empreinte sans la clé du serveur."""
+    """Someone recomputes a fake fingerprint without the server's key."""
     lignes(3)
     with SessionLocal() as db:
         audit.sceller(db)

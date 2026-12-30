@@ -1,6 +1,6 @@
-"""Étape 7.1 : une consultation validée reste verrouillée, mais le médecin peut y AJOUTER des compléments datés
-(informations apprises après la consultation). Le texte validé n'est jamais modifié ; un complément ne se modifie ni
-ne se supprime (une erreur se corrige par un nouveau complément)."""
+"""Step 7.1: a validated consultation stays locked, but the doctor can ADD dated additions to it (information learned
+after the consultation). The validated text is never changed; an addition is neither changed nor removed (a mistake is
+corrected by a new addition)."""
 
 import sqlite3
 
@@ -45,7 +45,7 @@ def test_complements_accumulate_in_order(client, auth, validee):
     completer(client, auth, validee, "Premier ajout.")
     r = completer(client, auth, validee, "  Correction du premier ajout : c'était le 12/10.  ")
     assert [c["texte"] for c in r.json()["complements"]] == [
-        "Premier ajout.", "Correction du premier ajout : c'était le 12/10."]  # espaces retirés
+        "Premier ajout.", "Correction du premier ajout : c'était le 12/10."]  # spaces removed
 
 
 def test_validated_report_itself_stays_locked(client, auth, validee):
@@ -82,7 +82,7 @@ def test_complement_on_another_doctors_consultation_is_404(client, validee):
 
 
 def test_complement_on_archived_consultation_is_404(client, auth, validee):
-    client.delete(f"/api/consultations/{validee}", headers=auth)  # validée → archivée
+    client.delete(f"/api/consultations/{validee}", headers=auth)  # validated → archived
     assert completer(client, auth, validee).status_code == 404
 
 
@@ -93,7 +93,7 @@ def test_complement_is_traced_and_encrypted(client, auth, validee):
     from app.database import engine
 
     stocke = sqlite3.connect(engine.url.database).execute("select complements from consultations").fetchone()[0]
-    assert "radio" not in stocke  # chiffré au repos
+    assert "radio" not in stocke  # encrypted at rest
 
 
 def test_complements_appear_in_the_report_pdf_only(client, auth, validee, monkeypatch):
@@ -105,7 +105,7 @@ def test_complements_appear_in_the_report_pdf_only(client, auth, validee, monkey
     assert client.get(f"/api/consultations/{validee}/pdf?kind=cr", headers=auth).status_code == 200
     assert "Compléments ajoutés après validation" in textes and any(AJOUT in t for t in textes)
     textes.clear()
-    # L'ordonnance a été remise au patient le jour de la consultation : un complément ne la modifie pas.
+    # The prescription was handed to the patient on the day of the consultation: an addition does not change it.
     client.get(f"/api/consultations/{validee}/pdf?kind=ordonnance", headers=auth)
     assert not any(AJOUT in t for t in textes)
 

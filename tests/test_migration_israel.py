@@ -1,10 +1,10 @@
-"""Étape 13.5d : migration de la base vers le produit israélien seul. Les comptes d'avant 12.8 restés en France
-passent en Israël (heure d'Israël) ; les colonnes `doctors.pays`, `doctors.rpps`, `doctors.numero_am` et
-`patients.numero_secu` (NIR) sont retirées — plus rien ne les lisait depuis 13.5b / 13.5c, et aucune vraie donnée
-n'existe (aucun vrai patient avant la fin de la phase 14). La descente les recrée vides.
+"""Step 13.5d: migration of the database to the Israel-only product. The accounts from before 12.8 still in France move to
+Israel (Israel time); the columns `doctors.pays`, `doctors.rpps`, `doctors.numero_am` and `patients.numero_secu` (NIR) are
+removed — nothing read them any more since 13.5b / 13.5c, and no real data exists (no real patient before the end of phase
+14). The downgrade recreates them empty.
 
-Alembic tourne dans un processus à part, sur une base jetable : son `env.py` lit `DATABASE_URL` et sa configuration
-des journaux (`alembic.ini`) ne doit pas toucher à ceux des tests."""
+Alembic runs in a separate process, on a throwaway database: its `env.py` reads `DATABASE_URL` and its logging
+configuration (`alembic.ini`) must not touch the tests' logging."""
 
 import os
 import subprocess
@@ -15,13 +15,13 @@ import pytest
 from sqlalchemy import create_engine, inspect, text
 
 RACINE = Path(__file__).parent.parent
-AVANT = "e9f0a1b2c3d4"  # dernière migration d'avant 13.5d
+AVANT = "e9f0a1b2c3d4"  # last migration before 13.5d
 
 
 def alembic(base: Path, *arguments: str) -> subprocess.CompletedProcess:
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{base}", "PYTHONIOENCODING": "utf-8"}
     return subprocess.run([sys.executable, "-m", "alembic", *arguments], cwd=RACINE, env=env, capture_output=True,
-                          text=True, encoding="utf-8", timeout=300, check=False)  # le test lit le code
+                          text=True, encoding="utf-8", timeout=300, check=False)  # the test reads the code
 
 
 def monter(base: Path, cible: str) -> None:
@@ -35,8 +35,8 @@ def colonnes(moteur, table: str) -> set[str]:
 
 @pytest.fixture
 def base(tmp_path):
-    """Base à la migration d'avant 13.5d : un ancien compte de Paris (RPPS, n° AM, code postal à 5 chiffres), un
-    compte israélien, un patient avec un NIR (chiffré dans la vraie base ; ici un texte quelconque)."""
+    """Database at the migration before 13.5d: an old Paris account (RPPS, health insurance no., 5-digit postcode), an
+    Israeli account, a patient with a NIR (encrypted in the real database; here any text)."""
     chemin = tmp_path / "migration.db"
     monter(chemin, AVANT)
     moteur = create_engine(f"sqlite:///{chemin}")
@@ -63,14 +63,14 @@ def test_upgrade_moves_old_french_accounts_to_israel_and_drops_french_columns(ba
     assert "numero_secu" not in colonnes(moteur, "patients")
     with moteur.connect() as conn:
         medecins = conn.execute(text("SELECT email, fuseau, code_postal, ville FROM doctors ORDER BY id")).all()
-        # Code postal à 5 chiffres gardé : à corriger à la prochaine modification du profil (plan de 13.2).
+        # 5-digit postcode kept: to be fixed at the next profile change (plan of 13.2).
         assert medecins == [("paris@example.com", "Asia/Jerusalem", "75011", "Paris"),
                             ("tlv@example.com", "Asia/Jerusalem", "6688101", "Tel-Aviv")]
         assert conn.execute(text("SELECT nom, prenom FROM patients")).all() == [("Dupont", "Jean")]
 
 
 def test_a_row_written_without_timezone_is_in_israel(base):
-    """Valeur de la colonne (et plus seulement du modèle Python) : heure d'Israël."""
+    """Value of the column (and no longer only of the Python model): Israel time."""
     chemin, moteur = base
     monter(chemin, "head")
     with moteur.begin() as conn:
@@ -81,7 +81,7 @@ def test_a_row_written_without_timezone_is_in_israel(base):
 
 
 def test_models_match_the_migrated_database(base):
-    """`alembic check` : les modèles et la base migrée sont identiques (aucune colonne oubliée d'un côté)."""
+    """`alembic check`: the models and the migrated database are identical (no column forgotten on either side)."""
     chemin, _ = base
     monter(chemin, "head")
     r = alembic(chemin, "check")
@@ -89,8 +89,8 @@ def test_models_match_the_migrated_database(base):
 
 
 def test_downgrade_brings_back_empty_columns_then_upgrade_again(base):
-    """Descente : colonnes recréées VIDES (rien n'est inventé), tous les comptes « IL » (ils sont en Israël) ;
-    remontée possible ensuite."""
+    """Downgrade: columns recreated EMPTY (nothing is made up), all accounts "IL" (they are in Israel); upgrading again is
+    possible afterwards."""
     chemin, moteur = base
     monter(chemin, "head")
     r = alembic(chemin, "downgrade", AVANT)

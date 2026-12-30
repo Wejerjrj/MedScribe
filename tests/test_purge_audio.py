@@ -1,9 +1,9 @@
-"""Étape 14.3c : l'audio d'une écoute en direct coupée et jamais reprise ne reste pas sans fin sur le serveur.
+"""Step 14.3c: the audio of a live listening that was cut and never resumed does not stay on the server forever.
 
-Au bout de 7 jours sans paquet ni reprise, le serveur fait ce que « Terminer » aurait fait pour l'audio : il transcrit
-TOUT ce qui reste (rien d'entendu n'est perdu), puis efface l'audio ; la consultation propose « Relancer la
-rédaction » à partir du texte. Whisper en panne : rien n'est effacé, nouvel essai le lendemain (choix recommandé,
-fait pendant la nuit du 20 au 21/10, à confirmer)."""
+After 7 days without a chunk or a resume, the server does what "Finish" would have done for the audio: it transcribes
+EVERYTHING that is left (nothing heard is lost), then erases the audio; the consultation suggests "Restart the writing"
+from the text. Whisper down: nothing is erased, new try the next day (recommended choice, made during the night of 20 to
+21/10, to be confirmed)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -22,8 +22,8 @@ def _abandonner(cid: int, jours: int) -> None:
 
 
 def _coupee_sans_transcription(client, auth, whisper, cid):  # noqa: F811
-    """Deux paquets reçus pendant une panne de Whisper : rien n'est transcrit, l'audio attend en base (le premier
-    déjà décodé dans `flux.audio`, le second encore en paquet)."""
+    """Two chunks received during a Whisper outage: nothing is transcribed, the audio waits in the database (the first
+    already decoded in `flux.audio`, the second still as a chunk)."""
     whisper.panne = True
     contenu = webm([1, 1, 0, 2, 2, 0])
     milieu = len(contenu) // 2
@@ -75,8 +75,8 @@ def test_whisper_failure_erases_nothing(client, auth, whisper, direct):  # noqa:
 
 
 def test_relaunch_after_purge_drafts_from_the_text(client, auth, patient, whisper, direct):  # noqa: F811
-    """« Relancer la rédaction » (13.1c) : la fiche le propose (plus « Reprendre ») ; le brouillon se rédige à partir de
-    la transcription, sans audio."""
+    """"Restart the writing" (13.1c): the file suggests it (no longer "Resume"); the draft is written from the transcript,
+    without audio."""
     from tests.test_ecoute_directe import lire
 
     cid = direct["id"]

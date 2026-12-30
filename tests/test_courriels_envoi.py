@@ -1,10 +1,10 @@
-"""Étape 16.5e1 : l'envoi réel des e-mails de la boîte MedScribe du médecin.
+"""Step 16.5e1: real sending of the e-mails of the doctor's MedScribe mailbox.
 
-Un seul point d'envoi (`courriels.envoyer`) : depuis l'adresse MedScribe ACTIVE du médecin (son nom affiché), jamais de
-« Répondre à » (les réponses reviennent dans sa boîte), texte seul, limites par médecin et par destinataire sur 24 heures,
-historique chiffré, journal sans contenu. Trois façons d'envoyer (`COURRIEL_ENVOI`) : simulation (défaut, rien ne part),
-SMTP, ou l'API d'Amazon SES (à Tel-Aviv, SES n'a pas de SMTP : étude 16.5a), signée AWS v4. Un envoi qui échoue est
-gardé « echec », jamais perdu en silence."""
+A single sending point (`courriels.envoyer`): from the doctor's ACTIVE MedScribe address (their display name), never a
+"Reply-To" (replies come back to their mailbox), text only, limits per doctor and per recipient over 24 hours, encrypted
+history, log without content. Three ways of sending (`COURRIEL_ENVOI`): simulation (default, nothing goes out), SMTP, or
+the Amazon SES API (in Tel Aviv, SES has no SMTP: study 16.5a), signed with AWS v4. A sending that fails is kept as
+"echec", never lost silently."""
 
 import base64
 import email
@@ -54,7 +54,7 @@ def actions() -> list[str]:
 
 
 class FauxSMTP:
-    """Retient les messages remis ; `panne` = le serveur refuse."""
+    """Captures the messages handed over; `panne` = the server refuses."""
     remis: ClassVar[list] = []
     enveloppes: ClassVar[list] = []
     panne = False
@@ -93,7 +93,7 @@ def smtp(monkeypatch):
 
 @pytest.fixture
 def aws(monkeypatch):
-    """Faux serveur d'Amazon SES : retient chaque requête ; `reponse` = ce qu'il répond."""
+    """Fake Amazon SES server: captures each request; `reponse` = what it answers."""
     s = get_settings()
     monkeypatch.setattr(s, "courriel_envoi", "ses")
     monkeypatch.setattr(s, "ses_access_key_id", "AKIDEXEMPLE")
@@ -113,7 +113,7 @@ def message_remis(raw: bytes) -> email.message.EmailMessage:
     return email.message_from_bytes(raw, policy=policy.default)
 
 
-# ---------- Simulation (défaut) ----------
+# ---------- Simulation (default) ----------
 
 def test_simulation_is_the_default_and_sends_nothing(client, auth, boite, monkeypatch):
     def interdit(*a, **k):
@@ -138,11 +138,11 @@ def test_smtp_sends_from_the_doctor_address_with_his_name_and_no_reply_to(client
     assert r.status_code == 201 and r.json()["envoi"] == "envoye"
     (msg,) = smtp.remis
     assert msg["From"] == f"Test Docteur <dr.cohen@{DOMAINE}>"
-    assert msg["To"] == "dana.cohen@example.com"  # le « De : » vérifié, jamais le « Répondre à »
+    assert msg["To"] == "dana.cohen@example.com"  # the verified "From:", never the "Reply-To"
     assert msg["Reply-To"] is None and msg["Subject"] == "Re: Rendez-vous"
     assert msg["Message-ID"].endswith(f"@{DOMAINE}>") and msg["Content-Language"] == "fr"
     assert msg.get_content_type() == "text/plain" and "jeudi à 10 h" in msg.get_content()
-    assert smtp.enveloppes == [(f"dr.cohen@{DOMAINE}", ["dana.cohen@example.com"])]  # enveloppe imposée
+    assert smtp.enveloppes == [(f"dr.cohen@{DOMAINE}", ["dana.cohen@example.com"])]  # envelope imposed
     (c,) = envoyes()
     assert c.envoi == "envoye" and c.reference == msg["Message-ID"]
     assert actions()[-1] == "courriel_envoye"
@@ -155,7 +155,7 @@ def test_smtp_failure_is_kept_as_failed_and_logged_without_content(client, auth,
         r = repondre(client, auth, recu(client, auth), texte="Votre glycémie est trop haute.")
     assert r.status_code == 201 and r.json()["envoi"] == "echec"
     (c,) = envoyes()
-    assert c.envoi == "echec" and c.texte == "Votre glycémie est trop haute."  # gardé : le médecin voit l'échec
+    assert c.envoi == "echec" and c.texte == "Votre glycémie est trop haute."  # kept: the doctor sees the failure
     assert actions()[-1] == "courriel_echec"
     journal = " ".join(r.getMessage() for r in caplog.records)
     assert "glycémie" not in journal and "dana" not in journal.lower()
@@ -201,8 +201,8 @@ def test_ses_network_error_is_a_failure(client, auth, boite, aws, monkeypatch):
     assert repondre(client, auth, recu(client, auth)).json()["envoi"] == "echec"
 
 
-# Exemples officiels de la signature AWS v4 (suite de tests « aws-sig-v4-test-suite » : get-vanilla, post-vanilla ;
-# guide IAM « Signature Version 4 » : ListUsers), clé d'exemple publiée par AWS.
+# Official examples of the AWS v4 signature (test suite "aws-sig-v4-test-suite": get-vanilla, post-vanilla; IAM guide
+# "Signature Version 4": ListUsers), sample key published by AWS.
 CLE_ID, CLE = "AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
 QUAND = datetime(2015, 8, 30, 12, 36, tzinfo=UTC)
 
@@ -233,7 +233,7 @@ def test_daily_limit_per_doctor(client, auth, boite, monkeypatch):
     assert repondre(client, auth, cid).status_code == 201
     r = repondre(client, auth, cid)
     assert r.status_code == 429 and r.json()["code"] == "serveur.courriel_limite"
-    assert len(envoyes()) == 2  # rien d'enregistré pour l'envoi refusé
+    assert len(envoyes()) == 2  # nothing saved for the refused sending
 
 
 def test_daily_limit_per_recipient(client, auth, boite, monkeypatch):
@@ -244,7 +244,7 @@ def test_daily_limit_per_recipient(client, auth, boite, monkeypatch):
     assert repondre(client, auth, dana).status_code == 201
     r = repondre(client, auth, dana)
     assert r.status_code == 429 and r.json()["code"] == "serveur.courriel_limite_destinataire"
-    assert repondre(client, auth, avi).status_code == 201  # un autre destinataire n'est pas touché
+    assert repondre(client, auth, avi).status_code == 201  # another recipient is not affected
 
 
 def test_limits_only_count_the_last_24_hours(client, auth, boite, monkeypatch):
@@ -274,7 +274,7 @@ def test_another_doctor_sendings_do_not_count(client, auth, boite, monkeypatch):
     assert repondre(client, auth, a).status_code == 201
 
 
-# ---------- Ce qui est gardé ----------
+# ---------- What is kept ----------
 
 def test_sent_email_is_encrypted_with_a_recipient_fingerprint(client, auth, boite, smtp):
     creer_patient(client, auth)
@@ -317,7 +317,7 @@ def test_doctor_name_cannot_inject_a_header(client, auth, boite, smtp):
     assert msg["Bcc"] is None and "\n" not in msg["From"] and "\n" not in msg["Subject"]
 
 
-# ---------- Réglages ----------
+# ---------- Settings ----------
 
 def test_settings_refuse_an_incomplete_sending_backend():
     base = {"secret_key": "k" * 40, "encryption_key": get_settings().encryption_key}

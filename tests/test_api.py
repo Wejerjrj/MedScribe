@@ -30,7 +30,7 @@ def test_duplicate_email_and_bad_login(client):
 
 
 class FakeRedis:
-    """Compteurs en mémoire : juste ce qu'utilise le limiteur de débit."""
+    """In-memory counters: just what the rate limiter uses."""
 
     def __init__(self):
         self.counts = {}
@@ -56,7 +56,7 @@ def test_login_rate_limit(client, monkeypatch):
 
 
 def test_rate_limit_fails_open_when_redis_is_down(client, monkeypatch):
-    """Une panne Redis ne doit jamais empêcher un médecin de se connecter."""
+    """A Redis outage must never stop a doctor from logging in."""
     monkeypatch.setattr(security.get_settings(), "rate_limit_enabled", True)
     monkeypatch.setattr(security, "redis_client", DeadRedis())
     r = client.post("/api/auth/login", data={"username": "a@b.co", "password": "x"})
@@ -90,10 +90,10 @@ def test_consultation_workflow(client, auth, patient, fake_llm):
     c = r.json()
     assert c["status"] == "draft" and c["warnings"] == [] and c["compte_rendu"]["symptomes"] == ["Toux", "Fièvre"]
 
-    # PDF refusé tant que non validé
+    # PDF refused as long as not validated
     assert client.get(f"/api/consultations/{c['id']}/pdf", headers=auth).status_code == 409
 
-    # Le médecin corrige
+    # The doctor corrects
     c["compte_rendu"]["diagnostic_presume"] = "Bronchite aiguë"
     upd = client.patch(f"/api/consultations/{c['id']}", json={"compte_rendu": c["compte_rendu"], "ordonnance": c["ordonnance"]}, headers=auth)
     assert upd.json()["compte_rendu"]["diagnostic_presume"] == "Bronchite aiguë"
@@ -127,7 +127,7 @@ def test_audio_upload_rules(client, auth, patient, fake_llm, monkeypatch):
     assert big.status_code == 413
     monkeypatch.setattr(security.get_settings(), "max_audio_mb", 25)
     ok = client.post(url, data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
-    # 202 : accepté, l'analyse se fait en arrière-plan (Celery) et le front interroge jusqu'à la fin.
+    # 202: accepted, the analysis runs in the background (Celery) and the front end polls until the end.
     assert ok.status_code == 202 and ok.json()["source"] == "audio" and ok.json()["status"] == "processing"
     done = client.get(f"/api/consultations/{ok.json()['id']}", headers=auth).json()
     assert done["status"] == "draft" and done["compte_rendu"]["motif_consultation"] == "Toux et fièvre"
@@ -142,7 +142,7 @@ def allergique(client, auth):
 
 @pytest.fixture
 def audit_espion(monkeypatch):
-    """Remplace l'appel à Claude de l'audit pharmacologique et note ce qu'il a reçu."""
+    """Replaces the call to Claude of the pharmacological check and records what it received."""
     from app import llm
 
     appels = []
@@ -158,9 +158,9 @@ def audit_espion(monkeypatch):
 def test_pharmaco_audit_runs_on_text_consultation(client, auth, allergique, fake_llm, audit_espion):
     r = client.post(f"/api/patients/{allergique['id']}/consultations/text", json={**TEXTE, "consentement": "Alice Durand"},
                     headers=auth)
-    ordonnance, dossier = audit_espion[0]  # le dossier permanent du patient (étape 7.2)
+    ordonnance, dossier = audit_espion[0]  # the patient's permanent record (step 7.2)
     assert "Allergies : Pénicilline." in dossier and ordonnance["medicaments"][0]["nom"] == "Paracétamol 1 g"
-    assert r.json()["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")  # en tête de liste
+    assert r.json()["warnings"][0].startswith("🚨 ALERTE PHARMACOLOGIQUE")  # at the top of the list
 
 
 def test_pharmaco_audit_runs_on_audio_consultation(client, auth, allergique, fake_llm, audit_espion):
@@ -172,7 +172,7 @@ def test_pharmaco_audit_runs_on_audio_consultation(client, auth, allergique, fak
 
 
 def test_audio_is_written_to_the_shared_folder(client, auth, patient, fake_llm, monkeypatch, tmp_path):
-    """En Docker, API et worker sont deux conteneurs : l'audio doit être déposé dans le dossier partagé."""
+    """In Docker, the API and the worker are two containers: the audio must be dropped in the shared folder."""
     from app.routers import consultations
 
     partage = tmp_path / "audio-partage"
@@ -183,7 +183,7 @@ def test_audio_is_written_to_the_shared_folder(client, auth, patient, fake_llm, 
                     data=AUDIO, files={"audio": ("a.webm", b"fake-audio", "audio/webm")}, headers=auth)
     assert r.status_code == 202
     assert chemins and Path(chemins[0]).parent == partage
-    assert crypto.lire_chiffre(chemins[0]) == b"fake-audio"  # chiffré sur le disque (14.3f2, test_audio_chiffre.py)
+    assert crypto.lire_chiffre(chemins[0]) == b"fake-audio"  # encrypted on the disk (14.3f2, test_audio_chiffre.py)
 
 
 def test_audio_queue_down_leaves_no_orphan_file(client, auth, patient, monkeypatch, tmp_path):
@@ -200,7 +200,7 @@ def test_audio_queue_down_leaves_no_orphan_file(client, auth, patient, monkeypat
     assert r.status_code == 503
     assert list(tmp_path.iterdir()) == []  # aucun fichier audio orphelin
     consultation = client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"][0]
-    assert consultation["status"] == "error"  # pas bloquée « en cours » pour toujours
+    assert consultation["status"] == "error"  # not stuck "in progress" forever
 
 
 def test_audio_failure_marks_consultation_in_error(client, auth, patient, monkeypatch):
@@ -254,7 +254,7 @@ def test_delete_patient_cascades_and_export(client, auth, patient, fake_llm):
     client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE, headers=auth)
     exp = client.get(f"/api/patients/{pid}/export", headers=auth).json()
     assert exp["patient"]["nom"] == "Dupont" and len(exp["consultations"]) == 1
-    # Aucune consultation validée : rien à conserver, le patient est réellement effacé.
+    # No validated consultation: nothing to keep, the patient is really erased.
     assert client.delete(f"/api/patients/{pid}", headers=auth).json() == {"resultat": "supprime"}
     assert client.get(f"/api/patients/{pid}", headers=auth).status_code == 404
     with SessionLocal() as db:
@@ -284,7 +284,7 @@ def test_overloaded_ai_returns_503_and_keeps_nothing(client, auth, patient, monk
 
 
 def analyse_en_cours(patient_id: int, depuis_minutes: int) -> int:
-    """Insère une consultation audio « en cours » démarrée il y a `depuis_minutes` minutes."""
+    """Inserts an audio consultation "in progress" started `depuis_minutes` minutes ago."""
     from datetime import UTC, datetime, timedelta
 
     from app.models import Consultation
@@ -303,18 +303,18 @@ def analyse_en_cours(patient_id: int, depuis_minutes: int) -> int:
 
 
 def test_api_restart_does_not_kill_running_audio_analysis(client, auth, patient):
-    """L'analyse tourne dans le worker : un redémarrage de l'API (mise à jour...) ne doit pas l'interrompre."""
+    """The analysis runs in the worker: a restart of the API (update...) must not interrupt it."""
     from app.main import _expirer_analyses_bloquees
 
     recente = analyse_en_cours(patient["id"], depuis_minutes=5)
     ancienne = analyse_en_cours(patient["id"], depuis_minutes=120)
-    _expirer_analyses_bloquees()  # ce que fait l'API à son démarrage
+    _expirer_analyses_bloquees()  # what the API does when it starts
     statuts = {c["id"]: c["status"] for c in client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"]}
     assert statuts == {recente: "processing", ancienne: "error"}
 
 
 def test_stuck_audio_analysis_expires_while_doctor_waits(client, auth, patient):
-    """Worker planté en pleine analyse : en interrogeant la consultation, le médecin finit par voir une erreur claire."""
+    """Worker crashed in the middle of an analysis: by polling the consultation, the doctor ends up seeing a clear error."""
     cid = analyse_en_cours(patient["id"], depuis_minutes=120)
     c = client.get(f"/api/consultations/{cid}", headers=auth).json()
     assert c["status"] == "error" and "délai" in c["warnings"][0]
@@ -323,7 +323,7 @@ def test_stuck_audio_analysis_expires_while_doctor_waits(client, auth, patient):
 
 
 def test_late_worker_result_does_not_revive_expired_consultation(client, auth, patient, fake_llm):
-    """Si le worker termine après l'expiration, son résultat est ignoré (le médecin a déjà vu l'erreur)."""
+    """If the worker finishes after the expiry, its result is ignored (the doctor has already seen the error)."""
     from app.worker import process_audio_task_celery
 
     cid = analyse_en_cours(patient["id"], depuis_minutes=120)
@@ -337,16 +337,16 @@ def test_late_worker_result_does_not_revive_expired_consultation(client, auth, p
     ("Jean Martin", False), ("_", False), ("%", False),
 ])
 def test_patient_search_word_by_word(client, auth, patient, recherche, trouve):
-    """Le médecin tape souvent le nom complet : chaque mot doit figurer dans le nom ou le prénom."""
+    """The doctor often types the full name: every word must appear in the last name or the first name."""
     noms = [p["nom"] for p in client.get("/api/patients", params={"q": recherche}, headers=auth).json()]
     assert (noms == ["Dupont"]) is trouve
 
 
 def test_drug_autocomplete(client, auth):
-    assert client.get("/api/medicaments/search", params={"q": "acam"}).status_code == 401  # réservé aux médecins
+    assert client.get("/api/medicaments/search", params={"q": "acam"}).status_code == 401  # reserved for doctors
     resultats = client.get("/api/medicaments/search", params={"q": "acam"}, headers=auth).json()["resultats"]
     assert all(r.upper().startswith("ACAM") for r in resultats) and 0 < len(resultats) <= 10
-    assert any(r.startswith("ACAMOL") for r in resultats)  # registre israélien
+    assert any(r.startswith("ACAMOL") for r in resultats)  # Israeli registry
     assert client.get("/api/medicaments/search", params={"q": "d"}, headers=auth).status_code == 422
 
 
@@ -369,19 +369,19 @@ def test_delete_consultation(client, auth, patient, fake_llm):
 
 
 def test_demo_mode_seeds_a_fictional_account(client, monkeypatch):
-    """Démo publique (données 100 % fictives) : compte prêt à l'emploi, identifiants affichés, création idempotente."""
+    """Public demo (100 % fictitious data): ready-to-use account, credentials shown, idempotent creation."""
     from app.demo import DEMO_EMAIL, seed_demo
 
     monkeypatch.setattr(security.get_settings(), "demo_mode", True)
     with SessionLocal() as db:
         seed_demo(db)
-        seed_demo(db)  # deuxième démarrage : rien n'est dupliqué
+        seed_demo(db)  # second start: nothing is duplicated
     cfg = client.get("/api/config").json()
     assert cfg["demo"] and cfg["demo_email"] == DEMO_EMAIL
     token = client.post("/api/auth/login", data={"username": cfg["demo_email"], "password": cfg["demo_password"]}).json()
     h = {"Authorization": f"Bearer {token['access_token']}"}
     patients = client.get("/api/patients", headers=h).json()
-    assert {p["nom"] for p in patients} == {"דוגמה", "בדוי"}  # étape 13.3 : un cabinet israélien, en hébreu
+    assert {p["nom"] for p in patients} == {"דוגמה", "בדוי"}  # step 13.3: an Israeli practice, in Hebrew
     me = client.get("/api/auth/me", headers=h).json()
     assert (me["fuseau"], me["langue"]) == ("Asia/Jerusalem", "he") and "pays" not in me
     assert me["numero_licence"] and len(me["code_postal"]) == 7 and me["telephone"].startswith("+972")
@@ -396,7 +396,7 @@ def connexion(client, mot_de_passe, email="doc@example.com"):
 def test_account_locks_after_five_wrong_passwords(client, auth):
     for _ in range(5):
         assert connexion(client, "mauvais").status_code == 401
-    # Verrouillé : même le BON mot de passe est refusé, avec le même message qu'une erreur ordinaire.
+    # Locked: even the RIGHT password is refused, with the same message as an ordinary error.
     r = connexion(client, "motdepasse-solide")
     assert r.status_code == 401 and r.json()["detail"] == connexion(client, "x", "inconnu@example.com").json()["detail"]
     actions = [a["action"] for a in client.get("/api/audit", headers=auth).json()]
@@ -423,7 +423,7 @@ def test_successful_login_resets_the_counter(client, auth):
     assert connexion(client, "motdepasse-solide").status_code == 200
     for _ in range(4):
         connexion(client, "mauvais")
-    assert connexion(client, "motdepasse-solide").status_code == 200  # 4 + 4 échecs non consécutifs : pas de verrou
+    assert connexion(client, "motdepasse-solide").status_code == 200  # 4 + 4 non-consecutive failures: no lock
 
 
 def test_lock_settings_are_configurable(client, auth, monkeypatch):
@@ -433,18 +433,18 @@ def test_lock_settings_are_configurable(client, auth, monkeypatch):
     assert connexion(client, "motdepasse-solide").status_code == 401
 
 
-# ---------- Session glissante et inactivité ----------
+# ---------- Sliding session and inactivity ----------
 
 def test_refresh_gives_a_new_working_token(client, auth):
     r = client.post("/api/auth/refresh", headers=auth)
     assert r.status_code == 200
     nouveau = {"Authorization": "Bearer " + r.json()["access_token"]}
     assert client.get("/api/auth/me", headers=nouveau).status_code == 200
-    assert client.post("/api/auth/refresh").status_code == 401  # sans session, rien à renouveler
+    assert client.post("/api/auth/refresh").status_code == 401  # without a session, nothing to renew
 
 
 def test_expired_token_cannot_be_refreshed(client, auth):
-    """Inactivité : sans renouvellement, la session meurt côté serveur, même si le navigateur est contourné."""
+    """Inactivity: without renewal, the session dies on the server side, even if the browser is bypassed."""
     from datetime import UTC, datetime, timedelta
 
     import jwt
@@ -458,19 +458,19 @@ def test_expired_token_cannot_be_refreshed(client, auth):
 def test_session_settings(client):
     from app.config import Settings, get_settings
 
-    # Valeur PAR DÉFAUT du projet (un .env local peut la modifier) : session courte, prolongée si le médecin est actif.
+    # The project's DEFAULT value (a local .env can change it): short session, extended if the doctor is active.
     assert Settings.model_fields["access_token_minutes"].default <= 30
     assert client.get("/api/config").json()["idle_minutes"] == get_settings().session_idle_minutes
 
 
-# ---------- Révocation des sessions ----------
+# ---------- Revoking sessions ----------
 
 def test_logout_revokes_the_token_on_every_device(client, auth):
     autre_appareil = {"Authorization": "Bearer " + connexion(client, "motdepasse-solide").json()["access_token"]}
     assert client.post("/api/auth/logout", headers=auth).status_code == 204
-    assert client.get("/api/auth/me", headers=auth).status_code == 401  # le jeton volé ne sert plus à rien
+    assert client.get("/api/auth/me", headers=auth).status_code == 401  # the stolen token is useless now
     assert client.get("/api/auth/me", headers=autre_appareil).status_code == 401
-    assert connexion(client, "motdepasse-solide").status_code == 200  # on peut évidemment se reconnecter
+    assert connexion(client, "motdepasse-solide").status_code == 200  # one can of course log in again
 
 
 def test_password_change(client, auth):
@@ -483,7 +483,7 @@ def test_password_change(client, auth):
                     headers=auth)
     assert r.status_code == 200
     assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + r.json()["access_token"]}).status_code == 200
-    assert client.get("/api/auth/me", headers=autre_appareil).status_code == 401  # autres sessions fermées
+    assert client.get("/api/auth/me", headers=autre_appareil).status_code == 401  # other sessions closed
     assert connexion(client, "motdepasse-solide").status_code == 401
     assert connexion(client, "nouveau-mdp-solide").status_code == 200
     actions = [a["action"] for a in client.get("/api/audit", headers={"Authorization": "Bearer " + r.json()["access_token"]}).json()]
@@ -500,7 +500,7 @@ def test_token_without_session_version_is_rejected(client, auth):
 
 
 def test_the_application_keeps_its_slow_password_hash():
-    """18.5a : les tests baissent le coût de scrypt pour aller vite (conftest) ; l'application, elle, garde 2**14."""
+    """18.5a: the tests lower the cost of scrypt to go fast (conftest); the application keeps 2**14."""
     from pathlib import Path
 
     source = (Path(__file__).resolve().parent.parent / "app" / "security.py").read_text(encoding="utf-8")

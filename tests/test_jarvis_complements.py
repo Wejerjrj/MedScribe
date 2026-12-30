@@ -1,7 +1,7 @@
-"""Étape 10.4 : Jarvis ajoute un complément daté à une consultation VALIDÉE (« la radio de Dupont est normale »).
+"""Step 10.4: Jarvis adds a dated addition to a VALIDATED consultation ("Dupont's X-ray is normal").
 
-Mêmes règles que le bouton « Ajouter le complément » (7.1) : jamais sur un brouillon, texte validé jamais réécrit,
-4 000 caractères et 50 compléments au plus. consultation_id = 0 : la dernière consultation validée du patient.
+Same rules as the "Add the addition" button (7.1): never on a draft, validated text never rewritten, 4,000 characters and 50
+additions at most. consultation_id = 0: the patient's last validated consultation.
 """
 
 import pytest
@@ -84,7 +84,7 @@ def test_consultation_of_another_patient_is_refused(client, auth, patient, deux_
 
 def test_archived_consultation_is_refused(client, auth, patient, deux_validees, claude):
     _, recente = deux_validees
-    client.delete(f"/api/consultations/{recente}", headers=auth)  # validée → archivée
+    client.delete(f"/api/consultations/{recente}", headers=auth)  # validated → archived
     retour = echec(client, auth, claude, patient_id=patient["id"], consultation_id=recente, texte=RADIO)
     assert retour["is_error"]
 

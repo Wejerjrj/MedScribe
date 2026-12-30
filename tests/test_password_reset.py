@@ -1,4 +1,4 @@
-"""Mot de passe oublié : lien par e-mail, usage unique, expiration, pas d'énumération des comptes."""
+"""Forgotten password: link by e-mail, single use, expiry, no account enumeration."""
 
 import json
 import re
@@ -18,7 +18,7 @@ NOUVEAU = "nouveau-mot-de-passe"
 
 @pytest.fixture
 def boite(monkeypatch):
-    """Faux service d'e-mails : capture les messages au lieu de les envoyer."""
+    """Fake e-mail service: captures the messages instead of sending them."""
     recus = []
     monkeypatch.setattr(emails, "envoyer",
                         lambda dest, sujet, texte, langue="fr": recus.append((dest, sujet, texte, langue)) or True)
@@ -56,12 +56,12 @@ def test_full_reset_flow(client, auth, boite):
     assert reinitialiser(client, jeton_recu(boite)).status_code == 204
     assert connexion(client, MDP).status_code == 401
     assert connexion(client, NOUVEAU).status_code == 200
-    assert client.get("/api/auth/me", headers=auth).status_code == 401  # anciennes sessions fermées
+    assert client.get("/api/auth/me", headers=auth).status_code == 401  # old sessions closed
 
 
 def test_email_is_written_in_the_language_of_the_account(client, auth, boite):
-    """Étape 11.8g-2 : la langue du COMPTE, pas celle de l'écran d'où vient la demande (n'importe qui peut taper une
-    adresse ; c'est le médecin qui lit l'e-mail)."""
+    """Step 11.8g-2: the language of the ACCOUNT, not of the screen the request comes from (anyone can type an address;
+    the doctor is the one who reads the e-mail)."""
     client.put("/api/auth/reglages", json={"langue": "he"}, headers=auth)
     client.post("/api/auth/password/forgot", json={"email": "doc@example.com"}, headers={"Accept-Language": "fr"})
     _, sujet, texte, langue = boite[-1]
@@ -82,7 +82,7 @@ def test_link_works_only_once(client, auth, boite):
 def test_expired_link_is_refused(client, auth, boite, monkeypatch):
     from app.config import get_settings
 
-    monkeypatch.setattr(get_settings(), "password_reset_minutes", -1)  # déjà expiré à l'émission
+    monkeypatch.setattr(get_settings(), "password_reset_minutes", -1)  # already expired when issued
     demander(client)
     r = reinitialiser(client, jeton_recu(boite))
     assert r.status_code == 400 and "expiré" in r.json()["detail"]
@@ -116,11 +116,11 @@ def test_reset_unlocks_the_account_but_keeps_two_factor(client, auth, boite):
     secret = client.post("/api/auth/2fa/setup", headers=auth).json()["secret"]
     client.post("/api/auth/2fa/enable", json={"code": pyotp.TOTP(secret).now()}, headers=auth)
     for _ in range(5):
-        connexion(client, "faux")  # compte verrouillé
+        connexion(client, "faux")  # account locked
     demander(client)
     reinitialiser(client, jeton_recu(boite))
     r = connexion(client, NOUVEAU)
-    assert r.status_code == 401 and "double authentification" in r.json()["detail"]  # verrou levé, 2FA exigée
+    assert r.status_code == 401 and "double authentification" in r.json()["detail"]  # lock lifted, 2FA required
 
 
 def test_reset_is_traced(client, auth, boite):
@@ -177,4 +177,4 @@ def test_smtp_sending(monkeypatch):
     monkeypatch.setattr(emails.smtplib, "SMTP", FauxSMTP)
     assert emails.envoyer("doc@example.com", "Sujet", "Texte", "ar") is True
     assert envois == [("connexion", "smtp.exemple.fr", 587), ("starttls",), ("login", "compte"),
-                      ("envoi", "doc@example.com", "Sujet", "ar")]  # langue annoncée au logiciel de messagerie
+                      ("envoi", "doc@example.com", "Sujet", "ar")]  # language announced to the mail client

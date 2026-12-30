@@ -1,4 +1,4 @@
-"""Double authentification (TOTP) : activation, connexion, codes de secours, anti-rejeu, désactivation."""
+"""Two-factor authentication (TOTP): activation, login, backup codes, anti-replay, deactivation."""
 
 import sqlite3
 import time
@@ -21,7 +21,7 @@ def connexion(client, otp=None, mot_de_passe=MDP):
 
 
 def code(secret, decalage_s=0):
-    """Ce qu'afficherait l'application d'authentification (décalage : « dans 30 s »)."""
+    """What the authenticator app would show (offset: "in 30 s")."""
     return pyotp.TOTP(secret).at(time.time() + decalage_s)
 
 
@@ -32,8 +32,8 @@ def secret(client, auth):
 
 @pytest.fixture
 def codes_secours(client, auth, secret):
-    """2FA activée ; renvoie les codes de secours. Le code d'activation (pas actuel) est déjà consommé.
-    L'activation révoque les autres sessions : `auth` est mis à jour avec le nouveau jeton renvoyé."""
+    """2FA on; returns the backup codes. The activation code (current step) is already used.
+    Activation revokes the other sessions: `auth` is updated with the new token returned."""
     r = client.post("/api/auth/2fa/enable", json={"code": code(secret)}, headers=auth).json()
     auth["Authorization"] = "Bearer " + r["access_token"]
     return r["recovery_codes"]
@@ -44,7 +44,7 @@ def test_setup_gives_a_qr_code_but_does_not_enable_yet(client, auth):
     assert r["qr_code"].startswith("data:image/svg+xml;base64,")
     assert r["otpauth_uri"].startswith("otpauth://totp/MedScribe:doc%40example.com") and "issuer=MedScribe" in r["otpauth_uri"]
     assert client.get("/api/auth/me", headers=auth).json()["totp_enabled"] is False
-    assert connexion(client).status_code == 200  # tant que le 1er code n'est pas validé, rien ne change
+    assert connexion(client).status_code == 200  # as long as the 1st code is not validated, nothing changes
 
 
 def test_enable_requires_a_valid_first_code(client, auth, secret):
@@ -53,7 +53,7 @@ def test_enable_requires_a_valid_first_code(client, auth, secret):
     codes = r.json()["recovery_codes"]
     assert r.status_code == 200 and len(codes) == 10 and len(set(codes)) == 10
     assert all(len(c) == 9 and c[4] == "-" for c in codes)
-    # Les sessions ouvertes avec le seul mot de passe sont fermées ; celle-ci continue avec le nouveau jeton.
+    # The sessions opened with the password alone are closed; this one continues with the new token.
     assert client.get("/api/auth/me", headers=auth).status_code == 401
     nouveau = {"Authorization": "Bearer " + r.json()["access_token"]}
     assert client.get("/api/auth/me", headers=nouveau).json()["totp_enabled"] is True
@@ -61,23 +61,23 @@ def test_enable_requires_a_valid_first_code(client, auth, secret):
 
 def test_login_requires_the_code_once_enabled(client, auth, secret, codes_secours):
     r = connexion(client)
-    # Code stable reconnu par l'interface (étape 11.8g), message traduit (français par défaut).
+    # Stable code recognised by the interface (step 11.8g), translated message (French by default).
     assert r.status_code == 401 and r.json()["code"] == CODE_REQUIS and r.json()["detail"] == t(CODE_REQUIS)
     suivant = code(secret, 30)
     assert connexion(client, suivant).status_code == 200
-    rejeu = connexion(client, suivant)  # code intercepté puis rejoué
+    rejeu = connexion(client, suivant)  # code intercepted then replayed
     assert rejeu.status_code == 401 and rejeu.json()["code"] == CODE_INVALIDE
 
 
 def test_wrong_codes_lock_the_account(client, auth, secret, codes_secours):
     for _ in range(5):
         assert connexion(client, "123456").status_code == 401
-    # Verrouillé : même un bon code est refusé. 1 000 000 de codes possibles, 5 essais par quart d'heure.
+    # Locked: even a right code is refused. 1,000,000 possible codes, 5 attempts per quarter of an hour.
     assert connexion(client, code(secret, 30)).status_code == 401
 
 
 def test_recovery_code_works_once(client, auth, codes_secours):
-    secours = codes_secours[0].lower()  # saisi en minuscules : accepté
+    secours = codes_secours[0].lower()  # typed in lower case: accepted
     assert connexion(client, secours).status_code == 200
     assert connexion(client, secours).status_code == 401  # usage unique
     assert connexion(client, codes_secours[1]).status_code == 200
@@ -91,7 +91,7 @@ def test_disable_requires_password_and_code(client, auth, secret, codes_secours)
     assert faux.status_code == 400
     assert client.post("/api/auth/2fa/disable", json={"password": MDP, "code": "000000"}, headers=h).status_code == 400
     ok = client.post("/api/auth/2fa/disable", json={"password": MDP, "code": codes_secours[0]}, headers=h)
-    assert ok.status_code == 204 and connexion(client).status_code == 200  # plus de code demandé
+    assert ok.status_code == 204 and connexion(client).status_code == 200  # no more code asked for
 
 
 def test_cannot_setup_twice_once_enabled(client, auth, codes_secours):
@@ -103,7 +103,7 @@ def test_secret_and_recovery_codes_are_not_stored_in_clear(client, auth, secret,
 
     brut = sqlite3.connect(engine.url.database)
     secret_stocke, codes_stockes = brut.execute("select totp_secret, totp_recovery_codes from doctors").fetchone()
-    assert secret not in secret_stocke  # chiffré
+    assert secret not in secret_stocke  # encrypted
     assert all(c not in codes_stockes and c.replace("-", "") not in codes_stockes for c in codes_secours)
 
 

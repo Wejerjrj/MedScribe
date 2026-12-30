@@ -1,8 +1,8 @@
-"""Étape 10.10 : Jarvis et l'agenda. « Donne un rendez-vous à Dupont jeudi à 10 h », « qu'est-ce que j'ai demain ? »,
-« décale Mme Durand à 15 h », « annule le rendez-vous de M. Leroy ».
+"""Step 10.10: Jarvis and the calendar. "Give Dupont an appointment on Thursday at 10", "what do I have tomorrow?", "move Mrs
+Durand to 3 pm", "cancel Mr Leroy's appointment".
 
-Mêmes règles que l'agenda (9.1, code partagé) : pas de chevauchement, patient du médecin non archivé, heures dans le
-fuseau de l'appareil. Une annulation n'est jamais faite par Jarvis : l'interface demande la confirmation au médecin.
+Same rules as the calendar (9.1, shared code): no overlap, patient of the doctor not archived, times in the device's time
+zone. A cancellation is never made by Jarvis: the interface asks the doctor for confirmation.
 """
 
 from datetime import datetime
@@ -66,7 +66,7 @@ def test_create_an_appointment_for_a_patient(client, auth, claude, patient):
     (cree,) = agenda_du(client, auth)
     assert cree["patient_id"] == patient["id"] and cree["debut"] == "2026-10-15T10:00:00+03:00"
     assert cree["duree_minutes"] == 20 and cree["motif"] == "Renouvellement d'ordonnance"
-    # Pas de patient_id dans l'action : le chat ne quitte pas l'accueil ou l'agenda pour un rendez-vous.
+    # No patient_id in the action: the chat does not leave the home screen or the calendar for an appointment.
     assert r["action"] == "creer_rdv" and "patient_id" not in r["payload"]
     assert ("jarvis_creer_rdv", "rendez_vous", cree["id"]) in [(a["action"], a["entity"], a["entity_id"])
                                                               for a in journal(client, auth)]
@@ -79,7 +79,7 @@ def test_create_an_appointment_without_record(client, auth, claude):
 
 def test_time_is_the_doctors_local_time(client, auth, claude):
     outil(client, auth, claude, "creer_rdv", fuseau="Europe/Paris", **{**RDV, "nom_libre": "M. Leroy"})
-    assert agenda_du(client, auth)[0]["debut"] == "2026-10-15T11:00:00+03:00"  # 10 h à Paris = 11 h en Israël
+    assert agenda_du(client, auth)[0]["debut"] == "2026-10-15T11:00:00+03:00"  # 10:00 in Paris = 11:00 in Israel
 
 
 def test_default_duration(client, auth, claude):
@@ -130,7 +130,7 @@ def test_list_appointments_of_a_patient(client, auth, claude, patient):
 
 
 def test_list_follows_the_doctors_time_zone(client, auth, claude):
-    rdv(client, auth, "2026-10-16T00:30", nom_libre="M. Leroy")  # 0 h 30 le 16 en Israël = 23 h 30 le 15 à Paris
+    rdv(client, auth, "2026-10-16T00:30", nom_libre="M. Leroy")  # 0:30 on the 16th in Israel = 23:30 on the 15th in Paris
     res, _ = outil(client, auth, claude, "lister_rdv", fuseau="Europe/Paris", du="2026-10-15", au="2026-10-15",
                    patient_id=0)
     assert "M. Leroy" in res["content"] and "23:30" in res["content"]
@@ -154,7 +154,7 @@ def test_move_an_appointment_to_another_time(client, auth, claude, patient):
     res, r = outil(client, auth, claude, "modifier_rdv", rdv_id=rid, **{**MODIF, "heure": "15:00"})
     assert not res.get("is_error") and "10:00" in res["content"] and "15:00" in res["content"]
     (deplace,) = agenda_du(client, auth)
-    assert deplace["debut"] == "2026-10-15T15:00:00+03:00" and deplace["motif"] == "Tension"  # le reste est inchangé
+    assert deplace["debut"] == "2026-10-15T15:00:00+03:00" and deplace["motif"] == "Tension"  # the rest is unchanged
     assert deplace["patient_id"] == patient["id"] and r["action"] == "modifier_rdv" and "patient_id" not in r["payload"]
 
 
@@ -189,7 +189,7 @@ def test_cancellation_asks_the_doctor_to_confirm(client, auth, claude, patient):
     r = chat(client, auth, "Annule le rendez-vous de M. Dupont")
     assert r["status"] == "confirmation" and r["action"] == "annuler_rdv" and r["payload"]["rdv_id"] == rid
     assert "Jean DUPONT" in r["reply"] and "jeudi 15 octobre" in r["reply"] and "10:00" in r["reply"]
-    assert len(agenda_du(client, auth)) == 1  # rien n'est annulé sans le clic du médecin
+    assert len(agenda_du(client, auth)) == 1  # nothing is cancelled without the doctor's click
     assert ("jarvis_propose_annulation", "rendez_vous", rid) in [(a["action"], a["entity"], a["entity_id"])
                                                                 for a in journal(client, auth)]
 

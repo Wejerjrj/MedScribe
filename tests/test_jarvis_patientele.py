@@ -1,8 +1,8 @@
-"""Étape 10.8 : recherche dans la patientèle (« mes patients sous metformine », « qui n'est pas venu depuis 6 mois »).
+"""Step 10.8: search across the practice's patients ("my patients on metformin", "who has not come for 6 months").
 
-Les données médicales sont chiffrées en base : le serveur déchiffre les dossiers DU médecin et cherche dedans
-(accents et majuscules ignorés). Seuls les dossiers permanents et les consultations VALIDÉES comptent ; jamais les
-brouillons, les archives ni les patients d'un autre médecin. Résultat compact (où le terme a été trouvé), 30 au plus.
+The medical data is encrypted in the database: the server decrypts the records OF the doctor and searches inside them
+(accents and capitals ignored). Only permanent records and VALIDATED consultations count; never drafts, archives or another
+doctor's patients. Compact result (where the term was found), 30 at most.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -55,7 +55,7 @@ def cabinet(client, auth, fake_llm) -> dict:
     consultation(client, auth, ids["marie"], "Marie Durand", il_y_a_jours=200,
                  medicaments=[{"nom": "Metformine 500 mg", "posologie": "1 matin"}])
     consultation(client, auth, ids["luc"], "Luc Petit", il_y_a_jours=10)
-    consultation(client, auth, ids["zoe"], "Zoé Roux", valider=False,  # brouillon : ne compte pas
+    consultation(client, auth, ids["zoe"], "Zoé Roux", valider=False,  # draft: does not count
                  medicaments=[{"nom": "Metformine 850 mg", "posologie": "midi"}])
     return ids
 
@@ -69,8 +69,8 @@ def test_tool_is_offered(client, auth, claude):
 
 def test_search_a_treatment_in_records_and_validated_consultations(client, auth, claude, cabinet):
     texte, r = rechercher(client, auth, claude, terme="metformine", champ="traitements")
-    assert "Paul MARTIN" in texte and "Marie DURAND" in texte and "Zoé ROUX" not in texte  # brouillon ignoré
-    assert "traitements de fond" in texte and "Metformine 500 mg" in texte  # où le terme a été trouvé
+    assert "Paul MARTIN" in texte and "Marie DURAND" in texte and "Zoé ROUX" not in texte  # draft ignored
+    assert "traitements de fond" in texte and "Metformine 500 mg" in texte  # where the term was found
     assert r["action"] == "resultats_patients"
     assert sorted(p["id"] for p in r["payload"]["patients"]) == sorted([cabinet["paul"], cabinet["marie"]])
 
@@ -87,13 +87,13 @@ def test_field_restriction(client, auth, claude, cabinet):
 
 def test_search_in_diagnostics(client, auth, claude, cabinet):
     texte, _ = rechercher(client, auth, claude, terme="bronchite", champ="diagnostics")
-    assert "Marie DURAND" in texte and "Luc PETIT" in texte  # « Bronchite virale » (consultations validées)
+    assert "Marie DURAND" in texte and "Luc PETIT" in texte  # "Bronchite virale" (validated consultations)
 
 
 def test_patients_not_seen_for_a_while(client, auth, claude, cabinet):
     texte, _ = rechercher(client, auth, claude, sans_visite_depuis_jours=180)
     assert "Marie DURAND" in texte and "Luc PETIT" not in texte  # vue il y a 10 jours
-    assert "Paul MARTIN" not in texte  # jamais vu en consultation validée : pas « perdu de vue »
+    assert "Paul MARTIN" not in texte  # never seen in a validated consultation: not "lost to follow-up"
 
 
 def test_criteria_combine(client, auth, claude, cabinet):
@@ -109,7 +109,7 @@ def test_a_criterion_is_required(client, auth, claude):
 
 def test_archived_and_other_doctors_patients_are_excluded(client, auth, claude, cabinet):
     consultation(client, auth, cabinet["paul"], "Paul Martin")
-    client.delete(f"/api/patients/{cabinet['paul']}", headers=auth)  # consultation validée : archivé
+    client.delete(f"/api/patients/{cabinet['paul']}", headers=auth)  # validated consultation: archived
     autre = make_doctor(client, "autre@example.com")
     creer(client, autre, "Bernard", "Louis", traitements_fond="Metformine")
     texte, _ = rechercher(client, auth, claude, terme="metformine")
@@ -131,22 +131,22 @@ def test_search_is_traced(client, auth, claude, cabinet):
     assert "jarvis_recherche_patientele" in [a["action"] for a in journal(client, auth)]
 
 
-# ---------- Étape 13.6a2b : un médicament se cherche aussi par sa molécule ----------
-# Défaut vu en 13.6a2 : « sous metformine » (molécule dite en français) ne trouvait pas les dossiers du registre
-# israélien qui disent « Metformin » ; un médecin francophone en Israël oubliait de vrais patients.
+# ---------- Step 13.6a2b: a drug is also searched by its molecule ----------
+# Defect seen in 13.6a2: "sous metformine" (molecule said in French) did not find the records from the Israeli registry that
+# say "Metformin"; a French-speaking doctor in Israel missed real patients.
 
 @pytest.mark.parametrize(("nom", "molecules"), [
-    ("metformine", {"metformin"}),  # molécule en français → nom du registre
+    ("metformine", {"metformin"}),  # molecule in French → registry name
     ("Metformin", {"metformin"}),
     ("Glucophage XR 1000 mg", {"metformin"}),  # marque du registre
-    ("מטפורמין טבע", {"metformin"}),  # nom hébreu du registre
+    ("מטפורמין טבע", {"metformin"}),  # Hebrew name from the registry
     ("ibuprofène", {"ibuprofen"}),
     ("Acamol", {"paracetamol"}),
     ("acide acétylsalicylique", {"acetylsalicylic acid"}),
-    ("aspirine", {"acetylsalicylic acid"}),  # molécule passée par la liste française figée
-    ("Doliprane 1 g", {"paracetamol"}),  # marque française
+    ("aspirine", {"acetylsalicylic acid"}),  # molecule found through the fixed French list
+    ("Doliprane 1 g", {"paracetamol"}),  # French brand
     ("Augmentin", {"amoxicillin", "clavulanic acid"}),
-    ("diabète", set()), ("asthme", set()), ("sous", set()), ("matin", set()), ("", set()),  # pas des médicaments
+    ("diabète", set()), ("asthme", set()), ("sous", set()), ("matin", set()), ("", set()),  # not drugs
 ])
 def test_molecules_of_a_drug_name_said_any_way(nom, molecules):
     from app.routers.medicaments import molecules_du_nom
@@ -156,12 +156,12 @@ def test_molecules_of_a_drug_name_said_any_way(nom, molecules):
 
 @pytest.mark.parametrize(("texte", "terme", "attendu"), [
     ("Metformin 1000 mg matin et soir", "metformine", True),
-    ("Diabète ; Metformine 850 mg x2", "Metformin", True),  # ancien dossier écrit en français
+    ("Diabète ; Metformine 850 mg x2", "Metformin", True),  # old record written in French
     ("Glucophage XR 500 mg le soir", "metformine", True),
     ("Acamol si douleur, Cartia 100 mg", "aspirine", True),  # milieu du texte
     ("Augmentin 875 mg", "amoxicilline", True),  # contient l'amoxicilline
     ("Moxypen 500 mg", "Augmentin", False),  # amoxicilline seule : pas tout l'Augmentin
-    ("Metformin 1000 mg matin et soir", "diabète", False),  # jamais une maladie déduite d'un traitement
+    ("Metformin 1000 mg matin et soir", "diabète", False),  # never a disease deduced from a treatment
     ("Nurofen 400 mg", "paracétamol", False),
 ])
 def test_text_cites_a_drug_containing_the_molecules(texte, terme, attendu):
@@ -195,7 +195,7 @@ def test_search_a_french_molecule_finds_registry_names(client, auth, claude, cab
 
 def test_search_a_registry_name_finds_a_record_written_in_french(client, auth, claude, cabinet):
     texte, _ = rechercher(client, auth, claude, terme="Metformin", champ="traitements")
-    assert "Paul MARTIN" in texte and "Marie DURAND" in texte and "Zoé ROUX" not in texte  # brouillon ignoré
+    assert "Paul MARTIN" in texte and "Marie DURAND" in texte and "Zoé ROUX" not in texte  # draft ignored
 
 
 def test_a_disease_is_never_found_through_a_treatment(client, auth, claude, cabinet_israelien):

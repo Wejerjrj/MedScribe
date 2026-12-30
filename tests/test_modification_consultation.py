@@ -1,6 +1,6 @@
-"""Étape 12.5 (remarque R6, choix 4A du propriétaire) : « Modifier » une consultation, même validée (au cas où l'IA a
-mal entendu), sans jamais perdre ce qui était écrit : chaque ancienne version est gardée (date, raison facultative),
-consultable, chiffrée ; le PDF dit « Modifié le ». Un brouillon, lui, se modifie comme avant (sans historique)."""
+"""Step 12.5 (remark R6, owner's choice 4A): "Edit" a consultation, even a validated one (in case the AI misheard),
+without ever losing what was written: each old version is kept (date, optional reason), viewable, encrypted; the PDF
+says "Modified on". A draft is edited as before (without history)."""
 
 from io import BytesIO
 
@@ -49,7 +49,7 @@ def test_each_correction_adds_a_version_in_order(client, auth, patient, fake_llm
 
 
 def test_transcription_can_be_corrected_with_history(client, auth, patient, fake_llm):
-    """« Au cas où l'IA a mal entendu » : la transcription aussi, mais l'ancienne reste dans l'historique."""
+    """"In case the AI misheard": the transcript too, but the old one stays in the history."""
     c = validee(client, auth, patient)
     r = modifier(client, auth, c, transcription="Je vous prescris de l'ibuprofène.")
     assert r.json()["transcription"] == "Je vous prescris de l'ibuprofène."

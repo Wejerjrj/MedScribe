@@ -1,9 +1,10 @@
-"""Étape 16.5h : recevoir les e-mails par Amazon SES (app/ses_reception.py, point d'entrée /api/courriels/entrant).
+"""Step 16.5h: receiving e-mails through Amazon SES (app/ses_reception.py, entry point /api/courriels/entrant).
 
-SES range chaque e-mail dans un seau S3 et prévient MedScribe par une notification SNS SIGNÉE par AWS. Tout est vérifié :
-adresse du certificat (seulement `sns.<région>.amazonaws.com`), signature, rubrique (TopicArn) ET seau à nous, âge de la
-notification. Puis l'e-mail est relu dans S3 (jamais cru d'après la notification), transformé en `CourrielEntrant`, passé
-aux contrôles de `courriels.recevoir`, et ENFIN effacé chez AWS. Faux AWS ici : un vrai RSA signe, un faux serveur répond."""
+SES stores each e-mail in an S3 bucket and notifies MedScribe through an SNS notification SIGNED by AWS. Everything is
+checked: the certificate's address (only `sns.<region>.amazonaws.com`), signature, topic (TopicArn) AND bucket belonging
+to us, age of the notification. Then the e-mail is read back from S3 (never trusted from the notification), turned into a
+`CourrielEntrant`, passed to the checks of `courriels.recevoir`, and FINALLY erased at AWS. Fake AWS here: a real RSA key
+signs, a fake server answers."""
 
 import base64
 import hashlib
@@ -54,7 +55,7 @@ def certificat_pem(cle, valide_jusqu=None) -> bytes:
 
 @pytest.fixture
 def boite(client, auth):
-    """Le médecin a choisi son adresse « dr.cohen » ; renvoie son id."""
+    """The doctor chose their address "dr.cohen"; returns their id."""
     assert choisir(client, auth, "dr.cohen").status_code == 200
     return mon_id(client, auth)
 
@@ -181,12 +182,12 @@ def poster(client, m: dict | None = None, corps: bytes | None = None):
 
 
 def livrer(client, aws, raw=None, cle_s3="abc123", **options):
-    """Dépose l'e-mail dans le faux seau puis envoie la notification signée ; renvoie la réponse."""
+    """Drops the e-mail into the fake bucket then sends the signed notification; returns the answer."""
     aws.objets[cle_s3] = raw if raw is not None else un_mime()
     return poster(client, message_sns(notification(cle_s3, **options)))
 
 
-# ---------- Mode et réglages ----------
+# ---------- Mode and settings ----------
 
 def test_entry_point_is_closed_in_simulation(client, auth, boite):
     assert poster(client, message_sns()).status_code == 404 and tous() == []
@@ -207,7 +208,7 @@ def test_ses_mode_needs_every_setting():
         Settings(**{**base, "ses_sns_rubrique": "n'importe quoi"})
 
 
-# ---------- Réception complète ----------
+# ---------- Full reception ----------
 
 def test_valid_notification_delivers_the_email_then_erases_it_at_aws(client, auth, boite, aws):
     r = livrer(client, aws)
@@ -224,7 +225,7 @@ def test_the_email_is_read_from_our_bucket_with_a_signed_request(client, auth, b
     assert lecture.headers["authorization"].startswith("AWS4-HMAC-SHA256 Credential=AKIDEXEMPLE/")
     assert f"/{REGION}/s3/aws4_request" in lecture.headers["authorization"]
     assert lecture.headers["x-amz-content-sha256"] == hashlib.sha256(b"").hexdigest()
-    assert "x-amz-content-sha256" in lecture.headers["authorization"]  # fait partie des en-têtes signés (exigé par S3)
+    assert "x-amz-content-sha256" in lecture.headers["authorization"]  # part of the signed headers (required by S3)
     assert "secret-exemple" not in str(lecture.headers)
 
 
@@ -289,7 +290,7 @@ def test_a_failed_erase_is_retried_by_the_next_delivery_without_a_double(client,
     mid = uuid.uuid4().hex
     aws.objets["abc123"] = un_mime()
     aws.panne_effacement = True
-    assert poster(client, message_sns(notification(message_id=mid))).status_code == 200  # gardé, effacement raté
+    assert poster(client, message_sns(notification(message_id=mid))).status_code == 200  # kept, erasing failed
     assert "abc123" in aws.objets and len(tous()) == 1
     aws.panne_effacement = False
     r = poster(client, message_sns(notification(message_id=mid)))
@@ -362,7 +363,7 @@ def test_forged_notifications_are_refused_and_nothing_is_fetched(client, auth, b
         m = forger(Signature=base64.b64encode(b"x" * 256).decode())
     elif cas == "autre_cle":
         m = message_sns(notification(), cle=cle_pirate())
-    elif cas == "autre_rubrique":  # signée par AWS (valable !) mais pour la rubrique de quelqu'un d'autre
+    elif cas == "autre_rubrique":  # signed by AWS (valid!) but for someone else's topic
         m = message_sns(notification(), rubrique="arn:aws:sns:il-central-1:999999999999:pirate")
     elif cas == "sans_signature":
         m = forger()
@@ -382,9 +383,9 @@ def test_forged_notifications_are_refused_and_nothing_is_fetched(client, auth, b
 @pytest.mark.parametrize("url", [
     "http://sns.il-central-1.amazonaws.com/cert.pem",                    # pas https
     "https://evil.example.com/SimpleNotificationService-1.pem",           # autre site
-    "https://sns.il-central-1.amazonaws.com.evil.com/cert.pem",           # sous-domaine piège
+    "https://sns.il-central-1.amazonaws.com.evil.com/cert.pem",           # trap sub-domain
     "https://evil.com/sns.il-central-1.amazonaws.com/cert.pem",
-    "https://sns.us-east-1.amazonaws.com/cert.pem",                       # autre région
+    "https://sns.us-east-1.amazonaws.com/cert.pem",                       # another region
     "https://sns.il-central-1.amazonaws.com@evil.com/cert.pem",           # identifiant avant l'@
     "https://sns.il-central-1.amazonaws.com:8443/cert.pem",               # autre port
     "https://sns.il-central-1.amazonaws.com/cert.txt",                    # pas un .pem
@@ -437,7 +438,7 @@ def test_malformed_or_too_big_bodies_are_refused(client, auth, boite, aws):
     assert poster(client, corps=gros).status_code == 413 and aws.requetes == []
 
 
-# ---------- Abonnement à la rubrique ----------
+# ---------- Subscribing to the topic ----------
 
 def test_the_subscription_is_confirmed_only_for_our_topic_at_the_aws_host(client, auth, boite, aws):
     confirmer = f"https://sns.{REGION}.amazonaws.com/?Action=ConfirmSubscription&TopicArn={RUBRIQUE}&Token=abc"
@@ -455,7 +456,7 @@ def test_a_subscription_of_another_topic_or_to_another_host_is_not_confirmed(cli
         m = message_sns("Abonnez-vous", type_="SubscriptionConfirmation", SubscribeURL=adresse, Token="abc",
                         rubrique=rubrique)
         assert poster(client, m).status_code == 401
-    assert all(r.url.path.endswith(".pem") for r in aws.requetes)  # seul le certificat a été téléchargé
+    assert all(r.url.path.endswith(".pem") for r in aws.requetes)  # only the certificate was downloaded
 
 
 # ---------- De l'e-mail brut au format commun ----------
@@ -518,17 +519,17 @@ def test_unknown_verdict_values_become_gray(reglages):
 def test_a_header_injection_attempt_stays_in_one_header(reglages):
     brut = b"From: dana@example.com\r\nSubject: Rendez-vous\r\nBcc: pirate@example.com\r\n\r\ncorps"
     e = lire(brut)
-    assert e.sujet == "Rendez-vous"  # « Bcc » est un en-tête de l'expéditeur, jamais une adresse que nous utilisons
+    assert e.sujet == "Rendez-vous"  # "Bcc" is a header of the sender, never an address we use
 
 
 def test_hundreds_of_parts_do_not_blow_up_the_format(reglages):
     pieces = [(f"p{i}.pdf", un_pdf(), "application/pdf") for i in range(30)]
     e = lire(un_mime(pieces=pieces))
-    assert len(e.pieces_jointes) == 30  # trié ensuite par courriels._pieces (10 au plus + alerte)
+    assert len(e.pieces_jointes) == 30  # sorted afterwards by courriels._pieces (10 at most + warning)
 
 
 def test_s3_signature_matches_the_official_aws_example():
-    """Exemple « GET Object » de la documentation de signature v4 de S3 (clés d'exemple publiques d'AWS)."""
+    """"GET Object" example from the S3 signature v4 documentation (AWS's public example keys)."""
     entetes = ses.signer("GET", "https://examplebucket.s3.amazonaws.com/test.txt",
                          {"range": "bytes=0-9", "x-amz-content-sha256": ses.VIDE}, b"", "AKIAIOSFODNN7EXAMPLE",
                          "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "us-east-1", "s3",

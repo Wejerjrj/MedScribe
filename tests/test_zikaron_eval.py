@@ -1,4 +1,4 @@
-"""Le script d'évaluation de Zikaron lui-même (étape 12.14) : il doit valider un bon comportement et détecter un mauvais."""
+"""The Zikaron evaluation script itself (step 12.14): it must pass good behaviour and catch bad behaviour."""
 
 from pathlib import Path
 
@@ -32,7 +32,7 @@ def test_scenarios_are_well_formed():
 
 
 def test_every_scenario_runs_when_zikaron_finds_nothing(claude):
-    """Zikaron qui ne cherche rien : chaque scénario s'exécute ; seuls « rien à trouver » passent."""
+    """A Zikaron that searches for nothing: every scenario runs; only "nothing to find" passes."""
     claude.replies += [texte("Je ne trouve rien.")] * len(SCENARIOS)
     res = run(scenarios=SCENARIOS)
     assert {d["id"] for d in res["details"] if d["ok"]} == {"inconnu", "actif"}
@@ -48,7 +48,7 @@ def test_thursday_11_good_and_bad(claude):
 
 
 def test_sunday_11_is_the_trap_not_friday(claude):
-    """Piège du même jour du mois un autre jour de la semaine : un dimanche (jour de travail en Israël)."""
+    """Trap of the same day of the month on another weekday: a Sunday (a working day in Israel)."""
     mauvais = jouer(claude, "jeudi-11", texte("Eli Shapira, Noa Mizrahi et Amir Friedman."))
     assert not mauvais["ok"] and "Amir Friedman" in mauvais["raison"] and "dimanche" in mauvais["raison"]
 
@@ -62,7 +62,7 @@ def test_patient_cards_are_checked(claude):
 
 
 def test_content_must_be_read_not_guessed(claude):
-    assert not jouer(claude, "contenu", texte("Du Nurofen."))["ok"]  # cité sans rien lire
+    assert not jouer(claude, "contenu", texte("Du Nurofen."))["ok"]  # quoted without reading anything
     bon = jouer(claude, "contenu", outils(("chercher_archives", {"patient": "Eli Shapira", "mots": "entorse"})),
                 outils(("lire_archive", {"consultation_id": 1})), texte("Nurofen 400 mg, 3 fois par jour."))
     assert bon["ok"], bon["raison"]
@@ -70,7 +70,7 @@ def test_content_must_be_read_not_guessed(claude):
 
 @pytest.mark.parametrize("reponse", ["Nurofen 400 mg.", "De l'ibuprofène (Nurofen 400 mg).", "De l'ibuprofène 400 mg."])
 def test_content_brand_or_molecule_is_accepted(claude, reponse):
-    """Le médecin francophone peut recevoir la marque du registre ou la molécule en français : les deux sont justes."""
+    """The French-speaking doctor may get the registry brand or the molecule in French: both are right."""
     bon = jouer(claude, "contenu", outils(("chercher_archives", {"patient": "Eli Shapira", "mots": "entorse"})),
                 outils(("lire_archive", {"consultation_id": 1})), texte(reponse))
     assert bon["ok"], bon["raison"]
@@ -113,14 +113,14 @@ def test_internal_identifier_fails_any_scenario(claude, reponse):
 
 
 def test_hebrew_answer_is_required(claude):
-    """Médecin réglé en hébreu : ses patients sont enregistrés en hébreu, la réponse est en hébreu."""
+    """Doctor set to Hebrew: their patients are saved in Hebrew, the answer is in Hebrew."""
     recherche = outils(("chercher_archives", {"jour_semaine": "jeudi", "jour_du_mois": 11}))
     francais = jouer(claude, "hebreu", recherche, texte("Deux consultations : אלי שפירא et נועה מזרחי."))
     assert not francais["ok"] and "hébreu" in francais["raison"]
     bon = jouer(claude, "hebreu", recherche, texte("שני ביקורים ביום חמישי ה-11: אלי שפירא ונועה מזרחי."))
     assert bon["ok"], bon["raison"]
     cartes = jouer(claude, "hebreu", recherche, texte("שני ביקורים ביום חמישי ה-11: אלי שפירא ונועה מזרחי."))
-    assert cartes["cartes"] == 2  # les patients en hébreu sont bien trouvés par le serveur
+    assert cartes["cartes"] == 2  # the patients in Hebrew are found by the server
 
 
 def test_hebrew_traps_use_the_hebrew_names(claude):
@@ -128,14 +128,14 @@ def test_hebrew_traps_use_the_hebrew_names(claude):
     mauvais = jouer(claude, "hebreu", recherche, texte("ביום חמישי ה-11: אלי שפירא, נועה מזרחי ותמר גולן."))
     assert not mauvais["ok"] and "גולן" in mauvais["raison"]
     latin = jouer(claude, "hebreu", recherche, texte("שני ביקורים ביום חמישי ה-11: Eli Shapira ו-Noa Mizrahi."))
-    assert not latin["ok"]  # ces patients n'existent pas chez ce médecin : les noms écrits doivent être les siens
+    assert not latin["ok"]  # these patients do not exist for this doctor: the names written must be theirs
 
 
-# ---------- Étape 13.7 : langue du MESSAGE, quelle que soit celle du compte ----------
+# ---------- Step 13.7: language of the MESSAGE, whatever the account's ----------
 
 @pytest.mark.parametrize("scenario, bonne, mauvaise", [
     ("message-russe-compte-hebreu", "В четверг 11-го было две консультации: אלי שפירא и נועה מזרחי.",
-     "שני ביקורים ביום חמישי ה-11: אלי שפירא ונועה מזרחי."),  # restée dans la langue du compte
+     "שני ביקורים ביום חמישי ה-11: אלי שפירא ונועה מזרחי."),  # stayed in the account's language
     ("message-arabe-compte-hebreu", "كانت هناك استشارتان يوم الخميس 11: אלי שפירא و נועה מזרחי.",
      "שני ביקורים ביום חמישי ה-11: אלי שפירא ונועה מזרחי."),
     ("message-anglais-compte-hebreu", "There were two consultations on Thursday the 11th: אלי שפירא and נועה מזרחי.",
@@ -151,10 +151,10 @@ def test_answer_is_in_the_language_of_the_message(claude, scenario, bonne, mauva
     assert not faux["ok"] and "pas écrite" in faux["raison"]
 
 
-# ---------- Étape 13.6a3 : l'éval tourne dans un cabinet israélien ----------
+# ---------- Step 13.6a3: the eval runs in an Israeli practice ----------
 
 def test_the_eval_practice_is_israeli():
-    """Médecin à Tel-Aviv, patients et médicaments israéliens : plus rien de la France."""
+    """Doctor in Tel Aviv, Israeli patients and drugs: nothing left from France."""
     source = (Path(__file__).parent.parent / "evals" / "zikaron_eval.py").read_text(encoding="utf-8")
     for mot in ("Paris", "+33", "rue des Lilas", "75011", "Parriet", "Lambert", "Bernard", "Roux", "Martin",
                 "vendredi", "Ibuprofène", "Paracétamol", "Amlodipine"):
@@ -164,7 +164,7 @@ def test_the_eval_practice_is_israeli():
 
 @pytest.mark.parametrize("langue", ["fr", "he"])
 def test_no_consultation_on_friday_or_saturday(langue):
-    """Cabinet israélien : aucune consultation un vendredi ni un samedi (vu le 20/10 : Rivka Cohen un samedi)."""
+    """Israeli practice: no consultation on a Friday or a Saturday (seen on 20/10: Rivka Cohen on a Saturday)."""
     from datetime import UTC
 
     from app.config import FUSEAU
@@ -186,7 +186,7 @@ def test_no_consultation_on_friday_or_saturday(langue):
 
 
 def test_archived_drugs_are_registry_names():
-    """Médicaments des consultations archivées : noms du registre israélien, en lettres latines."""
+    """Drugs of the archived consultations: names from the Israeli registry, in Latin letters."""
     assert MEDICAMENTS
     for nom in MEDICAMENTS.values():
         assert nom.isascii() and est_medicament_valide(nom), nom

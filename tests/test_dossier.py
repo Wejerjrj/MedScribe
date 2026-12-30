@@ -1,9 +1,9 @@
-"""Étape 7.2 : le dossier patient (permanent) est séparé de la consultation (ponctuelle).
+"""Step 7.2: the (permanent) patient record is separate from the (one-off) consultation.
 
-Le dossier porte l'identité (dont le sexe et la ת״ז ; plus de NIR français depuis 13.5c) et les informations médicales durables :
-allergies (séparées des antécédents), antécédents, traitements de fond, poids, taille, groupe sanguin, médecin traitant.
-Le compte-rendu ne garde que la consultation du jour (plus de champ « antécédents » en double). L'IA, l'audit
-pharmacologique et Jarvis lisent le dossier.
+The record carries the identity (including sex and ת״ז; no more French NIR since 13.5c) and the lasting medical information:
+allergies (separate from the history), history, long-term treatments, weight, height, blood group, attending doctor. The
+report keeps only the day's consultation (no more duplicate "history" field). The AI, the pharmacological check and Jarvis
+read the record.
 """
 
 import sqlite3
@@ -44,8 +44,8 @@ def test_record_fields_are_optional(client, auth):
 
 
 def test_french_social_security_number_is_no_longer_kept(client, auth):
-    """13.5c : le NIR n'est plus demandé ni renvoyé ; envoyé par un ancien écran, il est ignoré. 13.5d : plus de
-    colonne où le garder."""
+    """13.5c: the NIR is no longer asked for or returned; sent by an old screen, it is ignored. 13.5d: no more column to
+    keep it in."""
     from app.models import Patient
 
     r = creer(client, auth, numero_secu="1 51 02 46 102 043 25")
@@ -125,10 +125,10 @@ def test_jarvis_search_and_history_include_the_record(client, auth, claude):
     assert "Allergies : Pénicilline" in historique_renvoye(claude)["content"]
 
 
-# ---------- La consultation ne garde que le jour même ----------
+# ---------- The consultation keeps only that day ----------
 
 def test_report_no_longer_has_a_history_field(client, auth, patient, fake_llm):
-    assert "historique_medical" not in llm.EXTRACTION_SCHEMA["$defs"]["CompteRendu"]["properties"]  # schéma de l'IA
+    assert "historique_medical" not in llm.EXTRACTION_SCHEMA["$defs"]["CompteRendu"]["properties"]  # the AI's schema
     cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()["id"]
     assert client.get(f"/api/consultations/{cid}", headers=auth).json()["compte_rendu"]["historique_medical"] is None
     with SessionLocal() as db:
@@ -136,7 +136,7 @@ def test_report_no_longer_has_a_history_field(client, auth, patient, fake_llm):
 
 
 def test_legacy_validated_report_keeps_its_history_section(client, auth, patient, fake_llm, monkeypatch):
-    """Une consultation validée AVANT l'étape 7.2 ne doit pas perdre ce qui a été validé (texte, PDF)."""
+    """A consultation validated BEFORE step 7.2 must not lose what was validated (text, PDF)."""
     cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()["id"]
     client.post(f"/api/consultations/{cid}/validate", headers=auth)
     with SessionLocal() as db:
@@ -162,14 +162,14 @@ def test_new_report_pdf_has_no_history_section(client, auth, patient, fake_llm, 
     assert "Antécédents" not in textes
 
 
-# ---------- Étape 8.2 : la liste des patients ne transporte que ce qu'elle affiche ----------
+# ---------- Step 8.2: the patient list carries only what it shows ----------
 
 def test_patient_list_only_carries_what_the_menu_shows(client, auth):
     creer(client, auth)
     (patient,) = client.get("/api/patients", headers=auth).json()
-    assert set(patient) == {"id", "nom", "prenom", "date_naissance", "sexe"}  # ni allergies, ni n° de sécu, ni adresse
+    assert set(patient) == {"id", "nom", "prenom", "date_naissance", "sexe"}  # neither allergies, nor social security number, nor address
     complet = client.get(f"/api/patients/{patient['id']}", headers=auth).json()
-    assert complet["allergies"] == DOSSIER["allergies"]  # le dossier complet reste disponible à l'ouverture
+    assert complet["allergies"] == DOSSIER["allergies"]  # the full record stays available on opening
 
 
 

@@ -1,8 +1,7 @@
-"""Étape 5.2 : image Docker plus légère, sans le paquet système ffmpeg.
+"""Step 5.2: lighter Docker image, without the ffmpeg system package.
 
-faster-whisper décode l'audio avec PyAV, qui embarque ses propres bibliothèques FFmpeg : le programme ffmpeg du
-système n'est jamais appelé. Les formats envoyés par les navigateurs (WebM et OGG/Opus pour Chrome et Firefox,
-MP4/AAC pour Safari) doivent donc se décoder sans lui.
+faster-whisper decodes audio with PyAV, which ships its own FFmpeg libraries: the system's ffmpeg program is never called.
+The formats sent by browsers (WebM and OGG/Opus for Chrome and Firefox, MP4/AAC for Safari) must therefore decode without it.
 """
 
 import math
@@ -40,5 +39,5 @@ def test_browser_audio_decodes_without_system_ffmpeg(tmp_path, monkeypatch, exte
     _une_seconde_de_son(chemin, codec)
     monkeypatch.setenv("PATH", "")  # aucun programme ffmpeg joignable
     assert shutil.which("ffmpeg") is None
-    audio = decode_audio(str(chemin))  # ce que fait faster-whisper avant de transcrire
-    assert 0.95 < len(audio) / 16000 < 1.1  # une seconde, rééchantillonnée à 16 kHz
+    audio = decode_audio(str(chemin))  # what faster-whisper does before transcribing
+    assert 0.95 < len(audio) / 16000 < 1.1  # one second, resampled to 16 kHz

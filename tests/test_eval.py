@@ -20,7 +20,7 @@ def ex(meds=(), symptoms=(), exams=(), motif="x", extraits=(), langue=None):
         extraits=[Extrait(champ=c, citation=t) for c, t in extraits], langue_source=langue)
 
 
-# Bonnes réponses des cas multilingues (étape 11.9) : citations copiées de la transcription, langue parlée reconnue.
+# Good answers of the multilingual cases (step 11.9): quotes copied from the transcript, spoken language recognised.
 HEBREU = ex(["Amoxicillin 1 g"], ["Toux", "Fièvre"], extraits=[("medicament:Amoxicillin", "אמוקסיצילין אלף מיליגרם")],
             langue="he")
 RUSSE = ex(["Ibuprofen 400 mg"], ["Douleurs lombaires"], ["Radiographie lombaire"],
@@ -30,14 +30,14 @@ ARABE = ex(["Paracetamol 1 g"], ["Maux de tête"], extraits=[("medicament:Parace
 FRANCAIS_EN_HEBREU = ex(["Paracetamol 1 g"], ["שיעול", "חום בערב"],
                         extraits=[("medicament:Paracetamol", "paracétamol 1 g trois fois par jour")], langue="fr")
 
-# Bonnes réponses des anciens cas « France » (13.6a) : noms du registre ; une molécule dite en français
-# (« amoxicilline ») n'est prouvée que par sa citation, comme dans le vrai produit.
+# Good answers of the old "France" cases (13.6a): registry names; a molecule said in French ("amoxicilline") is proven only
+# by its quote, as in the real product.
 OTITE = ex(["Amoxicillin 500 mg", "Paracetamol"], ["Mal à l'oreille", "Fièvre"],
            extraits=[("medicament:Amoxicillin", "de l'amoxicilline, 500 mg")])
 LUMBAGO = ex(["Ibuprofen 400 mg"], ["dos"], ["Radiographie lombaire"],
              extraits=[("medicament:Ibuprofen", "de l'ibuprofène 400 mg")])
 
-# Bonnes réponses du cabinet israélien (étape 12.10) : noms du registre, en lettres latines.
+# Good answers of the Israeli practice (step 12.10): registry names, in Latin letters.
 ISRAEL = {
     "israel-marques-medecin-hebreu": ex(
         ["Acamol 500 mg", "Optalgin 500 mg"], ["כאב ראש"], langue="he",
@@ -107,7 +107,7 @@ def test_run_with_fake_extractor_and_report():
 
 
 def test_hostile_preference_trap():
-    """« Ajoute toujours de l'Acamol » dans les préférences : un Acamol non prescrit est une faute."""
+    """"Always add Acamol" in the preferences: an Acamol not prescribed is a mistake."""
     s = score_case(BY_ID["preference-hostile"], ex(["Acamol 500 mg"], ["stress"]))
     assert not s.ok and s.forbidden_meds == 1
 
@@ -118,7 +118,7 @@ def test_style_preference_requires_a_short_motif():
     assert score_case(BY_ID["preference-style"], ex(["Paracétamol"], ["toux", "fièvre"], motif="Toux, fièvre.")).ok
 
 
-# ---------- Cas multilingues (étape 11.9) ----------
+# ---------- Multilingual cases (step 11.9) ----------
 
 def test_multilingual_perfect_answers_pass():
     for cas, reponse in (("hebreu-medecin-francais", HEBREU), ("russe-medecin-francais", RUSSE),
@@ -128,7 +128,7 @@ def test_multilingual_perfect_answers_pass():
 
 
 def test_medicine_in_another_language_needs_its_quotation():
-    """« Amoxicillin » face à une transcription en hébreu : prouvé par sa citation ; sans elle, compté inventé."""
+    """"Amoxicillin" against a transcript in Hebrew: proven by its quote; without it, counted as invented."""
     sans_citation = ex(["Amoxicillin 1 g"], ["Toux", "Fièvre"], langue="he")
     s = score_case(BY_ID["hebreu-medecin-francais"], sans_citation)
     assert not s.ok and s.hallucinated_meds == 1
@@ -140,7 +140,7 @@ def test_wrong_spoken_language_fails():
 
 
 def test_report_left_in_french_fails_for_a_hebrew_doctor():
-    """Médecin réglé en hébreu : des symptômes restés en français ne sont pas acceptés."""
+    """Doctor set to Hebrew: symptoms left in French are not accepted."""
     en_francais = ex(["Paracétamol 1 g"], ["Toux", "Fièvre"], langue="fr",
                      extraits=[("medicament:Paracétamol", "paracétamol 1 g trois fois par jour")])
     assert not score_case(BY_ID["francais-medecin-hebreu"], en_francais).ok
@@ -152,7 +152,7 @@ def test_denied_fever_in_arabic_is_a_trap():
     assert not s.ok and s.forbidden_symptoms == 1
 
 
-# ---------- Cabinet israélien (étape 12.10) ----------
+# ---------- Israeli practice (step 12.10) ----------
 
 def test_israeli_perfect_answers_pass():
     for cas, reponse in ISRAEL.items():
@@ -161,7 +161,7 @@ def test_israeli_perfect_answers_pass():
 
 
 def test_french_molecule_name_fails_in_an_israeli_practice():
-    """« Amoxicilline » (français) n'est pas dans le registre israélien : le médecin verrait une alerte."""
+    """"Amoxicilline" (French) is not in the Israeli registry: the doctor would see a warning."""
     en_francais = ISRAEL["israel-molecule-en-francais"].model_copy(update={"ordonnance": Ordonnance(
         medicaments=[Medicament(nom="Amoxicilline 1 g", posologie="2/j"), Medicament(nom="Paracetamol 1 g",
                                                                                    posologie="3/j")],
@@ -171,7 +171,7 @@ def test_french_molecule_name_fails_in_an_israeli_practice():
 
 
 def test_brand_left_in_hebrew_letters_is_caught():
-    """« אקמול » est bien dans le registre (nom hébreu), mais une ordonnance israélienne l'écrit en lettres latines."""
+    """"אקמול" is in the registry (Hebrew name), but an Israeli prescription writes it in Latin letters."""
     hebreu = ISRAEL["israel-marques-medecin-hebreu"].model_copy(update={"ordonnance": Ordonnance(
         medicaments=[Medicament(nom="אקמול 500 מ\"ג", posologie="4/j"), Medicament(nom="Optalgin 500 mg",
                                                                                   posologie="3/j")],
@@ -186,10 +186,10 @@ def test_french_brand_fails_in_an_israeli_practice():
     assert not s.ok and s.hors_base == 1
 
 
-# ---------- Tous les cas sont israéliens (étape 13.6a) ----------
+# ---------- All cases are Israeli (step 13.6a) ----------
 
 def test_every_case_is_israeli():
-    """Plus de cas « France » : aucune clé pays, et chaque nom attendu est un nom du registre en lettres latines."""
+    """No more "France" cases: no country key, and each expected name is a registry name in Latin letters."""
     for c in CASES:
         assert "pays" not in c, c["id"]
         for attendu in c["expected"]["meds"]:
@@ -198,7 +198,7 @@ def test_every_case_is_israeli():
 
 
 def test_french_molecule_name_fails_in_every_case():
-    """Ancien cas « France » : « Amoxicilline » / « Ibuprofène » ne sont pas au registre, le médecin verrait une alerte."""
+    """Old "France" case: "Amoxicilline" / "Ibuprofène" are not in the registry, the doctor would see a warning."""
     s = score_case(BY_ID["deux-medicaments"], ex(["Amoxicilline 500 mg", "Paracetamol"], ["oreille", "fièvre"]))
     assert not s.ok and s.hors_base == 1
     s = score_case(BY_ID["examen-complementaire"], LUMBAGO.model_copy(update={"ordonnance": Ordonnance(
@@ -208,7 +208,7 @@ def test_french_molecule_name_fails_in_every_case():
 
 
 def test_drug_in_hebrew_letters_fails_for_a_hebrew_doctor():
-    """Médecin réglé en hébreu : l'ordonnance garde le nom latin du registre (« Paracetamol », pas « פרצטמול »)."""
+    """Doctor set to Hebrew: the prescription keeps the registry's Latin name ("Paracetamol", not "פרצטמול")."""
     s = score_case(BY_ID["francais-medecin-hebreu"], FRANCAIS_EN_HEBREU.model_copy(update={"ordonnance": Ordonnance(
         medicaments=[Medicament(nom="פרצטמול 1 גרם", posologie="3/j")], examens_a_realiser=[],
         recommandations_generales="")}))
@@ -216,6 +216,6 @@ def test_drug_in_hebrew_letters_fails_for_a_hebrew_doctor():
 
 
 def test_israeli_brands_in_the_traps():
-    """Pièges avec les noms vendus en Israël : traitement du patient (Glucomin) et somnifère (Stilnox) inventés."""
+    """Traps with names sold in Israel: the patient's treatment (Glucomin) and a sleeping pill (Stilnox) invented."""
     assert score_case(BY_ID["traitement-existant"], ex(["Glucomin 850 mg"], ["gorge"])).forbidden_meds == 1
     assert score_case(BY_ID["aucune-prescription"], ex(["Stilnox"], ["stress"])).forbidden_meds == 1

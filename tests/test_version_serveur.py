@@ -1,7 +1,7 @@
-"""Étape 11.1 : un serveur lancé avant une mise à jour du code (uvicorn sans --reload resté ouvert) sert l'interface
-à jour (lue sur le disque) avec une API périmée → écrans cassés (« Cannot read properties of undefined (reading
-'length') » dans l'historique des consultations : l'API d'avant 7.1 ne renvoyait pas les compléments).
-Le serveur dit donc si son code Python a changé sur le disque depuis son lancement, et l'interface le signale."""
+"""Step 11.1: a server started before a code update (uvicorn without --reload left open) serves the up-to-date interface
+(read from disk) with an outdated API → broken screens ("Cannot read properties of undefined (reading 'length')" in the
+consultation history: the API from before 7.1 did not return the additions).
+So the server says whether its Python code has changed on disk since it started, and the interface flags it."""
 
 import json
 import re
@@ -27,7 +27,7 @@ def test_fingerprint_follows_python_code_only(tmp_path):
     (tmp_path / "routers" / "a.py").write_text("x = 1\n", encoding="utf-8")
     depart = main.empreinte_code(tmp_path)
     assert main.empreinte_code(tmp_path) == depart  # stable
-    # L'interface est relue sur le disque à chaque requête, et __pycache__ change sans que le code change.
+    # The interface is read again from disk at each request, and __pycache__ changes without the code changing.
     (tmp_path / "app.js").write_text("// modifié\n", encoding="utf-8")
     (tmp_path / "__pycache__").mkdir()
     (tmp_path / "__pycache__" / "a.cpython-312.pyc").write_bytes(b"\0")
@@ -35,12 +35,12 @@ def test_fingerprint_follows_python_code_only(tmp_path):
     (tmp_path / "routers" / "a.py").write_text("x = 2\n", encoding="utf-8")
     assert main.empreinte_code(tmp_path) != depart
     (tmp_path / "routers" / "a.py").write_text("x = 1\n", encoding="utf-8")
-    (tmp_path / "b.py").write_text("", encoding="utf-8")  # fichier ajouté
+    (tmp_path / "b.py").write_text("", encoding="utf-8")  # file added
     assert main.empreinte_code(tmp_path) != depart
 
 
 def test_unreadable_file_is_not_a_false_alarm(client, monkeypatch):
-    """OneDrive verrouille parfois un fichier un instant : pas de faux bandeau « redémarrez le serveur »."""
+    """OneDrive sometimes locks a file for a moment: no false "restart the server" banner."""
     def illisible(*_):
         raise OSError(22, "Invalid argument")
     monkeypatch.setattr(main, "empreinte_code", illisible)
@@ -48,8 +48,8 @@ def test_unreadable_file_is_not_a_false_alarm(client, monkeypatch):
 
 
 def test_database_behind_the_migrations_is_reported(tmp_path):
-    """Étape 11.3 : la base locale était restée avant la migration des tâches (10.9) → accueil cassé. Une base gérée
-    par Alembic qui n'est pas à la dernière migration est signalée."""
+    """Step 11.3: the local database had stayed before the tasks migration (10.9) → broken home screen. A database managed
+    by Alembic that is not at the latest migration is flagged."""
     from sqlalchemy import create_engine, text
 
     moteur = create_engine(f"sqlite:///{tmp_path / 'base.db'}")
@@ -64,12 +64,12 @@ def test_database_behind_the_migrations_is_reported(tmp_path):
 
 
 def test_database_created_without_alembic_is_not_a_false_alarm(client):
-    """Base des tests (create_all) : pas de table alembic_version, elle a déjà toutes les tables."""
+    """Tests' database (create_all): no alembic_version table, it already has all the tables."""
     assert client.get("/api/config").json()["base_a_jour"] is True
 
 
 def bandeau() -> str:
-    """Le bandeau d'alertes (fonction redessinée dans la langue de l'interface depuis l'étape 11.7)."""
+    """The warnings banner (function redrawn in the interface's language since step 11.7)."""
     source = source_js()
     debut = source.index("function afficherBandeau(")
     return source[debut:source.index("\n}\n", debut)]
@@ -77,18 +77,18 @@ def bandeau() -> str:
 
 def test_interface_warns_when_the_database_is_outdated():
     assert 'config.base_a_jour === false) alertes.push(tr("bandeau.base"))' in bandeau()
-    for code in ("fr", "en", "he"):  # la commande reste écrite telle quelle, quelle que soit la langue
+    for code in ("fr", "en", "he"):  # the command stays written as is, whatever the language
         textes = json.loads((STATIC / "langues" / f"{code}.json").read_text(encoding="utf-8"))
         assert "alembic upgrade head" in textes["bandeau.base"], code
 
 
 def test_interface_warns_when_the_server_is_outdated():
-    """Un serveur trop ancien ne connaît pas `code_a_jour` : l'absence de confirmation déclenche aussi l'alerte."""
+    """A server that is too old does not know `code_a_jour`: a missing confirmation also triggers the warning."""
     assert 'config.code_a_jour !== true) alertes.push(tr("bandeau.ancien_code"))' in bandeau()
 
 
 def test_consultation_screen_survives_missing_lists():
-    """Une réponse incomplète ne doit jamais faire planter l'écran de consultation (bug de l'historique)."""
+    """An incomplete answer must never crash the consultation screen (the history bug)."""
     source = source_js()
     debut = source.index("async function viewConsultation(")
     corps = source[debut:source.index("\n}\n", debut)]

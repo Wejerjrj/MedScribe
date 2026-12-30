@@ -1,4 +1,4 @@
-"""Étape 14.3g : le verrou « un tour à la fois » de l'écoute en direct vaut pour plusieurs processus (verrou Redis)."""
+"""Step 14.3g: the "one turn at a time" lock of live listening works across several processes (Redis lock)."""
 
 import threading
 import time
@@ -10,7 +10,7 @@ from app import flux
 
 
 class FauxRedis:
-    """Un Redis partagé entre deux « processus » : set(nx, ex) et eval (suppression si c'est bien notre jeton)."""
+    """A Redis shared between two "processes": set(nx, ex) and eval (deletion if it really is our token)."""
 
     def __init__(self):
         self.cles: dict[str, str] = {}
@@ -44,7 +44,7 @@ def r(monkeypatch):
 
 
 def processus_voisin(cid):
-    """Simule un AUTRE processus : il a pris le verrou Redis, pas le verrou local de celui-ci."""
+    """Simulates ANOTHER process: it took the Redis lock, not this process's local lock."""
     flux.redis_client.set(flux.cle_verrou(cid), "autre", nx=True, ex=60)
 
 
@@ -67,7 +67,7 @@ def test_le_verrou_est_pris_puis_rendu(r):
     with flux.verrou(3, attendre=False) as pris:
         assert pris is True
         assert flux.cle_verrou(3) in r.cles
-        assert r.ttl[flux.cle_verrou(3)] == flux.DUREE_VERROU_S  # un processus tué ne bloque pas pour toujours
+        assert r.ttl[flux.cle_verrou(3)] == flux.DUREE_VERROU_S  # a killed process does not block forever
     assert flux.cle_verrou(3) not in r.cles
 
 
@@ -78,14 +78,14 @@ def test_deux_consultations_ne_se_bloquent_pas(r):
 
 
 def test_on_ne_rend_pas_le_verrou_d_un_autre(r):
-    """Notre verrou a expiré et un autre processus l'a repris : on ne l'efface pas."""
+    """Our lock expired and another process took it again: we do not erase it."""
     with flux.verrou(5, attendre=False):
         r.cles[flux.cle_verrou(5)] = "repris-par-un-autre"
     assert r.cles[flux.cle_verrou(5)] == "repris-par-un-autre"
 
 
 def test_verrou_local_toujours_actif(r):
-    """Deux tours dans le même processus : le second n'attend pas."""
+    """Two turns in the same process: the second does not wait."""
     with flux.verrou(9, attendre=False) as premier:
         assert premier is True
         with flux.verrou(9, attendre=False) as second:
@@ -100,7 +100,7 @@ def test_verrou_local_rendu_si_redis_refuse(r):
         assert pris is False
     r.cles.clear()
     with flux.verrou(4, attendre=False) as pris:
-        assert pris is True  # le verrou local n'est pas resté pris
+        assert pris is True  # the local lock was not left taken
 
 
 def test_redis_en_panne_le_verrou_local_suffit(r):
@@ -114,6 +114,6 @@ def test_redis_en_panne_le_verrou_local_suffit(r):
 def test_redis_en_panne_pendant_le_tour_ne_casse_rien(r):
     with flux.verrou(8, attendre=False) as pris:
         assert pris is True
-        r.panne = True  # la libération échoue : le verrou Redis expirera tout seul
+        r.panne = True  # releasing fails: the Redis lock will expire on its own
     with flux.verrou(8, attendre=False) as pris:
         assert pris is True

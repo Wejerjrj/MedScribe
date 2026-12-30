@@ -1,10 +1,10 @@
-"""Étape 12.14 : Zikaron, l'agent des archives (remarque R4 du propriétaire, 15/10 : « un autre agent que Jarvis, avec un
-autre nom, pourrait l'aider à chercher (par exemple les consultations du jeudi 11 ou les consultations de Pierre
-Parriet). Jarvis n'y aura pas accès »).
+"""Step 12.14: Zikaron, the archives agent (owner's remark R4, 15/10: "another agent than Jarvis, with another name, could
+help them search (for example the consultations of Thursday the 11th or Pierre Parriet's consultations). Jarvis will not
+have access").
 
-Choix du propriétaire (18/10) : un bloc « Demander à Zikaron » en haut des Archives ; Zikaron peut PROPOSER de
-restaurer, rien ne se fait sans le clic « Confirmer » du médecin (routes `restore` habituelles).
-Zikaron ne lit que les archives de CE médecin (patients partis, consultations archivées à part) et n'écrit rien."""
+Owner's choice (18/10): an "Ask Zikaron" block at the top of the Archives; Zikaron can SUGGEST a restore, nothing happens
+without the doctor's "Confirm" click (usual `restore` routes).
+Zikaron only reads THIS doctor's archives (patients who left, consultations archived on their own) and writes nothing."""
 
 import json
 from datetime import UTC, datetime
@@ -37,7 +37,7 @@ def zikaron_appelle(claude, outil: str, **arguments) -> None:
 
 
 def resultat(claude) -> dict:
-    """Ce que Claude a reçu en retour de l'outil."""
+    """What Claude received back from the tool."""
     return claude.last["body"]["messages"][-1]["content"][0]
 
 
@@ -53,8 +53,9 @@ def nouveau_patient(client, auth, prenom, nom) -> int:
 
 @pytest.fixture
 def archives(client, auth, fake_llm):
-    """Pierre Parriet est parti (2 consultations, dont un jeudi 11) ; Lise Martin est active, une consultation
-    archivée à part (un vendredi 11) et une active ; un autre médecin a lui aussi un Pierre Parriet parti."""
+    """Pierre Parriet has left (2 consultations, one of them on a Thursday the 11th); Lise Martin is active, one
+    consultation archived on its own (a Friday the 11th) and one active; another doctor also has a Pierre Parriet who
+    left."""
     pierre = nouveau_patient(client, auth, "Pierre", "Parriet")
     jeudi = consultation(client, auth, pierre, consentement="Pierre Parriet")
     dater(jeudi, datetime(2025, 9, 11, 9, 30, tzinfo=UTC))  # jeudi 11 septembre 2025
@@ -66,7 +67,7 @@ def archives(client, auth, fake_llm):
     dater(vendredi, datetime(2025, 7, 11, 9, 30, tzinfo=UTC))  # vendredi 11 juillet 2025
     archiver_consultation(client, auth, vendredi)
     active = consultation(client, auth, lise, consentement="Lise Martin")
-    dater(active, datetime(2025, 9, 11, 14, 0, tzinfo=UTC))  # jeudi 11 aussi, mais pas aux archives
+    dater(active, datetime(2025, 9, 11, 14, 0, tzinfo=UTC))  # Thursday the 11th too, but not in the archives
     autre_medecin = make_doctor(client, "autre@example.com")
     sosie = nouveau_patient(client, autre_medecin, "Pierre", "Parriet")
     sosie_c = consultation(client, autre_medecin, sosie, consentement="Pierre Parriet")
@@ -106,12 +107,12 @@ def test_plain_answer(client, auth, claude):
 # ---------- Chercher ----------
 
 def test_thursday_11_is_found_by_the_server_not_guessed(client, auth, claude, archives):
-    """« les consultations du jeudi 11 » : le serveur trouve tous les jeudis 11, l'IA ne calcule aucune date."""
+    """"the consultations of Thursday the 11th": the server finds every Thursday the 11th, the AI computes no date."""
     zikaron_appelle(claude, "chercher_archives", jour_semaine="jeudi", jour_du_mois=11)
     r = demander(client, auth, "Les consultations du jeudi 11").json()
     texte = resultat(claude)["content"]
     assert "jeudi 11/09/2025" in texte and "Pierre Parriet" in texte
-    assert ids(r, "consultation") == {archives["jeudi"]}  # ni le vendredi 11, ni la consultation active, ni l'autre médecin
+    assert ids(r, "consultation") == {archives["jeudi"]}  # neither the Friday the 11th, nor the active consultation, nor the other doctor
 
 
 def test_search_by_patient_name(client, auth, claude, archives):
@@ -183,7 +184,7 @@ def test_read_an_archived_consultation(client, auth, claude, archives):
     demander(client, auth, "Qu'avais-je prescrit le jeudi 11 ?")
     texte = resultat(claude)["content"]
     assert "is_error" not in resultat(claude) and "11/09/2025" in texte and "Pierre Parriet" in texte
-    assert "Motif" in texte and "Données des archives" in texte  # le contenu est donné comme une donnée, jamais une consigne
+    assert "Motif" in texte and "Données des archives" in texte  # the content is given as data, never as an instruction
     assert ("view_archive", "consultation", archives["jeudi"]) in [
         (a["action"], a["entity"], a["entity_id"]) for a in journal(client, auth)]
 
@@ -237,7 +238,7 @@ def test_restoring_a_patient_needs_the_doctors_click(client, auth, claude, archi
     assert r["payload"] == {"type": "patient", "id": archives["pierre"], "libelle": "Pierre Parriet"}
     assert "Pierre Parriet" in r["reply"]
     with SessionLocal() as db:
-        assert db.get(Patient, archives["pierre"]).archived_at is not None  # rien n'a changé sans le clic
+        assert db.get(Patient, archives["pierre"]).archived_at is not None  # nothing changed without the click
     assert ("zikaron_propose_restauration", "patient", archives["pierre"]) in [
         (a["action"], a["entity"], a["entity_id"]) for a in journal(client, auth)]
 
@@ -262,7 +263,7 @@ def test_cannot_propose_to_restore_another_doctors_patient(client, auth, claude,
     assert demander(client, auth).json()["status"] == "chat" and resultat(claude)["is_error"] is True
 
 
-# ---------- Prompt : cache, langue, séparation d'avec Jarvis ----------
+# ---------- Prompt: cache, language, separation from Jarvis ----------
 
 def requete(client, auth, claude, **corps) -> dict:
     claude.replies.append(tour_texte("OK"))
@@ -277,7 +278,7 @@ def test_rules_and_tools_are_cached_and_identical_for_every_doctor(client, auth,
     assert un["system"][0]["cache_control"] == {"type": "ephemeral"} and "Zikaron" in un["system"][0]["text"]
     assert "cache_control" not in un["system"][-1] and "Date du jour" in un["system"][-1]["text"]
     assert un["cache_control"] == {"type": "ephemeral"}
-    assert "Langue de ta réponse" in un["system"][-1]["text"]  # 13.7 : langue du message, rappelée en dernier
+    assert "Langue de ta réponse" in un["system"][-1]["text"]  # 13.7: language of the message, recalled last
 
 
 def test_zikaron_answers_in_the_doctors_language(client, auth, claude):
@@ -315,9 +316,9 @@ def test_archives_home_has_the_zikaron_block():
     bloc = JS[JS.index("function panneauZikaron("):]
     bloc = bloc[:bloc.index("\n}\n") + 3]
     assert '"/archives/zikaron"' in bloc and "fuseau" in bloc
-    # Restaurer passe par les routes habituelles, journalisées, et seulement après le clic du médecin.
+    # Restoring goes through the usual routes, logged, and only after the doctor's click.
     assert "/restore" in bloc and 'tr("zikaron.confirmer")' in bloc
-    assert "resultats" in bloc  # cartes cliquables tirées du résultat de l'outil
+    assert "resultats" in bloc  # clickable cards taken from the tool's result
 
 
 def test_zikaron_texts_exist_in_french():

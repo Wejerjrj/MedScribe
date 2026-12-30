@@ -1,11 +1,11 @@
-"""Étape 10.4 bis : cache de prompt de Jarvis.
+"""Step 10.4 bis: Jarvis's prompt cache.
 
-Le cache de l'API est une correspondance de PRÉFIXE (outils → système → messages) : le moindre octet qui change avant
-un marqueur l'annule. On vérifie donc la stabilité, pas seulement la présence des marqueurs :
-- bloc 1 (outils + règles) identique pour tous les médecins et tous les patients ;
-- bloc 2 (profil + préférences du médecin) identique d'un message à l'autre pour un même médecin ;
-- ce qui change (patient affiché, date du jour) vient APRÈS, sans marqueur ;
-- la conversation (allers-retours d'un même message) est mise en cache automatiquement.
+The API cache is a PREFIX match (tools → system → messages): the smallest byte that changes before a marker cancels it. So
+stability is checked, not only the presence of the markers:
+- block 1 (tools + rules) identical for all doctors and all patients;
+- block 2 (the doctor's profile + preferences) identical from one message to the next for the same doctor;
+- what changes (patient shown, today's date) comes AFTER, without a marker;
+- the conversation (round trips of a single message) is cached automatically.
 """
 
 from tests.conftest import make_doctor
@@ -13,7 +13,7 @@ from tests.test_jarvis import tour_texte
 
 
 def requete(client, auth, claude, **corps) -> dict:
-    """Corps exact de la requête envoyée à Claude pour un message à Jarvis."""
+    """Exact body of the request sent to Claude for a message to Jarvis."""
     claude.replies.append(tour_texte("OK"))
     client.post("/api/copilot/chat", json={"message": "Bonjour", **corps}, headers=auth)
     return claude.last["body"]

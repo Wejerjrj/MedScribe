@@ -1,5 +1,5 @@
-"""Étape 18.2 : la démo riche (`python -m tools.demo --riche`) remplit tout le site, en hébreu, sans jamais casser la
-démo de base (tests et aperçu) ni inventer une vraie personne (photos dessinées, ת״ז tirées au hasard mais valides)."""
+"""Step 18.2: the rich demo (`python -m tools.demo --riche`) fills the whole site, in Hebrew, without ever breaking the
+basic demo (tests and preview) or inventing a real person (drawn photos, ת״ז drawn at random but valid)."""
 
 from datetime import timedelta
 from itertools import pairwise
@@ -53,8 +53,8 @@ def test_rich_demo_is_added_once_and_keeps_screens_working(client, cabinet):  # 
 
 
 def test_rich_demo_is_plausible(cabinet):  # noqa: F811
-    """Défauts vus sur les captures de la démo riche : une enfant de 4 ans de 1,90 m ; tous les e-mails « reçus à
-    l'instant »."""
+    """Defects seen on the screenshots of the rich demo: a 4-year-old girl who is 1.90 m tall; all e-mails "received just
+    now"."""
     from datetime import date
 
     from app.models import Doctor
@@ -70,8 +70,8 @@ def test_rich_demo_is_plausible(cabinet):  # noqa: F811
 
 
 def test_rich_demo_phones_exist_and_some_emails_carry_a_pdf(cabinet):  # noqa: F811
-    """Défauts trouvés par l'essai complet (18.3) : 14 portables tirés au hasard dans des tranches qui n'existent pas en
-    Israël (fiche « numéro à vérifier ») ; aucun e-mail avec pièce jointe (rien pour essayer « documents reçus »)."""
+    """Defects found by the full trial (18.3): 14 mobiles drawn at random in ranges that do not exist in Israel ("number
+    to check" on the file); no e-mail with an attachment (nothing to try "received documents" with)."""
     from app import telephones
     from app.models import PieceJointeCourriel
 
@@ -83,4 +83,4 @@ def test_rich_demo_phones_exist_and_some_emails_carry_a_pdf(cabinet):  # noqa: F
             [p.telephone for p in ajoutes if not telephones.decrire(p.telephone)]
         pieces = list(db.scalars(select(PieceJointeCourriel)))
         assert len(pieces) >= 2 and all(x.contenu[:4] == b"%PDF" for x in pieces)
-        assert all(x.courriel.patient_id for x in pieces)  # rattachés : « vers les documents reçus » possible
+        assert all(x.courriel.patient_id for x in pieces)  # attached: "to the received documents" possible

@@ -1,10 +1,10 @@
-"""Étape 14.3f2 : l'audio d'une consultation envoyée en un seul fichier attend le worker CHIFFRÉ sur le disque
-(`AUDIO_TMP_DIR`, volume Docker partagé par l'API et le worker) ; il n'est déchiffré qu'en mémoire, pour Whisper.
-Une dictée à Jarvis n'est plus écrite du tout sur le disque.
+"""Step 14.3f2: the audio of a consultation sent as a single file waits for the worker ENCRYPTED on the disk
+(`AUDIO_TMP_DIR`, Docker volume shared by the API and the worker); it is decrypted only in memory, for Whisper. A
+dictation to Jarvis is no longer written to the disk at all.
 
-Format (`app.crypto.FichierChiffre`) : une clé tirée au hasard pour chaque fichier, elle-même chiffrée par la clé du
-serveur (Fernet : relue aussi par les anciennes clés, 14.3f), puis l'audio en morceaux AES-GCM numérotés, le dernier
-marqué : un morceau modifié, retiré, déplacé ou ajouté rend le fichier illisible."""
+Format (`app.crypto.FichierChiffre`): a random key for each file, itself encrypted by the server's key (Fernet: also read
+by the old keys, 14.3f), then the audio in numbered AES-GCM chunks, the last one marked: a chunk changed, removed, moved
+or added makes the file unreadable."""
 
 import io
 from pathlib import Path
@@ -47,7 +47,7 @@ def _envoyer(client, auth, patient, contenu=SON):
                        files={"audio": ("consultation.webm", contenu, "audio/webm")}, headers=auth)
 
 
-# ---------- Ce que voit le disque partagé ----------
+# ---------- What the shared disk sees ----------
 
 def test_the_shared_folder_never_holds_the_audio_in_clear(client, auth, patient, partage, monkeypatch):
     from app.routers import consultations
@@ -79,7 +79,7 @@ def test_the_worker_gives_whisper_the_decrypted_audio_in_memory_then_deletes_the
 
 def test_an_unreadable_waiting_file_puts_the_consultation_in_error_and_is_deleted(client, auth, patient, partage,
                                                                                 monkeypatch):
-    """Fichier modifié sur le disque (ou déposé en clair, avant 14.3f2) : rien n'est donné à Whisper."""
+    """File changed on the disk (or dropped in clear text, before 14.3f2): nothing is given to Whisper."""
     from app.routers import consultations
 
     taches = []
@@ -102,12 +102,12 @@ def test_an_unreadable_waiting_file_puts_the_consultation_in_error_and_is_delete
                                                                       "morceau_plus_un", "plusieurs"])
 def test_any_length_is_read_back_exactly(tmp_path, petits_morceaux, taille):
     contenu = bytes(range(256)) * 2
-    _ecrire(tmp_path / "a.bin", contenu[:taille], morceau=7)  # écritures d'une autre taille que les morceaux
+    _ecrire(tmp_path / "a.bin", contenu[:taille], morceau=7)  # writes of a different size than the chunks
     assert crypto.lire_chiffre(tmp_path / "a.bin") == contenu[:taille]
 
 
 def _morceaux(brut: bytes) -> tuple[bytes, list[bytes]]:
-    """(en-tête, morceaux chiffrés) d'un fichier : pour les falsifier dans les tests."""
+    """(header, encrypted chunks) of a file: to tamper with them in the tests."""
     lu = io.BytesIO(brut)
     entete = lu.read(len(crypto.ENTETE_AUDIO))
     taille_cle = lu.read(2)
@@ -119,12 +119,12 @@ def _morceaux(brut: bytes) -> tuple[bytes, list[bytes]]:
 
 
 @pytest.mark.parametrize("falsifier", [
-    lambda e, m: e + b"".join(m)[:-1] + bytes([b"".join(m)[-1] ^ 1]),  # un bit changé
-    lambda e, m: e + b"".join(m[:-1]),  # dernier morceau retiré (fichier coupé)
-    lambda e, m: e + m[1] + m[0] + b"".join(m[2:]),  # deux morceaux échangés
-    lambda e, m: e + b"".join(m) + m[-1],  # morceau ajouté après la fin
+    lambda e, m: e + b"".join(m)[:-1] + bytes([b"".join(m)[-1] ^ 1]),  # one bit changed
+    lambda e, m: e + b"".join(m[:-1]),  # last chunk removed (file cut)
+    lambda e, m: e + m[1] + m[0] + b"".join(m[2:]),  # two chunks swapped
+    lambda e, m: e + b"".join(m) + m[-1],  # chunk added after the end
     lambda e, m: e + b"".join(m) + b"\x00\x00",  # octets en trop
-    lambda e, m: e[:-1],  # clé coupée
+    lambda e, m: e[:-1],  # key cut
     lambda e, m: SON,  # fichier en clair
     lambda e, m: b"",  # fichier vide
 ], ids=["bit_change", "coupe", "echange", "ajout", "octets_en_trop", "cle_coupee", "en_clair", "vide"])
@@ -138,7 +138,7 @@ def test_an_altered_file_is_refused(tmp_path, petits_morceaux, falsifier):
 
 
 def test_two_files_of_the_same_audio_share_nothing(tmp_path):
-    """Une clé neuve par fichier : deux envois du même son ne se ressemblent pas."""
+    """A new key per file: two uploads of the same audio do not look alike."""
     _ecrire(tmp_path / "a.bin", SON)
     _ecrire(tmp_path / "b.bin", SON)
     a, b = (tmp_path / "a.bin").read_bytes(), (tmp_path / "b.bin").read_bytes()
@@ -154,12 +154,12 @@ def test_a_file_waiting_during_a_key_rotation_is_still_read(tmp_path, monkeypatc
     monkeypatch.setattr(reglages, "encryption_key", nouvelle)
     monkeypatch.setattr(reglages, "encryption_old_keys", ancienne)
     assert crypto.lire_chiffre(tmp_path / "a.bin") == SON
-    monkeypatch.setattr(reglages, "encryption_old_keys", autre)  # ancienne clé retirée trop tôt
+    monkeypatch.setattr(reglages, "encryption_old_keys", autre)  # old key removed too early
     with pytest.raises(crypto.FichierIllisible):
         crypto.lire_chiffre(tmp_path / "a.bin")
 
 
-# ---------- Dictée à Jarvis ----------
+# ---------- Dictation to Jarvis ----------
 
 def test_a_jarvis_dictation_is_never_written_to_disk(client, auth, monkeypatch):
     import tempfile

@@ -1,10 +1,10 @@
-"""Étape 14.3b2 : l'audio d'une écoute en direct gardé sur le poste (IndexedDB, 13.1c2) y est CHIFFRÉ (AES-GCM, dans le
-navigateur). La clé est propre à chaque médecin : tirée au hasard une fois, gardée chiffrée en base (`doctors.cle_audio`),
-donnée seulement au médecin connecté et jamais écrite sur le poste. Un ordinateur volé ne laisse donc rien lire sans
-le mot de passe (et la double authentification) du médecin.
+"""Step 14.3b2: the audio of a live listening kept on the computer (IndexedDB, 13.1c2) is ENCRYPTED there (AES-GCM, in the
+browser). The key is specific to each doctor: drawn at random once, kept encrypted in the database (`doctors.cle_audio`),
+given only to the logged-in doctor and never written on the computer. So a stolen computer lets nothing be read without
+the doctor's password (and two-factor authentication).
 
-La même clé revient à chaque connexion (déconnexion automatique, changement de mot de passe...) : l'audio gardé reste
-lisible pour « Reprendre » après la reconnexion."""
+The same key comes back at every login (automatic logout, password change...): the kept audio stays readable for "Resume"
+after logging in again."""
 
 import base64
 
@@ -15,7 +15,7 @@ from app.models import Doctor
 from tests.conftest import make_doctor
 from tests.test_migration_israel import alembic, colonnes, monter
 
-AVANT = "f0a1b2c3d4e5"  # dernière migration d'avant 14.3b2
+AVANT = "f0a1b2c3d4e5"  # last migration before 14.3b2
 
 
 def cle(client, auth) -> bytes:
@@ -33,7 +33,7 @@ def test_key_is_random_256_bits_and_the_same_at_each_login(client, auth):
     premiere = cle(client, auth)
     assert len(premiere) == 32 and premiere != bytes(32)
     assert cle(client, auth) == premiere
-    # Nouvelle session (après une déconnexion automatique, par exemple) : même clé, l'audio gardé reste lisible.
+    # New session (after an automatic logout, for example): same key, the kept audio stays readable.
     client.post("/api/auth/logout", headers=auth)
     r = client.post("/api/auth/login", data={"username": "doc@example.com", "password": "motdepasse-solide"})
     assert cle(client, {"Authorization": f"Bearer {r.json()['access_token']}"}) == premiere
@@ -62,8 +62,8 @@ def test_key_is_encrypted_in_the_database_and_never_cached(client, auth):
 
 
 def test_key_is_never_replaced_once_created(client, auth):
-    """Deux onglets qui demandent la clé en même temps ne doivent pas en créer deux : l'audio chiffré par le premier
-    deviendrait illisible. La clé n'est écrite que si le médecin n'en a pas encore."""
+    """Two tabs that ask for the key at the same time must not create two: the audio encrypted by the first would become
+    unreadable. The key is written only if the doctor has none yet."""
     premiere = cle(client, auth)
     with SessionLocal() as db:
         db.query(Doctor).one().cle_audio = None

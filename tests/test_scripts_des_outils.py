@@ -1,5 +1,5 @@
-"""Scripts Python écrits dans des chaînes des outils (`tools/apercu_ui.py` les lance dans un autre processus) : ni ruff
-ni les tests ne les importent. Vu en 18.5d : une fonction déplacée cassait en silence 8 écrans de l'aperçu."""
+"""Python scripts written in strings of the tools (`tools/apercu_ui.py` runs them in another process): neither ruff nor
+the tests import them. Seen in 18.5d: a moved function silently broke 8 screens of the preview."""
 
 import ast
 import importlib
@@ -9,7 +9,7 @@ RACINE = Path(__file__).resolve().parent.parent
 
 
 def imports_introuvables(source: str) -> list[str]:
-    """Chaque `from app... import nom` d'un script embarqué doit exister."""
+    """Each `from app... import name` of an embedded script must exist."""
     manquants = []
     for noeud in ast.walk(ast.parse(source)):
         if not (isinstance(noeud, ast.Constant) and isinstance(noeud.value, str) and "from app" in noeud.value):
@@ -17,7 +17,7 @@ def imports_introuvables(source: str) -> list[str]:
         try:
             script = ast.parse(noeud.value)
         except SyntaxError:
-            continue  # texte qui cite du code sans en être
+            continue  # text that quotes code without being code
         for imp in ast.walk(script):
             if isinstance(imp, ast.ImportFrom) and (imp.module or "").split(".")[0] == "app":
                 module = importlib.import_module(imp.module)
@@ -26,7 +26,7 @@ def imports_introuvables(source: str) -> list[str]:
 
 
 def _existe(module, nom: str) -> bool:
-    """Un nom du module, ou un sous-module (`from app import llm`)."""
+    """A name of the module, or a sub-module (`from app import llm`)."""
     if hasattr(module, nom):
         return True
     try:

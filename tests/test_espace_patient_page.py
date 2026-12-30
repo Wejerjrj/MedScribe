@@ -1,8 +1,8 @@
-"""Étape 17.9d : la page du patient (`/patient/<lien>`, static/patient.html, patient.js, patient.css).
+"""Step 17.9d: the patient's page (`/patient/<lien>`, static/patient.html, patient.js, patient.css).
 
-La même page pour tous les liens (elle ne révèle rien, jamais mise en cache), aucun script en ligne, un script sans
-insertion de HTML, sans stockage durable (le jeton ne vit que dans l'onglet), aux couleurs du cabinet. Le parcours réel
-(lien → code → ת״ז → onglets → message → Jarvis → hébreu) est piloté par `python -m tools.apercu_espace`."""
+The same page for every link (it reveals nothing, never cached), no inline script, a script without HTML insertion,
+without durable storage (the token lives only in the tab), in the practice's colours. The real path (link → code → ת״ז →
+tabs → message → Jarvis → Hebrew) is driven by `python -m tools.apercu_espace`."""
 
 import re
 from pathlib import Path
@@ -65,7 +65,7 @@ def test_every_css_variable_used_is_defined():
 
 def test_the_layout_works_on_the_right_to_left_languages():
     assert "margin-left" not in CSS.split("Espace patient")[1] and "padding-left" not in CSS.split("Espace patient")[1]
-    assert 'h("bdi"' in JS and 'dir: "auto"' in JS  # un numéro ou un texte latin garde son sens dans une page en hébreu
+    assert 'h("bdi"' in JS and 'dir: "auto"' in JS  # a number or a Latin text keeps its direction in a Hebrew page
     assert 'DROITE_A_GAUCHE = ["he", "ar"]' in JS and "documentElement.dir" in JS
 
 
@@ -93,8 +93,8 @@ def test_the_dossier_gives_the_cabinet_time_zone_for_appointments(client, auth, 
 
 
 def test_the_home_page_never_appends_a_null_panel():
-    """Vu par l'aperçu le 29/10 : `main.append(null)` écrit « null » dans la page ; le panneau des messages de patients est
-    absent quand il n'y en a pas."""
+    """Seen by the preview on 29/10: `main.append(null)` writes "null" in the page; the patient messages panel is missing
+    when there are none."""
     from tests.interface import source_js
 
     source = source_js()

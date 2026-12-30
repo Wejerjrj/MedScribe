@@ -1,6 +1,5 @@
-"""Étape 11.6 : page « Réglages » (icône ⚙️ en haut à gauche) : apparence (automatique / clair / sombre, retenue sur
-le compte du médecin), sécurité (mot de passe, double authentification, déplacés de « Mon compte »), langue (active
-à l'étape 11.7)."""
+"""Step 11.6: "Settings" page (⚙️ icon at the top left): appearance (automatic / light / dark, kept on the doctor's
+account), security (password, two-factor authentication, moved from "My account"), language (active at step 11.7)."""
 
 import re
 from pathlib import Path
@@ -18,7 +17,7 @@ def corps_de(source: str, signature: str) -> str:
     return source[debut:source.index("\n}\n", debut)]
 
 
-# ---------- Serveur : le thème est retenu sur le compte ----------
+# ---------- Server: the theme is kept on the account ----------
 
 def test_theme_is_automatic_by_default(client, auth):
     assert client.get("/api/auth/me", headers=auth).json()["theme"] == "auto"
@@ -45,8 +44,8 @@ def test_settings_require_login(client):
 # ---------- Interface ----------
 
 def test_dark_mode_has_a_single_source():
-    """Le CSS ne lit plus le réglage de l'ordinateur directement : seulement data-theme, posé par app.js (qui suit
-    l'appareil en mode automatique). Sinon « Clair » forcé resterait sombre sur un ordinateur en mode sombre."""
+    """The CSS no longer reads the computer's setting directly: only data-theme, set by app.js (which follows the device
+    in automatic mode). Otherwise a forced "Light" would stay dark on a computer in dark mode."""
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     assert "prefers-color-scheme" not in css
     assert len(re.findall(r':root\[data-theme="dark"\]', css)) >= 3
@@ -57,8 +56,8 @@ def test_dark_mode_has_a_single_source():
 
 
 def test_settings_are_reached_from_the_account_menu_only():
-    """Étape 12.2 (remarque du propriétaire) : le bouton ⚙️ en haut à gauche faisait doublon avec « Réglages » du menu du
-    compte (nom du médecin) : retiré."""
+    """Step 12.2 (owner's remark): the ⚙️ button at the top left duplicated "Settings" in the account menu (the doctor's
+    name): removed."""
     source = source_js()
     assert "boutonReglages" not in source and "reglages-btn" not in source
     assert "reglages-btn" not in (STATIC / "style.css").read_text(encoding="utf-8")
@@ -73,9 +72,9 @@ def test_settings_page_gathers_appearance_security_and_language():
         assert attendu in reglages, attendu
     apparence = corps_de(source, "function panneauApparence(")
     assert all(t in apparence for t in ('"auto"', '"clair"', '"sombre"', "/auth/reglages"))
-    assert "optionsLangues()" in corps_de(source, "function panneauLangue(")  # active depuis l'étape 11.7 (test_langues)
+    assert "optionsLangues()" in corps_de(source, "function panneauLangue(")  # active since step 11.7 (test_langues)
     compte = corps_de(source, "async function viewSecurity(")
-    # La ligne « Mot de passe… : Réglages » de « Mon compte » est retirée en 17.7b (choix du propriétaire).
+    # The line "Password…: Settings" in "My account" was removed in 17.7b (owner's choice).
     assert "passwordPanel(" not in compte and "2fa" not in compte
 
 

@@ -1,7 +1,7 @@
-"""Médicament ajouté à la main dans l'ordonnance (défaut trouvé en 18.3) : l'écran exigeait le libellé exact de la liste
-proposée (« ACAMOL ») ; « acamol » ou « Acamol 500 mg » tapé vite était refusé (« introuvable »). Le serveur juge
-maintenant avec la même règle que les alertes du brouillon et Jarvis (`est_medicament_valide`), et dit la molécule d'une
-marque d'un autre pays (« Doliprane » → Paracetamol). L'exemple du champ n'est plus une marque refusée en Israël."""
+"""Drug added by hand to the prescription (defect found in 18.3): the screen required the exact label from the suggested
+list ("ACAMOL"); "acamol" or "Acamol 500 mg" typed quickly was refused ("not found"). The server now judges with the
+same rule as the draft's warnings and Jarvis (`est_medicament_valide`), and gives the molecule of a brand from another
+country ("Doliprane" → Paracetamol). The field's example is no longer a brand refused in Israel."""
 
 import json
 from pathlib import Path

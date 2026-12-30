@@ -1,9 +1,9 @@
-"""Étape 12.7 (remarque R3, choix 2A du propriétaire) : signature du médecin, dessinée à l'écran ou prise en photo,
-demandée à l'inscription (« plus tard » possible), modifiable dans « Mon compte », chiffrée, apposée comme un tampon
-sur ses PDF (compte-rendu, ordonnance, certificat / courrier, résumé médical ; jamais sur le consentement du patient).
+"""Step 12.7 (remark R3, owner's choice 2A): the doctor's signature, drawn on screen or photographed, asked at sign-up
+("later" possible), editable in "My account", encrypted, applied like a stamp on their PDFs (report, prescription,
+certificate / letter, medical summary; never on the patient's consent).
 
-Le fichier envoyé n'est jamais gardé tel quel : le fond (papier, ombre de la photo) est retiré, seule l'encre reste,
-recadrée au plus juste, en PNG transparent."""
+The uploaded file is never kept as is: the background (paper, the photo's shadow) is removed, only the ink stays, cropped
+as tightly as possible, as a transparent PNG."""
 
 import base64
 import re
@@ -34,24 +34,24 @@ def _octets(img: Image.Image, fmt: str = "PNG") -> bytes:
 
 
 def _traits(dessin: ImageDraw.ImageDraw, x0: int, y0: int, couleur, largeur: int) -> None:
-    """Une signature : une boucle et un long paraphe, sur une zone d'environ 1000 x 200 px à partir de (x0, y0)."""
+    """A signature: a loop and a long flourish, over an area of about 1000 x 200 px starting from (x0, y0)."""
     dessin.line([(x0, y0 + 150), (x0 + 80, y0), (x0 + 160, y0 + 180), (x0 + 260, y0 + 40), (x0 + 380, y0 + 160),
                  (x0 + 520, y0 + 60), (x0 + 700, y0 + 140), (x0 + 1000, y0 + 100)], fill=couleur, width=largeur)
     dessin.line([(x0 + 100, y0 + 200), (x0 + 900, y0 + 190)], fill=couleur, width=largeur)
 
 
 def photo_de_signature() -> bytes:
-    """Photo au téléphone : papier gris, éclairage inégal (plus sombre à droite), encre bleu foncé."""
+    """Phone photo: grey paper, uneven lighting (darker on the right), dark blue ink."""
     img = Image.new("RGB", (1600, 1000))
     for x in range(1600):
-        gris = 215 - x * 70 // 1600  # de 215 (gauche) à 145 (droite) : l'ombre de la main ou du téléphone
+        gris = 215 - x * 70 // 1600  # from 215 (left) to 145 (right): the shadow of the hand or the phone
         img.paste((gris, gris, gris - 5), (x, 0, x + 1, 1000))
     _traits(ImageDraw.Draw(img), 300, 400, (30, 40, 90), 7)
     return _octets(img, "JPEG")
 
 
 def dessin_a_l_ecran() -> bytes:
-    """Ce qu'envoie le cadre de dessin de l'interface : fond transparent, traits foncés."""
+    """What the interface's drawing frame sends: transparent background, dark strokes."""
     img = Image.new("RGBA", (1200, 400), (0, 0, 0, 0))
     _traits(ImageDraw.Draw(img), 100, 80, (*ENCRE, 255), 5)
     return _octets(img)
@@ -70,7 +70,7 @@ def signature_recue(client, auth) -> Image.Image:
 
 
 def _encre(img: Image.Image) -> float:
-    """Part des pixels d'encre (presque opaques) dans l'image."""
+    """Share of ink pixels (almost opaque) in the image."""
     alpha = img.getchannel("A")
     return sum(1 for a in alpha.get_flattened_data() if a > 128) / (img.width * img.height)
 
@@ -85,11 +85,11 @@ def test_only_the_ink_is_kept_cropped_on_a_transparent_background(client, auth, 
     img = signature_recue(client, auth)
     assert img.format == "PNG" and img.mode == "RGBA"
     assert img.width <= 900 and img.height <= 300
-    # Recadrée sur l'encre (signature ~5 fois plus large que haute), pas sur la feuille entière (1,6 ou 3).
+    # Cropped to the ink (signature ~5 times wider than tall), not to the whole sheet (1.6 or 3).
     assert 3.8 < img.width / img.height < 6.5
     coins = [(0, 0), (img.width - 1, 0), (0, img.height - 1), (img.width - 1, img.height - 1)]
     assert all(img.getpixel(c)[3] == 0 for c in coins)
-    # L'ombre de la photo (côté droit plus sombre) n'est pas devenue de l'encre : seuls les traits restent.
+    # The photo's shadow (darker right side) did not become ink: only the strokes remain.
     assert 0.02 < _encre(img) < 0.30
     assert max(img.getchannel("A").get_flattened_data()) == 255
 
@@ -98,7 +98,7 @@ def test_signature_is_encrypted_in_the_database(client, auth):
     envoyer(client, auth, dessin_a_l_ecran())
     with engine.connect() as conn:
         brut = conn.execute(text("SELECT signature FROM doctors")).scalar_one()
-    # Jeton Fernet (base64) : la marque binaire d'un PNG ne peut pas y figurer ; déchiffré, c'est bien le PNG.
+    # Fernet token (base64): the binary marker of a PNG cannot appear in it; decrypted, it is the PNG.
     assert brut and b"\x89PNG" not in bytes(brut)
     with SessionLocal() as db:
         assert db.query(Doctor).one().signature.startswith(b"\x89PNG")
@@ -107,7 +107,7 @@ def test_signature_is_encrypted_in_the_database(client, auth):
 @pytest.mark.parametrize("contenu,cle", [
     (_octets(Image.new("RGB", (1200, 800), (205, 205, 200)), "JPEG"), "serveur.signature_vide"),
     (_octets(Image.new("RGBA", (1200, 400), (0, 0, 0, 0))), "serveur.signature_vide"),
-    # Pas une signature sur une feuille blanche (damier : la moitié de l'image serait de « l'encre »).
+    # Not a signature on a white sheet (checkerboard: half the image would be "ink").
     (_octets(Image.frombytes("L", (8, 8), bytes(255 * ((x + y) % 2) for y in range(8) for x in range(8)))
              .resize((1200, 1200), Image.NEAREST)), "serveur.signature_fond"),
 ], ids=["feuille_blanche", "cadre_vide", "pas_une_signature"])
@@ -146,7 +146,7 @@ def test_each_doctor_sees_only_their_own_signature(client, auth):
     assert client.get("/api/auth/signature", headers=autre).status_code == 404
 
 
-# ---------- Le tampon sur les PDF ----------
+# ---------- The stamp on the PDFs ----------
 
 def _images(contenu: bytes) -> int:
     return sum(len(page.images) for page in PdfReader(BytesIO(contenu)).pages)
@@ -197,7 +197,7 @@ def test_removed_signature_leaves_the_blank_space_to_sign_by_hand(client, auth):
 
 
 def test_signature_is_not_loaded_on_every_request():
-    """Lue seulement quand il le faut (PDF, « Mon compte ») : pas déchiffrée à chaque requête du médecin."""
+    """Read only when needed (PDF, "My account"): not decrypted at each of the doctor's requests."""
     assert Doctor.signature.property.deferred
 
 
@@ -221,8 +221,8 @@ def test_signature_can_be_drawn_or_photographed_and_changed_in_my_account():
     for attendu in ('"canvas"', "pointerdown", "pointermove", "setPointerCapture", "toBlob", '"/auth/signature"',
                     'type: "file"', 'method: "DELETE"', 'tr("signature.effacer")', 'tr("signature.changer")'):
         assert attendu in panneau, attendu
-    # Signature déjà enregistrée : le cadre de dessin est rangé jusqu'au clic sur « Changer ».
+    # Signature already saved: the drawing frame is put away until the click on "Change".
     assert "editeur.hidden = Boolean(image)" in panneau
     assert "panneauSignature(" in _fonction("viewSecurity")
-    # Signer au doigt sur un téléphone ne doit pas faire défiler la page.
+    # Signing with a finger on a phone must not scroll the page.
     assert re.search(r"\.signature-toile\s*\{[^}]*touch-action:\s*none", CSS)

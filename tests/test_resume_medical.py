@@ -1,7 +1,7 @@
-"""Étape 12.6 (remarque R10, choix 7A du propriétaire) : « Résumé médical (PDF) » à remettre au patient, à la place du
-bouton « Exporter » (un fichier JSON illisible pour un humain). Identité, allergies, antécédents, traitements, groupe
-sanguin, poids / taille, les 5 dernières consultations validées et les derniers résultats validés ; titres dans la
-langue du patient (celle de ses messages, sinon celle du médecin). L'export complet (JSON) reste pour les Archives."""
+"""Step 12.6 (remark R10, owner's choice 7A): "Medical summary (PDF)" to hand to the patient, instead of the "Export"
+button (a JSON file no human can read). Identity, allergies, history, treatments, blood group, weight / height, the
+last 5 validated consultations and the last validated results; headings in the patient's language (that of their
+messages, otherwise the doctor's). The full export (JSON) stays for the Archives."""
 
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -77,7 +77,7 @@ def test_summary_holds_the_permanent_record(client, auth):
 
 def test_only_the_five_last_validated_consultations_are_listed(client, auth):
     p = creer_patient(client, auth)
-    for n in range(1, 8):  # « Motif 1 » est la plus récente
+    for n in range(1, 8):  # "Motif 1" is the most recent
         consultation(p["id"], f"Motif {n}", jours=n * 10, medicament=f"Remède {n}")
     consultation(p["id"], "Brouillon non relu", jours=1, status="draft")
     consultation(p["id"], "Consultation archivée", jours=2, archivee=True)
@@ -86,7 +86,7 @@ def test_only_the_five_last_validated_consultations_are_listed(client, auth):
         assert f"Motif {n}" in texte and f"Diagnostic de Motif {n}" in texte and f"Remède {n}" in texte
     for absent in ("Motif 6", "Motif 7", "Brouillon non relu", "Consultation archivée"):
         assert absent not in texte, absent
-    assert texte.index("Motif 1") < texte.index("Motif 5")  # de la plus récente à la plus ancienne
+    assert texte.index("Motif 1") < texte.index("Motif 5")  # from the most recent to the oldest
 
 
 def test_latest_validated_results_are_listed_never_those_to_review(client):
@@ -100,7 +100,7 @@ def test_latest_validated_results_are_listed_never_those_to_review(client):
     for attendu in ("Bilan sanguin", "Laboratoire Central", "Hémoglobine", "13,5 g/dL", "12,0 - 16,0",
                     "Conclusion Bilan sanguin"):
         assert attendu in texte, attendu
-    assert "Bilan à relire" not in texte and "Glycémie" not in texte  # pas encore relu par le médecin
+    assert "Bilan à relire" not in texte and "Glycémie" not in texte  # not yet reviewed by the doctor
 
 
 def test_empty_record_says_what_is_missing(client, auth):
@@ -120,7 +120,7 @@ def test_titles_follow_the_patient_language_then_the_doctor_one(client, auth, mo
     titres.clear()
     sans_langue = creer_patient(client, auth)
     assert resume(client, auth, sans_langue["id"]).status_code == 200
-    assert t("pdf.resume_titre", "fr") in titres  # le médecin de test écrit en français
+    assert t("pdf.resume_titre", "fr") in titres  # the test doctor writes in French
 
 
 def test_another_doctor_or_an_archived_patient_gets_nothing(client, auth):
@@ -128,7 +128,7 @@ def test_another_doctor_or_an_archived_patient_gets_nothing(client, auth):
     consultation(p["id"], "Motif", jours=1)
     autre = make_doctor(client, "autre@example.com")
     assert resume(client, autre, p["id"]).status_code == 404
-    client.delete(f"/api/patients/{p['id']}", headers=auth)  # consultation validée : archivé
+    client.delete(f"/api/patients/{p['id']}", headers=auth)  # validated consultation: archived
     assert resume(client, auth, p["id"]).status_code == 404
 
 
@@ -136,5 +136,5 @@ def test_patient_page_offers_the_summary_instead_of_the_json_export():
     assert "/resume-medical" in SOURCE and 'tr("patient.resume_medical")' in SOURCE
     fiche = corps_de(SOURCE, "async function viewPatient(")
     assert "/export`" not in fiche and "patient.exporter" not in SOURCE
-    # L'export complet (JSON) a sa place dans l'espace « Archives » (choix 7A du propriétaire, étape 12.13).
+    # The full export (JSON) belongs in the "Archives" space (owner's choice 7A, step 12.13).
     assert "/export`" in corps_de(SOURCE, "function boutonExport(")

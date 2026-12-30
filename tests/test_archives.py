@@ -1,9 +1,9 @@
-"""Étape 12.13 : un vrai espace « Archives » (remarque R4 du propriétaire, 15/10 : « une vraie structure d'archives qui
-permet de tout faire dans ces archives : le médecin rentre dans la rubrique Archives et a accès à ce qu'il veut »).
+"""Step 12.13: a real "Archives" space (owner's remark R4, 15/10: "a real archive structure that lets you do everything in
+these archives: the doctor goes into the Archives section and has access to whatever he wants").
 
-Tout s'y lit sans désarchiver (dossier, consultations, PDF), en lecture seule ; désarchiver se fait au choix (un patient
-OU une consultation) ; l'export complet (demandes légales) y est rangé. Entrée par les Réglages, ambiance marron clair,
-Jarvis absent (il n'a pas accès aux archives)."""
+Everything is read there without unarchiving (record, consultations, PDFs), read-only; unarchiving is a separate choice (a
+patient OR a consultation); the full export (legal requests) is placed there. Entry through the Settings, light brown
+look, Jarvis absent (it has no access to the archives)."""
 
 import json
 from pathlib import Path
@@ -45,7 +45,7 @@ def lectures(client, auth) -> list[tuple]:
     return [(a["action"], a["entity"], a["entity_id"]) for a in journal(client, auth)]
 
 
-# ---------- Serveur : la liste des archives ----------
+# ---------- Server: the list of archives ----------
 
 def test_archives_list_has_its_own_route(client, auth, patient, fake_llm):
     client.put(f"/api/patients/{patient['id']}", json={"nom": "Dupont", "prenom": "Jean",
@@ -66,14 +66,14 @@ def test_archives_list_has_its_own_route(client, auth, patient, fake_llm):
     assert ("view", "archives", None) in lectures(client, auth)
 
 
-# ---------- Serveur : tout se lit sans désarchiver ----------
+# ---------- Server: everything is read without unarchiving ----------
 
 def test_archived_patient_record_is_fully_readable(client, auth, patient, fake_llm):
     pid = patient["id"]
     client.put(f"/api/patients/{pid}", json={"nom": "Dupont", "prenom": "Jean", "allergies": "Pénicilline",
                                              "antecedents": "HTA"}, headers=auth)
     a_part = consultation(client, auth, pid)
-    archiver_consultation(client, auth, a_part)  # archivée seule, avant le départ du patient
+    archiver_consultation(client, auth, a_part)  # archived alone, before the patient left
     cid = consultation(client, auth, pid)
     fid = ajouter(pid, nom="bilan.pdf")
     archiver_patient(client, auth, pid)
@@ -83,7 +83,7 @@ def test_archived_patient_record_is_fully_readable(client, auth, patient, fake_l
     d = r.json()
     assert d["nom"] == "Dupont" and d["allergies"] == "Pénicilline" and d["antecedents"] == "HTA" and d["archived_at"]
     consultations = {c["id"]: c for c in d["consultations"]}
-    assert set(consultations) == {cid, a_part}  # toutes, même celle archivée à part
+    assert set(consultations) == {cid, a_part}  # all of them, even the one archived on its own
     assert consultations[a_part]["archivee"] is True and consultations[cid]["archivee"] is False
     assert consultations[cid]["status"] == "validated" and "motif" in consultations[cid]
     fichiers = {f["id"]: f for f in d["fichiers"]}
@@ -91,7 +91,7 @@ def test_archived_patient_record_is_fully_readable(client, auth, patient, fake_l
     assert {f["categorie"] for f in d["fichiers"]} == {"consentement", "document"}  # PDF de consentement aussi
     assert all("contenu" not in f and "contenu_base64" not in f for f in d["fichiers"])
     assert ("view_archive", "patient", pid) in lectures(client, auth)
-    # Toujours invisible ailleurs : lire n'est pas désarchiver.
+    # Still invisible elsewhere: reading is not unarchiving.
     assert client.get(f"/api/patients/{pid}", headers=auth).status_code == 404
     assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404
 
@@ -116,7 +116,7 @@ def test_archived_consultation_is_readable_with_its_pdfs(client, auth, patient, 
         assert r.status_code == 200 and r.content.startswith(b"%PDF")
     actions = lectures(client, auth)
     assert ("view_archive", "consultation", cid) in actions and ("pdf_cr", "consultation", cid) in actions
-    # Une consultation active se lit sur sa page habituelle, pas dans les archives.
+    # An active consultation is read on its usual page, not in the archives.
     assert client.get(f"/api/archives/consultations/{actif}", headers=auth).status_code == 404
     assert client.get(f"/api/archives/consultations/{actif}/pdf", headers=auth).status_code == 404
 
@@ -126,10 +126,10 @@ def test_consultations_of_an_archived_patient_are_readable(client, auth, patient
     brouillon = consultation(client, auth, patient["id"], valider=False)
     archiver_patient(client, auth, patient["id"])
     d = client.get(f"/api/archives/consultations/{cid}", headers=auth).json()
-    assert d["patient_archive"] is True and d["archived_at"] is None  # archivée avec son patient, pas à part
+    assert d["patient_archive"] is True and d["archived_at"] is None  # archived with its patient, not on its own
     b = client.get(f"/api/archives/consultations/{brouillon}", headers=auth)
     assert b.status_code == 200 and b.json()["status"] == "draft"
-    # Un brouillon n'a pas de PDF (comme d'habitude) et rien ne s'y écrit depuis les archives.
+    # A draft has no PDF (as usual) and nothing is written to it from the archives.
     assert client.get(f"/api/archives/consultations/{brouillon}/pdf", headers=auth).status_code == 409
 
 
@@ -150,7 +150,7 @@ def test_archived_files_open_from_the_archives(client, auth, patient, fake_llm):
     fid = ajouter(patient["id"], pdf)
     cid = consultation(client, auth, patient["id"])
     archiver_patient(client, auth, patient["id"])
-    assert client.get(f"/api/fichiers/{fid}", headers=auth).status_code == 404  # toujours masqué ailleurs
+    assert client.get(f"/api/fichiers/{fid}", headers=auth).status_code == 404  # still hidden elsewhere
     r = client.get(f"/api/archives/fichiers/{fid}", headers=auth)
     assert r.status_code == 200 and r.content == pdf and r.headers["content-type"] == "application/pdf"
     consentement = client.get(f"/api/archives/consultations/{cid}", headers=auth).json()["consentement_id"]
@@ -187,20 +187,20 @@ def test_archives_are_private_to_each_doctor(client, auth, patient, fake_llm):
     assert client.get(f"/api/patients/{patient['id']}/export", headers=autre).status_code == 404
 
 
-# ---------- Serveur : export complet et désarchivage au choix ----------
+# ---------- Server: full export and unarchiving by choice ----------
 
 def test_full_export_works_for_an_archived_patient(client, auth, patient, fake_llm):
-    """Demande légale (droit d'accès, portabilité) d'un patient parti : le dossier entier, sans le désarchiver."""
+    """Legal request (right of access, portability) from a patient who left: the whole record, without unarchiving it."""
     cid = consultation(client, auth, patient["id"])
     archiver_patient(client, auth, patient["id"])
     r = client.get(f"/api/patients/{patient['id']}/export", headers=auth)
     assert r.status_code == 200 and [c["id"] for c in r.json()["consultations"]] == [cid]
-    assert client.get(f"/api/patients/{patient['id']}", headers=auth).status_code == 404  # toujours archivé
+    assert client.get(f"/api/patients/{patient['id']}", headers=auth).status_code == 404  # still archived
 
 
 def test_restoring_a_patient_does_not_restore_what_was_archived_apart(client, auth, patient, fake_llm):
-    """« Je peux choisir quoi désarchiver ? On dirait que ça désarchive tout » : le patient revient avec son dossier,
-    une consultation archivée à part reste aux archives jusqu'à ce que le médecin la restaure elle-même."""
+    """"Can I choose what to unarchive? It looks like it unarchives everything": the patient comes back with their record,
+    a consultation archived on its own stays in the archives until the doctor restores it themselves."""
     a_part = consultation(client, auth, patient["id"])
     archiver_consultation(client, auth, a_part)
     cid = consultation(client, auth, patient["id"])
@@ -214,7 +214,7 @@ def test_restoring_a_patient_does_not_restore_what_was_archived_apart(client, au
 # ---------- Couleur des archives ----------
 
 def test_archives_have_a_light_brown_palette():
-    assert 30 <= couleurs.ARCHIVES <= 70  # orangé : du marron quand la couleur est peu saturée
+    assert 30 <= couleurs.ARCHIVES <= 70  # orange-ish: brown when the colour is not very saturated
     p = couleurs.palette_archives()
     assert set(p) == {"clair", "sombre"} and set(p["clair"]) == set(couleurs.palette(couleurs.DEFAUT)["clair"])
     for theme in ("clair", "sombre"):
@@ -224,7 +224,7 @@ def test_archives_have_a_light_brown_palette():
                 assert couleurs.contraste(t[texte], t[fond]) >= 4.5, (theme, texte, fond)
         assert couleurs.contraste(t["accent-ink"], t["accent"]) >= 4.5
         assert couleurs.contraste(t["nav-ink"], t["nav-bg"]) >= 4.5
-    # Plus terne que la couleur la plus proche de la barre arc-en-ciel : du marron, pas de l'orange vif.
+    # Duller than the closest colour of the rainbow bar: brown, not bright orange.
     assert p["clair"]["accent"] != couleurs.palette(couleurs.ARCHIVES)["clair"]["accent"]
 
 
@@ -246,7 +246,7 @@ def test_archive_screens_are_read_only_and_use_the_archive_routes():
     assert '"/archives"' in espace and "/archives/patients/" in JS and "/archives/consultations/" in JS
     assert "/archives/fichiers/" in JS and "/export" in JS
     consultation = corps_de(JS, "async function viewConsultation(")
-    assert "archive" in consultation  # même écran, en lecture seule
+    assert "archive" in consultation  # same screen, read-only
     assert "palette_archives" not in JS and "archives" in corps_de(JS, "async function viewArchives(")
 
 
@@ -259,7 +259,7 @@ def test_texts_no_longer_send_the_doctor_to_my_account_for_archives():
     for cle in ("patient.supprimer_confirmation", "consult.archiver_confirmation", "jarvis.dossier_archive",
                 "serveur.jarvis_confirmer_retrait"):
         assert "Mon compte" not in FR[cle] and "Archives" in FR[cle], cle
-    # « Mon compte » et « Réglages » ne renvoient plus l'un vers l'autre : ces lignes sont retirées en 17.7b.
+    # "My account" and "Settings" no longer point to each other: these lines were removed in 17.7b.
     assert "compte.ailleurs" not in FR and "reglages.ailleurs" not in FR
 
 

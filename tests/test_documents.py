@@ -1,6 +1,6 @@
-"""Étape 7.3 : les certificats et courriers rédigés par Jarvis se téléchargent en PDF (même en-tête que les autres PDF :
-cabinet du médecin, patient, mention de l'assistance d'une IA). Le texte vient du navigateur (relu, éventuellement
-corrigé par le médecin) ; le patient est toujours vérifié côté serveur."""
+"""Step 7.3: the certificates and letters written by Jarvis are downloaded as PDFs (same header as the other PDFs: the
+doctor's practice, patient, mention of an AI's assistance). The text comes from the browser (reviewed, possibly
+corrected by the doctor); the patient is always checked on the server side."""
 
 import pytest
 
@@ -19,7 +19,7 @@ def lea(client, auth) -> dict:
 
 @pytest.fixture
 def textes(monkeypatch) -> list[str]:
-    """Textes écrits dans le PDF (sans les marques d'isolement, retirées avant l'écriture : étape 11.8g-3)."""
+    """Texts written in the PDF (without the isolation marks, removed before writing: step 11.8g-3)."""
     vus = []
     original = pdf._p
     monkeypatch.setattr(pdf, "_p", lambda text, style: vus.append(pdf._sans_marques(text)) or original(text, style))
@@ -31,7 +31,7 @@ def telecharger(client, auth, **corps):
                        json={"titre": "Certificat médical", "contenu": CERTIFICAT, **corps})
 
 
-# ---------- Jarvis : le document est rattaché à un patient vérifié ----------
+# ---------- Jarvis: the document is attached to a checked patient ----------
 
 def test_jarvis_document_carries_the_checked_patient(client, auth, lea, claude):
     claude.replies.append(tour_outils(appel_outil("rediger_document", titre_document="Certificat",

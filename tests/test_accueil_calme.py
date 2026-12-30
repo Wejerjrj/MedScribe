@@ -1,8 +1,8 @@
-"""Étape 19.6 (amélioration n° 6 de l'essai complet 18.3) : un accueil calme quand il y a beaucoup de tâches.
+"""Step 19.6 (improvement no. 6 of the full trial 18.3): a calm home screen when there are many tasks.
 
-Avec 17 tâches, la liste allongeait beaucoup l'accueil (vu sur la démo riche). Elles sont groupées « En retard »,
-« Aujourd'hui », « Plus tard », « Faites aujourd'hui » ; chaque groupe en montre 5, le reste est replié (« Voir les N
-autres », élément <details> natif). Rien n'est caché sans le dire : le titre de chaque groupe donne son nombre."""
+With 17 tasks, the list made the home screen much longer (seen on the rich demo). They are grouped "Overdue", "Today",
+"Later", "Done today"; each group shows 5, the rest is folded ("See the N others", native <details> element). Nothing is
+hidden without saying so: the title of each group gives its count."""
 
 from tests.interface import source_js
 from tests.test_frontend import _fonction

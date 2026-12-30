@@ -1,7 +1,7 @@
-"""Notes en direct pendant l'écoute de la consultation, côté serveur (étape 13.1d).
+"""Live notes during the listening of the consultation, server side (step 13.1d).
 
-Faux WebM et faux Whisper de `test_ecoute_directe` (un Cluster = 1 s ; code k = le mot « parole<k> ») ; faux serveur
-Claude (`claude`) : aucune requête réelle, aucun coût.
+Fake WebM and fake Whisper from `test_ecoute_directe` (one Cluster = 1 s; code k = the word "parole<k>"); fake Claude server
+(`claude`): no real request, no cost.
 """
 
 import json
@@ -17,12 +17,12 @@ from tests import test_ecoute_directe as ecoute
 from tests.conftest import api_error, text_reply
 from tests.test_ecoute_directe import cluster, envoyer, lire, transcription, webm
 
-direct, whisper = ecoute.direct, ecoute.whisper  # fixtures de l'écoute en direct, reprises telles quelles
+direct, whisper = ecoute.direct, ecoute.whisper  # live-listening fixtures, reused as they are
 
 
 @pytest.fixture
 def actives(monkeypatch):
-    """Notes allumées, sans attendre entre deux appels (les autres tests de l'écoute en direct les ont éteintes)."""
+    """Notes turned on, without waiting between two calls (the other live-listening tests turned them off)."""
     reglages = get_settings()
     monkeypatch.setattr(reglages, "notes_direct", True)
     monkeypatch.setattr(reglages, "notes_intervalle_s", 0)
@@ -35,7 +35,7 @@ def points(*liste) -> dict:
 
 
 def paquet(k: int) -> bytes:
-    """Le mot k (1 s) puis 2 s de silence : tout se transcrit au tour suivant (le dernier Cluster attend)."""
+    """Word k (1 s) then 2 s of silence: everything is transcribed at the next turn (the last Cluster waits)."""
     return cluster(k) + cluster(0) + cluster(0)
 
 
@@ -47,7 +47,7 @@ def blocs(requete: dict) -> list[dict]:
     return corps(requete)["messages"][-1]["content"]
 
 
-# ---------- Un appel, des points vérifiés ----------
+# ---------- One call, checked points ----------
 
 def test_notes_are_written_from_the_transcription_and_given_to_the_browser(client, auth, direct, whisper, claude,
                                                                           actives):
@@ -57,24 +57,24 @@ def test_notes_are_written_from_the_transcription_and_given_to_the_browser(clien
     assert r.status_code == 202
     assert transcription(cid) == "parole1"
     attendu = [{"categorie": "symptome", "texte": "Toux depuis trois jours", "citation": "parole1"}]
-    assert r.json()["notes"] == attendu  # réponse du paquet : le navigateur n'a rien d'autre à demander
-    assert lire(client, auth, cid)["direct"]["notes"] == attendu  # aussi après une coupure (bandeau « Reprendre »)
+    assert r.json()["notes"] == attendu  # answer to the chunk: the browser has nothing else to ask for
+    assert lire(client, auth, cid)["direct"]["notes"] == attendu  # also after a cut ("Resume" banner)
 
     requete = claude.last
-    assert corps(requete)["model"] == "claude-haiku-5-5"  # un réglage, jamais écrit en dur
+    assert corps(requete)["model"] == "claude-haiku-5-5"  # a setting, never hard-coded
     assert corps(requete)["output_config"]["format"]["type"] == "json_schema"
     assert corps(requete)["output_config"]["effort"] == actives.notes_effort
     assert "server-side-fallback" in requete["beta"]
-    assert "tools" not in corps(requete) and len(corps(requete)["messages"]) == 1  # une seule requête, rien à rejouer
+    assert "tools" not in corps(requete) and len(corps(requete)["messages"]) == 1  # a single request, nothing to replay
     contenu = blocs(requete)
     assert "parole1" in contenu[0]["text"]
     assert contenu[0]["cache_control"] == {"type": "ephemeral"}  # transcription en cache...
-    assert "cache_control" not in contenu[-1]  # ... ce qui change (langue, points notés) vient après
+    assert "cache_control" not in contenu[-1]  # ... what changes (language, points noted) comes after
     assert "French" in contenu[-1]["text"]
 
 
 def test_a_point_whose_quote_was_never_said_is_dropped(client, auth, direct, whisper, claude, actives):
-    claude.replies.append(points(("motif", "Douleur thoracique", "parole9"),  # jamais dit : inventé
+    claude.replies.append(points(("motif", "Douleur thoracique", "parole9"),  # never said: made up
                                  ("symptome", "Toux", "parole1"),
                                  ("symptome", "Toux", "parole1"),  # en double
                                  ("allergie", "Pénicilline", "")))  # sans citation
@@ -89,7 +89,7 @@ def test_unknown_category_and_overlong_text_are_rejected_or_cut(client, auth, di
     assert [(n["categorie"], len(n["texte"])) for n in r.json()["notes"]] == [("examen", notes.TEXTE_MAX)]
 
 
-# ---------- Les appels suivants : cache, points déjà notés ----------
+# ---------- The next calls: cache, points already noted ----------
 
 def test_next_call_keeps_earlier_blocks_unchanged_and_lists_points_already_noted(client, auth, direct, whisper,
                                                                                 claude, actives):
@@ -101,12 +101,12 @@ def test_next_call_keeps_earlier_blocks_unchanged_and_lists_points_already_noted
     assert [n["texte"] for n in r.json()["notes"]] == ["Toux", "Paracétamol"]
 
     premier, second = (blocs(q) for q in claude.requests)
-    # Le préfixe déjà envoyé revient À L'IDENTIQUE (sinon le cache casse) ; seul un bloc s'ajoute, en cache lui aussi.
+    # The prefix already sent comes back EXACTLY THE SAME (otherwise the cache breaks); only one block is added, cached too.
     assert second[0] == {k: v for k, v in premier[0].items() if k != "cache_control"}
     assert "parole2" in second[1]["text"] and "parole1" not in second[1]["text"]
     assert second[1]["cache_control"] == {"type": "ephemeral"}
     assert sum("cache_control" in b for b in second) == 1
-    assert "Toux" in second[-1]["text"]  # Claude sait ce qui est déjà noté : il ne renvoie que le nouveau
+    assert "Toux" in second[-1]["text"]  # Claude knows what is already noted: it only sends back what is new
     assert "Toux" not in premier[-1]["text"]
 
 
@@ -117,7 +117,7 @@ def test_no_call_before_the_interval(client, auth, direct, whisper, claude, acti
     envoyer(client, auth, cid, 0, webm([1, 0, 0]))
     envoyer(client, auth, cid, 1, paquet(2))
     assert len(claude.requests) == 1  # le second paquet arrive bien avant 150 s
-    assert transcription(cid) == "parole1 parole2"  # la transcription, elle, n'attend jamais
+    assert transcription(cid) == "parole1 parole2"  # the transcription never waits
 
 
 def test_no_call_without_new_text(client, auth, direct, whisper, claude, actives):
@@ -128,7 +128,7 @@ def test_no_call_without_new_text(client, auth, direct, whisper, claude, actives
     assert len(claude.requests) == 1
 
 
-# ---------- Un échec des notes ne touche jamais la transcription ----------
+# ---------- A failure of the notes never touches the transcription ----------
 
 @pytest.mark.parametrize("reponse", [
     api_error(500, "api_error"),
@@ -143,7 +143,7 @@ def test_a_notes_failure_never_loses_the_transcription(client, auth, direct, whi
     r = envoyer(client, auth, cid, 0, webm([1, 0, 0]))
     assert r.status_code == 202 and r.json()["notes"] == []
     assert transcription(cid) == "parole1"
-    r = envoyer(client, auth, cid, 1, paquet(2))  # réessayé au tour suivant, transcription entière relue
+    r = envoyer(client, auth, cid, 1, paquet(2))  # retried at the next turn, whole transcript read again
     assert transcription(cid) == "parole1 parole2"
     assert [n["texte"] for n in r.json()["notes"]] == ["Toux"]
     assert "parole1" in blocs(claude.last)[0]["text"]
@@ -154,16 +154,16 @@ def test_notes_are_not_asked_when_off_or_after_the_end(client, auth, direct, whi
     monkeypatch.setattr(actives, "notes_direct", False)
     envoyer(client, auth, cid, 0, webm([1, 0, 2, 0, 0]))
     monkeypatch.setattr(actives, "notes_direct", True)
-    client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)  # la fin rédige le compte-rendu, pas de notes
+    client.post(f"/api/consultations/{cid}/direct/fin", headers=auth)  # the end writes the report, no notes
     assert claude.requests == []
-    assert lire(client, auth, cid)["direct"] is None  # brouillon prêt : notes effacées avec le flux
+    assert lire(client, auth, cid)["direct"] is None  # draft ready: notes erased with the stream
     with SessionLocal() as db:
         assert db.query(FluxAudio).count() == 0
 
 
 def test_demo_shows_fixed_notes_without_any_ai_call(client, auth, direct, claude, actives, monkeypatch):
-    """IA simulée (démo, étape 13.1d2) : un point de démonstration par paquet, deux au plus, appuyés sur le texte de
-    la démo (vérifiés comme les vrais), dans la langue du médecin ; aucun appel à Claude."""
+    """Simulated AI (demo, step 13.1d2): one demo point per chunk, two at most, grounded in the demo's text (checked like
+    the real ones), in the doctor's language; no call to Claude."""
     monkeypatch.setattr(actives, "llm_backend", "stub")
     cid = direct["id"]
     premier = envoyer(client, auth, cid, 0, webm([1, 0, 0])).json()["notes"]
@@ -172,14 +172,14 @@ def test_demo_shows_fixed_notes_without_any_ai_call(client, auth, direct, claude
     assert [n["categorie"] for n in premier] == ["motif"]
     assert [n["categorie"] for n in dernier] == ["motif", "symptome"]
     for n in dernier:
-        assert n["texte"] and not n["texte"].startswith("serveur.")  # traduit, pas la clé
+        assert n["texte"] and not n["texte"].startswith("serveur.")  # translated, not the key
         assert llm._citation_trouvee(llm._norm(n["citation"]), f" {llm._norm(llm.TEXTE_DEMO_CONSULTATION)} ")
     assert claude.requests == []
     with SessionLocal() as db:
         assert notes.mettre_a_jour(db, None, "fr") is False
 
 
-# ---------- Données ----------
+# ---------- Data ----------
 
 def test_notes_are_encrypted_at_rest(client, auth, direct, whisper, claude, actives):
     claude.replies.append(points(("symptome", "Toux sèche nocturne", "parole1")))
@@ -190,7 +190,7 @@ def test_notes_are_encrypted_at_rest(client, auth, direct, whisper, claude, acti
 
 
 def test_rules_are_the_same_for_every_doctor():
-    """Règles fixes (cache commun à tous les médecins) : langue et points notés vont dans le message, jamais ici."""
+    """Fixed rules (cache shared by all doctors): language and points already noted go into the message, never here."""
     assert "{" not in notes.NOTES_REGLES
     systeme = notes.requete(["parole1"], [], "he")["system"]
     assert systeme == notes.requete(["autre"], [{"texte": "x"}], "ru")["system"]
@@ -198,9 +198,9 @@ def test_rules_are_the_same_for_every_doctor():
 
 
 def test_points_are_grouped_by_topic_so_one_hour_fits(monkeypatch):
-    """13.1f2c : Haiku notait très finement (7 points sur les escaliers) et atteignait les 100 points vers 40 min,
-    puis plus rien pour le médecin. Règles : un point par sujet, regroupé ; la place restante est dite à chaque
-    appel, APRÈS le cache (elle change) ; le plafond tient une heure (~22 appels, ~5 points chacun)."""
+    """13.1f2c: Haiku took very fine notes (7 points on the stairs) and reached the 100 points at about 40 min, then
+    nothing more for the doctor. Rules: one point per subject, grouped; the space left is stated at each call, AFTER
+    the cache (it changes); the ceiling lasts an hour (~22 calls, ~5 points each)."""
     assert notes.NOTES_MAX >= 150
     regles = notes.NOTES_REGLES.lower()
     assert "one point per topic" in regles and "group" in regles
@@ -211,9 +211,9 @@ def test_points_are_grouped_by_topic_so_one_hour_fits(monkeypatch):
 
 
 def test_notes_have_room_to_think_on_a_long_consultation():
-    """13.1f3b : sur l'heure en hébreu, Haiku a été coupé deux fois à 8 000 jetons (réflexion comprise, points plus
-    longs depuis 13.1f2c) : 5 min sans notes nouvelles. Seuls les jetons utilisés sont payés ; sans envoi en continu,
-    le SDK refuse plus de ~21 000."""
+    """13.1f3b: on the Hebrew hour, Haiku was cut off twice at 8,000 tokens (thinking included, longer points since
+    13.1f2c): 5 min without new notes. Only the tokens used are paid for; without streaming, the SDK refuses more than
+    ~21,000."""
     assert 16000 <= notes.requete(["parole1"], [], "fr")["max_tokens"] <= 21000
 
 

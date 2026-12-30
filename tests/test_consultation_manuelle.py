@@ -1,11 +1,10 @@
-"""Étape 12.4 (remarque R7 du propriétaire) : « Enregistrer » reste le cœur du projet ; « Fichier audio » et « Texte »
-disparaissent ; « Manuel » les remplace quand le patient refuse d'être enregistré ou en cas de problème technique.
+"""Step 12.4 (owner's remark R7): "Record" stays the heart of the project; "Audio file" and "Text" disappear; "Manual"
+replaces them when the patient refuses to be recorded or in case of a technical problem.
 
-Étape 17.4 (décision du propriétaire, 27/10 : « plus de question ni de PDF ») : plus de question « pourquoi sans
-enregistrement », plus de PDF de la raison rangé au dossier, plus de mentions inutiles ; la même fiche qu'une
-consultation enregistrée, avec toutes ses cases. La consultation est créée vide (rien n'est enregistré ni envoyé à
-l'IA) ; le médecin écrit lui-même les notes et le compte-rendu, puis valide (pas sans motif). Rien ne prétend que l'IA
-a rédigé le document."""
+Step 17.4 (owner's decision, 27/10: "no more question or PDF"): no more "why without recording" question, no more PDF of
+the reason filed in the record, no more useless mentions; the same form as a recorded consultation, with all its fields.
+The consultation is created empty (nothing is recorded or sent to the AI); the doctor writes the notes and the report
+themselves, then validates (not without a reason). Nothing claims that the AI wrote the document."""
 
 from io import BytesIO
 
@@ -40,13 +39,13 @@ def test_manual_consultation_is_empty_with_every_field_and_no_pdf(client, auth, 
     assert cr["motif_consultation"] == "" and cr["symptomes"] == [] and cr["examen_clinique"] == []
     assert cr["diagnostic_presume"] == "" and set(cr["mesures"]) >= {"poids_kg", "taille_cm"}
     assert c["ordonnance"]["medicaments"] == [] and c["ordonnance"]["examens_a_realiser"] == []
-    assert claude.requests == []  # rien n'est envoyé à l'IA
+    assert claude.requests == []  # nothing is sent to the AI
     with SessionLocal() as db:
         assert db.query(Fichier).filter_by(patient_id=patient["id"]).count() == 0
 
 
 def test_an_old_screen_sending_a_reason_still_works_without_pdf(client, auth, patient):
-    """Un onglet resté ouvert sur l'ancien écran envoie encore « raison » : accepté, ignoré, aucun PDF."""
+    """A tab left open on the old screen still sends "raison": accepted, ignored, no PDF."""
     r = manuelle(client, auth, patient["id"], {"raison": "refus"})
     assert r.status_code == 201 and r.json()["consentement_id"] is None
 
@@ -93,7 +92,7 @@ def test_empty_consultation_cannot_be_validated(client, auth, patient):
 
 
 def test_recorded_consultation_transcription_stays_untouched(client, auth, patient, fake_llm):
-    """Ce qui a été dit et transcrit n'est pas réécrit ici (la correction avec historique arrive à l'étape 12.5)."""
+    """What was said and transcribed is not rewritten here (correction with history comes in step 12.5)."""
     c = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()
     r = remplir(client, auth, c["id"], notes="Autre chose")
     assert r.status_code == 422 and r.json()["code"] == "serveur.transcription_non_modifiable"
@@ -120,19 +119,19 @@ def test_only_record_and_manual_remain():
 
 
 def test_no_question_and_no_useless_mentions():
-    """17.4 : ni « pourquoi sans enregistrement ? » sur la fiche, ni « Consultation sans enregistrement, rédigée par le
-    médecin » / « Sans enregistrement » sur la consultation : ces textes n'existent plus."""
+    """17.4: neither "why without recording?" on the file, nor "Consultation without recording, written by the doctor" /
+    "Without recording" on the consultation: these texts no longer exist."""
     fiche = corps("async function viewPatient(")
     assert "raison" not in fiche.split("/consultations/manuelle")[1].split("location.hash")[0]
     for cle in ("patient.manuel_raison", "patient.manuel_refus", "patient.manuel_technique", "patient.manuel_aide",
                 "consult.manuelle", "consult.manuelle_controles"):
         assert f'tr("{cle}")' not in SOURCE, cle
-    # « Sans enregistrement » ne nomme plus que les anciens PDF de la raison (avant 17.4), dans les archives.
+    # "Without recording" now names only the old PDFs of the reason (before 17.4), in the archives.
     assert 'tr("consult.sans_enregistrement")' not in corps("async function viewConsultation(")
 
 
 def test_manual_consultation_page_does_not_pretend_the_ai_checked_it():
-    """Pas de colonne « Contrôles de l'IA » (l'IA n'a rien rédigé ni vérifié) ; les notes du médecin restent."""
+    """No "AI checks" column (the AI wrote and checked nothing); the doctor's notes stay."""
     vue = corps("async function viewConsultation(")
     assert 'c.source === "manuel"' in vue and "!manuel && h(\"aside\"" in vue
     assert 'tr("consult.notes")' in vue

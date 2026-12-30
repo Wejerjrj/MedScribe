@@ -1,8 +1,8 @@
-"""Étape 12.10c : la même molécule deux fois sur l'ordonnance (Acamol + Paracetamol, Acamol + Dexamol).
+"""Step 12.10c: the same molecule twice on the prescription (Acamol + Paracetamol, Acamol + Dexamol).
 
-Le registre israélien garde la composition de chaque médicament ; l'alerte du brouillon et les outils de Jarvis
-signalent le doublon avec la dose totale par jour quand elle se lit sans doute. Étape 13.5a : le registre est la
-seule base ; la liste française figée ne sert qu'à reconnaître une marque étrangère (test_marques_etrangeres).
+The Israeli registry keeps the composition of each drug; the draft warning and Jarvis's tools flag the duplicate with the
+total daily dose when it can be read without doubt. Step 13.5a: the registry is the only database; the frozen French list
+only serves to recognise a foreign brand (test_marques_etrangeres).
 """
 
 import json
@@ -28,14 +28,14 @@ def lignes_livrees(cible) -> list[str]:
 
 
 def test_the_frozen_french_list_still_knows_the_composition_of_almost_every_drug():
-    """Liste figée en 13.5a (marques étrangères) : ~14 000 noms de la BDPM du 18/10/2026, molécules comprises."""
+    """List frozen in 13.5a (foreign brands): ~14,000 names from the BDPM of 18/10/2026, molecules included."""
     lignes = lignes_livrees(medicaments.ETRANGERES["France"].fichier)
     avec = [x for x in lignes if "\t" in x]
     assert len(lignes) >= 10000 and len(avec) >= 0.95 * len(lignes)
     assert any(x.startswith("DOLIPRANE 1000 mg\t") and x.endswith("\tPARACÉTAMOL") for x in lignes)
 
 
-# ---------- Israël : composition tirée du registre ----------
+# ---------- Israel: composition taken from the registry ----------
 
 def test_israeli_composition_covers_english_and_hebrew_names_and_substances(peu_exigeant):
     compositions = maj_israel.extraire_compositions(reponse(
@@ -62,10 +62,10 @@ def test_the_shipped_israeli_list_knows_the_composition_of_almost_every_name():
     assert "ACAMOL\tPARACETAMOL" in lignes
 
 
-# ---------- Molécules d'un nom prescrit ----------
+# ---------- Molecules of a prescribed name ----------
 
 @pytest.mark.parametrize("nom, attendu", [
-    ("Acamol 500 mg", {"paracetamol"}),  # « Acamol Focus » (avec de l'aspirine) ne compte pas
+    ("Acamol 500 mg", {"paracetamol"}),  # "Acamol Focus" (with aspirin) does not count
     ("אקמול", {"paracetamol"}),
     ("Paracetamol 1 g", {"paracetamol"}),
     ("Paracétamol 500 mg", {"paracetamol"}),
@@ -80,7 +80,7 @@ def test_molecules_of_a_prescribed_name(nom, attendu):
     assert set(substances(nom)) == attendu
 
 
-@pytest.mark.parametrize("nom", ["Doliprane", "Dafalgan", "Truc inventé", ""])  # marque française : hors registre
+@pytest.mark.parametrize("nom", ["Doliprane", "Dafalgan", "Truc inventé", ""])  # French brand: outside the registry
 def test_unknown_name_has_no_molecule(nom):
     assert substances(nom) == []
 
@@ -110,7 +110,7 @@ def test_daily_dose_is_read_when_it_is_unambiguous(nom, posologie, mg):
 
 
 @pytest.mark.parametrize("nom, posologie", [
-    ("Ixprim 37,5 mg/325 mg", "1 comprimé 3 fois par jour"),  # deux molécules : quelle dose pour laquelle ?
+    ("Ixprim 37,5 mg/325 mg", "1 comprimé 3 fois par jour"),  # two molecules: which dose for which one?
     ("Moxypen 250 mg/5 ml", "5 ml 3 fois par jour"),  # sirop : dose par ml
     ("Doliprane", "si douleur"),
     ("Acamol 500 mg", "si fièvre"),
@@ -143,7 +143,7 @@ def test_a_combination_counts_its_molecules_but_hides_an_unreadable_total():
 
 @pytest.mark.parametrize("medicaments", [
     [med("Acamol 500 mg"), med("Nurofen"), med("Moxypen 500 mg")],
-    [med("Doliprane"), med("Acamol")],  # Doliprane hors registre : pas de molécule, pas de doublon
+    [med("Doliprane"), med("Acamol")],  # Doliprane outside the registry: no molecule, no duplicate
     [med("Acamol 500 mg")],
     [],
 ])
@@ -245,7 +245,7 @@ def test_jarvis_adds_the_drug_but_is_told_about_the_duplicate(client, auth_il, b
                    posologie="3 fois par jour")
     chat(client, auth_il)
     resultat = resultat_outil(claude)
-    assert "is_error" not in resultat  # le médecin l'a demandé : l'ajout est fait
+    assert "is_error" not in resultat  # the doctor asked for it: the addition is made
     assert noms_ordonnance(client, auth_il, cid) == ["Acamol 500 mg", "Nurofen 200 mg", "Paracetamol 1 g"]
     assert "Paracetamol en double" in resultat["content"] and "Acamol 500 mg + Paracetamol 1 g" in resultat["content"]
     assert "4,5 g par jour" in resultat["content"] and "préviens" in resultat["content"].casefold()

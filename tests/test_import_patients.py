@@ -1,6 +1,6 @@
-"""Étape 16.2b : import des patients depuis un CSV (n'importe quel ancien logiciel, décision 16.1) : aperçu sans rien
-écrire, colonnes reconnues par leur titre (français, anglais, hébreu), doublons signalés, colonnes et valeurs sans place
-dans MedScribe montrées au médecin AVANT la confirmation ; puis import. Fichier exemple téléchargeable."""
+"""Step 16.2b: import of patients from a CSV (any old software, decision 16.1): preview without writing anything, columns
+recognised by their title (French, English, Hebrew), duplicates flagged, columns and values with no place in MedScribe
+shown to the doctor BEFORE the confirmation; then import. Sample file downloadable."""
 
 import csv
 import io
@@ -43,9 +43,9 @@ def test_preview_recognises_columns_and_writes_nothing(client, auth):
     assert (a["total"], a["importables"], a["doublons"], a["invalides"]) == (2, 2, 0, 0)
     assert {c["champ"] for c in a["colonnes_reconnues"]} == {"nom", "prenom", "date_naissance", "sexe", "telephone",
                                                               "allergies"}
-    assert a["colonnes_ignorees"] == ["Remarques"]  # sans place dans MedScribe : montrée au médecin
+    assert a["colonnes_ignorees"] == ["Remarques"]  # no place in MedScribe: shown to the doctor
     assert [e["nom"] for e in a["exemples"]] == ["Cohen", "Levi"]
-    assert noms_en_base() == []  # l'aperçu n'écrit RIEN
+    assert noms_en_base() == []  # the preview writes NOTHING
 
 
 def test_import_creates_the_patients_with_their_data(client, auth):
@@ -85,7 +85,7 @@ def test_tab_and_semicolon_delimiters_and_utf8_bom(client, auth):
 
 
 def test_values_without_a_place_are_listed_not_silently_lost(client, auth):
-    """Sexe inconnu, ת״ז invalide, caisse inconnue : la ligne est importée SANS la valeur, qui est montrée au médecin."""
+    """Unknown sex, invalid ת״ז, unknown health fund: the row is imported WITHOUT the value, which is shown to the doctor."""
     texte = "nom,prenom,sexe,numero_identite,caisse_maladie,poids_kg\nCohen,Noa,autre,123,Kupat X,abc\n"
     a = apercu(client, auth, texte).json()
     assert a["importables"] == 1 and a["invalides"] == 0
@@ -109,8 +109,8 @@ def test_rows_without_a_name_are_invalid_and_skipped(client, auth):
 def test_duplicates_of_existing_patients_and_inside_the_file_are_not_created(client, auth, patient):
     texte = ("nom,prenom,date_naissance\n"
              "dupont,JEAN,\n"           # existant (casse sans importance, date inconnue)
-             "Cohen,Noa,1985-03-12\nCohen,Noa,1985-03-12\n"  # deux fois dans le fichier
-             "Cohen,Noa,1999-01-01\n")  # même nom, autre naissance : homonyme, importé
+             "Cohen,Noa,1985-03-12\nCohen,Noa,1985-03-12\n"  # twice in the file
+             "Cohen,Noa,1999-01-01\n")  # same name, different birth date: a namesake, imported
     a = apercu(client, auth, texte).json()
     assert (a["importables"], a["doublons"]) == (2, 2)
     assert {d["motif"] for d in a["doublons_liste"]} == {"existant", "fichier"}
@@ -131,12 +131,12 @@ def test_import_is_private_to_the_doctor(client, auth, patient):
     assert apercu(client, autre, "nom,prenom\nDupont,Jean\n").json()["doublons"] == 0  # pas SON patient
     client.post(IMPORT, files=fichier("nom,prenom\nDupont,Jean\n"), headers=autre)
     assert [p["nom"] for p in client.get("/api/patients", headers=autre).json()] == ["Dupont"]
-    assert len(client.get("/api/patients", headers=auth).json()) == 1  # le premier médecin n'a rien reçu
+    assert len(client.get("/api/patients", headers=auth).json()) == 1  # the first doctor received nothing
 
 
 @pytest.mark.parametrize("contenu,code", [
     ("", "serveur.import_vide"),
-    ("nom\nCohen\n", "serveur.import_colonnes"),            # pas de prénom
+    ("nom\nCohen\n", "serveur.import_colonnes"),            # no first name
     ("telephone,allergies\n050,x\n", "serveur.import_colonnes"),
     (b"\xff\xfe\x00\x00 not text \x81\x8d\x8f\x90\x9d", "serveur.import_illisible"),
 ])
@@ -166,7 +166,7 @@ def test_a_zip_or_pdf_is_not_a_csv(client, auth):
 
 
 def test_formula_guard_of_the_export_is_removed_on_the_way_back(client, auth):
-    """L'export protège « =… » par une apostrophe (16.2a) ; l'import la retire pour retrouver la valeur d'origine."""
+    """The export protects "=…" with an apostrophe (16.2a); the import removes it to get the original value back."""
     texte = "nom,prenom,allergies\n'=Cohen,Noa,'@x\n"
     client.post(IMPORT, files=fichier(texte), headers=auth)
     p = client.get("/api/patients", headers=auth).json()[0]
@@ -206,7 +206,7 @@ def test_import_needs_a_login(client):
 
 
 def test_settings_screen_has_the_import_flow_preview_before_confirmation():
-    """Réglages → « Mes données » : fichier → aperçu (rien d'écrit) → confirmation ; exemple téléchargeable."""
+    """Settings → "My data": file → preview (nothing written) → confirmation; sample downloadable."""
     from tests.test_frontend import _fonction
     source = source_js()
     assert "panneauImport()" in _fonction(source, "function panneauDonnees(")
@@ -216,5 +216,5 @@ def test_settings_screen_has_the_import_flow_preview_before_confirmation():
     parcours = _fonction(source, "function parcoursImport(")  # parcours commun aux deux imports (18.5d)
     assert "FormData" in parcours and "confirmer.hidden = true" in parcours
     assert parcours.index("envoi(apercu)") < parcours.index("envoi(importer)")
-    assert "confirmer.disabled = true" in parcours  # pas d'import sans aperçu
+    assert "confirmer.disabled = true" in parcours  # no import without a preview
     assert 'tr("donnees.import_ignorees"' in corps and 'tr("donnees.import_non_reprises"' in corps

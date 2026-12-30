@@ -1,6 +1,6 @@
-"""Étape 7.9 : le consentement du patient (son nom complet, écrit par lui-même, identique au dossier : étape 7.8) est
-vérifié par le SERVEUR et journalisé pour chaque consultation. Sans lui, rien n'est envoyé à l'IA ni écrit sur le
-disque. Le navigateur ne fait que guider : il peut être contourné."""
+"""Step 7.9: the patient's consent (their full name, written by themselves, identical to the record: step 7.8) is checked
+by the SERVER and logged for every consultation. Without it, nothing is sent to the AI or written to the disk. The
+browser only guides: it can be bypassed."""
 
 import pytest
 

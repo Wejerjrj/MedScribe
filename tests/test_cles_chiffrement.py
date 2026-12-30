@@ -1,8 +1,8 @@
-"""Étape 14.3f : clé de chiffrement remplaçable sans perte, journaux et Redis sans donnée médicale.
+"""Step 14.3f: encryption key replaceable without loss, logs and Redis without medical data.
 
-Rotation : `ENCRYPTION_KEY` = clé actuelle (chiffre tout ce qui s'écrit), `ENCRYPTION_OLD_KEYS` = anciennes clés
-(lecture seule) ; `python -m app.rotation_cles` rechiffre la base avec la clé actuelle, `--verifier` dit si une
-ancienne clé peut être retirée."""
+Rotation: `ENCRYPTION_KEY` = current key (encrypts everything written), `ENCRYPTION_OLD_KEYS` = old keys (read only);
+`python -m app.rotation_cles` re-encrypts the database with the current key, `--verifier` says whether an old key can be
+removed."""
 
 import inspect
 import logging
@@ -26,7 +26,7 @@ from tests.conftest import TEXTE, TRANSCRIPTION
 
 @pytest.fixture
 def cles(monkeypatch):
-    """Change les clés du serveur pendant le test, comme un redémarrage avec un autre `.env`."""
+    """Changes the server's keys during the test, like a restart with another `.env`."""
     reglages = get_settings()
 
     def poser(actuelle: str, *anciennes: str) -> None:
@@ -40,16 +40,16 @@ def _cle() -> str:
 
 
 def _brut(table: str, colonne: str, ident: int):
-    """Valeur telle qu'elle est écrite dans la base (jeton chiffré), sans passer par l'application."""
+    """Value as it is written in the database (encrypted token), without going through the application."""
     with engine.connect() as conn:
         return conn.execute(text(f"SELECT {colonne} FROM {table} WHERE id = :id"), {"id": ident}).scalar()
 
 
-# ---------- Réglages ----------
+# ---------- Settings ----------
 
 def test_the_test_environment_draws_a_single_key():
-    """18.5c : sans `tests/__init__.py`, `from tests.conftest import ...` rechargeait conftest sous un autre nom ; il
-    tirait une 2e clé et une 2e base, et la sauvegarde relue après `get_settings.cache_clear()` devenait illisible."""
+    """18.5c: without `tests/__init__.py`, `from tests.conftest import ...` reloaded conftest under another name; it drew
+    a 2nd key and a 2nd database, and the backup read back after `get_settings.cache_clear()` became unreadable."""
     import tests.conftest  # noqa: F401
     assert os.environ["ENCRYPTION_KEY"] == get_settings().encryption_key
     assert os.environ["DATABASE_URL"] == get_settings().database_url
@@ -71,7 +71,7 @@ def test_an_invalid_old_key_stops_the_server_at_startup(anciennes):
 
 
 def test_a_refused_setting_never_prints_its_value():
-    """Une erreur de réglage au démarrage part dans le journal du serveur : jamais la clé ou le secret refusé."""
+    """A settings error at startup goes to the server log: never the refused key or secret."""
     actuelle = _cle()
     with pytest.raises(ValidationError) as erreur:
         Settings(secret_key="secret-trop-court", encryption_key=actuelle, encryption_old_keys=actuelle)
@@ -84,7 +84,7 @@ def test_example_env_documents_the_old_keys():
     assert "ENCRYPTION_OLD_KEYS=" in exemple and "rotation_cles" in exemple
 
 
-# ---------- Lecture avec les anciennes clés ----------
+# ---------- Reading with the old keys ----------
 
 def test_data_written_with_the_old_key_stays_readable_and_new_writes_use_the_new_key(client, auth, cles):
     ancienne, nouvelle = get_settings().encryption_key, _cle()
@@ -105,7 +105,7 @@ def test_every_encrypted_column_is_known_to_the_rotation():
     assert {"patients.allergies", "patients.numero_identite", "consultations.transcription",
             "consultations.compte_rendu", "consultations.versions", "fichiers.contenu", "paquets_audio.contenu",
             "flux_audio.audio", "doctors.cle_audio", "doctors.totp_secret", "messages.texte"} <= noms
-    assert "patients.nom" not in noms  # colonnes en clair : jamais touchées
+    assert "patients.nom" not in noms  # clear-text columns: never touched
 
 
 def test_rotation_reencrypts_everything_then_the_old_key_can_be_removed(client, auth, patient, fake_llm, cles,
@@ -113,7 +113,7 @@ def test_rotation_reencrypts_everything_then_the_old_key_can_be_removed(client, 
     pid = patient["id"]
     client.patch(f"/api/patients/{pid}/dossier", json={"champ": "allergies", "valeur": "Latex"}, headers=auth)
     cid = client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE, headers=auth).json()["id"]
-    with Session(engine) as db:  # colonne binaire (clé de l'audio gardé sur le poste, 14.3b2)
+    with Session(engine) as db:  # binary column (key of the audio kept on the computer, 14.3b2)
         db.scalars(select(Doctor)).one().cle_audio = b"\x00cle-du-poste\xff"
         db.commit()
 
@@ -128,7 +128,7 @@ def test_rotation_reencrypts_everything_then_the_old_key_can_be_removed(client, 
     assert (bilan.rechiffrees, bilan.ancienne_cle, bilan.illisibles, bilan.modifiees) == (avant.ancienne_cle, 0, 0, 0)
     assert bilan.ok
 
-    cles(nouvelle)  # l'ancienne clé est retirée du .env
+    cles(nouvelle)  # the old key is removed from the .env
     assert rotation_cles.main(["--verifier"]) == 0
     assert "peut être retirée" in capsys.readouterr().out
     c = client.get(f"/api/consultations/{cid}", headers=auth).json()
@@ -156,13 +156,13 @@ def test_a_value_changed_during_the_rotation_is_not_overwritten(client, auth, pa
     client.patch(url, json={"champ": "allergies", "valeur": "Latex"}, headers=auth)
     cles(_cle(), get_settings().encryption_key)
     lu = _brut("patients", "allergies", pid)  # lu par la rotation...
-    r = client.patch(url, json={"champ": "allergies", "valeur": "Latex, iode"}, headers=auth)  # ...le médecin corrige
+    r = client.patch(url, json={"champ": "allergies", "valeur": "Latex, iode"}, headers=auth)  # ...the doctor corrects
     assert r.status_code == 200, r.text
     table = Base.metadata.tables["patients"]
     with engine.begin() as conn:
         assert not rotation_cles._remplacer(conn, table, table.c.allergies, pid, lu, "jeton-rechiffre")
         assert rotation_cles._remplacer(conn, table, table.c.allergies, pid, _brut("patients", "allergies", pid),
-                                        _brut("patients", "allergies", pid))  # inchangée : remplacée
+                                        _brut("patients", "allergies", pid))  # unchanged: replaced
     assert client.get(f"/api/patients/{pid}", headers=auth).json()["allergies"] == "Latex, iode"
 
 
@@ -217,7 +217,7 @@ def test_no_health_data_in_server_logs_during_a_consultation(client, auth, fake_
     client.post(f"/api/consultations/{cid}/validate", headers=auth)
     assert client.get(f"/api/consultations/{cid}/pdf", headers=auth).status_code == 200
     serveur = "\n".join(caplog.handler.format(r) for r in caplog.records if not r.name.startswith("httpx"))
-    assert "/api/patients" in serveur  # le journal du serveur a bien été lu
+    assert "/api/patients" in serveur  # the server log was indeed read
     for secret in ("Zylberstein", "Orna", "039337423", "Latex", "tousse", "Bronchite"):
         assert secret not in serveur, secret
 
@@ -225,13 +225,13 @@ def test_no_health_data_in_server_logs_during_a_consultation(client, auth, fake_
 # ---------- Redis ----------
 
 def test_redis_only_receives_numbers_from_the_server():
-    """Redis (file d'attente des tâches, compteurs) n'est pas chiffré : il ne doit voir que des numéros."""
-    assert not celery_app.conf.result_backend  # aucun résultat de tâche gardé dans Redis
+    """Redis (task queue, counters) is not encrypted: it must see only numbers."""
+    assert not celery_app.conf.result_backend  # no task result kept in Redis
     for nom, tache in celery_app.tasks.items():
         if nom.startswith("celery."):
             continue
         for p in inspect.signature(tache.run).parameters.values():
-            # Seul texte permis : le chemin du fichier audio temporaire (nom tiré au hasard par tempfile).
+            # The only text allowed: the path of the temporary audio file (name drawn at random by tempfile).
             assert p.annotation in (int, bool, list[int] | None) or p.name == "tmp_path", (nom, p.name)
 
 

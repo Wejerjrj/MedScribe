@@ -1,8 +1,8 @@
-"""Étape 17.9c : Jarvis du patient. Il EXPLIQUE son dossier, sans avis médical, sans aucun outil.
+"""Step 17.9c: the patient's Jarvis. It EXPLAINS their record, without medical advice, without any tool.
 
-Ce qu'il reçoit = exactement ce que le patient voit (jamais la transcription, un brouillon, ni un autre patient) ; les règles
-sont fixes et en cache ; le contenu du dossier est une donnée, pas une consigne ; quota par jour ; chaque échange est gardé
-chiffré et lisible par le médecin. (La qualité des réponses se mesure avec une vraie éval payante : `evals/`.)"""
+What it receives = exactly what the patient sees (never the transcript, a draft or another patient); the rules are fixed
+and cached; the content of the record is data, not an instruction; daily quota; each exchange is kept encrypted and
+readable by the doctor. (The quality of the answers is measured with a real paid eval: `evals/`.)"""
 
 import pytest
 from sqlalchemy import text
@@ -23,7 +23,7 @@ def monde(client, auth, fake_llm):
     p = creer_patient(client, auth, **DOSSIER)
     valider_consultation(client, auth, p["id"])
     client.post(f"/api/patients/{p['id']}/consultations/text", json={"transcription": "Brouillon secret du médecin",
-                "consentement": "Jean Dupont"}, headers=auth)  # un brouillon : jamais montré
+                "consentement": "Jean Dupont"}, headers=auth)  # a draft: never shown
     return {"pid": p["id"], "token": connecter(client, auth, p["id"])}
 
 
@@ -35,11 +35,11 @@ def systeme(requete: dict) -> str:
     return "\n".join(b["text"] for b in requete["body"]["system"])
 
 
-# ---------- Ce qu'il reçoit ----------
+# ---------- What it receives ----------
 
 def test_jarvis_receives_the_record_the_patient_sees_and_nothing_else(client, auth, monde, claude):
     autre = creer_patient(client, auth, nom="Cohen", prenom="Ruth", numero_identite="123456782", allergies="Arachides")
-    valider_consultation(client, auth, autre["id"], "Ruth Cohen")  # (l'audit des médicaments n'a pas de réponse prévue)
+    valider_consultation(client, auth, autre["id"], "Ruth Cohen")  # (the drug check has no planned answer)
     claude.replies.append(text_reply("Votre médecin a noté une toux avec de la fièvre."))
     r = demander(client, monde["token"])
     assert r.status_code == 201, r.text

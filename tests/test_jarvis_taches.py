@@ -1,6 +1,6 @@
-"""Étape 10.9 : « Rappelle-moi de rappeler M. Dupont vendredi », « qu'est-ce que j'ai à faire aujourd'hui ? »,
-« c'est fait pour M. Dupont ». Outils creer_tache, lister_taches, cocher_tache ; le résumé d'un patient montre ses
-tâches en attente. Jarvis n'affiche jamais les identifiants internes (ils ne servent qu'aux outils).
+"""Step 10.9: "Remind me to call Mr Dupont back on Friday", "what do I have to do today?", "done for Mr Dupont". Tools
+creer_tache, lister_taches, cocher_tache; a patient's summary shows their pending tasks. Jarvis never shows the internal
+ids (they are only for the tools).
 """
 
 from datetime import datetime
@@ -18,7 +18,7 @@ TACHE = {"texte": "Rappeler pour ses résultats de prise de sang", "echeance": "
 
 @pytest.fixture(autouse=True)
 def maintenant(monkeypatch):
-    """Mercredi 14/10/2026, 12 h à Paris."""
+    """Wednesday 14/10/2026, 12 noon in Paris."""
     instant = datetime(2026, 10, 14, 12, tzinfo=FUSEAU)
     monkeypatch.setattr(agenda, "maintenant", lambda fuseau: instant.astimezone(fuseau))
 
@@ -54,7 +54,7 @@ def test_create_a_task_for_a_patient(client, auth, claude, patient):
     assert not res.get("is_error") and "vendredi 16 octobre" in res["content"]
     (t,) = taches(client, auth)
     assert t["patient_id"] == patient["id"] and t["texte"] == TACHE["texte"] and t["echeance"] == "2026-10-16"
-    # Pas de clé patient_id dans l'action : le chat n'emmène pas le médecin sur le dossier pour un simple rappel.
+    # No patient_id key in the action: the chat does not take the doctor to the record for a simple reminder.
     assert r["action"] == "creer_tache" and "patient_id" not in r["payload"]
     assert ("jarvis_creer_tache", "tache", t["id"]) in [(a["action"], a["entity"], a["entity_id"])
                                                        for a in journal(client, auth)]
@@ -129,7 +129,7 @@ def test_other_doctors_task_cannot_be_checked(client, auth, claude):
     assert res["is_error"] and "Leroy" not in res["content"] and taches(client, auth)[0]["faite"] is False
 
 
-# ---------- Résumé du patient, date du jour, identifiants ----------
+# ---------- Patient summary, today's date, ids ----------
 
 def test_patient_summary_lists_pending_tasks(client, auth, claude, patient):
     nouvelle(client, auth, "Rappeler pour ses résultats", "2026-10-16", patient["id"])
@@ -140,7 +140,7 @@ def test_patient_summary_lists_pending_tasks(client, auth, claude, patient):
 def test_date_of_the_day_gives_the_weekday(client, auth, claude):
     claude.replies.append(tour_texte("OK"))
     chat(client, auth, "Bonjour")
-    # Même horloge que les tâches ; le jour de la semaine aide à calculer « vendredi » sans erreur.
+    # Same clock as the tasks; the weekday helps compute "Friday" without mistakes.
     assert "Date du jour : 14/10/2026 (mercredi)." in texte_systeme(claude.last)
 
 

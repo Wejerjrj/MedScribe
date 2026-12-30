@@ -1,12 +1,12 @@
-"""Étape 14.3e : authentification, sessions, en-têtes, TLS.
+"""Step 14.3e: authentication, sessions, headers, TLS.
 
-- La documentation interactive de l'API (/docs, /redoc, /openapi.json) n'est pas ouverte à tous : fermée par défaut,
-  ouverte seulement en développement (`DOCS_API=true`).
-- Derrière le proxy HTTPS de l'hébergeur, le serveur doit croire ses en-têtes (adresse du médecin, https) : sinon
-  HSTS n'est jamais envoyé et les limites de débit comptent tous les médecins comme une seule adresse.
-- En-têtes de sécurité complets.
-- Une session finit au plus tard 12 h après la connexion, même renouvelée sans cesse (choix fait pendant l'absence
-  du propriétaire, le 24/10, à confirmer)."""
+- The API's interactive documentation (/docs, /redoc, /openapi.json) is not open to everyone: closed by default, open only in
+  development (`DOCS_API=true`).
+- Behind the host's HTTPS proxy, the server must trust its headers (the doctor's address, https): otherwise HSTS is never
+  sent and the rate limits count all doctors as a single address.
+- Complete security headers.
+- A session ends at the latest 12 h after login, even if renewed again and again (choice made while the owner was away, on
+  24/10, to be confirmed)."""
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,7 +23,7 @@ RACINE = Path(__file__).parent.parent
 
 
 def jeton(doctor_id: int, connexion_il_y_a: timedelta | None, **autres) -> dict:
-    """Jeton signé comme le serveur, connexion faite il y a `connexion_il_y_a` (None = sans date de connexion)."""
+    """Token signed like the server does, login made `connexion_il_y_a` ago (None = without a login date)."""
     with SessionLocal() as db:
         version = db.get(Doctor, doctor_id).session_version or 0
     contenu = {"sub": str(doctor_id), "ver": version, "exp": datetime.now(UTC) + timedelta(minutes=10), **autres}
@@ -47,8 +47,8 @@ def test_api_documentation_is_closed_by_default(client):
 # ---------- Proxy HTTPS ----------
 
 def test_trusted_proxy_addresses_are_configured_for_production():
-    """uvicorn lit `FORWARDED_ALLOW_IPS` (adresse du proxy de l'hébergeur) : sans elle, `--proxy-headers` ne croit
-    que 127.0.0.1, donc jamais le proxy d'un autre conteneur."""
+    """uvicorn reads `FORWARDED_ALLOW_IPS` (address of the host's proxy): without it, `--proxy-headers` only trusts
+    127.0.0.1, so never the proxy of another container."""
     exemple = (RACINE / ".env.example").read_text(encoding="utf-8")
     assert "\nFORWARDED_ALLOW_IPS=" in exemple
     assert "--proxy-headers" in (RACINE / "Dockerfile").read_text(encoding="utf-8")
@@ -62,7 +62,7 @@ def test_hsts_is_sent_over_https():
         assert https.get("/api/health").headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
 
 
-# ---------- En-têtes ----------
+# ---------- Headers ----------
 
 def test_security_headers(client):
     r = client.get("/")
@@ -77,7 +77,7 @@ def test_security_headers(client):
     assert r.headers["referrer-policy"] == "no-referrer"
 
 
-# ---------- Durée maximale d'une session ----------
+# ---------- Maximum length of a session ----------
 
 def test_session_lasts_at_most_12_hours_even_if_renewed(client, auth):
     assert Settings.model_fields["session_max_heures"].default == 12
@@ -103,5 +103,5 @@ def test_login_starts_a_new_session(client, auth):
 
 
 def test_token_without_login_time_is_refused(client, auth):
-    """Jeton d'avant 14.3e (ou fabriqué sans date de connexion) : refusé, le médecin se reconnecte."""
+    """Token from before 14.3e (or made without a login date): refused, the doctor logs in again."""
     assert client.get("/api/auth/me", headers=jeton(int(contenu(auth)["sub"]), None)).status_code == 401

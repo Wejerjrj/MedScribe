@@ -1,7 +1,7 @@
-"""Étape 10.3 : Jarvis tient l'ordonnance entière du brouillon (jamais d'une consultation validée).
+"""Step 10.3: Jarvis handles the whole prescription of the draft (never of a validated consultation).
 
-retirer_medicament, modifier_medicament (base officielle revérifiée si le produit change), modifier_examens (atomique :
-un examen à retirer introuvable = rien n'est modifié), ecrire_recommandations (compléter ou réécrire).
+retirer_medicament, modifier_medicament (official database checked again if the product changes), modifier_examens (atomic: a
+test to remove that cannot be found = nothing is changed), ecrire_recommandations (add to or rewrite).
 """
 
 import pytest
@@ -13,7 +13,7 @@ from tests.test_jarvis_patients import resultat_outil
 
 @pytest.fixture
 def brouillon(client, auth, patient, fake_llm) -> int:
-    """Consultation en brouillon : ordonnance « Paracétamol 1 g — 3 fois par jour », sans examen ni recommandation."""
+    """Draft consultation: prescription "Paracétamol 1 g — 3 fois par jour", without tests or recommendations."""
     return client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()["id"]
 
 NOUVEAUX_OUTILS = {"retirer_medicament": {"patient_id", "nom"},
@@ -33,7 +33,7 @@ def preparer(client, auth, cid, **ordo):
 
 
 def echec(client, auth, claude, outil, **arguments):
-    """Jarvis appelle l'outil, qui refuse : Claude reçoit une erreur et conclut."""
+    """Jarvis calls the tool, which refuses: Claude receives an error and concludes."""
     claude.replies += [tour_outils(appel_outil(outil, **arguments)), tour_texte("Impossible.")]
     return chat(client, auth, "Fais-le")
 
@@ -46,7 +46,7 @@ def test_new_tools_are_offered_and_strict(client, auth, claude):
         assert outils[nom]["strict"] is True and set(outils[nom]["input_schema"]["required"]) == requis
 
 
-# ---------- Médicaments ----------
+# ---------- Drugs ----------
 
 def test_remove_a_medication(client, auth, patient, brouillon, claude):
     jarvis_appelle(claude, "retirer_medicament", patient_id=patient["id"], nom="paracétamol")
@@ -111,7 +111,7 @@ def test_add_and_remove_exams(client, auth, patient, brouillon, claude):
     jarvis_appelle(claude, "modifier_examens", patient_id=patient["id"], ajouter=["crp", "Radio du thorax"],
                    retirer=["nfs"])
     chat(client, auth, "Retire la NFS, ajoute une radio")
-    assert ordonnance(client, auth, brouillon)["examens_a_realiser"] == ["CRP", "Radio du thorax"]  # doublon ignoré
+    assert ordonnance(client, auth, brouillon)["examens_a_realiser"] == ["CRP", "Radio du thorax"]  # duplicate ignored
 
 
 def test_removing_an_unknown_exam_changes_nothing(client, auth, patient, brouillon, claude):
@@ -149,7 +149,7 @@ def test_recommendations_are_capped(client, auth, patient, brouillon, claude):
     assert ordonnance(client, auth, brouillon)["recommandations_generales"] == ""
 
 
-# ---------- Périmètre ----------
+# ---------- Scope ----------
 
 @pytest.mark.parametrize("outil,arguments", [
     ("retirer_medicament", {"nom": "paracétamol"}),

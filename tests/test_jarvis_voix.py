@@ -1,5 +1,5 @@
-"""Étape 10.6 : parler à Jarvis. Le navigateur enregistre une courte dictée, le serveur la transcrit avec Whisper EN
-LOCAL (comme les consultations) et renvoie le texte ; l'audio reste en mémoire (14.3f2), rien n'est conservé.
+"""Step 10.6: talking to Jarvis. The browser records a short dictation, the server transcribes it with Whisper LOCALLY (like
+the consultations) and sends the text back; the audio stays in memory (14.3f2), nothing is kept.
 """
 
 import pytest
@@ -19,11 +19,11 @@ def test_dictation_is_transcribed(client, auth, whisper):  # noqa: F811
     modele = whisper(FakeWhisper([" Ouvre le dossier ", "de Jean Dupont. "]))
     r = dicter(client, auth)
     assert r.status_code == 200 and r.json() == {"texte": "Ouvre le dossier de Jean Dupont."}
-    assert modele.appels and modele.appels[0]["vad_filter"] is True  # mêmes réglages que les consultations
+    assert modele.appels and modele.appels[0]["vad_filter"] is True  # same settings as the consultations
 
 
 def test_the_dictation_is_transcribed_from_memory(client, auth, monkeypatch):
-    """Jamais écrite sur le disque (étape 14.3f2, voir aussi test_audio_chiffre.py)."""
+    """Never written to disk (step 14.3f2, see also test_audio_chiffre.py)."""
     recu = []
     monkeypatch.setattr(llm.transcription, "transcrire", lambda source: recu.append(source.read()) or "Ouvre l'agenda.")
     assert dicter(client, auth).status_code == 200 and recu == [b"fake-audio"]
@@ -65,7 +65,7 @@ def test_whisper_unavailable(client, auth, monkeypatch):
 
 
 def test_consultation_audio_still_uses_the_same_transcription(whisper, monkeypatch):  # noqa: F811
-    """Refactorisation : extract_from_audio passe par transcrire() (même Whisper, mêmes réglages)."""
+    """Refactoring: extract_from_audio goes through transcrire() (same Whisper, same settings)."""
     whisper(FakeWhisper([" Bonjour docteur, je tousse depuis trois jours. "]))
     recu = []
     monkeypatch.setattr(llm.compte_rendu, "extract_from_text", lambda texte, *a: recu.append(texte) or "ok")

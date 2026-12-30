@@ -1,9 +1,9 @@
-"""Étape 16.7a : réglages de la page de prise de rendez-vous en ligne (demande du propriétaire, « à tout prix »).
+"""Step 16.7a: settings of the online appointment booking page (owner's request, "at any cost").
 
-Chaque médecin a SA page, éteinte par défaut, à une adresse tirée au hasard (`/rdv/<lien>` : jamais son nom, et un lien
-qui a fuité se remplace) ; heures d'ouverture par jour de la semaine (défaut : semaine israélienne, dimanche au jeudi,
-8 h–13 h et 16 h–19 h), durée d'un créneau, jusqu'à combien de jours à l'avance, délai minimum avant un rendez-vous,
-petit message affiché aux patients. Tout est vérifié par le serveur ; chaque changement est journalisé."""
+Each doctor has THEIR page, off by default, at a random address (`/rdv/<lien>`: never their name, and a leaked link can be
+replaced); opening hours per weekday (default: Israeli week, Sunday to Thursday, 8 am–1 pm and 4 pm–7 pm), slot length,
+how many days ahead, minimum notice before an appointment, short message shown to patients. Everything is checked by the
+server; each change is logged."""
 
 import pytest
 from sqlalchemy import select
@@ -38,11 +38,11 @@ def test_default_page_is_off_with_a_random_link_and_israeli_week(client, auth):
     r = lire(client, auth)
     assert r["active"] is False and r["duree_minutes"] == 20 and r["horizon_jours"] == 21 and r["delai_heures"] == 2
     assert len(r["lien"]) >= 16 and r["url"] == f"http://localhost:8000/rdv/{r['lien']}"
-    assert "test" not in r["lien"].lower() and "docteur" not in r["lien"].lower()  # jamais le nom du médecin
+    assert "test" not in r["lien"].lower() and "docteur" not in r["lien"].lower()  # never the doctor's name
     ouverts = {j for j, plages in r["horaires"].items() if plages}
     assert ouverts == {"dimanche", "lundi", "mardi", "mercredi", "jeudi"}
     assert r["horaires"]["dimanche"] == [["08:00", "13:00"], ["16:00", "19:00"]]
-    assert lire(client, auth)["lien"] == r["lien"]  # créé une fois
+    assert lire(client, auth)["lien"] == r["lien"]  # created once
 
 
 def test_each_doctor_has_his_own_page(client, auth):
@@ -69,7 +69,7 @@ def test_invalid_numbers_are_refused(client, auth, modif):
 
 
 @pytest.mark.parametrize("plages", [
-    [["13:00", "08:00"]],  # fin avant le début
+    [["13:00", "08:00"]],  # end before the start
     [["08:00", "08:00"]],  # vide
     [["08:00", "12:00"], ["11:00", "14:00"]],  # chevauchement
     [["8h", "12h"]],  # format

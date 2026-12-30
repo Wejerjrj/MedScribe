@@ -1,8 +1,8 @@
-"""Étape 13.7 (D2) : Jarvis et Zikaron répondent dans la langue du MESSAGE, « sans rapport avec la langue du compte ».
-Mesure Haiku du 21/10 : la règle seule ne suffisait pas (message en russe → réponse en français, la langue de ses
-règles et des outils). Le serveur reconnaît donc lui-même la langue de la réponse, comme le demande la règle : celle
-du message ; sinon (un nom, des chiffres) celle de la conversation ; sinon celle du compte. Hébreu, arabe et russe se
-reconnaissent à leurs lettres ; français, anglais, espagnol à leurs petits mots, seulement quand c'est net."""
+"""Step 13.7 (D2): Jarvis and Zikaron answer in the language of the MESSAGE, "unrelated to the account's language". Haiku
+measurement of 21/10: the rule alone was not enough (message in Russian → answer in French, the language of its rules
+and tools). So the server itself recognises the language of the answer, as the rule asks: that of the message;
+otherwise (a name, numbers) that of the conversation; otherwise the account's. Hebrew, Arabic and Russian are
+recognised by their letters; French, English, Spanish by their small words, only when it is clear."""
 
 from types import SimpleNamespace
 
@@ -13,7 +13,7 @@ from app.langues import langue_de_reponse, langue_du_texte
 
 
 @pytest.mark.parametrize("texte, attendu", [
-    ("Добавь пациенту Yossi Cohen Acamol 500 мг три раза в день.", "ru"),  # noms latins au milieu du russe
+    ("Добавь пациенту Yossi Cohen Acamol 500 мг три раза в день.", "ru"),  # Latin names in the middle of Russian
     ("תוסיף ליוסי כהן אקמול 500 מ״ג שלוש פעמים ביום.", "he"),
     ("أضف للمريضة Michal Peretz أموكسيسيلين 1 غرام صباحاً ومساءً.", "ar"),
     ("Combien de bronchites ce patient a-t-il eues ces douze derniers mois ?", "fr"),
@@ -33,7 +33,7 @@ def test_message_without_a_visible_language(texte):
 
 
 def test_latin_message_whose_language_is_unclear_is_not_guessed():
-    """Assez de mots, mais rien de net entre français, anglais, espagnol : « latin », la règle laisse juger l'IA."""
+    """Enough words, but nothing clear between French, English, Spanish: "latin", the rule lets the AI decide."""
     assert langue_du_texte("Zorglub Martínez Acamol Optalgin Nurofen") == "latin"
 
 
@@ -44,13 +44,13 @@ def message(role, contenu):
 def test_reply_language_follows_the_message_then_the_conversation_then_the_account():
     russe = [message("user", "Добавь пациенту Yossi Cohen Acamol."), message("assistant", "Какую дозу?")]
     assert langue_de_reponse("Put Yossi Cohen on Acamol.", russe, "he") == "en"  # le message d'abord
-    assert langue_de_reponse("500, 3", russe, "he") == "ru"  # puis la conversation (dernier message du médecin)
-    assert langue_de_reponse("Yossi Cohen", [], "he") == "he"  # au premier message : le compte
+    assert langue_de_reponse("500, 3", russe, "he") == "ru"  # then the conversation (the doctor's last message)
+    assert langue_de_reponse("Yossi Cohen", [], "he") == "he"  # at the first message: the account
     assert langue_de_reponse("Zorglub Martínez Acamol Optalgin Nurofen", [], "he") is None  # l'IA juge
 
 
 def test_history_with_image_blocks_is_read():
-    """Un message précédent peut être une liste de blocs (image jointe) : son texte compte, le reste est ignoré."""
+    """An earlier message can be a list of blocks (attached image): its text counts, the rest is ignored."""
     avec_image = [message("user", [{"type": "image", "source": {}}, {"type": "text", "text": "Что в этом анализе?"}])]
     assert langue_de_reponse("500", avec_image, "fr") == "ru"
 
@@ -58,7 +58,7 @@ def test_history_with_image_blocks_is_read():
 @pytest.mark.parametrize("message_medecin, nom", [
     ("Сколько бронхитов было у этого пациента?", "russe"),
     ("Yossi Cohen", "hébreu"),
-    ("Ajoute Acamol à יוסי כהן.", "français"),  # nom du patient en hébreu dans une phrase en français
+    ("Ajoute Acamol à יוסי כהן.", "français"),  # patient's name in Hebrew in a French sentence
 ])
 def test_reply_language_is_written_in_the_last_block(message_medecin, nom):
     assert nom in llm.rappel_langue(message_medecin, [], "he")

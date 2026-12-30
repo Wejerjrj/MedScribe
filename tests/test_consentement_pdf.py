@@ -1,9 +1,9 @@
-"""Étape 11.4 : PDF de consentement.
+"""Step 11.4: consent PDF.
 
-Au clic « Démarrer l'enregistrement », le serveur vérifie le nom écrit par le patient (même règle qu'en 7.9) et crée
-un PDF (texte juridique provisoire, médecin, patient, date et heure, nom écrit) rangé dans les fichiers du dossier
-(11.3). À la création de la consultation, il y est rattaché ; sans PDF préalable (fichier audio importé, texte collé),
-il est créé à ce moment-là. Un enregistrement abandonné laisse son consentement daté (traçabilité)."""
+On the "Start recording" click, the server checks the name written by the patient (same rule as in 7.9) and creates a PDF
+(provisional legal text, doctor, patient, date and time, written name) filed in the record's files (11.3). When the
+consultation is created, it is attached to it; without an earlier PDF (imported audio file, pasted text), it is created at
+that moment. An abandoned recording leaves its dated consent (traceability)."""
 
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -19,8 +19,8 @@ from app.routers import agenda
 from tests.conftest import CONSENTEMENT, TEXTE, make_doctor
 from tests.test_fichiers import un_pdf
 
-INSTANT = datetime(2026, 10, 14, 13, 32, tzinfo=UTC)  # 16 h 32 à Jérusalem, 15 h 32 à Paris
-IL = consentement.TEXTE  # le patient lit l'hébreu (seul texte depuis 13.5c)
+INSTANT = datetime(2026, 10, 14, 13, 32, tzinfo=UTC)  # 16:32 in Jerusalem, 15:32 in Paris
+IL = consentement.TEXTE  # the patient reads Hebrew (the only text since 13.5c)
 
 
 @pytest.fixture(autouse=True)
@@ -30,7 +30,7 @@ def horloge(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def ecrits(monkeypatch) -> list[str]:
-    """Paragraphes des PDF dans l'ordre logique (le texte extrait d'un PDF en hébreu est dans l'ordre visuel)."""
+    """Paragraphs of the PDFs in logical order (the text extracted from a Hebrew PDF is in visual order)."""
     vus = []
     original = pdf._p
     monkeypatch.setattr(pdf, "_p", lambda text, style: vus.append(pdf._sans_marques(text)) or original(text, style))
@@ -65,7 +65,7 @@ def consentements() -> list[Fichier]:
         return db.query(Fichier).filter(Fichier.categorie == "consentement").order_by(Fichier.id).all()
 
 
-# ---------- Recueil au démarrage de l'enregistrement ----------
+# ---------- Collection at the start of the recording ----------
 
 def test_starting_the_recording_creates_the_consent_pdf(client, auth, patient, ecrits):
     r = recueillir(client, auth, patient["id"], saisie="  jean   DUPONT ")
@@ -75,12 +75,12 @@ def test_starting_the_recording_creates_the_consent_pdf(client, auth, patient, e
     assert texte_pdf(client, auth, f.id)
     contenu = " ".join(ecrits)
     assert IL.pdf["titre"] in ecrits
-    assert IL.phrase.format(medecin="Test Docteur") in ecrits  # la phrase lue à l'écran
-    assert "DUPONT Jean" in contenu  # identité du dossier
-    assert '"jean DUPONT"' in contenu  # le nom tel que le patient l'a écrit (espaces en trop retirés)
+    assert IL.phrase.format(medecin="Test Docteur") in ecrits  # the sentence read on screen
+    assert "DUPONT Jean" in contenu  # identity of the record
+    assert '"jean DUPONT"' in contenu  # the name as the patient wrote it (extra spaces removed)
     assert moment("16:32") in contenu
-    assert IL.version in contenu and "provisoire" in IL.version  # tant que l'avocat n'a pas validé le texte
-    assert f.nom == "consentement_2026-10-14_1632.pdf"  # aucun nom de patient dans le nom du fichier
+    assert IL.version in contenu and "provisoire" in IL.version  # as long as the lawyer has not approved the text
+    assert f.nom == "consentement_2026-10-14_1632.pdf"  # no patient name in the file name
 
 
 def test_time_is_the_doctors_device_time(client, auth, patient, ecrits):
@@ -105,7 +105,7 @@ def test_other_doctors_patient_is_404(client, auth, patient):
     assert consentements() == []
 
 
-# ---------- Rattachement à la consultation ----------
+# ---------- Attachment to the consultation ----------
 
 def test_recording_consent_is_attached_to_the_consultation(client, auth, patient, fake_llm):
     fid = recueillir(client, auth, patient["id"]).json()["id"]
@@ -165,11 +165,11 @@ def test_consent_that_cannot_be_used_is_refused(client, auth, patient, fake_llm,
     r = audio(client, auth, patient["id"], fid)
     assert r.status_code == 422 and "consentement" in r.json()["detail"].lower()
     assert len(client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"]) == avant
-    assert list(tmp_path.iterdir()) == []  # l'audio n'a pas été écrit
+    assert list(tmp_path.iterdir()) == []  # the audio was not written
 
 
 def test_abandoned_recording_keeps_its_dated_consent(client, auth, patient, fake_llm):
-    """Brouillon supprimé : le consentement reste au dossier, sans consultation (preuve du recueil)."""
+    """Draft removed: the consent stays in the record, without a consultation (proof of collection)."""
     fid = recueillir(client, auth, patient["id"]).json()["id"]
     cid = audio(client, auth, patient["id"], fid).json()["id"]
     assert client.delete(f"/api/consultations/{cid}", headers=auth).json()["resultat"] == "supprime"

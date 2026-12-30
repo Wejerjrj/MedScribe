@@ -1,7 +1,7 @@
-"""Étape 12.10 : base officielle des médicaments du ministère de la Santé israélien.
+"""Step 12.10: official drug database of the Israeli Ministry of Health.
 
-Étape 13.5a : c'est la SEULE base (produit vendu en Israël seulement), quel que soit le compte. Elle sert aux alertes
-du brouillon (médicament inventé ou hors base), aux outils de Jarvis et à l'autocomplétion.
+Step 13.5a: it is the ONLY database (product sold in Israel only), whatever the account. It is used for the draft's warnings
+(made-up drug or not in the database), Jarvis's tools and the autocompletion.
 """
 
 import json
@@ -18,11 +18,11 @@ from tests.conftest import CONSENTEMENT, text_reply, texte_systeme
 from tests.test_jarvis import chat, jarvis_appelle
 from tests.test_pays import PROFIL_IL, connecter, inscrire
 
-# ---------- Mise à jour depuis le registre officiel ----------
+# ---------- Update from the official registry ----------
 
 def fiche(nom: str, nom_he: str, substances=("PARACETAMOL",), veterinaire=False, annule=False,
           date_annulation="1900-01-01T00:00:00") -> dict:
-    """Une fiche au format du service `GetMedicines` du registre (champs utiles seulement)."""
+    """An entry in the format of the registry's `GetMedicines` service (useful fields only)."""
     return {"tradeName": nom, "tradeNameHeb": nom_he, "veterinaryUse": "כן" if veterinaire else "לא",
             "canceled": "כן" if annule else "לא", "cancelDate": date_annulation,
             "components": [{"componentDesc": s, "dosage": "500 MG"} for s in substances]}
@@ -36,19 +36,19 @@ def reponse(*fiches: dict, statut: int = 200) -> bytes:
 @pytest.fixture
 def peu_exigeant(monkeypatch):
     monkeypatch.setattr(maj_israel, "MINIMUM_NOMS", 1)
-    monkeypatch.setattr(maj_israel, "ESSENTIELS", ())  # petits registres fabriqués : pas tous les essentiels
+    monkeypatch.setattr(maj_israel, "ESSENTIELS", ())  # small made-up registries: not all the essentials
 
 
 def test_keeps_human_drugs_in_english_hebrew_and_their_active_substances(peu_exigeant):
     noms = maj_israel.extraire_noms(reponse(
         fiche("ACAMOL ® TEVA TABLETS", "אקמול ® טבע טבליות"),
-        fiche("ACAMOL ® TEVA TABLETS ", " אקמול ® טבע טבליות"),  # doublon (espaces en trop) : une seule entrée
+        fiche("ACAMOL ® TEVA TABLETS ", " אקמול ® טבע טבליות"),  # duplicate (extra spaces): a single entry
         fiche("MOXYPEN NEW CAPSULES", "מוקסיפן חדש כמוסות", substances=("AMOXICILLIN",)),
         fiche("AAGENT VETERINARY", "אאגנט וטרינרי", substances=("GENTAMICIN",), veterinaire=True),
     ), aujourdhui=date(2026, 10, 18))
     assert noms == sorted(["ACAMOL ® TEVA TABLETS", "AMOXICILLIN", "MOXYPEN NEW CAPSULES", "PARACETAMOL",
                            "אקמול ® טבע טבליות", "מוקסיפן חדש כמוסות"])
-    assert "GENTAMICIN" not in noms  # substance d'un médicament vétérinaire seulement
+    assert "GENTAMICIN" not in noms  # substance of a veterinary drug only
 
 
 def test_cancelled_registration_is_dropped_once_its_date_has_passed(peu_exigeant):
@@ -56,7 +56,7 @@ def test_cancelled_registration_is_dropped_once_its_date_has_passed(peu_exigeant
         fiche("ANCIEN", "ישן", substances=(), annule=True, date_annulation="2026-08-30T00:00:00"),
         fiche("BIENTOT RETIRE", "בקרוב", substances=(), annule=True, date_annulation="2026-12-01T00:00:00"),
     ), aujourdhui=date(2026, 10, 18))
-    assert noms == ["BIENTOT RETIRE", "בקרוב"]  # encore vendu jusqu'à sa date d'annulation
+    assert noms == ["BIENTOT RETIRE", "בקרוב"]  # still sold until its cancellation date
 
 
 def test_html_error_page_is_refused():
@@ -80,8 +80,8 @@ def test_truncated_list_is_refused():
 
 
 def test_list_missing_an_essential_drug_is_refused(monkeypatch):
-    """13.8a : une liste assez longue mais sans Acamol (registre changé, filtre faux) ne remplace jamais la bonne :
-    sinon chaque Acamol prescrit serait signalé comme inventé."""
+    """13.8a: a list long enough but without Acamol (registry changed, wrong filter) never replaces the good one:
+    otherwise each Acamol prescribed would be flagged as made up."""
     monkeypatch.setattr(maj_israel, "MINIMUM_NOMS", 1)
     complet = [fiche(f"{nom} 500 MG", "") for nom in maj_israel.ESSENTIELS]
     assert maj_israel.extraire_noms(reponse(*complet))
@@ -111,8 +111,8 @@ def test_written_list_has_a_traceability_header(tmp_path):
 
 
 def test_written_lists_use_unix_line_endings_on_windows(tmp_path):
-    """13.8a : sous Windows, write_text écrivait des fins de ligne Windows : lire_marques gardait le retour chariot
-    collé à chaque marque latine."""
+    """13.8a: on Windows, write_text wrote Windows line endings: lire_marques kept the carriage return stuck to each Latin
+    brand."""
     maj_israel.ecrire(["ACAMOL"], tmp_path / "liste.txt")
     maj_israel.ecrire_marques({"אקמול": "Acamol"}, tmp_path / "marques.txt")
     assert b"\r" not in (tmp_path / "liste.txt").read_bytes() + (tmp_path / "marques.txt").read_bytes()
@@ -125,13 +125,13 @@ def test_the_shipped_israeli_list_is_the_official_one():
     assert len(noms) >= maj_israel.MINIMUM_NOMS and noms == sorted(set(noms))
 
 
-# ---------- Le registre israélien, seule base ----------
+# ---------- The Israeli registry, the only database ----------
 
 @pytest.mark.parametrize("nom", [
-    # Marques israéliennes (lettres latines ou hébraïques), molécules en anglais, avec ou sans dosage
+    # Israeli brands (Latin or Hebrew letters), molecules in English, with or without the strength
     "Acamol", "acamol 500 mg", "ACAMOL TEVA", "אקמול", "אקמול 500 מ\"ג", "Optalgin", "אופטלגין",
     "Moxypen", "Moxypen Forte 250 mg", "מוקסיפן", "Augmentin 875 mg", "Nurofen", "Eltroxin 50 mcg", "Glucomin",
-    "Ventolin", "Concor 5 mg", "Dexamol", "Mounjaro", "מאונג'רו", "מאונג׳רו",  # geresh ASCII ou hébreu
+    "Ventolin", "Concor 5 mg", "Dexamol", "Mounjaro", "מאונג'רו", "מאונג׳רו",  # ASCII or Hebrew geresh
     "Paracetamol", "Amoxicillin 500 mg", "Ibuprofen", "Metformin 850 mg", "Salbutamol", "Levothyroxine",
     "Dipyrone", "Vitamin D3", "Vitamin D",
 ])
@@ -139,14 +139,14 @@ def test_israeli_drugs_are_recognised(nom):
     assert est_medicament_valide(nom)
 
 
-# 13.8a : ~200 noms très courants en Israël (marques et molécules), tous dans le registre officiel du 21/10/2026.
+# 13.8a: ~200 very common names in Israel (brands and molecules), all in the official registry of 21/10/2026.
 COURANTS = ["Acamol", "Acamoli", "Dexamol", "Paracetamol", "Optalgin", "Dipyrone", "Nurofen", "Advil", "Ibuprofen", "Etopan", "Voltaren", "Diclofenac", "Arcoxia", "Celcox", "Naxyn", "Naproxen", "Tramadex", "Tramadol", "Percocet", "Rokacet", "Zaldiar", "Aspirin", "Cartia", "Micropirin", "Moxypen", "Amoxicillin", "Augmentin", "Zinnat", "Cefuroxime", "Ciprofloxacin", "Azenil", "Azithromycin", "Zithromax", "Klacid", "Clarithromycin", "Doxylin", "Doxycycline", "Macrobid", "Nitrofurantoin", "Monurol", "Flagyl", "Metronidazole", "Dalacin", "Clindamycin", "Atenolol", "Concor", "Bisoprolol", "Metoprolol", "Cardiloc", "Norvasc", "Amlodipine", "Enaladex", "Enalapril", "Tritace", "Ramipril", "Ocsaar", "Losartan", "Diovan", "Valsartan", "Disothiazide", "Hydrochlorothiazide", "Fusid", "Furosemide", "Aldactone", "Spironolactone", "Simvacor", "Simvastatin", "Lipitor", "Atorvastatin", "Crestor", "Rosuvastatin", "Ezetrol", "Plavix", "Clopidogrel", "Eliquis", "Apixaban", "Xarelto", "Rivaroxaban", "Coumadin", "Warfarin", "Pradaxa", "Cadex", "Doxazosin", "Glucophage", "Glucomin", "Metformin", "Sitagliptin", "Jardiance", "Forxiga", "Trulicity", "Ozempic", "Saxenda", "Lantus", "Tregludec", "NovoRapid", "Humalog", "Amaryl", "Omepradex", "Omeprazole", "Losec", "Nexium", "Esomeprazole", "Lanton", "Lansoprazole", "Controloc", "Pantoprazole", "Pramin", "Metoclopramide", "Motilium", "Normalax", "Laxadin", "Avilac", "Imodium", "Gaviscon", "Ventolin", "Salbutamol", "Aerovent", "Symbicort", "Seretide", "Singulair", "Montelukast", "Telfast", "Fexofenadine", "Aerius", "Desloratadine", "Cetirizine", "Loratadine", "Avamys", "Prednisone", "Dexacort", "Cipralex", "Escitalopram", "Fluoxetine", "Seroxat", "Paroxetine", "Lustral", "Sertraline", "Recital", "Citalopram", "Duloxetine", "Venlafaxine", "Wellbutrin", "Clonex", "Clonazepam", "Vaben", "Xanax", "Alprazolam", "Bondormin", "Stilnox", "Zolpidem", "Nocturno", "Ritalin", "Concerta", "Methylphenidate", "Lyrica", "Pregabalin", "Neurontin", "Gabapentin", "Lamictal", "Depalept", "Tegretol", "Keppra", "Seroquel", "Quetiapine", "Risperdal", "Zyprexa", "Abilify", "Eltroxin", "Euthyrox", "Levothyroxine", "Yasmin", "Yaz", "Microgynon", "Tamsulosin", "Solifenacin", "Avodart", "Viagra", "Cialis", "Allopurinol", "Colchicine", "Fosalan", "Alendronate", "Prolia", "Humira", "Methotrexate", "Plaquenil", "Cyanocobalamin", "Sumatriptan", "Zomig", "Rizatriptan", "Mometasone", "Betamethasone", "Fucidin", "Bactroban", "Nizoral", "Canesten", "Lamisil", "Daktarin", "Aciclovir", "Zovirax", "Valtrex", "Tamiflu", "Prednisolone", "Hydrocortisone", "Insulin", "Heparin", "Clexane"]
 
 
 def test_common_israeli_drugs_are_all_in_the_registry():
-    """13.8 (D3) « toute la liste des médicaments en Israël » : mesuré le 21/10, aucun trou. Les 24 noms courants
-    « absents » d'abord trouvés étaient des marques ANNULÉES du registre (Prozac, Victoza, Omnic, Ciproxin...) ou
-    s'appellent autrement en Israël (Celcox, Tregludec, Ocsaar)."""
+    """13.8 (D3) "the whole list of drugs in Israel": measured on 21/10, no gap. The 24 common names first found "missing"
+    were CANCELLED brands of the registry (Prozac, Victoza, Omnic, Ciproxin...) or have another name in Israel (Celcox,
+    Tregludec, Ocsaar)."""
     assert len(COURANTS) >= 200 and [n for n in COURANTS if not est_medicament_valide(n)] == []
 
 
@@ -156,8 +156,8 @@ def test_brands_cancelled_in_israel_are_not_accepted(nom):
 
 
 @pytest.mark.parametrize("nom", [
-    "Doliprane", "Spasfon",  # marques françaises : pas vendues en Israël, à signaler
-    "Acamolix", "Moxypenol 500 mg", "אקמוליקס",  # inventés
+    "Doliprane", "Spasfon",  # French brands: not sold in Israel, to be flagged
+    "Acamolix", "Moxypenol 500 mg", "אקמוליקס",  # made up
     "Sodium", "Vitamin", "Children", "Tablets", "Cream", "Syrup", "טבליות", "סירופ",  # trop vagues
     "", "500 mg",
 ])
@@ -165,7 +165,7 @@ def test_unknown_or_vague_names_are_flagged(nom):
     assert not est_medicament_valide(nom)
 
 
-# ---------- Autocomplétion : le registre seul ----------
+# ---------- Autocompletion: the registry alone ----------
 
 @pytest.fixture
 def auth_il(client):
@@ -186,8 +186,8 @@ def test_search_uses_the_israeli_registry_in_an_israeli_practice(client, auth_il
 
 
 def test_search_never_offers_the_french_list_to_a_french_speaking_doctor(client, auth):
-    """La liste française ne sert plus qu'à reconnaître une marque étrangère (choix du propriétaire, 13.5a), même
-    pour un médecin francophone (compte en français)."""
+    """The French list is only used to recognise a foreign brand (owner's choice, 13.5a), even for a French-speaking
+    doctor (account in French)."""
     assert chercher(client, auth, "doli") == [] and chercher(client, auth, "spasf") == []
     assert any("ACAMOL" in n for n in chercher(client, auth, "acamol"))
 
@@ -218,7 +218,7 @@ def test_draft_checks_drugs_against_the_israeli_registry():
 def test_extraction_prompt_always_asks_for_israeli_registry_names(langue):
     consignes = llm.build_system_prompt(None, langue)
     assert "Israeli Ministry of Health" in consignes and "Latin letters" in consignes and "Acamol" in consignes
-    assert llm.PROMPT_VERSION == "v3.17"  # texte inchangé pour un cabinet israélien : rien à remesurer
+    assert llm.PROMPT_VERSION == "v3.17"  # text unchanged for an Israeli practice: nothing to measure again
 
 
 SORTIE = {
@@ -281,7 +281,7 @@ def test_jarvis_is_told_how_drugs_are_named_in_israel(client, auth, claude):
 
 
 def test_israeli_drug_rule_is_in_the_shared_cached_rules_not_in_the_doctor_block():
-    """13.5a : la même consigne pour tous les médecins → dans les règles communes (cache partagé par tous)."""
+    """13.5a: the same instruction for all doctors → in the shared rules (cache shared by everyone)."""
     assert "Acamol" in llm.JARVIS_REGLES and "ministère de la Santé israélien" in llm.JARVIS_REGLES
 
     class Medecin:
@@ -292,7 +292,7 @@ def test_israeli_drug_rule_is_in_the_shared_cached_rules_not_in_the_doctor_block
 
 
 def test_jarvis_tool_examples_are_israeli():
-    """Les exemples des outils sont lus à chaque message : ils doivent montrer des noms du registre israélien."""
+    """The tools' examples are read at every message: they must show names from the Israeli registry."""
     descriptions = json.dumps(llm.JARVIS_TOOLS, ensure_ascii=False)
     for francais in ("Doliprane", "Amoxicilline", "paracétamol"):
         assert francais not in descriptions

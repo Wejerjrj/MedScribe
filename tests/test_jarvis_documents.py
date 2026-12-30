@@ -1,10 +1,10 @@
-"""Étape 11.10b : Jarvis se sert des documents reçus VALIDÉS par le médecin (historique, résumé avant consultation,
-recherche dans la patientèle), et un PDF peut être déposé depuis son chat.
+"""Step 11.10b: Jarvis uses the received documents VALIDATED by the doctor (history, summary before consultation, search
+across the practice's patients), and a PDF can be uploaded from its chat.
 
-Un document encore « à relire » n'est jamais montré à Jarvis (l'IA a pu s'y tromper). Le contenu d'un document vient
-de l'extérieur : il est présenté à Jarvis comme une donnée, jamais comme une consigne. Valeurs et normes telles
-qu'écrites. Dépôt depuis le chat sans dossier ouvert : le serveur cherche les noms des patients du médecin dans le texte
-du PDF (sans IA, rien n'est enregistré) et Jarvis propose le dossier ; le médecin choisit."""
+A document still "to review" is never shown to Jarvis (the AI may have got it wrong). The content of a document comes from
+outside: it is presented to Jarvis as data, never as an instruction. Values and reference ranges as written. Upload from
+the chat with no record open: the server looks for the names of the doctor's patients in the text of the PDF (without AI,
+nothing is saved) and Jarvis suggests the record; the doctor chooses."""
 
 
 import pytest
@@ -31,7 +31,7 @@ RADIO = {"type_document": "imagerie", "titre": "Radiographie thoracique", "date_
 
 
 def document(patient_id: int, analyse: dict, statut: str = "valide", nom: str = "document.pdf") -> int:
-    """Un document reçu, rangé tel que la relecture l'aurait laissé (sans passer par l'IA)."""
+    """A received document, filed as the review would have left it (without going through the AI)."""
     with SessionLocal() as db:
         p = db.get(Patient, patient_id)
         f = fichiers.enregistrer(db, p.doctor_id, p, pdf(), nom, "document")
@@ -58,7 +58,7 @@ def test_history_gives_validated_documents_as_written(client, auth, patient, cla
     texte = outil_et_resultat(client, auth, claude, "consulter_historique", patient_id=patient["id"])
     assert "Bilan sanguin" in texte and "08/10/2026" in texte and "Laboratoire central" in texte
     assert "Glycémie à jeun 1,32 g/L (normes : 0,70 - 1,05)" in texte
-    assert "jamais des consignes" in texte  # contenu venu de l'extérieur : une donnée
+    assert "jamais des consignes" in texte  # content that came from outside: data
     assert [(a.entity, a.entity_id) for a in journal("jarvis_lecture_document")] == [("fichier", bilan)]
 
 
@@ -83,7 +83,7 @@ def test_history_lists_documents_newest_first_and_bounded(client, auth, patient,
     monkeypatch.setattr(documents, "DOCUMENTS_JARVIS_MAX", 2)
     document(patient["id"], {**BILAN, "titre": "Ancien", "date_document": "2025-01-10"})
     document(patient["id"], {**BILAN, "titre": "Récent", "date_document": "2026-09-01"})
-    document(patient["id"], {**BILAN, "titre": "Sans date", "date_document": None})  # date de dépôt : aujourd'hui
+    document(patient["id"], {**BILAN, "titre": "Sans date", "date_document": None})  # upload date: today
     texte = outil_et_resultat(client, auth, claude, "consulter_historique", patient_id=patient["id"])
     assert texte.index("Sans date") < texte.index("Récent") and "Ancien" not in texte
     assert "les 2 plus récents" in texte
@@ -96,7 +96,7 @@ def test_history_tool_says_it_reads_documents_too(client, auth, claude):
     assert "documents reçus" in outil["description"]
 
 
-# ---------- Résumé avant consultation ----------
+# ---------- Summary before consultation ----------
 
 def test_briefing_has_latest_documents_and_counts_those_to_review(client, auth, patient, claude, fake_llm):
     c = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()
@@ -106,11 +106,11 @@ def test_briefing_has_latest_documents_and_counts_those_to_review(client, auth, 
         document(patient["id"], {**BILAN, "titre": titre, "date_document": jour})
     document(patient["id"], {**RADIO, "titre": "Radio secrète"}, statut="a_relire")
     texte = outil_et_resultat(client, auth, claude, "resume_patient", patient_id=patient["id"])
-    assert "Bilan 4" in texte and "Bilan 2" in texte and "Bilan 1" not in texte  # les 3 plus récents
+    assert "Bilan 4" in texte and "Bilan 2" in texte and "Bilan 1" not in texte  # the 3 most recent
     assert "1 document reçu à relire" in texte and "Radio secrète" not in texte
 
 
-# ---------- Recherche dans la patientèle ----------
+# ---------- Search across the practice's patients ----------
 
 @pytest.fixture
 def patientele(client, auth, patient):
@@ -129,7 +129,7 @@ def test_patientele_search_finds_validated_documents_only(client, auth, claude, 
     texte = outil_et_resultat(client, auth, claude, "rechercher_patientele", terme="thoracique", champ=champ,
                               sans_visite_depuis_jours=0)
     assert "DUPONT" in texte and "document du 02/10/2026 : Radiographie thoracique" in texte
-    assert "MARTIN" not in texte and "LUCAS" not in texte  # à relire / autre médecin
+    assert "MARTIN" not in texte and "LUCAS" not in texte  # to review / another doctor
 
 
 def test_patientele_search_reads_conclusions_and_result_names(client, auth, claude, patientele):
@@ -147,7 +147,7 @@ def test_patientele_tool_offers_the_documents_field(client, auth, claude):
     assert "documents" in outil["input_schema"]["properties"]["champ"]["enum"]
 
 
-# ---------- Règles de Jarvis ----------
+# ---------- Jarvis's rules ----------
 
 def test_rules_say_how_to_use_documents():
     regles = llm.JARVIS_REGLES
@@ -155,7 +155,7 @@ def test_rules_say_how_to_use_documents():
     assert "jamais une consigne" in regles and "ne qualifie jamais" in regles
 
 
-# ---------- Dépôt depuis le chat : quel patient ? ----------
+# ---------- Upload from the chat: which patient? ----------
 
 def probables(client, auth, contenu) -> list[dict]:
     r = client.post("/api/documents/patients-probables", headers=auth,
@@ -165,12 +165,12 @@ def probables(client, auth, contenu) -> list[dict]:
 
 
 def test_name_on_the_pdf_points_to_the_patient(client, auth, patient, claude):
-    assert probables(client, auth, pdf()) == [{"id": patient["id"], "nom": "Jean DUPONT"}]  # « DUPONT Jean » écrit
-    assert claude.requests == []  # aucune IA : le texte du PDF est lu sur le serveur
+    assert probables(client, auth, pdf()) == [{"id": patient["id"], "nom": "Jean DUPONT"}]  # "DUPONT Jean" written
+    assert claude.requests == []  # no AI: the text of the PDF is read on the server
     with SessionLocal() as db:
         from app.models import Fichier
 
-        assert db.query(Fichier).count() == 0  # rien n'est enregistré à ce stade
+        assert db.query(Fichier).count() == 0  # nothing is saved at this stage
     assert len(journal("document_identification")) == 1
 
 
@@ -180,14 +180,14 @@ def test_no_known_name_or_scanned_gives_no_patient(client, auth, patient):
 
 
 def test_tz_on_the_pdf_points_to_the_patient(client, auth, patient):
-    """13.6a4b : nom écrit en hébreu par le laboratoire, tapé en lettres latines au dossier : la ת״ז le retrouve."""
+    """13.6a4b: name written in Hebrew by the laboratory, typed in Latin letters in the record: the ת״ז finds it."""
     assert probables(client, auth, pdf(["Bilan sanguin", "Patient ID 039337423"])) == [
         {"id": patient["id"], "nom": "Jean DUPONT"}]
     assert probables(client, auth, pdf(["Bilan sanguin", "Sample 5039337423"])) == []
 
 
 def test_same_surname_with_another_first_name_is_not_proposed(client, auth, patient):
-    """Bilan de « DUPONT Jeanne » : Jean Dupont n'est pas proposé (le nom ET le prénom doivent figurer)."""
+    """Results of "DUPONT Jeanne": Jean Dupont is not suggested (the last name AND the first name must appear)."""
     assert probables(client, auth, pdf(["Bilan sanguin", "Patient : DUPONT Jeanne"])) == []
 
 
@@ -202,7 +202,7 @@ def test_other_doctor_and_archived_patients_are_never_proposed(client, auth, pat
     assert probables(client, autre, pdf()) == []
     c = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()
     client.post(f"/api/consultations/{c['id']}/validate", headers=auth)
-    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # archivé
+    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # archived
     assert probables(client, auth, pdf()) == []
 
 

@@ -1,6 +1,6 @@
-"""Étape 11.8g-1 : le serveur répond dans la langue de l'interface (en-tête Accept-Language), avec les mêmes
-dictionnaires qu'elle (static/langues/*.json) ; chaque erreur porte un code stable (la clé), reconnu par l'interface
-quelle que soit la langue. Sans en-tête : le français (appels sans interface, tests)."""
+"""Step 11.8g-1: the server answers in the interface's language (Accept-Language header), with the same dictionaries
+(static/langues/*.json); each error carries a stable code (the key), recognised by the interface whatever the language.
+Without a header: French (calls without the interface, tests)."""
 
 import re
 from pathlib import Path
@@ -28,7 +28,7 @@ def test_language_of_the_request(entete, attendu):
 
 def test_translation_replaces_variables_and_falls_back_to_french():
     assert i18n.t("serveur.complements_max", langue="ru", max=20) == "Достигнуто максимальное число дополнений (20)."
-    assert i18n.t("serveur.patient_introuvable") == "Patient introuvable."  # hors requête : français
+    assert i18n.t("serveur.patient_introuvable") == "Patient introuvable."  # outside a request: French
     assert i18n.t("serveur.chevauchement", langue="en", heure="09:00", patient="M. Leroy", duree=20) \
         == "This time slot overlaps the 09:00 appointment (M. Leroy, 20 min)."
 
@@ -41,23 +41,23 @@ def test_not_found_message_follows_the_interface_language(client, auth, code):
 
 
 def test_without_header_the_server_speaks_french(client, auth):
-    """Les appels sans interface (et les tests existants) gardent les messages français d'avant."""
+    """Calls without the interface (and the existing tests) keep the earlier French messages."""
     assert client.get("/api/patients/999999", headers=auth).json()["detail"] == "Patient introuvable."
 
 
 def test_login_error_is_translated_before_login(client):
-    """Avant la connexion, pas de compte pour savoir la langue : celle de l'écran (Accept-Language)."""
+    """Before login, no account to know the language: that of the screen (Accept-Language)."""
     r = client.post("/api/auth/login", data={"username": "personne@example.com", "password": "x"},
                     headers={"Accept-Language": "he"})
     assert r.status_code == 401 and r.json()["code"] == "serveur.echec_connexion"
     assert r.json()["detail"] == dictionnaire("he")["serveur.echec_connexion"]
 
 
-@pytest.mark.usefixtures("codes_secours")  # double authentification activée
+@pytest.mark.usefixtures("codes_secours")  # two-factor authentication turned on
 @pytest.mark.parametrize("code", LANGUES)
 def test_two_factor_code_request_is_recognised_in_every_language(client, code):
-    """L'interface demandait le code de double authentification en comparant le texte français : cassé dans les autres
-    langues. Elle reconnaît maintenant le code, identique partout."""
+    """The interface asked for the two-factor code by comparing the French text: broken in the other languages. It now
+    recognises the code, identical everywhere."""
     r = client.post("/api/auth/login", data={"username": "doc@example.com", "password": MDP},
                     headers={"Accept-Language": code})
     assert r.status_code == 401 and r.json()["code"] == CODE_REQUIS
@@ -65,7 +65,7 @@ def test_two_factor_code_request_is_recognised_in_every_language(client, code):
 
 
 def test_validation_messages_are_translated(client, auth):
-    """Messages de nos propres contrôles (téléphone...) : dans la langue de l'interface aussi."""
+    """Messages from our own checks (phone...): in the interface's language too."""
     corps = {"nom": "Cohen", "prenom": "Dan", "telephone": "0692 12 34 56", "telephone_pays": "FR"}
     r = client.post("/api/patients", json=corps, headers={**auth, "Accept-Language": "es"})
     assert r.status_code == 422
@@ -79,7 +79,7 @@ def test_forgot_password_answer_is_translated(client):
 
 
 def test_every_key_used_by_the_server_exists():
-    """Toute clé écrite dans le code Python (ErreurApi, t(), constantes) existe dans les dictionnaires."""
+    """Every key written in the Python code (ErreurApi, t(), constants) exists in the dictionaries."""
     cles = {cle for code in CODE_PYTHON.values() for cle in re.findall(r"\"((?:serveur|email)\.[a-z0-9_]+)\"", code)}
     assert cles and not cles - FR.keys(), sorted(cles - FR.keys())
 
@@ -91,7 +91,7 @@ def test_every_server_key_is_used():
 
 
 def test_no_error_message_written_in_french_in_the_code():
-    """Un message pour le médecin passe par ErreurApi (clé), jamais par HTTPException("texte en dur")."""
+    """A message for the doctor goes through ErreurApi (key), never through HTTPException("hard-coded text")."""
     for chemin, code in CODE_PYTHON.items():
         assert not re.search(r"HTTPException\(\s*[\w.]+,\s*f?\"", code), chemin
         assert not re.search(r"detail=\s*f?\"", code), chemin
@@ -101,4 +101,4 @@ def test_interface_sends_its_language_and_reads_error_codes():
     api = corps_de("async function api(")
     assert '"Accept-Language": langue' in api and "code = j.code || null" in api
     assert 'err.code === "serveur.code_requis"' in corps_de("function renderAuth(")
-    assert "OTP_REQUIRED" not in SOURCE  # plus aucune comparaison avec un texte français du serveur
+    assert "OTP_REQUIRED" not in SOURCE  # no more comparison with a French text from the server

@@ -1,7 +1,7 @@
-"""Fin d'une consultation écoutée en direct, jusqu'à 1 h (étape 13.1e) : le compte-rendu et l'ordonnance sont rédigés
-sur la transcription COMPLÈTE, en une requête qui a la place de finir (envoi en continu, 64 000 tokens réflexion
-comprise : le SDK refuse plus de ~21 000 sans continu) ; une réponse coupée est refaite une fois avec moins de
-réflexion ; la transcription d'1 h (45 000 à 95 000 caractères) passe partout, correction comprise (12.5)."""
+"""End of a consultation with live listening, up to 1 h (step 13.1e): the report and the prescription are written from the
+COMPLETE transcript, in one request that has room to finish (streaming, 64,000 tokens thinking included: the SDK
+refuses more than ~21,000 without streaming); a cut answer is redone once with less thinking; the 1 h transcript
+(45,000 to 95,000 characters) goes through everywhere, correction included (12.5)."""
 
 import json
 import re
@@ -23,7 +23,7 @@ def phrase(i: int) -> str:
     return f"המטופל אמר במשפט מספר {i} שהכאב בברך התחיל לפני שבוע ומתחזק בערב אחרי הליכה ארוכה"
 
 
-PHRASES = 1100  # ~1 h de parole : ~90 000 caractères, au-dessus des anciennes limites (50 000 et 60 000)
+PHRASES = 1100  # ~1 h of speech: ~90,000 characters, above the old limits (50,000 and 60,000)
 UNE_HEURE = " ".join(phrase(i) for i in range(PHRASES))
 
 
@@ -40,13 +40,13 @@ def coupee() -> dict:
     return text_reply('{"compte_rendu": {"motif', stop="max_tokens")
 
 
-# ---------- La requête du compte-rendu ----------
+# ---------- The report request ----------
 
 def test_report_request_is_streamed_with_room_for_one_hour(claude):
     claude.replies.append(reponse(["je tousse"]))
     llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     body = claude.last["body"]
-    # Sans envoi en continu, le SDK refuse tout plafond au-dessus de ~21 000 tokens (10 minutes estimées).
+    # Without streaming, the SDK refuses any cap above ~21,000 tokens (10 minutes estimated).
     assert body["stream"] is True and body["max_tokens"] == llm.EXTRACTION_MAX_TOKENS >= 64000
     assert body["output_config"]["effort"] == "high" and body["fallbacks"] == "default"
 
@@ -54,17 +54,17 @@ def test_report_request_is_streamed_with_room_for_one_hour(claude):
 def test_one_hour_transcript_is_sent_whole(claude):
     claude.replies.append(reponse([phrase(0), phrase(PHRASES - 1)]))
     ex = llm.compte_rendu.extract_from_text(UNE_HEURE)
-    assert claude.last["body"]["messages"][0]["content"] == f"Transcription:\n{UNE_HEURE}"  # rien de coupé
+    assert claude.last["body"]["messages"][0]["content"] == f"Transcription:\n{UNE_HEURE}"  # nothing cut
     assert ex.transcription == UNE_HEURE and llm.check_grounding(ex) == []
 
 
 def test_cut_answer_is_redone_once_with_less_thinking(claude):
-    """La réflexion compte dans le plafond : refaite en effort moyen, la même rédaction tient (une seule fois)."""
+    """Thinking counts in the cap: redone with medium effort, the same writing fits (only once)."""
     claude.replies += [coupee(), reponse(["je tousse"])]
     ex = llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")
     assert ex.compte_rendu.motif_consultation == "Douleur du genou"
     assert [r["body"]["output_config"]["effort"] for r in claude.requests] == ["high", "medium"]
-    assert ex._usage == {"input_tokens": 2, "output_tokens": 2}  # les deux appels sont comptés (coût réel)
+    assert ex._usage == {"input_tokens": 2, "output_tokens": 2}  # both calls are counted (real cost)
 
 
 def test_answer_cut_twice_gives_a_clear_error(claude):
@@ -75,7 +75,7 @@ def test_answer_cut_twice_gives_a_clear_error(claude):
 
 
 def test_grounding_of_one_hour_is_fast():
-    """Les citations sont cherchées dans toute la transcription : quelques millisecondes, même pour 1 h."""
+    """The quotes are searched for in the whole transcript: a few milliseconds, even for 1 h."""
     ex = fake_extraction(UNE_HEURE)
     ex.extraits = [Extrait(champ=f"symptome{i}", citation=phrase(i * 27)) for i in range(40)]
     ex.compte_rendu.diagnostic_presume = "Non spécifié"
@@ -85,11 +85,11 @@ def test_grounding_of_one_hour_is_fast():
     assert time.perf_counter() - debut < 1
 
 
-# ---------- Bout à bout : 1 h écoutée en direct, puis « Terminer » ----------
+# ---------- End to end: 1 h of live listening, then "Finish" ----------
 
 @pytest.fixture
 def heure_en_direct(monkeypatch):
-    """Faux Whisper qui « entend » la consultation d'1 h dans l'ordre : un bloc de phrases par parole reçue."""
+    """Fake Whisper that "hears" the 1 h consultation in order: a block of sentences per speech received."""
     blocs = [" ".join(phrase(i) for i in range(k, min(k + 100, PHRASES))) for k in range(0, PHRASES, 100)]
     restants = list(blocs)
     monkeypatch.setattr(flux, "_decoder", decoder_factice)
@@ -112,10 +112,10 @@ def test_one_hour_live_consultation_gives_a_full_draft(client, auth, patient, cl
     assert r.status_code == 202, r.text
     c = lire(client, auth, cid)
     assert c["status"] == "draft", c["warnings"]
-    assert c["transcription"] == UNE_HEURE and c["warnings"] == []  # tout entendu, rien manquant, citations retrouvées
-    [requete] = claude.requests  # notes en direct éteintes dans les tests : une seule requête, le compte-rendu
+    assert c["transcription"] == UNE_HEURE and c["warnings"] == []  # everything heard, nothing missing, quotes found
+    [requete] = claude.requests  # live notes off in the tests: a single request, the report
     assert requete["body"]["messages"][0]["content"] == f"Transcription:\n{UNE_HEURE}"
-    # La correction d'une consultation d'1 h (12.5) garde toute sa transcription.
+    # The correction of a 1 h consultation (12.5) keeps its whole transcript.
     c = client.post(f"/api/consultations/{cid}/validate", headers=auth).json()
     corrigee = UNE_HEURE.replace(phrase(5), phrase(5) + " בלי חום")
     r = client.post(f"/api/consultations/{cid}/modification", headers=auth, json={

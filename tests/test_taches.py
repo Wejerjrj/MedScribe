@@ -1,8 +1,8 @@
-"""Étape 10.9 : rappels et tâches du médecin (serveur).
+"""Step 10.9: the doctor's reminders and tasks (server).
 
-Une tâche datée (« Rappeler M. Dupont pour ses résultats », vendredi), liée à un patient ou non, affichée sur l'accueil
-à côté des rendez-vous et cochable. Les jours sont ceux du fuseau de l'appareil du médecin. Une tâche cochée reste
-visible (barrée) jusqu'au lendemain : un clic par erreur se rattrape.
+A dated task ("Call Mr Dupont back about his results", Friday), linked to a patient or not, shown on the home screen next to
+the appointments and can be ticked. The days are those of the time zone of the doctor's device. A ticked task stays visible
+(crossed out) until the next day: a click by mistake can be undone.
 """
 
 import sqlite3
@@ -30,7 +30,7 @@ def liste(client, auth, **params):
 
 @pytest.fixture(autouse=True)
 def maintenant(monkeypatch):
-    """Mercredi 14/10/2026, 12 h en Israël (modifiable dans un test)."""
+    """Wednesday 14/10/2026, 12 noon in Israel (can be changed in a test)."""
     def regler(texte):
         instant = datetime.fromisoformat(texte).replace(tzinfo=FUSEAU)
         monkeypatch.setattr(agenda, "maintenant", lambda fuseau: instant.astimezone(fuseau))
@@ -71,12 +71,12 @@ def test_checked_task_stays_visible_until_the_next_day(client, auth, maintenant)
     tid = tache(client, auth, echeance="2026-10-13").json()["id"]
     r = client.patch(f"/api/taches/{tid}", json={"faite": True}, headers=auth)
     assert r.status_code == 200 and r.json()["faite"] is True and r.json()["en_retard"] is False
-    assert [t["faite"] for t in liste(client, auth)] == [True]  # barrée aujourd'hui (rattrapable)
+    assert [t["faite"] for t in liste(client, auth)] == [True]  # crossed out today (can be undone)
     client.patch(f"/api/taches/{tid}", json={"faite": False}, headers=auth)
-    assert [t["faite"] for t in liste(client, auth)] == [False]  # décochée
+    assert [t["faite"] for t in liste(client, auth)] == [False]  # unticked
     client.patch(f"/api/taches/{tid}", json={"faite": True}, headers=auth)
     maintenant("2026-10-15T08:00")
-    assert liste(client, auth) == []  # le lendemain, elle disparaît
+    assert liste(client, auth) == []  # the next day, it disappears
 
 
 def test_done_tasks_come_after_pending_ones(client, auth):
@@ -87,9 +87,9 @@ def test_done_tasks_come_after_pending_ones(client, auth):
 
 
 def test_day_follows_the_doctors_time_zone(client, auth, maintenant):
-    maintenant("2026-10-15T00:30")  # 0 h 30 le 15 à Jérusalem = 23 h 30 le 14 à Paris
+    maintenant("2026-10-15T00:30")  # 0:30 am on the 15th in Jerusalem = 11:30 pm on the 14th in Paris
     tache(client, auth, echeance="2026-10-14")
-    assert liste(client, auth)[0]["en_retard"] is True  # sans fuseau : heure d'Israël (13.5b)
+    assert liste(client, auth)[0]["en_retard"] is True  # without a time zone: Israel time (13.5b)
     assert liste(client, auth, fuseau="Europe/Paris")[0]["en_retard"] is False
     assert client.get("/api/taches", params={"fuseau": "Mars/Olympus"}, headers=auth).status_code == 422
 
@@ -107,7 +107,7 @@ def test_other_doctor_cannot_see_or_touch_tasks(client, auth, patient):
     assert liste(client, pirate) == []
     assert client.patch(f"/api/taches/{tid}", json={"faite": True}, headers=pirate).status_code == 404
     assert client.delete(f"/api/taches/{tid}", headers=pirate).status_code == 404
-    assert tache(client, pirate, patient_id=patient["id"]).status_code == 404  # patient d'un autre médecin
+    assert tache(client, pirate, patient_id=patient["id"]).status_code == 404  # another doctor's patient
 
 
 def test_archived_patient_tasks_are_hidden(client, auth, patient, fake_llm):
@@ -116,13 +116,13 @@ def test_archived_patient_tasks_are_hidden(client, auth, patient, fake_llm):
     tache(client, auth, patient_id=patient["id"])
     cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()["id"]
     client.post(f"/api/consultations/{cid}/validate", headers=auth)
-    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # consultation validée : archivé
+    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # validated consultation: archived
     assert liste(client, auth) == []
 
 
 def test_deleted_patient_tasks_are_deleted(client, auth, patient):
     tache(client, auth, patient_id=patient["id"])
-    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # sans consultation validée : supprimé
+    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # without a validated consultation: deleted
     from app.database import engine
 
     assert sqlite3.connect(engine.url.database).execute("select count(*) from taches").fetchone()[0] == 0

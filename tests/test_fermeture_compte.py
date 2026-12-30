@@ -1,10 +1,10 @@
-"""Étape 18.7h : fermer son compte (règle 5.1.1(v) d'Apple, droit de la personne).
+"""Step 18.7h: closing one's account (Apple's rule 5.1.1(v), the person's right).
 
-Le médecin ferme son compte depuis l'application (mot de passe, plus un code de double authentification s'il l'a activée) :
-l'accès est coupé TOUT DE SUITE (connexion refusée, sessions fermées, page de rendez-vous éteinte, liens de PDF et espaces
-de ses patients fermés, plus de rappels) mais RIEN N'EST EFFACÉ : délai de grâce de 30 jours, pendant lequel MedScribe rouvre le
-compte à sa demande (`python -m app.fermeture --rouvrir`). L'effacement lui-même n'existe pas encore : il attend l'avis de l'avocat
-sur la conservation du dossier médical (risque de perte de données)."""
+The doctor closes their account from the application (password, plus a two-factor code if they turned it on): access is
+cut AT ONCE (login refused, sessions closed, booking page turned off, PDF links and their patients' spaces closed, no more
+reminders) but NOTHING IS ERASED: a grace period of 30 days, during which MedScribe reopens the account on request
+(`python -m app.fermeture --rouvrir`). Erasing itself does not exist yet: it waits for the lawyer's advice on medical
+record retention (risk of data loss)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -52,7 +52,7 @@ def test_closing_closes_the_door_at_once_and_says_until_when(client, auth):
     refus = connexion(client)
     assert refus.status_code == 403 and refus.json()["code"] == "serveur.compte_ferme"
     assert jusque.date().isoformat() in refus.json()["detail"]
-    assert client.get("/api/auth/me", headers=auth).status_code == 401  # la session en cours est fermée aussi
+    assert client.get("/api/auth/me", headers=auth).status_code == 401  # the current session is closed too
 
 
 def test_a_wrong_password_on_a_closed_account_says_nothing_about_it(client, auth):
@@ -92,7 +92,7 @@ def test_closing_shuts_what_the_doctor_had_opened_to_the_outside(client, auth, p
     with SessionLocal() as db:
         assert db.scalars(select(PageRendezVous)).one().active is False
         assert db.scalars(select(AccesPatient)).one().revoque_le is not None
-        assert db.scalars(select(LienDocument)).all() == []  # aucun lien n'existait : rien à fermer, rien d'inventé
+        assert db.scalars(select(LienDocument)).all() == []  # no link existed: nothing to close, nothing invented
     assert client.get("/api/public/patient/0123456789abcdef").json()["etat"] == "revoque"
 
 
@@ -135,7 +135,7 @@ def test_another_doctor_is_untouched(client, auth):
 def test_the_closed_account_can_be_reopened_within_the_grace_period_and_listed_after_it(client, auth):
     fermer(client, auth)
     with SessionLocal() as db:
-        assert fermeture.a_effacer(db) == []  # le délai de grâce n'est pas fini
+        assert fermeture.a_effacer(db) == []  # the grace period is not over
         d = db.scalars(select(Doctor)).one()
         d.fermeture_demandee_le = datetime.now(UTC) - timedelta(days=31)
         db.commit()
@@ -149,7 +149,7 @@ def test_the_closed_account_can_be_reopened_within_the_grace_period_and_listed_a
 
 
 def test_nothing_in_the_code_erases_a_closed_account():
-    """Tant que l'avocat n'a pas répondu (conservation du dossier médical), aucune tâche n'efface un compte fermé."""
+    """As long as the lawyer has not answered (medical record retention), no task erases a closed account."""
     import inspect
 
     source = inspect.getsource(fermeture)

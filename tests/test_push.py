@@ -1,8 +1,8 @@
-"""Notifications sur l'iPhone (site installé), Android et l'ordinateur du médecin (Web Push, étape 18.7g).
+"""Notifications on the doctor's iPhone (installed site), Android and computer (Web Push, step 18.7g).
 
-Chiffrement (RFC 8291) et signature VAPID (RFC 8292) écrits avec `cryptography` et PyJWT, vérifiés sur l'exemple
-officiel de la RFC. Une notification ne contient JAMAIS de donnée médicale ni de nom : « Nouveau rendez-vous pris en
-ligne », « Un compte-rendu est prêt à relire »... Le service de notification (Apple, Google...) ne voit rien d'autre.
+Encryption (RFC 8291) and VAPID signature (RFC 8292) written with `cryptography` and PyJWT, checked against the RFC's
+official example. A notification NEVER contains medical data or a name: "New appointment booked online", "A report is ready
+to review"... The notification service (Apple, Google...) sees nothing else.
 """
 
 import base64
@@ -49,7 +49,7 @@ def test_encryption_matches_the_official_example_of_rfc_8291():
 
 
 def dechiffrer(corps: bytes, recepteur: ec.EllipticCurvePrivateKey, auth: bytes) -> bytes:
-    """Ce que fait le navigateur du médecin (RFC 8291, à l'envers) : pour vérifier un message tiré au hasard."""
+    """What the doctor's browser does (RFC 8291, reversed): to check a random message."""
     sel, longueur = corps[:16], corps[20]
     emetteur = corps[21:21 + longueur]
     publique = recepteur.public_key().public_bytes(serialization.Encoding.X962,
@@ -91,7 +91,7 @@ def test_vapid_header_is_a_short_es256_token_for_the_push_service_origin():
     ("http://web.push.apple.com/abc", False),  # en clair
     ("https://web.push.apple.com.pirate.example/abc", False),
     ("https://notify.windows.com.pirate.example/abc", False),
-    ("https://localhost/abc", False),  # le serveur n'appelle jamais une adresse choisie par un tiers
+    ("https://localhost/abc", False),  # the server never calls an address chosen by a third party
     ("https://169.254.169.254/latest/meta-data", False),
     ("https://user@web.push.apple.com/abc", False),
     ("https://web.push.apple.com:8443/abc", False),
@@ -128,7 +128,7 @@ def test_without_keys_notifications_are_simply_off(client, auth, monkeypatch):
 
 def test_device_subscribes_once_and_unsubscribes(client, auth, cles):
     assert client.post("/api/push/abonnements", json=abonnement(), headers=auth).status_code == 204
-    assert client.post("/api/push/abonnements", json=abonnement(), headers=auth).status_code == 204  # le même
+    assert client.post("/api/push/abonnements", json=abonnement(), headers=auth).status_code == 204  # the same
     with SessionLocal() as db:
         a = db.query(AbonnementPush).one()
         assert a.endpoint == abonnement()["endpoint"]
@@ -186,7 +186,7 @@ def test_message_reaches_every_device_of_that_doctor_only_and_says_nothing_medic
 
 def test_a_device_that_was_removed_is_forgotten(client, auth, cles, monkeypatch):
     client.post("/api/push/abonnements", json=abonnement(), headers=auth)
-    monkeypatch.setattr(push, "_poster", lambda adresse, corps, entetes: 410)  # Gone : désabonné sur l'appareil
+    monkeypatch.setattr(push, "_poster", lambda adresse, corps, entetes: 410)  # Gone: unsubscribed on the device
     with SessionLocal() as db:
         moi = db.query(AbonnementPush).one().doctor_id
         assert push.envoyer(db, moi, "courriel") == 0
@@ -203,7 +203,7 @@ def test_a_push_service_failure_never_breaks_the_action(client, auth, cles, monk
     with SessionLocal() as db:
         moi = db.query(AbonnementPush).one().doctor_id
         assert push.envoyer(db, moi, "brouillon") == 0
-        assert db.query(AbonnementPush).count() == 1  # gardé : le service reviendra
+        assert db.query(AbonnementPush).count() == 1  # kept: the service will come back
 
 
 def test_every_subject_has_a_text_in_all_languages():
@@ -222,13 +222,13 @@ def test_settings_offer_notifications_and_explain_the_iphone_home_screen():
     debut = source.index("function panneauNotifications(")
     panneau = source[debut:source.index("\n}\n", debut)]
     assert "panneauNotifications()" in source[source.index("async function viewReglages("):debut]
-    assert 'api("/push/cle")' in panneau and "if (!cle) return;" in panneau  # serveur sans clé : panneau caché
+    assert 'api("/push/cle")' in panneau and "if (!cle) return;" in panneau  # server without a key: panel hidden
     assert 'iphone ? tr("notifs.iphone") : tr("notifs.impossible")' in panneau
     assert "pushManager.subscribe(" in panneau and "userVisibleOnly: true" in panneau
     sw = (STATIC / "sw.js").read_text(encoding="utf-8")
     assert 'addEventListener("push"' in sw and "showNotification(" in sw
-    assert "voulu.origin === self.location.origin" in sw  # une notification n'ouvre jamais un autre site
-    # Déconnexion voulue : l'appareil est désabonné (poste partagé) ; pas la déconnexion pour inactivité.
+    assert "voulu.origin === self.location.origin" in sw  # a notification never opens another site
+    # Deliberate logout: the device is unsubscribed (shared computer); not the logout for inactivity.
     voulue = source[source.index("async function deconnexionVoulue("):]
     assert voulue.index("await oublierNotifications();") < voulue.index("logout();")
     assert "oublierNotifications" not in source[source.index("function logout("):source.index("async function deconnexionVoulue(")]
@@ -242,5 +242,5 @@ def test_an_action_queues_its_notification_with_numbers_only(monkeypatch, cles):
     push.prevenir(7, "courriel")
     assert vus == [(7, list(push.SUJETS).index("courriel"))]
     monkeypatch.setattr(get_settings(), "vapid_cle_privee", None)
-    push.prevenir(7, "rdv")  # notifications coupées : rien en file d'attente
+    push.prevenir(7, "rdv")  # notifications turned off: nothing in the queue
     assert len(vus) == 1

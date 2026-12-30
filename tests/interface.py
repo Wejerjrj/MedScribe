@@ -1,6 +1,6 @@
-"""Sources de l'interface du médecin pour les tests (étape 18.5b) : les scripts de `app/static/js/`, dans l'ordre où
-`index.html` les charge. Mis bout à bout, ils forment le programme que le navigateur exécute (mêmes variables
-partagées) : un test qui cherche une fonction ou une clé de traduction la trouve quel que soit son fichier."""
+"""Sources of the doctor's interface for the tests (step 18.5b): the scripts of `app/static/js/`, in the order
+`index.html` loads them. Put end to end, they form the program the browser runs (same shared variables): a test that
+looks for a function or a translation key finds it whatever its file."""
 
 import re
 from functools import cache
@@ -10,7 +10,7 @@ STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 
 
 def scripts() -> list[Path]:
-    """Les scripts chargés par la page du médecin, dans l'ordre de chargement."""
+    """The scripts loaded by the doctor's page, in loading order."""
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     return [STATIC / src.removeprefix("/static/") for src in re.findall(r'<script src="([^"]+)"></script>', html)]
 

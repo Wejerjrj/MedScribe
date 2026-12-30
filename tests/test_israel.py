@@ -1,6 +1,6 @@
-"""Étape 12.9 : Israël, patients et médecin. Carte d'identité du patient (ת״ז, 9 chiffres dont un chiffre de contrôle
-vérifié), caisse maladie (קופת חולים : Clalit, Maccabi, Meuhedet, Leumit), numéro de licence du médecin (מ.ר.),
-seul identifiant du médecin depuis 13.5b (RPPS et n° Assurance Maladie français retirés)."""
+"""Step 12.9: Israel, patients and doctor. The patient's identity card (ת״ז, 9 digits including a checked check digit),
+health fund (קופת חולים: Clalit, Maccabi, Meuhedet, Leumit), the doctor's licence number (מ.ר.), the doctor's only
+identifier since 13.5b (French RPPS and health insurance numbers removed)."""
 
 
 import pytest
@@ -18,10 +18,10 @@ from tests.test_pays import PROFIL_IL, connecter, inscrire
 SOURCE = source_js()
 
 
-# ---------- Carte d'identité israélienne (ת״ז) ----------
+# ---------- Israeli identity card (ת״ז) ----------
 
 @pytest.mark.parametrize("numero, valide", [
-    ("123456782", True), ("000000018", True), ("18", True),  # zéros de tête omis, comme sur beaucoup de formulaires
+    ("123456782", True), ("000000018", True), ("18", True),  # leading zeros left out, as on many forms
     ("123456789", False), ("1234567821", False), ("12345678a", False), ("", False), ("000000000", False),
 ])
 def test_israeli_id_check_digit(numero, valide):
@@ -37,7 +37,7 @@ def test_patient_id_is_cleaned_padded_and_encrypted(client, auth):
     assert r.status_code == 201, r.text
     assert r.json()["numero_identite"] == "123456782"
     assert creer(client, auth, nom="Cohen", numero_identite="18").json()["numero_identite"] == "000000018"
-    with SessionLocal() as db:  # donnée d'identité : jamais en clair en base
+    with SessionLocal() as db:  # identity data: never in clear text in the database
         assert "123456782" not in str(db.execute(text("SELECT numero_identite FROM patients")).all())
 
 
@@ -67,7 +67,7 @@ def test_export_keeps_id_and_health_fund(client, auth):
     assert "123456782" in str(dossier) and "clalit" in str(dossier)
 
 
-# ---------- Licence du médecin (מ.ר.) ----------
+# ---------- The doctor's licence (מ.ר.) ----------
 
 @pytest.mark.parametrize("licence, accepte", [("12345", True), ("1-12345", True), ("123", False), ("abc12", False),
                                               ("12345678", False)])
@@ -95,8 +95,8 @@ def consultation_validee(client, auth, pid) -> int:
 
 
 def test_israeli_pdf_shows_the_licence_and_the_patient_id(client, fake_llm, monkeypatch):
-    """Cabinet israélien (ici en français pour lire le PDF) : licence, pas de RPPS ni de n° AM ; ת״ז et caisse du
-    patient sous son nom."""
+    """Israeli practice (here in French to read the PDF): licence, no RPPS or health insurance number; the patient's ת״ז
+    and health fund under their name."""
     assert inscrire(client, **PROFIL_IL, langue="fr", numero_licence="1-12345").status_code == 201
     auth = connecter(client)
     pid = creer(client, auth, nom="Dupont", prenom="Jean", numero_identite="123456782",  # nom du consentement de TEXTE
@@ -113,12 +113,12 @@ def test_a_patient_without_tz_gets_no_empty_tz_line(client, auth, fake_llm, monk
     pid = creer(client, auth, nom="Dupont", prenom="Jean").json()["id"]
     cid = consultation_validee(client, auth, pid)
     tout = textes_pdf(client, auth, f"/api/consultations/{cid}/pdf?kind=ordonnance", monkeypatch)
-    assert t("pdf.tz", "fr", numero="").strip() not in tout  # patient sans ת״ז : rien d'écrit
+    assert t("pdf.tz", "fr", numero="").strip() not in tout  # patient without a ת״ז: nothing written
 
 
 def test_rpps_and_am_number_are_no_longer_part_of_the_profile(client):
-    """Inscription / « Mon compte » : champs ignorés s'ils sont encore envoyés (ancien écran), jamais renvoyés par
-    l'API ; plus de colonne où les garder (13.5d)."""
+    """Sign-up / "My account": fields ignored if they are still sent (old screen), never returned by the API; no more
+    column to keep them in (13.5d)."""
     assert inscrire(client, **PROFIL_IL, numero_licence="12345", rpps="10101010101",
                     numero_am="751234567").status_code == 201
     me = client.get("/api/auth/me", headers=connecter(client)).json()
@@ -136,7 +136,7 @@ def test_jarvis_knows_the_licence_of_an_israeli_doctor(client):
 # ---------- Interface ----------
 
 def test_patient_form_always_shows_id_and_health_fund():
-    """13.5c : ת״ז et caisse maladie toujours affichées, plus de NIR, plus de choix selon le pays du cabinet."""
+    """13.5c: ת״ז and health fund always shown, no more NIR, no more choice depending on the practice's country."""
     form = SOURCE[SOURCE.index("function formulairePatient"):SOURCE.index("function viewNewPatient")]
     assert 'tr("dossier.tz")' in form and 'tr("dossier.caisse")' in form
     for caisse in ("clalit", "maccabi", "meuhedet", "leumit"):

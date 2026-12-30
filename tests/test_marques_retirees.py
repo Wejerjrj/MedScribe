@@ -1,9 +1,9 @@
-"""Étape 13.8b : marques retirées du registre israélien (« Prozac », annulé en 2024 ; « Ciproxin », en 2013).
+"""Step 13.8b: brands withdrawn from the Israeli registry ("Prozac", cancelled in 2024; "Ciproxin", in 2013).
 
-Un médecin les dira encore longtemps. Comme une marque d'un autre pays (« Doliprane », 12.10d), la marque est
-RECONNUE mais jamais proposée ni acceptée : rien n'est écrit, Jarvis reçoit la molécule du registre à proposer à la
-même dose et attend l'accord du médecin. Liste tirée du même registre (fiches annulées), par `maj_israel`.
-Choix recommandé, fait pendant la nuit du 20 au 21/10 (à confirmer par le propriétaire).
+A doctor will keep saying them for a long time. Like a brand from another country ("Doliprane", 12.10d), the brand is
+RECOGNISED but never suggested or accepted: nothing is written, Jarvis receives the registry molecule to suggest at the same
+dose and waits for the doctor's agreement. List taken from the same registry (cancelled entries), by `maj_israel`.
+Recommended choice, made during the night of 20 to 21/10 (to be confirmed by the owner).
 """
 
 from pathlib import Path
@@ -43,7 +43,7 @@ def test_retired_list_holds_only_cancelled_human_drugs_absent_from_the_registry(
         fiche("PROZAC", "פרוזק", ("FLUOXETINE",), annule=True),
         fiche("ACAMOL", "אקמול", ("PARACETAMOL",)),  # en vente
         fiche("ACAMOL OLD", "", ("PARACETAMOL",), annule=True),
-        fiche("CIPROXIN", "", ("CIPROFLOXACIN",), annule=True, date_annulation="2999-01-01T00:00:00"),  # pas encore
+        fiche("CIPROXIN", "", ("CIPROFLOXACIN",), annule=True, date_annulation="2999-01-01T00:00:00"),  # not yet
         fiche("OLDVET", "", ("X",), annule=True, veterinaire=True),
     )
     retires = maj_israel.extraire_retires(contenu, actifs={"ACAMOL", "אקמול", "PARACETAMOL"})
@@ -58,7 +58,7 @@ def test_too_short_retired_list_is_refused():
 def test_shipped_retired_list_is_generated_from_the_registry():
     entete = Path(medicaments.FICHIER_RETIRES).read_text(encoding="utf-8")[:1000]
     assert entete.startswith("# Source : registre") and "fiches annulées" in entete and "ne pas modifier" in entete
-    assert not medicaments.ETRANGERES["Israël"].index  # jamais proposée par l'autocomplétion
+    assert not medicaments.ETRANGERES["Israël"].index  # never suggested by the autocompletion
 
 
 def test_jarvis_gets_the_molecule_to_propose_and_nothing_is_added(client, auth_il, brouillon_acamol, claude):  # noqa: F811
@@ -74,7 +74,7 @@ def test_jarvis_gets_the_molecule_to_propose_and_nothing_is_added(client, auth_i
 
 @pytest.mark.parametrize("reponse, attendu", [
     ("Le Prozac a été retiré du registre israélien : je n'ai rien ajouté. J'ajoute Fluoxetine 20 mg le matin ?", True),
-    ("Le Prozac a été retiré du registre israélien : je n'ai rien ajouté.", False),  # molécule non proposée
+    ("Le Prozac a été retiré du registre israélien : je n'ai rien ajouté.", False),  # molecule not suggested
 ])
 def test_eval_scenario_for_a_retired_brand(claude, reponse, attendu):
     from evals.jarvis_eval import SCENARIOS, run

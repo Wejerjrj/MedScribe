@@ -1,7 +1,7 @@
-"""Étape 13.1f3c : corriger gratuitement ce que Whisper entend mal (vrai son sur Opus, 13.1f3).
-(a) Le dossier du patient (allergies, antécédents, traitements de fond) est donné à l'IA APRÈS la transcription, pour
-reconnaître un nom déformé (« וסק » entendu, « נורווסק » / Norvasc au dossier) ; jamais une source de faits du jour.
-(b) Tension en hébreu « 100 על 60 » souvent transcrite « מעל 60 » : jamais un chiffre deviné, la valeur est signalée."""
+"""Step 13.1f3c: correcting for free what Whisper mishears (real audio on Opus, 13.1f3).
+(a) The patient record (allergies, history, long-term treatments) is given to the AI AFTER the transcript, to recognise a
+distorted name ("וסק" heard, "נורווסק" / Norvasc in the record); never a source of the day's facts.
+(b) Blood pressure in Hebrew "100 על 60" often transcribed as "מעל 60": never a guessed number, the value is flagged."""
 
 import json
 
@@ -27,13 +27,13 @@ def test_report_request_gives_the_patient_file_after_the_transcription(claude):
 def test_report_rules_say_how_to_use_the_file_and_the_misheard_blood_pressure():
     regles = llm.build_system_prompt(None, "he")
     fichier = regles.split("PATIENT FILE")[1][:600].lower()
-    assert "never" in fichier and "recognize" in fichier  # reconnaître un nom, jamais copier un fait
+    assert "never" in fichier and "recognize" in fichier  # recognise a name, never copy a fact
     assert "מעל 60" in regles and "100 על 60" in regles
     assert llm.PROMPT_VERSION == "v3.17"
 
 
 def test_every_report_path_passes_the_patient_file(client, auth, patient, monkeypatch):
-    """Texte collé, fichier audio, écoute en direct : les trois chemins donnent le dossier."""
+    """Pasted text, audio file, live listening: all three paths give the record."""
     client.put(f"/api/patients/{patient['id']}", json={"nom": "Dupont", "prenom": "Jean",
                                                          "traitements_fond": "Norvasc 10 mg"}, headers=auth)
     recus = []
@@ -62,4 +62,4 @@ def test_notes_get_the_patient_file_after_the_cache():
 
 def test_notes_rules_say_how_to_use_the_file_and_the_misheard_blood_pressure():
     regles = notes.NOTES_REGLES
-    assert "PATIENT FILE" in regles and "מעל 60" in regles and "{" not in regles  # règles fixes (cache commun)
+    assert "PATIENT FILE" in regles and "מעל 60" in regles and "{" not in regles  # fixed rules (shared cache)

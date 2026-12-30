@@ -8,7 +8,7 @@ from app import llm
 from app.config import get_settings
 from tests.conftest import THINK, api_error, fake_extraction, text_reply
 
-# ---------- Vérification d'ancrage (citations et médicaments) ----------
+# ---------- Grounding check (quotes and drugs) ----------
 
 def test_grounded_extraction_has_no_warnings():
     assert llm.check_grounding(fake_extraction()) == []
@@ -49,7 +49,7 @@ def test_partial_word_does_not_match():
     assert any("Para" in x for x in llm.check_grounding(ex))
 
 
-# ---------- Analyse de la réponse ----------
+# ---------- Parsing the answer ----------
 
 def test_invalid_model_output_raises_llm_error():
     with pytest.raises(llm.LLMError):
@@ -75,7 +75,7 @@ def test_schema_sent_to_api_has_no_unsupported_constraints():
     assert llm.EXTRACTION_SCHEMA["additionalProperties"] is False
 
 
-# ---------- Appels à Claude (vrai SDK, faux serveur : aucun réseau, aucun coût) ----------
+# ---------- Calls to Claude (real SDK, fake server: no network, no cost) ----------
 
 PAYLOAD = {
     "compte_rendu": {"motif_consultation": "Toux", "symptomes": ["toux"],
@@ -98,7 +98,7 @@ def test_extraction_request_and_response(claude):
 
 
 def test_model_used_is_the_one_that_answered(claude):
-    """Si le repli a servi, c'est le modèle de repli qui doit être enregistré dans la consultation."""
+    """If the fallback was used, it is the fallback model that must be saved in the consultation."""
     claude.replies.append(text_reply(json.dumps(PAYLOAD), model="claude-opus-4-8"))
     assert llm.model_name(llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")) == "claude-opus-4-8"
 
@@ -184,8 +184,8 @@ def test_jarvis_search_then_answer_keeps_tools_declared(claude):
     out = llm.executer_commande_copilot("Mets du doliprane à Adon", db=FakeDB(), doctor_id=1)
     second = claude.last["body"]
     assert out == {"status": "chat", "reply": "Aucun patient Adon. Voulez-vous le créer ?", "action": None}
-    assert [t["name"] for t in second["tools"]] == [t["name"] for t in llm.JARVIS_TOOLS]  # outils toujours déclarés
-    assert second["messages"][1]["content"][0]["type"] == "thinking"  # bloc de réflexion renvoyé tel quel
+    assert [t["name"] for t in second["tools"]] == [t["name"] for t in llm.JARVIS_TOOLS]  # tools always declared
+    assert second["messages"][1]["content"][0]["type"] == "thinking"  # thinking block sent back as is
     assert second["messages"][2]["content"][0]["type"] == "tool_result"
 
 
@@ -210,8 +210,8 @@ def test_pharmaco_ras_means_no_alert(claude):
 
 
 def test_pharmaco_is_told_a_renewal_is_not_a_duplicate(claude):
-    """13.1f3d : patiente avec Concor au dossier, le médecin le renouvelle → Haiku alertait « duplication
-    thérapeutique ». La règle dit qu'un renouvellement ou la poursuite d'un traitement de fond n'est pas un danger."""
+    """13.1f3d: patient with Concor in her record, the doctor renews it → Haiku warned of "therapeutic duplication". The
+    rule says that renewing or continuing a long-term treatment is not a danger."""
     claude.replies.append(text_reply("RAS"))
     llm.pharmaco.audit_pharmacologique({"medicaments": [{"nom": "Concor", "posologie": "5 mg le matin, continuer"}]},
                               "Traitements de fond : Concor 5 mg le matin.")
@@ -231,13 +231,13 @@ def test_pharmaco_failure_never_blocks_the_consultation(claude):
 
 
 def test_extraction_reports_token_usage(claude):
-    """Les tokens consommés remontent jusqu'à l'évaluation : c'est ce qui permet de chiffrer le coût par consultation."""
+    """The tokens used go all the way up to the evaluation: that is what makes it possible to price each consultation."""
     claude.replies.append(text_reply(json.dumps(PAYLOAD)))
     assert llm.compte_rendu.extract_from_text("Bonjour, je tousse depuis hier.")._usage == {"input_tokens": 1, "output_tokens": 1}
 
 
 def test_unknown_but_spoken_drug_is_not_called_an_invention():
-    """Nom réellement prononcé mais absent de la base : « vérifiez le nom », jamais « invention »."""
+    """Name really said but not in the database: "check the name", never "made up"."""
     ex = fake_extraction("Prenez des pastilles pour la gorge si vous êtes gêné.")
     ex.ordonnance.medicaments[0].nom = "Pastilles pour la gorge"
     w = [x for x in llm.check_grounding(ex) if "Pastilles" in x]
@@ -255,7 +255,7 @@ def test_prompt_sends_unnamed_advice_to_recommendations():
     assert "recommandations_generales" in llm.build_system_prompt() and "pastilles" in llm.build_system_prompt()
 
 
-# ---------- Transcription Whisper (cœur de la fonction principale) : faux modèle, rien n'est téléchargé ----------
+# ---------- Whisper transcription (heart of the main feature): fake model, nothing is downloaded ----------
 
 class FakeWhisper:
     def __init__(self, morceaux=(), erreur=None):

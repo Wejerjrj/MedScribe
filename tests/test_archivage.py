@@ -1,4 +1,4 @@
-"""Conservation du dossier médical : ce qui a été validé est archivé (masqué, restaurable), jamais effacé."""
+"""Medical record retention: what was validated is archived (hidden, restorable), never erased."""
 
 from sqlalchemy import select
 
@@ -26,10 +26,10 @@ def actions(client, auth):
 def test_validated_consultation_is_archived_not_deleted(client, auth, patient, fake_llm):
     cid = consultation(client, auth, patient["id"])
     assert client.delete(f"/api/consultations/{cid}", headers=auth).json() == {"resultat": "archive"}
-    assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404  # masquée
+    assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404  # hidden
     assert client.get(f"/api/patients/{patient['id']}", headers=auth).json()["consultations"] == []
     with SessionLocal() as db:
-        assert db.get(Consultation, cid) is not None  # mais conservée
+        assert db.get(Consultation, cid) is not None  # but kept
     assert [c["id"] for c in archives(client, auth)["consultations"]] == [cid]
     assert ("archive", "consultation", cid) in actions(client, auth)
 
@@ -42,14 +42,14 @@ def test_archived_consultation_can_be_restored(client, auth, patient, fake_llm):
     assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 200
     assert archives(client, auth)["consultations"] == []
     assert ("restore", "consultation", cid) in actions(client, auth)
-    assert client.post(f"/api/consultations/{cid}/restore", headers=auth).status_code == 404  # déjà active
+    assert client.post(f"/api/consultations/{cid}/restore", headers=auth).status_code == 404  # already active
 
 
 def test_draft_is_really_deleted(client, auth, patient, fake_llm):
     cid = consultation(client, auth, patient["id"], valider=False)
     assert client.delete(f"/api/consultations/{cid}", headers=auth).json() == {"resultat": "supprime"}
     with SessionLocal() as db:
-        assert db.get(Consultation, cid) is None  # texte de l'IA non validé : rien à conserver
+        assert db.get(Consultation, cid) is None  # AI text not validated: nothing to keep
     assert archives(client, auth)["consultations"] == []
 
 
@@ -62,7 +62,7 @@ def test_patient_with_validated_record_is_archived(client, auth, patient, fake_l
     assert client.get("/api/patients", params={"q": "Dupont"}, headers=auth).json() == []
     assert client.get(f"/api/consultations/{cid}", headers=auth).status_code == 404  # son dossier aussi
     assert client.post(f"/api/patients/{pid}/consultations/text", json=TEXTE,
-                       headers=auth).status_code == 404  # plus de nouvelle consultation sur un patient archivé
+                       headers=auth).status_code == 404  # no more new consultation on an archived patient
     with SessionLocal() as db:
         assert db.get(Patient, pid) is not None and db.get(Consultation, cid) is not None
     assert [p["id"] for p in archives(client, auth)["patients"]] == [pid]
@@ -95,7 +95,7 @@ def test_archives_are_private_to_each_doctor(client, auth, patient, fake_llm):
 
 
 def test_portability_export_includes_archived_consultations(client, auth, patient, fake_llm):
-    """Export complet : il contient aussi les consultations archivées (elles restent les données du patient)."""
+    """Full export: it also contains the archived consultations (they remain the patient's data)."""
     cid = consultation(client, auth, patient["id"])
     client.delete(f"/api/consultations/{cid}", headers=auth)
     export = client.get(f"/api/patients/{patient['id']}/export", headers=auth).json()

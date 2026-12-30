@@ -1,6 +1,6 @@
-"""Montage de la vidéo de présentation (21.1) : voix off au lieu des sous-titres, musique sous la voix, zooms.
+"""Editing of the presentation video (21.1): voice-over instead of subtitles, music under the voice, zooms.
 
-Rien ici ne lance Chrome ni n'appelle la voix en ligne : seulement les calculs du montage.
+Nothing here starts Chrome or calls the online voice: only the editing computations.
 """
 
 import inspect
@@ -28,14 +28,14 @@ def test_every_line_is_spoken_once_and_every_spoken_line_is_written():
 
 
 def test_the_voice_reads_only_hebrew():
-    # Hila lit mal l'alphabet latin : « MedScribe », « JARVIS », « PDF » s'écrivent en hébreu.
+    # Hila reads the Latin alphabet badly: "MedScribe", "JARVIS", "PDF" are written in Hebrew.
     for cle, texte in video.NARRATION.items():
         assert re.search(r"[א-ת]", texte), cle
         assert not re.search(r"[A-Za-z]", texte), cle
 
 
 def test_the_video_stays_short():
-    # ~14 caractères hébreux par seconde de parole : la voix seule doit tenir sous 2 minutes.
+    # ~14 Hebrew characters per second of speech: the voice alone must stay under 2 minutes.
     assert sum(len(t) for t in video.NARRATION.values()) / 14 < 120
 
 
@@ -62,7 +62,7 @@ def test_a_changed_line_is_synthesized_again(tmp_path, monkeypatch):
     assert appels == ["שלום", "שלום לכם"]
 
 
-# ---------- Son : voix posée à son instant, musique qui s'efface sous elle ----------
+# ---------- Sound: voice placed at its moment, music that fades under it ----------
 
 def test_the_voice_lands_at_its_moment_and_the_music_steps_back_under_it():
     voix = np.full(TAUX, 0.5, dtype=np.float32)  # 1 s
@@ -93,7 +93,7 @@ def test_the_music_fades_in_and_out_and_is_not_silent():
 
 
 def test_lines_are_placed_on_the_video_clock():
-    # Chrome date chaque image ; Python date le début de chaque phrase : même horloge, à l'écart près.
+    # Chrome timestamps each frame; Python timestamps the start of each sentence: same clock, within the gap.
     assert video.placer([(105.0, "a"), (110.5, "b")], decalage=0.2, debut=100.0) == [(4.8, "a"), (10.3, "b")]
 
 
@@ -104,7 +104,7 @@ def test_without_zoom_the_whole_screen_is_shown():
 
 
 def test_a_zoom_frames_its_target_and_stays_inside_the_screen():
-    coin = (2.0, 6.0, (1500, 820, 100, 50), 2.0)  # cible dans le coin en bas à droite
+    coin = (2.0, 6.0, (1500, 820, 100, 50), 2.0)  # target in the bottom right corner
     assert video.cadrage(4.0, [coin]) == (800, 450, 1600, 900)
     centre = (2.0, 6.0, (700, 400, 200, 100), 2.0)
     assert video.cadrage(4.0, [centre]) == (400, 225, 1200, 675)

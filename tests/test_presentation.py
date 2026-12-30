@@ -1,6 +1,6 @@
-"""Étapes 12.3 et 12.15 : PDF de présentation et de vente (docs/presentation), en hébreu et en anglais (la version française a été retirée le 30/12/2026). Le
-propriétaire l'envoie à des médecins : il ne doit promettre que ce qui existe. Ce qui n'est pas encore fait ne peut
-apparaître que dans « En préparation ». Les trois langues disent la même chose, et aucune page ne déborde."""
+"""Steps 12.3 and 12.15: presentation and sales PDF (docs/presentation), in Hebrew and in English (the French version was
+removed on 30/12/2026). The owner sends it to doctors: it must only promise what exists. What is not done yet can only
+appear in the "coming soon" part. The languages say the same thing, and no page overflows."""
 
 import re
 import sys
@@ -18,7 +18,7 @@ STRUCTURE = {"section", "div", "h1", "h2", "h3", "p", "ul", "li", "img"}
 
 
 class _Sections(HTMLParser):
-    """Texte de chaque <section id="..."> et de la partie « En préparation » (id="bientot"), et ses balises."""
+    """Text of each <section id="..."> and of the "coming soon" part (id="bientot"), and its tags."""
 
     def __init__(self):
         super().__init__()
@@ -27,7 +27,7 @@ class _Sections(HTMLParser):
     def handle_starttag(self, tag, attrs):
         ident = dict(attrs).get("id")
         self.pile.append(ident if tag in ("section", "div") and ident else None)
-        if tag in STRUCTURE:  # le plan (pas la mise en valeur : <strong>, <bdi> varient d'une langue à l'autre)
+        if tag in STRUCTURE:  # the outline (not the emphasis: <strong>, <bdi> vary from one language to another)
             for i in filter(None, self.pile):
                 self.balises.setdefault(i, []).append(tag + (dict(attrs).get("src") or ""))
 
@@ -51,8 +51,8 @@ def _lire(langue: str) -> tuple[str, _Sections, str, str]:
 SOURCES = {langue: _lire(langue) for langue in LANGUES}
 HTML, _, TEXTE, BIENTOT = SOURCES["en"]
 
-# Remarque R5 : 1) écoute et transcription (temps et argent), 2) Jarvis de A à Z, 3) sécurité ; et un prix. Les mots
-# des boutons sont ceux de l'application dans cette langue (« Démarrer l'enregistrement », « Agenda »).
+# Remark R5: 1) listening and transcription (time and money), 2) Jarvis from A to Z, 3) security; and a price. The words of
+# the buttons are the application's in that language ("Start recording", "Calendar").
 PROMESSES = {
     "he": ("התחלת הקלטה", "שעה ו-40 דקות", "Jarvis", "יומן", "אימות דו-שלבי", "349 ₪", "חודש ניסיון חינם"),
     "en": ("Start recording", "1 h 40 min", "Jarvis", "Calendar", "Two-factor authentication", "349 ₪",
@@ -67,7 +67,7 @@ FAUX = {
 PAS_ENCORE = {"he": ("שליחת SMS בפועל",), "en": ("real sending of SMS",)}
 EVALS = {"he": ("24 מתוך 24 סיכומים", "60 מתוך 60"),
          "en": ("24 reports out of 24", "60 out of 60")}
-# Texte que pypdf relit dans chaque PDF (l'hébreu ressort à l'envers : seuls les mots latins y sont cherchés).
+# Text that pypdf reads back in each PDF (Hebrew comes out reversed: only the Latin words are searched for).
 DANS_LE_PDF = {
     "he": ("MedScribe", "349", "Jarvis", "Zikaron", "SMS"),
     "en": ("Your consultations write themselves", "349", "Coming soon", "Medical confidentiality first"),
@@ -89,7 +89,7 @@ def test_no_false_or_unproven_claim(langue):
 
 @pytest.mark.parametrize("langue", LANGUES)
 def test_what_does_not_exist_yet_is_only_announced_as_coming(langue):
-    """Ce qui n'est pas encore fait n'est cité que dans « En préparation » (à déplacer quand l'étape est faite)."""
+    """What is not done yet is only mentioned in "coming soon" (to be moved once the step is done)."""
     _, _, texte, bientot = SOURCES[langue]
     for pas_encore in PAS_ENCORE[langue]:
         assert pas_encore.lower() in bientot.lower()
@@ -97,7 +97,7 @@ def test_what_does_not_exist_yet_is_only_announced_as_coming(langue):
 
 
 def test_the_new_design_is_no_longer_announced_as_coming():
-    """12.12b-c : le design Indigo et la couleur au choix sont faits (vu en 12.13 : encore « En préparation »)."""
+    """12.12b-c: the Indigo design and the colour of choice are done (seen in 12.13: still "coming soon")."""
     for langue in LANGUES:
         assert "design" not in SOURCES[langue][3].lower() and "עיצוב" not in SOURCES[langue][3]
 
@@ -109,7 +109,7 @@ def test_measured_figures_match_the_last_evaluations(langue):
 
 
 def test_done_steps_are_presented_as_available():
-    """Étapes faites (12.5 à 12.14) : présentées comme disponibles, plus dans « En préparation »."""
+    """Steps done (12.5 to 12.14): presented as available, no longer in "coming soon"."""
     assert "every version is kept" in TEXTE and "medical summary as PDF" in TEXTE
     assert "Your signature" in TEXTE
     assert "reminder times are those of the practice" in TEXTE and "Israeli mobile phones" in TEXTE  # 12.8
@@ -125,9 +125,9 @@ def test_done_steps_are_presented_as_available():
 
 
 def test_what_is_ready_but_not_open_is_announced_as_coming_and_the_rest_is_described_as_available():
-    """12.15e (29/10) : ce qui est écrit et testé mais pas encore ouvert (messagerie et rendez-vous en ligne : fournisseurs ;
-    espace patient : avocat ; application iPhone) est « En préparation » ; l'écoute d'une heure, les notes en direct, l'examen
-    clinique, la double authentification obligatoire, le journal scellé et les sauvegardes sont décrits comme disponibles."""
+    """12.15e (29/10): what is written and tested but not yet open (messages and online appointments: providers; patient
+    space: lawyer; iPhone application) is "coming soon"; the one-hour listening, the live notes, the clinical
+    examination, the mandatory two-factor authentication, the sealed log and the backups are described as available."""
     for fait in ("up to an hour", "live notes", "(weight, height)", "Two-factor authentication</strong> is mandatory",
                  "sealed, so a line changed afterwards shows", "Encrypted backups", "Your data belongs to you"):
         assert fait in HTML, fait
@@ -140,8 +140,8 @@ def test_what_is_ready_but_not_open_is_announced_as_coming_and_the_rest_is_descr
 
 @pytest.mark.parametrize("langue", ("he",))
 def test_the_hebrew_says_the_same_thing_as_the_english(langue):
-    """Même plan, mêmes listes, mêmes captures (dans leur langue) : une promesse ajoutée en français et oubliée dans
-    une traduction (ou l'inverse) fait échouer ce test."""
+    """Same outline, same lists, same screenshots (in their language): a promise added in one language and forgotten in a
+    translation (or the other way round) makes this test fail."""
     _, en, _, _ = SOURCES["en"]
     html, autre, texte, bientot = SOURCES[langue]
     for ident in IDS + ("bientot",):
@@ -154,9 +154,9 @@ def test_the_hebrew_says_the_same_thing_as_the_english(langue):
 
 @pytest.mark.parametrize("langue", LANGUES)
 def test_jarvis_illustration_tells_the_israeli_demo_record(langue):
-    """Étape 13.3 : les captures sont prises dans le cabinet israélien (le seul) ; la réponse de Jarvis montrée sur la
-    capture dit ce qu'il y a VRAIMENT dans le dossier de démo : nom, allergie, traitements, valeurs du dernier bilan
-    telles qu'écrites par le laboratoire."""
+    """Step 13.3: the screenshots are taken in the Israeli practice (the only one); the Jarvis answer shown on the
+    screenshot says what is REALLY in the demo record: name, allergy, treatments, values of the last blood test as
+    written by the laboratory."""
     from app import demo_cabinet_il as israel
     from tools.presentation import JARVIS, PATIENTE
 
@@ -186,8 +186,8 @@ def test_pdf_is_built_and_up_to_date_with_its_source(langue):
         assert (DOSSIER / image).exists(), image
 
 
-# --- Étape 12.15 : aucune page ne déborde (vu en 12.10d : une ligne de plus poussait la capture sur le pied de page,
-# sans qu'aucun test ne le voie). Mesure faite par le vrai moteur d'impression (Chrome ou Edge déjà installés).
+# --- Step 12.15: no page overflows (seen in 12.10d: one more line pushed the screenshot onto the footer, without any test
+# seeing it). Measured by the real print engine (Chrome or Edge, already installed).
 
 @pytest.fixture(scope="module")
 def document():
@@ -225,7 +225,7 @@ def test_no_page_overflows(document, langue):
 
 
 def test_a_page_whose_content_runs_under_the_footer_is_refused(document):
-    """Le cas de 12.10d : quelques lignes de plus en page 2 et la capture passe sous le pied de page."""
+    """The case of 12.10d: a few more lines on page 2 and the screenshot goes under the footer."""
     from tools.presentation import debordements
 
     _ouvrir(document, "en")

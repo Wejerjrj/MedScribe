@@ -1,10 +1,10 @@
-"""Étape 11.12 : rappel automatique par SMS 24 h avant le rendez-vous (demande D5 du propriétaire).
+"""Step 11.12: automatic text message reminder 24 h before the appointment (owner's request D5).
 
-Toutes les heures (Celery beat), `rappels.envoyer_rappels` envoie un rappel pour chaque rendez-vous qui commence dans
-les prochaines 24 heures (pas dans les 2 prochaines : trop tard pour être utile), une seule fois par horaire : un
-rendez-vous déplacé reçoit un nouveau rappel, un rendez-vous annulé aucun. Message chaleureux et professionnel, dans la
-langue du patient, signé du médecin, à l'heure du CABINET, sans aucune information médicale (jamais le motif). Seuls les
-patients qui ont accepté les SMS le reçoivent (contrôles de `sms.envoyer_sms`)."""
+Every hour (Celery beat), `rappels.envoyer_rappels` sends a reminder for each appointment that starts in the next 24 hours
+(not in the next 2: too late to be useful), only once per time slot: a moved appointment gets a new reminder, a cancelled
+one none. Warm and professional message, in the patient's language, signed by the doctor, in the PRACTICE's time, with no
+medical information at all (never the reason). Only the patients who accepted text messages get it (checks of
+`sms.envoyer_sms`)."""
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,7 +18,7 @@ from app.models import Doctor, Message, RendezVous
 from tests.conftest import make_doctor
 from tests.interface import source_js
 
-MAINTENANT = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)  # jeudi 15 octobre 2026, 11 h à Tel-Aviv
+MAINTENANT = datetime(2026, 10, 15, 8, 0, tzinfo=UTC)  # Thursday 15 October 2026, 11 am in Tel Aviv
 
 
 def creer_patient(client, auth, **champs) -> dict:
@@ -48,7 +48,7 @@ def messages() -> list[Message]:
 
 @pytest.fixture(autouse=True)
 def heure_figee(monkeypatch):
-    """Les rendez-vous de 2026 doivent être « à venir » pour l'agenda (qui refuse un rendez-vous passé)."""
+    """The 2026 appointments must be "upcoming" for the calendar (which refuses a past appointment)."""
     from app.routers import agenda
 
     monkeypatch.setattr(agenda, "maintenant", lambda fuseau: MAINTENANT.astimezone(fuseau))
@@ -58,9 +58,9 @@ def heure_figee(monkeypatch):
 
 @pytest.mark.parametrize("dans, rappele", [
     (timedelta(hours=23, minutes=30), True),  # demain matin : le rappel part
-    (timedelta(hours=5), True),  # rendez-vous pris pour plus tard dans la journée : rappelé aussi
-    (timedelta(hours=1, minutes=30), False),  # trop proche : un rappel ne servirait plus à rien
-    (timedelta(hours=24, minutes=30), False),  # pas encore : ce sera au passage de l'heure suivante
+    (timedelta(hours=5), True),  # appointment booked for later in the day: reminded too
+    (timedelta(hours=1, minutes=30), False),  # too close: a reminder would be of no use any more
+    (timedelta(hours=24, minutes=30), False),  # not yet: it will be at the next hour's run
 ])
 def test_window_of_the_reminder(client, auth, dans, rappele):
     p = creer_patient(client, auth)
@@ -81,12 +81,12 @@ def test_hourly_runs_send_each_reminder_once(client, auth):
 
 def test_moved_appointment_gets_a_new_reminder_with_the_new_time(client, auth):
     p = creer_patient(client, auth)
-    rid = creer_rdv(client, auth, datetime(2026, 10, 16, 7, 30, tzinfo=UTC), p["id"])  # demain 10 h 30 à Tel-Aviv
+    rid = creer_rdv(client, auth, datetime(2026, 10, 16, 7, 30, tzinfo=UTC), p["id"])  # tomorrow 10:30 am in Tel Aviv
     lancer()
     r = client.put(f"/api/rdv/{rid}", headers=auth, json={"debut": "2026-10-16T12:00:00+00:00", "duree_minutes": 20,
                                                            "motif": None, "patient_id": p["id"]})
     assert r.status_code == 200, r.text
-    assert lancer(MAINTENANT + timedelta(hours=1))["envoyes"] == 0  # 15 h vendredi : pas encore dans les 24 h
+    assert lancer(MAINTENANT + timedelta(hours=1))["envoyes"] == 0  # 3 pm Friday: not yet within the 24 h
     assert lancer(MAINTENANT + timedelta(hours=4, minutes=5))["envoyes"] == 1
     premier, second = messages()
     assert "10:30" in premier.texte and "15:00" in second.texte
@@ -105,7 +105,7 @@ def test_people_without_record_or_agreement_are_skipped(client, auth):
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=20), sans_accord["id"])
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=21), fixe["id"])
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=22), nom_libre="M. Leroy (nouveau patient)")
-    assert lancer() == {"envoyes": 0, "par_courriel": 0, "ignores": 2}  # la personne sans dossier n'est même pas candidate
+    assert lancer() == {"envoyes": 0, "par_courriel": 0, "ignores": 2}  # the person without a record is not even a candidate
     assert messages() == []
 
 
@@ -124,7 +124,7 @@ def test_archived_patient_gets_no_reminder(client, auth, fake_llm):
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=20), p["id"])
     c = client.post(f"/api/patients/{p['id']}/consultations/text", json=TEXTE, headers=auth).json()
     client.post(f"/api/consultations/{c['id']}/validate", headers=auth)
-    client.delete(f"/api/patients/{p['id']}", headers=auth)  # archivé
+    client.delete(f"/api/patients/{p['id']}", headers=auth)  # archived
     assert lancer()["envoyes"] == 0
 
 
@@ -143,7 +143,7 @@ def test_sending_limit_reached_is_retried_next_hour(client, auth, monkeypatch):
     p = creer_patient(client, auth)
     creer_rdv(client, auth, MAINTENANT + timedelta(hours=20), p["id"])
     monkeypatch.setattr(get_settings(), "sms_max_par_jour", 0 + 1)
-    with SessionLocal() as db:  # la limite est déjà atteinte par un autre message
+    with SessionLocal() as db:  # the limit is already reached by another message
         from app import sms
         from app.models import Patient
 
@@ -180,12 +180,12 @@ def texte_du_rappel(client, auth, debut=datetime(2026, 10, 16, 7, 30, tzinfo=UTC
 def test_french_text_is_warm_professional_and_complete(client, auth):
     texte = texte_du_rappel(client, auth)
     assert texte.startswith("Bonjour Jean,")
-    assert "demain, vendredi 16 octobre à 10:30" in texte  # heure du cabinet (Israël), pas l'heure UTC
+    assert "demain, vendredi 16 octobre à 10:30" in texte  # practice time (Israel), not UTC time
     assert "Dr Test Docteur" in texte and "12 rue Rothschild, 6688101 Tel-Aviv" in texte and "+972 3-609-1234" in texte
-    assert "prise de sang" not in texte.lower()  # jamais le motif : aucune donnée médicale par SMS
+    assert "prise de sang" not in texte.lower()  # never the reason: no medical data by text message
     from app import sms
 
-    assert sms.segments(texte) <= 2  # coût maîtrisé : 2 SMS au plus en français
+    assert sms.segments(texte) <= 2  # cost under control: 2 text messages at most in French
 
 
 def test_same_day_appointment_says_today(client, auth):
@@ -201,7 +201,7 @@ def test_text_is_in_the_patient_language(client, auth):
 
 @pytest.mark.parametrize("langue, entoure", [("he", True), ("ar", True), ("fr", False), ("ru", False)])
 def test_phone_number_keeps_its_plus_sign_in_right_to_left_languages(client, auth, langue, entoure):
-    """« 972+ 3-609-1234 » sur le téléphone d'un patient en hébreu : il rappellerait mal. Marques de gauche à droite."""
+    """"972+ 3-609-1234" on the phone of a patient in Hebrew: they would call back the wrong number. Left-to-right marks."""
     lrm = chr(0x200E)
     texte = texte_du_rappel(client, auth, langue_messages=langue)
     assert (f"{lrm}+972 3-609-1234{lrm}" in texte) is entoure and "+972 3-609-1234" in texte
@@ -214,7 +214,7 @@ def test_without_patient_language_the_doctor_language_is_used(client, auth):
 
 def test_time_is_the_cabinet_time_zone(client, auth):
     client.put("/api/auth/reglages", json={"fuseau": "Europe/Paris"}, headers=auth)
-    assert "09:30" in texte_du_rappel(client, auth)  # 7 h 30 UTC = 9 h 30 à Paris (10 h 30 à Jérusalem)
+    assert "09:30" in texte_du_rappel(client, auth)  # 7:30 UTC = 9:30 in Paris (10:30 in Jerusalem)
 
 
 def test_missing_cabinet_details_are_left_out_not_written_as_none(client, auth):
@@ -234,11 +234,11 @@ def test_every_language_stays_within_the_sms_limit(client, auth, langue):
     assert "{" not in texte and sms.segments(texte) <= 4
 
 
-# ---------- Réglages et planification ----------
+# ---------- Settings and scheduling ----------
 
 def test_settings_have_reminders_and_time_zone(client, auth):
     me = client.get("/api/auth/me", headers=auth).json()
-    assert me["rappels_actifs"] is True and me["fuseau"] == "Asia/Jerusalem"  # activés par défaut (choix du propriétaire)
+    assert me["rappels_actifs"] is True and me["fuseau"] == "Asia/Jerusalem"  # on by default (owner's choice)
     assert client.put("/api/auth/reglages", json={"fuseau": "Mars/Olympus"}, headers=auth).status_code == 422
     assert client.put("/api/auth/reglages", json={"fuseau": "Europe/Paris"}, headers=auth).json()["fuseau"] == \
         "Europe/Paris"
@@ -264,8 +264,8 @@ def test_reminder_task_runs(client, auth):
 
 
 def test_reminders_live_in_the_background_only(client, auth):
-    """Étape 12.2 (remarque du propriétaire) : « tout se passe en arrière-plan, le site ne doit rien voir ». Plus de
-    panneau dans les Réglages ; les rappels ne sont plus montrés au médecin, mais restent gardés (preuve, export légal)."""
+    """Step 12.2 (owner's remark): "everything happens in the background, the site must see nothing". No more panel in
+    Settings; the reminders are no longer shown to the doctor, but are still kept (proof, legal export)."""
     source = source_js()
     assert "panneauRappels" not in source and "r-rappels" not in source and "rappel_rdv" not in source
     p = creer_patient(client, auth)

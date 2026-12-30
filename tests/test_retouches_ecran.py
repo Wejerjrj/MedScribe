@@ -1,10 +1,10 @@
-"""Étape 20.1 : retouches d'écran demandées par le propriétaire le 28/10/2026 (captures à l'appui).
+"""Step 20.1: screen touch-ups asked for by the owner on 28/10/2026 (with screenshots).
 
-1. « Mon compte » : plus de phrase sous « Mon profil professionnel ».     2. Fiche : « תעודת זהות », sans « מספר ».
-3. Onglet « Manuel » : plus de grand vide sous le bouton (messages vides sans hauteur).
-4. Messagerie : plus de bandeau « mode simulation ».      5. Le volet de lecture n'existe que pour un message ouvert.
-6. Réglages : plus de sous-titre.    7. La couleur s'enregistre seule (comme le thème), sans bloc d'aperçu ni boutons.
-8. Réglages : plus de petite phrase d'aide sous les titres des blocs."""
+1. "My account": no more sentence under "My professional profile".     2. File: "תעודת זהות", without "מספר".
+3. "Manual" tab: no more big empty space under the button (empty messages without height).
+4. Messages: no more "simulation mode" banner.      5. The reading pane only exists for an open message.
+6. Settings: no more subtitle.    7. The colour saves itself (like the theme), without a preview block or buttons.
+8. Settings: no more small help sentence under the block titles."""
 
 import json
 import re

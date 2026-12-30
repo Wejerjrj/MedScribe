@@ -1,5 +1,5 @@
-"""Étape 14.4b : un audio chiffré resté dans AUDIO_TMP_DIR (worker arrêté en pleine analyse) est effacé au bout de 24 h.
-Rien d'autre que les fichiers `.audio` n'est touché ; un fichier récent (analyse en cours) reste."""
+"""Step 14.4b: an encrypted audio left in AUDIO_TMP_DIR (worker stopped in the middle of an analysis) is erased after 24 h.
+Nothing but the `.audio` files is touched; a recent file (analysis in progress) stays."""
 
 import os
 import time

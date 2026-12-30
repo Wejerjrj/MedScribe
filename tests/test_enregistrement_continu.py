@@ -1,13 +1,13 @@
-"""Étape 17.5 : l'enregistrement continue dans tout le site (demande du propriétaire, 27/10 : « l'enregistrement en
-continu jusqu'à ce que le docteur l'arrête »).
+"""Step 17.5: the recording continues across the whole site (owner's request, 27/10: "continuous recording until the doctor
+stops it").
 
-Avant : ouvrir une autre page (agenda, autre patient, Jarvis…) coupait l'écoute en direct (13.1c2 : rien n'était
-perdu, mais il fallait « Reprendre »). Maintenant le MÊME enregistreur reste vivant hors de la fiche ; une barre visible
-sur toutes les pages dit qu'on enregistre (patient, durée, alerte éventuelle) avec « Revenir à la fiche » et
-« Terminer » ; la fiche rouverte rebranche cet enregistreur au lieu d'en créer un autre. Seuls « Terminer », la
-déconnexion, la fermeture de l'onglet ou une coupure du micro l'arrêtent. Un deuxième enregistrement en même temps est
-refusé. Le navigateur ne se teste pas ici sans micro : le comportement réel est vérifié par l'aperçu (faux micro de
-Chrome, `tools.apercu_ui` : écrans « enregistrement_ailleurs » et « enregistrement_retour »)."""
+Before: opening another page (calendar, another patient, Jarvis…) cut the live listening (13.1c2: nothing was lost, but
+"Resume" was needed). Now the SAME recorder stays alive outside the file; a bar visible on every page says that recording
+is on (patient, duration, possible warning) with "Back to the file" and "Finish"; the reopened file plugs this recorder
+back in instead of creating another. Only "Finish", logout, closing the tab or a microphone cut stop it. A second
+recording at the same time is refused. The browser is not tested here without a microphone: the real behaviour is checked
+by the preview (Chrome's fake microphone, `tools.apercu_ui`: screens "enregistrement_ailleurs" and
+"enregistrement_retour")."""
 
 import json
 from pathlib import Path
@@ -25,7 +25,7 @@ def corps(signature: str) -> str:
 
 def test_leaving_the_patient_page_keeps_a_live_recording():
     fiche = corps("async function viewPatient(")
-    # La fiche quittée : l'enregistreur n'est remis à zéro que s'il n'enregistre pas en direct.
+    # The file that was left: the recorder is reset only if it is not recording live.
     assert "main.releaseMic = () => { if (!panes.rec.actif()) panes.rec.reset(); };" in fiche
     rec = corps("function recorderPane(")
     assert "root.actif = " in rec and "root.etat = " in rec and "root.rebrancher = " in rec
@@ -35,14 +35,14 @@ def test_the_live_recorder_is_reused_when_coming_back():
     fiche = corps("async function viewPatient(")
     assert "enregistrementGlobal && enregistrementGlobal.patientId === id" in fiche
     assert "rebrancher(" in fiche
-    # Le bandeau « interrompue — Reprendre » n'est pas proposé pour la consultation qui s'enregistre en ce moment.
+    # The "interrupted — Resume" banner is not offered for the consultation being recorded right now.
     assert "bandeauxDirect(p, panes.rec, finDirect, enCours && enCours.pane.cid())" in fiche
     assert "if (s.id === enDirect) continue;" in corps("async function bandeauxDirect(")
 
 
 def test_callbacks_follow_the_current_page():
-    """Le panneau rebranché sur une nouvelle fiche appelle le consentement, le message et la fin de CETTE fiche (pas
-    ceux de la fiche quittée, détachés de la page)."""
+    """The panel plugged back into a new file calls the consent, the message and the end of THIS file (not those of the
+    file that was left, detached from the page)."""
     rec = corps("function recorderPane(")
     assert "liens.consentOk()" in rec and "liens.avantEnregistrement()" in rec and "liens.onAudio(" in rec
     assert "consentOk()" not in rec.replace("liens.consentOk()", "")
@@ -58,8 +58,8 @@ def test_a_bar_shows_the_recording_on_every_page():
 
 def test_only_one_recording_at_a_time():
     rec = corps("function recorderPane(")
-    # Bloqué seulement si l'autre est vraiment en cours (ou coupé) : pendant la rédaction du précédent, le médecin
-    # peut déjà commencer le patient suivant.
+    # Blocked only if the other one is really in progress (or cut): while the previous one is being written, the doctor can
+    # already start the next patient.
     assert rec.count("enregistrementGlobal.pane !== root") == 2 and rec.count("enregistrementGlobal.pane.etat().enCours") == 2
     assert 'tr("enreg.deja_ailleurs"' in rec
 

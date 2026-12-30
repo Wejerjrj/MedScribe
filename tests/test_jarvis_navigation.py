@@ -1,8 +1,8 @@
-"""Étape 10.5 : Jarvis change la page affichée (« ouvre le dossier de Dupont », « montre sa dernière consultation »,
-« ouvre l'agenda au 21 octobre »).
+"""Step 10.5: Jarvis changes the page shown ("open Dupont's record", "show their last consultation", "open the calendar on 21
+October").
 
-L'adresse de la page est construite par le SERVEUR à partir d'identifiants vérifiés (patient du médecin, non archivé,
-consultation de ce patient) : Jarvis ne fournit jamais lui-même une adresse.
+The page's address is built by the SERVER from checked ids (the doctor's patient, not archived, a consultation of that
+patient): Jarvis never gives an address itself.
 """
 
 import pytest
@@ -39,13 +39,13 @@ def test_tool_is_offered(client, auth, claude):
     claude.replies.append(tour_texte("Bonjour"))
     chat(client, auth, "Bonjour")
     outil = next(o for o in claude.last["body"]["tools"] if o["name"] == "ouvrir_page")
-    assert set(outil["input_schema"]["required"]) == set(PARAMS)  # non strict : revérifié par le serveur
+    assert set(outil["input_schema"]["required"]) == set(PARAMS)  # not strict: checked again by the server
 
 
 def test_open_patient_record(client, auth, patient, claude):
     r = ouvrir(client, auth, claude, cible="dossier", patient_id=patient["id"])
     assert adresse(r) == f"#/p/{patient['id']}"
-    assert "patient_id" not in r["actions"][-1]["payload"]  # pas de double navigation côté chat
+    assert "patient_id" not in r["actions"][-1]["payload"]  # no double navigation on the chat side
 
 
 def test_open_latest_consultation(client, auth, patient, fake_llm, claude):
@@ -99,5 +99,5 @@ def test_other_doctors_patient_is_refused(client, patient, claude):
 def test_archived_patient_is_refused(client, auth, patient, fake_llm, claude):
     cid = consultation(client, auth, patient["id"])
     client.post(f"/api/consultations/{cid}/validate", headers=auth)
-    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # consultation validée : archivé
+    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # validated consultation: archived
     assert refus(client, auth, claude, cible="dossier", patient_id=patient["id"])["is_error"]

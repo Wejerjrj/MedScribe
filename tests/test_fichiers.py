@@ -1,8 +1,8 @@
-"""Étape 11.3 : fichiers du dossier patient (PDF de consentement en 11.4, documents médicaux reçus en 11.10).
+"""Step 11.3: files of the patient record (consent PDF in 11.4, received medical documents in 11.10).
 
-Contenu et nom chiffrés en base, accès réservé au médecin du patient (même 404 qu'un fichier inexistant), invisible
-quand le patient est archivé, effacé avec le patient, inclus dans l'export complet du dossier, chaque lecture journalisée sans
-contenu. Seuls de vrais PDF entiers sont acceptés, avec une taille maximale."""
+Content and name encrypted in the database, access reserved for the patient's doctor (same 404 as a non-existent file),
+invisible when the patient is archived, erased with the patient, included in the record's full export, each read logged
+without content. Only real, whole PDFs are accepted, with a maximum size."""
 
 import base64
 from io import BytesIO
@@ -40,17 +40,17 @@ def journal(action: str) -> list[AuditLog]:
         return db.query(AuditLog).filter(AuditLog.action == action).all()
 
 
-# ---------- Contrôle du fichier ----------
+# ---------- File check ----------
 
 def test_a_real_pdf_is_accepted():
-    fichiers.verifier_pdf(un_pdf())  # ne lève rien
+    fichiers.verifier_pdf(un_pdf())  # raises nothing
 
 
 @pytest.mark.parametrize("contenu, message", [
     (b"", "vide"),
     (b"\x89PNG\r\n\x1a\n" + b"\0" * 100, "pas un PDF"),
     (b"<html><body>Bilan</body></html>", "pas un PDF"),
-    (b"%PDF-1.4\n1 0 obj\n<< >>\nendobj\n", "incomplet"),  # envoi coupé : pas de fin de fichier
+    (b"%PDF-1.4\n1 0 obj\n<< >>\nendobj\n", "incomplet"),  # upload cut: no end of file
 ])
 def test_anything_else_is_refused(contenu, message):
     with pytest.raises(fichiers.FichierInvalide, match=message):
@@ -157,11 +157,11 @@ def test_full_export_contains_the_files(client, auth, patient):
 
 
 def test_listing_does_not_load_file_contents(client, auth, patient):
-    """Un dossier peut contenir des dizaines de PDF de plusieurs Mo : la liste ne les déchiffre pas."""
+    """A record can contain dozens of PDFs of several MB: the list does not decrypt them."""
     ajouter(patient["id"])
     with SessionLocal() as db:
         f = db.query(Fichier).one()
-        assert "contenu" not in f.__dict__  # colonne différée : chargée seulement si on la lit
+        assert "contenu" not in f.__dict__  # deferred column: loaded only if it is read
 
 
 def test_audit_never_contains_the_name_or_content(client, auth, patient):

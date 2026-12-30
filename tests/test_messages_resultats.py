@@ -1,9 +1,9 @@
-"""Étape 11.13 : message au patient après des résultats (demande D4 du propriétaire).
+"""Step 11.13: message to the patient after results (owner's request D4).
 
-Le MÉDECIN dit si les résultats sont « bons » ou « à revoir » (jamais Jarvis) et donne son conseil. Le texte vient de
-modèles fixes du serveur, avec les mots du propriétaire : « vos résultats de X sont bons » + le conseil ; « nous avons
-bien reçu vos résultats de X, le docteur aimerait … » (sans inquiéter). Aucune valeur, aucun diagnostic. Aperçu
-modifiable, envoi seulement au clic du médecin (par `sms.envoyer_sms` : accord, portable, limite, historique)."""
+The DOCTOR says whether the results are "good" or "to be reviewed" (never Jarvis) and gives their advice. The text comes
+from fixed server templates, with the owner's words: "your X results are good" + the advice; "we have received your X
+results, the doctor would like …" (without worrying the patient). No value, no diagnosis. Editable preview, sending only
+when the doctor clicks (through `sms.envoyer_sms`: consent, mobile, limit, history)."""
 
 
 import pytest
@@ -37,7 +37,7 @@ def nb_messages() -> int:
         return db.query(Message).count()
 
 
-# ---------- Les deux modèles ----------
+# ---------- The two templates ----------
 
 def test_good_results_message(client, auth):
     p = creer(client, auth)
@@ -46,7 +46,7 @@ def test_good_results_message(client, auth):
     assert r.json()["texte"] == ("Bonjour Jean, vos résultats de prise de sang sont bons. On se revoit dans six mois. "
                                  "Bien cordialement, Dr Test Docteur.")
     assert r.json()["envoi_possible"] is True and r.json()["segments"] == 1
-    assert nb_messages() == 0  # un aperçu n'envoie rien
+    assert nb_messages() == 0  # a preview sends nothing
 
 
 def test_results_to_review_message_does_not_alarm(client, auth):
@@ -93,7 +93,7 @@ def test_preview_says_when_sending_is_impossible(client, auth):
     assert r["envoi_possible"] is False and "accepté" in r["raison"]
 
 
-# ---------- Envoi (au clic du médecin) ----------
+# ---------- Sending (when the doctor clicks) ----------
 
 def envoyer(client, auth, pid, texte="Bonjour Jean, vos résultats sont bons.", **autres):
     return client.post(f"/api/patients/{pid}/messages/resultats", headers=auth, json={"texte": texte, **autres})
@@ -152,7 +152,7 @@ def test_jarvis_prepares_but_never_sends(client, auth, claude):
     payload = res["payload"]
     assert payload["patient_id"] == p["id"] and payload["patient"] == "Jean DUPONT"
     assert payload["texte"].startswith("Bonjour Jean, vos résultats de prise de sang sont bons. On se revoit")
-    assert nb_messages() == 0  # le médecin relit, puis clique sur « Envoyer »
+    assert nb_messages() == 0  # the doctor reviews, then clicks "Send"
 
 
 def test_jarvis_must_write_in_the_patient_language(client, auth, claude):

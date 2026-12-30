@@ -1,8 +1,8 @@
-"""Étape 19.2 (amélioration n° 2 de l'essai complet 18.3) : « Mes médicaments fréquents ».
+"""Step 19.2 (improvement no. 2 from the full trial 18.3): "My frequent drugs".
 
-Les médicaments que CE médecin prescrit le plus (au moins deux fois, dans ses consultations validées), proposés en
-premier dans l'ordonnance avec la posologie qu'il écrit le plus souvent. Appris de ses ordonnances seulement : rien
-d'inventé, rien d'un autre médecin, jamais un brouillon ni un médicament sorti du registre depuis."""
+The drugs THIS doctor prescribes most (at least twice, in their validated consultations), suggested first in the
+prescription with the dosage they write most often. Learned from their prescriptions only: nothing made up, nothing from
+another doctor, never a draft or a drug that has left the registry since."""
 
 from tests.conftest import TEXTE, make_doctor
 from tests.interface import source_js
@@ -25,18 +25,18 @@ def test_the_most_prescribed_come_first_with_the_usual_dosage(client, auth, pati
     for _ in range(3):
         prescrire(client, auth, patient, ("Acamol 500 mg", "3 fois par jour"), ("Augmentin 875 mg", "2 fois par jour"))
     prescrire(client, auth, patient, ("acamol 500 mg ", "si douleur"), ("Augmentin 875 mg", "2 fois par jour"))
-    prescrire(client, auth, patient, ("Nurofen 400 mg", "matin et soir"))  # une seule fois : pas « fréquent »
+    prescrire(client, auth, patient, ("Nurofen 400 mg", "matin et soir"))  # only once: not "frequent"
     r = client.get(URL, headers=auth)
     assert r.status_code == 200, r.text
     assert r.json()["medicaments"] == [
-        {"nom": "Acamol 500 mg", "posologie": "3 fois par jour", "fois": 4},  # majuscules et espaces : le même
+        {"nom": "Acamol 500 mg", "posologie": "3 fois par jour", "fois": 4},  # capitals and spaces: the same
         {"nom": "Augmentin 875 mg", "posologie": "2 fois par jour", "fois": 4},
     ]
 
 
 def test_drafts_other_doctors_and_withdrawn_drugs_are_never_proposed(client, auth, patient, fake_llm):
     for _ in range(2):
-        prescrire(client, auth, patient, ("Prozac 20 mg", "1 le matin"))  # retiré du registre israélien (13.8b)
+        prescrire(client, auth, patient, ("Prozac 20 mg", "1 le matin"))  # withdrawn from the Israeli registry (13.8b)
         prescrire(client, auth, patient, ("Ventolin", "2 bouffées si besoin"), valider=False)  # brouillons
     autre = make_doctor(client, "autre@example.com")
     p = client.post("/api/patients", json={"nom": "Dupont", "prenom": "Jean"}, headers=autre).json()

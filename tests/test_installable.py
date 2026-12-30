@@ -1,6 +1,6 @@
-"""Site installable sur iPhone, Android et ordinateur (étape 18.7a) : « Ajouter à l'écran d'accueil » ouvre MedScribe
-comme une application (plein écran, sa propre icône), sans App Store. Le service worker ne garde JAMAIS de donnée :
-il ne sert qu'à montrer une page « hors ligne » quand le réseau manque."""
+"""Site installable on iPhone, Android and computer (step 18.7a): "Add to Home Screen" opens MedScribe like an application
+(full screen, its own icon), without an App Store. The service worker NEVER keeps data: it only serves to show an
+"offline" page when the network is missing."""
 
 import io
 import re
@@ -34,15 +34,15 @@ def test_page_tells_iphone_how_to_install_it():
     assert '<meta name="apple-mobile-web-app-title" content="MedScribe">' in html
     assert '<meta name="mobile-web-app-capable" content="yes">' in html
     assert '<meta name="apple-mobile-web-app-capable" content="yes">' in html  # iOS avant 17
-    # Barre d'état normale : le haut de l'application n'est jamais caché sous l'heure et la batterie.
+    # Normal status bar: the top of the application is never hidden under the time and the battery.
     assert '<meta name="apple-mobile-web-app-status-bar-style" content="default">' in html
-    assert "viewport-fit=cover" in html and 'href="data:,"' not in html  # une vraie petite icône d'onglet
+    assert "viewport-fit=cover" in html and 'href="data:,"' not in html  # a real small tab icon
     assert Image.open(STATIC / "icones" / "icone-180.png").size == (180, 180)
 
 
 def test_iphone_never_zooms_into_a_field_and_buttons_avoid_the_notch_and_home_bar():
-    """Safari d'iPhone agrandit la page quand on touche un champ écrit en moins de 16 px ; avec `viewport-fit=cover`,
-    les boutons flottants et la barre d'actions s'écartent de la barre d'accueil, le contenu de l'encoche."""
+    """iPhone Safari zooms the page when a field written smaller than 16 px is tapped; with `viewport-fit=cover`, the
+    floating buttons and the action bar move away from the home bar, the content from the notch."""
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     bloc = css[css.index("@media (pointer: coarse)"):]
     assert "font-size: 16px !important" in bloc[:bloc.index("}\n}")]
@@ -55,17 +55,17 @@ def test_iphone_never_zooms_into_a_field_and_buttons_avoid_the_notch_and_home_ba
 def test_service_worker_keeps_no_medical_data(client):
     r = client.get("/sw.js")
     assert r.status_code == 200 and "javascript" in r.headers["content-type"]
-    assert r.headers["cache-control"] == "no-cache"  # une nouvelle version est vue au prochain chargement
+    assert r.headers["cache-control"] == "no-cache"  # a new version is seen at the next load
     assert "default-src 'self'" in r.headers["content-security-policy"]
     sw = r.text
     esprima.parseScript(re.sub(r"catch\s*\{", "catch (_e) {", sw))
-    # Seules les pages (navigation) passent par lui ; l'API, l'audio, les PDF : jamais (aucun respondWith pour eux).
+    # Only the pages (navigation) go through it; the API, the audio, the PDFs: never (no respondWith for them).
     assert 'requete.mode !== "navigate"' in sw
-    # Rien n'est jamais rangé dans le cache sauf la page hors ligne, préparée à l'installation.
+    # Nothing is ever stored in the cache except the offline page, prepared at installation.
     assert ".put(" not in sw and "/api" not in sw
     assert re.findall(r'"(/static/[^"]+)"', sw) == ["/static/hors-ligne.html", "/static/hors-ligne.css",
                                                      "/static/icones/icone-192.png"]
-    # Une nouvelle version efface les anciens caches.
+    # A new version erases the old caches.
     assert "caches.delete" in sw and "skipWaiting" in sw and "clients.claim" in sw
 
 
@@ -85,10 +85,10 @@ def test_page_registers_the_service_worker_without_ever_blocking():
 
 
 def test_site_files_are_always_revalidated_so_offline_shows_the_offline_page(client):
-    """Vu le 28/10 (essai iPhone) : sans consigne de cache, le navigateur gardait la page d'accueil et la ressortait hors
-    ligne (page de connexion qui échoue) au lieu de la page « hors ligne » ; après une mise à jour, il pouvait mêler
-    anciens et nouveaux scripts. `no-cache` : toujours revérifié (réponse 304 légère), jamais servi sans le serveur.
-    L'API garde `no-store` (rien de médical en cache), /api/couleurs son cache d'un jour."""
+    """Seen on 28/10 (iPhone trial): without a cache instruction, the browser kept the home page and served it again
+    offline (login page that fails) instead of the "offline" page; after an update, it could mix old and new scripts.
+    `no-cache`: always checked again (light 304 answer), never served without the server. The API keeps `no-store`
+    (nothing medical in cache), /api/couleurs its one-day cache."""
     for adresse in ("/", "/static/style.css", "/static/js/noyau.js", "/static/icones/icone-180.png",
                     "/manifest.webmanifest", "/sw.js"):
         assert client.get(adresse).headers.get("cache-control") == "no-cache", adresse
@@ -97,11 +97,11 @@ def test_site_files_are_always_revalidated_so_offline_shows_the_offline_page(cli
 
 
 def test_on_a_phone_the_action_bar_takes_two_columns_and_jarvis_fits_in_its_empty_cell():
-    """Vu sur iPhone le 28/10 : la barre collante de la consultation empilait ses boutons un par ligne (220 px, un quart
-    de l'écran) et le rond de Jarvis mordait sur un bouton ; son réglage « téléphone » oubliait aussi la barre
-    d'accueil de l'iPhone. Deux colonnes ; rond plus petit dans la case vide (nombre impair de boutons)."""
+    """Seen on iPhone on 28/10: the consultation's sticky bar stacked its buttons one per row (220 px, a quarter of the
+    screen) and Jarvis's circle overlapped a button; its "phone" setting also forgot the iPhone's home bar. Two
+    columns; smaller circle in the empty cell (odd number of buttons)."""
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     assert ".barre-actions .row { display: grid; grid-template-columns: 1fr 1fr;" in css
     assert ".barre-actions:has(.row > :nth-child(even):last-child) { padding-inline-end: 84px; }" in css
     assert "body:has(.barre-actions) .jarvis-fab" in css
-    assert ".jarvis-fab { bottom: 16px;" not in css  # le réglage téléphone garde la marge de la barre d'accueil
+    assert ".jarvis-fab { bottom: 16px;" not in css  # the phone setting keeps the margin of the home bar

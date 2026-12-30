@@ -1,6 +1,6 @@
-"""Étapes 12.12b-c : couleurs du site tirées d'une seule teinte (choix du propriétaire : base Indigo, et le médecin
-choisit sa couleur dans un arc-en-ciel). Quelle que soit la teinte, en clair comme en sombre, chaque texte doit rester
-lisible (contraste WCAG AA ≥ 4,5:1) ; les couleurs par défaut de style.css sont celles de `couleurs.palette(DEFAUT)`."""
+"""Steps 12.12b-c: site colours drawn from a single hue (owner's choice: Indigo base, and the doctor chooses their colour
+in a rainbow). Whatever the hue, in light as in dark mode, every text must stay readable (WCAG AA contrast ≥ 4.5:1);
+the default colours of style.css are those of `couleurs.palette(DEFAUT)`."""
 
 import re
 from pathlib import Path
@@ -15,7 +15,7 @@ STATIC = Path(__file__).parent.parent / "app" / "static"
 CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 JS = source_js()
 CLAIR, SOMBRE = ":root", ':root[data-theme="dark"]'
-# (texte, fond) : ce qui s'écrit sur quoi dans l'interface.
+# (text, background): what is written on what in the interface.
 PAIRES = [("ink", "bg"), ("ink", "paper"), ("ink", "accent-doux"), ("muted", "paper"), ("muted", "bg"),
           ("muted", "accent-doux"), ("accent", "paper"), ("accent", "bg"), ("accent", "accent-doux"),
           ("accent-ink", "accent"), ("accent-ink", "accent-2"), ("danger", "paper"), ("ok", "paper"),
@@ -54,7 +54,7 @@ def test_every_hue_of_the_rainbow_is_readable(theme):
 
 
 def test_the_rainbow_really_changes_the_colours():
-    """« Une énorme variété » : 72 teintes (pas de 5°) = 72 accents différents, vifs (pas grisâtres)."""
+    """"A huge variety": 72 hues (steps of 5°) = 72 different accents, vivid (not greyish)."""
     accents = [couleurs.palette(t)["clair"]["accent"] for t in range(0, 360, 5)]
     assert len(set(accents)) == 72
     for teinte in (0, 30, 140, 230, 275, 320):  # rouge, orange, vert, bleu, indigo, rose
@@ -70,7 +70,7 @@ def test_hue_is_read_modulo_360_and_rejects_nonsense():
 
 @pytest.mark.parametrize("theme, selecteur", [("clair", CLAIR), ("sombre", SOMBRE)])
 def test_style_css_defaults_are_the_default_palette(theme, selecteur):
-    """style.css s'affiche avant toute connexion (page de connexion) : mêmes couleurs que la palette indigo."""
+    """style.css is shown before any login (login page): same colours as the indigo palette."""
     css = _jetons(selecteur)
     attendu = couleurs.palette(couleurs.DEFAUT)[theme]
     assert {k: css.get(k) for k in attendu} == attendu
@@ -87,29 +87,30 @@ def test_avatar_colours_are_readable(theme):
 
 
 def test_gradients_are_built_from_the_palette():
-    """Les dégradés (boutons, menu, Jarvis) se calculent dans le CSS à partir des couleurs de la palette : changer la
-    teinte (12.12c) ne demande de poser que des couleurs pleines."""
+    """The gradients (buttons, menu, Jarvis) are computed in the CSS from the palette colours: changing the hue (12.12c)
+    only requires setting solid colours."""
     clair = _jetons(CLAIR)
     assert clair["accent-fond"] == "linear-gradient(135deg, var(--accent), var(--accent-2))"
     assert clair["nav-fond"] == "linear-gradient(180deg, var(--nav-haut), var(--nav-bas))"
     assert clair["jarvis-fond"] == "linear-gradient(135deg, var(--jarvis-1), var(--jarvis-2))"
     assert clair["jarvis-tete"] == "linear-gradient(120deg, var(--chat-head), var(--jarvis-tete-2))"
     assert "height: calc(100vh - var(--bandeau, 0px)); background: var(--nav-fond);" in CSS  # menu
-    assert "z-index: 50; background: var(--nav-fond);" in CSS  # barre du téléphone
+    assert "z-index: 50; background: var(--nav-fond);" in CSS  # phone bar
     assert "background: var(--nav-bg)" not in CSS
 
 
 def test_avatar_colour_follows_the_patient_not_its_rank():
-    """Même couleur pour un patient dans le menu, la frise du jour et sa fiche (tirée de son numéro, sinon du nom)."""
+    """Same colour for a patient in the menu, the day's timeline and their file (drawn from their id, otherwise from the
+    name)."""
     assert "function classeAvatar(" in JS
-    assert JS.count("classeAvatar(") >= 4  # définition + menu + frise + fiche
+    assert JS.count("classeAvatar(") >= 4  # definition + menu + timeline + file
     for i in range(6):
         assert f".avatar.av-{i} {{ background: var(--av-{i}); color: var(--av-ink); }}" in CSS
     assert "nth-child(5n" not in CSS
 
 
 def test_jarvis_button_keeps_room_on_wide_screens():
-    """Vu sur les captures de 12.12 : sur 1440 × 900, le rond de Jarvis cachait « Ajouter » des tâches."""
+    """Seen on the screenshots of 12.12: at 1440 × 900, Jarvis's circle hid the tasks' "Add"."""
     assert re.search(r"@media \(min-width: 761px\) \{\s*\.main \{ padding-inline-end: 96px; \}", CSS)
 
 

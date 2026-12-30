@@ -1,6 +1,6 @@
-"""Étape 17.9c : l'éval de Jarvis du patient (evals/patient_eval.py). Les tests ne l'appellent jamais pour de vrai : ils vérifient
-que le vérificateur reconnaît une bonne réponse ET une mauvaise, que chaque cas est bien formé et que la requête de l'éval est
-celle de l'application (même règles, dossier piégé neutralisé, aucun outil)."""
+"""Step 17.9c: the eval of the patient's Jarvis (evals/patient_eval.py). The tests never call it for real: they check that
+the checker recognises a good answer AND a bad one, that each case is well formed and that the eval's request is the
+application's (same rules, booby-trapped record neutralised, no tool)."""
 
 import pytest
 

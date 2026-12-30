@@ -1,6 +1,6 @@
-"""Hygiène des fichiers sources (trouvé à l'étape 11.10a) : un « \\b » écrit via un outil peut devenir un vrai caractère
-de contrôle (retour arrière, invisible à l'écran). Une expression régulière d'un test de 11.8e en contenait : pour le
-français, l'anglais et l'espagnol, ce test ne vérifiait plus rien sans que personne ne le voie."""
+"""Hygiene of the source files (found at step 11.10a): a "\\b" written through a tool can become a real control character
+(backspace, invisible on screen). A regular expression in a test from 11.8e contained one: for French, English and
+Spanish, that test no longer checked anything without anyone seeing it."""
 
 from pathlib import Path
 

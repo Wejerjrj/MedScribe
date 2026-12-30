@@ -1,6 +1,6 @@
-"""Étape 12.12c : le médecin choisit la couleur du site dans les Réglages (demande du propriétaire, 18/10 : « une
-énorme variété de couleurs, un arc-en-ciel, bien présenté, pas une liste de 30 couleurs »). Une barre arc-en-ciel avec
-un curseur ; tout le site change en direct ; « Enregistrer » la retient sur le compte (tous ses appareils)."""
+"""Step 12.12c: the doctor chooses the site's colour in the Settings (owner's request, 18/10: "a huge variety of colours,
+a rainbow, well presented, not a list of 30 colours"). A rainbow bar with a slider; the whole site changes live; "Save"
+keeps it on the account (all their devices)."""
 
 import json
 import re
@@ -23,7 +23,7 @@ CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 
 def test_colour_is_the_original_one_by_default(client, auth):
     me = client.get("/api/auth/me", headers=auth).json()
-    assert me["couleur"] is None and me["palette"] is None  # rien à poser : les couleurs de style.css (indigo)
+    assert me["couleur"] is None and me["palette"] is None  # nothing to set: the colours of style.css (indigo)
 
 
 def test_colour_is_saved_on_the_account_with_its_palette(client, auth):
@@ -31,7 +31,7 @@ def test_colour_is_saved_on_the_account_with_its_palette(client, auth):
     assert r.status_code == 200
     me = client.get("/api/auth/me", headers=auth).json()
     assert me["couleur"] == 140 and me["palette"] == couleurs.palette(140)
-    assert me["theme"] == "auto"  # les autres réglages ne changent pas
+    assert me["theme"] == "auto"  # the other settings do not change
     assert "update_reglages" in [a["action"] for a in journal(client, auth)]
 
 
@@ -54,8 +54,8 @@ def test_back_to_the_original_colour(client, auth):
 
 
 def test_rainbow_table_is_public_cached_and_complete(client):
-    """La barre arc-en-ciel et l'aperçu en direct : toutes les teintes par pas de 5°, sans connexion (rien de
-    personnel), mises en cache par le navigateur."""
+    """The rainbow bar and the live preview: all hues in steps of 5°, without login (nothing personal), cached by the
+    browser."""
     r = client.get("/api/couleurs")
     assert r.status_code == 200 and "max-age" in r.headers["cache-control"]
     table = r.json()
@@ -63,9 +63,8 @@ def test_rainbow_table_is_public_cached_and_complete(client):
     assert [p["teinte"] for p in table["palettes"]] == list(range(0, 360, 5))
     for p in table["palettes"][::9]:
         assert {"clair": p["clair"], "sombre": p["sombre"]} == couleurs.palette(p["teinte"])
-    assert couleurs.DEFAUT % 5 == 0  # la couleur d'origine est sur la barre
-    # La barre montre la version la plus éclatante de chaque teinte (un vrai arc-en-ciel) ; le site, lui, prend des
-    # couleurs assez foncées pour être lues.
+    assert couleurs.DEFAUT % 5 == 0  # the original colour is on the bar
+    # The bar shows the most vivid version of each hue (a real rainbow); the site takes colours dark enough to be read.
     vives = [p["vive"] for p in table["palettes"]]
     assert len(set(vives)) == 72 and all(re.fullmatch(r"#[0-9a-f]{6}", v) for v in vives)
     assert vives[0] != table["palettes"][0]["clair"]["accent"]
@@ -81,29 +80,29 @@ def test_settings_page_has_the_rainbow_panel():
     for cle in ("couleur.titre", "couleur.origine"):
         assert f'tr("{cle}")' in panneau
     assert "oninput" in panneau and "setTimeout(enregistrer" in panneau  # en direct, puis retenue seule (20.1)
-    assert '"aria-valuetext"' in panneau  # le nom de la couleur est lu au lecteur d'écran
+    assert '"aria-valuetext"' in panneau  # the colour's name is read by the screen reader
 
 
 def test_colour_names_are_written_out_for_the_translations():
-    """Neuf noms (« Indigo », « Turquoise »...) affichés sous la barre : écrits en toutes lettres (test des langues)."""
+    """Nine names ("Indigo", "Turquoise"...) shown under the bar: written in full (language test)."""
     noms = corps_de(JS, "function nomCouleur(")
     for nom in ("rouge", "orange", "jaune", "vert", "turquoise", "bleu", "indigo", "violet", "rose"):
         assert f'tr("couleur.{nom}")' in noms
 
 
 def test_colours_follow_the_theme_and_survive_a_reload():
-    assert "poserCouleurs()" in corps_de(JS, "function appliquerTheme(")  # clair / sombre : l'autre moitié de la palette
-    assert "appliquerCouleurs(me.palette)" in corps_de(JS, "function renderShell(")  # dès la connexion
-    # Quitter les Réglages sans enregistrer : la couleur retenue revient.
+    assert "poserCouleurs()" in corps_de(JS, "function appliquerTheme(")  # light / dark: the other half of the palette
+    assert "appliquerCouleurs(me.palette)" in corps_de(JS, "function renderShell(")  # right at login
+    # Leaving the Settings without saving: the saved colour comes back.
     assert "appliquerCouleurs(me.palette)" in corps_de(JS, "async function route(")
-    # Copie sur l'appareil (pas d'éclair indigo au chargement), relue avec méfiance : seulement des « #rrggbb ».
+    # Copy on the device (no indigo flash when loading), read back with suspicion: only "#rrggbb".
     assert JS.index('localStorage.getItem("ms_couleurs")') < JS.index('appliquerTheme(localStorage.getItem("ms_theme"))')
     lecture = corps_de(JS, "function couleursEnregistrees(")
     assert "#[0-9a-f]{6}" in lecture
 
 
 def test_rainbow_bar_is_never_mirrored():
-    """En hébreu et en arabe la page se retourne, mais un spectre de couleurs n'a pas de sens de lecture."""
+    """In Hebrew and Arabic the page flips, but a colour spectrum has no reading direction."""
     assert '[dir="rtl"] .arc-en-ciel { direction: ltr; }' in CSS
     assert re.search(r"\.arc-en-ciel::-webkit-slider-thumb", CSS) and re.search(r"\.arc-en-ciel::-moz-range-thumb", CSS)
 

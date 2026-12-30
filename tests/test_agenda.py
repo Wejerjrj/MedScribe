@@ -1,9 +1,8 @@
-"""Étape 9.1 : le moteur des rendez-vous (serveur).
+"""Step 9.1: the appointment engine (server).
 
-Le médecin saisit lui-même ses rendez-vous (patient du cabinet, ou personne sans dossier : « nouveau patient »).
-L'accueil montre les rendez-vous restants de la journée, sinon ceux du prochain jour qui en a.
-Heures en heure d'Israël (13.5b ; Paris avant) ; une heure sans fuseau envoyée par le navigateur est une heure
-d'Israël.
+The doctor enters their appointments themselves (patient of the practice, or person without a record: "new patient"). The
+home screen shows the appointments left in the day, otherwise those of the next day that has some.
+Times in Israel time (13.5b; Paris before); a time without a time zone sent by the browser is an Israel time.
 """
 
 import sqlite3
@@ -33,14 +32,14 @@ def periode(client, auth, debut="2026-10-01", fin="2026-10-31"):
 
 @pytest.fixture
 def maintenant(monkeypatch):
-    """Fixe « maintenant » (heure d'Israël) pour la règle des prochains rendez-vous."""
+    """Freezes "now" (Israel time) for the next-appointments rule."""
     def regler(texte):
         instant = datetime.fromisoformat(texte).replace(tzinfo=FUSEAU)
         monkeypatch.setattr(agenda, "maintenant", lambda fuseau: instant.astimezone(fuseau))
     return regler
 
 
-# ---------- Créer, lire, modifier, annuler ----------
+# ---------- Create, read, change, cancel ----------
 
 def test_appointment_with_a_patient(client, auth, patient):
     r = rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"])
@@ -94,7 +93,8 @@ def test_period_is_bounded(client, auth):
 
 
 def test_period_is_in_paris_days(client, auth, patient):
-    """Un rendez-vous à 0 h 30 le 21 (heure de Paris) appartient au 21, pas au 20 (même s'il est 22 h 30 UTC le 20)."""
+    """An appointment at 0:30 on the 21st (Paris time) belongs to the 21st, not the 20th (even if it is 22:30 UTC on the
+    20th)."""
     rdv(client, auth, "2026-10-21T00:30", patient_id=patient["id"])
     assert periode(client, auth, "2026-10-20", "2026-10-20").json() == []
     assert len(periode(client, auth, "2026-10-21", "2026-10-21").json()) == 1
@@ -158,13 +158,13 @@ def test_archived_patient_appointments_are_hidden(client, auth, patient, fake_ll
     rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"])
     cid = client.post(f"/api/patients/{patient['id']}/consultations/text", json=TEXTE, headers=auth).json()["id"]
     client.post(f"/api/consultations/{cid}/validate", headers=auth)
-    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # consultation validée : archivé
+    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # validated consultation: archived
     assert periode(client, auth).json() == []
 
 
 def test_deleted_patient_appointments_are_deleted(client, auth, patient):
     rdv(client, auth, "2026-10-20T09:00", patient_id=patient["id"])
-    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # sans consultation validée : supprimé
+    client.delete(f"/api/patients/{patient['id']}", headers=auth)  # without a validated consultation: removed
     assert periode(client, auth).json() == []
     from app.database import engine
 
@@ -219,30 +219,30 @@ def test_patient_export_includes_appointments(client, auth, patient):
 
 
 
-# ---------- Fuseau horaire du médecin (son navigateur) ----------
-# Le PC de développement est à l'heure d'Israël : l'agenda doit suivre le fuseau de l'appareil du médecin, sinon
-# « en cours » / « dans 25 min » / « demain » seraient faux d'une heure. Sans précision : heure d'Israël (13.5b).
+# ---------- The doctor's time zone (their browser) ----------
+# The development PC is on Israel time: the calendar must follow the time zone of the doctor's device, otherwise "in
+# progress" / "in 25 min" / "tomorrow" would be an hour off. Without it: Israel time (13.5b).
 
 def test_times_are_shown_in_the_doctors_time_zone(client, auth, patient):
-    rdv(client, auth, "2026-10-20T07:00:00Z", patient_id=patient["id"])  # 9 h à Paris, 10 h à Jérusalem
+    rdv(client, auth, "2026-10-20T07:00:00Z", patient_id=patient["id"])  # 9:00 in Paris, 10:00 in Jerusalem
     r = client.get("/api/rdv", params={"debut": "2026-10-20", "fin": "2026-10-20", "fuseau": "Asia/Jerusalem"},
                    headers=auth).json()
     assert r[0]["debut"] == "2026-10-20T10:00:00+03:00"
 
 
 def test_days_follow_the_doctors_time_zone(client, auth, patient):
-    rdv(client, auth, "2026-10-20T21:30:00Z", patient_id=patient["id"])  # 21 octobre à 0 h 30 à Jérusalem
+    rdv(client, auth, "2026-10-20T21:30:00Z", patient_id=patient["id"])  # 21 October at 0:30 in Jerusalem
     jour = {"debut": "2026-10-21", "fin": "2026-10-21"}
-    assert len(client.get("/api/rdv", params=jour, headers=auth).json()) == 1  # sans fuseau : heure d'Israël
-    # à Paris, c'est encore le 20 (23 h 30)
+    assert len(client.get("/api/rdv", params=jour, headers=auth).json()) == 1  # without a time zone: Israel time
+    # in Paris, it is still the 20th (23:30)
     assert client.get("/api/rdv", params={**jour, "fuseau": "Europe/Paris"}, headers=auth).json() == []
 
 
 def test_next_appointments_in_the_doctors_time_zone(client, auth, maintenant):
-    rdv(client, auth, "2026-10-20T21:30:00Z", nom_libre="Tard")  # 23 h 30 à Paris, 0 h 30 le 21 à Jérusalem
-    maintenant("2026-10-21T00:00")  # minuit à Jérusalem = 23 h à Paris : on y est encore le 20
+    rdv(client, auth, "2026-10-20T21:30:00Z", nom_libre="Tard")  # 23:30 in Paris, 0:30 on the 21st in Jerusalem
+    maintenant("2026-10-21T00:00")  # midnight in Jerusalem = 23:00 in Paris: it is still the 20th there
     paris = client.get("/api/rdv/prochains", params={"fuseau": "Europe/Paris"}, headers=auth).json()
-    jerusalem = client.get("/api/rdv/prochains", headers=auth).json()  # sans fuseau : heure d'Israël
+    jerusalem = client.get("/api/rdv/prochains", headers=auth).json()  # without a time zone: Israel time
     assert paris["libelle"] == "Aujourd'hui" and paris["jour"] == "2026-10-20"
     assert jerusalem["libelle"] == "Aujourd'hui" and jerusalem["jour"] == "2026-10-21"
     assert jerusalem["rendez_vous"][0]["debut"] == "2026-10-21T00:30:00+03:00"
@@ -291,7 +291,7 @@ def test_patient_upcoming_appointments_are_private(client, auth, patient):
 
 
 def test_new_patient_appointment_can_be_attached_to_their_record(client, auth, patient, maintenant):
-    """« M. Leroy (nouveau patient) » : une fois son dossier créé, le rendez-vous lui est rattaché."""
+    """"Mr Leroy (new patient)": once his record is created, the appointment is attached to it."""
     cree = rdv(client, auth, "2026-10-20T09:00", nom_libre="M. Leroy (nouveau patient)", motif="Première consultation").json()
     leroy = client.post("/api/patients", json={"nom": "Leroy", "prenom": "Marc"}, headers=auth).json()
     r = client.put(f"/api/rdv/{cree['id']}", headers=auth, json={"debut": cree["debut"], "duree_minutes": 20,

@@ -1,5 +1,5 @@
-"""Outils communs aux tests de l'espace patient (17.9) : l'espace allumé, ce qui part par SMS et par e-mail retenu, un
-patient invité, un patient connecté. Les fixtures s'importent dans chaque fichier de test."""
+"""Shared tools for the patient space tests (17.9): the space turned on, what goes out by text message and by e-mail
+captured, an invited patient, a logged-in patient. The fixtures are imported in each test file."""
 
 import re
 
@@ -12,12 +12,12 @@ from tests.test_courriels import choisir
 TZ = "039337423"
 SMS_PARTIS: list[tuple[str, str]] = []
 MAILS_PARTIS: list[str] = []
-DERNIER: list[str] = []  # le texte du tout dernier message parti, SMS ou e-mail
+DERNIER: list[str] = []  # the text of the very last message sent, text message or e-mail
 
 
 @pytest.fixture
 def facteurs(monkeypatch):
-    """Allume l'espace patient et retient tout ce qui part (SMS : numéro + texte ; e-mails : texte)."""
+    """Turns the patient space on and captures everything that goes out (text messages: number + text; e-mails: text)."""
     monkeypatch.setattr(get_settings(), "espace_patient", True)
     SMS_PARTIS.clear()
     MAILS_PARTIS.clear()
@@ -79,7 +79,7 @@ def entete(token) -> dict:
 
 @pytest.fixture
 def invite(client, auth, facteurs):
-    """Un patient invité par SMS (le médecin a sa boîte MedScribe, donc l'e-mail est possible aussi) : (id, lien)."""
+    """A patient invited by text message (the doctor has their MedScribe mailbox, so e-mail is possible too): (id, link)."""
     assert choisir(client, auth, "dr.cohen").status_code == 200
     p = creer_patient(client, auth)
     assert inviter(client, auth, p["id"]).status_code == 201
@@ -88,7 +88,7 @@ def invite(client, auth, facteurs):
 
 @pytest.fixture
 def session(client, invite) -> str:
-    """Le patient s'est connecté : son jeton de session."""
+    """The patient has logged in: their session token."""
     _, lien = invite
     assert demander_code(client, lien).status_code == 200
     r = connexion(client, lien, code_envoye())
@@ -97,7 +97,7 @@ def session(client, invite) -> str:
 
 
 def connecter(client, auth, pid: int) -> str:
-    """Invite le patient `pid` (par SMS) puis le connecte : le jeton de sa session."""
+    """Invites the patient `pid` (by text message) then logs them in: the token of their session."""
     assert inviter(client, auth, pid).status_code == 201
     lien = lien_envoye()
     assert demander_code(client, lien).status_code == 200

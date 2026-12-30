@@ -1,10 +1,10 @@
-"""Étape 16.5c : recevoir un e-mail dans la boîte MedScribe du médecin (docs/mailbox_study.md).
+"""Step 16.5c: receiving an e-mail in the doctor's MedScribe mailbox (docs/mailbox_study.md).
 
-Adresse du médecin (`alias@MESSAGERIE_DOMAINE`, une adresse quittée n'est jamais redonnée à un autre) ; un seul point de
-réception (`courriels.recevoir`) qui fait tous les contrôles : faux expéditeur (SPF / DKIM / DMARC du fournisseur),
-virus, pourriel, HTML jamais gardé, pièces jointes PDF / JPEG / PNG seulement, limites, doublons ; rattachement au
-patient par l'empreinte de son adresse ; tout chiffré, journal sans contenu. Point d'entrée HTTP signé (HMAC +
-horodatage), fermé en simulation. Purge des e-mails non rattachés."""
+The doctor's address (`alias@MESSAGERIE_DOMAINE`, an address given up is never given to someone else); a single reception
+point (`courriels.recevoir`) that makes all the checks: fake sender (the provider's SPF / DKIM / DMARC), virus, spam, HTML
+never kept, PDF / JPEG / PNG attachments only, limits, duplicates; attachment to the patient through the fingerprint of
+their address; everything encrypted, log without content. Signed HTTP entry point (HMAC + timestamp), closed in
+simulation. Purge of unattached e-mails."""
 
 import base64
 import hashlib
@@ -51,8 +51,8 @@ def verdicts(**kw) -> dict:
 
 
 def entrant(a="dr.cohen", expediteur="Dana.Cohen@example.com", **kw) -> dict:
-    # uuid, pas time.time_ns() : sous Windows l'horloge n'avance que toutes les ~15 ms, deux e-mails reçus coup sur coup
-    # avaient le même identifiant et le second était écarté comme doublon (tests instables, vu le 26/10).
+    # uuid, not time.time_ns(): on Windows the clock only moves every ~15 ms, two e-mails received back to back had the same
+    # id and the second was dropped as a duplicate (flaky tests, seen on 26/10).
     d = {"message_id": f"<{uuid.uuid4()}@example.com>", "destinataires": [f"{a}@{DOMAINE}"],
          "expediteur": expediteur, "expediteur_nom": "Dana Cohen", "sujet": "Rendez-vous",
          "texte": "Bonjour docteur, puis-je avancer mon rendez-vous ?", "verdicts": verdicts(), "pieces_jointes": []}
@@ -84,12 +84,12 @@ def une_image(fmt="PNG") -> bytes:
 
 @pytest.fixture
 def boite(client, auth):
-    """Le médecin a choisi son adresse « dr.cohen » ; renvoie son id."""
+    """The doctor chose their address "dr.cohen"; returns its id."""
     assert choisir(client, auth, "dr.cohen").status_code == 200
     return mon_id(client, auth)
 
 
-# ---------- Adresse du médecin ----------
+# ---------- The doctor's address ----------
 
 def test_no_address_until_the_doctor_chooses_one(client, auth):
     r = client.get("/api/messagerie/adresse", headers=auth).json()
@@ -111,8 +111,8 @@ def test_invalid_or_reserved_address_is_refused(client, auth, alias):
 def test_an_address_is_never_given_to_another_doctor_even_after_being_left(client, auth, boite):
     autre = make_doctor(client, "autre@example.com")
     assert choisir(client, autre, "dr.cohen").status_code == 409
-    assert choisir(client, auth, "cabinet.cohen").status_code == 200  # le 1er médecin change d'adresse
-    assert choisir(client, autre, "dr.cohen").status_code == 409  # l'ancienne reste à lui pour toujours
+    assert choisir(client, auth, "cabinet.cohen").status_code == 200  # the 1st doctor changes address
+    assert choisir(client, autre, "dr.cohen").status_code == 409  # the old one stays theirs forever
     assert choisir(client, auth, "dr.cohen").status_code == 200  # il peut la reprendre
 
 
@@ -122,7 +122,7 @@ def test_the_old_address_no_longer_receives(client, auth, boite):
     assert recevoir(entrant("cabinet.cohen")).livres == 1
 
 
-# ---------- Réception ----------
+# ---------- Reception ----------
 
 def test_received_email_is_stored_encrypted_and_attached_to_the_patient(client, auth, boite):
     p = creer_patient(client, auth)
@@ -157,7 +157,7 @@ def test_one_email_to_two_doctors_gives_each_his_own_copy(client, auth, boite):
 
 def test_sender_of_another_doctors_patient_is_unknown_here(client, auth, boite):
     autre = make_doctor(client, "autre@example.com")
-    creer_patient(client, autre)  # la patiente est chez l'autre médecin seulement
+    creer_patient(client, autre)  # the patient is only with the other doctor
     recevoir(entrant())
     assert tous()[0].patient_id is None
 
@@ -166,17 +166,17 @@ def test_family_address_is_not_attached_to_one_of_them(client, auth, boite):
     creer_patient(client, auth, email="famille@example.com")
     creer_patient(client, auth, prenom="Noa", email="famille@example.com")
     recevoir(entrant(expediteur="famille@example.com"))
-    assert tous()[0].patient_id is None  # le médecin choisira (16.5d)
+    assert tous()[0].patient_id is None  # the doctor will choose (16.5d)
 
 
 def test_same_message_twice_is_stored_once(client, auth, boite):
     d = entrant()
     assert recevoir(d).livres == 1
-    r = recevoir(d)  # le fournisseur renvoie la même notification
+    r = recevoir(d)  # the provider sends the same notification again
     assert r.livres == 0 and r.doublons == 1 and len(tous()) == 1
 
 
-# ---------- Faux expéditeur, virus, pourriel ----------
+# ---------- Fake sender, virus, spam ----------
 
 @pytest.mark.parametrize("v", [verdicts(dmarc="FAIL", spf="FAIL", dkim="FAIL"),
                                verdicts(dmarc="GRAY", dkim="GRAY", spf="PASS"),  # SPF seul : enveloppe ≠ « De : »
@@ -218,7 +218,7 @@ def test_missing_verdicts_mean_not_verified(client, auth, boite):
     assert not tous()[0].expediteur_verifie
 
 
-# ---------- Contenu : HTML, longueur, pièces jointes ----------
+# ---------- Content: HTML, length, attachments ----------
 
 def test_html_is_never_kept_only_its_text_with_visible_links(client, auth, boite):
     html = ("<html><head><style>p{color:red}</style><script>alert(1)</script></head><body>"
@@ -303,7 +303,7 @@ def test_a_full_mailbox_refuses_new_emails_for_the_day(client, auth, boite, monk
     assert [r.livres for r in resultats] == [1, 1, 0] and resultats[-1].refus == ["boite_pleine"]
 
 
-# ---------- Point d'entrée HTTP du fournisseur ----------
+# ---------- The provider's HTTP entry point ----------
 
 @pytest.fixture
 def webhook(monkeypatch):
@@ -381,7 +381,7 @@ def test_patient_erasure_erases_his_emails(client, auth, boite):
 
 def test_unattached_and_junk_emails_are_purged_after_their_delay(client, auth, boite):
     creer_patient(client, auth)
-    recevoir(entrant())  # rattaché : gardé avec le dossier
+    recevoir(entrant())  # attached: kept with the record
     recevoir(entrant(expediteur="inconnu@example.com"))
     recevoir(entrant(expediteur="pub@example.com", verdicts=verdicts(spam="FAIL")))
     s = get_settings()
@@ -398,7 +398,7 @@ def test_purge_runs_every_night():
     assert any(t["task"] == "purger_courriels" for t in celery_app.conf.beat_schedule.values())
 
 
-# ---------- Rotation de la clé ----------
+# ---------- Key rotation ----------
 
 def test_sender_fingerprint_follows_a_key_rotation(client, auth, boite, monkeypatch):
     from cryptography.fernet import Fernet
@@ -410,10 +410,10 @@ def test_sender_fingerprint_follows_a_key_rotation(client, auth, boite, monkeypa
     monkeypatch.setattr(reglages, "encryption_key", Fernet.generate_key().decode())
     assert rotation_cles.rechiffrer().ok and rotation_cles.rechiffrer(verifier=True).ok
     monkeypatch.setattr(get_settings(), "courriels_par_expediteur_heure", 1)
-    assert recevoir(entrant()).refus == ["trop_de_courriels"]  # l'expéditeur est toujours reconnu
+    assert recevoir(entrant()).refus == ["trop_de_courriels"]  # the sender is still recognised
 
 
-# ---------- Écran (Réglages) ----------
+# ---------- Screen (Settings) ----------
 
 def test_settings_let_the_doctor_choose_his_address():
     from pathlib import Path
@@ -428,7 +428,7 @@ def test_settings_let_the_doctor_choose_his_address():
 
 
 def test_a_received_email_notifies_the_doctor_devices_but_never_junk(client, auth, boite):
-    """18.7g : « Nouveau message » sur ses appareils pour un e-mail rangé dans sa boîte ; rien pour un indésirable."""
+    """18.7g: "New message" on their devices for an e-mail filed in their mailbox; nothing for spam."""
     r = recevoir(entrant())
     assert r.a_prevenir == [mon_id(client, auth)]
     assert recevoir(entrant(verdicts=verdicts(spam="FAIL"))).a_prevenir == []

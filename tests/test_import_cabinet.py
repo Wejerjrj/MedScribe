@@ -1,6 +1,6 @@
-"""Étape 16.2c : import d'un export MedScribe (ZIP ou donnees.json) : patients, consultations (brouillons et validées, avec
-compléments et versions), rendez-vous, tâches, fichiers PDF. Aperçu sans rien écrire, doublons ignorés, tout ou rien,
-rien de ce que dit le fichier sur les identifiants ou le médecin n'est cru."""
+"""Step 16.2c: import of a MedScribe export (ZIP or donnees.json): patients, consultations (drafts and validated, with
+additions and versions), appointments, tasks, PDF files. Preview without writing anything, duplicates ignored, all or
+nothing, nothing the file says about ids or the doctor is trusted."""
 
 import base64
 import io
@@ -45,7 +45,7 @@ def zip_de(d: dict, nom="donnees.json") -> bytes:
 
 @pytest.fixture
 def cabinet_plein(client, auth, patient, fake_llm):
-    """Un cabinet complet : consultation validée (+ complément), brouillon, rendez-vous, tâche, PDF reçu et consentement."""
+    """A full practice: validated consultation (+ addition), draft, appointment, task, received PDF and consent."""
     valide = consultation(client, auth, patient["id"])
     assert client.post(f"/api/consultations/{valide}/complements", json={"texte": "Radio normale"},
                        headers=auth).status_code == 201
@@ -64,7 +64,7 @@ def test_round_trip_restores_the_whole_cabinet_for_another_doctor(client, auth, 
     a = envoyer(client, autre, brut, url=APERCU).json()
     assert (a["patients"], a["doublons"], a["consultations"], a["rendez_vous"], a["taches"], a["fichiers"]) == (1, 0, 2, 1, 1, 3)
     with SessionLocal() as db:
-        assert db.query(Patient).filter(Patient.doctor_id != 1).count() == 0  # l'aperçu n'écrit RIEN
+        assert db.query(Patient).filter(Patient.doctor_id != 1).count() == 0  # the preview writes NOTHING
 
     r = envoyer(client, autre, brut)
     assert r.status_code == 200, r.text
@@ -83,7 +83,7 @@ def test_round_trip_restores_the_whole_cabinet_for_another_doctor(client, auth, 
                   "prompt_version", "source"):
         assert complet[champ] == original[champ], champ
     assert complet["complements"][0]["texte"] == "Radio normale"
-    # Rendez-vous, tâche, fichiers.
+    # Appointments, task, files.
     with SessionLocal() as db:
         moi = db.query(Patient).filter(Patient.id == p["id"]).one()
         assert [r_.motif for r_ in db.query(RendezVous).filter(RendezVous.patient_id == moi.id)] == ["Contrôle"]
@@ -91,7 +91,7 @@ def test_round_trip_restores_the_whole_cabinet_for_another_doctor(client, auth, 
         fichiers = db.query(Fichier).filter(Fichier.patient_id == moi.id).all()
         assert len(fichiers) == 3 and all(f.doctor_id == moi.doctor_id for f in fichiers)
         consentement = next(f for f in fichiers if f.categorie == "consentement")
-        assert consentement.consultation_id in {c["id"] for c in detail["consultations"]}  # rattaché à la NOUVELLE
+        assert consentement.consultation_id in {c["id"] for c in detail["consultations"]}  # attached to the NEW one
         assert any(f.contenu.startswith(b"%PDF") for f in fichiers)
         assert db.query(AuditLog).filter(AuditLog.action == "import_cabinet").count() == 1
 
@@ -130,7 +130,7 @@ def test_an_archived_patient_stays_archived(client, auth, patient, fake_llm):
 
 
 def test_ids_and_doctor_written_in_the_file_are_not_trusted(client, auth, patient, cabinet_plein):
-    """Un fichier forgé ne peut ni écraser les données d'un autre médecin ni se faire passer pour lui."""
+    """A forged file can neither overwrite another doctor's data nor pass itself off as them."""
     d = donnees(export_zip(client, auth))
     d["patients"][0]["patient"]["id"] = patient["id"]
     d["patients"][0]["patient"]["doctor_id"] = 1
@@ -141,7 +141,7 @@ def test_ids_and_doctor_written_in_the_file_are_not_trusted(client, auth, patien
     assert envoyer(client, autre, json.dumps(d).encode(), nom="d.json").status_code == 200
     with SessionLocal() as db:
         assert db.query(Patient).filter(Patient.nom == "Forge").one().doctor_id != 1
-        assert db.get(Patient, patient["id"]).nom == "Dupont"  # le patient du premier médecin n'a pas bougé
+        assert db.get(Patient, patient["id"]).nom == "Dupont"  # the first doctor's patient has not moved
         assert db.query(Consultation).filter(Consultation.patient_id == patient["id"]).count() == 2
 
 
@@ -160,7 +160,7 @@ def test_messages_have_no_place_and_are_reported(client, auth, patient, cabinet_
     (lambda p: p["fichiers"][0].update(contenu_base64="@@@"), "fichier_invalide"),
 ])
 def test_a_broken_record_skips_the_whole_patient_and_says_why(client, auth, patient, cabinet_plein, mutation, raison):
-    """Jamais un dossier à moitié : le patient est ignoré avec sa raison, les autres sont importés."""
+    """Never half a record: the patient is ignored with their reason, the others are imported."""
     d = donnees(export_zip(client, auth))
     mutation(d["patients"][0])
     bon = json.loads(json.dumps(d["patients"][0]))
@@ -224,11 +224,11 @@ def test_settings_screen_imports_a_medscribe_export_after_a_preview():
     assert "panneauImportCabinet()" in _fonction(source, "function panneauDonnees(")
     corps = _fonction(source, "function panneauImportCabinet(")
     assert corps.index('"/import/cabinet/apercu"') < corps.index('"/import/cabinet"')
-    assert "parcoursImport(" in corps and 'tr("donnees.cabinet_messages"' in corps  # aperçu puis confirmation (18.5d)
+    assert "parcoursImport(" in corps and 'tr("donnees.cabinet_messages"' in corps  # preview then confirmation (18.5d)
 
 
 def test_a_consultation_without_recording_is_restored(client, auth, patient, fake_llm):
-    """Régression vue à l'aperçu : une consultation « manuel » (sans enregistrement) faisait rejeter tout le dossier."""
+    """Regression seen in the preview: a "manuel" consultation (without recording) made the whole record be rejected."""
     assert client.post(f"/api/patients/{patient['id']}/consultations/manuelle", json={"raison": "refus"},
                        headers=auth).status_code == 201
     brut = export_zip(client, auth)
@@ -238,8 +238,8 @@ def test_a_consultation_without_recording_is_restored(client, auth, patient, fak
 
 
 def test_patient_photo_travels_with_the_export(client, auth, patient, fake_llm):
-    """Étape 17.3e : la photo du patient est dans l'export (donnees.json + photo.jpg du dossier) et revient à l'import,
-    ré-encodée (une image piégée glissée dans le fichier ne passe pas telle quelle)."""
+    """Step 17.3e: the patient's photo is in the export (donnees.json + photo.jpg of the record) and comes back at import,
+    re-encoded (a booby-trapped image slipped into the file does not get through as it is)."""
     from tests.test_photo import image
 
     client.put(f"/api/patients/{patient['id']}/photo", files={"photo": ("p.png", image(), "image/png")}, headers=auth)

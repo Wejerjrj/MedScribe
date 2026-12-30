@@ -1,5 +1,5 @@
-"""Étape 14.4c : sauvegardes chiffrées de la base ET restauration vérifiée. Une sauvegarde sans restauration testée
-n'est pas une sauvegarde : chaque nuit, la copie est aussitôt rouverte dans une base temporaire et relue."""
+"""Step 14.4c: encrypted backups of the database AND a checked restore. A backup whose restore has not been tested is not
+a backup: every night, the copy is immediately reopened in a temporary database and read back."""
 
 import sqlite3
 import subprocess
@@ -65,7 +65,7 @@ def test_only_the_newest_copies_are_kept(client, auth, tmp_path):
 def test_nightly_task(client, auth, patient, tmp_path, monkeypatch, caplog):
     from app.worker import sauvegarde_nocturne_celery
 
-    assert sauvegarde_nocturne_celery() is False  # BACKUP_DIR vide : rien à faire
+    assert sauvegarde_nocturne_celery() is False  # empty BACKUP_DIR: nothing to do
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path))
     get_settings.cache_clear()
     try:
@@ -81,7 +81,7 @@ def test_nightly_task(client, auth, patient, tmp_path, monkeypatch, caplog):
 
 
 def test_postgres_uses_pg_dump_and_pg_restore(tmp_path, monkeypatch):
-    """Pas de PostgreSQL ici : on vérifie les commandes, sans mot de passe dans les arguments."""
+    """No PostgreSQL here: we check the commands, with no password in the arguments."""
     from sqlalchemy.engine import make_url
 
     appels = []

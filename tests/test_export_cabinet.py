@@ -1,8 +1,8 @@
-"""Étape 16.2a : export du cabinet entier en ZIP (décision 16.1) : `donnees.json` (format MedScribe versionné),
-`patients.csv` (lisible dans Excel), un dossier par patient avec un PDF par consultation validée et les fichiers reçus.
+"""Step 16.2a: export of the whole practice as a ZIP (decision 16.1): `donnees.json` (versioned MedScribe format),
+`patients.csv` (readable in Excel), one folder per patient with a PDF per validated consultation and the received files.
 
-Étape 19.7 : le ZIP est fabriqué par le worker (2 000 patients : ~20 minutes, trop long pour une requête), chiffré sur le
-disque, avec sa progression ; le médecin le télécharge ensuite (authentifié), pendant 24 h, puis il est effacé."""
+Step 19.7: the ZIP is built by the worker (2,000 patients: ~20 minutes, too long for a request), encrypted on the disk,
+with its progress; the doctor then downloads it (authenticated), for 24 h, then it is erased."""
 
 import csv
 import io
@@ -18,7 +18,7 @@ from tests.test_fichiers import ajouter
 
 
 def telecharger(client, auth):
-    """Demande un export (fait aussitôt : Celery tourne dans le processus des tests) puis télécharge le ZIP."""
+    """Asks for an export (done at once: Celery runs in the test process) then downloads the ZIP."""
     r = client.post("/api/export/cabinet", headers=auth)
     assert r.status_code == 202, r.text
     assert r.json()["statut"] == "pret", r.json()
@@ -43,7 +43,7 @@ def test_zip_holds_data_csv_readme_and_one_pdf_per_validated_consultation(client
     dossier = [n for n in noms if n.startswith("patients/")]
     assert any(n.endswith(f"consultation_{cid}_compte_rendu.pdf") for n in dossier)
     assert any(n.endswith(f"consultation_{cid}_ordonnance.pdf") for n in dossier)
-    assert not any(f"consultation_{brouillon}_" in n for n in dossier)  # un brouillon n'est pas un PDF du dossier
+    assert not any(f"consultation_{brouillon}_" in n for n in dossier)  # a draft is not a PDF of the record
     assert any(f"fichier_{fid}_" in n for n in dossier)
     for n in dossier:
         if n.endswith(".pdf"):
@@ -64,14 +64,14 @@ def test_csv_is_readable_in_excel_with_hebrew_and_accents(client, auth, fake_llm
     brut = telecharger(client, auth).content
     z = zipfile.ZipFile(io.BytesIO(brut))
     csv_brut = z.read("patients.csv")
-    assert csv_brut.startswith(b"\xef\xbb\xbf")  # BOM : Excel lit l'UTF-8 (hébreu, accents)
+    assert csv_brut.startswith(b"\xef\xbb\xbf")  # BOM: Excel reads UTF-8 (Hebrew, accents)
     lignes = list(csv.DictReader(io.StringIO(csv_brut.decode("utf-8-sig"))))
     assert lignes[0]["nom"] == "כהן" and lignes[0]["prenom"] == "Noémie" and lignes[0]["allergies"] == "Pénicilline"
     assert lignes[0]["archive"] == "non"
 
 
 def test_csv_cells_cannot_run_formulas_in_excel(client, auth, fake_llm):
-    """Un nom comme « =HYPERLINK(...) » ne doit pas devenir une formule à l'ouverture du CSV."""
+    """A name such as "=HYPERLINK(...)" must not become a formula when the CSV is opened."""
     client.post("/api/patients", json={"nom": "=HYPERLINK(\"http://x\")", "prenom": "+cmd", "allergies": "@SUM(A1)"},
                 headers=auth)
     z = exporter(client, auth)
@@ -89,7 +89,7 @@ def test_archived_patients_are_in_the_export(client, auth, patient, fake_llm):
 
 
 def test_folder_names_are_safe_to_extract(client, auth, fake_llm):
-    """Pas de « ../ » ni de séparateur dans les noms de dossiers (extraction sur le disque du médecin)."""
+    """No "../" or separator in the folder names (extraction on the doctor's disk)."""
     p = client.post("/api/patients", json={"nom": "../../Evil", "prenom": "a\\b/c"}, headers=auth).json()
     consultation(client, auth, p["id"], consentement=p["prenom"] + " " + p["nom"])
     ajouter(p["id"], nom="../../évil\\x.pdf")
@@ -104,7 +104,7 @@ def test_export_is_private_to_each_doctor_and_needs_a_login(client, auth, patien
     autre = make_doctor(client, "autre@example.com")
     z = exporter(client, autre)
     assert json.loads(z.read("donnees.json"))["patients"] == []
-    assert len(z.read("patients.csv").decode("utf-8-sig").strip().splitlines()) == 1  # l'en-tête seulement
+    assert len(z.read("patients.csv").decode("utf-8-sig").strip().splitlines()) == 1  # the header only
     assert not [n for n in z.namelist() if n.startswith("patients/")]
     assert client.post("/api/export/cabinet").status_code == 401
 
@@ -118,7 +118,7 @@ def test_export_is_audited_without_health_data(client, auth, patient, fake_llm):
 
 
 def test_settings_offer_the_cabinet_export_button():
-    """Réglages → « Mes données » : un bouton télécharge le ZIP ; l'écran est traduit (pas de texte en dur)."""
+    """Settings → "My data": a button downloads the ZIP; the screen is translated (no hard-coded text)."""
     from tests.test_frontend import _fonction
     source = source_js()
     assert "panneauDonnees()" in _fonction(source, "async function viewReglages(")
@@ -127,7 +127,7 @@ def test_settings_offer_the_cabinet_export_button():
     assert 'tr("donnees.exporter")' in corps
 
 
-# ---------- Étape 19.7 : fabriqué en arrière-plan, chiffré, 24 h ----------
+# ---------- Step 19.7: built in the background, encrypted, 24 h ----------
 
 import pytest  # noqa: E402
 
@@ -150,11 +150,11 @@ def test_the_export_reports_its_progress_and_waits_encrypted_on_the_disk(client,
     e = r.json()
     assert e["statut"] == "pret" and e["fait"] == e["total"] == 2 and e["expire_le"]
     assert client.get(f"/api/export/cabinet/{e['id']}", headers=auth).json() == e
-    assert client.get("/api/export/cabinet", headers=auth).json() == e  # le dernier, pour rouvrir les Réglages
+    assert client.get("/api/export/cabinet", headers=auth).json() == e  # the last one, to reopen the Settings
     fichiers = list(dossier_exports.iterdir())
     assert len(fichiers) == 1
     brut = fichiers[0].read_bytes()
-    assert not brut.startswith(b"PK") and b"Levi" not in brut and b"donnees.json" not in brut  # chiffré
+    assert not brut.startswith(b"PK") and b"Levi" not in brut and b"donnees.json" not in brut  # encrypted
     z = exporter(client, auth)
     assert {"donnees.json", "patients.csv"} <= set(z.namelist())
 
@@ -206,12 +206,12 @@ def test_a_second_request_while_one_runs_follows_the_same_export(client, auth, d
         eid = en_cours.id
     r = client.post("/api/export/cabinet", headers=auth)
     assert r.status_code == 202 and r.json()["id"] == eid and r.json()["statut"] == "en_cours"
-    assert client.get(f"/api/export/cabinet/{eid}/zip", headers=auth).status_code == 409  # pas encore prêt
+    assert client.get(f"/api/export/cabinet/{eid}/zip", headers=auth).status_code == 409  # not ready yet
 
 
 def test_a_failed_export_leaves_no_file_and_says_so(client, auth, patient, dossier_exports, monkeypatch):
     def panne(*_):
-        raise RuntimeError("Pénicilline")  # un message d'erreur ne doit jamais finir dans le journal
+        raise RuntimeError("Pénicilline")  # an error message must never end up in the log
 
     monkeypatch.setattr(cabinet_export, "ecrire_zip", panne)
     e = client.post("/api/export/cabinet", headers=auth).json()
@@ -245,7 +245,7 @@ def test_migration_adds_the_table_and_back(tmp_path):
 
 
 def test_an_export_lost_by_a_stopped_worker_does_not_block_the_doctor(client, auth, dossier_exports):
-    """Worker arrêté en plein export : au-delà de 2 h « en cours », il passe en erreur et un nouveau peut partir."""
+    """Worker stopped in the middle of an export: after 2 h "in progress", it goes to error and a new one can start."""
     from datetime import UTC, datetime, timedelta
 
     from app.models import Doctor

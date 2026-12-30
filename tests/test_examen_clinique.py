@@ -1,6 +1,6 @@
-"""Section « examen clinique » du compte-rendu (étape 13.1f2b) : ce que le médecin constate (tension, saturation,
-auscultation, ECG fait au cabinet…) a sa place, jamais un chiffre qui n'a pas été dit ; poids et taille mesurés
-AUJOURD'HUI vont tout seuls au dossier permanent à la validation (choix du propriétaire du 19/10)."""
+""""Clinical examination" section of the report (step 13.1f2b): what the doctor observes (blood pressure, saturation,
+auscultation, ECG done at the practice…) has its place, never a number that was not said; weight and height measured
+TODAY go to the permanent record on their own at validation (owner's choice of 19/10)."""
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -33,7 +33,7 @@ def extraction(examen=None, mesures=None, extraits=None, texte=TRANSCRIPTION) ->
     )
 
 
-# ---------- Schéma ----------
+# ---------- Schema ----------
 
 def test_ai_must_fill_the_exam_and_the_measures():
     cr = llm.EXTRACTION_SCHEMA["$defs"]["CompteRendu"]
@@ -57,7 +57,7 @@ def test_prompt_asks_for_the_exam_and_todays_measures():
     assert llm.PROMPT_VERSION == "v3.17"
     p = llm.build_system_prompt(None, "fr")
     assert '"examen_clinique"' in p and '"mesures"' in p and "champ \"examen_clinique\"" in p
-    assert "today" in p.split('"mesures"')[1][:400].lower()  # un poids d'il y a un mois ne va pas au dossier
+    assert "today" in p.split('"mesures"')[1][:400].lower()  # a weight from a month ago does not go to the record
 
 
 # ---------- Alertes du brouillon ----------
@@ -69,7 +69,7 @@ def test_grounded_exam_has_no_alert():
 def test_exam_without_citation_is_flagged():
     sans = [Extrait(champ="diagnostic", citation="Je pense à une insuffisance cardiaque")]
     assert traduire("serveur.alerte_examen_sans_citation") in llm.check_grounding(extraction(extraits=sans))
-    assert llm.check_grounding(extraction(examen=[], extraits=sans)) == []  # rien constaté : rien à prouver
+    assert llm.check_grounding(extraction(examen=[], extraits=sans)) == []  # nothing observed: nothing to prove
 
 
 def test_number_never_said_is_flagged_in_the_exam_and_the_measures():
@@ -87,7 +87,7 @@ def test_number_written_with_a_comma_matches_the_spoken_one():
     assert llm.chiffres_non_dits(taille) == []  # 176 cm dits « 1,76 m »
 
 
-# ---------- Ce que Jarvis et Zikaron lisent ----------
+# ---------- What Jarvis and Zikaron read ----------
 
 def consultation(cr: dict):
     return SimpleNamespace(id=1, compte_rendu=cr, ordonnance={}, complements=[],
@@ -131,11 +131,11 @@ def test_old_report_pdf_has_no_empty_exam_section(monkeypatch):
     assert "Examen clinique" not in vus
 
 
-# ---------- Poids et taille au dossier, à la validation ----------
+# ---------- Weight and height to the record, at validation ----------
 
 @pytest.fixture
 def brouillon(client, auth, patient, monkeypatch):
-    """Un brouillon dont l'examen a mesuré 88 kg ; le dossier du patient pèse 84 kg."""
+    """A draft whose examination measured 88 kg; the patient's record says 84 kg."""
     etat = {"mesures": Mesures(poids_kg=88)}
     monkeypatch.setattr(llm.compte_rendu, "extract_from_text", lambda t, *_: extraction(mesures=etat["mesures"], texte=t))
     client.put(f"/api/patients/{patient['id']}", json={"nom": "Dupont", "prenom": "Jean", "poids_kg": 84,
@@ -160,7 +160,7 @@ def test_weight_measured_today_goes_to_the_record_at_validation(client, auth, pa
     r = client.post(f"/api/consultations/{c['id']}/validate", headers=auth).json()
     assert r["dossier_mis_a_jour"] == [{"champ": "poids_kg", "avant": 84, "apres": 88}]
     p = dossier(client, auth, patient)
-    assert p["poids_kg"] == 88 and p["taille_cm"] == 175  # la taille non mesurée ne change pas
+    assert p["poids_kg"] == 88 and p["taille_cm"] == 175  # the height that was not measured does not change
     with SessionLocal() as db:
         assert db.scalar(select(AuditLog).where(AuditLog.action == "dossier_mesures")) is not None
 
@@ -184,7 +184,7 @@ def test_nothing_measured_or_same_value_changes_nothing(client, auth, patient, b
         assert r["status"] == "validated" and r["dossier_mis_a_jour"] == []
     assert dossier(client, auth, patient)["poids_kg"] == 84
     autre = client.get(f"/api/consultations/{c['id']}", headers=auth).json()
-    assert autre["dossier_mis_a_jour"] == []  # seulement dans la réponse de la validation
+    assert autre["dossier_mis_a_jour"] == []  # only in the validation's answer
 
 
 def test_out_of_bounds_measure_is_refused_by_the_correction(client, auth, brouillon):

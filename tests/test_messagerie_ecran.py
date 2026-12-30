@@ -1,9 +1,9 @@
-"""Étape 16.5d : l'écran « Messagerie » (boîte, lecture, réponse, rattachement, pièces jointes).
+"""Step 16.5d: the "Messages" screen (inbox, reading, reply, filing, attachments).
 
-Le serveur ne livre au médecin que SES e-mails (même 404 qu'un e-mail inexistant pour un autre médecin), marque lu à
-l'ouverture, laisse choisir le patient d'un e-mail (jamais un indésirable), enregistre une réponse en texte (envoi réel :
-16.5e, ici « simulé ») seulement à un expéditeur vérifié et seulement à SON adresse, sert les pièces jointes sans les
-exécuter et les verse dans les « documents reçus » (relecture du médecin) pour un PDF d'un e-mail déjà rattaché."""
+The server only gives the doctor THEIR e-mails (same 404 as a non-existent e-mail for another doctor), marks as read on
+opening, lets the doctor choose the patient of an e-mail (never a spam), saves a text reply (real sending: 16.5e, here
+"simulated") only to a verified sender and only to THEIR address, serves the attachments without running them and puts
+them into the "received documents" (doctor's review) for a PDF from an e-mail already filed."""
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -51,7 +51,7 @@ def ids(client, auth, **params) -> list[int]:
 
 
 def un_courriel(client, auth, **kw) -> int:
-    """Reçoit un e-mail et renvoie son identifiant."""
+    """Receives an e-mail and returns its id."""
     avant = {c.id for c in tous()}
     assert recevoir(entrant(**kw)).livres == 1
     (nouveau,) = [c.id for c in tous() if c.id not in avant]
@@ -60,7 +60,7 @@ def un_courriel(client, auth, **kw) -> int:
 
 @pytest.fixture
 def analyse_simple(monkeypatch):
-    """Pas d'IA : la lecture d'un document rend une analyse vide."""
+    """No AI: reading a document returns an empty analysis."""
     monkeypatch.setattr(documents, "analyser", lambda contenu, patient, langue: documents.Lecture(AnalyseDocument(), []))
 
 
@@ -96,7 +96,7 @@ def test_folders_unread_patients_unknown_junk_and_sent(client, auth, boite):
     inconnu = un_courriel(client, auth, sujet="Inconnu", expediteur="quelquun@example.org")
     pourriel = un_courriel(client, auth, sujet="Pourriel", expediteur="spam@example.net",
                            verdicts=verdicts(spam="FAIL"))
-    # Par défaut : la boîte de réception, sans les indésirables.
+    # By default: the inbox, without the spam.
     assert set(ids(client, auth)) == {connu, inconnu}
     assert ids(client, auth, dossier="patients") == [connu]
     assert ids(client, auth, dossier="inconnus") == [inconnu]
@@ -107,7 +107,7 @@ def test_folders_unread_patients_unknown_junk_and_sent(client, auth, boite):
     r = client.post(f"/api/messagerie/{connu}/reponse", json={"texte": "Bien reçu."}, headers=auth)
     assert r.status_code == 201
     assert ids(client, auth, dossier="envoyes") == [r.json()["id"]]
-    assert r.json()["id"] not in ids(client, auth)  # une réponse envoyée n'est pas dans la réception
+    assert r.json()["id"] not in ids(client, auth)  # a sent reply is not in the inbox
     assert lister(client, auth)["compteurs"] == {"non_lus": 1, "inconnus": 1, "indesirables": 1}
 
 
@@ -206,7 +206,7 @@ def test_another_doctor_sees_nothing_and_gets_the_same_404(client, auth, boite):
 
 def test_attach_then_detach_a_patient(client, auth, boite):
     p = creer_patient(client, auth, email="autre@example.com")
-    c = un_courriel(client, auth)  # expéditeur sans patient
+    c = un_courriel(client, auth)  # sender without a patient
     assert client.get(f"/api/messagerie/{c}", headers=auth).json()["patient"] is None
     r = client.put(f"/api/messagerie/{c}/patient", json={"patient_id": p["id"]}, headers=auth)
     assert r.status_code == 200 and r.json()["patient"]["id"] == p["id"]
@@ -247,7 +247,7 @@ def test_an_attached_email_is_kept_by_the_nightly_purge(client, auth, boite):
     assert {c.id for c in tous()} == {gardé} and jete not in {c.id for c in tous()}
 
 
-# ---------- Réponse ----------
+# ---------- Reply ----------
 
 def test_reply_is_recorded_as_simulated_to_the_verified_sender_only(client, auth, boite):
     creer_patient(client, auth)
@@ -256,7 +256,7 @@ def test_reply_is_recorded_as_simulated_to_the_verified_sender_only(client, auth
     assert r.status_code == 201, r.text
     out = r.json()
     assert out["sens"] == "envoye" and out["envoi"] == "simule" and out["sujet"] == "Re: Rendez-vous"
-    assert out["destinataire"] == "dana.cohen@example.com"  # jamais l'adresse « Répondre à » de l'expéditeur
+    assert out["destinataire"] == "dana.cohen@example.com"  # never the sender's "Reply-To" address
     assert out["texte"] == "Bien sûr, jeudi à 10 h." and out["lu"] is True
     original = client.get(f"/api/messagerie/{c}", headers=auth).json()
     assert [x["id"] for x in original["reponses"]] == [out["id"]]
@@ -314,7 +314,7 @@ def test_replies_do_not_count_against_the_limits_of_received_mail(client, auth, 
     c = un_courriel(client, auth)
     for _ in range(3):
         assert client.post(f"/api/messagerie/{c}/reponse", json={"texte": "Ok"}, headers=auth).status_code == 201
-    assert recevoir(entrant()).livres == 1  # la 2e réception du jour passe encore : 1 seul reçu avant
+    assert recevoir(entrant()).livres == 1  # the 2nd one received today still gets through: only 1 received before
 
 
 def test_a_reply_goes_with_the_patient_dossier_when_the_original_is_attached(client, auth, boite):
@@ -324,7 +324,7 @@ def test_a_reply_goes_with_the_patient_dossier_when_the_original_is_attached(cli
     assert r["patient"]["id"] == p["id"]
 
 
-# ---------- Pièces jointes ----------
+# ---------- Attachments ----------
 
 def test_attachment_is_served_without_being_executed(client, auth, boite):
     pdf = un_pdf()
@@ -404,7 +404,7 @@ def test_the_document_is_read_by_the_ai_with_the_patient_of_the_email(client, au
     assert vus == [(p["id"], "fr")] and r.json()["alertes"] == ["alerte"]
 
 
-# ---------- Export et import du cabinet ----------
+# ---------- Practice export and import ----------
 
 def test_the_cabinet_export_carries_the_emails_attached_to_a_patient(client, auth, boite):
     import io
@@ -423,7 +423,7 @@ def test_the_cabinet_export_carries_the_emails_attached_to_a_patient(client, aut
     recu = next(x for x in courriels if x["sens"] == "recu")
     assert recu["sujet"] == "Bilan" and recu["texte"] == "Voici mon bilan." and recu["pieces"][0]["nom"] == "b.pdf"
     assert recu["pieces"][0]["contenu_base64"]
-    assert len(donnees["patients"]) == 1  # l'e-mail sans patient n'est pas exporté (effacé après 90 jours)
+    assert len(donnees["patients"]) == 1  # the e-mail without a patient is not exported (erased after 90 days)
 
 
 def test_importing_an_export_reports_the_emails_it_cannot_restore(client, auth, boite):
@@ -443,7 +443,7 @@ def test_importing_an_export_reports_the_emails_it_cannot_restore(client, auth, 
     assert r.json()["messages_ignores"] == 2  # 1 SMS + 1 e-mail
 
 
-# ---------- Fiche du patient et écran ----------
+# ---------- Patient file and screen ----------
 
 def test_the_screen_is_wired_in_the_front(client):
     js = source_js()

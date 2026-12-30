@@ -33,8 +33,8 @@ default until a lawyer reviews it).
 - **No health data in clear text** in the database, the server logs or the access log.
 - The patient never receives **a diagnosis or a result by SMS or e-mail** (only "a document is waiting for you" + a
   protected link).
-- **No real patient** has ever been entered: security review and legal advice would come first; nothing claims to
-  be "compliant".
+- **No real patient** has ever been entered. A lawyer was consulted on one question only (consent to record
+  patients); a full legal review would come first, and nothing claims to be "compliant".
 - 6 languages: Hebrew and Arabic (right to left), French, English, Russian, Spanish; no untranslated sentence (test).
 
 ---
@@ -185,8 +185,8 @@ screen** → ID **208660241** (fictional) → the tabs.
 | **Received e-mails** | text only, links never clickable by default, attachments checked on their **content**; Amazon SES notifications verified (signature, our topic, our bucket) |
 
 Documents written for a lawyer review: `docs/securite/` (data map and risk analysis R1 to R19, keys, incident
-response, hosting), in French and Hebrew. **Nothing is claimed "compliant"**: that would need a lawyer and an
-external penetration test.
+response, hosting), in French and Hebrew. **Nothing is claimed "compliant"**: that would need a full legal review (so far
+a lawyer was consulted only on recording consent) and an external penetration test.
 
 ---
 

@@ -8,8 +8,9 @@ an AI copilot, manages patient records, the calendar and documents in plain lang
 Israel, with an interface in 6 languages (Hebrew and Arabic right to left, English, French, Russian, Spanish).
 
 > **Portfolio project, not a product.** MedScribe has never been used with real patients and is not ready for
-> launch: the security work is done in code, but the legal review, the external penetration test and real
-> providers (SMS, e-mail, hosting) are not. Everything below that runs uses fictional data. See
+> launch: the security work is done in code, and I consulted a lawyer on one question, the consent needed to
+> record patients; the full legal review, the external penetration test and real providers (SMS, e-mail, hosting)
+> are not done. Everything below that runs uses fictional data. See
 > [Limits](#limits-what-is-not-done).
 
 ▶ **[Demo video (1:42, Hebrew narration, fictional data)](https://youtu.be/WuLM_hobz74)**
@@ -248,9 +249,10 @@ healthcheck (`/api/health`). On the first launch a service downloads the Whisper
 
 ## Limits: what is not done
 
-- **No real patient, ever.** Before that: a lawyer's review (Israeli Privacy Protection Law amendment 13, the 2017
-  data security regulations, Ministry of Health circulars), a data processing agreement with the AI provider, and an
-  external penetration test. The documents prepared for that review are in `docs/securite/` (French and Hebrew).
+- **No real patient, ever.** A lawyer was consulted on one question only: the patient's consent to being recorded.
+  Before any real patient: a full legal review (Israeli Privacy Protection Law amendment 13, the 2017 data security
+  regulations, Ministry of Health circulars), a data processing agreement with the AI provider, and an external
+  penetration test. The documents prepared for that review are in `docs/securite/` (French and Hebrew).
   Nothing in this repository claims compliance.
 - **Patient first and last names are stored in clear text** (used for search); production would need disk/database
   encryption and a blind index. Keys can be rotated (`python -m app.rotation_cles`) but there is no secrets manager.

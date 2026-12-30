@@ -12,7 +12,7 @@ full text is in `ROADMAP_archive.md` (French, never read whole: grep a step numb
   specifications and review).
 - **Done**: phases 0 to 21, except what waits for a purchase, an account or legal advice (✋ below), and phase 22
   (this publication). ~3,250 free tests green.
-- **Not done, and said so in the README**: no real patient ever; no lawyer review, penetration test or real
+- **Not done, and said so in the README**: no real patient ever; no full lawyer review (a lawyer was consulted on recording consent only), penetration test or real
   providers (SMS, e-mail, hosting); the GPU pass (phase 15); never used by a real doctor for a full day.
 - **Waiting on the owner**: read the night's choices (🌙 below); a backup copy of `ENCRYPTION_KEY` (14.3f); the old
   history backup in `_personal/backup/` (keep it, or delete it once you are sure).

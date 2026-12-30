@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     sms_expediteur: str = Field(default="MedScribe", min_length=1, max_length=11)  # nom affiché (norme : 11 car.)
     sms_max_par_jour: int = Field(default=200, ge=1)  # par médecin, sur 24 heures glissantes
 
-    # Boîte MedScribe du médecin (étape 16.5c, app/courriels.py, docs/etude_messagerie.md). « simulation » : rien n'arrive
+    # Boîte MedScribe du médecin (étape 16.5c, app/courriels.py, docs/mailbox_study.md). « simulation » : rien n'arrive
     # de l'extérieur (point d'entrée fermé) ; « webhook » : le fournisseur (ou son adaptateur) envoie chaque e-mail reçu,
     # signé avec COURRIEL_SECRET (HMAC-SHA256 + horodatage) ; « ses » (16.5h, app/ses_reception.py) : Amazon SES range
     # chaque e-mail dans le seau S3 `ses_seau` et prévient par une notification SNS signée par AWS (rubrique

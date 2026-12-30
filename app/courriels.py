@@ -1,4 +1,4 @@
-"""Boîte MedScribe du médecin : réception des e-mails (étape 16.5c ; étude : docs/etude_messagerie.md).
+"""Boîte MedScribe du médecin : réception des e-mails (étape 16.5c ; étude : docs/mailbox_study.md).
 
 `recevoir` est le SEUL point d'entrée d'un e-mail, quel que soit le fournisseur : il reçoit un `CourrielEntrant` (format
 commun, que l'adaptateur du fournisseur choisi remplit) et fait tous les contrôles :

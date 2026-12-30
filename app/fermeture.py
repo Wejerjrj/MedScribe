@@ -6,7 +6,7 @@ espaces de ses patients fermés, plus de rappels. **Rien n'est effacé** : déla
 lequel on peut rouvrir le compte (`python -m app.fermeture --rouvrir <e-mail>`).
 
 L'EFFACEMENT lui-même n'existe pas : il attend l'avis de l'avocat sur la conservation du dossier médical (qui garde quoi,
-combien de temps : `docs/lancement_fr.md` §2.2 question 12). Le jour venu il se fera ici, jamais ailleurs ; `a_effacer`
+combien de temps : `docs/launch.md` §2.2 question 12). Le jour venu il se fera ici, jamais ailleurs ; `a_effacer`
 liste déjà les comptes dont le délai est passé. Aucune fonction de ce module ne supprime rien (un test le vérifie).
 
     python -m app.fermeture                   # comptes fermés, avec la date d'effacement possible

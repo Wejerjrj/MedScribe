@@ -38,7 +38,7 @@ that both versions keep the same plan). The work plan is in `ROADMAP.md`.
   recomputing the fingerprints, list `rotation_cles.EMPREINTES`).
   Received e-mails (16.5c): `courriels.recevoir` is the ONLY entry point (never create a `Courriel` elsewhere); no
   HTML kept or displayed. SES provider (16.5h, `app/ses_reception.py`, `COURRIEL_BACKEND=ses`, guide
-  `docs/messagerie_ses_fr.md`): an SNS notification is trusted only if signed (certificate downloaded ONLY from
+  `docs/mailbox_ses.md`): an SNS notification is trusted only if signed (certificate downloaded ONLY from
   `sns.<region>.amazonaws.com`), from OUR topic and recent; the e-mail is re-read from OUR S3 bucket (never trusted
   from the notification) then deleted; S3 down = 502 (AWS retries); another provider = an adapter that fills
   `CourrielEntrant`.
@@ -128,7 +128,7 @@ that both versions keep the same plan). The work plan is in `ROADMAP.md`.
   anywhere but this module (a test reads its code). Reopen: `python -m app.fermeture --rouvrir <e-mail>`.
 - Patient space (17.9, `app/espace_patient.py`, `routers/espace_patient.py`, `llm/jarvis_patient.py`, page
   `static/patient.html` + `patient.js` + `patient.css`, the doctor's screen `static/js/espace.js`): **off by
-  default** (`ESPACE_PATIENT`, the demo turns it on; lawyer first, `docs/lancement_fr.md` question 11). The patient
+  default** (`ESPACE_PATIENT`, the demo turns it on; lawyer first, `docs/launch.md` question 11). The patient
   enters through `/patient/<link>` (random link, replaceable, opens nothing on its own) with **their Israeli ID + a
   6-digit code** sent to the contact details OF THE RECORD (never to a typed address); JWT session with a **separate
   key** (`espace_patient.cle_session`, `typ = patient`): a doctor's token opens no patient route and vice versa.

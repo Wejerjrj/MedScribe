@@ -114,7 +114,7 @@ de conservation chez Anthropic : choix final avec l'avocat.
   est transcrit avant) ; dans le navigateur, au bout de 48 h.
 - Messagerie (16.5) : e-mails non rattachés à un patient effacés au bout de 90 jours, pourriels au bout de 30 jours
   (chaque nuit) ; un lien vers un PDF meurt au bout de 14 jours. Durées proposées, à valider par l'avocat
-  (`docs/etude_messagerie.md`, §5).
+  (`docs/mailbox_study.md`, §5).
 - **Aucune durée légale n'est encore appliquée** (dossier médical, journal d'audit, SMS, comptes fermés) : à fixer
   avec l'avocat (question 10.4) puis à programmer (14.4).
 

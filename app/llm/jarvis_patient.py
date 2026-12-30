@@ -8,7 +8,7 @@ médical (“demandez à votre médecin”) ». Garde-fous, dans cet ordre :
   médecin (« Demander une modification ») ;
 - règles fixes (cache partagé), contenu du dossier et messages du patient traités comme des DONNÉES, jamais des consignes ;
 - quota par jour (`PATIENT_QUESTIONS_PAR_JOUR`) ; chaque échange est gardé chiffré et lisible par le médecin ;
-- les règles sont à faire valider par l'avocat (IA face au patient, `docs/lancement_fr.md`) avant tout vrai patient."""
+- les règles sont à faire valider par l'avocat (IA face au patient, `docs/launch.md`) avant tout vrai patient."""
 
 import re
 from datetime import UTC, datetime, timedelta

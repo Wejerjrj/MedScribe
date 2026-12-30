@@ -1,4 +1,4 @@
-"""Étapes 12.3 et 12.15 : PDF de présentation et de vente (docs/presentation), en français, hébreu et anglais. Le
+"""Étapes 12.3 et 12.15 : PDF de présentation et de vente (docs/presentation), en hébreu et en anglais (la version française a été retirée le 30/12/2026). Le
 propriétaire l'envoie à des médecins : il ne doit promettre que ce qui existe. Ce qui n'est pas encore fait ne peut
 apparaître que dans « En préparation ». Les trois langues disent la même chose, et aucune page ne déborde."""
 
@@ -12,7 +12,7 @@ import pytest
 from pypdf import PdfReader
 
 DOSSIER = Path(__file__).parent.parent / "docs" / "presentation"
-LANGUES = ("fr", "he", "en")
+LANGUES = ("he", "en")
 IDS = ("couverture", "ecoute", "jarvis", "cabinet", "securite", "tarif")
 STRUCTURE = {"section", "div", "h1", "h2", "h3", "p", "ul", "li", "img"}
 
@@ -49,31 +49,26 @@ def _lire(langue: str) -> tuple[str, _Sections, str, str]:
 
 
 SOURCES = {langue: _lire(langue) for langue in LANGUES}
-HTML, _, TEXTE, BIENTOT = SOURCES["fr"]
+HTML, _, TEXTE, BIENTOT = SOURCES["en"]
 
 # Remarque R5 : 1) écoute et transcription (temps et argent), 2) Jarvis de A à Z, 3) sécurité ; et un prix. Les mots
 # des boutons sont ceux de l'application dans cette langue (« Démarrer l'enregistrement », « Agenda »).
 PROMESSES = {
-    "fr": ("Démarrer l'enregistrement", "1 h 40", "Jarvis", "Agenda", "Double authentification", "349 ₪",
-           "Un mois d'essai gratuit"),
     "he": ("התחלת הקלטה", "שעה ו-40 דקות", "Jarvis", "יומן", "אימות דו-שלבי", "349 ₪", "חודש ניסיון חינם"),
     "en": ("Start recording", "1 h 40 min", "Jarvis", "Calendar", "Two-factor authentication", "349 ₪",
            "One month free trial"),
 }
 FAUX = {
-    "fr": ("validé par un avocat", "validée par un avocat", "certifié", "100 % conforme", "conforme au RGPD",
-           "aucune donnée ne quitte", "l'audio ne quitte jamais"),
     "he": ("אושר על ידי עורך דין", "אושרה על ידי עורך דין", "נבדק על ידי עורך דין", "מוסמך", "תואם לחלוטין",
            "עומד בכל התקנות", "שום מידע לא יוצא", "ההקלטה לא יוצאת"),
     "en": ("validated by a lawyer", "approved by a lawyer", "reviewed by a lawyer", "certified", "100% compliant",
            "100 % compliant", "GDPR compliant", "HIPAA", "no data leaves", "audio never leaves"),
 }
-PAS_ENCORE = {"fr": ("envoi réel des SMS",), "he": ("שליחת SMS בפועל",), "en": ("real sending of SMS",)}
-EVALS = {"fr": ("24 comptes-rendus sur 24", "60 sur 60"), "he": ("24 מתוך 24 סיכומים", "60 מתוך 60"),
+PAS_ENCORE = {"he": ("שליחת SMS בפועל",), "en": ("real sending of SMS",)}
+EVALS = {"he": ("24 מתוך 24 סיכומים", "60 מתוך 60"),
          "en": ("24 reports out of 24", "60 out of 60")}
 # Texte que pypdf relit dans chaque PDF (l'hébreu ressort à l'envers : seuls les mots latins y sont cherchés).
 DANS_LE_PDF = {
-    "fr": ("Vos consultations s'écrivent toutes seules", "349", "En préparation", "Le secret médical"),
     "he": ("MedScribe", "349", "Jarvis", "Zikaron", "SMS"),
     "en": ("Your consultations write themselves", "349", "Coming soon", "Medical confidentiality first"),
 }
@@ -115,17 +110,17 @@ def test_measured_figures_match_the_last_evaluations(langue):
 
 def test_done_steps_are_presented_as_available():
     """Étapes faites (12.5 à 12.14) : présentées comme disponibles, plus dans « En préparation »."""
-    assert "chaque version est gardée" in TEXTE and "résumé médical en PDF" in TEXTE
-    assert "Votre signature" in TEXTE
-    assert "Cabinet en Israël : l'heure des rappels est celle du cabinet" in TEXTE and "portables israéliens" in TEXTE  # 12.8
-    assert "France" not in TEXTE and "ANSM" not in HTML  # 13.5c : produit vendu en Israël seulement
-    assert "קופת חולים" in TEXTE and "קופת חולים" not in BIENTOT and "numéro de licence" in TEXTE  # 12.9
-    assert "le patient lit ce consentement en hébreu" in TEXTE and "hébreu" not in BIENTOT  # 12.11
-    assert "registre du ministère de la Santé en Israël" in TEXTE and "médicaments" not in BIENTOT  # 12.10
-    assert "lisible dans l'espace « Archives » et se restaure au choix" in TEXTE  # 12.13
-    assert "espace d'archives" not in BIENTOT and "Zikaron" not in BIENTOT  # 12.14
-    assert "Zikaron</strong>, l'assistant des archives" in HTML and "Jarvis, lui, n'y a pas accès" in TEXTE
-    for fait in ("résumé médical", "historique", "signature"):
+    assert "every version is kept" in TEXTE and "medical summary as PDF" in TEXTE
+    assert "Your signature" in TEXTE
+    assert "reminder times are those of the practice" in TEXTE and "Israeli mobile phones" in TEXTE  # 12.8
+    assert "France" not in TEXTE and "ANSM" not in HTML  # 13.5c: sold in Israel only
+    assert "קופת חולים" in TEXTE and "קופת חולים" not in BIENTOT and "licence number" in TEXTE  # 12.9
+    assert "the patient reads this consent in Hebrew" in TEXTE and "Hebrew" not in BIENTOT  # 12.11
+    assert "Ministry of Health registry in Israel" in TEXTE and "drugs" not in BIENTOT.lower()  # 12.10
+    assert "space and can be restored as you choose" in TEXTE  # 12.13
+    assert "archives space" not in BIENTOT and "Zikaron" not in BIENTOT  # 12.14
+    assert "Zikaron</strong>, the archives assistant" in HTML and "Jarvis has no access to it" in TEXTE
+    for fait in ("medical summary", "history", "signature"):
         assert fait not in BIENTOT.lower(), fait
 
 
@@ -133,24 +128,24 @@ def test_what_is_ready_but_not_open_is_announced_as_coming_and_the_rest_is_descr
     """12.15e (29/10) : ce qui est écrit et testé mais pas encore ouvert (messagerie et rendez-vous en ligne : fournisseurs ;
     espace patient : avocat ; application iPhone) est « En préparation » ; l'écoute d'une heure, les notes en direct, l'examen
     clinique, la double authentification obligatoire, le journal scellé et les sauvegardes sont décrits comme disponibles."""
-    for fait in ("jusqu'à une heure", "notes en direct", "(poids, taille)", "Double authentification</strong> obligatoire",
-                 "scellé : une modification après coup se voit", "Sauvegardes chiffrées", "Vos données vous appartiennent"):
+    for fait in ("up to an hour", "live notes", "(weight, height)", "Two-factor authentication</strong> is mandatory",
+                 "sealed, so a line changed afterwards shows", "Encrypted backups", "Your data belongs to you"):
         assert fait in HTML, fait
         assert fait.replace("</strong>", "") not in BIENTOT
-    for annonce in ("La messagerie MedScribe", "rendez-vous en ligne", "L'espace patient", "après l'avis d'un avocat",
-                    "L'application iPhone"):
+    for annonce in ("MedScribe mailbox", "online booking", "The patient space", "after a lawyer's opinion",
+                    "The iPhone app"):
         assert annonce in BIENTOT, annonce
         assert annonce not in TEXTE.replace(BIENTOT, "")
 
 
-@pytest.mark.parametrize("langue", ("he", "en"))
-def test_translations_say_the_same_thing_as_the_french(langue):
+@pytest.mark.parametrize("langue", ("he",))
+def test_the_hebrew_says_the_same_thing_as_the_english(langue):
     """Même plan, mêmes listes, mêmes captures (dans leur langue) : une promesse ajoutée en français et oubliée dans
     une traduction (ou l'inverse) fait échouer ce test."""
-    _, fr, _, _ = SOURCES["fr"]
+    _, en, _, _ = SOURCES["en"]
     html, autre, texte, bientot = SOURCES[langue]
     for ident in IDS + ("bientot",):
-        assert autre.balises[ident] == [b.replace("captures/fr/", f"captures/{langue}/") for b in fr.balises[ident]], \
+        assert autre.balises[ident] == [b.replace("captures/en/", f"captures/{langue}/") for b in en.balises[ident]], \
             ident
     assert "Zikaron" in texte and "Zikaron" not in bientot and "Jarvis" in texte
     assert "ת״ז" in texte and "קופת חולים" in texte
@@ -233,7 +228,7 @@ def test_a_page_whose_content_runs_under_the_footer_is_refused(document):
     """Le cas de 12.10d : quelques lignes de plus en page 2 et la capture passe sous le pied de page."""
     from tools.presentation import debordements
 
-    _ouvrir(document, "fr")
+    _ouvrir(document, "en")
     document.evaluate("""() => { const ul = document.querySelector("#ecoute ul");
       for (let i = 0; i < 6; i++) ul.insertAdjacentHTML("beforeend", "<li>Une ligne de plus.</li>"); }""")
     problemes = debordements(document)
@@ -244,7 +239,7 @@ def test_a_page_whose_content_runs_under_the_footer_is_refused(document):
 def test_cover_text_running_into_the_screenshot_is_refused(document):
     from tools.presentation import debordements
 
-    _ouvrir(document, "fr")
+    _ouvrir(document, "en")
     document.evaluate("""() => document.querySelector("#couverture .chapeau").insertAdjacentHTML("beforeend",
       " Une phrase beaucoup trop longue pour la couverture.".repeat(12))""")
     problemes = debordements(document)

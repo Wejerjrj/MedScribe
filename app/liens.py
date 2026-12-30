@@ -1,5 +1,5 @@
 """PDF d'une consultation validée remis au patient par un LIEN SÉCURISÉ (étape 16.5e3, choix du propriétaire du 25/10 ;
-étude : docs/etude_messagerie.md §4).
+étude : docs/mailbox_study.md §4).
 
 - Le PDF n'est JAMAIS joint à l'e-mail (une boîte e-mail n'est pas un coffre) : l'e-mail, sans aucune information
   médicale, porte un lien unique `APP_BASE_URL/document/<jeton>` ; la page publique demande le ת״ז du patient.

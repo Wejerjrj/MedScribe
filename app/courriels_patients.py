@@ -1,4 +1,4 @@
-"""E-mails du cabinet aux patients, depuis la boîte MedScribe du médecin (étape 16.5e, docs/etude_messagerie.md §4).
+"""E-mails du cabinet aux patients, depuis la boîte MedScribe du médecin (étape 16.5e, docs/mailbox_study.md §4).
 
 Règles communes (comme les SMS, 11.11) :
 - seulement au patient qui a donné son accord aux e-mails (case cochée par le médecin, jamais par Jarvis, datée) ;

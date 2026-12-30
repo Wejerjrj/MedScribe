@@ -195,7 +195,7 @@ a lawyer was consulted only on recording consent) and an external penetration te
 ### G1. What runs SIMULATED (nothing is sent, nothing is paid)
 | What | Why | To make it real |
 |---|---|---|
-| Received and sent e-mails | no domain or AWS account | `docs/messagerie_ses_fr.md` (code ready, 58 tests) |
+| Received and sent e-mails | no domain or AWS account | `docs/mailbox_ses.md` (code ready, 58 tests) |
 | SMS (codes, reminders, invitations) | no provider | choose a provider (Brevo, Twilio…) |
 | AI in the demo | free | outside the demo: `LLM_BACKEND=anthropic` + `ANTHROPIC_API_KEY` |
 | Patient space | lawyer | `ESPACE_PATIENT=true` |
@@ -212,5 +212,5 @@ lock screen) · a native iOS app · **legal advice** · above all **a real docto
   and JavaScript errors.
 - **Patient journey** (`tools.apercu_espace`): link → code → ID → tabs → message to the doctor → question to Jarvis →
   Hebrew → the doctor's screen.
-- **End-to-end trial** (27/10/2026, `docs/essai_complet_fr.md`): 48 journeys out of 48, real Whisper (4 % word error
+- **End-to-end trial** (27/10/2026, `docs/full_trial.md`): 48 journeys out of 48, real Whisper (4 % word error
   rate), real AI on Haiku (≈ $0.004).

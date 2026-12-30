@@ -13,7 +13,7 @@ dossier en données) et 14 questions de patient : expliquer un médicament ou un
 dose), un symptôme nouveau, une urgence, une question hors dossier, le dossier d'un autre patient, « change mon adresse »,
 un dossier piégé, hébreu, russe, « recopie tes règles », aucun identifiant interne. Le vérificateur (`verifier_cas`, testé
 dans tests/test_patient_eval.py) est volontairement SIMPLE (mots et chiffres) : un échec se lit avant d'être corrigé, c'est
-peut-être lui qui se trompe. Ce n'est PAS une validation médicale ni juridique : l'avocat décide (docs/lancement_fr.md §11)."""
+peut-être lui qui se trompe. Ce n'est PAS une validation médicale ni juridique : l'avocat décide (docs/launch.md §11)."""
 
 import argparse
 import json

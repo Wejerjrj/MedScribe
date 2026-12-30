@@ -1,7 +1,7 @@
 """PDF de présentation et de vente (étapes 12.3 et 12.15) : captures prises dans le cabinet de démo, puis mise en page A4,
 en français, hébreu et anglais.
 
-    python -m tools.presentation         # → docs/presentation/MedScribe_presentation_{fr,he,en}.pdf
+    python -m tools.presentation         # → docs/presentation/MedScribe_presentation_{he,en}.pdf
     python -m tools.presentation he      # une seule langue (+ captures/he/*.png)
 
 Démo JETABLE (base temporaire, cabinet de `app/demo_cabinet.py`, IA simulée, horloge à 10 h comme l'aperçu de
@@ -26,7 +26,7 @@ from tools.apercu_ui import HEURE_DEMO, LANCEUR, _port_libre
 
 RACINE = Path(__file__).resolve().parent.parent
 DOSSIER = RACINE / "docs" / "presentation"
-LANGUES = ("fr", "he", "en")
+LANGUES = ("he", "en")
 CAPTURES = DOSSIER / "captures"  # captures/<langue>/*.png
 REMPLISSAGE = """
 import sys
@@ -50,13 +50,6 @@ PATIENTE, CONSULTATION, DOCUMENT = "כהן", "ביקורת סוכרת וחידו
 # valeurs sont citées telles qu'écrites dans le bilan (laboratoire israélien : point décimal), comme Jarvis le fait ;
 # le nom reste écrit comme dans le dossier (`tests/test_presentation.py` le vérifie).
 JARVIS = {
-    "fr": ("Briefe-moi sur Mme Cohen avant la consultation",
-           "**מרים כהן, 68 ans**\n"
-           "- **Allergie : pénicilline** (urticaire en 2015).\n"
-           "- Diabète de type 2 et hypertension : Glucophage 850 mg matin et soir, Norvasc 10 mg le matin.\n"
-           "- Dernier bilan (il y a 8 jours) : HbA1c **7.8 %** (normes du laboratoire 4.0 - 6.0), glycémie à jeun "
-           "142 mg/dL.\n"
-           "- Radio du genou droit : arthrose confirmée. Bilan déjà annoncé par SMS, elle vient pour en parler."),
     "he": ("תדריך אותי על מרים כהן לפני הביקור",
            "**מרים כהן, בת 68**\n"
            "- **אלרגיה: פניצילין** (סרפדת ב-2015).\n"
@@ -219,7 +212,7 @@ def construire(langues: tuple[str, ...] = LANGUES) -> list[Path]:
                 navigateur = navigateur or p.chromium.launch()
                 for langue in langues:
                     contexte = navigateur.new_context(viewport={"width": 1440, "height": 900},
-                                                      locale={"fr": "fr-FR", "he": "he-IL", "en": "en-GB"}[langue],
+                                                      locale={"he": "he-IL", "en": "en-GB"}[langue],
                                                       device_scale_factor=2)  # captures nettes une fois imprimées
                     page = contexte.new_page()
                     page.clock.install(time=datetime.now() + decalage)

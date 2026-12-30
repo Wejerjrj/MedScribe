@@ -1,5 +1,5 @@
 """Réception des e-mails par Amazon SES (étape 16.5h).
-Étude : docs/etude_messagerie.md ; mise en place chez AWS : docs/messagerie_ses_fr.md.
+Étude : docs/mailbox_study.md ; mise en place chez AWS : docs/mailbox_ses.md.
 
 Le chemin d'un e-mail : SES le reçoit (MX du sous-domaine des médecins), contrôle l'expéditeur et les virus, le range dans
 un seau S3 puis PRÉVIENT MedScribe par une notification SNS signée par AWS. Ici :
@@ -256,7 +256,7 @@ def lire_objet(cle: str) -> bytes:
 
 def effacer_objet(cle: str) -> bool:
     """Efface l'e-mail chez AWS. Ne lève jamais : l'e-mail est déjà chez nous, un échec est noté et sera rattrapé par la
-    prochaine notification du même message (doublon) ou par la règle d'expiration du seau (docs/messagerie_ses_fr.md)."""
+    prochaine notification du même message (doublon) ou par la règle d'expiration du seau (docs/mailbox_ses.md)."""
     url, entetes = _demande_s3("DELETE", cle)
     try:
         with _client() as client:

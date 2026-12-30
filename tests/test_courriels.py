@@ -1,4 +1,4 @@
-"""Étape 16.5c : recevoir un e-mail dans la boîte MedScribe du médecin (docs/etude_messagerie.md).
+"""Étape 16.5c : recevoir un e-mail dans la boîte MedScribe du médecin (docs/mailbox_study.md).
 
 Adresse du médecin (`alias@MESSAGERIE_DOMAINE`, une adresse quittée n'est jamais redonnée à un autre) ; un seul point de
 réception (`courriels.recevoir`) qui fait tous les contrôles : faux expéditeur (SPF / DKIM / DMARC du fournisseur),

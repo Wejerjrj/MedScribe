@@ -379,7 +379,7 @@ def test_home_date_is_a_big_calendar_tile():
 
 
 def test_useless_small_lines_are_gone_and_long_ones_shortened():
-    """Étape 17.7b (le propriétaire : « fais tes recommandations » sur docs/petites_lignes_fr.md) : 12 lignes d'aide
+    """Étape 17.7b (le propriétaire : « fais tes recommandations » sur docs/fine_print.md) : 12 lignes d'aide
     enlevées, 26 raccourcies ; les lignes de sécurité ou de droit restent (raccourcies au besoin)."""
     source = source_js()
     fr = json.loads((STATIC / "langues" / "fr.json").read_text(encoding="utf-8"))

@@ -155,7 +155,7 @@ engineering judgment behind it. I am happy to walk through any part of it.
 > The code itself (identifiers, comments, error messages, older commit messages) is in **French**, the working
 > language of the project. The documentation for readers (this README, [architecture](docs/architecture.md),
 > [features](docs/features.md), [CLAUDE.md](CLAUDE.md), [ROADMAP.md](ROADMAP.md)) is in English; the documents
-> written for an Israeli lawyer (`docs/securite/`) stay in French and Hebrew. Index: [docs/README.md](docs/README.md).
+> written for an Israeli lawyer (`docs/security/`) are in English and Hebrew. Index: [docs/README.md](docs/README.md).
 
 ## AI evaluation results
 
@@ -252,7 +252,7 @@ healthcheck (`/api/health`). On the first launch a service downloads the Whisper
 - **No real patient, ever.** A lawyer was consulted on one question only: the patient's consent to being recorded.
   Before any real patient: a full legal review (Israeli Privacy Protection Law amendment 13, the 2017 data security
   regulations, Ministry of Health circulars), a data processing agreement with the AI provider, and an external
-  penetration test. The documents prepared for that review are in `docs/securite/` (French and Hebrew).
+  penetration test. The documents prepared for that review are in `docs/security/` (English and Hebrew).
   Nothing in this repository claims compliance.
 - **Patient first and last names are stored in clear text** (used for search); production would need disk/database
   encryption and a blind index. Keys can be rotated (`python -m app.rotation_cles`) but there is no secrets manager.

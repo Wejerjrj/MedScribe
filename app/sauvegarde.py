@@ -3,7 +3,7 @@
 Tout ce que MedScribe garde (patients, consultations, fichiers du dossier, journal) est dans la base : une copie de la
 base est une copie de tout. Elle est chiffrée comme l'audio en attente (`crypto.FichierChiffre`, AES-GCM, clé du fichier
 chiffrée par `ENCRYPTION_KEY`) : sans la clé du serveur, la copie ne dit rien, pas même un nom de patient (le nom et
-la date de naissance sont en clair DANS la base, voir 14.1). La clé se garde à part, voir `docs/securite/cles_fr.md`.
+la date de naissance sont en clair DANS la base, voir 14.1). La clé se garde à part, voir `docs/security/keys_en.md`.
 
 Chaque nuit (`BACKUP_DIR` renseigné) : copie, puis `controler` rouvre la copie dans une base temporaire et relit des
 données chiffrées. Les `BACKUP_KEEP` plus récentes sont gardées. Le dossier doit être sur un autre disque / un autre

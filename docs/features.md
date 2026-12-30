@@ -184,8 +184,8 @@ screen** → ID **208660241** (fictional) → the tabs.
 | **Dependencies** | known vulnerabilities of every library are checked (`pip-audit`) |
 | **Received e-mails** | text only, links never clickable by default, attachments checked on their **content**; Amazon SES notifications verified (signature, our topic, our bucket) |
 
-Documents written for a lawyer review: `docs/securite/` (data map and risk analysis R1 to R19, keys, incident
-response, hosting), in French and Hebrew. **Nothing is claimed "compliant"**: that would need a full legal review (so far
+Documents written for a lawyer review: `docs/security/` (data map and risk analysis R1 to R19, keys, incident
+response, hosting), in English and Hebrew. **Nothing is claimed "compliant"**: that would need a full legal review (so far
 a lawyer was consulted only on recording consent) and an external penetration test.
 
 ---

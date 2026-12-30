@@ -10,8 +10,8 @@ interviewers; it is not launched and has never had a real patient. Nothing may c
 Languages: the **code** (identifiers, comments, error messages, older commits) is in **French**, the original working
 language: keep new code consistent with it. **Documentation for readers** (README, `docs/architecture.md`,
 `docs/features.md`, this file, `ROADMAP.md`) and **new commit messages** are in **English** since 30/12/2026. The
-documents written for an Israeli lawyer (`docs/securite/`, `docs/clients/`) stay in French and Hebrew (tests check
-that both versions keep the same plan). The work plan is in `ROADMAP.md`.
+documents written for an Israeli lawyer (`docs/security/`, `docs/clients/`) are in English and Hebrew since 23.1b
+(tests check that both versions keep the same plan). The work plan is in `ROADMAP.md`.
 
 ## Stack
 - FastAPI + SQLAlchemy 2 + Alembic; SQLite locally, PostgreSQL in Docker.
@@ -67,7 +67,7 @@ that both versions keep the same plan). The work plan is in `ROADMAP.md`.
   Access log (14.4a): `audit.log`; sealed by an HMAC chain (`audit.sceller` / `verifier` / `purger`, hourly worker
   task); a new column or action has nothing to do. Backups (14.4c): `app/sauvegarde.py`, encrypted copy, read back
   every night if `BACKUP_DIR`. Incidents (14.6): `app/alertes.py` detects every 15 min (bulk access, bursts of
-  failures, tampered log) → log + `ALERT_WEBHOOK_URL`; procedure `docs/securite/incident_*.md`.
+  failures, tampered log) → log + `ALERT_WEBHOOK_URL`; procedure `docs/security/incident_*.md`.
   2FA (14.3e2): `DOUBLE_AUTH_OBLIGATOIRE` (true by default, false in tests, demo exempt): `security.current_doctor`
   refuses (403 `serveur.double_auth_requise`) everything except `ROUTES_SANS_2FA` while `totp_enabled` is false; the
   front end then shows only the `renderDoubleAuthObligatoire` screen (`me.double_auth_requise`).

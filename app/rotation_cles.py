@@ -1,6 +1,6 @@
 """Étape 14.3f : rechiffrer toute la base avec la clé actuelle, pour pouvoir retirer une ancienne clé.
 
-Procédure complète (copie de secours, ordre des redémarrages) : docs/securite/cles_fr.md. En bref :
+Procédure complète (copie de secours, ordre des redémarrages) : docs/security/keys_en.md. En bref :
 1. ENCRYPTION_KEY = la nouvelle clé, ENCRYPTION_OLD_KEYS = l'ancienne ; redémarrer l'API ET le worker ;
 2. `python -m app.rotation_cles` : chaque valeur encore chiffrée avec une ancienne clé est rechiffrée ;
 3. `python -m app.rotation_cles --verifier` répond « peut être retirée » : enlever l'ancienne clé, redémarrer.
@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
               "`python -m app.rotation_cles --verifier`.")
     if bilan.illisibles:
         print(f"ILLISIBLES avec toutes les clés connues : {bilan.illisibles}. Ne retirer AUCUNE clé ; retrouver "
-              "la clé qui les a chiffrées dans la copie de secours (docs/securite/cles_fr.md).")
+              "la clé qui les a chiffrées dans la copie de secours (docs/security/keys_en.md).")
     if bilan.ok:
         print("Tout se lit avec la clé actuelle : l'ancienne clé peut être retirée de ENCRYPTION_OLD_KEYS (la garder "
               "dans la copie de secours tant qu'il existe des sauvegardes faites avant la rotation).")

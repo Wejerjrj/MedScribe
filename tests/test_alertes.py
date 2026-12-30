@@ -171,8 +171,8 @@ def test_normal_mail_activity_raises_nothing(client):
 def test_mail_alerts_are_documented_in_the_incident_procedure():
     from pathlib import Path
 
-    for nom in ("incident_fr.md", "incident_he.md"):
-        texte = (Path(__file__).parent.parent / "docs" / "securite" / nom).read_text(encoding="utf-8")
+    for nom in ("incident_en.md", "incident_he.md"):
+        texte = (Path(__file__).parent.parent / "docs" / "security" / nom).read_text(encoding="utf-8")
         assert all(f"`{t}`" in texte for t in ("rafale_courriels", "envois_massifs", "essais_liens",
                                                "rafale_demandes_rdv")), nom
 

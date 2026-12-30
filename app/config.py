@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     secret_key: str = Field(min_length=32)
     # Clé des données de santé chiffrées en base (app/crypto.py) : chiffre tout ce qui s'écrit. Étape 14.3f :
     # pour la changer sans rien perdre, l'ancienne passe dans ENCRYPTION_OLD_KEYS (lecture seule, séparées par des
-    # virgules) le temps de `python -m app.rotation_cles` (docs/securite/cles_fr.md).
+    # virgules) le temps de `python -m app.rotation_cles` (docs/security/keys_en.md).
     encryption_key: str
     encryption_old_keys: str = ""
     # Session glissante : jeton court, renouvelé par le front tant que le médecin est actif (/api/auth/refresh).

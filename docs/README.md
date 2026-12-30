@@ -18,17 +18,17 @@
 | `presentation/` | Presentation PDFs (Hebrew, English) and their sources |
 | `faux_rendez_vous.md` | A fictional consultation script in French (a French-speaking doctor), read aloud to test transcription |
 
-**In French and Hebrew.** These were written for the project owner and for an Israeli lawyer, in the project's
-working language; they are kept as they are. Tests check that the French and Hebrew versions keep the same plan and
-that none of them claims compliance.
+**In English and Hebrew.** These were written for the project owner and for an Israeli lawyer (the Hebrew version is
+the one for the lawyer). Tests check that the English and Hebrew versions keep the same plan and that none of them
+claims compliance.
 
 | Document | What it is |
 |---|---|
 | `CARTE_PROJET.md` | Project map: what each screen does and in which files (read by the agents with grep) |
-| `securite/carte_des_donnees_{fr,he}.md` | Data map and risk analysis (risks R1–R19), for the lawyer |
-| `securite/documents_reglementaires_{fr,he}.md` | Draft templates of the documents required by the 2017 Israeli data security regulations |
-| `securite/cles_{fr,he}.md` | Server keys: backup copy and key rotation procedure |
-| `securite/incident_{fr,he}.md` | Security incident and data breach procedure |
-| `securite/hebergement_{fr,he}.md` | Hosting and subcontractors: decision aid |
-| `securite/test_intrusion_fr.md` | Preparation file for an external penetration test |
-| `clients/textes_clients_{fr,he}.md` | Draft legal texts for clients (terms, privacy notice), for the lawyer |
+| [`security/data_map_en.md`](security/data_map_en.md) (+ `_he`) | Data map and risk analysis (risks R1–R19), for the lawyer |
+| [`security/regulatory_documents_en.md`](security/regulatory_documents_en.md) (+ `_he`) | Draft templates of the documents required by the 2017 Israeli data security regulations |
+| [`security/keys_en.md`](security/keys_en.md) (+ `_he`) | Server keys: backup copy and key rotation procedure |
+| [`security/incident_en.md`](security/incident_en.md) (+ `_he`) | Security incident and data breach procedure |
+| [`security/hosting_en.md`](security/hosting_en.md) (+ `_he`) | Hosting and subcontractors: decision aid |
+| [`security/penetration_test_en.md`](security/penetration_test_en.md) | Preparation file for an external penetration test |
+| [`clients/client_texts_en.md`](clients/client_texts_en.md) (+ `_he`) | Draft legal texts for clients (terms, privacy notice), for the lawyer |

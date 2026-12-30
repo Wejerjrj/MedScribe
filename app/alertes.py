@@ -13,7 +13,7 @@ Sept signaux, tirés du journal des accès (jamais de contenu médical) :
 Une alerte = une ligne d'erreur dans les journaux (« ALERTE SÉCURITÉ »), une ligne `alerte_securite` du journal des
 accès et, si `ALERT_WEBHOOK_URL` est réglé, un message JSON (type, numéro de médecin, nombre, heure : rien d'autre).
 La même alerte n'est pas répétée avant 1 h. La procédure humaine (qui prévenir, dans quel délai) est dans
-`docs/securite/incident_fr.md`. `python -m app.alertes exercice` s'entraîne sans rien laisser."""
+`docs/security/incident_en.md`. `python -m app.alertes exercice` s'entraîne sans rien laisser."""
 
 import json
 import logging
